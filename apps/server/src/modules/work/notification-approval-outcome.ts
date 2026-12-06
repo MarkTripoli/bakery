@@ -1,4 +1,5 @@
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { openSignOffOnEndedRun } from "./ended-runs.ts";
 
 export type NotificationApprovalOutcome = {
   status:
@@ -89,8 +90,11 @@ export async function readApprovalOutcomes(
   if (ids.length === 0) return new Map();
   const found = await transaction.query<ApprovalOutcomeRow>(
     `select q.id,
-       case when q.status = 'open' and q.expires_at is not null
-         and q.expires_at <= now() then 'expired' else q.status end as status,
+       case
+         when ${openSignOffOnEndedRun("q")} then 'withdrawn'
+         when q.status = 'open' and q.expires_at is not null
+           and q.expires_at <= now() then 'expired'
+         else q.status end as status,
        q.decision, q.decided_by as "decidedBy",
        decider.display_name as "decidedByName", q.decided_at as "decidedAt",
        q.revoked_by as "revokedBy", revoker.display_name as "revokedByName",

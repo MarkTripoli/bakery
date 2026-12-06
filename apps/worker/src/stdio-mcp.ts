@@ -1,9 +1,17 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { chmod, type FileHandle, mkdtemp, open, rm } from "node:fs/promises";
+import {
+  chmod,
+  type FileHandle,
+  mkdir,
+  mkdtemp,
+  open,
+  rename,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   type McpStdioLaunchSpec,
   McpStdioLaunchSpecSchema,
@@ -109,7 +117,18 @@ export function stdioSandboxArguments(
   ];
 }
 
-async function copyAndHash(source: string, target: string): Promise<string> {
+export function stdioWorkDir(stateDir: string): string {
+  return join(stateDir, "mcp-stdio");
+}
+
+export function stdioInstalledCopy(workDir: string, digest: string): string {
+  return join(workDir, digest, "server");
+}
+
+async function hashRegularFile(
+  source: string,
+  consume: (chunk: Uint8Array) => Promise<void> = () => Promise.resolve(),
+): Promise<string> {
   let input: FileHandle;
   try {
     input = await open(source, constants.O_RDONLY | constants.O_NONBLOCK);
@@ -122,31 +141,83 @@ async function copyAndHash(source: string, target: string): Promise<string> {
     if (info.size > MAX_COMMAND_BYTES) {
       throw new StdioMcpError("STDIO_MCP_COMMAND_TOO_LARGE");
     }
-    const output = await open(target, "wx", 0o600);
-    try {
-      const hash = createHash("sha256");
-      const buffer = new Uint8Array(COPY_CHUNK_BYTES);
-      let copied = 0;
-      for (;;) {
-        const { bytesRead } = await input.read(buffer, 0, buffer.length, null);
-        if (bytesRead === 0) return hash.digest("hex");
-        copied += bytesRead;
-        if (copied > MAX_COMMAND_BYTES) {
-          throw new StdioMcpError("STDIO_MCP_COMMAND_TOO_LARGE");
-        }
-        const chunk = buffer.subarray(0, bytesRead);
-        hash.update(chunk);
-        let written = 0;
-        while (written < chunk.length) {
-          written += (await output.write(chunk, written)).bytesWritten;
-        }
+    const hash = createHash("sha256");
+    const buffer = new Uint8Array(COPY_CHUNK_BYTES);
+    let total = 0;
+    for (;;) {
+      const { bytesRead } = await input.read(buffer, 0, buffer.length, null);
+      if (bytesRead === 0) return hash.digest("hex");
+      total += bytesRead;
+      if (total > MAX_COMMAND_BYTES) {
+        throw new StdioMcpError("STDIO_MCP_COMMAND_TOO_LARGE");
       }
-    } finally {
-      await output.close();
+      const chunk = buffer.subarray(0, bytesRead);
+      hash.update(chunk);
+      await consume(chunk);
     }
   } finally {
     await input.close();
   }
+}
+
+async function copyAndHash(source: string, target: string): Promise<string> {
+  let output: FileHandle | undefined;
+  const openOutput = async () => output ??= await open(target, "wx", 0o600);
+  try {
+    const digest = await hashRegularFile(source, async (chunk) => {
+      const file = await openOutput();
+      let written = 0;
+      while (written < chunk.length) {
+        written += (await file.write(chunk, written)).bytesWritten;
+      }
+    });
+    await openOutput();
+    return digest;
+  } finally {
+    await output?.close();
+  }
+}
+
+export async function installStdioPrograms(
+  options: Readonly<{
+    programs: readonly string[];
+    allowlist: readonly string[];
+    workDir: string;
+  }>,
+): Promise<void> {
+  await rm(options.workDir, { recursive: true, force: true });
+  await mkdir(options.workDir, { recursive: true, mode: 0o700 });
+  for (const program of options.programs) {
+    const staging = await mkdtemp(join(options.workDir, "bakery-mcp-"));
+    try {
+      const copy = join(staging, "server");
+      const digest = await copyAndHash(program, copy);
+      if (!options.allowlist.includes(digest)) continue;
+      await chmod(copy, 0o500);
+      const installed = stdioInstalledCopy(options.workDir, digest);
+      await mkdir(dirname(installed), { recursive: true, mode: 0o700 });
+      await rename(copy, installed);
+    } catch (error) {
+      throw new Error(
+        `BAKERY_WORKER_MCP_STDIO_PROGRAMS_INVALID: ${program}`,
+        { cause: error },
+      );
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+  }
+}
+
+async function installedCopy(
+  workDir: string,
+  digest: string,
+): Promise<string> {
+  const path = stdioInstalledCopy(workDir, digest);
+  const found = await hashRegularFile(path).catch(() => undefined);
+  if (found !== digest) {
+    throw new StdioMcpError("STDIO_MCP_PROGRAM_NOT_INSTALLED");
+  }
+  return path;
 }
 
 export type PinnedStdioCommand = Readonly<{
@@ -161,21 +232,27 @@ export async function pinStdioCommand(
   spec: StdioLaunchSpec,
   options: Readonly<{ allowlist: readonly string[]; workDir?: string }>,
 ): Promise<PinnedStdioCommand> {
+  if (options.workDir !== undefined) {
+    await mkdir(options.workDir, { recursive: true, mode: 0o700 });
+  }
   const directory = await mkdtemp(
     join(options.workDir ?? tmpdir(), "bakery-mcp-"),
   );
-  const path = join(directory, "server");
+  let path = join(directory, "server");
+  const isolation = stdioIsolation(spec, options.allowlist);
   try {
     const digest = await copyAndHash(spec.command, path);
     if (digest !== spec.artifactDigest) {
       throw new StdioMcpError("STDIO_MCP_ARTIFACT_MISMATCH");
     }
     await chmod(path, 0o500);
+    if (isolation === "allowlisted" && options.workDir !== undefined) {
+      path = await installedCopy(options.workDir, spec.artifactDigest);
+    }
   } catch (error) {
     await rm(directory, { recursive: true, force: true });
     throw error;
   }
-  const isolation = stdioIsolation(spec, options.allowlist);
   return Object.freeze({
     path,
     directory,

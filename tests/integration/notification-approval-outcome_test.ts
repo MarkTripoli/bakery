@@ -4,6 +4,7 @@ import {
   openSocketFixture,
   type SocketFixture,
 } from "../helpers/events-socket.ts";
+import { type SeededRun, seedRun } from "../helpers/seeded-run.ts";
 
 type Outcome = {
   status: string;
@@ -15,6 +16,7 @@ type Outcome = {
 
 type ApprovalState = {
   status: string;
+  run?: SeededRun;
   decision?: string;
   decided?: boolean;
   revoked?: boolean;
@@ -31,9 +33,9 @@ async function seedApproval(
     `insert into bakery.questions (
        id, organization_id, kind, conversation_id, task_id, generation,
        prompt, status, decision, decided_by, decided_at, revoked_by,
-       revoked_at, expires_at
+       revoked_at, expires_at, run_id, subject_type, subject_id
      ) values ($1, $2, 'approval', $3, $4, 1, 'Ship it?', $5, $6, $7, $8,
-       $9, $10, $11)`,
+       $9, $10, $11, $12, $13, $14)`,
     [
       id,
       fixture.organizationId,
@@ -46,6 +48,9 @@ async function seedApproval(
       state.revoked ? fixture.principalId : null,
       state.revoked ? new Date().toISOString() : null,
       state.expiresAt ?? null,
+      state.run?.runId ?? null,
+      state.run === undefined ? null : "run_step",
+      state.run?.stepId ?? null,
     ],
   );
   return id;
@@ -135,6 +140,16 @@ Deno.test("one inbox read says how each approval ended and by whom", async () =>
       [{ status: "open", expiresAt: past }, "expired", false],
       [{ status: "superseded" }, "withdrawn", false],
       [{ status: "revoked", revoked: true }, "withdrawn", true],
+      [
+        { status: "open", run: await seedRun(fixture, "running") },
+        "open",
+        false,
+      ],
+      [
+        { status: "open", run: await seedRun(fixture, "canceled") },
+        "withdrawn",
+        false,
+      ],
     ];
     const expected = new Map<string, [string, boolean]>();
     for (const [state, status, byPerson] of cases) {

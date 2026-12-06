@@ -54,7 +54,11 @@ import {
   parkRunForSeat,
   wakeSeatWaiters,
 } from "./seat-capacity.ts";
-import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
+import {
+  appendRunUpdated as appendRunUpdatedEvent,
+  type EndedRun,
+  endTaskWithRun,
+} from "../work/run-end.ts";
 import { workspaceHeads } from "../work/workspace-revisions.ts";
 import {
   captureStepWorkspace,
@@ -732,6 +736,14 @@ async function loadRunStatus(
   return result.rows[0]?.status;
 }
 
+function upToWholeSeconds(milliseconds: number): number {
+  return Math.ceil(milliseconds / 1000) * 1000;
+}
+
+function hasEnded(runStatus: string | undefined): boolean {
+  return runStatus !== undefined && terminalStatuses[runStatus] === true;
+}
+
 function originalTraceId(row: Pick<LogicalRow, "originalTraceId">): string {
   if (!row.originalTraceId) throw new Error("WORKFLOW_ORIGINAL_TRACE_MISSING");
   return row.originalTraceId;
@@ -749,24 +761,27 @@ type RunEndContext = Pick<
   | "originalTraceId"
 >;
 
+function endedRun(row: RunEndContext, runVersion: number): EndedRun {
+  return {
+    organizationId: row.organizationId,
+    runId: row.runId,
+    taskId: row.taskId,
+    applicationId: row.applicationId,
+    repositoryId: row.repositoryId,
+    conversationId: row.conversationId,
+    traceId: originalTraceId(row),
+    runVersion,
+  };
+}
+
 function appendRunUpdated(
   transaction: PgTransactionClient,
   row: RunEndContext,
   version: number,
 ): Promise<string> {
-  return appendDomainEvent(transaction, {
-    organizationId: row.organizationId,
-    applicationId: row.applicationId,
-    repositoryId: row.repositoryId,
-    taskId: row.taskId,
-    conversationId: row.conversationId,
-    eventType: "run.updated",
-    aggregateId: row.runId,
-    aggregateVersion: version,
-    payload: { runId: row.runId, version },
-    traceId: originalTraceId(row),
-  });
+  return appendRunUpdatedEvent(transaction, endedRun(row, version));
 }
+
 type FailureProjection = Readonly<{ code: string; message: string }>;
 
 /**
@@ -1016,7 +1031,8 @@ async function askPlan(
   const rows = await transaction.query<PlanStepRow>(
     `select step.step_key as "stepKey", step.iteration, step.status, step.output,
             step.error ->> 'code' as "errorCode",
-            version.metadata -> 'documentPhases' as "documentPhases"
+            version.metadata -> 'documentPhases' as "documentPhases",
+            version.metadata -> 'documentVerdict' as "documentVerdict"
        from bakery.run_steps step
        left join bakery.artifact_versions version
          on version.organization_id = step.organization_id
@@ -1736,43 +1752,12 @@ async function projectRunEnd(
   if (!runUpdate.rows[0]) {
     throw new Error(conflict);
   }
-  await appendRunUpdated(transaction, row, runUpdate.rows[0].version);
-  const taskUpdate = await transaction.query<{ version: number }>(
-    `update bakery.tasks
-        set status = '${taskLiteral}', updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2
-        and current_run_id = $3
-        and status not in ('completed', 'failed', 'canceled')
-      returning version`,
-    [row.organizationId, row.taskId, row.runId],
+  const ended = await endTaskWithRun(
+    transaction,
+    endedRun(row, runUpdate.rows[0].version),
+    taskLiteral,
   );
-  if (!taskUpdate.rows[0]) {
-    throw new Error(conflict);
-  }
-  await appendDomainEvent(transaction, {
-    organizationId: row.organizationId,
-    applicationId: row.applicationId,
-    repositoryId: row.repositoryId,
-    taskId: row.taskId,
-    conversationId: row.conversationId,
-    eventType: "tasks.updated",
-    aggregateId: row.taskId,
-    aggregateVersion: taskUpdate.rows[0].version,
-    payload: {
-      resourceId: row.taskId,
-      resourceVersion: taskUpdate.rows[0].version,
-    },
-    traceId: originalTraceId(row),
-  });
-  await reconcileCoordinationForTerminalTask(transaction, {
-    organizationId: row.organizationId,
-    taskId: row.taskId,
-    traceId: originalTraceId(row),
-  });
-  await wakeSeatWaiters(transaction, {
-    organizationId: row.organizationId,
-    runId: row.runId,
-  });
+  if (!ended) throw new Error(conflict);
 }
 
 /** Audit operation recorded when the engine settles a step a pack runner owns. */
@@ -2493,8 +2478,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
     },
     async readRunStatus(runId, owner) {
       return await withPgTransaction(options.database, async (transaction) => {
-        await requireEngineOwner(transaction, runId, owner);
-        return await loadRunStatus(transaction, runId);
+        const status = await loadRunStatus(transaction, runId);
+        if (!hasEnded(status)) {
+          await requireEngineOwner(transaction, runId, owner);
+        }
+        return status;
       });
     },
     async read(key, owner) {
@@ -3329,18 +3317,19 @@ export function createBakeryFixedWorkflow(options: {
           }
           if (durationWait !== null) {
             if (durationWait.remainingMs > 0) {
+              const sleepMs = upToWholeSeconds(durationWait.remainingMs);
               const stretched = await step.run(
                 `extend-engine-owner-for-wait-${checkpoint}`,
                 () =>
                   repository.renewEngineOwner({
                     ...requireOwnerValue(owner),
-                    leaseMs: durationWait.remainingMs + ownerLeaseMs,
+                    leaseMs: sleepMs + ownerLeaseMs,
                   }),
               );
               if (!stretched) throw new EngineOwnerLostError();
               await step.sleep(
                 `wait-for-duration-${checkpoint}-${key.stepKey}-${key.iteration}`,
-                `${durationWait.remainingMs}ms`,
+                `${sleepMs}ms`,
               );
               const restored = await step.run(
                 `renew-engine-owner-after-wait-${checkpoint}`,

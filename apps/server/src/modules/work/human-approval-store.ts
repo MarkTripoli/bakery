@@ -31,6 +31,8 @@ import {
   type RunWait,
 } from "./human-approval.ts";
 import { PersonSeatStepInputSchema } from "./person-seat.ts";
+import { ENDED_RUN_STATUS_LIST } from "./ended-runs.ts";
+import { type EndedRun, endTaskWithRun } from "./run-end.ts";
 
 /**
  * The writers behind the `human.approval` step.
@@ -468,6 +470,7 @@ async function recordOutcome(
     outcome: string | null;
     reason?: string;
     status?: "completed" | "canceled";
+    traceId: string;
   },
 ): Promise<void> {
   if (input.outcome === null) return;
@@ -478,11 +481,21 @@ async function recordOutcome(
       ? "canceled"
       : "completed"
   );
-  await transaction.query(
-    `update bakery.workflow_runs
+  const ended = await transaction.query<Omit<EndedRun, "traceId">>(
+    `update bakery.workflow_runs as run
         set outcome = $3, outcome_reason = $4, finished_at = now(),
-            status = $5, updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2`,
+            status = $5, engine_owner_token = null,
+            engine_owner_lease_expires_at = null,
+            updated_at = now(), version = run.version + 1
+       from bakery.tasks as task
+      where run.organization_id = $1 and run.id = $2
+        and run.status not in ${ENDED_RUN_STATUS_LIST}
+        and task.organization_id = run.organization_id and task.id = run.task_id
+      returning run.organization_id as "organizationId", run.id as "runId",
+                run.task_id as "taskId", run.version as "runVersion",
+                task.application_id as "applicationId",
+                task.repository_id as "repositoryId",
+                task.conversation_id as "conversationId"`,
     [
       input.organizationId,
       input.runId,
@@ -491,6 +504,14 @@ async function recordOutcome(
       status,
     ],
   );
+  const run = ended.rows[0];
+  if (run !== undefined) {
+    await endTaskWithRun(
+      transaction,
+      { ...run, traceId: input.traceId },
+      status,
+    );
+  }
 }
 
 async function wakeRunWaitingOnApproval(
@@ -585,6 +606,15 @@ export async function decideHumanApproval(
     repositoryId: string | null;
   },
 ): Promise<{ outcome: string | null; version: number }> {
+  const asking = await transaction.query<{ ended: boolean }>(
+    `select run.status in ${ENDED_RUN_STATUS_LIST} as ended
+       from bakery.questions q
+       join bakery.workflow_runs run
+         on run.organization_id = q.organization_id and run.id = q.run_id
+      where q.organization_id = $1 and q.id = $2 and q.subject_type = 'run_step'
+      for update of run`,
+    [input.organizationId, input.approvalId],
+  );
   const loaded = await transaction.query<ApprovalRow>(
     `select id, organization_id, task_id, conversation_id, run_id, prompt,
             status, decision, decided_by, decided_at, expires_at, audience,
@@ -608,6 +638,7 @@ export async function decideHumanApproval(
   ) notFound();
   if (row.status === "answered") conflict("approval_decided");
   if (row.status !== "open") conflict(`approval_${row.status}`);
+  if (asking.rows[0]?.ended === true) conflict("approval_withdrawn");
   if (row.version !== input.expectedVersion) conflict("approval_stale");
   if (
     row.expires_at !== null && row.expires_at.getTime() <= Date.now()
@@ -744,6 +775,7 @@ export async function decideHumanApproval(
       runId: row.run_id,
       outcome,
       ...(input.note === undefined ? {} : { reason: input.note }),
+      traceId: input.traceId,
     });
     await wakeRunWaitingOnApproval(transaction, {
       organizationId: input.organizationId,
@@ -863,6 +895,7 @@ export async function expireHumanApprovals(
       runId: row.run_id,
       outcome: APPROVAL_EXPIRED_OUTCOME,
       reason: "The approval step expired after seven days without a decision.",
+      traceId: crypto.randomUUID(),
     });
     expired.push({ approvalId: row.id, runId: row.run_id });
   }
@@ -902,6 +935,7 @@ export async function stopRun(
     outcome: input.outcome,
     reason: input.reason,
     status: input.outcome === DONE_STOP_OUTCOME ? "completed" : "canceled",
+    traceId: input.traceId,
   });
   await appendDomainEvent(transaction, {
     organizationId: input.organizationId,

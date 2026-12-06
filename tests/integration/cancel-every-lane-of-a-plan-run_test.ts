@@ -6,7 +6,13 @@ import {
   registeredWorker,
   type WorkerFixture,
 } from "../helpers/worker-execution.ts";
-import { rows, type Seeded, seedPlanRun, state } from "../helpers/plan-run.ts";
+import {
+  rows,
+  type Seeded,
+  seedPlanRun,
+  state,
+  taskRead,
+} from "../helpers/plan-run.ts";
 import { compiled, type Step } from "../helpers/workflow-interpreter.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -146,6 +152,7 @@ Deno.test("a cancel reaches every live attempt of a plan run and ends its queued
     );
     assertEquals((await state(fixture, seeded)).run.status, "canceled");
     assertEquals((await state(fixture, seeded)).task.status, "canceled");
+    assertEquals((await taskRead(fixture, seeded)).stopped, false);
   }));
 
 Deno.test("a cancel of a plan run that no worker holds ends its queued jobs and its waits as well", () =>

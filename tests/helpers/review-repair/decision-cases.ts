@@ -1693,8 +1693,6 @@ export function registerDecisionCases(): void {
         "repair_selected",
       ],
     );
-    // Every reason a decision can take, bar the two that only a failed review
-    // job records, is reached by a table row.
     const reachable = new Set(
       TABLE_ROWS.flatMap(([, , cases]) =>
         cases.map((entry) => entry.expected.reason)
@@ -1702,7 +1700,7 @@ export function registerDecisionCases(): void {
     );
     assertEquals(
       DELIVERY_DECISION_REASONS.filter((reason) => !reachable.has(reason)),
-      ["reviewer_unavailable", "review_failed"],
+      ["reviewer_unavailable", "review_failed", "verifier_requested_changes"],
     );
     for (const [row, reason, cases] of TABLE_ROWS) {
       assert(cases.length > 0, `row ${row} has cases`);

@@ -62,6 +62,11 @@ const PHASES = {
     label: "bakery:blocked",
   },
   canceled: { code: 10, headline: "Canceled.", label: null },
+  reviewAskedForChanges: {
+    code: 11,
+    headline: "Stopped: the review asked for changes.",
+    label: "bakery:blocked",
+  },
 } as const satisfies Record<string, TicketProgressPhase>;
 
 /** The progress label a stored phase code put on the ticket, or null when it put none or the code is unknown. */
@@ -78,6 +83,7 @@ export function ticketProgressLabelOfCode(code: number | null): string | null {
 export function ticketProgressPhase(
   progress: TicketRequestProgress,
   verdict: TicketDeliveryVerdict,
+  stopReason: string | null = null,
 ): TicketProgressPhase | null {
   switch (progress) {
     case "admitted":
@@ -88,7 +94,9 @@ export function ticketProgressPhase(
     case "completed":
       return PHASES.delivered;
     case "failed":
-      return PHASES.failed;
+      return stopReason === "verifier_requested_changes"
+        ? PHASES.reviewAskedForChanges
+        : PHASES.failed;
     case "canceled":
       return PHASES.canceled;
     case "active":

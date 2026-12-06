@@ -1,4 +1,10 @@
-import { assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
 
@@ -14,6 +20,11 @@ Deno.test({
     try {
       const token = join(base, "enrollment-token");
       await Deno.writeTextFile(token, "unused-token\n", { mode: 0o600 });
+      const stale = join(base, "state", "mcp-stdio", "0".repeat(64), "server");
+      await Deno.mkdir(dirname(stale), { recursive: true, mode: 0o700 });
+      await Deno.writeTextFile(stale, "left by an earlier launch\n", {
+        mode: 0o500,
+      });
       const worker = new Deno.Command("/usr/bin/bash", {
         args: ["scripts/run-worker.sh"],
         cwd: WORKER_ROOT,
@@ -48,10 +59,97 @@ Deno.test({
         }
         await worker.status;
         assertStringIncludes(printed, STARTED, await errors);
+        await assertRejects(() => Deno.stat(stale), Deno.errors.NotFound);
       } finally {
         clearTimeout(deadline);
         await errors;
       }
+    } finally {
+      await Deno.remove(base, { recursive: true });
+    }
+  },
+});
+
+const STDIO_CHILD = new URL(
+  "../helpers/worker-launch-stdio.child.ts",
+  import.meta.url,
+).pathname;
+const STDIO_PROGRAM = new URL(
+  "../fixtures/stdio-mcp/answers-one-call.sh",
+  import.meta.url,
+).pathname;
+
+const quoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
+Deno.test({
+  name: "stdio MCP programs answer a tool call under run-worker.sh grants",
+  ignore: !cgroupRoot,
+  fn: async () => {
+    const base = await Deno.makeTempDir({ prefix: "bakery-worker-stdio-" });
+    try {
+      const body = await Deno.readTextFile(STDIO_PROGRAM);
+      const specs = await Promise.all(
+        [["allowed", body], ["sandboxed", `${body}\n`]].map(
+          async ([name, source]) => {
+            const command = join(base, "programs", name!);
+            await Deno.mkdir(dirname(command), { recursive: true });
+            await Deno.writeTextFile(command, source!, { mode: 0o700 });
+            const artifactDigest = createHash("sha256").update(source!)
+              .digest("hex");
+            return { command, args: [], artifactDigest };
+          },
+        ),
+      );
+      const shim = join(base, "shim");
+      await Deno.mkdir(shim);
+      await Deno.writeTextFile(
+        join(shim, "deno"),
+        `#!/usr/bin/bash
+args=("$@")
+last=$((\${#args[@]} - 1))
+if [[ "\${args[$last]}" == src/main.ts ]]; then
+  args=("\${args[0]}" --config=deno.json "\${args[@]:1:last-1}"
+    ${quoted(STDIO_CHILD)} ${quoted(JSON.stringify(specs))})
+fi
+exec ${quoted(Deno.execPath())} "\${args[@]}"
+`,
+        { mode: 0o700 },
+      );
+      const launched = await new Deno.Command("/usr/bin/bash", {
+        args: ["scripts/run-worker.sh"],
+        cwd: WORKER_ROOT,
+        clearEnv: true,
+        env: {
+          PATH: `${shim}:${dirname(Deno.execPath())}:/usr/bin:/bin`,
+          HOME: base,
+          DENO_DIR: await denoCacheDirectory(),
+          BAKERY_ENV: "test",
+          BAKERY_SERVER_URL: "http://127.0.0.1:9",
+          BAKERY_WORKER_CGROUP_ROOT: cgroupRoot!,
+          BAKERY_WORKER_STATE_DIR: join(base, "state"),
+          BAKERY_WORKER_CAPABILITIES: "git",
+          BAKERY_WORKER_MCP_STDIO_ALLOWLIST: `${specs[0]!.artifactDigest},${
+            "0".repeat(64)
+          }`,
+          BAKERY_WORKER_MCP_STDIO_PROGRAMS: specs.map((spec) => spec.command)
+            .join(","),
+        },
+        signal: AbortSignal.timeout(120_000),
+      }).output();
+      const printed = new TextDecoder().decode(launched.stdout);
+      const report = printed.split("\n")
+        .find((line) => line.startsWith("STDIO_LAUNCH "));
+      assert(report, new TextDecoder().decode(launched.stderr));
+      const { calls, wider } = JSON.parse(report.slice("STDIO_LAUNCH ".length));
+      const content = [{ type: "text", text: "answered" }];
+      assertEquals(calls, [
+        { isolation: "allowlisted", content },
+        { isolation: "sandbox", content },
+      ]);
+      assertEquals(
+        Object.entries(wider).filter(([, state]) => state === "granted"),
+        [],
+      );
     } finally {
       await Deno.remove(base, { recursive: true });
     }

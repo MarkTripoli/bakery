@@ -60,6 +60,7 @@ export const DELIVERY_DECISION_REASONS = Object.freeze(
     "repair_budget_exhausted",
     "reviewer_unavailable",
     "review_failed",
+    "verifier_requested_changes",
   ] as const,
 );
 export type DeliveryDecisionReason = typeof DELIVERY_DECISION_REASONS[number];
@@ -90,6 +91,7 @@ export const DELIVERY_REASON_DECISIONS: Readonly<
   repair_budget_exhausted: "stop",
   reviewer_unavailable: "stop",
   review_failed: "stop",
+  verifier_requested_changes: "stop",
 });
 
 /** True when `reason` is a legal explanation for `decision`. */

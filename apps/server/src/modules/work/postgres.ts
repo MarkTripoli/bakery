@@ -96,6 +96,7 @@ export type TaskRow = {
   base_revision: string | null;
   approval_policy: TaskApprovalPolicy | null;
   planning_only: boolean;
+  stopped?: boolean;
 };
 export type TaskScopeRow = Pick<
   TaskRow,
@@ -133,7 +134,21 @@ export const TASK_COLUMNS = `id, application_id, repository_id, conversation_id,
   parent_task_id, title, description, task_type, status, priority, created_by,
   current_run_id, archived_at, created_at, updated_at, version,
   repository_profile_id, repository_profile_revision, repository_profile_digest,
-  observation_id, observation_digest, base_revision, approval_policy, planning_only`;
+  observation_id, observation_digest, base_revision, approval_policy, planning_only,
+  exists (
+    select 1 from bakery.workflow_runs as ended
+     where ended.organization_id = tasks.organization_id
+       and ended.id = tasks.current_run_id
+       and (
+         (ended.status = 'canceled' and ended.outcome is not null)
+         or (ended.status = 'failed' and exists (
+           select 1 from bakery.run_steps as lapsed
+            where lapsed.organization_id = ended.organization_id
+              and lapsed.run_id = ended.id
+              and lapsed.error->>'code' = 'APPROVAL_EXPIRED'
+         ))
+       )
+  ) as stopped`;
 
 export function toIso(value: Date | string): string {
   return value instanceof Date
@@ -170,6 +185,7 @@ export function toTask(row: TaskRow) {
     baseSha: row.base_revision,
     approvalPolicy: row.approval_policy ?? null,
     planningOnly: row.planning_only,
+    ...(row.stopped === undefined ? {} : { stopped: row.stopped }),
   };
 }
 export function requireTaskApplication(

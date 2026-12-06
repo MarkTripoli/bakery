@@ -1009,6 +1009,54 @@ test("a disputed stop with no documents to open says what happened and offers no
   await expect(now.locator(".ui-inline:empty")).toHaveCount(0);
 });
 
+for (
+  const [name, verdictArtifactId, next] of [
+    ["its review to open", uuid(703), "Read the review, then start a new run."],
+    ["no document to open", null, "Start a new run."],
+  ] as const
+) {
+  test(`a review of the built work that asks for changes stops with ${name} (#429)`, async ({ page, isMobile }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await mockRun(page, { ...FAILED_RUN, stage: "review" });
+    await quietTaskReads(page);
+    const stop = {
+      ...decisionRow(1, "stop", "verifier_requested_changes", NEW),
+      verdictArtifactId,
+    };
+    await mockDelivery(page, {
+      ...CLEAN,
+      decisions: [...CLEAN.decisions, stop],
+    });
+    await page.goto(`/tasks/${id}`);
+    const now = page.getByTestId("delivery-section").getByTestId(
+      "delivery-now",
+    );
+    await expect(page.locator('[data-ui-region="stage-strip"]'))
+      .toContainText("Review · Failed here");
+    await expect(now).toContainText("The review asked for changes");
+    await expect(now).toContainText(
+      `The review of the built work asked for changes, so it can't merge. ${next}`,
+    );
+    await expect(now).toHaveAttribute("data-variant", "warning");
+    await expect(page.getByTestId("delivery-settled-checks"))
+      .toContainText("2 checks passed");
+    await expect(page.getByTestId("delivery-settled-review")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Merge", exact: true }))
+      .toHaveCount(0);
+    if (verdictArtifactId === null) {
+      await expect(now.getByRole("link")).toHaveCount(0);
+      return;
+    }
+    await expect(now.getByRole("link", { name: "Open the review" }))
+      .toHaveAttribute("href", `/tasks/${id}/artifacts/${verdictArtifactId}`);
+    await still(page, "verdict-stop");
+  });
+}
+
 test("a disputed stop with one document links it and says to read it (#429)", async ({ page }) => {
   await mockRun(page, FAILED_RUN);
   await mockDelivery(

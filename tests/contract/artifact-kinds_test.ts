@@ -174,6 +174,7 @@ Deno.test("the platform rule types are the whole closed set", () => {
       "linesAtMost",
       "numberedPhases",
       "numberedScenes",
+      "statedVerdict",
       "probedMediaType",
       "maxPixels",
       "maxDurationSeconds",

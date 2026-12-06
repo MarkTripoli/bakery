@@ -1,3 +1,4 @@
+import { DOCUMENT_VERDICT_METADATA } from "@bakery/contracts/artifact-kinds";
 import { FAULTS, StandardError } from "@bakery/contracts/http";
 import {
   type DeliveryDecisionKind,
@@ -462,6 +463,113 @@ export async function finalizeOrDenyReview(
     });
     if (inserted !== 1) throw new Error("REVIEW_DENIAL_AUDIT_INSERT_FAILED");
     return error;
+  }
+}
+
+export const VERDICT_STOP_OPERATION = "delivery.verdict.stop";
+
+type VerdictRow = {
+  input: unknown;
+  run_id: string;
+  run_step_id: string;
+};
+
+export async function recordCandidateVerdict(
+  transaction: PgTransactionClient,
+  input: FinalizeInput,
+): Promise<void> {
+  const { attempt, identity, jobId, metadata } = input;
+  const organizationId = attempt.organization_id;
+  const versionId = publishedVersionId(input.resultPayload);
+  if (versionId === null) return;
+  const found = await transaction.query<VerdictRow>(
+    `select job.input, step.run_id, step.id as run_step_id
+       from bakery.jobs job
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+       join bakery.artifact_versions version
+         on version.organization_id = step.organization_id
+        and version.run_step_id = step.id
+      where job.organization_id = $1 and job.id = $2 and version.id = $3
+        and version.metadata ->> $4 = 'changes'`,
+    [organizationId, jobId, versionId, DOCUMENT_VERDICT_METADATA],
+  );
+  const job = found.rows[0];
+  if (job === undefined) return;
+  const facts = await loadRunLoopFacts(transaction, {
+    organizationId,
+    runId: job.run_id,
+  });
+  const limits = facts.reviewLoop;
+  if (limits === null) return;
+  const headSha = reviewedCandidate(facts, job.input);
+  if (headSha === null) return;
+  const pins = await deriveReviewPins(job.input).catch((error) => {
+    if (!(error instanceof StandardError)) throw error;
+    return null;
+  });
+  const decisionId = crypto.randomUUID();
+  const reason: DeliveryDecisionReason = "verifier_requested_changes";
+  await insertDeliveryDecision(transaction, {
+    id: decisionId,
+    organizationId,
+    runId: job.run_id,
+    ordinal: facts.decisionCount,
+    reviewCycleId: null,
+    decision: "stop",
+    reason,
+    headSha,
+    baseSha: pins?.baseSha ?? null,
+    policyDigest: pins?.policyDigest ?? null,
+    failedChecks: [],
+    blockingFingerprints: [],
+    limits,
+  });
+  const audited = await appendAudit(transaction, {
+    organizationId,
+    principalId: identity.host.principal_id,
+    operation: VERDICT_STOP_OPERATION,
+    resourceType: "job_attempt",
+    resourceId: attempt.id,
+    requestId: metadata.requestId,
+    traceId: metadata.traceId,
+    details: {
+      jobId,
+      runId: job.run_id,
+      runStepId: job.run_step_id,
+      versionId,
+      headSha,
+      decisionId,
+      decision: "stop",
+      reason,
+    },
+  });
+  if (audited !== 1) throw new Error("VERDICT_STOP_AUDIT_INSERT_FAILED");
+}
+
+function publishedVersionId(resultPayload: unknown): string | null {
+  const versionId = (resultPayload as {
+    artifacts?: readonly { versionId?: unknown }[];
+  } | null)?.artifacts?.[0]?.versionId;
+  return typeof versionId === "string" ? versionId : null;
+}
+
+function reviewedCandidate(
+  facts: RunLoopFacts,
+  jobInput: unknown,
+): string | null {
+  const revision = (jobInput as { revision?: unknown } | null)?.revision;
+  if (typeof revision !== "string") return null;
+  try {
+    return candidateHeadSha(facts.snapshot, facts.stepOutputs) === revision
+      ? revision
+      : null;
+  } catch (error) {
+    if (
+      error instanceof Error && error.message === "WORKFLOW_INPUT_UNRESOLVED"
+    ) return null;
+    throw error;
   }
 }
 

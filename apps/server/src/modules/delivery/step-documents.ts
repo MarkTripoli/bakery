@@ -40,6 +40,7 @@ export function renderReviewRecord(report: ReviewReport): string {
     }, ${report.blockingFindings} blocking.`;
   return markdown([
     "## Review",
+    `Verdict: ${report.blockingFindings === 0 ? "approve" : "changes"}`,
     `Reviewed commit \`${report.headSha}\`. ${summary}`,
     ...report.findings.flatMap((finding, index) =>
       findingSection(finding, index + 1)

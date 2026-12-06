@@ -302,3 +302,61 @@ export async function addWorktree(
     ? { state: "ready", added: true }
     : { state: "unavailable", added: true };
 }
+
+export class UnaddressableCheckoutName extends Error {
+  constructor() {
+    super("CHECKOUT_NAME_UNADDRESSABLE");
+  }
+}
+
+export async function removeEscapingSymlinks(
+  worktree: string,
+): Promise<number> {
+  const root = await Deno.realPath(worktree);
+  let removed = 0;
+  const pending = [worktree];
+  while (pending.length > 0) {
+    const directory = pending.pop()!;
+    for await (const entry of Deno.readDir(directory)) {
+      if (entry.name.includes("\ufffd")) throw new UnaddressableCheckoutName();
+      const path = join(directory, entry.name);
+      if (entry.isDirectory) {
+        pending.push(path);
+        continue;
+      }
+      if (!entry.isSymlink) continue;
+      let target: string | undefined;
+      try {
+        target = await Deno.realPath(path);
+      } catch {
+        target = undefined;
+      }
+      if (
+        target !== undefined &&
+        (target === root || target.startsWith(`${root}/`))
+      ) continue;
+      await Deno.remove(path);
+      removed++;
+    }
+  }
+  return removed;
+}
+
+export async function worktreeState(
+  worktree: string,
+  gitMs: number,
+): Promise<string | undefined> {
+  try {
+    const status = await git(worktree, [
+      "status",
+      "--porcelain=v1",
+      "-z",
+      "--untracked-files=all",
+    ], gitMs);
+    return status === "aborted" || status.code !== 0
+      ? undefined
+      : status.stdout;
+  } catch {
+    return undefined;
+  }
+}

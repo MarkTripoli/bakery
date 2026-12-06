@@ -33,6 +33,7 @@ import type {
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { readRepairTries } from "./repair-tries.ts";
 import { type DeliveryDispute, loadDeliveryDispute } from "./dispute-read.ts";
+import { loadVerdictArtifactId } from "./verdict-read.ts";
 import {
   DECISION_REVIEW_STATUSES,
   type DecisionReviewStatus,
@@ -391,6 +392,7 @@ export function toReviewCycle(row: ReviewCycleRow) {
 export function toDeliveryDecision(
   row: DeliveryDecisionRow,
   dispute: DeliveryDispute | null = null,
+  verdictArtifactId: string | null = null,
 ) {
   if (
     !isDeliveryDecision(row.decision) ||
@@ -414,6 +416,9 @@ export function toDeliveryDecision(
     blockingFingerprints: row.blocking_fingerprints,
     limits: row.limits,
     ...(dispute === null ? {} : { dispute }),
+    ...(row.reason === "verifier_requested_changes"
+      ? { verdictArtifactId }
+      : {}),
     createdAt,
     updatedAt: createdAt,
     version: 1,
@@ -595,6 +600,9 @@ export function createRunDeliveryDecisionsListHandler(secret: string) {
         row,
         row.reason === "dispute_upheld"
           ? await loadDeliveryDispute(transaction, organizationId, row.id)
+          : null,
+        row.reason === "verifier_requested_changes"
+          ? await loadVerdictArtifactId(transaction, organizationId, row.id)
           : null,
       ));
     }

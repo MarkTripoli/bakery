@@ -48,6 +48,7 @@ import {
   effectiveApprovalPolicy,
   REVIEW_STAGE,
 } from "../work/stage-policy.ts";
+import { openSignOffOnEndedRun } from "../work/ended-runs.ts";
 import {
   DEFAULT_QUESTION_TTL_SECONDS,
   queueAgentRequest,
@@ -101,6 +102,7 @@ type ApprovalRow = {
  * stale approval keeps the stage paused before any sweep runs.
  */
 const EFFECTIVE_STATUS = `case
+  when ${openSignOffOnEndedRun("q")} then 'withdrawn'
   when q.status = 'open' and q.expires_at is not null and q.expires_at <= now()
     then 'expired'
   when q.status = 'answered' and q.decision = 'approve'

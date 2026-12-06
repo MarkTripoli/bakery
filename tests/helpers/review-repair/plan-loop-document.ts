@@ -86,14 +86,45 @@ function writingDocuments<T>(document: T): T {
   );
 }
 
+function verifyingTheCandidate(
+  document: ReturnType<typeof flatPlanDocument>,
+) {
+  const verification = {
+    id: "verification",
+    needs: ["repair"],
+    uses: "agent.freeform",
+    role: "reviewer",
+    outputs: [{ name: "verification", kind: "bakery-verification" }],
+    with: {
+      repositoryId: "$input.repositoryId",
+      revision: "$delivery.headSha",
+      prompt: "Check the built work.",
+      maxTurns: 3,
+      timeout: "PT5M",
+      maxCostUsd: 1,
+      allowedTools: ["read"],
+    },
+  };
+  return {
+    ...document,
+    steps: [...document.steps, verification] as typeof document.steps,
+  };
+}
+
 export function reviewedPlanDocument(
   options: Parameters<typeof flatPlanDocument>[0] & {
     readonly phases?: boolean;
     readonly documents?: boolean;
+    readonly verification?: boolean;
   },
 ) {
   const flat = flatPlanDocument(options);
-  const document = options.documents === true ? writingDocuments(flat) : flat;
+  const verified = options.verification === true
+    ? verifyingTheCandidate(flat)
+    : flat;
+  const document = options.documents === true
+    ? writingDocuments(verified)
+    : verified;
   return options.phases === true ? inPhases(document) : document;
 }
 

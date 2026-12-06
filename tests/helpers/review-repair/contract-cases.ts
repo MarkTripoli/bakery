@@ -109,6 +109,7 @@ function registerVocabularyCases(): void {
       "repair_budget_exhausted",
       "reviewer_unavailable",
       "review_failed",
+      "verifier_requested_changes",
     ]);
     for (
       const list of [
@@ -173,7 +174,7 @@ function registerVocabularyCases(): void {
     const stops = DELIVERY_DECISION_REASONS.filter((reason) =>
       reason !== "clean" && reason !== "repair_selected"
     );
-    assertEquals(stops.length, 10);
+    assertEquals(stops.length, 11);
     for (const reason of stops) {
       assertEquals(DELIVERY_REASON_DECISIONS[reason], "stop", reason);
     }

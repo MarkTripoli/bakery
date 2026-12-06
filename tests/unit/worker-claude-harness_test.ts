@@ -713,8 +713,10 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       `${scratch.dir}/worker-state/claude-harness/${value.attemptId}/config`;
     const flag = args.indexOf("--disallowedTools");
     assert(flag >= 0, "the deny list is missing");
-    assertEquals(args.slice(flag + 1, flag + 3), [
+    assertEquals(args.slice(flag + 1, flag + 5), [
       `Read(/${config}/**)`,
+      `Glob(/${config}/**)`,
+      `Grep(/${config}/**)`,
       `Edit(/${config}/**)`,
     ]);
     // Deny rules come after the allow list so deny wins in the pinned CLI.
@@ -986,6 +988,7 @@ ${body}`,
   return {
     outcome,
     value,
+    dir: scratch.dir,
     published: published.map((bytes) => new TextDecoder().decode(bytes)),
     args: await read(argsPath),
     prompt: await read(promptPath),
@@ -1029,6 +1032,15 @@ Deno.test({
     assert(run.args.includes("--max-budget-usd\n1\n"));
     assertFalse(run.args.includes("Edit"));
     assertFalse(run.args.includes("Bash"));
+    const args = run.args.split("\n");
+    const config =
+      `${run.dir}/worker-state/claude-harness/${run.value.attemptId}/config`;
+    const flag = args.indexOf("--disallowedTools");
+    assertEquals(args.slice(flag + 1, flag + 4), [
+      `Read(/${config}/**)`,
+      `Glob(/${config}/**)`,
+      `Grep(/${config}/**)`,
+    ]);
   },
 });
 

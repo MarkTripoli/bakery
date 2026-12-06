@@ -949,7 +949,7 @@ async function freeformRun(
         ReturnType<typeof pinnedBrief>
       >["readAttemptContext"];
     },
-  extra: { assignment?: Record<string, unknown> } = {},
+  extra: { assignment?: Record<string, unknown>; checkout?: boolean } = {},
 ) {
   const scratch = await prepareScratchRepository("bakery-pi-freeform-");
   const argsPath = `${scratch.dir}/pi-args.txt`;
@@ -989,7 +989,13 @@ done
     ...localAssignment(),
     action: "agent.freeform",
     agentSessionId: crypto.randomUUID(),
-    input: { ...FREEFORM_INPUT, ...input },
+    input: {
+      ...FREEFORM_INPUT,
+      ...input,
+      ...(extra.checkout
+        ? { repositoryId: crypto.randomUUID(), revision: scratch.baseSha }
+        : {}),
+    },
     ...extra.assignment,
   } as unknown as JobAssignment;
   const outcome = await createPiHarnessExecutor({
@@ -1057,8 +1063,25 @@ Deno.test({
     assertEquals(run.published, ["the final answer"]);
     assertStringIncludes(run.prompt, FREEFORM_INPUT.prompt);
     assertStringIncludes(run.args, "--tools\nread\n");
+    assertFalse(run.args.includes("--no-approve"));
     assertFalse(run.args.includes("edit"));
     assertFalse(run.args.includes("bash"));
+  },
+});
+
+Deno.test({
+  name: "Pi freeform reading a checkout ignores the files it brings (#429)",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const run = await freeformRun(
+      [turn("ok"), settled].join("\n"),
+      {},
+      20_000,
+      undefined,
+      { checkout: true },
+    );
+    assertEquals(freeformResult(run.outcome).status, "completed");
+    assertStringIncludes(run.args, "--no-context-files\n--no-approve\n");
   },
 });
 

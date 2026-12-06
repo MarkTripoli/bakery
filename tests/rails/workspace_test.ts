@@ -113,7 +113,8 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(!stackRunner.includes('"--allow-net"'));
   assert(!stackRunner.includes('"--allow-sys=hostname"'));
 
-  assert(stackRunner.includes("readWorkerLaunchPermissions"));
+  assert(stackRunner.includes('args: ["scripts/run-worker.sh"]'));
+  assert(!stackRunner.includes("src/main.ts"));
   assert(stackRunner.includes("clearEnv: service.clearEnv"));
   assert(stackRunner.includes('command: "bash"'));
   assert(stackRunner.includes('args: ["scripts/run-main.sh"]'));
@@ -154,7 +155,16 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(workerLauncher.includes("BAKERY_WORKER_OUTPUT_REDACTION_SECRETS"));
   assert(workerLauncher.includes("BAKERY_WORKER_LAUNCH_ID"));
   assert(workerLauncher.includes("exec deno run \\"));
-  assertEquals((workerLauncher.match(/--no-prompt/g) ?? []).length, 2);
+  assertEquals((workerLauncher.match(/deno run/g) ?? []).length, 3);
+  assertEquals((workerLauncher.match(/--no-prompt/g) ?? []).length, 3);
+  for (
+    const script of [workerPackage.scripts.dev, workerPackage.scripts.start]
+  ) {
+    for (const name of ["ALLOWLIST", "PROGRAMS"]) {
+      const variable = `BAKERY_WORKER_MCP_STDIO_${name}`;
+      assert(script.includes(`${variable}="\${${variable}:-}"`), variable);
+    }
+  }
   assert(workerLauncher.includes('"--allow-read=${worker_grants[0]}"'));
   assert(workerLauncher.includes('"--allow-write=${worker_grants[1]}"'));
   assert(workerLauncher.includes('"--allow-net=${worker_grants[2]}"'));
@@ -182,6 +192,13 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(
     workerComposeService.includes("BAKERY_WORKER_OUTPUT_REDACTION_SECRETS"),
   );
+  for (const name of ["ALLOWLIST", "PROGRAMS"]) {
+    const variable = `BAKERY_WORKER_MCP_STDIO_${name}`;
+    assert(
+      workerComposeService.includes(`${variable}: \${${variable}:-}`),
+      variable,
+    );
+  }
   assert(workerComposeService.includes("cgroup.events"));
   assert(workerComposeService.includes("cgroup.procs"));
   assert(workerComposeService.includes("cgroup.kill"));
@@ -506,7 +523,6 @@ Deno.test("root stack keeps the worker behind the explicit worker profile", () =
       mode,
       root: "/workspace/",
       inherited,
-      denoPath: "/bin/deno",
     });
     assertEquals(defaultServices.length, 2);
     assertEquals(defaultServices[0], {
@@ -529,10 +545,10 @@ Deno.test("root stack keeps the worker behind the explicit worker profile", () =
         BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: "/run/secrets/worker-enrollment",
         BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker",
       },
-      denoPath: "/bin/deno",
     });
     assertEquals(services.length, 3);
-    assertEquals(services[1].command, "/bin/deno");
+    assertEquals(services[1].command, "bash");
+    assertEquals(services[1].args, ["scripts/run-worker.sh"]);
     assertEquals(services[1].cwd, "/workspace/apps/worker");
     assertEquals(services[1].clearEnv, true);
     assertEquals(Object.keys(services[1].env).sort(), [
@@ -585,15 +601,10 @@ Deno.test("root stack keeps the worker behind the explicit worker profile", () =
       BAKERY_WORKER_CGROUP_ROOT: "/sys/fs/cgroup/bakery-worker",
       BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: "/run/secrets/worker-enrollment",
       BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker",
+      BAKERY_WORKER_NATIVE_SMOKE: "1",
     },
-    denoPath: "/bin/deno",
   });
   const productionWorker = productionServices[1];
-  assert(
-    !productionWorker.args.some((argument) =>
-      argument.includes("BAKERY_WORKER_NATIVE_SMOKE")
-    ),
-  );
   assert(!Object.hasOwn(productionWorker.env, "BAKERY_WORKER_NATIVE_SMOKE"));
 });
 
@@ -605,7 +616,6 @@ Deno.test("root stack rejects malformed web ports before spawning", () => {
           mode: "dev",
           root: "/workspace/",
           inherited: { BAKERY_WEB_PORT },
-          denoPath: "/bin/deno",
         }),
       Error,
       "WEB_PORT_INVALID",

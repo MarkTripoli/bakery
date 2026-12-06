@@ -339,7 +339,9 @@ function Settled(
   >,
 ) {
   const { locale, timeZone, translate: t } = useI18n();
-  const { checks, review } = model;
+  const { checks, review, now } = model;
+  const reviewAskedForChanges = now.kind === "stopped" &&
+    now.reason === "verifier_requested_changes";
   const lines: ReactNode[] = [];
   if (checks.rows.length === 0) {
     lines.push(
@@ -382,7 +384,7 @@ function Settled(
           </Line>,
         );
       }
-    } else if (review.status === "approved") {
+    } else if (review.status === "approved" && !reviewAskedForChanges) {
       lines.push(
         <Line done key="review" testId="delivery-settled-review">
           <UI.Text>{t("tasks.delivery.settled.reviewClean")}</UI.Text>

@@ -331,6 +331,29 @@ Deno.test("each stop reason gives a stopped card with what the sentence needs", 
   });
 });
 
+Deno.test("a verdict stop is a stopped card that names the review to open, with no findings to accept", () => {
+  const model = deliveryModel(input({
+    decisions: [
+      decision({
+        ordinal: 0,
+        decision: "stop",
+        reason: "verifier_requested_changes",
+        verdictArtifactId: "artifact-verdict",
+      }),
+    ],
+  }));
+  assertEquals(model.now, {
+    kind: "stopped",
+    reason: "verifier_requested_changes",
+    max: 2,
+    blocking: 0,
+    unavailableChecks: 0,
+    findingTitle: null,
+    verdictArtifactId: "artifact-verdict",
+    merged: false,
+  });
+});
+
 Deno.test("a stopped card says a merge happened only when an attempt merged", () => {
   const stopped = (attempts: Parameters<typeof attempt>[0][]) =>
     deliveryModel(input({
