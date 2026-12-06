@@ -1368,6 +1368,9 @@ test("ticked sends gates plan; cleared sends gates none and the choice survives 
   await field.title(page).fill(task.title);
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    approvalPolicy: { plan: "automatic", gates: "none" },
+  });
   expect(seen.runs[0].body).toEqual({
     presetId: "deliver-lean",
     repositoryProfileId: profileId,
@@ -1389,6 +1392,9 @@ test("left ticked, a Deliver template run is sent with gates plan", async ({ pag
     presetId: "deliver-oneshot",
     gates: "plan",
   });
+  expect(seen.tasks[0].body).toMatchObject({
+    approvalPolicy: { plan: "automatic", gates: "plan" },
+  });
 });
 
 test("switching from a Deliver template to Fixed coding sends no gates", async ({ page }) => {
@@ -1403,6 +1409,7 @@ test("switching from a Deliver template to Fixed coding sends no gates", async (
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.runs[0].body).not.toHaveProperty("gates");
+  expect(seen.tasks[0].body).not.toHaveProperty("approvalPolicy");
 });
 
 test("Plan first and no workflow send no run, so no approval choice", async ({ page }) => {

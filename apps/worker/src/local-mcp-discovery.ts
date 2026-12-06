@@ -34,6 +34,7 @@ export async function discoverLocalMcpServers(
   client: DiscoveryClient,
   options: Readonly<{
     allowlist: readonly string[];
+    workDir?: string;
     launch?: typeof launchStdioMcpServer;
     signal?: AbortSignal;
   }>,
@@ -53,6 +54,7 @@ export async function discoverLocalMcpServers(
       try {
         const server = await launch(item.launchSpec, {
           allowlist: options.allowlist,
+          workDir: options.workDir,
           signal: options.signal,
         });
         let listed;

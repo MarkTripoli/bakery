@@ -486,6 +486,7 @@ export async function main(
             };
         }, {
           stdioAllowlist: config.mcpStdioAllowlist ?? [],
+          stdioWorkDir: config.mcpStdioWorkDir,
           sessionServerUrl: config.serverUrl,
         }),
         inner: checkedExecutor,
@@ -654,7 +655,10 @@ export async function main(
     Deno.addSignalListener("SIGTERM", drainForSigterm);
     Deno.addSignalListener("SIGINT", drainForSigint);
     const localDiscovery = claudeHarness
-      ? startLocalMcpDiscovery(client, config.mcpStdioAllowlist ?? [])
+      ? startLocalMcpDiscovery(client, {
+        allowlist: config.mcpStdioAllowlist ?? [],
+        workDir: config.mcpStdioWorkDir,
+      })
       : undefined;
     try {
       await supervisor.run();
@@ -698,13 +702,13 @@ export async function main(
 
 function startLocalMcpDiscovery(
   client: WorkerApiClient,
-  allowlist: readonly string[],
+  stdio: Readonly<{ allowlist: readonly string[]; workDir?: string }>,
 ): { stop(): void } {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const pass = async () => {
     const outcomes = await discoverLocalMcpServers(client, {
-      allowlist,
+      ...stdio,
       signal: controller.signal,
     }).catch(() => []);
     for (const outcome of outcomes) {

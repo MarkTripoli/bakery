@@ -248,6 +248,7 @@ export async function createPresetTask(
     title?: string;
     description?: string;
     taskType?: "feature" | "bug" | "epic" | "maintenance";
+    approvalPolicy?: Record<string, unknown>;
     idempotencyKey?: string;
   } = {},
 ): Promise<PresetTask> {
@@ -261,6 +262,7 @@ export async function createPresetTask(
         taskType: options.taskType ?? "feature",
         title: options.title ?? "Add upload retry",
         description: options.description ?? "Retry failed uploads twice.",
+        approvalPolicy: options.approvalPolicy,
       },
     }),
     201,
