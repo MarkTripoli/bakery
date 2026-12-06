@@ -884,7 +884,7 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "e7070c3b65bc99bdb37783135fef1da1b49ecca8",
+    "9a0c8a1941be8ae2de419a76cfc2dbf11a783617",
   ];
   const loopClockOnB0d8Base = "b0d8fdfd71f503ab422750709a7f84696ac456ca";
   const loopClockOnB0d8Digest =
