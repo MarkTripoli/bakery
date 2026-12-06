@@ -1,9 +1,11 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -324,4 +326,123 @@ Deno.test("the read-only root passes only the named variables, without the PWD b
   });
   assertEquals(run.code, 0, run.err);
   assertEquals(run.out.trim().split("\n"), ["KEEP=1"]);
+});
+
+const LOADER = "/lib64/ld-linux-x86-64.so.2";
+
+function debianLoaderLayout(directory: string, script: string, tail: string[]) {
+  const ldd = join(directory, "ldd");
+  writeFileSync(
+    ldd,
+    [
+      "#!/usr/bin/bash",
+      "set -o pipefail",
+      "/opt/ldd \"$@\" 2>&1 | /usr/bin/sed -E 's#^([[:space:]]*/lib64/ld-linux-x86-64\\.so\\.2) => [^ ]+#\\1#'",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(ldd, 0o755);
+  const usr = readdirSync("/usr").filter((name) => name !== "lib64")
+    .flatMap((name) => ["--ro-bind", `/usr/${name}`, `/usr/${name}`]);
+  return [
+    "--unshare-user",
+    "--tmpfs",
+    "/",
+    ...usr,
+    "--dir",
+    "/usr/lib64",
+    "--symlink",
+    "/usr/lib/ld-linux-x86-64.so.2",
+    "/usr/lib64/ld-linux-x86-64.so.2",
+    "--symlink",
+    "usr/bin",
+    "/bin",
+    "--symlink",
+    "usr/bin",
+    "/sbin",
+    "--symlink",
+    "usr/lib",
+    "/lib",
+    "--symlink",
+    "usr/lib64",
+    "/lib64",
+    "--ro-bind",
+    "/etc",
+    "/etc",
+    "--tmpfs",
+    "/tmp",
+    "--ro-bind",
+    "/usr/bin/ldd",
+    "/opt/ldd",
+    "--ro-bind",
+    ldd,
+    "/usr/bin/ldd",
+    "--dev",
+    "/dev",
+    "--proc",
+    "/proc",
+    "--ro-bind",
+    script,
+    "/launch.sh",
+    "--",
+    ENV,
+    "-i",
+    ...tail,
+  ];
+}
+
+function inDebianLoaderLayout(script: string, tail: string[]): Result {
+  const directory = scratch();
+  try {
+    const run = spawnSync(
+      "/usr/bin/bwrap",
+      debianLoaderLayout(directory, script, tail),
+      { env: {}, encoding: "utf8" },
+    );
+    return { code: run.status, out: run.stdout, err: run.stderr };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const debianLoaderLayoutBuilds = existsSync(LOADER) &&
+  existsSync("/usr/lib/ld-linux-x86-64.so.2") &&
+  inDebianLoaderLayout(source, ["/usr/bin/ldd", "/usr/bin/true"]).out
+    .includes(`${LOADER} (`);
+
+Deno.test({
+  name:
+    "a loader whose parent is a symlink to a directory the sandbox lacks still runs",
+  ignore: !debianLoaderLayoutBuilds,
+  fn() {
+    const result = inDebianLoaderLayout(source, [
+      "/launch.sh",
+      "--exec",
+      "/usr/bin/true",
+      "--",
+      "/usr/bin/true",
+    ]);
+    assertEquals(result.code, 0, result.err);
+  },
+});
+
+Deno.test("an exec named through a symlinked directory outside the system links runs", () => {
+  const directory = scratch();
+  try {
+    const real = join(directory, "real");
+    mkdirSync(real);
+    copyFileSync("/usr/bin/true", join(real, "prog"));
+    chmodSync(join(real, "prog"), 0o755);
+    const linked = spawnSync("/usr/bin/ln", [
+      "-s",
+      real,
+      join(directory, "link"),
+    ]);
+    assertEquals(linked.status, 0);
+    const program = join(directory, "link", "prog");
+    const result = launch(["--exec", program, "--", program]);
+    assertEquals(result.code, 0, result.err);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

@@ -93,7 +93,16 @@ declare -A seen
 closure=()
 
 canonical_alias() {
-  local directory=${1%/*} name=${1##*/} real_directory
+  local top=${1#/} directory=${1%/*} name=${1##*/} real_directory
+  top=/${top%%/*}
+  case "$top" in
+    /bin | /sbin | /lib | /lib64) ;;
+    *) printf '%s' "$1"; return 0 ;;
+  esac
+  if [ "$top" = "$1" ] || [ ! -L "$top" ]; then
+    printf '%s' "$1"
+    return 0
+  fi
   real_directory=$("$READLINK" -f -- "${directory:-/}") || refuse "unreadable $1"
   printf '%s/%s' "${real_directory%/}" "$name"
 }
