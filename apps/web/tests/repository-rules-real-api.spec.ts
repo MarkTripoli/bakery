@@ -16,20 +16,6 @@ import {
 } from "./helpers/repository-rules-fixtures.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
-/**
- * Browser proof of the repository rules page (`/projects/repositories/$id/rules`)
- * against the real API: a Node child (tests/helpers/repository-rules-server.child.ts)
- * runs the real Bakery app on a real test database, and the page's requests are
- * forwarded to it unchanged. Organization rules are published through the real
- * publication endpoint and a repository overrides them through the real profile
- * endpoint, so the page reads exactly what the server computed.
- *
- * Needs a migrated test database (`DATABASE_URL`, `BAKERY_APP_DATABASE_URL`,
- * `BAKERY_ENV=test`) and `deno`. It seeds its own Admin and Developer, so it
- * runs alone in the `desktop-real-rules` project when the operator sets both
- * `BAKERY_REAL_API=1` and `BAKERY_REAL_API_RULES=1`; it is never CI-selected.
- * `BAKERY_EVIDENCE_DIR=<dir>` saves desktop and phone screenshots.
- */
 const enabled = process.env.BAKERY_REAL_API === "1" &&
   process.env.BAKERY_REAL_API_RULES === "1";
 const rulesPath = (repositoryId: string) =>
