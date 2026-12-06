@@ -15,7 +15,8 @@ function option(name, fallback) {
 }
 
 const concurrency = option("concurrency", 3);
-const fileTimeoutMs = option("file-timeout-ms", 300_000);
+const fileTimeoutMs = option("file-timeout-ms", 1_200_000);
+const idleMs = option("idle-ms", 150_000);
 const testTimeoutMs = option("test-timeout-ms", 120_000);
 const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 
@@ -56,15 +57,33 @@ function runFile(file) {
       },
     );
     let output = "";
-    child.stdout.on("data", (chunk) => output += chunk);
-    child.stderr.on("data", (chunk) => output += chunk);
-    let hung = false;
-    const timer = setTimeout(() => {
-      hung = true;
+    let hung;
+    let idleTimer;
+    const stop = (reason) => {
+      hung = reason;
       process.kill(-child.pid, "SIGKILL");
-    }, fileTimeoutMs);
+    };
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(
+        () => stop(`printed nothing for ${idleMs} ms`),
+        idleMs,
+      );
+    };
+    armIdle();
+    const onData = (chunk) => {
+      output += chunk;
+      armIdle();
+    };
+    child.stdout.on("data", onData);
+    child.stderr.on("data", onData);
+    const timer = setTimeout(
+      () => stop(`ran longer than ${fileTimeoutMs} ms`),
+      fileTimeoutMs,
+    );
     child.on("close", (code) => {
       clearTimeout(timer);
+      clearTimeout(idleTimer);
       resolve({ file, code, hung, output });
     });
   });
@@ -87,10 +106,10 @@ async function worker() {
     for (const key of Object.keys(totals)) {
       totals[key] += count(result.output, key);
     }
-    if (result.hung) {
+    if (result.hung !== undefined) {
       hungFiles.push(result.file);
       process.stdout.write(
-        `✖ ${result.file} did not exit within ${fileTimeoutMs} ms\n${result.output}\n`,
+        `✖ ${result.file} did not exit: ${result.hung}\n${result.output}\n`,
       );
     } else if (result.code !== 0) {
       failed.push(result.file);

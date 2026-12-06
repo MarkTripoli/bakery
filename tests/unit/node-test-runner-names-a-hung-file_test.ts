@@ -23,7 +23,7 @@ Deno.test("a test file whose process never exits is reported by name and the run
     const result = await new Deno.Command("node", {
       args: [
         runner,
-        "--file-timeout-ms=3000",
+        "--idle-ms=2000",
         "--concurrency=2",
         "*_test.mjs",
       ],
@@ -34,7 +34,12 @@ Deno.test("a test file whose process never exits is reported by name and the run
     const text = new TextDecoder().decode(result.stdout);
     assertEquals(result.code, 1, text);
     assert(text.includes("hung file: stalls_test.mjs"), text);
-    assert(text.includes("stalls_test.mjs did not exit within 3000 ms"), text);
+    assert(
+      text.includes(
+        "stalls_test.mjs did not exit: printed nothing for 2000 ms",
+      ),
+      text,
+    );
     assert(!text.includes("hung file: fine_test.mjs"), text);
   } finally {
     await Deno.remove(dir, { recursive: true });
