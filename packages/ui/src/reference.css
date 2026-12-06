@@ -33,11 +33,11 @@
 }
 
 .ui-reference__card {
-  background: var(--color-surface-raised);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-overlay);
-  box-shadow: var(--shadow-subtle);
-  color: var(--color-fg);
+  background: var(--bg-elevated);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  color: var(--ink-primary);
   display: grid;
   gap: var(--space-2);
   inline-size: max-content;
@@ -81,8 +81,8 @@
 /* The card's own lines are spans, never paragraphs: a reference sits inside
    running text, which may itself be a paragraph. */
 .ui-reference__note {
-  color: var(--color-fg-muted);
-  font: var(--type-caption);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 
 .ui-reference__copy {

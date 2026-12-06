@@ -7,23 +7,23 @@
 }
 .ui-problem-list__status {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
   padding-block-end: var(--space-2);
 }
 .ui-problem-list__line {
-  color: var(--color-fg);
+  color: var(--ink-primary);
   flex: 1 1 calc(var(--space-16) * 3);
-  font: var(--type-control);
+  font: var(--text-list);
   margin: var(--space-0);
   min-inline-size: var(--space-0);
   overflow-wrap: anywhere;
 }
 .ui-problem-list__title {
-  color: var(--color-fg-muted);
-  font: var(--type-caption);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   font-weight: var(--weight-semibold);
   margin: var(--space-0);
 }
@@ -34,33 +34,33 @@
 }
 .ui-problem-list__row {
   align-items: flex-start;
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
   padding-block: var(--space-3);
 }
 .ui-problem-list [data-tone="danger"] > .ui-icon {
-  color: var(--color-destructive);
+  color: var(--status-red);
 }
 .ui-problem-list [data-tone="warning"] > .ui-icon {
-  color: var(--color-status-warning);
+  color: var(--status-amber);
 }
 .ui-problem-list [data-tone="neutral"] > .ui-icon {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .ui-problem-list [data-tone="success"] > .ui-icon {
-  color: var(--color-status-success);
+  color: var(--status-green);
 }
 .ui-problem-list__words {
   align-items: flex-start;
   background: transparent;
   border: var(--border-none);
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: flex;
   flex: 1 1 calc(var(--space-16) * 4);
   flex-direction: column;
-  font: var(--type-body);
+  font: var(--text-body);
   min-block-size: var(--target-coarse);
   min-inline-size: var(--space-0);
   overflow-wrap: anywhere;
@@ -72,14 +72,14 @@ button.ui-problem-list__words {
 }
 .ui-problem-list__line:focus-visible,
 button.ui-problem-list__words:focus-visible {
-  outline: var(--focus-width) solid var(--color-focus);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
 .ui-problem-list__where {
-  color: var(--color-fg-muted);
-  font: var(--type-caption);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 button.ui-problem-list__words > .ui-problem-list__where {
-  color: var(--color-focus);
+  color: var(--accent);
   text-decoration: underline;
 }

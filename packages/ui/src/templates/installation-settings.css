@@ -4,7 +4,7 @@
   gap: var(--space-6);
   max-inline-size: 760px; /* one settings column width: SettingsContent's measure */
   min-inline-size: 0;
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 .ui-installation-settings[data-state="error"],
 .ui-installation-settings[data-state="conflict"] {
@@ -22,8 +22,8 @@
 }
 .ui-installation-settings__heading p {
   margin: var(--space-0);
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
 }
 .ui-installation-settings__group {
   display: flex;
@@ -32,7 +32,7 @@
   margin: var(--space-0);
   padding: var(--space-6) var(--space-0);
   border: var(--border-none);
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
 }
 .ui-installation-settings__legend {
   position: absolute;
@@ -48,19 +48,19 @@
   gap: var(--space-1);
 }
 .ui-installation-settings__label strong {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-installation-settings__choice-copy strong {
-  font: var(--type-body);
+  font: var(--text-body);
 }
 .ui-installation-settings .ui-radio input:checked ~ .ui-installation-settings__choice-copy strong {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-installation-settings__label span,
 .ui-installation-settings__choice-copy > span,
 .ui-installation-settings__footer > span {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-installation-settings__choices {
   display: flex;
@@ -100,7 +100,7 @@
   box-sizing: border-box;
   inline-size: 1.125rem;
   block-size: 1.125rem;
-  border: var(--border-default) solid var(--color-control-border);
+  border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-circle);
   background: transparent;
   pointer-events: none;
@@ -108,47 +108,47 @@
 .ui-installation-settings .ui-radio input:checked + .ui-installation-settings__radio-glyph {
   border-style: solid;
   border-width: 0.3125rem;
-  border-color: var(--color-selection);
+  border-color: var(--accent);
 }
 .ui-installation-settings .ui-radio input:focus-visible + .ui-installation-settings__radio-glyph {
-  outline: var(--space-0-5) solid var(--color-selection);
+  outline: var(--space-0-5) solid var(--accent);
   outline-offset: var(--space-1);
 }
 .ui-installation-settings .ui-radio input:disabled + .ui-installation-settings__radio-glyph {
-  border-color: var(--color-control-border);
+  border-color: var(--border-input);
 }
 
 .ui-installation-settings__failure {
   padding: var(--space-4);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-overlay);
-  background: var(--color-destructive-surface);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-danger-soft);
 }
 .ui-installation-settings__failure[data-tone="warning"] {
-  background: var(--color-status-warning-surface);
+  background: var(--bg-amber-soft);
 }
 .ui-installation-settings__failure h2 {
   margin: var(--space-0) var(--space-0) var(--space-2);
-  color: var(--color-destructive);
-  font: var(--type-control);
+  color: var(--status-red);
+  font: var(--text-list);
 }
 .ui-installation-settings__failure[data-tone="warning"] h2 {
-  color: var(--color-status-warning);
+  color: var(--status-amber);
 }
 .ui-installation-settings__failure p {
   margin: var(--space-0) var(--space-0) var(--space-3);
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-installation-settings__summary {
   margin: var(--space-0);
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-installation-settings__summary > div {
   display: grid;
   grid-template-columns: 12.5rem minmax(0, 1fr);
   gap: var(--space-6);
   padding-block: var(--space-5);
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
 }
 .ui-installation-settings__summary dd {
   margin: var(--space-0);
@@ -167,7 +167,7 @@
   justify-content: space-between;
   gap: var(--space-4);
   padding-block: var(--space-5);
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
 }
 .ui-installation-settings__footer > span {
   max-inline-size: 420px;
@@ -180,10 +180,10 @@
 .ui-installation-settings__actions .ui-button {
   min-block-size: var(--target-coarse);
   padding: calc(var(--space-3) - var(--border-default)) var(--space-4);
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-installation-settings__actions .ui-button--outline {
-  border-color: var(--color-control-border);
+  border-color: var(--border-input);
   background: transparent;
 }
 .ui-installation-settings__actions .ui-button:disabled {
@@ -191,7 +191,7 @@
 }
 @media (max-width: 743px) {
   .ui-installation-settings__heading h1 {
-    font: var(--type-heading-page);
+    font: var(--text-heading);
   }
   .ui-installation-settings__group {
     flex-direction: column;

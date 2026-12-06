@@ -1,51 +1,51 @@
 @import "../foundations/index.css";
 
 .ui-text {
-  color: var(--color-fg);
-  font: var(--type-body);
+  color: var(--ink-primary);
+  font: var(--text-body);
   margin: var(--space-0); /* auth.css:8 p{margin:0}, as .ui-heading already does */
   overflow-wrap: anywhere;
 }
 .ui-text--body {
-  color: var(--color-fg);
-  font: var(--type-body);
+  color: var(--ink-primary);
+  font: var(--text-body);
 }
 .ui-text--caption {
-  color: var(--color-fg-muted);
-  font: var(--type-caption);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-text--hint {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-text--strong {
-  color: var(--color-fg);
-  font: var(--type-control);
+  color: var(--ink-primary);
+  font: var(--text-list);
 }
 .ui-text--hintInk {
-  color: var(--color-fg);
-  font: var(--type-hint);
+  color: var(--ink-primary);
+  font: var(--text-small);
 }
 .ui-text--captionInk {
-  color: var(--color-fg);
-  font: var(--type-caption);
+  color: var(--ink-primary);
+  font: var(--text-small);
 }
 .ui-text--positive {
-  color: var(--color-status-success);
-  font: var(--type-caption);
+  color: var(--status-green);
+  font: var(--text-small);
 }
 .ui-text--error {
-  color: var(--color-destructive);
-  font: var(--type-caption);
+  color: var(--status-red);
+  font: var(--text-small);
 }
 .ui-text--warning {
-  color: var(--color-status-warning);
-  font: var(--type-caption);
+  color: var(--status-amber);
+  font: var(--text-small);
 }
 .ui-text--field-preview,
 .ui-text--responsive-hint,
 .ui-text--muted {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .ui-text--truncate,
 .ui-data-text--truncate {
@@ -54,17 +54,17 @@
   white-space: nowrap;
 }
 .ui-heading {
-  color: var(--color-fg);
-  font: var(--type-heading-subsection);
+  color: var(--ink-primary);
+  font: var(--text-title);
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
 .ui-heading[data-tone="muted"] {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .ui-heading[data-tone="danger"] {
   align-items: flex-start;
-  color: var(--color-destructive);
+  color: var(--status-red);
   display: flex;
   gap: var(--space-2);
 }
@@ -72,33 +72,33 @@
   block-size: 1lh;
 }
 .ui-heading--page {
-  font: var(--type-heading-page);
+  font: var(--text-heading);
   letter-spacing: var(--tracking-heading-page);
 }
 .ui-heading--section {
-  font: var(--type-heading-section);
+  font: var(--text-title);
   letter-spacing: var(--tracking-heading-section);
 }
 .ui-heading--subsection {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
 }
 .ui-label {
-  color: var(--color-fg);
-  font: var(--type-label);
+  color: var(--ink-strong);
+  font: var(--text-small-medium);
 }
 .ui-label--metadata {
-  color: var(--color-fg-muted);
-  font: var(--type-meta);
+  color: var(--ink-muted);
+  font: var(--text-small);
 }
 .ui-label[aria-disabled="true"] {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .ui-label__required {
   color: inherit;
   margin-inline-start: var(--space-1);
 }
 .ui-data-text {
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: inline-block;
   font: var(--type-data);
   font-variant-numeric: tabular-nums;
@@ -117,7 +117,7 @@
   inline-size: auto;
 }
 .ui-data-text--timestamp {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   font: var(--type-time);
 }
 .ui-data-text--code {
@@ -135,7 +135,7 @@
   min-inline-size: 0;
 }
 .ui-stack[data-drop-active="true"] {
-  outline: var(--border-emphasis) dashed var(--color-fg);
+  outline: var(--border-emphasis) dashed var(--ink-primary);
   outline-offset: var(--space-2);
 }
 .ui-stack[hidden] {
@@ -157,7 +157,7 @@
   flex: none;
 }
 .ui-inline[data-line="status"][data-tone="muted"] {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .ui-inline[data-line="status"] > .ui-text {
   flex: 1 1 0%;
@@ -353,13 +353,13 @@
 }
 .ui-divider {
   border: var(--border-none);
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
   margin: var(--space-0);
 }
 .ui-divider--vertical {
   align-self: stretch;
   border-block-start: var(--border-none);
-  border-inline-start: var(--border-default) solid var(--color-border);
+  border-inline-start: var(--border-default) solid var(--border-hairline);
   inline-size: var(--border-default);
 }
 .ui-icon {
@@ -369,7 +369,7 @@
   stroke-width: var(--icon-stroke);
 }
 .ui-logo-mark {
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
@@ -378,7 +378,7 @@
   min-inline-size: 0;
 }
 .ui-logo-mark--inverse {
-  color: var(--color-surface);
+  color: var(--bg-workspace);
 }
 .ui-logo-mark img {
   block-size: var(--size-logo);
@@ -400,11 +400,11 @@
 
 /* Untracked hierarchy for shell pages whose source uses normal letter spacing. */
 .ui-heading--page-plain {
-  font: var(--type-heading-page);
+  font: var(--text-heading);
   letter-spacing: var(--tracking-normal);
 }
 .ui-heading--section-plain {
-  font: var(--type-heading-section);
+  font: var(--text-title);
   letter-spacing: var(--tracking-normal);
 }
 .ui-logo-mark--rail img {
@@ -423,7 +423,7 @@
     font: var(--type-field-preview);
   }
   .ui-text--responsive-hint {
-    font: var(--type-hint);
+    font: var(--text-small);
   }
 }
 
@@ -488,13 +488,13 @@
 }
 .ui-provider-mark__tile {
   align-items: center;
-  background: var(--color-surface-subtle);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
   box-sizing: border-box;
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: inline-flex;
-  font: var(--type-label);
+  font: var(--text-small-medium);
   justify-content: center;
   block-size: 100%;
   inline-size: 100%;
@@ -513,7 +513,7 @@
 /* A plugin's own page: a frame that fills its parent and scrolls inside. The
    frame has no border of its own; Bakery's strip above it draws the edge. */
 .ui-sealed-frame {
-  background: var(--color-canvas);
+  background: var(--bg-panel);
   block-size: 100%;
   /* It fills the rest of the window, on a phone as on a desktop. */
   min-block-size: 70dvh;
@@ -528,9 +528,9 @@
 }
 .ui-media-poster {
   align-items: center;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-control);
-  color: var(--color-fg-muted);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--ink-secondary);
   display: inline-flex;
   flex: none;
   block-size: var(--space-12);
