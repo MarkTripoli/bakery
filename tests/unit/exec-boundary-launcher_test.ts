@@ -61,8 +61,8 @@ Deno.test("an allowlisted binary runs and an unlisted one, a shell included, is 
   const listed = launch(["--exec", CAT, "--", CAT, "--version"]);
   assertEquals(listed.code, 0, listed.err);
   const shell = launch(["--exec", CAT, "--", SH, "-c", "exit 7"]);
-  assertEquals(shell.code, 1);
-  assertStringIncludes(shell.err, "execvp");
+  assertEquals(shell.code, 127);
+  assertStringIncludes(shell.err, "No such file");
   const viaListedEnv = launch(["--exec", ENV, "--", ENV, SH, "-c", "exit 7"]);
   assert(viaListedEnv.code !== 7, JSON.stringify(viaListedEnv));
   assertEquals(viaListedEnv.code, 127);
@@ -100,7 +100,7 @@ Deno.test("only the named environment variables reach the command", () => {
     line.split("=")[0]
   );
   assert(names.includes("KEEP"));
-  for (const name of ["DROP", "SECRET_TOKEN"]) {
+  for (const name of ["DROP", "SECRET_TOKEN", "PWD"]) {
     assert(!names.includes(name), name);
   }
 });

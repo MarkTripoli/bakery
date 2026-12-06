@@ -161,7 +161,7 @@ if [ "$rooted" -eq 0 ]; then
       args+=(--symlink "$target" "$link")
     fi
   done
-  for path in "${execs[@]}"; do
+  for path in "${execs[@]}" "$ENV"; do
     bind_closure "$path"
   done
   args+=("${closure[@]}")
@@ -182,7 +182,7 @@ for name in "${names[@]}"; do
   fi
 done
 if [ "$proc" -eq 0 ]; then
-  exec "$ENV" -i "${environment[@]}" "$BWRAP" "${args[@]}" -- "$@"
+  exec "$ENV" -i "${environment[@]}" "$BWRAP" "${args[@]}" -- "$ENV" -u PWD -- "$@"
 fi
 
 [ -x "$MKTEMP" ] || refuse "no mktemp"
@@ -204,7 +204,7 @@ forward() {
   kill -s "$1" "$target" 2> /dev/null || true
 }
 
-"$ENV" -i "${environment[@]}" "$BWRAP" --info-fd 3 "${args[@]}" -- "$@" 3> "$info" &
+"$ENV" -i "${environment[@]}" "$BWRAP" --info-fd 3 "${args[@]}" -- "$ENV" -u PWD -- "$@" 3> "$info" &
 sandbox=$!
 trap 'forward TERM' TERM
 trap 'forward INT' INT
