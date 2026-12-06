@@ -64,6 +64,7 @@ type NodeSocketServer = {
 const pendingUpgrades = new WeakMap<Request, PendingUpgrade>();
 const acceptedUpgrades = new WeakMap<Response, BridgedSocket>();
 const acceptedByRequest = new WeakMap<Request, BridgedSocket>();
+const chosenProtocols = new WeakMap<IncomingMessage, string>();
 
 const CONNECTING = 0;
 const OPEN = 1;
@@ -374,8 +375,9 @@ export function serve(
 ): Promise<HttpServer> {
   const sockets = new WebSocketServer({
     noServer: true,
-    handleProtocols: (protocols: Set<string>) =>
-      protocols.values().next().value ?? false,
+    handleProtocols: (protocols: Set<string>, incoming: IncomingMessage) =>
+      chosenProtocols.get(incoming) || protocols.values().next().value ||
+      false,
   }) as unknown as NodeSocketServer;
   const answer = async (request: Request, incoming: IncomingMessage) => {
     try {
@@ -409,6 +411,7 @@ export function serve(
         return;
       }
       acceptedUpgrades.delete(response);
+      chosenProtocols.set(pending.incoming, bridged.protocol);
       sockets.handleUpgrade(
         pending.incoming,
         pending.socket,
