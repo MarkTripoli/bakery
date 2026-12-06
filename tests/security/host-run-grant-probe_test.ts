@@ -1,8 +1,8 @@
-// #225 AC1: a process started with exactly the run grant of
-// apps/server/scripts/run-main.sh cannot execute a shell or any general exec
-// wrapper, and the launchers it may run refuse to be repurposed, while the
-// server's real git and draft work still runs through them.
 import { assert, assertEquals } from "@std/assert";
+import { execFileSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
+import { dirname } from "node:path";
+import process from "node:process";
 import {
   createDraftIsolation,
   DraftIsolationError,
@@ -11,52 +11,44 @@ import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts"
 import {
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
 } from "../../apps/server/src/platform/server-exec.ts";
+import {
+  EXEC_BOUNDARY,
+  RUN_MAIN,
+  runMainBoundary,
+} from "../helpers/run-main-boundary.ts";
 
 const root = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 
-/** The --allow-run value run-main.sh builds, with its repo_root resolved. */
-async function runMainGrant(): Promise<string> {
-  const script = await Deno.readTextFile(
-    `${root}/apps/server/scripts/run-main.sh`,
-  );
-  const value = /^run_grant="([^"]+)"$/m.exec(script)?.[1];
-  assert(value, "run-main.sh defines run_grant");
-  assert(/"--allow-run=\$run_grant"/.test(script), "run-main.sh uses it");
-  return value.replaceAll("$repo_root", root);
-}
-
 const PROBE = `
-const attempt = async (command, args) => {
-  try {
-    const out = await new Deno.Command(command, {
-      args, clearEnv: true, stdout: "piped", stderr: "null",
-    }).output();
-    return "exit:" + out.code;
-  } catch (error) {
-    return error instanceof Deno.errors.NotCapable ? "denied" : "error:" + error.name;
-  }
+import { spawnSync } from "node:child_process";
+const attempt = (command, args) => {
+  const out = spawnSync(command, args, { env: {}, stdio: ["ignore", "ignore", "ignore"] });
+  if (out.error) return out.error.code === "ENOENT" ? "denied" : "error:" + out.error.code;
+  return "exit:" + out.status;
 };
-const [git, systemd, dir] = Deno.args;
+const [git, systemd, dir, deno] = process.argv.slice(2);
 console.log(JSON.stringify({
-  sh: await attempt("/bin/sh", ["-c", "exit 7"]),
-  bash: await attempt("/usr/bin/bash", ["-c", "exit 7"]),
-  git: await attempt("/usr/bin/git", ["-c", "alias.x=!true", "x"]),
-  deno: await attempt(Deno.execPath(), ["eval", "Deno.exit(7)"]),
-  prlimit: await attempt("/usr/bin/prlimit", ["--", "/bin/true"]),
-  systemdRun: await attempt("/usr/bin/systemd-run", ["--user", "/bin/true"]),
-  systemctl: await attempt("/usr/bin/systemctl", ["--user", "--version"]),
-  env: await attempt("/usr/bin/env", ["true"]),
-  gitAlias: await attempt(git, ["-c", "alias.x=!true", "x"]),
-  gitUploadPack: await attempt(git, ["fetch", dir, "https://example.test/r.git", "--upload-pack=sh"]),
-  gitExt: await attempt(git, ["fetch", dir, "ext::sh -c true", "main"]),
-  gitBare: await attempt(git, ["is-bare", dir]),
-  systemdLink: await attempt(systemd, ["link", "/tmp/x.service"]),
-  systemdRunAnything: await attempt(systemd, ["run", "not-a-uuid", "1"]),
+  sh: attempt("/bin/sh", ["-c", "exit 7"]),
+  bash: attempt("/usr/bin/bash", ["-c", "exit 7"]),
+  deno: attempt(deno, ["eval", "Deno.exit(7)"]),
+  python: attempt("/usr/bin/python3", ["-c", "exit(7)"]),
+  unlisted: attempt("/usr/bin/id", []),
+  prlimitShell: attempt("/usr/bin/prlimit", ["--", "/bin/sh", "-c", "exit 7"]),
+  envShell: attempt("/usr/bin/env", ["/bin/sh", "-c", "exit 7"]),
+  timeoutShell: attempt("/usr/bin/timeout", ["5", "/bin/sh", "-c", "exit 7"]),
+  gitAliasShell: attempt("/usr/bin/git", ["-c", "alias.x=!exit 7", "x"]),
+  gitAlias: attempt(git, ["-c", "alias.x=!true", "x"]),
+  gitUploadPack: attempt(git, ["fetch", dir, "https://example.test/r.git", "--upload-pack=sh"]),
+  gitExt: attempt(git, ["fetch", dir, "ext::sh -c true", "main"]),
+  gitBare: attempt(git, ["is-bare", dir]),
+  systemdLink: attempt(systemd, ["link", "/tmp/x.service"]),
+  systemdRunAnything: attempt(systemd, ["run", "not-a-uuid", "1"]),
 }));
 `;
 
-Deno.test("the host server's run grant cannot execute a shell or repurpose a launcher", async () => {
-  const grant = await runMainGrant();
+Deno.test("the host server's exec boundary refuses a shell and unlisted binaries, and its launchers cannot be repurposed", async () => {
+  const script = await Deno.readTextFile(RUN_MAIN);
+  const { serverExecs, launcherExecs } = runMainBoundary(script);
   const scratch = await Deno.makeTempDir({ prefix: "bakery-run-grant-" });
   try {
     const repo = `${scratch}/r.git`;
@@ -66,19 +58,39 @@ Deno.test("the host server's run grant cannot execute a shell or repurpose a lau
     assertEquals(init.code, 0);
     const probe = `${scratch}/probe.mjs`;
     await Deno.writeTextFile(probe, PROBE);
-    const [git, systemd] = grant.split(",");
-    const output = await new Deno.Command(Deno.execPath(), {
+    const node = realpathSync(
+      process.execPath.endsWith("/node")
+        ? process.execPath
+        : execFileSync("/usr/bin/which", ["node"], { encoding: "utf8" }).trim(),
+    );
+    const execs = [
+      node,
+      ...serverExecs,
+      ...launcherExecs.filter((path) => existsSync(path)),
+    ];
+    const git = serverExecs.find((path) => path.endsWith("/git.mjs"))!;
+    const systemd = serverExecs.find((path) =>
+      path.endsWith("/draft-systemd.mjs")
+    )!;
+    const output = await new Deno.Command(EXEC_BOUNDARY, {
       args: [
-        "run",
-        "--no-prompt",
-        "--no-config",
-        `--allow-read=${scratch}`,
-        `--allow-run=${grant}`,
+        "--proc",
+        ...execs.flatMap((path) => ["--exec", path]),
+        "--ro",
+        root,
+        "--rw",
+        scratch,
+        "--env",
+        "PATH",
+        "--",
+        node,
         probe,
-        git!,
-        systemd!,
+        git,
+        systemd,
         repo,
+        `${root}/node_modules/.bin/deno`,
       ],
+      env: { PATH: `${dirname(node)}:/usr/bin:/bin` },
       stdout: "piped",
       stderr: "piped",
     }).output();
@@ -87,12 +99,13 @@ Deno.test("the host server's run grant cannot execute a shell or repurpose a lau
     assertEquals(JSON.parse(text.trim().split("\n").at(-1)!), {
       sh: "denied",
       bash: "denied",
-      git: "denied",
       deno: "denied",
-      prlimit: "denied",
-      systemdRun: "denied",
-      systemctl: "denied",
-      env: "denied",
+      python: "denied",
+      unlisted: "denied",
+      prlimitShell: "exit:127",
+      envShell: "exit:127",
+      timeoutShell: "exit:127",
+      gitAliasShell: "exit:128",
       gitAlias: "exit:64",
       gitUploadPack: "exit:64",
       gitExt: "exit:64",
@@ -112,7 +125,7 @@ Deno.test("a draft runs through the systemd launcher, and a host without systemd
 
   const directory = await Deno.makeTempDir({ prefix: "bakery-no-systemd-" });
   try {
-    const copy = `${directory}/draft-systemd.sh`;
+    const copy = `${directory}/draft-systemd.mjs`;
     const script = (await Deno.readTextFile(SERVER_DRAFT_SYSTEMD_LAUNCHER))
       .replaceAll("/usr/bin/systemd-run", "/nonexistent/systemd-run");
     await Deno.writeTextFile(copy, script);
@@ -138,7 +151,7 @@ Deno.test("a draft runs through the systemd launcher, and a host without systemd
 Deno.test("on a host without systemd, bad input is still 64 and only valid calls are 69", async () => {
   const directory = await Deno.makeTempDir({ prefix: "bakery-no-systemd-" });
   try {
-    const copy = `${directory}/draft-systemd.sh`;
+    const copy = `${directory}/draft-systemd.mjs`;
     await Deno.writeTextFile(
       copy,
       (await Deno.readTextFile(SERVER_DRAFT_SYSTEMD_LAUNCHER)).replaceAll(

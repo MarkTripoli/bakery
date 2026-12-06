@@ -5,6 +5,7 @@
 // every executable on the host. Each such need goes through a fixed-argv
 // launcher instead (infra/draft-worker/launch.sh, infra/server-exec/*.sh).
 import { assert, assertEquals } from "@std/assert";
+import { RUN_MAIN, runMainBoundary } from "../helpers/run-main-boundary.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -133,4 +134,22 @@ Deno.test("the rail recognises exec wrappers however the grant is spelled", () =
     ).scoped.filter(forbiddenGrant),
     [],
   );
+});
+
+Deno.test("the API's exec boundary lists no general exec wrapper as a spawn target, and pins what its launchers run", async () => {
+  const { serverExecs, launcherExecs } = runMainBoundary(
+    await Deno.readTextFile(RUN_MAIN),
+  );
+  assertEquals(serverExecs.filter(forbiddenGrant), []);
+  assertEquals(launcherExecs, [
+    "/usr/bin/node",
+    "/usr/bin/prlimit",
+    "/usr/bin/timeout",
+    "/usr/bin/git",
+    "/usr/lib/git-core/git-remote-http",
+    "/usr/lib/git-core/git-remote-https",
+    "/usr/bin/systemd-run",
+    "/usr/bin/systemctl",
+    "/usr/bin/journalctl",
+  ]);
 });
