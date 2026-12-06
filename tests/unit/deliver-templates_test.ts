@@ -4,6 +4,8 @@ import {
   DELIVER_TEMPLATE_IDS,
   deliverTemplateDefinition,
   type DeliverTemplateId,
+  FIX_LOOP_ALLOWED_TRIES,
+  FIX_LOOP_MAX_TRIES,
 } from "../../packages/contracts/src/deliver-templates.ts";
 import {
   artifactKindDefinitionDefects,
@@ -90,7 +92,7 @@ Deno.test("the template audit: only public primitives, no private engine path (#
       assert(!action.startsWith("rpi."), `${id} uses a registry-only action`);
     }
     const keys = keysOf(definition);
-    for (const unknown of ["call", "artifactKinds", "checkpoint", "allow"]) {
+    for (const unknown of ["call", "artifactKinds", "checkpoint"]) {
       assert(!keys.has(unknown), `${id} uses ${unknown}`);
     }
   }
@@ -330,6 +332,44 @@ Deno.test("each phase review reads the brief and plan, and a rereview also reads
         ["review_the_phase", ["brief", "plan", "decisions"]],
         ["review_the_fix", ["brief", "plan", "dispositions", "decisions"]],
       ],
+      id,
+    );
+  }
+});
+
+const withFixLoopMax = (id: DeliverTemplateId, max: number): unknown => {
+  const document = JSON.parse(JSON.stringify(deliverTemplateDefinition(id)));
+  const setMax = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(setMax);
+    else if (value !== null && typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      const repeat = record.repeat as Record<string, unknown> | undefined;
+      if (repeat !== undefined && repeat.allow !== undefined) repeat.max = max;
+      Object.values(record).forEach(setMax);
+    }
+  };
+  setMax(document);
+  return document;
+};
+
+Deno.test("the fix loop allows three tries, raises to seven by a limit decision, and an eighth cannot fit the seven day clock (#429)", async () => {
+  assertEquals(FIX_LOOP_ALLOWED_TRIES, 3);
+  assertEquals(FIX_LOOP_MAX_TRIES, 7);
+  const withFixLoop = DELIVER_TEMPLATE_IDS.filter((id) =>
+    JSON.stringify(deliverTemplateDefinition(id)).includes('"allow"')
+  );
+  assert(withFixLoop.length > 0);
+  for (const id of withFixLoop) {
+    const fitted = await compile(withFixLoopMax(id, FIX_LOOP_MAX_TRIES));
+    assert(fitted.ok, id);
+    const { result } = await compileWorkflowDocumentDetailed(
+      withFixLoopMax(id, FIX_LOOP_MAX_TRIES + 1),
+      { catalog: defaultWorkflowCompilerCatalog() },
+    );
+    assert(!result.ok, `${id} compiles with an eighth try`);
+    assertEquals(
+      result.diagnostics.map((diagnostic) => diagnostic.code),
+      ["expansion_wall_clock_exceeded"],
       id,
     );
   }
