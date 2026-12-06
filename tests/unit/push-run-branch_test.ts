@@ -1,3 +1,4 @@
+import { isGitBranchName } from "../../apps/server/src/modules/integrations/github-app.ts";
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import {
   bundlePrerequisites,
@@ -259,4 +260,11 @@ Deno.test("an unreachable remote is unavailable, not refused", async () => {
   } finally {
     await Deno.remove(fixture.root, { recursive: true });
   }
+});
+
+Deno.test("a branch name that starts with a dash is refused", () => {
+  assertEquals(
+    ["-x", "--force", "-", "rig/x", "x-y"].map(isGitBranchName),
+    [false, false, false, true, true],
+  );
 });
