@@ -530,11 +530,11 @@ test("a finished step whose session kept nothing shows its archived output (#442
   });
   await expect(fold).toHaveAttribute("aria-expanded", "false");
   await fold.click();
-  await expect(
-    thread(page).getByText("Bakery now writes text content for tasks.")
-      .first(),
-  )
-    .toBeVisible();
+  const answer = thread(page).getByText(
+    "Bakery now writes text content for tasks.",
+  );
+  await expect(answer).toHaveCount(1);
+  await expect(answer).toBeVisible();
   await expect(thread(page).getByText("/work/brief.md")).toBeVisible();
   await expect(thread(page).getByText('"type"')).toHaveCount(0);
   await expect(thread(page).getByText("Nothing here yet")).toHaveCount(0);

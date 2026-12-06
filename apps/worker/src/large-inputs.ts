@@ -131,6 +131,24 @@ function answer(text: string, isError = false): GatewayCallResult {
   return { content: [{ type: "text", text }], isError };
 }
 
+export const LARGE_INPUT_TOOL_DESCRIPTION =
+  "Read one slice of a large input of this step, as listed in CONTEXT.md. The answer gives the text (or base64 for bytes that are not text) and readBytes; continue from offset plus readBytes.";
+
+export const LARGE_INPUT_TOOL_SCHEMA = Object.freeze({
+  type: "object",
+  additionalProperties: false,
+  required: ["versionId", "offset"],
+  properties: {
+    versionId: { type: "string", format: "uuid" },
+    offset: { type: "integer", minimum: 0 },
+    length: {
+      type: "integer",
+      minimum: 1,
+      maximum: MAX_LARGE_INPUT_TOOL_BYTES,
+    },
+  },
+});
+
 export function largeInputTools(
   pins: readonly ContextPin[],
   read: ReadPinnedRange,
@@ -139,23 +157,9 @@ export function largeInputTools(
   if (sizes.size === 0) return [];
   return [{
     name: LARGE_INPUT_TOOL_NAME,
-    description:
-      "Read one slice of a large input of this step, as listed in CONTEXT.md. The answer gives the text (or base64 for bytes that are not text) and readBytes; continue from offset plus readBytes.",
+    description: LARGE_INPUT_TOOL_DESCRIPTION,
     readOnly: true,
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["versionId", "offset"],
-      properties: {
-        versionId: { type: "string", format: "uuid" },
-        offset: { type: "integer", minimum: 0 },
-        length: {
-          type: "integer",
-          minimum: 1,
-          maximum: MAX_LARGE_INPUT_TOOL_BYTES,
-        },
-      },
-    },
+    inputSchema: LARGE_INPUT_TOOL_SCHEMA,
     call: async (args) => {
       const parsed = ToolArguments.safeParse(args);
       if (!parsed.success) {

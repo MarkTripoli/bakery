@@ -80670,6 +80670,45 @@
                           "minimum": 0,
                           "maximum": 25,
                           "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+                        },
+                        "decision": {
+                          "description": "The delivery decision the server took on this review. The server adds it to the step output; a worker report that carries it is refused. ReviewOutput.decision output may be omitted by adapters that do not expose it.",
+                          "type": "object",
+                          "properties": {
+                            "decision": {
+                              "type": "string",
+                              "enum": [
+                                "proceed",
+                                "repair",
+                                "stop"
+                              ],
+                              "description": "What the delivery decision table ruled on the reviewed candidate: proceed, repair or stop."
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "clean",
+                                "repair_selected",
+                                "policy_missing",
+                                "stale_evidence",
+                                "checks_unavailable",
+                                "repeated_blocker",
+                                "dispute_upheld",
+                                "repair_cycles_exhausted",
+                                "repair_time_exhausted",
+                                "repair_budget_exhausted",
+                                "reviewer_unavailable",
+                                "review_failed",
+                                "verifier_requested_changes"
+                              ],
+                              "description": "Why the decision table ruled that way."
+                            }
+                          },
+                          "required": [
+                            "decision",
+                            "reason"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -89539,7 +89578,7 @@
           "type": "object",
           "properties": {
             "outcome": {
-              "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name. WorkflowStopInput.outcome must contain at least 1 characters. WorkflowStopInput.outcome must contain at most 100 characters.",
+              "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name. The name from_decision takes the outcome and the sentence from the review decision reason given in reason. WorkflowStopInput.outcome must contain at least 1 characters. WorkflowStopInput.outcome must contain at most 100 characters.",
               "type": "string",
               "minLength": 1,
               "maxLength": 100
@@ -90103,6 +90142,10 @@
               "minLength": 1,
               "maxLength": 2000,
               "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+            },
+            "fromDecision": {
+              "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -91252,6 +91295,36 @@
                 "steps"
               ],
               "additionalProperties": false
+            },
+            "acceptanceCriteria": {
+              "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "uiSurfaces": {
+              "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "outOfScope": {
+              "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -91476,6 +91549,36 @@
                     "steps"
                   ],
                   "additionalProperties": false
+                },
+                "acceptanceCriteria": {
+                  "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                  }
+                },
+                "uiSurfaces": {
+                  "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                  }
+                },
+                "outOfScope": {
+                  "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                  }
                 }
               },
               "required": [
@@ -167206,6 +167309,10 @@
                             "minLength": 1,
                             "maxLength": 2000,
                             "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                          },
+                          "fromDecision": {
+                            "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -193999,6 +194106,10 @@
                       "minLength": 1,
                       "maxLength": 2000,
                       "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                    },
+                    "fromDecision": {
+                      "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -237981,6 +238092,36 @@
                             "steps"
                           ],
                           "additionalProperties": false
+                        },
+                        "acceptanceCriteria": {
+                          "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                          }
+                        },
+                        "uiSurfaces": {
+                          "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                          }
+                        },
+                        "outOfScope": {
+                          "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                          }
                         }
                       },
                       "required": [
@@ -286907,6 +287048,7 @@
                 "comment",
                 "run_completed",
                 "run_failed",
+                "run_stopped",
                 "step_failed",
                 "approval_requested",
                 "question_asked",
@@ -287161,6 +287303,11 @@
               ],
               "description": "Notification.approvalOutcome may be null in this transport value."
             },
+            "stopSentence": {
+              "description": "The fixed sentence Bakery stored when a Deliver run stopped on its own, read from the run at read time. Absent for every other kind and when the recipient can no longer reach the destination.",
+              "type": "string",
+              "maxLength": 65536
+            },
             "read": {
               "type": "boolean",
               "description": "Whether the item has been marked read; opening a row marks it read once its destination opens, and a manual choice always sticks."
@@ -287389,6 +287536,7 @@
                       "comment",
                       "run_completed",
                       "run_failed",
+                      "run_stopped",
                       "step_failed",
                       "approval_requested",
                       "question_asked",
@@ -287642,6 +287790,11 @@
                       }
                     ],
                     "description": "Notification.approvalOutcome may be null in this transport value."
+                  },
+                  "stopSentence": {
+                    "description": "The fixed sentence Bakery stored when a Deliver run stopped on its own, read from the run at read time. Absent for every other kind and when the recipient can no longer reach the destination.",
+                    "type": "string",
+                    "maxLength": 65536
                   },
                   "read": {
                     "type": "boolean",
@@ -324922,6 +325075,46 @@
           "additionalProperties": false,
           "description": "CheckOutput is the pinned worker action output contract."
         },
+        "ReviewRuling": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "decision": {
+              "type": "string",
+              "enum": [
+                "proceed",
+                "repair",
+                "stop"
+              ],
+              "description": "What the delivery decision table ruled on the reviewed candidate: proceed, repair or stop."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "clean",
+                "repair_selected",
+                "policy_missing",
+                "stale_evidence",
+                "checks_unavailable",
+                "repeated_blocker",
+                "dispute_upheld",
+                "repair_cycles_exhausted",
+                "repair_time_exhausted",
+                "repair_budget_exhausted",
+                "reviewer_unavailable",
+                "review_failed",
+                "verifier_requested_changes"
+              ],
+              "description": "Why the decision table ruled that way."
+            }
+          },
+          "required": [
+            "decision",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "ReviewRuling is the pinned worker action output contract."
+        },
         "ReviewOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -325027,6 +325220,45 @@
               "minimum": 0,
               "maximum": 25,
               "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+            },
+            "decision": {
+              "description": "The delivery decision the server took on this review. The server adds it to the step output; a worker report that carries it is refused. ReviewOutput.decision output may be omitted by adapters that do not expose it.",
+              "type": "object",
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "proceed",
+                    "repair",
+                    "stop"
+                  ],
+                  "description": "What the delivery decision table ruled on the reviewed candidate: proceed, repair or stop."
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "clean",
+                    "repair_selected",
+                    "policy_missing",
+                    "stale_evidence",
+                    "checks_unavailable",
+                    "repeated_blocker",
+                    "dispute_upheld",
+                    "repair_cycles_exhausted",
+                    "repair_time_exhausted",
+                    "repair_budget_exhausted",
+                    "reviewer_unavailable",
+                    "review_failed",
+                    "verifier_requested_changes"
+                  ],
+                  "description": "Why the decision table ruled that way."
+                }
+              },
+              "required": [
+                "decision",
+                "reason"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -343341,6 +343573,45 @@
                       "minimum": 0,
                       "maximum": 25,
                       "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+                    },
+                    "decision": {
+                      "description": "The delivery decision the server took on this review. The server adds it to the step output; a worker report that carries it is refused. ReviewOutput.decision output may be omitted by adapters that do not expose it.",
+                      "type": "object",
+                      "properties": {
+                        "decision": {
+                          "type": "string",
+                          "enum": [
+                            "proceed",
+                            "repair",
+                            "stop"
+                          ],
+                          "description": "What the delivery decision table ruled on the reviewed candidate: proceed, repair or stop."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "clean",
+                            "repair_selected",
+                            "policy_missing",
+                            "stale_evidence",
+                            "checks_unavailable",
+                            "repeated_blocker",
+                            "dispute_upheld",
+                            "repair_cycles_exhausted",
+                            "repair_time_exhausted",
+                            "repair_budget_exhausted",
+                            "reviewer_unavailable",
+                            "review_failed",
+                            "verifier_requested_changes"
+                          ],
+                          "description": "Why the decision table ruled that way."
+                        }
+                      },
+                      "required": [
+                        "decision",
+                        "reason"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -352250,7 +352521,7 @@
       "type": "object",
       "properties": {
         "outcome": {
-          "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name. WorkflowStopInput.outcome must contain at least 1 characters. WorkflowStopInput.outcome must contain at most 100 characters.",
+          "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name. The name from_decision takes the outcome and the sentence from the review decision reason given in reason. WorkflowStopInput.outcome must contain at least 1 characters. WorkflowStopInput.outcome must contain at most 100 characters.",
           "type": "string",
           "minLength": 1,
           "maxLength": 100
@@ -352814,6 +353085,10 @@
           "minLength": 1,
           "maxLength": 2000,
           "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+        },
+        "fromDecision": {
+          "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -353963,6 +354238,36 @@
             "steps"
           ],
           "additionalProperties": false
+        },
+        "acceptanceCriteria": {
+          "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+          }
+        },
+        "uiSurfaces": {
+          "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+          }
+        },
+        "outOfScope": {
+          "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -354187,6 +354492,36 @@
                 "steps"
               ],
               "additionalProperties": false
+            },
+            "acceptanceCriteria": {
+              "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "uiSurfaces": {
+              "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "outOfScope": {
+              "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -430163,6 +430498,10 @@
                         "minLength": 1,
                         "maxLength": 2000,
                         "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                      },
+                      "fromDecision": {
+                        "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -457008,6 +457347,10 @@
                   "minLength": 1,
                   "maxLength": 2000,
                   "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                },
+                "fromDecision": {
+                  "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -501036,6 +501379,36 @@
                         "steps"
                       ],
                       "additionalProperties": false
+                    },
+                    "acceptanceCriteria": {
+                      "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                      }
+                    },
+                    "uiSurfaces": {
+                      "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                      }
+                    },
+                    "outOfScope": {
+                      "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                      }
                     }
                   },
                   "required": [
@@ -550032,6 +550405,7 @@
             "comment",
             "run_completed",
             "run_failed",
+            "run_stopped",
             "step_failed",
             "approval_requested",
             "question_asked",
@@ -550286,6 +550660,11 @@
           ],
           "description": "Notification.approvalOutcome may be null in this transport value."
         },
+        "stopSentence": {
+          "description": "The fixed sentence Bakery stored when a Deliver run stopped on its own, read from the run at read time. Absent for every other kind and when the recipient can no longer reach the destination.",
+          "type": "string",
+          "maxLength": 65536
+        },
         "read": {
           "type": "boolean",
           "description": "Whether the item has been marked read; opening a row marks it read once its destination opens, and a manual choice always sticks."
@@ -550514,6 +550893,7 @@
                   "comment",
                   "run_completed",
                   "run_failed",
+                  "run_stopped",
                   "step_failed",
                   "approval_requested",
                   "question_asked",
@@ -550767,6 +551147,11 @@
                   }
                 ],
                 "description": "Notification.approvalOutcome may be null in this transport value."
+              },
+              "stopSentence": {
+                "description": "The fixed sentence Bakery stored when a Deliver run stopped on its own, read from the run at read time. Absent for every other kind and when the recipient can no longer reach the destination.",
+                "type": "string",
+                "maxLength": 65536
               },
               "read": {
                 "type": "boolean",
@@ -588103,6 +588488,46 @@
       "additionalProperties": false,
       "description": "CheckOutput is the pinned worker action output contract."
     },
+    "ReviewRuling": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "proceed",
+            "repair",
+            "stop"
+          ],
+          "description": "What the delivery decision table ruled on the reviewed candidate: proceed, repair or stop."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "clean",
+            "repair_selected",
+            "policy_missing",
+            "stale_evidence",
+            "checks_unavailable",
+            "repeated_blocker",
+            "dispute_upheld",
+            "repair_cycles_exhausted",
+            "repair_time_exhausted",
+            "repair_budget_exhausted",
+            "reviewer_unavailable",
+            "review_failed",
+            "verifier_requested_changes"
+          ],
+          "description": "Why the decision table ruled that way."
+        }
+      },
+      "required": [
+        "decision",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "ReviewRuling is the pinned worker action output contract."
+    },
     "ReviewOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -588208,6 +588633,45 @@
           "minimum": 0,
           "maximum": 25,
           "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+        },
+        "decision": {
+          "description": "The delivery decision the server took on this review. The server adds it to the step output; a worker report that carries it is refused. ReviewOutput.decision output may be omitted by adapters that do not expose it.",
+          "type": "object",
+          "properties": {
+            "decision": {
+              "type": "string",
+              "enum": [
+                "proceed",
+                "repair",
+                "stop"
+              ],
+              "description": "What the delivery decision table ruled on the reviewed candidate: proceed, repair or stop."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "clean",
+                "repair_selected",
+                "policy_missing",
+                "stale_evidence",
+                "checks_unavailable",
+                "repeated_blocker",
+                "dispute_upheld",
+                "repair_cycles_exhausted",
+                "repair_time_exhausted",
+                "repair_budget_exhausted",
+                "reviewer_unavailable",
+                "review_failed",
+                "verifier_requested_changes"
+              ],
+              "description": "Why the decision table ruled that way."
+            }
+          },
+          "required": [
+            "decision",
+            "reason"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

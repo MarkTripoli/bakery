@@ -449,6 +449,22 @@ export async function main(
       const served = await client.attemptContext(attemptId, proof);
       return served.value;
     };
+    const toolGateway = createToolGatewayFactory(client, async () => {
+      const registration = await registrationStore.load();
+      return registration?.workerSessionId === undefined ||
+          registration.workerSessionGeneration === undefined
+        ? null
+        : {
+          workerSessionId: registration.workerSessionId,
+          workerSessionGeneration: String(
+            registration.workerSessionGeneration,
+          ),
+        };
+    }, {
+      stdioAllowlist: config.mcpStdioAllowlist ?? [],
+      stdioWorkDir: config.mcpStdioWorkDir,
+      sessionServerUrl: config.serverUrl,
+    });
     const claudeExecutor = claudeHarness
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
@@ -473,27 +489,13 @@ export async function main(
         // bound to the step, its seat or its agent reaches the session through
         // the tool gateway, so the worker's own capability list no longer
         // decides it for the Claude harness.
-        toolGateway: createToolGatewayFactory(client, async () => {
-          const registration = await registrationStore.load();
-          return registration?.workerSessionId === undefined ||
-              registration.workerSessionGeneration === undefined
-            ? null
-            : {
-              workerSessionId: registration.workerSessionId,
-              workerSessionGeneration: String(
-                registration.workerSessionGeneration,
-              ),
-            };
-        }, {
-          stdioAllowlist: config.mcpStdioAllowlist ?? [],
-          stdioWorkDir: config.mcpStdioWorkDir,
-          sessionServerUrl: config.serverUrl,
-        }),
+        toolGateway,
         inner: checkedExecutor,
       })
       : undefined;
     const piExecutor = piHarness
       ? createPiHarnessExecutor({
+        toolGateway,
         publishFor: publishArtifactFor,
         repositoryFor: () => piHarness.repository,
         repository: piHarness.repository,
@@ -516,6 +518,7 @@ export async function main(
       : undefined;
     const codexExecutor = codexHarness
       ? createCodexHarnessExecutor({
+        toolGateway,
         publishFor: publishArtifactFor,
         repositoryFor: () => codexHarness.repository,
         repository: codexHarness.repository,

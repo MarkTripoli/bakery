@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { cleanupAuthFixture } from "../helpers/auth.ts";
+import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   openSocketFixture,
   type SocketFixture,
@@ -9,6 +9,7 @@ import { appendDomainEvent } from "@bakery/persistence";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { registerNotificationProjection } from "../../apps/server/src/modules/work/notification-projection.ts";
 import { resolveNotificationTarget } from "../../apps/server/src/modules/work/notifications-target.ts";
+import { stopRun } from "../../apps/server/src/modules/work/human-approval-store.ts";
 
 /**
  * #455: the inbox's producers. A notification is written in the transaction
@@ -110,6 +111,63 @@ Deno.test("a run's outcome is announced once, only when completed or failed", as
     const [row] = await rows(fixture, "run_failed");
     assertEquals(row.target_kind, "run");
     assertEquals(row.target_anchor, `step:${failed.stepId}`);
+  } finally {
+    await cleanupAuthFixture(fixture.pgDatabase, [fixture.email]);
+    await fixture.close();
+  }
+});
+
+Deno.test("a run Bakery stopped on its own is announced with its sentence; a hand-written stop and a person's cancel are not (#429)", async () => {
+  const fixture = await openSocketFixture();
+  try {
+    const stopped = async (reason: string) => {
+      const run = await seedRun(fixture, "running");
+      await withPgTransaction(
+        fixture.pgDatabase,
+        (transaction) =>
+          stopRun(transaction, {
+            organizationId: fixture.organizationId,
+            runId: run.runId,
+            taskId: fixture.taskId,
+            outcome: "needs_human",
+            reason,
+            runStepId: run.stepId,
+            decidedBy: fixture.principalId,
+            traceId: crypto.randomUUID().replaceAll("-", ""),
+            applicationId: fixture.applicationId,
+            repositoryId: null,
+            conversationId: fixture.conversationId,
+          }),
+      );
+      return run;
+    };
+    const own = await stopped("The fix and the review disagree.");
+    await stopped("We changed our mind.");
+    const canceled = await seedRun(fixture, "canceled");
+    await emit(fixture, "run.updated", { runId: canceled.runId, version: 1 });
+    await emit(fixture, "run.updated", { runId: own.runId, version: 9 });
+
+    const [row, ...rest] = await rows(fixture, "run_stopped");
+    assertEquals(rest.length, 0);
+    assertEquals(row.run_id, own.runId);
+    assertEquals(row.target_anchor, `step:${own.stepId}`);
+    assertEquals((await rows(fixture, "run_failed")).length, 0);
+
+    const response = await fixture.app.fetch(
+      new Request(`${authTestOrigin}/v1/notifications?limit=50`, {
+        headers: {
+          cookie: fixture.cookie,
+          "Bakery-Organization-Id": fixture.organizationId,
+        },
+      }),
+    );
+    const { items } = await response.json() as {
+      items: { kind: string; stopSentence?: string }[];
+    };
+    assertEquals(
+      items.map((item) => [item.kind, item.stopSentence]),
+      [["run_stopped", "The fix and the review disagree."]],
+    );
   } finally {
     await cleanupAuthFixture(fixture.pgDatabase, [fixture.email]);
     await fixture.close();
