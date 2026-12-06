@@ -20,7 +20,7 @@ async function withScript(
 
 Deno.test("runScript passes arguments and extra environment to the script", async () => {
   await withScript(
-    'console.log(JSON.stringify({ args: Deno.args, seed: Deno.env.get("WEB_SCRIPT_RUNNER_PROBE") }));',
+    "console.log(JSON.stringify({ args: process.argv.slice(2), seed: process.env.WEB_SCRIPT_RUNNER_PROBE }));",
     (script) => {
       const output = runScript(script, ["a@example.test", "--flag"], {
         env: { WEB_SCRIPT_RUNNER_PROBE: "set" },
@@ -34,15 +34,13 @@ Deno.test("runScript passes arguments and extra environment to the script", asyn
 });
 
 Deno.test("runScript throws when the script exits non-zero", async () => {
-  await withScript("Deno.exit(3);", (script) => {
+  await withScript("process.exit(3);", (script) => {
     assertThrows(() => runScript(script));
   });
 });
 
-Deno.test("scriptCommand grants the host name only when asked", () => {
-  const plain = scriptCommand("seed.ts", ["x"]);
-  const named = scriptCommand("seed.ts", ["x"], { hostname: true });
-  assertEquals(plain.args.includes("--allow-sys=hostname"), false);
-  assertEquals(named.args.includes("--allow-sys=hostname"), true);
-  assertEquals(plain.args.slice(-2), ["seed.ts", "x"]);
+Deno.test("scriptCommand puts the script and its arguments last", () => {
+  const command = scriptCommand("seed.ts", ["x"]);
+  assertEquals(command.command, "node");
+  assertEquals(command.args.slice(-2), ["seed.ts", "x"]);
 });

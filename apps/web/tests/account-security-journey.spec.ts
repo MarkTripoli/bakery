@@ -107,7 +107,7 @@ function registerClient(name: string): string {
     OAUTH_REDIRECT_URI,
     "--scopes",
     SCOPES,
-  ], { hostname: true });
+  ]);
   // The task prints exactly one token-shaped line: the public client id.
   const printed = output.split("\n").map((line) => line.trim()).filter((line) =>
     /^[A-Za-z0-9_-]{32,}$/.test(line)
