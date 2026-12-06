@@ -2,34 +2,16 @@ import type { Translator } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import {
+  BADGE_TONE,
   issueNumber,
   type IssueRow,
   issueSnapshot,
   issueStatus,
-  type ListedStatus,
   listedStatus,
   reasonMessage,
 } from "./issue-state.ts";
 import { deliveryLine } from "./issues/delivery-line.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
-
-const BADGE_TONE = {
-  canStart: "success",
-  waiting: "warning",
-  cannotStart: "neutral",
-  inProgress: "information",
-  waitingToStart: "warning",
-  paused: "danger",
-  closed: "neutral",
-  repositoryOff: "neutral",
-  unknown: "neutral",
-  needsAnswer: "warning",
-  stopped: "warning",
-  deliveryPaused: "warning",
-} as const satisfies Record<
-  ListedStatus,
-  "neutral" | "success" | "warning" | "danger" | "information"
->;
 
 /** The sentence a reason code reads as, with the number or label its check read. */
 export function reasonSentence(

@@ -36,6 +36,7 @@ import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
 import { StartWorkNotices } from "./StartWorkNotices.tsx";
 import {
   ageOf,
+  BADGE_TONE,
   checkReason,
   issueBody,
   issueCheckedAt,
@@ -46,7 +47,6 @@ import {
   issueSnapshot,
   type IssueStatus,
   issueStatus,
-  type ListedStatus,
   reasonAction,
   shownStatus,
   startOffer,
@@ -54,24 +54,6 @@ import {
   unreadableOf,
 } from "./issue-state.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
-
-const BADGE_TONE = {
-  canStart: "success",
-  waiting: "warning",
-  cannotStart: "neutral",
-  inProgress: "information",
-  waitingToStart: "warning",
-  paused: "danger",
-  closed: "neutral",
-  repositoryOff: "neutral",
-  unknown: "neutral",
-  needsAnswer: "warning",
-  stopped: "warning",
-  deliveryPaused: "warning",
-} as const satisfies Record<
-  ListedStatus,
-  "neutral" | "success" | "warning" | "danger" | "information"
->;
 
 const DEPENDENCY_TONE = {
   done: "success",

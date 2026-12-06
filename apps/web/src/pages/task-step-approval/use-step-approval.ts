@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBakeryApi } from "../../api/context.tsx";
+import { withStoredOutlineSignOff } from "../../api/stored-outline-sign-off.ts";
 import {
   approvalsQueryOptions,
   conversationParticipantsQueryOptions,
@@ -30,16 +31,18 @@ export function useStepApproval(taskId: string, runId: string | null) {
     ...firstSteps,
     queryFn: async (context) => {
       let page = await firstSteps.queryFn!(context);
+      let items = page.items;
       while (
-        !page.items.some((item) => item.status === "waiting") &&
+        !items.some((item) => item.status === "waiting") &&
         page.nextCursor !== null
       ) {
         page = await runStepsListQueryOptions(api, scope, runId ?? "", {
           cursor: page.nextCursor,
           limit: 25,
         }).queryFn!(context);
+        items = [...items, ...page.items];
       }
-      return page;
+      return withStoredOutlineSignOff({ ...page, items });
     },
     enabled: scoped && latest !== null,
   });

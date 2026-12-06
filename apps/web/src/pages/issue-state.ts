@@ -148,6 +148,24 @@ export type ListedStatus =
   | "stopped"
   | "deliveryPaused";
 
+export const BADGE_TONE = {
+  canStart: "success",
+  waiting: "warning",
+  cannotStart: "neutral",
+  inProgress: "information",
+  waitingToStart: "warning",
+  paused: "danger",
+  closed: "neutral",
+  repositoryOff: "neutral",
+  unknown: "neutral",
+  needsAnswer: "warning",
+  stopped: "warning",
+  deliveryPaused: "warning",
+} as const satisfies Record<
+  ListedStatus,
+  "neutral" | "success" | "warning" | "danger" | "information"
+>;
+
 export function shownStatus(row: IssueRow, status: IssueStatus): ListedStatus {
   if (status === "paused") return status;
   switch (row.delivery?.state) {
