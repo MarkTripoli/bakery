@@ -5173,6 +5173,7 @@
             "npm:inngest@4.27.0",
             "npm:loro-crdt@1.19.1",
             "npm:pg@8.23.1",
+            "npm:typescript@7.0.2",
             "npm:ws@8.21.3",
             "npm:zod@4.6.7"
           ]
