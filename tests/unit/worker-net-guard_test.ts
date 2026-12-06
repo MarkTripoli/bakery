@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { assertEquals } from "@std/assert";
 import {
@@ -42,13 +42,9 @@ const udp = (method) => outcome(async () => {
     socket.close();
   }
 });
-const inThread = async (port, extra) => {
+const inThread = async (source, options) => {
   const { Worker } = await import("node:worker_threads");
-  const source = 'const { parentPort, workerData } = await import("node:worker_threads"); const net = await import("node:net"); try { net.connect(workerData.port, "127.0.0.1").on("error", () => undefined).destroy(); parentPort.postMessage("allowed"); } catch (error) { parentPort.postMessage(error.code); }';
-  const worker = new Worker(source, { eval: true, workerData: { port }, ...extra });
-  const code = await new Promise((resolve, reject) => { worker.once("message", resolve); worker.once("error", reject); });
-  await worker.terminate();
-  return code;
+  return codeOf(() => new Worker(source, options));
 };
 const cp = await import("node:child_process");
 const fs = await import("node:fs");
@@ -68,6 +64,7 @@ const waitFor = (child) => new Promise((resolve) => { let out = ""; child.stdout
 const forkSource = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "net-guard-")), "child.mjs");
 const forkNet = (port) => 'import net from "node:net"; try { net.connect(' + port + ', "127.0.0.1").on("error", () => undefined).destroy(); console.log("allowed"); } catch (error) { console.log(error.code); }';
 fs.writeFileSync(forkSource, forkNet(otherPort));
+const workerBody = 'import { parentPort, workerData } from "node:worker_threads"; import net from "node:net"; try { net.connect(workerData.port, "127.0.0.1").on("error", () => undefined).destroy(); parentPort.postMessage("allowed"); } catch (error) { parentPort.postMessage(error.code); }';
 const reassigned = (() => {
   try {
     net.Socket.prototype.connect = () => undefined;
@@ -106,14 +103,38 @@ console.log(JSON.stringify({
   bindingSpawn: await codeOf(() => process.binding("spawn_sync")),
   dlopen: await codeOf(() => process.dlopen({ exports: {} }, "/nonexistent.node")),
   linkedBinding: await codeOf(() => process._linkedBinding("anything")),
+  evalWorkerCjs: await inThread("const n = require('node:net'); n.connect(" + otherPort + ", '127.0.0.1')", { eval: true }),
+  evalWorkerEsm: await inThread(workerBody, { eval: true, workerData: { port: otherPort } }),
+  dataUrlWorker: await inThread(new URL("data:text/javascript," + encodeURIComponent(workerBody)), { workerData: { port: otherPort }, execArgv: [] }),
+  execve: await codeOf(() => process.execve("/usr/bin/id", ["id", "-u"])),
+  childExecve: cp.spawnSync(process.execPath, ["--input-type=module", "-e", 'try { process.execve("/usr/bin/id", ["id", "-u"]); } catch (error) { console.log(error.code); }'], { encoding: "utf8" }).stdout.trim(),
+  inspectorOpen: await codeOf(async () => (await import("node:inspector")).open(0, "127.0.0.1")),
+  inspectorPromisesOpen: await codeOf(async () => (await import("node:inspector/promises")).open(0, "127.0.0.1")),
+  inspectorWait: await codeOf(async () => (await import("node:inspector")).waitForDebugger()),
+  bindingWorker: await codeOf(() => process.binding("worker")),
+  bindingInspector: await codeOf(() => process.binding("inspector")),
+  debugProcess: await codeOf(() => process._debugProcess(process.pid)),
+  sigusr1Child: cp.spawnSync(process.execPath, ["--input-type=module", "-e", 'console.log(process.execArgv.includes("--disable-sigusr1"))'], { encoding: "utf8" }).stdout.trim(),
+  dnsLookupUnlisted: await codeOf(async () => (await import("node:dns")).lookup("exfil.example.test", () => undefined)),
+  dnsPromisesLookupUnlisted: await codeOf(async () => (await import("node:dns")).promises.lookup("exfil.example.test")),
+  dnsLookupLocalhost: await codeOf(async () => { await (await import("node:dns")).promises.lookup("localhost"); }),
+  dnsResolve: await codeOf(() => import("node:dns").then((dns) => dns.resolve4("exfil.example.test", () => undefined))),
+  dnsResolver: await codeOf(() => import("node:dns").then((dns) => new dns.Resolver())),
+  dnsPromisesResolve: await codeOf(() => import("node:dns").then((dns) => dns.promises.resolveTxt("exfil.example.test"))),
+  abstractUnix: await outcome(() => new Promise((resolve, reject) => { const s = net.connect("\\0bakery-abstract"); s.once("error", reject); s.once("connect", resolve); })),
+  fetchLocalhost: await outcome(() => fetch("http://localhost:" + allowedPort + "/").catch((error) => { if (error.cause?.code === "ERR_NET_NOT_ALLOWED") throw error.cause; })),
   udpSend: await udp("send"),
   udpBind: await udp("bind"),
   udpConnect: await udp("connect"),
-  threadAllowed: await inThread(allowedPort),
-  threadOther: await inThread(otherPort),
-  threadOtherNoExecArgv: await inThread(otherPort, { execArgv: [] }),
-  threadOtherOwnEnv: await inThread(otherPort, { env: { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + otherPort } }),
-  threadOtherSharedEnv: await inThread(otherPort, { env: (await import("node:worker_threads")).SHARE_ENV }),
+  threadFile: await inThread(forkSource, {}),
+  threadOwnEnv: await inThread(forkSource, { env: { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + otherPort } }),
+  threadSharedEnv: await inThread(forkSource, { env: (await import("node:worker_threads")).SHARE_ENV }),
+  threadNoExecArgv: await inThread(forkSource, { execArgv: [] }),
+  childAllowWorkerArg: await codeOf(() => cp.spawnSync(process.execPath, ["--allow-worker", "-e", "1"])),
+  childNoPermissionArg: await codeOf(() => cp.spawnSync(process.execPath, ["--no-permission", "-e", "1"])),
+  childAllowNodeOptions: await codeOf(() => cp.spawnSync(process.execPath, ["-e", "1"], { env: { ...process.env, NODE_OPTIONS: "--allow-worker" } })),
+  childForkAllowWorker: await codeOf(() => cp.fork(forkSource, [], { execArgv: ["--allow-worker"] })),
+  childAsyncAllowWorker: await codeOf(() => cp.spawn(process.execPath, ["--allow-fs-write=/", "-e", "1"])),
   reassigned,
 }));
 `;
@@ -146,7 +167,7 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 const listening = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const run = (code, args, env) => new Promise((resolve) => {
-  const child = spawn(process.execPath, ["--import", process.env.GUARD_BOOTSTRAP, "--input-type=module", "-e", code, ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, ["--permission", "--allow-fs-read=*", "--allow-fs-write=*", "--allow-child-process", "--disable-warning=PERM0002", "--import", process.env.GUARD_BOOTSTRAP, "--input-type=module", "-e", code, ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";
   child.stdout.on("data", (chunk) => out += chunk);
@@ -161,7 +182,7 @@ const allowedPort = server.address().port;
 const otherPort = other.address().port;
 let connectedToOther = false;
 other.on("connection", () => { connectedToOther = true; });
-const probed = await run(process.env.GUARD_PROBE, ["--", String(allowedPort), String(otherPort)], { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + allowedPort + ",127.0.0.1:0", BAKERY_WORKER_RUN_ALLOW: process.execPath + ",/usr/bin/true" });
+const probed = await run(process.env.GUARD_PROBE, ["--", String(allowedPort), String(otherPort)], { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + allowedPort + ",127.0.0.1:0,localhost:" + allowedPort, BAKERY_WORKER_RUN_ALLOW: process.execPath + ",/usr/bin/true" });
 const closed = await run(
   'import net from "node:net"; try { net.connect(' + allowedPort + ', "127.0.0.1"); console.log("allowed"); } catch (e) { console.log(e.code); }',
   [],
@@ -178,7 +199,7 @@ async function drive(): Promise<{
   connectedToOther: boolean;
 }> {
   const child = spawn(
-    "node",
+    process.execPath,
     ["--input-type=module", "-e", DRIVER],
     {
       env: { GUARD_BOOTSTRAP: bootstrap, GUARD_PROBE: PROBE },
@@ -227,14 +248,38 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
     bindingSpawn: "ERR_BINDING_NOT_ALLOWED",
     dlopen: "ERR_BINDING_NOT_ALLOWED",
     linkedBinding: "ERR_BINDING_NOT_ALLOWED",
+    evalWorkerCjs: "ERR_BINDING_NOT_ALLOWED",
+    evalWorkerEsm: "ERR_BINDING_NOT_ALLOWED",
+    dataUrlWorker: "ERR_BINDING_NOT_ALLOWED",
+    execve: "ERR_BINDING_NOT_ALLOWED",
+    childExecve: "ERR_BINDING_NOT_ALLOWED",
+    inspectorOpen: "ERR_BINDING_NOT_ALLOWED",
+    inspectorPromisesOpen: "ERR_BINDING_NOT_ALLOWED",
+    inspectorWait: "ERR_BINDING_NOT_ALLOWED",
+    bindingInspector: "ERR_BINDING_NOT_ALLOWED",
+    debugProcess: "ERR_BINDING_NOT_ALLOWED",
+    sigusr1Child: "true",
+    dnsLookupUnlisted: "ERR_NET_NOT_ALLOWED",
+    dnsPromisesLookupUnlisted: "ERR_NET_NOT_ALLOWED",
+    dnsLookupLocalhost: "allowed",
+    dnsResolve: "ERR_BINDING_NOT_ALLOWED",
+    dnsResolver: "ERR_BINDING_NOT_ALLOWED",
+    dnsPromisesResolve: "ERR_BINDING_NOT_ALLOWED",
+    abstractUnix: "refused",
+    fetchLocalhost: "allowed",
     udpSend: "refused",
     udpBind: "refused",
     udpConnect: "refused",
-    threadAllowed: "allowed",
-    threadOther: "ERR_NET_NOT_ALLOWED",
-    threadOtherNoExecArgv: "ERR_NET_NOT_ALLOWED",
-    threadOtherOwnEnv: "ERR_NET_NOT_ALLOWED",
-    threadOtherSharedEnv: "ERR_NET_NOT_ALLOWED",
+    threadFile: "ERR_BINDING_NOT_ALLOWED",
+    threadOwnEnv: "ERR_BINDING_NOT_ALLOWED",
+    threadSharedEnv: "ERR_BINDING_NOT_ALLOWED",
+    threadNoExecArgv: "ERR_BINDING_NOT_ALLOWED",
+    childAllowWorkerArg: "ERR_RUN_NOT_ALLOWED",
+    childNoPermissionArg: "ERR_RUN_NOT_ALLOWED",
+    childAllowNodeOptions: "ERR_RUN_NOT_ALLOWED",
+    childForkAllowWorker: "ERR_RUN_NOT_ALLOWED",
+    childAsyncAllowWorker: "ERR_RUN_NOT_ALLOWED",
+    bindingWorker: "ERR_BINDING_NOT_ALLOWED",
     reassigned: "kept",
   });
   assertEquals(connectedToOther, false);
@@ -243,4 +288,19 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
 Deno.test("with no allowlist every connection is refused", async () => {
   const { closed } = await drive();
   assertEquals(closed.out.trim(), "ERR_NET_NOT_ALLOWED");
+});
+
+Deno.test("the permission flags make the engine refuse worker threads without the JS guard", () => {
+  const probe =
+    'try { new (require("node:worker_threads").Worker)("1", { eval: true }); console.log("started"); } catch (error) { console.log(error.code); }';
+  const output = spawnSync(process.execPath, [
+    "--permission",
+    "--allow-fs-read=*",
+    "--allow-fs-write=*",
+    "--allow-child-process",
+    "--disable-warning=PERM0002",
+    "-e",
+    probe,
+  ], { encoding: "utf8" });
+  assertEquals(output.stdout.trim(), "ERR_ACCESS_DENIED", output.stderr);
 });

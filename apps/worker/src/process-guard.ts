@@ -2,9 +2,13 @@ import childProcess, { ChildProcess } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
+import inspector from "node:inspector";
+import inspectorPromises from "node:inspector/promises";
 import {
+  BindingNotAllowedError,
   guardEnvironmentEntries,
   NET_GUARD_BOOTSTRAP,
+  RunNotAllowedError,
   setGuardEnvironment,
 } from "./net-guard.ts";
 
@@ -12,6 +16,8 @@ export const RUN_ALLOW_ENVIRONMENT_NAME = "BAKERY_WORKER_RUN_ALLOW";
 
 const DENIED_BINDINGS: ReadonlySet<string> = new Set([
   "cares_wrap",
+  "inspector",
+  "worker",
   "js_stream",
   "pipe_wrap",
   "process_wrap",
@@ -21,22 +27,6 @@ const DENIED_BINDINGS: ReadonlySet<string> = new Set([
   "tls_wrap",
   "udp_wrap",
 ]);
-
-export class RunNotAllowedError extends Error {
-  readonly code = "ERR_RUN_NOT_ALLOWED";
-  constructor(file: string) {
-    super(`running ${file} is outside the worker run allowlist`);
-    this.name = "RunNotAllowedError";
-  }
-}
-
-export class BindingNotAllowedError extends Error {
-  readonly code = "ERR_BINDING_NOT_ALLOWED";
-  constructor(name: string) {
-    super(`${name} is not available to the worker`);
-    this.name = "BindingNotAllowedError";
-  }
-}
 
 export function parseRunAllowlist(value: string | undefined): string[] {
   return (value ?? "").split(",").map((entry) => entry.trim()).filter((entry) =>
@@ -68,6 +58,25 @@ function resolveExecutable(
 }
 
 type Launch = { nodeChild: boolean };
+
+const PERMISSION_FLAG =
+  /^--(no-)?(experimental-)?(permission|allow-[a-z-]+)(=|$)/;
+
+function refuseUnsafeNodeFlags(
+  file: string,
+  args: readonly string[],
+  nodeOptions: string | undefined,
+): void {
+  const inherited = new Set(
+    process.execArgv.filter((arg) => PERMISSION_FLAG.test(arg)),
+  );
+  const requested = [...args, ...(nodeOptions?.split(/\s+/) ?? [])];
+  if (
+    requested.some((arg) => PERMISSION_FLAG.test(arg) && !inherited.has(arg))
+  ) {
+    throw new RunNotAllowedError(`${file} with permission flags`);
+  }
+}
 
 export function installProcessGuard(allowed: readonly string[]): void {
   const allowedReal = new Set(
@@ -113,11 +122,17 @@ export function installProcessGuard(allowed: readonly string[]): void {
       const launch = check(options.file, searchPath);
       if (launch.nodeChild) {
         const args = options.args ?? [options.file];
+        refuseUnsafeNodeFlags(
+          options.file,
+          args.slice(1),
+          pairs.find((pair) => pair.startsWith("NODE_OPTIONS="))?.slice(13),
+        );
         options.args = [
           args[0],
           "--import",
           NET_GUARD_BOOTSTRAP,
           "--no-addons",
+          "--disable-sigusr1",
           ...args.slice(1),
         ];
         const entries = guardEnvironmentEntries();
@@ -151,12 +166,18 @@ export function installProcessGuard(allowed: readonly string[]): void {
     if (!check(file, searchPath).nodeChild) {
       return Reflect.apply(original, undefined, args);
     }
+    refuseUnsafeNodeFlags(
+      file,
+      listed ? (args[1] as string[]) : [],
+      (options?.env ?? process.env).NODE_OPTIONS,
+    );
     return Reflect.apply(original, undefined, [
       file,
       [
         "--import",
         NET_GUARD_BOOTSTRAP,
         "--no-addons",
+        "--disable-sigusr1",
         ...(listed ? (args[1] as string[]) : []),
       ],
       {
@@ -195,10 +216,17 @@ export function installProcessGuard(allowed: readonly string[]): void {
     if (DENIED_BINDINGS.has(name)) throw new BindingNotAllowedError(name);
     return originalBinding.call(process, name);
   });
-  for (const name of ["dlopen", "_linkedBinding"] as const) {
+  for (const name of ["dlopen", "_linkedBinding", "execve", "_debugProcess"]) {
     lock(process, name, () => {
       throw new BindingNotAllowedError(name);
     });
+  }
+  for (const target of [inspector, inspectorPromises]) {
+    for (const name of ["open", "waitForDebugger"] as const) {
+      lock(target, name, () => {
+        throw new BindingNotAllowedError(`inspector.${name}`);
+      });
+    }
   }
   syncBuiltinESMExports();
 }

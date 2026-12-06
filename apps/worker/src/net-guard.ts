@@ -1,4 +1,5 @@
 import dgram from "node:dgram";
+import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
 import workerThreads from "node:worker_threads";
@@ -33,6 +34,22 @@ export class NetNotAllowedError extends Error {
         : `${operation} to ${endpoint.host}:${endpoint.port} is outside the worker network allowlist`,
     );
     this.name = "NetNotAllowedError";
+  }
+}
+
+export class RunNotAllowedError extends Error {
+  readonly code = "ERR_RUN_NOT_ALLOWED";
+  constructor(file: string) {
+    super(`running ${file} is outside the worker run allowlist`);
+    this.name = "RunNotAllowedError";
+  }
+}
+
+export class BindingNotAllowedError extends Error {
+  readonly code = "ERR_BINDING_NOT_ALLOWED";
+  constructor(name: string) {
+    super(`${name} is not available to the worker`);
+    this.name = "BindingNotAllowedError";
   }
 }
 
@@ -78,7 +95,9 @@ function requestedEndpoint(
   if (typeof first === "object" && first !== null) {
     const options = first as { host?: unknown; port?: unknown; path?: unknown };
     if (typeof options.path === "string" && options.port === undefined) {
-      return { local: true };
+      return options.path.startsWith("\0")
+        ? { endpoint: { host: "abstract-unix-socket", port: 0 } }
+        : { local: true };
     }
     return {
       endpoint: {
@@ -88,7 +107,9 @@ function requestedEndpoint(
     };
   }
   if (typeof first === "string" && !/^\d+$/.test(first)) {
-    return { local: true };
+    return first.startsWith("\0")
+      ? { endpoint: { host: "abstract-unix-socket", port: 0 } }
+      : { local: true };
   }
   return {
     endpoint: {
@@ -149,30 +170,54 @@ export function installNetGuard(allowed: readonly NetEndpoint[]): void {
       throw new NetNotAllowedError("udp");
     });
   }
-  lock(workerThreads, "Worker", guardedWorkerClass());
+  lock(workerThreads, "Worker", refusedWorkerClass());
+  guardDns(frozen, lock);
   syncBuiltinESMExports();
 }
 
-function guardedWorkerClass(): typeof workerThreads.Worker {
-  return class GuardedWorker extends workerThreads.Worker {
-    constructor(
-      filename: ConstructorParameters<typeof workerThreads.Worker>[0],
-      options: workerThreads.WorkerOptions = {},
-    ) {
-      const requested = typeof options.env === "object" && options.env !== null
-        ? options.env
-        : process.env;
-      super(filename, {
-        ...options,
-        env: { ...requested, ...guardEnvironmentEntries() },
-        execArgv: [
-          "--import",
-          NET_GUARD_BOOTSTRAP,
-          ...(options.execArgv ?? process.execArgv),
-        ],
-      });
+function refusedWorkerClass(): typeof workerThreads.Worker {
+  class RefusedWorker {
+    constructor() {
+      throw new BindingNotAllowedError("worker_threads");
     }
+  }
+  return RefusedWorker as unknown as typeof workerThreads.Worker;
+}
+
+function guardDns(
+  allowed: readonly NetEndpoint[],
+  lock: (target: object, name: string, value: unknown) => unknown,
+): void {
+  const hosts = new Set([
+    "localhost",
+    ...allowed.map((entry) => normalizeHost(entry.host)),
+  ]);
+  const refuse = function () {
+    throw new BindingNotAllowedError("dns resolver");
   };
+  for (const target of [dns, dns.promises] as const) {
+    const original = target.lookup as (...args: unknown[]) => unknown;
+    const guardedLookup = function (this: unknown, ...args: unknown[]) {
+      const host = args[0];
+      if (
+        typeof host === "string" && host !== "" && net.isIP(host) === 0 &&
+        !hosts.has(normalizeHost(host))
+      ) {
+        throw new NetNotAllowedError("connect", { host, port: 0 });
+      }
+      return Reflect.apply(original, this, args);
+    };
+    Object.defineProperties(
+      guardedLookup,
+      Object.getOwnPropertyDescriptors(original),
+    );
+    lock(target, "lookup", guardedLookup);
+    for (const name of Object.keys(target)) {
+      if (/^(resolve|reverse)|^Resolver$|^lookupService$/.test(name)) {
+        lock(target, name, refuse);
+      }
+    }
+  }
 }
 
 export function netGuardInstalled(): boolean {

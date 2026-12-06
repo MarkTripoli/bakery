@@ -160,17 +160,21 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(!workerLauncher.includes("--allow-net"));
   assert(!workerLauncher.includes("--allow-run"));
   assertEquals(
-    (workerLauncher.match(/--import \.\/src\/net-guard-bootstrap\.ts/g) ?? [])
-      .length,
+    (workerLauncher.match(/"\$\{node_flags\[@\]\}"/g) ?? []).length,
     3,
   );
-  assertEquals(
-    (workerLauncher.match(
-      /--no-addons --import \.\/src\/net-guard-bootstrap\.ts/g,
-    ) ?? [])
-      .length,
-    3,
-  );
+  for (
+    const flag of [
+      "--permission",
+      "--allow-child-process",
+      "--no-addons",
+      "--disable-sigusr1",
+      "--import ./src/net-guard-bootstrap.ts",
+    ]
+  ) {
+    assert(workerLauncher.includes(flag), flag);
+  }
+  assert(!workerLauncher.includes("--allow-worker"));
   assert(workerLauncher.includes("--env BAKERY_WORKER_RUN_ALLOW"));
   for (
     const script of [workerPackage.scripts.dev, workerPackage.scripts.start]
