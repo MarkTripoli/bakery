@@ -5,6 +5,10 @@ import {
   createEventsSocketRegistry,
   type EventsSocketHandler,
 } from "../../apps/server/src/modules/work/events-socket.ts";
+import {
+  serve,
+  upgradeWebSocket,
+} from "../../apps/server/src/platform/http-serve.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   type PgDatabase,
@@ -243,15 +247,7 @@ async function serveHandler(
     principalType: "human",
     displayName: "Events Socket",
   };
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => {
-    resolvePort = resolve;
-  });
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => {
+  const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const url = new URL(request.url);
     return handler({
       req: {
@@ -262,7 +258,7 @@ async function serveHandler(
       get: (name) => name === "principal" ? principal : undefined,
     });
   });
-  const url = new URL(`ws://127.0.0.1:${await listening}/v1/events`);
+  const url = new URL(`ws://127.0.0.1:${server.port}/v1/events`);
   url.searchParams.set("organizationId", fixture.organizationId);
   return { url, shutdown: () => server.shutdown() };
 }
@@ -873,7 +869,7 @@ Deno.test(
               // Request headers are unreadable once upgraded.
               const slow = request.headers.get(slowPeerHeader) === "1";
               const mode = request.headers.get(bufferedPeerHeader);
-              const upgraded = Deno.upgradeWebSocket(request, options);
+              const upgraded = upgradeWebSocket(request, options);
               if (slow) {
                 neverDrain(upgraded.socket);
               } else if (
@@ -1322,7 +1318,7 @@ Deno.test(
               pollIntervalMs: 50,
             },
             upgradeWebSocket(request, options) {
-              const upgraded = Deno.upgradeWebSocket(request, options);
+              const upgraded = upgradeWebSocket(request, options);
               let filled = false;
               const state = bufferedPeer(upgraded.socket, (data) => {
                 if (filled || JSON.parse(data).type !== "hello") return;
@@ -1398,7 +1394,7 @@ Deno.test(
               pollIntervalMs: 50,
             },
             upgradeWebSocket(request, options) {
-              const upgraded = Deno.upgradeWebSocket(request, options);
+              const upgraded = upgradeWebSocket(request, options);
               let filled = false;
               const state = bufferedPeer(upgraded.socket, (data) => {
                 if (filled || JSON.parse(data).type !== "hello") return;
@@ -1614,7 +1610,7 @@ async function openReplayProbe(fixture: EventsSocketFixture) {
       pollIntervalMs: 50,
     },
     upgradeWebSocket(request, options) {
-      const upgraded = Deno.upgradeWebSocket(request, options);
+      const upgraded = upgradeWebSocket(request, options);
       const send = upgraded.socket.send.bind(upgraded.socket);
       Object.defineProperty(upgraded.socket, "send", {
         configurable: true,
