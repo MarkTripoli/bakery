@@ -113,7 +113,7 @@ export async function verifyContextDocument(
  */
 function defaultReader(contextDir: string): ContextFileReader {
   const root = resolve(contextDir);
-  return (relativePath) => Deno.readFile(join(root, relativePath));
+  return (relativePath) => readFile(join(root, relativePath));
 }
 
 export type ContextTreeFault = Readonly<

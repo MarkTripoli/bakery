@@ -144,7 +144,7 @@ function agentEnvironment(
 }
 
 export function programOnPath(program: string): string | undefined {
-  return installedPath(Deno.env.get("PATH"), program);
+  return installedPath(process.env.PATH, program);
 }
 
 export function agentProbeTargets(

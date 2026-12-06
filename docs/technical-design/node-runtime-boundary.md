@@ -1,0 +1,29 @@
+# Node.js 24 runtime for the server and worker (#139)
+
+This records the design change #139 makes to how the server and the worker start their isolated child processes. It covers the runtime boundary only; the port of everyday file, process and environment calls is mechanical and lives in the commits.
+
+## What changes
+
+Under Deno, each isolated child (the draft import worker, the artifact probe worker, the repository inspection child and the plugin job children) was started as `deno run` with per-process permission flags. Node 24 has a permission model too, but it covers fewer things: file reads and writes, starting child processes, worker threads, native addons and WASI. It has no network or environment scoping.
+
+So the boundary now has two layers, each owning what it can enforce:
+
+| concern | owner after #139 |
+| --- | --- |
+| file reads and writes | `node --permission` with `--allow-fs-read` and `--allow-fs-write` pinned to the same paths the Deno flags named |
+| starting processes, threads, addons, WASI | `node --permission`, granting `--allow-child-process` only to the processes that start children today |
+| network | the operating system unit the child already runs in (systemd `PrivateNetwork=yes` and `RestrictAddressFamilies`), not the runtime |
+| environment | the parent passes an explicit, cleared environment to each child, as it already does |
+| cgroup access in the worker | the existing broker process, called directly instead of through a runtime preload |
+
+## Fail closed
+
+A child starts only when both layers are present. If the host cannot provide the operating system boundary, or the Node binary does not report an active permission model, the draft or probe run refuses to start with a Bakery reason the person can read. There is no fallback to running without either layer.
+
+## Tests
+
+Every check the security lane makes against the Deno boundary keeps an equivalent check against the new one: file access outside the granted paths, starting a process, reading the environment, network access and module loading. Checks that asserted Deno's own permission error now assert Node's `ERR_ACCESS_DENIED` or the operating system refusal.
+
+## Launcher scripts
+
+The fixed launchers in `infra/server-exec` pin the runtime by reading the parent's executable. They now accept the Node binary that runs the server instead of the Deno binary, and pass Node's permission flags instead of Deno's.

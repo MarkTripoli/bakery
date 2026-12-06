@@ -41,6 +41,7 @@ export type SpawnedChild = Readonly<{
   kill(signal?: NodeJS.Signals | number): void;
   ref(): void;
   unref(): void;
+  [Symbol.asyncDispose](): Promise<void>;
 }>;
 
 export class ProcessError extends Error {
@@ -57,7 +58,10 @@ function stdioOf(mode: StdioMode): "pipe" | "inherit" | "ignore" {
   return mode === "inherit" ? "inherit" : "ignore";
 }
 
-function environmentOf(options: CommandOptions): NodeJS.ProcessEnv {
+function environmentOf(
+  options: CommandOptions,
+): NodeJS.ProcessEnv | undefined {
+  if (!options.clearEnv && options.env === undefined) return undefined;
   const base = options.clearEnv ? {} : { ...process.env };
   return { ...base, ...(options.env ?? {}) };
 }
@@ -90,7 +94,36 @@ function readableOf(
   stream: Readable | null,
 ): ReadableStream<Uint8Array> {
   if (stream === null) return closedReadable();
-  return Readable.toWeb(stream) as unknown as ReadableStream<Uint8Array>;
+  let open = true;
+  return new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      stream.on("data", (chunk: Buffer) => {
+        if (!open) return;
+        controller.enqueue(
+          new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength),
+        );
+        if ((controller.desiredSize ?? 1) <= 0) stream.pause();
+      });
+      stream.once("end", () => {
+        if (!open) return;
+        open = false;
+        controller.close();
+      });
+      stream.once("error", (error) => {
+        if (!open) return;
+        open = false;
+        controller.error(error);
+      });
+    },
+    pull: () => {
+      stream.resume();
+    },
+    cancel: () => {
+      open = false;
+      stream.on("error", () => undefined);
+      stream.destroy();
+    },
+  });
 }
 
 async function collected(
@@ -126,18 +159,27 @@ function started(
       cwd: options.cwd instanceof URL ? options.cwd.pathname : options.cwd,
       env: environmentOf(options),
       stdio: [stdioOf(stdin), stdioOf(stdout), stdioOf(stderr)],
-      signal: options.signal,
       uid: options.uid,
       gid: options.gid,
       detached: options.detached ?? false,
       windowsHide: true,
     },
   );
+  const abort = () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGTERM");
+    }
+  };
+  if (options.signal?.aborted) abort();
+  options.signal?.addEventListener("abort", abort, { once: true });
   const status = new Promise<CommandStatus>((resolve, reject) => {
     child.once("error", (error: NodeJS.ErrnoException) => {
       if (child.pid === undefined) reject(error);
     });
-    child.once("close", (code, signal) => resolve(statusOf(code, signal)));
+    child.once("exit", (code, signal) => {
+      options.signal?.removeEventListener("abort", abort);
+      resolve(statusOf(code, signal));
+    });
   });
   if (child.pid === undefined) {
     status.catch(() => undefined);
@@ -168,6 +210,12 @@ function started(
     },
     ref: () => child.ref(),
     unref: () => child.unref(),
+    [Symbol.asyncDispose]: async () => {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGTERM");
+      }
+      await status.catch(() => undefined);
+    },
   };
 }
 
@@ -212,8 +260,10 @@ export const isAlreadyExists = (error: unknown): boolean =>
 
 export const isPermissionDenied = (error: unknown): boolean => {
   const code = errorCode(error);
+  const name = error instanceof Error ? error.name : undefined;
   return code === "EACCES" || code === "EPERM" ||
-    code === "ERR_ACCESS_DENIED";
+    code === "ERR_ACCESS_DENIED" || name === "NotCapable" ||
+    name === "PermissionDenied";
 };
 
 export const isNotSupported = (error: unknown): boolean => {

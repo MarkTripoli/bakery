@@ -1,6 +1,7 @@
 import { WorkerRequestError } from "./client.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
 import { stat } from "node:fs/promises";
+import process from "node:process";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import { machineChecks } from "./machine-checks.ts";
 import type {
@@ -86,7 +87,7 @@ function sameStatuses(
 /** The user's home directory when the worker may read it; the isolation check compares the state directory with it. */
 function homeDirectory(): string | null {
   try {
-    return Deno.env.get("HOME") ?? null;
+    return process.env.HOME ?? null;
   } catch {
     return null;
   }
@@ -95,7 +96,7 @@ function homeDirectory(): string | null {
 /** The worker's own user id; null where the platform has none. */
 function userId(): number | null {
   try {
-    return Deno.uid();
+    return process.getuid?.() ?? null;
   } catch {
     return null;
   }

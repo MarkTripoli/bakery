@@ -32,6 +32,7 @@ import {
   desktopAuthorization,
   desktopCredentialFromAuthorization,
 } from "./domain/desktop-sign-in.ts";
+import type { PeerAddress } from "../../platform/client-address.ts";
 
 export type AuthVariables = {
   principal: AuthenticatedSubject;
@@ -412,7 +413,7 @@ export function createActionContext(
   context: Context<{ Variables: AuthVariables }>,
 ): ActionContextSeed {
   const principal = context.get("principal");
-  const peer = (context.env as { remoteAddr?: Deno.Addr } | undefined)
+  const peer = (context.env as { remoteAddr?: PeerAddress } | undefined)
     ?.remoteAddr;
   return {
     principal,

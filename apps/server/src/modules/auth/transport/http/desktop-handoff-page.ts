@@ -7,6 +7,7 @@ import {
   handoffNavigationAllowed,
 } from "../../domain/desktop-handoff.ts";
 import { SESSION_COOKIE_NAMES, signSessionToken } from "../../middleware.ts";
+import type { NetAddress } from "../../../../platform/client-address.ts";
 
 /** Where a refused handoff lands: the web app's own sign-in, so the window is never a dead end. */
 const SIGN_IN_PATH = "/sign-in";
@@ -72,9 +73,8 @@ export function createDesktopHandoffPage(options: {
       context.req.query("code"),
       {
         correlation: { requestId, traceId: requestId },
-        clientAddress:
-          (context.env as { remoteAddr?: Deno.NetAddr } | undefined)
-            ?.remoteAddr?.hostname ?? null,
+        clientAddress: (context.env as { remoteAddr?: NetAddress } | undefined)
+          ?.remoteAddr?.hostname ?? null,
       },
     );
     if (outcome.kind === "refused") {

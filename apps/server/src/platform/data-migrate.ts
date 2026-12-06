@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { Database } from "./database.ts";
 import { checksumSql, MIGRATION_LOCK_NAME } from "./migration-definition.ts";
@@ -219,7 +220,7 @@ export async function withApplicationDatabaseDrain<T>(
 }
 
 async function checksumSource(source: URL): Promise<string> {
-  return await checksumSql(await Deno.readTextFile(source));
+  return await checksumSql(await readFile(source, "utf8"));
 }
 
 export async function migrateData(

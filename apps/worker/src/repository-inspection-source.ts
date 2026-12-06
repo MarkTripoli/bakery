@@ -1,3 +1,5 @@
+import { chmod, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { isNotFound } from "@bakery/config/process";
 import { REPOSITORY_INSPECTION_LIMITS as LIMITS } from "../../../packages/config/src/env.ts";
 import {
   type RepositoryInspectionJobInput,
@@ -196,15 +198,15 @@ export async function loadRepositoryInspectionSource(options: {
         ) throw new Error("INSPECTION_TEMPLATE_INVALID");
       }
     }
-    await Deno.mkdir(directory, { mode: 0o700 });
+    await mkdir(directory, { mode: 0o700 });
     created = true;
     // This owned enclosing scope blocks host package-type inheritance without
     // adding to or overwriting any canonical repository file.
-    await Deno.writeTextFile(`${directory}/package.json`, "{}\n", {
-      createNew: true,
+    await writeFile(`${directory}/package.json`, "{}\n", {
+      flag: "wx",
       mode: 0o400,
     });
-    await Deno.mkdir(sourceDirectory, { mode: 0o700 });
+    await mkdir(sourceDirectory, { mode: 0o700 });
     const directories = new Set<string>();
     for (const file of files) {
       signal.throwIfAborted();
@@ -212,20 +214,20 @@ export async function loadRepositoryInspectionSource(options: {
       for (let index = 1; index < parts.length; index++) {
         const parent = `${sourceDirectory}/${parts.slice(0, index).join("/")}`;
         if (!directories.has(parent)) {
-          await Deno.mkdir(parent, { mode: 0o700 });
+          await mkdir(parent, { mode: 0o700 });
           directories.add(parent);
         }
       }
-      await Deno.writeFile(`${sourceDirectory}/${file.path}`, file.bytes, {
-        createNew: true,
+      await writeFile(`${sourceDirectory}/${file.path}`, file.bytes, {
+        flag: "wx",
         mode: 0o400,
       });
     }
     for (const path of [...directories].sort((a, b) => b.length - a.length)) {
-      await Deno.chmod(path, 0o500);
+      await chmod(path, 0o500);
     }
-    await Deno.chmod(sourceDirectory, 0o500);
-    await Deno.chmod(directory, 0o500);
+    await chmod(sourceDirectory, 0o500);
+    await chmod(directory, 0o500);
     signal.throwIfAborted();
     if (Date.parse(receipt.expiresAt) <= Date.now()) {
       throw new Error("INSPECTION_RECEIPT_EXPIRED");
@@ -241,21 +243,21 @@ export async function removeRepositoryInspectionDirectory(
   directory: string,
 ): Promise<void> {
   try {
-    const stat = await Deno.lstat(directory);
-    if (!stat.isDirectory || stat.isSymlink) {
+    const stat = await lstat(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) {
       throw new Error("INSPECTION_CLEANUP_INVALID");
     }
     const writable = async (path: string): Promise<void> => {
-      await Deno.chmod(path, 0o700);
-      for await (const entry of Deno.readDir(path)) {
-        if (entry.isDirectory && !entry.isSymlink) {
+      await chmod(path, 0o700);
+      for (const entry of await readdir(path, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
           await writable(`${path}/${entry.name}`);
         }
       }
     };
     await writable(directory);
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!isNotFound(error)) throw error;
   }
 }

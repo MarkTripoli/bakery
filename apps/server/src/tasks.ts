@@ -1,3 +1,6 @@
+import { once } from "node:events";
+import process from "node:process";
+import { createInterface } from "node:readline/promises";
 import { bakeryDataMigrations } from "./data-migrations.ts";
 import { parseSettingsCommand } from "./modules/auth/application/settings-command.ts";
 import {
@@ -72,47 +75,86 @@ function readAuthTaskConfig(databaseConfig: DatabaseConfig) {
         problems.join(",")
       }`,
     );
-    Deno.exit(78);
+    process.exit(78);
   }
   return config.auth;
 }
 
-function readPrompt(label: string): string {
-  const value = prompt(label);
-  if (value === null) throw new Error(AuthErrorCode.BootstrapCancelled);
-  return value;
+async function readPrompt(label: string): Promise<string> {
+  const lines = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  try {
+    const value = await Promise.race([
+      lines.question(`${label} `),
+      once(lines, "close").then(() => null),
+    ]);
+    if (value === null) throw new Error(AuthErrorCode.BootstrapCancelled);
+    return value;
+  } finally {
+    lines.close();
+  }
 }
 
 async function writeTerminal(value: string): Promise<void> {
-  await Deno.stdout.write(new TextEncoder().encode(value));
+  await new Promise<void>((resolve) => {
+    process.stdout.write(value, () => resolve());
+  });
+}
+
+let pendingInput: number[] = [];
+
+function nextInputChunk(): Promise<Uint8Array | null> {
+  return new Promise((resolve) => {
+    const finish = (chunk: Uint8Array | null) => {
+      process.stdin.off("data", onData);
+      process.stdin.off("end", onEnd);
+      process.stdin.pause();
+      resolve(chunk);
+    };
+    const onData = (chunk: Uint8Array) => finish(chunk);
+    const onEnd = () => finish(null);
+    process.stdin.on("data", onData);
+    process.stdin.once("end", onEnd);
+    process.stdin.resume();
+  });
+}
+
+async function readInputByte(): Promise<number | null> {
+  if (pendingInput.length === 0) {
+    const chunk = await nextInputChunk();
+    if (chunk === null) return null;
+    pendingInput = [...chunk];
+  }
+  return pendingInput.shift() ?? null;
 }
 
 async function readHidden(label: string): Promise<string> {
   await writeTerminal(label);
   const bytes: number[] = [];
-  const byte = new Uint8Array(1);
   let raw = false;
   try {
-    Deno.stdin.setRaw(true);
+    process.stdin.setRawMode(true);
     raw = true;
     while (true) {
-      const count = await Deno.stdin.read(byte);
-      if (count === null || byte[0] === 3 || byte[0] === 4) {
+      const byte = await readInputByte();
+      if (byte === null || byte === 3 || byte === 4) {
         throw new Error(AuthErrorCode.BootstrapCancelled);
       }
-      if (byte[0] === 10 || byte[0] === 13) {
+      if (byte === 10 || byte === 13) {
         return new TextDecoder().decode(new Uint8Array(bytes));
       }
-      if (byte[0] === 8 || byte[0] === 127) {
+      if (byte === 8 || byte === 127) {
         let start = bytes.length - 1;
         while (start > 0 && (bytes[start] & 0xc0) === 0x80) start--;
         if (start >= 0) bytes.splice(start);
-      } else if (byte[0] >= 32) {
-        bytes.push(byte[0]);
+      } else if (byte >= 32) {
+        bytes.push(byte);
       }
     }
   } finally {
-    if (raw) Deno.stdin.setRaw(false);
+    if (raw) process.stdin.setRawMode(false);
     await writeTerminal("\n");
   }
 }
@@ -143,7 +185,7 @@ function parseFlags(args: readonly string[]) {
   return flags;
 }
 
-const task = Deno.args[0];
+const task = process.argv[2];
 const tasks = [
   "startup",
   "migrate",
@@ -160,14 +202,14 @@ const tasks = [
 ];
 if (!task || !tasks.includes(task)) {
   console.error(`Expected ${tasks.join(", ")}`);
-  Deno.exit(2);
+  process.exit(2);
 }
 
-if (task === "createsuperuser" && !Deno.stdin.isTerminal()) {
+if (task === "createsuperuser" && process.stdin.isTTY !== true) {
   console.error(
     `bakery-server createsuperuser: ${AuthErrorCode.InteractiveStdinRequired}`,
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 
 const databaseConfig = readDatabaseConfig(
@@ -188,7 +230,7 @@ if (task === "probe-runner") {
     "./platform/probe-runner-task.ts"
   );
   console.log(JSON.stringify(await runProbeRunnerTask(databaseConfig.url)));
-  Deno.exit(0);
+  process.exit(0);
 }
 
 if (task === "agent-releases") {
@@ -196,12 +238,12 @@ if (task === "agent-releases") {
     "./modules/execution/agent-releases.ts"
   );
   console.log(JSON.stringify(await runAgentReleasesTask(databaseConfig.url)));
-  Deno.exit(0);
+  process.exit(0);
 }
 
 if (task === "storage-purges") {
   console.log(JSON.stringify(await runStoragePurgesTask(databaseConfig.url)));
-  Deno.exit(0);
+  process.exit(0);
 }
 
 if (task === "restore-fence") {
@@ -209,10 +251,10 @@ if (task === "restore-fence") {
   // starts; the owner role, one transaction, no migrations here.
   console.log(
     JSON.stringify(
-      await runRestoreFenceTask(databaseConfig.url, Deno.args.slice(1)),
+      await runRestoreFenceTask(databaseConfig.url, process.argv.slice(3)),
     ),
   );
-  Deno.exit(0);
+  process.exit(0);
 }
 
 if (task === "update") {
@@ -222,17 +264,17 @@ if (task === "update") {
   try {
     console.log(
       JSON.stringify(
-        await runUpdateTask(databaseConfig.url, Deno.args.slice(1)),
+        await runUpdateTask(databaseConfig.url, process.argv.slice(3)),
       ),
     );
   } catch (error) {
     if (error instanceof UpdatePauseRefusal) {
       console.error(error.code);
-      Deno.exit(UPDATE_REFUSAL_EXIT_CODES[error.code]);
+      process.exit(UPDATE_REFUSAL_EXIT_CODES[error.code]);
     }
     throw error;
   }
-  Deno.exit(0);
+  process.exit(0);
 }
 
 if (task === "auth:migrations:generate") {
@@ -242,7 +284,7 @@ if (task === "auth:migrations:generate") {
   } finally {
     await closePgDatabase(pgDatabase);
   }
-  Deno.exit(0);
+  process.exit(0);
 }
 
 const db = openDatabase(databaseConfig.url);
@@ -258,13 +300,13 @@ if (task === "reset") {
   } finally {
     await closeDatabase(db);
   }
-  Deno.exit(0);
+  process.exit(0);
 }
 
 const pgDatabase = openPgDatabase(databaseConfig.url);
 try {
   const settingsCommand = task === "settings"
-    ? parseSettingsCommand(Deno.args.slice(1))
+    ? parseSettingsCommand(process.argv.slice(3))
     : undefined;
   const dataMigrations = bakeryDataMigrations;
   const providerMigrations = await loadMigrations(betterAuthMigrationSource);
@@ -329,7 +371,7 @@ try {
     console.log(JSON.stringify(settings));
   }
   if (task === "register-oauth-client") {
-    const flags = parseFlags(Deno.args.slice(1));
+    const flags = parseFlags(process.argv.slice(3));
     // Only the client id is printed: it is public, and nothing else is a secret to leak.
     console.log(
       await registerOAuthClient(
@@ -343,8 +385,8 @@ try {
     );
   }
   if (task === "createsuperuser") {
-    const email = readPrompt("Email:");
-    const displayName = readPrompt("Display name:");
+    const email = await readPrompt("Email:");
+    const displayName = await readPrompt("Display name:");
     const password = await readHidden("Password: ");
     const confirmation = await readHidden("Password (again): ");
     if (password !== confirmation) {
@@ -367,7 +409,7 @@ try {
       ? error.message
       : "INSTALLATION_SETTINGS_COMMAND_FAILED";
     console.error(`bakery-server settings: ${code}`);
-    Deno.exitCode = 1;
+    process.exitCode = 1;
   } else if (task === "register-oauth-client") {
     console.error(
       `bakery-server register-oauth-client: ${
@@ -376,13 +418,13 @@ try {
           : "OAUTH_CLIENT_REGISTRATION_FAILED"
       }`,
     );
-    Deno.exitCode = 1;
+    process.exitCode = 1;
   } else {
     if (task !== "createsuperuser") throw error;
     console.error(
       `bakery-server createsuperuser: ${bootstrapErrorCode(error)}`,
     );
-    Deno.exitCode = 1;
+    process.exitCode = 1;
   }
 } finally {
   await Promise.all([closePgDatabase(pgDatabase), closeDatabase(db)]);
