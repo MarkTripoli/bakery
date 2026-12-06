@@ -5,6 +5,7 @@ import {
   bellUnreadName,
   DAY_GROUP_ORDER,
   dayGroupOf,
+  firstSentence,
   groupByDay,
   isMentionKind,
   isNotificationView,
@@ -185,4 +186,18 @@ Deno.test("the bell's name carries the true count, not the drawn cap", () => {
     bellAccessibleName({ state: "none" }, translate),
     "Notifications, none unread",
   );
+});
+
+Deno.test("a stopped row keeps the first sentence of the stored reason (#429)", () => {
+  assertEquals(
+    firstSentence(
+      "The plan review asked for changes, so nothing was built. Read the review, then start a new run.",
+    ),
+    "The plan review asked for changes, so nothing was built.",
+  );
+  assertEquals(
+    firstSentence("The fix and the review disagree."),
+    "The fix and the review disagree.",
+  );
+  assertEquals(firstSentence("No full stop"), "No full stop");
 });

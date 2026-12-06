@@ -99,7 +99,10 @@ for (
         "Your task stopped: The fix and the review disagree.",
       );
       await expect(page.locator(inboxRowSelector(1))).toContainText(
-        "Your task stopped: The plan review asked for changes, so nothing was built. Read the review, then start a new run.",
+        "Your task stopped: The plan review asked for changes, so nothing was built.",
+      );
+      await expect(page.locator(inboxRowSelector(1))).not.toContainText(
+        "Read the review",
       );
       const unreachable = page.locator(inboxRowSelector(2));
       await expect(unreachable).toContainText("Your task stopped");

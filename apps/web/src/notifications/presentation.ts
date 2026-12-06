@@ -4,6 +4,11 @@ import type { NotificationResponse } from "../api/client.ts";
 /** The kinds the contract defines, in the order the design's table lists them. */
 export type NotificationKind = NotificationResponse["kind"];
 
+export function firstSentence(text: string): string {
+  const end = text.search(/[.!?](\s|$)/);
+  return end === -1 ? text : text.slice(0, end + 1);
+}
+
 export type NotificationCopy = Readonly<{
   /** Which lane the row draws: a person's avatar or an event tile. */
   readonly lane: "person" | "event";
