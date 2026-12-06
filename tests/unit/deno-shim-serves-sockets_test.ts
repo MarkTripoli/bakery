@@ -107,3 +107,29 @@ Deno.test("a closed listener ends its connection iterator", async () => {
   await iterating;
   assertEquals(seen, []);
 });
+
+Deno.test("Deno.upgradeWebSocket answers the subprotocol the app chose", async () => {
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    (request) => {
+      const { response } = Deno.upgradeWebSocket(request, {
+        protocol: "second",
+      });
+      return response;
+    },
+  );
+  try {
+    const client = new WebSocket(
+      "ws://127.0.0.1:" + (server.addr as Deno.NetAddr).port,
+      ["first", "second"],
+    );
+    const protocol = await new Promise<string>((resolve, reject) => {
+      client.onopen = () => resolve(client.protocol);
+      client.onerror = () => reject(new Error("socket error"));
+    });
+    client.close();
+    assertEquals(protocol, "second");
+  } finally {
+    await server.shutdown();
+  }
+});
