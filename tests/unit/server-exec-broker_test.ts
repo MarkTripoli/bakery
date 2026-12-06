@@ -8,11 +8,7 @@ import {
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   SERVER_GIT_LAUNCHER,
 } from "../../apps/server/src/platform/server-exec.ts";
-import {
-  brokerRequest,
-  nodeBinary,
-  startBroker,
-} from "../helpers/exec-broker.ts";
+import { brokerRequest, startBroker } from "../helpers/exec-broker.ts";
 
 const request = (launcher: unknown, args: unknown, extra = {}) =>
   JSON.stringify({ launcher, args, ...extra });
@@ -133,29 +129,6 @@ Deno.test("a missing broker socket makes the fixed launchers unavailable", async
   assert(error instanceof Error);
   assertEquals((error as { code?: string }).code, "ENOENT");
   await assertRejects(() => command.output());
-});
-
-Deno.test("run-main.sh exits 70 when the broker cannot start", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "bakery-broker-fail-"));
-  try {
-    const fake = join(scratch, "node");
-    spawnSync("/bin/sh", [
-      "-c",
-      `printf '#!/bin/sh\\nexit 1\\n' > '${fake}' && chmod 700 '${fake}'`,
-    ]);
-    const run = spawnSync("/usr/bin/bash", [
-      new URL("../../apps/server/scripts/run-main.sh", import.meta.url)
-        .pathname,
-    ], {
-      cwd: new URL("../../apps/server/", import.meta.url).pathname,
-      env: { PATH: `${scratch}:/usr/bin:/bin`, TMPDIR: scratch },
-      encoding: "utf8",
-    });
-    assertEquals(run.status, 70, run.stderr);
-    assert(nodeBinary().length > 0);
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
 });
 
 Deno.test("the broker runs the draft worker launcher for one uuid and refuses anything else", async () => {

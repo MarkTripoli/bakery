@@ -121,7 +121,9 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ? [
       `--allow-write=${temporaryDirectory},tests/fixtures/scripted-coordinator`,
     ]
-    : lane === "integration" || lane === "security" || lane === "rails"
+    : lane === "security"
+    ? [`--allow-write=${temporaryDirectory},/var/tmp`]
+    : lane === "integration" || lane === "rails"
     ? [`--allow-write=${temporaryDirectory}`]
     : []),
   ...(lane === "contract" ? ["--allow-sys=statfs"] : []),
