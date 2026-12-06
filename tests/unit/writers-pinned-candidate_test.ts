@@ -85,9 +85,11 @@ Deno.test("a writer that changed something ends on a clean commit and names base
       (await gitText(repo.dir, ["status", "--porcelain"])).trim(),
       "",
     );
-    assertEquals(refs.length, 1);
-    assertEquals(refs[0]!.subjectBaseSha, repo.baseSha);
-    assertEquals(refs[0]!.subjectHeadSha, result.headSha);
+    assertEquals(refs.length, 2);
+    for (const ref of refs) {
+      assertEquals(ref.subjectBaseSha, repo.baseSha);
+      assertEquals(ref.subjectHeadSha, result.headSha);
+    }
   } finally {
     await Deno.remove(repo.dir, { recursive: true });
   }

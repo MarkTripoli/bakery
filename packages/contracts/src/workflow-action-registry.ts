@@ -14,6 +14,7 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "delivery.candidate_evidence",
     "delivery.prepare",
     "delivery.openPullRequest",
+    "delivery.pushRunBranch",
     "delivery.merge",
     "delivery.deploy",
     "delivery.health",
@@ -218,6 +219,18 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
     "delivery.openPullRequest": metadata({
       input: "OpenPullRequestInput",
       output: "PullRequest",
+      capabilities: ["delivery"],
+      cancel: "cooperative",
+      retry: {
+        maxAttempts: 1,
+        backoff: "0s",
+        faults: ["DEPENDENCY_UNAVAILABLE"],
+      },
+      effectPolicy: "external_effect_keyed",
+    }),
+    "delivery.pushRunBranch": metadata({
+      input: "PushRunBranchInput",
+      output: "PushRunBranchOutput",
       capabilities: ["delivery"],
       cancel: "cooperative",
       retry: {

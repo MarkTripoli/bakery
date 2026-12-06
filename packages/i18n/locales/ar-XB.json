@@ -9719,5 +9719,11 @@
   "tasks.run.stepReason.memoryNotText": "⟪Only text can be saved to memory, and this output isn't text.⟫",
   "tasks.run.stepReason.memoryExpired": "⟪This output has expired, so it wasn't saved to memory.⟫",
   "tasks.run.stepReason.memoryBlank": "⟪This output is empty, so nothing was saved to memory.⟫",
-  "tasks.run.stepReason.memoryTooLarge": "⟪This output is too large to save to memory.⟫"
+  "tasks.run.stepReason.memoryTooLarge": "⟪This output is too large to save to memory.⟫",
+  "tasks.run.stepReason.pushNoCommits": "⟪This run saved no commits, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushTooLarge": "⟪This run's commits are too large to push, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushCommitMismatch": "⟪The saved commits don't match the commit this step names, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushBaseMissing": "⟪GitHub doesn't have the commit this run started from, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushBranchExists": "⟪This branch already exists on GitHub with other commits, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushNotAllowed": "⟪The GitHub connection can't push to this repository, so nothing was pushed.⟫"
 }

@@ -24532,6 +24532,7 @@
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.openPullRequest",
+                  "delivery.pushRunBranch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -89194,23 +89195,53 @@
               "maxLength": 250
             },
             "title": {
+              "description": "Pull request title GitHub shows; omitted, the task's title. OpenPullRequestInput.title must contain at least 1 characters. OpenPullRequestInput.title must contain at most 256 characters.",
               "type": "string",
               "minLength": 1,
-              "maxLength": 256,
-              "description": "Pull request title GitHub shows. OpenPullRequestInput.title must contain at least 1 characters. OpenPullRequestInput.title must contain at most 256 characters."
+              "maxLength": 256
             },
             "body": {
-              "description": "Pull request description in Markdown; omitted, empty. OpenPullRequestInput.body must contain at most 65536 characters.",
+              "description": "Pull request description in Markdown; omitted, the task's description. OpenPullRequestInput.body must contain at most 65536 characters.",
               "type": "string",
               "maxLength": 65536
             }
           },
           "required": [
-            "headBranch",
-            "title"
+            "headBranch"
           ],
           "additionalProperties": false,
           "description": "Input to the delivery.openPullRequest workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
+        },
+        "PushRunBranchInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "repositoryId": {
+              "description": "Repository to push the branch to; omitted, the step's own repository.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "branch": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 250,
+              "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch. PushRunBranchInput.branch must contain at least 1 characters. PushRunBranchInput.branch must contain at most 250 characters."
+            },
+            "headSha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "Full 40-character commit SHA the run published as its head; the bundle's only tip must equal it. PushRunBranchInput.headSha must contain at least 40 characters. PushRunBranchInput.headSha must contain at most 40 characters. PushRunBranchInput.headSha must match the pattern ^[0-9a-f]{40}$."
+            }
+          },
+          "required": [
+            "branch",
+            "headSha"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the delivery.pushRunBranch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository."
         },
         "PrepareInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -89909,6 +89940,7 @@
                 "delivery.candidate_evidence",
                 "delivery.prepare",
                 "delivery.openPullRequest",
+                "delivery.pushRunBranch",
                 "delivery.merge",
                 "delivery.deploy",
                 "delivery.health",
@@ -206466,6 +206498,7 @@
                 "delivery.candidate_evidence",
                 "delivery.prepare",
                 "delivery.openPullRequest",
+                "delivery.pushRunBranch",
                 "delivery.merge",
                 "delivery.deploy",
                 "delivery.health",
@@ -206632,6 +206665,7 @@
                       "delivery.candidate_evidence",
                       "delivery.prepare",
                       "delivery.openPullRequest",
+                      "delivery.pushRunBranch",
                       "delivery.merge",
                       "delivery.deploy",
                       "delivery.health",
@@ -206851,6 +206885,7 @@
                 "delivery.candidate_evidence",
                 "delivery.prepare",
                 "delivery.openPullRequest",
+                "delivery.pushRunBranch",
                 "delivery.merge",
                 "delivery.deploy",
                 "delivery.health",
@@ -207129,6 +207164,7 @@
                       "delivery.candidate_evidence",
                       "delivery.prepare",
                       "delivery.openPullRequest",
+                      "delivery.pushRunBranch",
                       "delivery.merge",
                       "delivery.deploy",
                       "delivery.health",
@@ -324978,6 +325014,37 @@
           "additionalProperties": false,
           "description": "PrepareOutput is the pinned worker action output contract."
         },
+        "PushRunBranchOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "repositoryId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Repository the branch was pushed to."
+            },
+            "branch": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 250,
+              "description": "Branch that now exists on GitHub at headSha; a following delivery.openPullRequest step opens its pull request from it. PushRunBranchOutput.branch must contain at least 1 characters. PushRunBranchOutput.branch must contain at most 250 characters."
+            },
+            "headSha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "description": "Full commit SHA the branch points at, the head the run published in its git bundle. PushRunBranchOutput.headSha must contain at least 40 characters. PushRunBranchOutput.headSha must contain at most 40 characters."
+            }
+          },
+          "required": [
+            "repositoryId",
+            "branch",
+            "headSha"
+          ],
+          "additionalProperties": false,
+          "description": "PushRunBranchOutput is the pinned worker action output contract."
+        },
         "MergeOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -352970,23 +353037,53 @@
           "maxLength": 250
         },
         "title": {
+          "description": "Pull request title GitHub shows; omitted, the task's title. OpenPullRequestInput.title must contain at least 1 characters. OpenPullRequestInput.title must contain at most 256 characters.",
           "type": "string",
           "minLength": 1,
-          "maxLength": 256,
-          "description": "Pull request title GitHub shows. OpenPullRequestInput.title must contain at least 1 characters. OpenPullRequestInput.title must contain at most 256 characters."
+          "maxLength": 256
         },
         "body": {
-          "description": "Pull request description in Markdown; omitted, empty. OpenPullRequestInput.body must contain at most 65536 characters.",
+          "description": "Pull request description in Markdown; omitted, the task's description. OpenPullRequestInput.body must contain at most 65536 characters.",
           "type": "string",
           "maxLength": 65536
         }
       },
       "required": [
-        "headBranch",
-        "title"
+        "headBranch"
       ],
       "additionalProperties": false,
       "description": "Input to the delivery.openPullRequest workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
+    },
+    "PushRunBranchInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "description": "Repository to push the branch to; omitted, the step's own repository.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250,
+          "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch. PushRunBranchInput.branch must contain at least 1 characters. PushRunBranchInput.branch must contain at most 250 characters."
+        },
+        "headSha": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Full 40-character commit SHA the run published as its head; the bundle's only tip must equal it. PushRunBranchInput.headSha must contain at least 40 characters. PushRunBranchInput.headSha must contain at most 40 characters. PushRunBranchInput.headSha must match the pattern ^[0-9a-f]{40}$."
+        }
+      },
+      "required": [
+        "branch",
+        "headSha"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the delivery.pushRunBranch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository."
     },
     "PrepareInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -353687,6 +353784,7 @@
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.openPullRequest",
+            "delivery.pushRunBranch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -470564,6 +470662,7 @@
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.openPullRequest",
+            "delivery.pushRunBranch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -470730,6 +470829,7 @@
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.openPullRequest",
+                  "delivery.pushRunBranch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -470949,6 +471049,7 @@
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.openPullRequest",
+            "delivery.pushRunBranch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -471227,6 +471328,7 @@
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.openPullRequest",
+                  "delivery.pushRunBranch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -589221,6 +589323,37 @@
       ],
       "additionalProperties": false,
       "description": "PrepareOutput is the pinned worker action output contract."
+    },
+    "PushRunBranchOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository the branch was pushed to."
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250,
+          "description": "Branch that now exists on GitHub at headSha; a following delivery.openPullRequest step opens its pull request from it. PushRunBranchOutput.branch must contain at least 1 characters. PushRunBranchOutput.branch must contain at most 250 characters."
+        },
+        "headSha": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "description": "Full commit SHA the branch points at, the head the run published in its git bundle. PushRunBranchOutput.headSha must contain at least 40 characters. PushRunBranchOutput.headSha must contain at most 40 characters."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "branch",
+        "headSha"
+      ],
+      "additionalProperties": false,
+      "description": "PushRunBranchOutput is the pinned worker action output contract."
     },
     "MergeOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

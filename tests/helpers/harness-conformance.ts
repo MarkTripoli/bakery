@@ -64,7 +64,11 @@ export type FakeBehavior =
   | "isolation-probe";
 
 /** Counts publishes and keeps the last published bytes for digest checks. */
-export type PublishRecord = { count: number; bytes?: Uint8Array };
+export type PublishRecord = {
+  count: number;
+  bytes?: Uint8Array;
+  mediaTypes?: string[];
+};
 
 export type ConformanceAdapterName = "codex" | "claude" | "pi";
 
@@ -155,9 +159,15 @@ export async function conformanceAssignment(
 }
 
 export function publishFor(count: PublishRecord) {
-  return () => async (request: { readonly bytes: Uint8Array }) => {
+  return () =>
+  async (
+    request: { readonly bytes: Uint8Array; readonly mediaType?: string },
+  ) => {
     count.count++;
-    count.bytes = request.bytes;
+    count.mediaTypes = [...count.mediaTypes ?? [], request.mediaType ?? ""];
+    if (request.mediaType !== "application/x-git-bundle") {
+      count.bytes = request.bytes;
+    }
     return {
       artifactId: crypto.randomUUID(),
       versionId: crypto.randomUUID(),
@@ -825,8 +835,12 @@ export async function assertCompletedConformance(
   const artifacts = result.artifacts as ReadonlyArray<
     Record<string, unknown>
   >;
-  assertEquals(artifacts.length, 1);
-  assertEquals(run.publishCount.count, 1);
+  assertEquals(artifacts.length, 2);
+  assertEquals(run.publishCount.count, 2);
+  assertEquals(run.publishCount.mediaTypes, [
+    "text/x-diff",
+    "application/x-git-bundle",
+  ]);
   const expected = await patchBytes(run.repository, run.baseSha, head);
   assert(expected.byteLength > 0);
   const published = run.publishCount.bytes;

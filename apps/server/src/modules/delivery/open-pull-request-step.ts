@@ -59,7 +59,7 @@ async function runOpen(
       ...(parsed.data.baseBranch === undefined
         ? {}
         : { baseBranch: parsed.data.baseBranch }),
-      title: parsed.data.title,
+      ...(parsed.data.title === undefined ? {} : { title: parsed.data.title }),
       ...(parsed.data.body === undefined ? {} : { body: parsed.data.body }),
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
