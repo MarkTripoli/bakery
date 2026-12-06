@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import IntlMessageFormat from "intl-messageformat";
 import { supportedLocales } from "../src/locale.ts";
 import { minimumPseudoLength, unaccent } from "./pseudo.ts";
@@ -229,7 +230,7 @@ export function validateCatalogSources(
 if (import.meta.main) {
   const sources: Record<string, string> = {};
   for (const locale of supportedLocales) {
-    sources[locale] = await Deno.readTextFile(`${root}locales/${locale}.json`);
+    sources[locale] = await readFile(`${root}locales/${locale}.json`, "utf8");
   }
   const errors = validateCatalogSources(sources);
   if (errors.length) throw new Error(errors.join("\n"));
