@@ -66,7 +66,8 @@ async function ledgerDecisions(
     added_tries: number | null;
   }>(
     `select entry.id, entry.decided_at, entry.kind,
-            entry.detail ->> 'stepKey' as step, asked.prompt as question,
+            coalesce(entry.detail ->> 'stepKey', asked.step_key) as step,
+            asked.prompt as question,
             entry.text, entry.reason,
             (entry.detail ->> 'addedTries')::int as added_tries
        from bakery.decisions_ledger entry
@@ -184,7 +185,7 @@ async function publishDecisions(
        (organization_id, task_id, artifact_type, name)
      values ($1, $2, $3, $4)
      on conflict (organization_id, task_id, artifact_type, name)
-       do update set name = excluded.name
+       do update set revision = artifact.revision
      returning id, revision, version, current_version_id,
        (select current.sha256 from bakery.artifact_versions current
          where current.organization_id = artifact.organization_id

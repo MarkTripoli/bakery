@@ -233,11 +233,16 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the 
       (await database.query<{ file: string }>(
         `select convert_from(version.content, 'UTF8') as file
            from bakery.run_steps step
-           cross join jsonb_array_elements(step.dispatch -> 'inputs') input
+           join bakery.jobs job on job.run_step_id = step.id
+           cross join jsonb_array_elements(job.context_inputs) pin
+           join bakery.artifacts artifact
+             on artifact.organization_id = step.organization_id
+            and artifact.name = 'decisions-' || step.run_id || '.json'
            join bakery.artifact_versions version
-             on version.id = (input -> 'value' ->> 'versionId')::uuid
+             on version.artifact_id = artifact.id
+            and version.sha256 = pin ->> 'digest'
           where step.run_id = $1 and step.step_key = $2
-            and input ->> 'slot' = 'decisions'`,
+            and pin ->> 'slot' = 'decisions'`,
         [runId, stepKey],
       )).rows.map((row) =>
         (JSON.parse(row.file) as {
@@ -347,10 +352,17 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the 
         "phases@1.build_the_phase",
         await failureOf(gated.run.id),
       );
+      await engine.admit(next!, gated.owner);
       assertEquals(await decisionsPinnedFor(gated.run.id, "plan"), [[]]);
       assertEquals(
         await decisionsPinnedFor(gated.run.id, "phases@1.build_the_phase"),
         [[["approval", "plan_signoff.approve"]]],
+      );
+      await database.query(
+        `update bakery.jobs set status = 'completed'
+          where run_step_id in
+            (select id from bakery.run_steps where run_id = $1)`,
+        [gated.run.id],
       );
     } finally {
       await engine.releaseEngineOwner(gated.owner);
