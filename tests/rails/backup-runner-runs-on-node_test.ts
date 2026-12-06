@@ -69,3 +69,35 @@ Deno.test("the backup runner resolves the release before granting reads under it
   assert(resolved < lines.findIndex((line) => line.startsWith("exec ")));
   assert(lines.includes('cd "$release/apps/server"'));
 });
+
+async function versionGate(nodeMajor: string): Promise<number> {
+  const runtime = await Deno.readTextFile("scripts/deploy/runtime.sh");
+  const gate = runtime.split("\n").map((line) => line.trim()).find((line) =>
+    line.includes("backup runner needs node 24 or newer")
+  );
+  if (!gate) throw new Error("runtime.sh has no Node version gate");
+  const bin = await Deno.makeTempDir({ prefix: "bakery-node-gate-" });
+  try {
+    await Deno.writeTextFile(
+      `${bin}/node`,
+      `#!/bin/sh\necho ${nodeMajor}\n`,
+      { mode: 0o755 },
+    );
+    const run = await new Deno.Command("/bin/bash", {
+      args: ["-c", gate],
+      env: { PATH: `${bin}:/usr/bin:/bin` },
+      clearEnv: true,
+      stderr: "null",
+    }).output();
+    return run.code;
+  } finally {
+    await Deno.remove(bin, { recursive: true });
+  }
+}
+
+Deno.test("the backup runner refuses a Node older than 24 with exit 69", async () => {
+  assertEquals(await versionGate("22"), 69);
+  assertEquals(await versionGate("garbage"), 69);
+  assertEquals(await versionGate("24"), 0);
+  assertEquals(await versionGate("25"), 0);
+});

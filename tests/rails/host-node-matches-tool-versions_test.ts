@@ -31,3 +31,17 @@ Deno.test("CI and the production deploy run the Node version .tool-versions pins
     [version],
   );
 });
+
+Deno.test("the web image and the dev container build the Node version .tool-versions pins", async () => {
+  const version = await pinnedNode();
+  for (const path of ["apps/web/Dockerfile", ".devcontainer/Dockerfile"]) {
+    const dockerfile = await Deno.readTextFile(path);
+    assertEquals(
+      [...dockerfile.matchAll(/^ARG NODE_VERSION=(\S+)$/gm)].map((match) =>
+        match[1]
+      ),
+      [version],
+      path,
+    );
+  }
+});

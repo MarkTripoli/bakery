@@ -270,6 +270,7 @@ JS
     [[ "$(id -u)" == 0 ]] || exit 77
     [[ -L "$root/background" ]] || exit 0
     command -v node > /dev/null || { echo "backup runner needs node" >&2; exit 69; }
+    [[ "$(node -p 'process.versions.node.split(".")[0]' 2> /dev/null)" -ge 24 ]] 2> /dev/null || { echo "backup runner needs node 24 or newer" >&2; exit 69; }
     export HOME=/root
     install -d -m 0700 /var/lib/bakery/backup-runner
     release=$(readlink -f "$root/background")

@@ -299,7 +299,7 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   ]);
   const dockerfile = await Deno.readTextFile(".devcontainer/Dockerfile");
   assert(dockerfile.includes("denoland/deno:2.9.8@sha256:"));
-  assert(dockerfile.includes("NODE_VERSION=22.22.0"));
+  assert(dockerfile.includes("NODE_VERSION=24.23.0"));
   assert(dockerfile.includes("sha256sum --check --status"));
   const pnpmInstaller = await Deno.readTextFile(
     ".devcontainer/install-pnpm.sh",

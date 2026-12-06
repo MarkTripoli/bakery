@@ -1,6 +1,6 @@
 FROM denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
 
-ARG NODE_VERSION=22.22.0
+ARG NODE_VERSION=24.23.0
 ARG TARGETARCH
 
 USER root
@@ -12,8 +12,8 @@ RUN apt-get update \
     git=1:2.47.3-0+deb13u1 \
     xz-utils=5.8.1-1+deb13u1 \
   && case "${TARGETARCH}" in \
-    amd64) node_arch=x64; node_sha=9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37 ;; \
-    arm64) node_arch=arm64; node_sha=1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f ;; \
+    amd64) node_arch=x64; node_sha=2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369 ;; \
+    arm64) node_arch=arm64; node_sha=2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b ;; \
     *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
   esac \
   && curl --fail --silent --show-error --location --retry 3 \
