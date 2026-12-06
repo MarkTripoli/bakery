@@ -1,52 +1,34 @@
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 /**
- * Release pieces for the backup and restore script sandboxes, built without a
- * symlink. `Deno.symlink` needs unrestricted write permission, and the
- * integration lane (which these tests belong to, because they spawn bash) only
- * allows writes inside the temporary directory.
- */
-
-/**
- * `$root/background/scripts/deploy/backup-manifest.ts`, as a one-line module
- * that runs the repository's real command line: the module executes on import
- * and reads the same arguments, so the script under test sees a release
- * checkout without one being linked in.
+ * `$root/background`, as a link to the repository, so the script under test
+ * sees a release checkout and runs the repository's real manifest command line.
  */
 export async function installReleaseManifestShim(
   opt: string,
   repo: string,
 ): Promise<void> {
-  const directory = join(opt, "background/scripts/deploy");
-  await Deno.mkdir(directory, { recursive: true });
-  const real =
-    pathToFileURL(join(repo, "scripts/deploy/backup-manifest.ts")).href;
-  await Deno.writeTextFile(
-    join(directory, "backup-manifest.ts"),
-    `import ${JSON.stringify(real)};\n`,
-  );
+  await Deno.symlink(repo, join(opt, "background"));
 }
 
-/** A `deno` on the sandbox PATH that runs the real Deno binary. */
-export async function installDenoWrapper(bin: string): Promise<void> {
+/** A `node` on the sandbox PATH that runs the real Node binary. */
+export async function installNodeWrapper(bin: string): Promise<void> {
   await Deno.writeTextFile(
-    join(bin, "deno"),
+    join(bin, "node"),
     `#!/bin/sh\nexec ${JSON.stringify(Deno.execPath())} "$@"\n`,
     { mode: 0o755 },
   );
 }
 
 /**
- * A directory of wrappers for every system tool except `deno`, so a test that
- * needs "Deno is not installed" does not depend on whether the host has
- * /usr/bin/deno (a dev or CI host may). Scripts, not links, for the reason
- * above.
+ * A directory of wrappers for every system tool except `node`, so a test that
+ * needs "Node is not installed" does not depend on whether the host has
+ * /usr/bin/node (a dev or CI host may).
  */
-export async function toolsWithoutDeno(dir: string): Promise<string> {
-  const tools = join(dir, "tools-without-deno");
+export async function toolsWithoutNode(dir: string): Promise<string> {
+  const tools = join(dir, "tools-without-node");
   await Deno.mkdir(tools);
-  const seen = new Set<string>(["deno"]);
+  const seen = new Set<string>(["node"]);
   for (const source of ["/usr/bin", "/bin"]) {
     for await (const entry of Deno.readDir(source)) {
       if (seen.has(entry.name)) continue;

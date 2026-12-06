@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
-import { toolsWithoutDeno } from "../helpers/backup-sandbox-release.ts";
+import { toolsWithoutNode } from "../helpers/backup-sandbox-release.ts";
 import {
   entries,
   KEY_MATERIAL,
@@ -374,10 +374,10 @@ Deno.test("with the release checkout missing the dumps are still taken, kept as 
   });
 });
 
-Deno.test("with Deno missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
+Deno.test("with Node missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
   await withSandbox({}, async (box) => {
-    await Deno.remove(join(box.bin, "deno"));
-    const tools = await toolsWithoutDeno(box.dir);
+    await Deno.remove(join(box.bin, "node"));
+    const tools = await toolsWithoutNode(box.dir);
     const result = await box.run({ PATH: `${box.bin}:${tools}` });
     await assertKeptIncomplete(box, result, null);
   });

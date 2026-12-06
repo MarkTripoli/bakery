@@ -25,20 +25,20 @@ umask 077
 # declared state store is in it and every file matches what was recorded. A set
 # from before manifests has none, so it fails closed unless --allow-legacy says
 # the operator knows it is an old set (its old checks below still run).
-export DENO_DIR=${DENO_DIR:-$state/backup-runner/deno}
-# A fresh disaster-recovery host may have neither Deno nor a release checkout.
+# A fresh disaster-recovery host may have neither Node nor a release checkout.
 # Say so and exit 70 (the documented "not a verified set" code) rather than die
 # with 127 from a missing command.
 verifier="$root/background/scripts/deploy/backup-manifest.ts"
 missing=""
-command -v deno > /dev/null 2>&1 || missing="deno (install Deno and put it on the PATH)"
+command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"
 [[ -f "$verifier" ]] || missing+="${missing:+; }the release checkout $root/background (install or enable a release)"
 if [[ -n "$missing" ]]; then
   echo "restore-check.sh cannot verify the set; missing: $missing. Nothing was restored." >&2
   exit 70
 fi
-deno run --no-prompt "--allow-read=$snapshot" \
-  "$verifier" verify "$snapshot" ${legacy:+"$legacy"}
+release=$(realpath "$root/background")
+node --permission "--allow-fs-read=$snapshot" "--allow-fs-read=$release" \
+  --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$release/scripts/deploy/backup-manifest.ts" verify "$snapshot" ${legacy:+"$legacy"}
 temporary=$(mktemp -d /var/tmp/bakery-restore-check-XXXXXXXX)
 container="bakery-restore-check-$(cat /proc/sys/kernel/random/uuid)"
 cleanup() {

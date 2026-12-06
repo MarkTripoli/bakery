@@ -159,17 +159,16 @@ fi
 # The manifest and SHA256SUMS are written by the checked module, last, and the
 # set is verified again before it is moved into place: an incomplete set exits
 # 70 here, so it never becomes a backup and never updates `latest`.
-export DENO_DIR=${DENO_DIR:-$state/backup-runner/deno}
 manifest=("$root/background/scripts/deploy/backup-manifest.ts")
 
-# Never stop taking backups: when Deno or the release checkout is missing, the
+# Never stop taking backups: when Node or the release checkout is missing, the
 # dumps are already encrypted and in the set, so the set is kept (under its
 # normal name, not deleted) with a marker saying it is incomplete and why, and
 # the script exits 70. It never becomes `latest`, restore-check.sh and the
 # verifier refuse it, and the runner reports `incomplete_set`.
 keep_incomplete_set() {
   local cause=manifest_builder_missing
-  local detail="deno or $root/background/scripts/deploy/backup-manifest.ts is not available, so the set has no manifest and is not a complete backup. Install or enable a release so $root/background exists, then take another backup."
+  local detail="node or $root/background/scripts/deploy/backup-manifest.ts is not available, so the set has no manifest and is not a complete backup. Install or enable a release so $root/background exists, then take another backup."
   local stores="" i id
   for ((i = 1; i < ${#failed[@]}; i += 2)); do
     id=${failed[i]%%=*}
@@ -186,13 +185,13 @@ keep_incomplete_set() {
   echo "BACKUP_INCOMPLETE $cause: $detail (set kept as ${kept##*/}; it is not the latest backup)" >&2
   exit 70
 }
-if ! command -v deno > /dev/null 2>&1 || [[ ! -f "${manifest[0]}" ]]; then
+if ! command -v node > /dev/null 2>&1 || [[ ! -f "${manifest[0]}" ]]; then
   keep_incomplete_set
 fi
 
 # The key file is the only file outside the set the builder may read.
-build_read=$attempt
-if [[ -n "$key_file" ]]; then build_read="$attempt,$key_file"; fi
+key_read=()
+if [[ -n "$key_file" ]]; then key_read=("--allow-fs-read=$key_file"); fi
 # The database cutoff the runner took while the installation was quiet, as one
 # JSON value (non-secret). Without it (the daily timer, a manual run) the
 # manifest records the host clock at the start of this script, marked weaker.
@@ -200,13 +199,14 @@ cutoff_args=()
 if [[ -n "${BAKERY_BACKUP_CUTOFF:-}" ]]; then
   cutoff_args=(--cutoff-json "$BAKERY_BACKUP_CUTOFF")
 fi
-build_run=(deno run --no-prompt "--allow-read=$build_read" "--allow-write=$attempt")
-deno_run=(deno run --no-prompt "--allow-read=$attempt" "--allow-write=$attempt")
-"${build_run[@]}" "${manifest[@]}" build "$attempt" --started "$started" \
+release=$(realpath "$root/background")
+build_run=(node --permission "--allow-fs-read=$attempt" ${key_read[@]+"${key_read[@]}"} "--allow-fs-read=$release" "--allow-fs-write=$attempt" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON)
+verify_run=(node --permission "--allow-fs-read=$attempt" "--allow-fs-read=$release" "--allow-fs-write=$attempt" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON)
+"${build_run[@]}" "$release/scripts/deploy/backup-manifest.ts" build "$attempt" --started "$started" \
   "${key_args[@]}" --skill-files "$skill_files" --blobs "$blobs" \
   ${cutoff_args[@]+"${cutoff_args[@]}"} \
   ${failed[@]+"${failed[@]}"}
-"${deno_run[@]}" "${manifest[@]}" verify "$attempt" > /dev/null
+"${verify_run[@]}" "$release/scripts/deploy/backup-manifest.ts" verify "$attempt" > /dev/null
 
 sync -f "$attempt"
 completed="$directory/$(date -u +%Y%m%dT%H%M%SZ)-$(cat /proc/sys/kernel/random/uuid)"

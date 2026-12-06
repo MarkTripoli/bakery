@@ -1,9 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import {
-  installDenoWrapper,
+  installNodeWrapper,
   installReleaseManifestShim,
-  toolsWithoutDeno,
+  toolsWithoutNode,
 } from "../helpers/backup-sandbox-release.ts";
 import {
   INCOMPLETE_FILE,
@@ -81,7 +81,7 @@ async function withCheck(
     await Deno.mkdir(opt, { recursive: true });
     await Deno.mkdir(join(dir, "var/lib/bakery"), { recursive: true });
     await installReleaseManifestShim(opt, REPO);
-    await installDenoWrapper(bin);
+    await installNodeWrapper(bin);
     const mark = join(dir, "docker-calls");
     await Deno.writeTextFile(
       join(bin, "docker"),
@@ -235,7 +235,7 @@ Deno.test("a set that declares itself incomplete is refused with its cause, even
         format: 1,
         complete: false,
         cause: "manifest_builder_missing",
-        detail: "deno is not installed",
+        detail: "node is not installed",
         failedStores: [],
       }),
     );
@@ -250,14 +250,14 @@ Deno.test("a set that declares itself incomplete is refused with its cause, even
   });
 });
 
-Deno.test("on a host without Deno it says what to install, exits 70 and starts nothing", async () => {
+Deno.test("on a host without Node it says what to install, exits 70 and starts nothing", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
-    await Deno.remove(join(check.bin, "deno"));
-    const tools = await toolsWithoutDeno(check.dir);
+    await Deno.remove(join(check.bin, "node"));
+    const tools = await toolsWithoutNode(check.dir);
     const result = await check.runWithPath(`${check.bin}:${tools}`);
     assertEquals(result.code, 70, result.stderr);
-    assert(result.stderr.includes("deno"), result.stderr);
+    assert(result.stderr.includes("node"), result.stderr);
     assert(result.stderr.includes("Nothing was restored"), result.stderr);
     assertEquals(await check.dockerCalls(), 0);
   });
@@ -270,7 +270,7 @@ Deno.test("on a host without the release checkout it names the checkout, exits 7
     const result = await check.run();
     assertEquals(result.code, 70, result.stderr);
     assert(result.stderr.includes("release checkout"), result.stderr);
-    assert(!result.stderr.includes("deno ("), result.stderr);
+    assert(!result.stderr.includes("node ("), result.stderr);
     assertEquals(await check.dockerCalls(), 0);
   });
 });
