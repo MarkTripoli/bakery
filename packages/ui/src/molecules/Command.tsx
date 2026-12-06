@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 import "../data.css";
 
@@ -38,6 +38,9 @@ export function Command(
   const [internalSearch, setInternalSearch] = useState("");
   const [focusWithin, setFocusWithin] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const instanceId = useId();
+  const listId = `${instanceId}-list`;
+  const rowId = (id: string) => `${instanceId}-row-${id}`;
   const search = query ?? internalSearch;
   const visibleItems = search
     ? items.filter((item) =>
@@ -114,6 +117,9 @@ export function Command(
       <label>
         <VisuallyHidden>{inputLabel}</VisuallyHidden>
         <input
+          aria-activedescendant={active ? rowId(active.id) : undefined}
+          aria-controls={listId}
+          aria-expanded="true"
           aria-label={inputLabel}
           placeholder={inputLabel}
           autoComplete="off"
@@ -123,12 +129,13 @@ export function Command(
             if (query === undefined) setInternalSearch(next);
             onQueryChange?.(next);
           }}
+          role="combobox"
           type="search"
           value={search}
         />
       </label>
       {scope ? <p className="ui-command__scope">{scope}</p> : null}
-      <ul>
+      <ul id={listId}>
         {visibleItems.length
           ? visibleItems.map((item, index) => (
             <Fragment key={item.id}>
@@ -139,6 +146,7 @@ export function Command(
                 <button
                   data-active={item.id === active?.id || undefined}
                   data-command-id={item.id}
+                  id={rowId(item.id)}
                   disabled={item.disabled}
                   onClick={() => onRun?.(item.id)}
                   onFocus={() => setActiveId(item.id)}
