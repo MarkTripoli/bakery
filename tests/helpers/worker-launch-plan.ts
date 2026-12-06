@@ -10,7 +10,7 @@ export async function program(path: string, body: string): Promise<void> {
   await Deno.chmod(path, 0o755);
 }
 
-export type Plan = { netAllow: string; argv: string[] };
+export type Plan = { netAllow: string; runAllow: string; argv: string[] };
 
 export function launchPlan(env: Record<string, string>): Plan {
   const output = spawnSync("/usr/bin/bash", [
@@ -18,9 +18,14 @@ export function launchPlan(env: Record<string, string>): Plan {
     "--print-plan",
   ], { cwd: WORKER_ROOT, env, encoding: "utf8" });
   assertEquals(output.status, 0, output.stderr);
-  const [first, ...argv] = output.stdout.trimEnd().split("\n");
+  const [first, second, ...argv] = output.stdout.trimEnd().split("\n");
   assertMatch(first!, /^BAKERY_WORKER_NET_ALLOW=/);
-  return { netAllow: first!.slice("BAKERY_WORKER_NET_ALLOW=".length), argv };
+  assertMatch(second!, /^BAKERY_WORKER_RUN_ALLOW=/);
+  return {
+    netAllow: first!.slice("BAKERY_WORKER_NET_ALLOW=".length),
+    runAllow: second!.slice("BAKERY_WORKER_RUN_ALLOW=".length),
+    argv,
+  };
 }
 
 export function mounts(plan: Plan, flag: "--ro" | "--rw"): string[] {

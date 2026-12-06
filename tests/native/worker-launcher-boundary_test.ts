@@ -55,7 +55,11 @@ Deno.test("a Claude worker's boundary lets it serve its tool gateway and run its
       [...rest.slice(0, -1), child, state, auth],
       {
         cwd: WORKER_ROOT,
-        env: { ...environment, BAKERY_WORKER_NET_ALLOW: plan.netAllow },
+        env: {
+          ...environment,
+          BAKERY_WORKER_NET_ALLOW: plan.netAllow,
+          BAKERY_WORKER_RUN_ALLOW: plan.runAllow,
+        },
         encoding: "utf8",
       },
     );

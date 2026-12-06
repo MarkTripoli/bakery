@@ -142,7 +142,7 @@ export function registerWorkerBoundaryRunnerCase(): void {
           },
         );
         assertEquals(planned.status, 0, planned.stderr);
-        const argv = planned.stdout.trimEnd().split("\n").slice(1);
+        const argv = planned.stdout.trimEnd().split("\n").slice(2);
         const launcherArguments = argv.slice(0, argv.indexOf("--"));
         const childDirectory = decodeURIComponent(
           new URL(".", import.meta.url).pathname,

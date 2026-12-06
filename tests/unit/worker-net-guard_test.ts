@@ -50,6 +50,24 @@ const inThread = async (port, extra) => {
   await worker.terminate();
   return code;
 };
+const cp = await import("node:child_process");
+const fs = await import("node:fs");
+const os = await import("node:os");
+const path = await import("node:path");
+const codeOf = async (run) => {
+  try {
+    await run();
+    return "allowed";
+  } catch (error) {
+    return error.code;
+  }
+};
+const childSource = (port) => 'import net from "node:net"; try { net.connect(' + port + ', "127.0.0.1").on("error", () => undefined).destroy(); console.log("allowed"); } catch (error) { console.log(error.code); }';
+const nodeArgs = (port) => ["--input-type=module", "-e", childSource(port)];
+const waitFor = (child) => new Promise((resolve) => { let out = ""; child.stdout.on("data", (chunk) => out += chunk); child.once("close", () => resolve(out.trim())); });
+const forkSource = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "net-guard-")), "child.mjs");
+const forkNet = (port) => 'import net from "node:net"; try { net.connect(' + port + ', "127.0.0.1").on("error", () => undefined).destroy(); console.log("allowed"); } catch (error) { console.log(error.code); }';
+fs.writeFileSync(forkSource, forkNet(otherPort));
 const reassigned = (() => {
   try {
     net.Socket.prototype.connect = () => undefined;
@@ -68,6 +86,26 @@ console.log(JSON.stringify({
   listenAllowed: await outcome(() => listen("127.0.0.1", 0)),
   listenOther: await outcome(() => listen("127.0.0.1", 9)),
   localPath: await outcome(() => new Promise((resolve, reject) => { const s = net.connect("/nonexistent.sock"); s.once("error", reject); })),
+  runSpawnSync: await codeOf(() => cp.spawnSync("/bin/sh", ["-c", "true"])),
+  runSpawn: await codeOf(() => cp.spawn("/bin/sh", ["-c", "true"])),
+  runShellSpawn: await codeOf(() => cp.spawn("true", { shell: true })),
+  runExec: await codeOf(() => cp.exec("true")),
+  runExecSync: await codeOf(() => cp.execSync("true")),
+  runExecFile: await codeOf(() => cp.execFile("/bin/ls")),
+  runExecFileSync: await codeOf(() => cp.execFileSync("/bin/ls")),
+  runUnlisted: await codeOf(() => cp.spawnSync("ls")),
+  runListed: await codeOf(() => { if (cp.spawnSync("/usr/bin/true").status !== 0) throw new Error("true failed"); }),
+  childSync: cp.spawnSync(process.execPath, nodeArgs(otherPort), { encoding: "utf8" }).stdout.trim(),
+  childOwnEnv: cp.spawnSync(process.execPath, nodeArgs(otherPort), { encoding: "utf8", env: { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + otherPort } }).stdout.trim(),
+  childExecFileSync: cp.execFileSync(process.execPath, nodeArgs(otherPort), { encoding: "utf8" }).trim(),
+  childAsync: await waitFor(cp.spawn(process.execPath, nodeArgs(otherPort))),
+  childFork: await waitFor(cp.fork(forkSource, [], { silent: true, execArgv: [] })),
+  childAllowed: cp.spawnSync(process.execPath, nodeArgs(allowedPort), { encoding: "utf8" }).stdout.trim(),
+  bindingTcp: await codeOf(() => process.binding("tcp_wrap")),
+  bindingUdp: await codeOf(() => process.binding("udp_wrap")),
+  bindingSpawn: await codeOf(() => process.binding("spawn_sync")),
+  dlopen: await codeOf(() => process.dlopen({ exports: {} }, "/nonexistent.node")),
+  linkedBinding: await codeOf(() => process._linkedBinding("anything")),
   udpSend: await udp("send"),
   udpBind: await udp("bind"),
   udpConnect: await udp("connect"),
@@ -123,7 +161,7 @@ const allowedPort = server.address().port;
 const otherPort = other.address().port;
 let connectedToOther = false;
 other.on("connection", () => { connectedToOther = true; });
-const probed = await run(process.env.GUARD_PROBE, ["--", String(allowedPort), String(otherPort)], { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + allowedPort + ",127.0.0.1:0" });
+const probed = await run(process.env.GUARD_PROBE, ["--", String(allowedPort), String(otherPort)], { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + allowedPort + ",127.0.0.1:0", BAKERY_WORKER_RUN_ALLOW: process.execPath + ",/usr/bin/true" });
 const closed = await run(
   'import net from "node:net"; try { net.connect(' + allowedPort + ', "127.0.0.1"); console.log("allowed"); } catch (e) { console.log(e.code); }',
   [],
@@ -169,6 +207,26 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
     listenAllowed: "allowed",
     listenOther: "refused",
     localPath: "failed:ENOENT",
+    runSpawnSync: "ERR_RUN_NOT_ALLOWED",
+    runSpawn: "ERR_RUN_NOT_ALLOWED",
+    runShellSpawn: "ERR_RUN_NOT_ALLOWED",
+    runExec: "ERR_RUN_NOT_ALLOWED",
+    runExecSync: "ERR_RUN_NOT_ALLOWED",
+    runExecFile: "ERR_RUN_NOT_ALLOWED",
+    runExecFileSync: "ERR_RUN_NOT_ALLOWED",
+    runUnlisted: "ERR_RUN_NOT_ALLOWED",
+    runListed: "allowed",
+    childSync: "ERR_NET_NOT_ALLOWED",
+    childOwnEnv: "ERR_NET_NOT_ALLOWED",
+    childExecFileSync: "ERR_NET_NOT_ALLOWED",
+    childAsync: "ERR_NET_NOT_ALLOWED",
+    childFork: "ERR_NET_NOT_ALLOWED",
+    childAllowed: "allowed",
+    bindingTcp: "ERR_BINDING_NOT_ALLOWED",
+    bindingUdp: "ERR_BINDING_NOT_ALLOWED",
+    bindingSpawn: "ERR_BINDING_NOT_ALLOWED",
+    dlopen: "ERR_BINDING_NOT_ALLOWED",
+    linkedBinding: "ERR_BINDING_NOT_ALLOWED",
     udpSend: "refused",
     udpBind: "refused",
     udpConnect: "refused",

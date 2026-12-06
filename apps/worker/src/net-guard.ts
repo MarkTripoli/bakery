@@ -6,6 +6,20 @@ import { fileURLToPath } from "node:url";
 
 export const NET_ALLOW_ENVIRONMENT_NAME = "BAKERY_WORKER_NET_ALLOW";
 
+export const NET_GUARD_BOOTSTRAP = fileURLToPath(
+  new URL("./net-guard-bootstrap.ts", import.meta.url),
+);
+
+const guardEnvironment = new Map<string, string>();
+
+export function setGuardEnvironment(name: string, value: string): void {
+  guardEnvironment.set(name, value);
+}
+
+export function guardEnvironmentEntries(): Record<string, string> {
+  return Object.fromEntries(guardEnvironment);
+}
+
 export type NetEndpoint = { host: string; port: number };
 
 export class NetNotAllowedError extends Error {
@@ -105,6 +119,10 @@ export function installNetGuard(allowed: readonly NetEndpoint[]): void {
   if (installed) throw new Error("NET_GUARD_ALREADY_INSTALLED");
   installed = true;
   const frozen = Object.freeze(allowed.map((entry) => ({ ...entry })));
+  setGuardEnvironment(
+    NET_ALLOW_ENVIRONMENT_NAME,
+    frozen.map((entry) => `${entry.host}:${entry.port}`).join(","),
+  );
   const lock = (
     target: object,
     name: string,
@@ -131,19 +149,11 @@ export function installNetGuard(allowed: readonly NetEndpoint[]): void {
       throw new NetNotAllowedError("udp");
     });
   }
-  lock(workerThreads, "Worker", guardedWorkerClass(frozen));
+  lock(workerThreads, "Worker", guardedWorkerClass());
   syncBuiltinESMExports();
 }
 
-const NET_GUARD_BOOTSTRAP = fileURLToPath(
-  new URL("./net-guard-bootstrap.ts", import.meta.url),
-);
-
-function guardedWorkerClass(
-  allowed: readonly NetEndpoint[],
-): typeof workerThreads.Worker {
-  const serialized = allowed.map((entry) => `${entry.host}:${entry.port}`)
-    .join(",");
+function guardedWorkerClass(): typeof workerThreads.Worker {
   return class GuardedWorker extends workerThreads.Worker {
     constructor(
       filename: ConstructorParameters<typeof workerThreads.Worker>[0],
@@ -154,7 +164,7 @@ function guardedWorkerClass(
         : process.env;
       super(filename, {
         ...options,
-        env: { ...requested, [NET_ALLOW_ENVIRONMENT_NAME]: serialized },
+        env: { ...requested, ...guardEnvironmentEntries() },
         execArgv: [
           "--import",
           NET_GUARD_BOOTSTRAP,

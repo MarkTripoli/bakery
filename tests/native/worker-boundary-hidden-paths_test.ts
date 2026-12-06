@@ -46,7 +46,7 @@ function plan(stateDir: string): string[] {
     encoding: "utf8",
   });
   assertEquals(output.status, 0, output.stderr);
-  return output.stdout.trimEnd().split("\n").slice(1);
+  return output.stdout.trimEnd().split("\n").slice(2);
 }
 
 function visibleInside(argv: string[], path: string): string[] {

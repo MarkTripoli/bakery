@@ -71,21 +71,23 @@ for path in "${write_paths[@]}"; do
   [[ -e "${path}" ]] || continue
   common+=(--rw "${path}")
 done
-common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW)
+common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW --env BAKERY_WORKER_RUN_ALLOW)
 
 if [[ "${1:-}" == --print-plan ]]; then
   printf '%s\n' \
     "BAKERY_WORKER_NET_ALLOW=${worker_grants[2]}" \
+    "BAKERY_WORKER_RUN_ALLOW=${worker_grants[3]}" \
     "${launcher}" "${common[@]}" -- "${node_command}" \
-    --import ./src/net-guard-bootstrap.ts src/main.ts
+    --no-addons --import ./src/net-guard-bootstrap.ts src/main.ts
   exit 0
 fi
 
 export BAKERY_WORKER_NET_ALLOW="${worker_grants[2]}"
+export BAKERY_WORKER_RUN_ALLOW="${worker_grants[3]}"
 
 "${launcher}" "${common[@]}" -- "${node_command}" scripts/install-stdio-programs.ts
 if [[ "${1:-}" == --probe ]]; then
-  exec "${launcher}" "${common[@]}" -- "${node_command}" --import ./src/net-guard-bootstrap.ts scripts/probe-native.ts
+  exec "${launcher}" "${common[@]}" -- "${node_command}" --no-addons --import ./src/net-guard-bootstrap.ts scripts/probe-native.ts
 fi
 
-exec "${launcher}" "${common[@]}" -- "${node_command}" --import ./src/net-guard-bootstrap.ts src/main.ts
+exec "${launcher}" "${common[@]}" -- "${node_command}" --no-addons --import ./src/net-guard-bootstrap.ts src/main.ts
