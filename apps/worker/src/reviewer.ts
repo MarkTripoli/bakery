@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { chmod, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
@@ -188,7 +188,7 @@ export type ReviewerClaudeOptions = {
   readonly effort?: string;
   /** Wall-clock limit of one review run. */
   readonly timeLimitMs?: number;
-  /** Test seam: absolute group-kill helper used when Deno.kill is not granted. */
+  /** Test seam: absolute group-kill helper used when a direct group kill is refused. */
   readonly groupKillExecutable?: string;
 };
 
@@ -680,8 +680,8 @@ async function executeReview(
 
     const configPath = join(layout.root, "config");
     try {
-      await Deno.mkdir(configPath, { mode: 0o700 });
-      await Deno.chmod(configPath, 0o700);
+      await mkdir(configPath, { mode: 0o700 });
+      await chmod(configPath, 0o700);
       if (metered === null) {
         await prepareClaudeAuth(authDir, configPath);
       }
@@ -903,8 +903,8 @@ type Readiness = { readonly ok: boolean; readonly reason?: string };
 async function cliRunnable(options: ReviewerExecutorOptions): Promise<boolean> {
   try {
     const probeRoot = join(options.stateDir, REVIEWER_SCOPE.directory, "probe");
-    await Deno.mkdir(probeRoot, { recursive: true, mode: 0o700 });
-    await Deno.chmod(probeRoot, 0o700);
+    await mkdir(probeRoot, { recursive: true, mode: 0o700 });
+    await chmod(probeRoot, 0o700);
     const probe = await probeHarnessVersion(
       options.claude.claudeExecutable ?? "claude",
       options.repository,

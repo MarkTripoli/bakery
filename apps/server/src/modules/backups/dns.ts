@@ -1,3 +1,4 @@
+import { resolve4, resolve6 } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import type { LookupFunction } from "node:net";
@@ -37,8 +38,8 @@ export const resolveHostAddresses: HostResolver = async (hostname, signal) => {
     ? AbortSignal.any([signal, AbortSignal.timeout(RESOLVE_TIMEOUT_MS)])
     : AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
   const settled = await Promise.allSettled([
-    Deno.resolveDns(hostname, "A", { signal: abort }),
-    Deno.resolveDns(hostname, "AAAA", { signal: abort }),
+    abortable(resolve4(hostname), abort),
+    abortable(resolve6(hostname), abort),
   ]);
   const addresses = settled.flatMap((result) =>
     result.status === "fulfilled" ? result.value : []
@@ -46,6 +47,20 @@ export const resolveHostAddresses: HostResolver = async (hostname, signal) => {
   if (addresses.length === 0) throw new HostUnresolvable();
   return addresses;
 };
+
+function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    work.catch(() => undefined);
+    return Promise.reject(signal.reason);
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    work.then(resolve, reject).finally(() =>
+      signal.removeEventListener("abort", onAbort)
+    );
+  });
+}
 
 /** `localhost` and any `*.localhost` name. */
 export function isLocalhostName(host: string): boolean {

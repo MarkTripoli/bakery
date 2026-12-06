@@ -1,4 +1,6 @@
+import { chmod, lstat, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isNotFound } from "@bakery/config/process";
 import { NativeExecutorError } from "./executor.ts";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
@@ -127,26 +129,26 @@ export async function prepareAttemptRoot(
   const base = join(options.stateDir, scope.directory);
   const root = join(base, attemptId);
   assertOutsideCredentials(root, options.credentialPaths ?? [], scope);
-  await Deno.mkdir(base, { recursive: true, mode: 0o700 });
-  await Deno.chmod(base, 0o700);
-  await Deno.remove(root, { recursive: true }).catch((error) => {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+  await mkdir(base, { recursive: true, mode: 0o700 });
+  await chmod(base, 0o700);
+  await rm(root, { recursive: true }).catch((error) => {
+    if (!isNotFound(error)) throw error;
   });
-  await Deno.mkdir(root, { mode: 0o700 });
+  await mkdir(root, { mode: 0o700 });
   try {
-    await Deno.chmod(root, 0o700);
+    await chmod(root, 0o700);
     const home = await prepareHarnessHome(root);
     const tmp = join(root, "tmp");
-    await Deno.mkdir(tmp, { mode: 0o700 });
-    await Deno.chmod(tmp, 0o700);
+    await mkdir(tmp, { mode: 0o700 });
+    await chmod(tmp, 0o700);
     // Created but left empty: an input is present when its bytes are on disk,
     // and an empty directory means "no inputs yet", never "inputs missing".
     const context = join(root, "context");
-    await Deno.mkdir(context, { mode: 0o700 });
-    await Deno.chmod(context, 0o700);
+    await mkdir(context, { mode: 0o700 });
+    await chmod(context, 0o700);
     return { root, worktree: join(root, "worktree"), context, home, tmp };
   } catch (error) {
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true }).catch(() => undefined);
     throw error;
   }
 }
@@ -161,11 +163,11 @@ export async function prepareAttemptRoot(
  */
 async function makeTreeRemovable(path: string): Promise<void> {
   try {
-    const info = await Deno.lstat(path);
-    if (!info.isDirectory) return;
-    if (((info.mode ?? 0) & 0o700) !== 0o700) await Deno.chmod(path, 0o700);
-    for await (const entry of Deno.readDir(path)) {
-      if (entry.isDirectory) await makeTreeRemovable(join(path, entry.name));
+    const info = await lstat(path);
+    if (!info.isDirectory()) return;
+    if ((info.mode & 0o700) !== 0o700) await chmod(path, 0o700);
+    for (const entry of await readdir(path, { withFileTypes: true })) {
+      if (entry.isDirectory()) await makeTreeRemovable(join(path, entry.name));
     }
   } catch {
     // Gone, or not ours to change: removal reports nothing worse than before.
@@ -206,10 +208,10 @@ export async function sweepAttempts(
   const base = join(options.stateDir, scope.directory);
   const gitMs = options.limits?.gitMs ?? ATTEMPT_WORKTREE_LIMITS.gitMs;
   try {
-    for await (const entry of Deno.readDir(base)) {
+    for (const entry of await readdir(base, { withFileTypes: true })) {
       const path = join(base, entry.name);
       await makeTreeRemovable(path);
-      await Deno.remove(path, { recursive: true }).catch(() => undefined);
+      await rm(path, { recursive: true }).catch(() => undefined);
       await unlockAbandonedRecord(
         options.repository,
         join(path, "worktree"),
@@ -218,7 +220,7 @@ export async function sweepAttempts(
       );
     }
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!isNotFound(error)) throw error;
   }
   await git(
     options.repository,
@@ -248,7 +250,7 @@ export async function removeAttempt(
       options.limits,
     ).catch(() => undefined);
   }
-  await Deno.remove(layout.root, { recursive: true }).catch(() => undefined);
+  await rm(layout.root, { recursive: true }).catch(() => undefined);
   // `added: false` also covers a checkout that was cut off after git had
   // already registered (and locked) the record.
   if (!worktreeAdded) {
@@ -312,22 +314,22 @@ export class UnaddressableCheckoutName extends Error {
 export async function removeEscapingSymlinks(
   worktree: string,
 ): Promise<number> {
-  const root = await Deno.realPath(worktree);
+  const root = await realpath(worktree);
   let removed = 0;
   const pending = [worktree];
   while (pending.length > 0) {
     const directory = pending.pop()!;
-    for await (const entry of Deno.readDir(directory)) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
       if (entry.name.includes("\ufffd")) throw new UnaddressableCheckoutName();
       const path = join(directory, entry.name);
-      if (entry.isDirectory) {
+      if (entry.isDirectory()) {
         pending.push(path);
         continue;
       }
-      if (!entry.isSymlink) continue;
+      if (!entry.isSymbolicLink()) continue;
       let target: string | undefined;
       try {
-        target = await Deno.realPath(path);
+        target = await realpath(path);
       } catch {
         target = undefined;
       }
@@ -335,7 +337,7 @@ export async function removeEscapingSymlinks(
         target !== undefined &&
         (target === root || target.startsWith(`${root}/`))
       ) continue;
-      await Deno.remove(path);
+      await rm(path);
       removed++;
     }
   }

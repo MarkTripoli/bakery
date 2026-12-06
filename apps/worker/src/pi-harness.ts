@@ -1,3 +1,16 @@
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isNotFound } from "@bakery/config/process";
 import { join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
@@ -151,7 +164,6 @@ export type PiHarnessOptions = {
   readonly readModelKey?: ReadModelKey;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
-  /** Test seam: absolute group-kill helper used when Deno.kill is not granted. */
   readonly groupKillExecutable?: string;
   readonly publishFor: (assignment: JobAssignment) => PublishArtifact;
   readonly repositoryFor: (
@@ -1255,13 +1267,13 @@ async function createPiRpcRun(options: {
 
 async function sweepPiAttemptDirectories(stateDir: string): Promise<void> {
   const root = join(stateDir, "pi-harness");
-  await Deno.mkdir(root, { recursive: true, mode: 0o700 });
-  await Deno.chmod(root, 0o700);
-  for await (const entry of Deno.readDir(root)) {
-    if (entry.name === "sessions" && entry.isDirectory) continue;
-    await Deno.remove(join(root, entry.name), { recursive: true }).catch(
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  await chmod(root, 0o700);
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (entry.name === "sessions" && entry.isDirectory()) continue;
+    await rm(join(root, entry.name), { recursive: true }).catch(
       (error) => {
-        if (!(error instanceof Deno.errors.NotFound)) throw error;
+        if (!isNotFound(error)) throw error;
       },
     );
   }
@@ -1271,26 +1283,26 @@ async function preparePiAuth(
   sourceRoot: string,
   destinationRoot: string,
 ): Promise<void> {
-  const sourceInfo = await Deno.lstat(sourceRoot).catch((error) => {
-    if (error instanceof Deno.errors.NotFound) return undefined;
+  const sourceInfo = await lstat(sourceRoot).catch((error) => {
+    if (isNotFound(error)) return undefined;
     throw error;
   });
   if (!sourceInfo) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
-  if (sourceInfo.isSymlink || !sourceInfo.isDirectory) {
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
     throw new Error("PI_HARNESS_AUTH_SOURCE_INVALID");
   }
   const source = join(sourceRoot, PI_AUTH_FILE);
-  const info = await Deno.lstat(source).catch((error) => {
-    if (error instanceof Deno.errors.NotFound) return undefined;
+  const info = await lstat(source).catch((error) => {
+    if (isNotFound(error)) return undefined;
     throw error;
   });
   if (!info) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
-  if (info.isSymlink || !info.isFile || info.size > MAX_STATE_BYTES) {
+  if (info.isSymbolicLink() || !info.isFile() || info.size > MAX_STATE_BYTES) {
     throw new Error("PI_HARNESS_AUTH_FILE_INVALID");
   }
-  await Deno.mkdir(destinationRoot, { recursive: true, mode: 0o700 });
-  await Deno.copyFile(source, join(destinationRoot, PI_AUTH_FILE));
-  await Deno.chmod(join(destinationRoot, PI_AUTH_FILE), 0o600);
+  await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
+  await copyFile(source, join(destinationRoot, PI_AUTH_FILE));
+  await chmod(join(destinationRoot, PI_AUTH_FILE), 0o600);
 }
 
 async function piAttemptDirectory(
@@ -1308,28 +1320,28 @@ async function piAttemptDirectory(
     const agentDir = join(root, "agent");
     const sessionDir = join(root, "session");
     try {
-      await Deno.mkdir(agentDir, { recursive: true, mode: 0o700 });
-      await Deno.mkdir(sessionDir, { recursive: true, mode: 0o700 });
-      await Deno.chmod(root, 0o700);
-      await Deno.chmod(agentDir, 0o700);
-      await Deno.chmod(sessionDir, 0o700);
+      await mkdir(agentDir, { recursive: true, mode: 0o700 });
+      await mkdir(sessionDir, { recursive: true, mode: 0o700 });
+      await chmod(root, 0o700);
+      await chmod(agentDir, 0o700);
+      await chmod(sessionDir, 0o700);
       const home = await prepareHarnessHome(root);
       return { root, agentDir, sessionDir, home };
     } catch (error) {
-      await Deno.remove(root, { recursive: true }).catch(() => undefined);
+      await rm(root, { recursive: true }).catch(() => undefined);
       throw error;
     }
   }
-  const root = await Deno.makeTempDir({ prefix: "bakery-pi-harness-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-pi-harness-"));
   const agentDir = join(root, "agent");
   const sessionDir = join(root, "session");
   try {
-    await Deno.mkdir(agentDir, { recursive: true, mode: 0o700 });
-    await Deno.mkdir(sessionDir, { recursive: true, mode: 0o700 });
+    await mkdir(agentDir, { recursive: true, mode: 0o700 });
+    await mkdir(sessionDir, { recursive: true, mode: 0o700 });
     const home = await prepareHarnessHome(root);
     return { root, agentDir, sessionDir, home };
   } catch (error) {
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true }).catch(() => undefined);
     throw error;
   }
 }
@@ -1369,11 +1381,14 @@ async function validatePiSessionFile(
   filePath: string,
   sessionId: string,
 ): Promise<PiSessionEvidence | undefined> {
-  const info = await Deno.lstat(filePath).catch(() => undefined);
-  if (!info || info.isSymlink || !info.isFile || info.size > MAX_STATE_BYTES) {
+  const info = await lstat(filePath).catch(() => undefined);
+  if (
+    !info || info.isSymbolicLink() || !info.isFile() ||
+    info.size > MAX_STATE_BYTES
+  ) {
     return undefined;
   }
-  const bytes = await Deno.readFile(filePath);
+  const bytes = await readFile(filePath);
   let found = false;
   let recordCount = 0;
   const inspect = (line: Uint8Array): boolean => {
@@ -1425,9 +1440,11 @@ async function verifiedPiCheckpointMetadata(
 ): Promise<PiCheckpointMetadata | undefined> {
   try {
     const metadataPath = checkpointSidecarPath(statePath);
-    const info = await Deno.lstat(metadataPath);
-    if (info.isSymlink || !info.isFile || info.size > 2_048) return undefined;
-    const value: unknown = JSON.parse(await Deno.readTextFile(metadataPath));
+    const info = await lstat(metadataPath);
+    if (info.isSymbolicLink() || !info.isFile() || info.size > 2_048) {
+      return undefined;
+    }
+    const value: unknown = JSON.parse(await readFile(metadataPath, "utf8"));
     const repositoryId = piRepositoryId(assignment);
     if (
       !isRecord(value) || value.schemaVersion !== 1 ||
@@ -1499,8 +1516,8 @@ async function preparePiResumeSession(
   const source = join(statePath, metadata.sessionFile);
   if (!pathInside(statePath, source)) return undefined;
   const destination = join(sessionDir, `${sessionId}.jsonl`);
-  await Deno.copyFile(source, destination);
-  await Deno.chmod(destination, 0o600);
+  await copyFile(source, destination);
+  await chmod(destination, 0o600);
   return { sessionId, sessionPath: destination };
 }
 
@@ -1536,10 +1553,10 @@ async function retainPiSession(
   const evidence = await validatePiSessionFile(sessionPath, sessionId);
   if (!evidence) return undefined;
   const destination = join(statePath, "session.jsonl");
-  await Deno.mkdir(statePath, { recursive: true, mode: 0o700 });
-  await Deno.chmod(statePath, 0o700);
-  await Deno.copyFile(sessionPath, destination);
-  await Deno.chmod(destination, 0o600);
+  await mkdir(statePath, { recursive: true, mode: 0o700 });
+  await chmod(statePath, 0o700);
+  await copyFile(sessionPath, destination);
+  await chmod(destination, 0o600);
   const relativeSessionFile = "session.jsonl";
   const checkpointTokenValue = relative(options.stateDir, destination)
     .replaceAll("\\", "/");
@@ -1556,8 +1573,8 @@ async function retainPiSession(
   };
   const serialized = JSON.stringify(checkpoint);
   if (utf8ByteLength(serialized) > 2_048) return undefined;
-  await Deno.writeTextFile(checkpointSidecarPath(statePath), serialized);
-  await Deno.chmod(checkpointSidecarPath(statePath), 0o600);
+  await writeFile(checkpointSidecarPath(statePath), serialized);
+  await chmod(checkpointSidecarPath(statePath), 0o600);
   return { checkpoint, sessionFile: checkpointTokenValue };
 }
 
@@ -1988,7 +2005,7 @@ async function executePiHarness(
         undefined
       );
     }
-    await Deno.remove(config.root, { recursive: true }).catch(() => undefined);
+    await rm(config.root, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -2055,7 +2072,7 @@ async function executePiFreeform(
   try {
     const workDir = workspace ?? join(config.root, "work");
     if (workspace === undefined) {
-      await Deno.mkdir(workDir, { recursive: true, mode: 0o700 });
+      await mkdir(workDir, { recursive: true, mode: 0o700 });
     }
     const context = await prepareHarnessContext({
       assignment,
@@ -2294,7 +2311,7 @@ async function executePiFreeform(
         undefined
       );
     }
-    await Deno.remove(config.root, { recursive: true }).catch(() => undefined);
+    await rm(config.root, { recursive: true }).catch(() => undefined);
   }
 }
 

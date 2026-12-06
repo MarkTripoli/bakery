@@ -1,3 +1,4 @@
+import type { SpawnedChild } from "@bakery/config/process";
 import { spawnHarnessProcess } from "./harness-common.ts";
 import { killHarnessProcessGroup } from "./process-group.ts";
 import type { AgentProbeTarget } from "./agent-detection.ts";
@@ -82,7 +83,7 @@ export async function runAcpHandshake(
   timeoutMs = ACP_HANDSHAKE_TIMEOUT_MS,
 ): Promise<boolean> {
   if (signal.aborted) return false;
-  let child: Deno.ChildProcess;
+  let child: SpawnedChild;
   try {
     child = await spawnHarnessProcess({
       executable: target.executable,

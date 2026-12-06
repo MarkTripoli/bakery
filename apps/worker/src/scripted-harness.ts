@@ -1,7 +1,8 @@
 import type { ArtifactRef } from "./client.ts";
 import { enforceWorkerFixedPolicy, type WorkerExecutor } from "./executor.ts";
 import type { ExecutionOutcome } from "./executor.ts";
-import { readFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
+import { isNotFound } from "@bakery/config/process";
 import {
   HARNESS_REPAIR_ACTION,
   readRepairInput,
@@ -49,10 +50,10 @@ async function digestHex(
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
+    if (isNotFound(error)) return false;
     throw error;
   }
 }
@@ -132,7 +133,7 @@ async function waitForRelease(
 ): Promise<boolean> {
   const started = `${dir}/${assignment.jobId}.started`;
   const release = `${dir}/${assignment.jobId}.release`;
-  await Deno.writeTextFile(started, `${assignment.attemptId}\n`);
+  await writeFile(started, `${assignment.attemptId}\n`);
   while (!await exists(release)) {
     if (signal.aborted) return false;
     await sleep(POLL_INTERVAL_MS, signal);
@@ -322,10 +323,10 @@ async function executeScriptedReview(
   let verdict: unknown = { findings: [] };
   try {
     verdict = JSON.parse(
-      await Deno.readTextFile(`${dir}/${assignment.jobId}.review.json`),
+      await readFile(`${dir}/${assignment.jobId}.review.json`, "utf8"),
     );
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) {
+    if (!isNotFound(error)) {
       return scriptedFault(
         "SCRIPTED_HARNESS_REVIEW_INVALID",
         "The scripted review verdict file is not valid JSON.",

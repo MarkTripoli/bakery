@@ -12,6 +12,11 @@ import {
   unlink,
 } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
+import { isNotFound } from "@bakery/config/process";
+import {
+  OsFileLockUnsupportedError,
+  tryLockExclusive,
+} from "./os-file-lock.ts";
 import { z } from "zod";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import type {
@@ -564,7 +569,7 @@ export class SkillCache {
     stateDir: string,
     options: { uid?: number; hooks?: SkillCacheHooks } = {},
   ) {
-    const uid = options.uid ?? Deno.uid();
+    const uid = options.uid ?? process.getuid?.() ?? null;
     if (uid === null) fail("SKILL_CACHE_OS_UNSUPPORTED");
     this.#uid = uid;
     this.#configuredRoot = join(stateDir, CACHE_DIRECTORY);
@@ -591,7 +596,7 @@ export class SkillCache {
   }
 
   async #initialize(): Promise<void> {
-    await Deno.mkdir(dirname(this.#configuredRoot), {
+    await mkdir(dirname(this.#configuredRoot), {
       recursive: true,
       mode: 0o700,
     });
@@ -653,47 +658,33 @@ export class SkillCache {
   ): Promise<T> {
     const root = await this.#assertRoot();
     const lockPath = join(this.rootPath, "locks", `${keyHash}.lock`);
-    let file: Deno.FsFile | undefined;
-    let locked = false;
+    let file: FileHandle | undefined;
     try {
       try {
-        const existing = await Deno.lstat(lockPath);
-        if (existing.isSymlink || !existing.isFile) {
+        const existing = await lstat(lockPath);
+        if (existing.isSymbolicLink() || !existing.isFile()) {
           fail("SKILL_CACHE_LOCK_UNSAFE");
         }
       } catch (error) {
-        if (!(error instanceof Deno.errors.NotFound)) throw error;
+        if (!isNotFound(error)) throw error;
         try {
           await writeExclusive(lockPath, new Uint8Array(), 0o600, this.#uid);
         } catch (createError) {
           if (!isNodeError(createError, "EEXIST")) throw createError;
         }
       }
-      try {
-        file = await Deno.open(lockPath, { read: true, write: true });
-      } catch (error) {
-        if (error instanceof Deno.errors.NotSupported) {
-          fail("SKILL_CACHE_OS_LOCK_UNSUPPORTED");
-        }
-        throw error;
-      }
-      const before = await Deno.lstat(lockPath);
+      file = await open(lockPath, "r+");
+      const before = await lstat(lockPath);
       const current = await file.stat();
       if (
-        before.isSymlink || !before.isFile || before.dev === null ||
-        before.ino === null || !current.isFile || current.dev === null ||
-        current.ino === null || current.uid === null || current.mode === null ||
-        current.nlink === null
+        before.isSymbolicLink() || !before.isFile() || !current.isFile()
       ) fail("SKILL_CACHE_LOCK_UNSAFE");
       if (
-        !sameFsIdentity(
-          { dev: before.dev, ino: before.ino },
-          { dev: current.dev, ino: current.ino },
-        ) ||
+        !sameFsIdentity(before, current) ||
         current.uid !== root.uid || (current.mode & 0o777) !== 0o600 ||
         current.nlink !== 1
       ) fail("SKILL_CACHE_LOCK_UNSAFE");
-      while (!(locked = await file.tryLock(true))) {
+      while (!(await tryLockExclusive(file))) {
         await abortableDelay(signal);
       }
       throwIfAborted(signal);
@@ -702,18 +693,12 @@ export class SkillCache {
       throwIfAborted(signal);
       return await work();
     } catch (error) {
-      if (error instanceof Deno.errors.NotSupported) {
+      if (error instanceof OsFileLockUnsupportedError) {
         fail("SKILL_CACHE_OS_LOCK_UNSUPPORTED");
       }
       throw error;
     } finally {
-      if (file) {
-        try {
-          if (locked) await file.unlock();
-        } finally {
-          file.close();
-        }
-      }
+      await close(file);
     }
   }
 

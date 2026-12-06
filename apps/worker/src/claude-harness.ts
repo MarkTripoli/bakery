@@ -1,3 +1,16 @@
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isNotFound } from "@bakery/config/process";
 import { basename, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
@@ -198,7 +211,6 @@ export type ClaudeHarnessOptions = {
   readonly readModelKey?: ReadModelKey;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
-  /** Test seam: absolute group-kill helper used when Deno.kill is not granted. */
   readonly groupKillExecutable?: string;
   readonly publishFor: (assignment: JobAssignment) => PublishArtifact;
   readonly repositoryFor: (
@@ -813,13 +825,13 @@ function safeStateSegment(value: string | undefined): value is string {
 
 async function sweepClaudeAttemptDirectories(stateDir: string): Promise<void> {
   const root = join(stateDir, "claude-harness");
-  await Deno.mkdir(root, { recursive: true, mode: 0o700 });
-  await Deno.chmod(root, 0o700);
-  for await (const entry of Deno.readDir(root)) {
-    if (entry.name === "sessions" && entry.isDirectory) continue;
-    await Deno.remove(join(root, entry.name), { recursive: true }).catch(
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  await chmod(root, 0o700);
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (entry.name === "sessions" && entry.isDirectory()) continue;
+    await rm(join(root, entry.name), { recursive: true }).catch(
       (error) => {
-        if (!(error instanceof Deno.errors.NotFound)) throw error;
+        if (!isNotFound(error)) throw error;
       },
     );
   }
@@ -835,9 +847,11 @@ async function copyClaudeEntry(
   if (depth > MAX_NATIVE_STATE_DEPTH) {
     throw new Error("CLAUDE_HARNESS_NATIVE_STATE_DEPTH");
   }
-  const info = await Deno.lstat(source);
-  if (info.isSymlink) throw new Error("CLAUDE_HARNESS_NATIVE_STATE_SYMLINK");
-  if (info.isFile) {
+  const info = await lstat(source);
+  if (info.isSymbolicLink()) {
+    throw new Error("CLAUDE_HARNESS_NATIVE_STATE_SYMLINK");
+  }
+  if (info.isFile()) {
     // Session state never carries credentials, whatever depth the child hid
     // an auth file at.
     if (skipNames.includes(basename(source))) return false;
@@ -850,23 +864,22 @@ async function copyClaudeEntry(
     ) {
       throw new Error("CLAUDE_HARNESS_NATIVE_STATE_TOO_LARGE");
     }
-    await Deno.mkdir(resolve(destination, ".."), {
+    await mkdir(resolve(destination, ".."), {
       recursive: true,
       mode: 0o700,
     });
-    await Deno.copyFile(source, destination);
-    await Deno.chmod(destination, 0o600);
+    await copyFile(source, destination);
+    await chmod(destination, 0o600);
     budget.files++;
     budget.bytes += info.size;
     return true;
   }
-  if (!info.isDirectory) {
+  if (!info.isDirectory()) {
     throw new Error("CLAUDE_HARNESS_NATIVE_STATE_ENTRY_UNSUPPORTED");
   }
-  await Deno.mkdir(destination, { recursive: true, mode: 0o700 });
-  await Deno.chmod(destination, 0o700);
-  const entries: Deno.DirEntry[] = [];
-  for await (const entry of Deno.readDir(source)) entries.push(entry);
+  await mkdir(destination, { recursive: true, mode: 0o700 });
+  await chmod(destination, 0o700);
+  const entries = await readdir(source, { withFileTypes: true });
   entries.sort((left, right) => left.name.localeCompare(right.name));
   let copied = false;
   for (const entry of entries) {
@@ -887,16 +900,16 @@ async function copyClaudeAllowlist(
   allowlist: readonly string[],
   skipNames: readonly string[] = [],
 ): Promise<boolean> {
-  const rootInfo = await Deno.lstat(sourceRoot).catch((error) => {
-    if (error instanceof Deno.errors.NotFound) return undefined;
+  const rootInfo = await lstat(sourceRoot).catch((error) => {
+    if (isNotFound(error)) return undefined;
     throw error;
   });
   if (!rootInfo) return false;
-  if (rootInfo.isSymlink || !rootInfo.isDirectory) {
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
     throw new Error("CLAUDE_HARNESS_NATIVE_STATE_ROOT_INVALID");
   }
-  await Deno.mkdir(destinationRoot, { recursive: true, mode: 0o700 });
-  await Deno.chmod(destinationRoot, 0o700);
+  await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
+  await chmod(destinationRoot, 0o700);
   const budget = { files: 0, bytes: 0 };
   let copied = false;
   for (const name of allowlist) {
@@ -908,8 +921,8 @@ async function copyClaudeAllowlist(
     ) {
       throw new Error("CLAUDE_HARNESS_NATIVE_STATE_PATH");
     }
-    const info = await Deno.lstat(source).catch((error) => {
-      if (error instanceof Deno.errors.NotFound) return undefined;
+    const info = await lstat(source).catch((error) => {
+      if (isNotFound(error)) return undefined;
       throw error;
     });
     if (!info) continue;
@@ -964,26 +977,26 @@ async function validateClaudeNativeRecordFile(
   }
   const parts = relativePath.replaceAll("\\", "/").split("/");
   let current = resolve(statePath);
-  const rootInfo = await Deno.lstat(current).catch(() => undefined);
-  if (!rootInfo || rootInfo.isSymlink || !rootInfo.isDirectory) {
+  const rootInfo = await lstat(current).catch(() => undefined);
+  if (!rootInfo || rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
     return { kind: "invalid" };
   }
   for (const part of parts.slice(0, -1)) {
     current = join(current, part);
-    const info = await Deno.lstat(current).catch(() => undefined);
-    if (!info || info.isSymlink || !info.isDirectory) {
+    const info = await lstat(current).catch(() => undefined);
+    if (!info || info.isSymbolicLink() || !info.isDirectory()) {
       return { kind: "invalid" };
     }
   }
   const filePath = join(current, parts[parts.length - 1]);
-  const info = await Deno.lstat(filePath).catch(() => undefined);
+  const info = await lstat(filePath).catch(() => undefined);
   if (
-    !info || info.isSymlink || !info.isFile ||
+    !info || info.isSymbolicLink() || !info.isFile() ||
     info.size > MAX_NATIVE_STATE_BYTES ||
     budget.files >= MAX_NATIVE_STATE_FILES ||
     budget.bytes + info.size > MAX_NATIVE_STATE_BYTES
   ) return { kind: "invalid" };
-  const bytes = await Deno.readFile(filePath);
+  const bytes = await readFile(filePath);
   budget.files++;
   budget.bytes += bytes.byteLength;
   let text: string;
@@ -1051,9 +1064,9 @@ async function scanClaudeNativeRecords(
   if (depth > MAX_NATIVE_STATE_DEPTH) {
     return { invalid: true };
   }
-  const info = await Deno.lstat(source).catch(() => undefined);
-  if (!info || info.isSymlink) return { invalid: true };
-  if (info.isFile) {
+  const info = await lstat(source).catch(() => undefined);
+  if (!info || info.isSymbolicLink()) return { invalid: true };
+  if (info.isFile()) {
     const relativePath = relative(resolve(statePath), resolve(source));
     if (!isSupportedClaudeNativePath(relativePath)) return { invalid: false };
     const result = await validateClaudeNativeRecordFile(
@@ -1066,9 +1079,8 @@ async function scanClaudeNativeRecords(
       ? { evidence: result.evidence, invalid: false }
       : { invalid: result.kind === "invalid" };
   }
-  if (!info.isDirectory) return { invalid: true };
-  const entries: Deno.DirEntry[] = [];
-  for await (const entry of Deno.readDir(source)) entries.push(entry);
+  if (!info.isDirectory()) return { invalid: true };
+  const entries = await readdir(source, { withFileTypes: true });
   entries.sort((left, right) => left.name.localeCompare(right.name));
   let evidence: ClaudeSessionEvidence | undefined;
   for (const entry of entries) {
@@ -1096,8 +1108,8 @@ async function findClaudeSessionEvidence(
   let evidence: ClaudeSessionEvidence | undefined;
   for (const name of ["projects", "sessions"] as const) {
     const root = join(statePath, name);
-    const info = await Deno.lstat(root).catch((error) => {
-      if (error instanceof Deno.errors.NotFound) return undefined;
+    const info = await lstat(root).catch((error) => {
+      if (isNotFound(error)) return undefined;
       throw error;
     });
     if (!info) continue;
@@ -1192,12 +1204,12 @@ async function verifiedClaudeCheckpointMetadata(
 ): Promise<ClaudeCheckpointMetadata | undefined> {
   try {
     const metadataPath = checkpointSidecarPath(statePath);
-    const info = await Deno.lstat(metadataPath);
+    const info = await lstat(metadataPath);
     if (
-      info.isSymlink || !info.isFile ||
+      info.isSymbolicLink() || !info.isFile() ||
       info.size > MAX_CHECKPOINT_SIDECAR_BYTES
     ) return undefined;
-    const value: unknown = JSON.parse(await Deno.readTextFile(metadataPath));
+    const value: unknown = JSON.parse(await readFile(metadataPath, "utf8"));
     const repositoryId = claudeRepositoryId(assignment);
     if (
       !isRecord(value) ||
@@ -1244,8 +1256,8 @@ async function writeClaudeCheckpointMetadata(
     throw new Error("CLAUDE_HARNESS_CHECKPOINT_METADATA_TOO_LARGE");
   }
   const metadataPath = checkpointSidecarPath(statePath);
-  await Deno.writeTextFile(metadataPath, serialized);
-  await Deno.chmod(metadataPath, 0o600);
+  await writeFile(metadataPath, serialized);
+  await chmod(metadataPath, 0o600);
 }
 
 /**
@@ -1258,8 +1270,8 @@ export async function claudeAuthSourceAvailable(
   sourceRoot: string,
 ): Promise<boolean> {
   try {
-    const info = await Deno.lstat(join(sourceRoot, ".credentials.json"));
-    return !info.isSymlink && info.isFile;
+    const info = await lstat(join(sourceRoot, ".credentials.json"));
+    return !info.isSymbolicLink() && info.isFile();
   } catch {
     return false;
   }
@@ -1388,16 +1400,16 @@ export async function claudeConfigDirectory(
     }
     await sweepClaudeAttemptDirectories(options.stateDir);
     root = join(options.stateDir, "claude-harness", assignment.attemptId);
-    await Deno.mkdir(root, { recursive: true, mode: 0o700 });
+    await mkdir(root, { recursive: true, mode: 0o700 });
   } else {
-    root = await Deno.makeTempDir({ prefix: "bakery-claude-config-" });
+    root = await mkdtemp(join(tmpdir(), "bakery-claude-config-"));
   }
-  await Deno.chmod(root, 0o700);
+  await chmod(root, 0o700);
   // CLAUDE_CONFIG_DIR and the child HOME both live under the attempt root, so
   // one recursive removal clears them and the child never sees operator HOME.
   const path = join(root, "config");
-  await Deno.mkdir(path, { recursive: true, mode: 0o700 });
-  await Deno.chmod(path, 0o700);
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  await chmod(path, 0o700);
   return { root, path, home: await prepareHarnessHome(root) };
 }
 
@@ -1745,7 +1757,7 @@ async function executeClaudeHarness(
       } as unknown as JsonValue,
     };
   } finally {
-    await Deno.remove(config.root, { recursive: true }).catch(() => undefined);
+    await rm(config.root, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -1833,7 +1845,7 @@ async function runClaudeFreeform(
   try {
     const workDir = workspace ?? join(config.root, "work");
     if (workspace === undefined) {
-      await Deno.mkdir(workDir, { recursive: true, mode: 0o700 });
+      await mkdir(workDir, { recursive: true, mode: 0o700 });
     }
     const context = await prepareHarnessContext({
       assignment,
@@ -1900,7 +1912,7 @@ async function runClaudeFreeform(
     const sealed = workspace === undefined ? [] : ["--strict-mcp-config"];
     if (gatewayOffersTools(gateway)) {
       const configFile = join(config.path, "tool-gateway.mcp.json");
-      await Deno.writeTextFile(
+      await writeFile(
         configFile,
         JSON.stringify(gateway.mcpConfig()),
         { mode: 0o600 },
@@ -2049,7 +2061,7 @@ async function runClaudeFreeform(
       },
     });
   } finally {
-    await Deno.remove(config.root, { recursive: true }).catch(() => undefined);
+    await rm(config.root, { recursive: true }).catch(() => undefined);
   }
 }
 

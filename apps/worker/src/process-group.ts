@@ -1,3 +1,6 @@
+import { stat } from "node:fs/promises";
+import { Command, isNotFound } from "@bakery/config/process";
+
 /**
  * Starting a child in its own process group and signalling that group.
  *
@@ -15,13 +18,19 @@ export type HarnessGroupTeardown = {
   readonly reason?: string;
 };
 
+/** The part of a child process the group kill acts on. */
+export type GroupedChild = {
+  readonly pid: number;
+  kill(signal: "SIGKILL"): void;
+};
+
 /** Signals a child sends to its group; the two a stop needs. */
 export type GroupSignal = "SIGTERM" | "SIGKILL";
 
 /**
  * Sends `signal` to the process group `pid` leads and awaits the result.
- * Deno.kill needs a broad run grant; under restricted grants the awaited kill
- * helper signals the group. Failure to signal the group is reported, never
+ * A direct kill can be refused; then the awaited kill helper signals the
+ * group. Failure to signal the group is reported, never
  * silently downgraded. An empty group (ESRCH) means every member already
  * exited, which is confirmed.
  */
@@ -29,18 +38,27 @@ export async function signalProcessGroup(
   pid: number,
   signal: GroupSignal,
   killExecutable: string = HARNESS_GROUP_KILL_EXECUTABLE,
-  // Test seam: the unit lane's grants never allow Deno.kill, so the branch that
-  // uses it is only reachable by injecting it.
-  kill: (pid: number, signal: GroupSignal) => void = Deno.kill,
+  kill: (pid: number, signal: GroupSignal) => void = directKill,
 ): Promise<HarnessGroupTeardown> {
   try {
     kill(-pid, signal);
     return { status: "confirmed", via: "deno-kill" };
   } catch (error) {
-    return error instanceof Deno.errors.NotFound
+    return isGroupGone(error)
       ? { status: "confirmed", via: "deno-kill" }
       : await killGroupWithHelper(pid, killExecutable, signal);
   }
+}
+
+function directKill(pid: number, signal: GroupSignal): void {
+  process.kill(pid, signal);
+}
+
+function isGroupGone(error: unknown): boolean {
+  return isNotFound(error) ||
+    (error instanceof Error && error.name === "NotFound") ||
+    (typeof error === "object" && error !== null && "code" in error &&
+      (error as { code: unknown }).code === "ESRCH");
 }
 
 /**
@@ -48,9 +66,9 @@ export async function signalProcessGroup(
  * {@link signalProcessGroup} for the grants and the failure reporting.
  */
 export async function killHarnessProcessGroup(
-  child: Deno.ChildProcess,
+  child: GroupedChild,
   killExecutable: string = HARNESS_GROUP_KILL_EXECUTABLE,
-  kill: (pid: number, signal: GroupSignal) => void = Deno.kill,
+  kill: (pid: number, signal: GroupSignal) => void = directKill,
 ): Promise<HarnessGroupTeardown> {
   const teardown = await signalProcessGroup(
     child.pid,
@@ -72,7 +90,7 @@ async function killGroupWithHelper(
   signal: GroupSignal = "SIGKILL",
 ): Promise<HarnessGroupTeardown> {
   try {
-    const result = await new Deno.Command(killExecutable, {
+    const result = await new Command(killExecutable, {
       args: ["-s", signal === "SIGTERM" ? "TERM" : "KILL", "--", `-${pid}`],
       clearEnv: true,
       stdin: "null",
@@ -110,7 +128,7 @@ export async function spawnInOwnProcessGroup(
   args: readonly string[],
 ): Promise<{ command: string; args: string[]; grouped: boolean }> {
   try {
-    await Deno.stat("/usr/bin/setsid");
+    await stat("/usr/bin/setsid");
     return {
       command: "/usr/bin/setsid",
       args: [executable, ...args],

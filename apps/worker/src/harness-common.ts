@@ -1,6 +1,18 @@
 import type { ArtifactRef } from "./client.ts";
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
+import type { Stats } from "node:fs";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { resolve as resolvePath } from "node:path";
+import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
@@ -64,21 +76,22 @@ const CREDENTIAL_SECRETS_MAX_BYTES = 4_096;
 export async function harnessCredentialSecrets(
   file: string,
 ): Promise<readonly string[]> {
-  let info: Deno.FileInfo;
+  let info: Stats;
   try {
-    info = await Deno.lstat(file);
+    info = await lstat(file);
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return [];
+    if (isNotFound(error)) return [];
     throw new Error("HARNESS_CREDENTIAL_FILE_INVALID");
   }
   if (
-    info.isSymlink || !info.isFile || info.size > CREDENTIAL_FILE_MAX_BYTES
+    info.isSymbolicLink() || !info.isFile() ||
+    info.size > CREDENTIAL_FILE_MAX_BYTES
   ) {
     throw new Error("HARNESS_CREDENTIAL_FILE_INVALID");
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(await Deno.readTextFile(file));
+    parsed = JSON.parse(await readFile(file, "utf8"));
   } catch {
     throw new Error("HARNESS_CREDENTIAL_FILE_INVALID");
   }
@@ -133,7 +146,6 @@ export type BoundedHarnessRunOptions = {
   readonly environment: HarnessChildEnvironment;
   /** Receives raw bounded chunks for adapter protocol parsing. */
   readonly onOutput?: BoundedHarnessOutputHandler;
-  /** Test seam: group-kill helper used when Deno.kill is not permitted. */
   readonly groupKillExecutable?: string;
 };
 
@@ -183,7 +195,7 @@ export function claudeReadDenials(directory: string): string[] {
 
 export function harnessCheckoutKey(repository: string): string {
   try {
-    return Deno.realPathSync(repository);
+    return realpathSync(repository);
   } catch {
     return repository;
   }
@@ -279,10 +291,10 @@ function childEnvironment(
   additions: HarnessChildEnvironment,
 ): Record<string, string> {
   const environment: Record<string, string> = {
-    PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
-    DENO_DIR: Deno.env.get("DENO_DIR") ?? "/tmp/deno-cache",
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    DENO_DIR: process.env.DENO_DIR ?? "/tmp/deno-cache",
   };
-  const tmpdir = Deno.env.get("TMPDIR");
+  const tmpdir = process.env.TMPDIR;
   if (tmpdir !== undefined) environment.TMPDIR = tmpdir;
   for (const [name, value] of Object.entries(additions)) {
     environment[name] = value;
@@ -297,8 +309,8 @@ function childEnvironment(
  */
 export async function prepareHarnessHome(root: string): Promise<string> {
   const home = `${root}/home`;
-  await Deno.mkdir(home, { recursive: true, mode: 0o700 });
-  await Deno.chmod(home, 0o700);
+  await mkdir(home, { recursive: true, mode: 0o700 });
+  await chmod(home, 0o700);
   return home;
 }
 
@@ -326,12 +338,12 @@ export async function spawnHarnessProcess(options: {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly environment: HarnessChildEnvironment;
-}): Promise<Deno.ChildProcess> {
+}): Promise<SpawnedChild> {
   const { command, args } = await spawnInOwnProcessGroup(
     options.executable,
     options.args,
   );
-  return new Deno.Command(command, {
+  return new Command(command, {
     args,
     cwd: options.cwd,
     env: childEnvironment(options.environment),
@@ -847,7 +859,10 @@ async function readHarnessRestoreMarker(
   let parsed: unknown;
   try {
     parsed = JSON.parse(
-      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir, repository)),
+      await readFile(
+        harnessRestoreMarkerPath(stateDir, repository),
+        "utf8",
+      ),
     );
   } catch {
     return null;
@@ -865,7 +880,7 @@ async function clearHarnessRestoreMarker(
   stateDir: string,
   repository: string,
 ): Promise<void> {
-  await Deno.remove(harnessRestoreMarkerPath(stateDir, repository)).catch(() =>
+  await rm(harnessRestoreMarkerPath(stateDir, repository)).catch(() =>
     undefined
   );
 }
@@ -886,14 +901,14 @@ export async function recordHarnessRestoreTarget(
     const path = harnessRestoreMarkerPath(stateDir, worktree);
     const temporary = `${path}.${crypto.randomUUID()}.tmp`;
     try {
-      await Deno.writeTextFile(
+      await writeFile(
         temporary,
         JSON.stringify({ worktree, baseSha }),
         { mode: 0o600 },
       );
-      await Deno.rename(temporary, path);
+      await rename(temporary, path);
     } catch (error) {
-      await Deno.remove(temporary).catch(() => undefined);
+      await rm(temporary).catch(() => undefined);
       throw error;
     }
   }

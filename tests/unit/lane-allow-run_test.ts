@@ -54,6 +54,7 @@ Deno.test("each lane's --allow-run is pinned exactly", () => {
       "/usr/bin/prlimit",
       "/usr/bin/setsid",
       "/usr/bin/kill",
+      "/usr/bin/flock",
       "/repo/infra/server-exec/git.sh",
       "/repo/infra/server-exec/draft-systemd.sh",
       EXEC,

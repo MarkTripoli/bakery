@@ -1,14 +1,15 @@
+import process from "node:process";
 import {
   REPOSITORY_INSPECTION_EXECUTABLES,
   REPOSITORY_INSPECTION_LIMITS,
 } from "../../../packages/config/src/env.ts";
 
 /** Code-owned child; stdin is withheld until cgroup attach and limits succeed. */
-export const REPOSITORY_INSPECTION_CHILD = `
+export const repositoryInspectionChild = (denoExecutable: string): string => `
 const limits = ${JSON.stringify(REPOSITORY_INSPECTION_LIMITS)};
 const executables = { ...${
   JSON.stringify(REPOSITORY_INSPECTION_EXECUTABLES)
-}, deno: ${JSON.stringify(Deno.execPath())} };
+}, deno: ${JSON.stringify(denoExecutable)} };
 const ownerPid = Deno.ppid;
 const ownerWatch = setInterval(() => { if (Deno.ppid !== ownerPid) Deno.exit(125); }, 25);
 const stdin = [];
@@ -77,3 +78,7 @@ if (bytes.length > limits.reportBytes || Date.parse(receipt.expiresAt) <= Date.n
 await Deno.stdout.write(bytes);
 clearInterval(ownerWatch);
 `;
+
+export const REPOSITORY_INSPECTION_CHILD = repositoryInspectionChild(
+  process.execPath,
+);
