@@ -184,7 +184,7 @@ export function stepProblemLine(
 
 export type CheckedInput = Readonly<{
   steps: unknown;
-  loops: unknown;
+  edits: unknown;
 }>;
 
 export type CheckState = "idle" | "pending" | "answered" | "failed";
@@ -206,7 +206,7 @@ export function sameInput(
   input: CheckedInput,
 ): boolean {
   return held !== null && held.steps === input.steps &&
-    held.loops === input.loops;
+    held.edits === input.edits;
 }
 
 export function checkStateOf(

@@ -78,7 +78,8 @@ import { WorkflowDiagram } from "./WorkflowDiagram.tsx";
 import { DiagramViewSwitch, useDiagramView } from "./diagram-view.tsx";
 import { versionSource } from "./copy-workflow.ts";
 import {
-  applyLoops,
+  applyEdits,
+  type DefinitionEdit,
   definitionOf,
   editorReducer,
   editorStateOf,
@@ -86,7 +87,6 @@ import {
   freeStepId,
   groupStartsOf,
   isPlainGroup,
-  type LoopEdit,
   nodeIds,
   skillsOfNode,
 } from "./editor-state.ts";
@@ -447,7 +447,7 @@ export function WorkflowEditorPage(
   const away = useConnectivity() === "offline";
   // The slots the last write sent, so only those are cleared when it lands.
   const sentSlots = useRef<string[]>([]);
-  const sentLoops = useRef<readonly LoopEdit[]>([]);
+  const sentEdits = useRef<readonly DefinitionEdit[]>([]);
   const [loopPending, setLoopPending] = useState(false);
   // Slots the person settled (by choosing a skill or removing the placeholder) and the
   // draft has not saved yet: the save tells the server, and the row is gone at once.
@@ -507,7 +507,7 @@ export function WorkflowEditorPage(
     savedStarts.current = versionStarts;
     lastSaved.current = JSON.stringify({
       steps: versionSteps,
-      loops: [],
+      edits: [],
       starts: versionStarts,
     });
     setSaveState({ kind: "saved" });
@@ -545,12 +545,12 @@ export function WorkflowEditorPage(
     mutationKey: ["workflowVersions.update"],
     mutationFn: async (steps: readonly EditorStep[]) => {
       if (draft === null) throw new Error("no draft version");
-      sentLoops.current = editor.loops;
+      sentEdits.current = editor.edits;
       const target = writeTarget() ?? await openDraft();
       const definition = definitionOf(
         record(draft.normalizedSpec),
         steps,
-        editor.loops,
+        editor.edits,
       );
       const authored = await authoredYaml(target.sourceYaml, definition);
       const result = await api.updateWorkflowVersion({
@@ -603,7 +603,7 @@ export function WorkflowEditorPage(
       savedStarts.current = sentStarts.current;
       lastSaved.current = JSON.stringify({
         steps: written,
-        loops: sentLoops.current,
+        edits: sentEdits.current,
         starts: sentStarts.current,
       });
       // The slots this save settled are done; one settled meanwhile is still to save.
@@ -635,7 +635,7 @@ export function WorkflowEditorPage(
     JSON.stringify([
       writeTarget()?.version,
       editor.steps,
-      editor.loops,
+      editor.edits,
       editor.starts,
     ]);
   const rebaseLeftoverDraft = async (used: WorkflowVersionResponse) => {
@@ -755,11 +755,11 @@ export function WorkflowEditorPage(
         comparedWith?.normalizedSpec,
         draft === null
           ? null
-          : definitionOf(record(draft.normalizedSpec), steps, editor.loops),
+          : definitionOf(record(draft.normalizedSpec), steps, editor.edits),
         (key, values) => translate(key, values),
         locale,
       ),
-    [comparedWith, draft, steps, editor.loops, translate, locale],
+    [comparedWith, draft, steps, editor.edits, translate, locale],
   );
   const startsChanged = !sameStarts(editor.starts, comparedStarts);
   const pendingChanges = draft !== null && (changes.differs || startsChanged);
@@ -786,8 +786,8 @@ export function WorkflowEditorPage(
     () =>
       draft === null
         ? null
-        : applyLoops(record(draft.normalizedSpec), editor.loops),
-    [draft, editor.loops],
+        : applyEdits(record(draft.normalizedSpec), editor.edits),
+    [draft, editor.edits],
   );
   const rawSteps = useMemo<readonly unknown[] | null>(() => {
     if (rawSpec === null) return null;
@@ -878,28 +878,28 @@ export function WorkflowEditorPage(
   const checkOrder = useRef(answerOrder()).current;
   const checkNow = (
     held: readonly EditorStep[],
-    loops: typeof editor.loops,
+    edits: typeof editor.edits,
   ) => {
-    setCheckRecord((now) => checkSent(now, { steps: held, loops }));
-    check.mutate({ held, loops, request: checkOrder.send() });
+    setCheckRecord((now) => checkSent(now, { steps: held, edits }));
+    check.mutate({ held, edits, request: checkOrder.send() });
   };
   const checkState = checkStateOf(checkRecord, {
     steps,
-    loops: editor.loops,
+    edits: editor.edits,
   });
   const check = useMutation({
     mutationKey: ["workflows.validate"],
     mutationFn: async (
-      { held, loops }: {
+      { held, edits }: {
         held: readonly EditorStep[];
-        loops: typeof editor.loops;
+        edits: typeof editor.edits;
         request: number;
       },
     ) => {
       const definition = definitionOf(
         draft === null ? null : record(draft.normalizedSpec),
         held,
-        loops,
+        edits,
       );
       const result = await api.validateWorkflow({
         organizationId: scope.organizationId as string,
@@ -908,14 +908,14 @@ export function WorkflowEditorPage(
       if (!result.ok) throw result.error;
       return { report: result.data, definition };
     },
-    onError: (_error, { held, loops, request }) => {
+    onError: (_error, { held, edits, request }) => {
       if (!checkOrder.isLatest(request)) return;
-      setCheckRecord((now) => checkFailed(now, { steps: held, loops }));
+      setCheckRecord((now) => checkFailed(now, { steps: held, edits }));
       setChecker(NO_FINDINGS);
     },
-    onSuccess: ({ report, definition }, { held, loops, request }) => {
+    onSuccess: ({ report, definition }, { held, edits, request }) => {
       if (!checkOrder.isLatest(request)) return;
-      setCheckRecord((now) => checkAnswered(now, { steps: held, loops }));
+      setCheckRecord((now) => checkAnswered(now, { steps: held, edits }));
       const found = [...(report.errors ?? []), ...(report.warnings ?? [])];
       const sorted = problemsOf(withoutUnboundAgent(found), definition);
       const byStep = new Map<string, string>();
@@ -950,21 +950,21 @@ export function WorkflowEditorPage(
     if (steps.length === 0) {
       checkOrder.send();
       setCheckRecord((now) =>
-        checkAnswered(now, { steps, loops: editor.loops })
+        checkAnswered(now, { steps, edits: editor.edits })
       );
       setChecker(NO_FINDINGS);
       return;
     }
     const timer = setTimeout(
-      () => checkNow(steps, editor.loops),
+      () => checkNow(steps, editor.edits),
       SAVE_AFTER_MS,
     );
     return () => clearTimeout(timer);
-  }, [steps, editor.loops]);
+  }, [steps, editor.edits]);
 
   const edited = JSON.stringify({
     steps,
-    loops: editor.loops,
+    edits: editor.edits,
     starts: editor.starts,
   });
   editedRef.current = edited;
@@ -986,7 +986,7 @@ export function WorkflowEditorPage(
     publishAfterSave,
     changed,
     steps,
-    editor.loops,
+    editor.edits,
     canManage,
     draft,
     saveState.kind,
@@ -2143,7 +2143,7 @@ export function WorkflowEditorPage(
   );
   const notSaved = unsent;
   const chip = problemChipOf(problemCount, notSaved, checkState);
-  const checkAgain = () => checkNow(steps, editor.loops);
+  const checkAgain = () => checkNow(steps, editor.edits);
   const problems = chip === "hidden"
     ? null
     : chip === "unchecked"

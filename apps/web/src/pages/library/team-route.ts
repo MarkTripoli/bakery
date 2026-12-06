@@ -226,8 +226,8 @@ export function escalationName(
     : targetName(route, route.escalation, translate);
 }
 
-const AGENT_SEAT_ACTION = "agent.freeform";
-const PERSON_SEAT_ACTION = "human.approval";
+export const AGENT_SEAT_ACTION = "agent.freeform";
+export const PERSON_SEAT_ACTION = "human.approval";
 const RUNNABLE_SEATS: ReadonlySet<string> = new Set([
   AGENT_SEAT_ACTION,
   PERSON_SEAT_ACTION,

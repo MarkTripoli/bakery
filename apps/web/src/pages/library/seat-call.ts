@@ -1,0 +1,213 @@
+import { AGENT_SEAT_ACTION, PERSON_SEAT_ACTION } from "./team-route.ts";
+
+export const HANDOFF_REFERENCE = "$handoff.summary";
+
+export type SeatSource =
+  | { readonly kind: "handoff" }
+  | { readonly kind: "file"; readonly path: string }
+  | { readonly kind: "fixed"; readonly value: string | number | boolean }
+  | { readonly kind: "other"; readonly value: unknown };
+
+export type SeatCall = {
+  readonly workflow: string;
+  readonly inputs: Readonly<Record<string, SeatSource>>;
+};
+
+export type SeatFill =
+  | { readonly kind: "agent"; readonly agentVersionId: string | null }
+  | { readonly kind: "person"; readonly role: string }
+  | { readonly kind: "workflow"; readonly call: SeatCall };
+
+export type DeclaredInput = {
+  readonly name: string;
+  readonly type: string;
+  readonly required: boolean;
+};
+
+export type SeatProblemField =
+  | { readonly field: "workflow" }
+  | { readonly field: "version" }
+  | { readonly field: "input"; readonly input: string }
+  | { readonly field: "seat" };
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+export function sourceOf(value: unknown): SeatSource {
+  if (value === HANDOFF_REFERENCE) return { kind: "handoff" };
+  if (
+    typeof value === "string" && !value.startsWith("$") ||
+    typeof value === "number" || typeof value === "boolean"
+  ) {
+    return { kind: "fixed", value };
+  }
+  const held = record(value);
+  const keys = Object.keys(held);
+  if (
+    keys.length === 1 && keys[0] === "file" && typeof held.file === "string"
+  ) {
+    return { kind: "file", path: held.file };
+  }
+  return { kind: "other", value };
+}
+
+export function valueOf(source: SeatSource): unknown {
+  switch (source.kind) {
+    case "handoff":
+      return HANDOFF_REFERENCE;
+    case "file":
+      return { file: source.path };
+    case "fixed":
+      return source.value;
+    case "other":
+      return source.value;
+  }
+}
+
+export function readSeatCall(call: unknown): SeatCall | null {
+  const held = record(call);
+  if (typeof held.workflow !== "string") return null;
+  return {
+    workflow: held.workflow,
+    inputs: Object.fromEntries(
+      Object.entries(record(held.with)).map((
+        [name, value],
+      ) => [name, sourceOf(value)]),
+    ),
+  };
+}
+
+export function callOf(call: SeatCall): Record<string, unknown> {
+  const names = Object.keys(call.inputs);
+  return names.length === 0 ? { workflow: call.workflow } : {
+    workflow: call.workflow,
+    with: Object.fromEntries(
+      names.map((name) => [name, valueOf(call.inputs[name])]),
+    ),
+  };
+}
+
+export function declaredInputsOf(spec: unknown): readonly DeclaredInput[] {
+  return Object.entries(record(record(spec).inputs)).map(([name, raw]) => {
+    const input = record(raw);
+    return {
+      name,
+      type: typeof input.type === "string" ? input.type : "string",
+      required: input.required === true,
+    };
+  });
+}
+
+export function fixedValueOf(
+  text: string,
+  type: string,
+): string | number | boolean {
+  if (type === "integer" || type === "number") {
+    const number = Number(text);
+    return text.trim() !== "" && Number.isFinite(number) ? number : text;
+  }
+  if (type === "boolean" && (text === "true" || text === "false")) {
+    return text === "true";
+  }
+  return text;
+}
+
+export function carriedInputs(
+  held: Readonly<Record<string, SeatSource>>,
+  declared: readonly DeclaredInput[],
+): {
+  readonly inputs: Readonly<Record<string, SeatSource>>;
+  readonly dropped: boolean;
+} {
+  const names = new Set(declared.map((input) => input.name));
+  const kept = Object.entries(held).filter(([name]) => names.has(name));
+  return {
+    inputs: Object.fromEntries(kept),
+    dropped: kept.length !== Object.keys(held).length,
+  };
+}
+
+export function defaultInputs(
+  declared: readonly DeclaredInput[],
+  held: Readonly<Record<string, SeatSource>> = {},
+): Readonly<Record<string, SeatSource>> {
+  return Object.fromEntries([
+    ...Object.entries(held),
+    ...declared
+      .filter((input) => held[input.name] === undefined)
+      .filter((input) => /handoff/i.test(input.name))
+      .map((input): [string, SeatSource] => [input.name, { kind: "handoff" }]),
+  ]);
+}
+
+export function unsetInputs(
+  call: SeatCall,
+  declared: readonly DeclaredInput[],
+): readonly string[] {
+  return declared
+    .filter((input) => input.required && call.inputs[input.name] === undefined)
+    .map((input) => input.name);
+}
+
+export function seatBodyOf(seat: Record<string, unknown>) {
+  return seat.step === undefined ? seat : record(seat.step);
+}
+
+export function fillSeat(
+  seat: Record<string, unknown>,
+  fill: SeatFill,
+): Record<string, unknown> {
+  const wrapped = seat.step !== undefined;
+  const {
+    call: _call,
+    uses: _uses,
+    agentVersionId: _agent,
+    role: _role,
+    ...rest
+  } = seatBodyOf(seat);
+  const body = fill.kind === "workflow"
+    ? { ...rest, call: callOf(fill.call) }
+    : fill.kind === "person"
+    ? { ...rest, uses: PERSON_SEAT_ACTION, role: fill.role }
+    : {
+      ...rest,
+      uses: AGENT_SEAT_ACTION,
+      ...(fill.agentVersionId === null
+        ? {}
+        : { agentVersionId: fill.agentVersionId }),
+    };
+  return wrapped ? { ...seat, step: body } : body;
+}
+
+export function seatsHolderOf(
+  node: Record<string, unknown>,
+): Record<string, unknown> {
+  return node.route === undefined ? node : record(node.route);
+}
+
+export function seatProblemAt(path: string): SeatProblemField | null {
+  const parts = path.split("/").filter((part) => part !== "");
+  const seat = parts.lastIndexOf("seats");
+  if (seat === -1 || parts[seat + 1] === undefined) return null;
+  const inside = parts.slice(seat + 2);
+  const from = inside.indexOf("call");
+  if (from === -1) return { field: "seat" };
+  const [first, second] = inside.slice(from + 1);
+  if (first === "workflow") return { field: "workflow" };
+  if (first === "with" && second !== undefined) {
+    return { field: "input", input: second };
+  }
+  return { field: "seat" };
+}
+
+export function seatProblemIndex(path: string): number | null {
+  const parts = path.split("/").filter((part) => part !== "");
+  const seat = parts.lastIndexOf("seats");
+  const index = seat === -1 ? undefined : parts[seat + 1];
+  return index !== undefined && /^(0|[1-9][0-9]*)$/.test(index)
+    ? Number(index)
+    : null;
+}

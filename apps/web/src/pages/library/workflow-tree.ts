@@ -95,6 +95,7 @@ export type TreeCounterLimit = {
 };
 
 export type TreeRoute = {
+  readonly path: readonly (string | number)[];
   readonly name: string | null;
   readonly entry: string;
   readonly escalation: string | null;
@@ -565,7 +566,7 @@ function drawNode(
     }];
   }
   if (kind === "route") {
-    const route = routeOf(node);
+    const route = routeOf(node, path);
     return [{
       kind: "group",
       id: anonymousId(counter, "group"),
@@ -618,7 +619,10 @@ function fixOfEachPhase(node: TreeNode): TreeNode {
     : node;
 }
 
-function routeOf(node: Record<string, unknown>): TreeRoute {
+function routeOf(
+  node: Record<string, unknown>,
+  path: readonly (string | number)[],
+): TreeRoute {
   const routeId = text(node.id);
   const names = (value: unknown): readonly string[] =>
     Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
@@ -654,6 +658,7 @@ function routeOf(node: Record<string, unknown>): TreeRoute {
   const escalation = text(node.escalation);
   const name = text(node.name);
   return {
+    path,
     name: name === "" ? null : name,
     entry,
     escalation: escalation !== ""
