@@ -1084,6 +1084,7 @@ test.describe("tasks organization restore", () => {
       .toBeVisible();
     await expect(page.getByRole("button", { name: "Try again", exact: true }))
       .toHaveCount(0);
+    await expect(page.locator("h1")).toHaveCount(1);
     await still(page, "account-off");
     await expect(page.locator('[data-ui-component="taskInbox"]'))
       .toHaveCount(0);

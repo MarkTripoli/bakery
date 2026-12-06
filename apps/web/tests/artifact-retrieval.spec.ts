@@ -1190,6 +1190,7 @@ test.describe("artifact retrieval states", () => {
 
       const gate = page.getByTestId("startup-error");
       await expect(gate).toContainText(organizationFailure.title);
+      await expect(page.locator("h1")).toHaveCount(1);
       await expect(page).toHaveURL(ARTIFACT_PATH);
       expect(artifactRequests).toBe(0);
       await expect(page.getByTestId("artifact-retrieval-provenance"))
