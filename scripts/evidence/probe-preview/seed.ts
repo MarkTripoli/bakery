@@ -15,6 +15,7 @@
  * Environment: source the stack's env file first, because the seed reads DATABASE_URL
  * and the auth environment from it.
  */
+import { readFile } from "node:fs/promises";
 import {
   readDatabaseConfig,
   readEnvironmentSnapshot,
@@ -463,7 +464,7 @@ try {
 
   const files: Record<string, { id: string; path: string; name: string }> = {};
   // The two-second clip is used by the artifact page and by the Files panel.
-  const clip = await Deno.readFile(
+  const clip = await readFile(
     new URL("./evidence-clip.mp4", import.meta.url),
   );
   // 1. A text file the sandbox read: the facts line has something to say, and the

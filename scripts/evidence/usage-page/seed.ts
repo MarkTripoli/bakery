@@ -21,6 +21,7 @@
  * Environment: the stack's env file (DATABASE_URL and the rest of the server's
  * auth environment). Source it first: `set -a; . ./.env.<project>; set +a`.
  */
+import process from "node:process";
 import { readDatabaseConfig, readEnvironmentSnapshot } from "@bakery/config";
 import {
   closePgDatabase,
@@ -30,7 +31,7 @@ import {
 /** Markers, so `clear` removes this seed's rows and nobody else's. */
 const MARKER = "usage-page-evidence";
 
-const mode = Deno.args[0] ?? "usage";
+const mode = process.argv[2] ?? "usage";
 if (mode !== "usage" && mode !== "clear") {
   throw new Error(`unknown seed mode ${mode}`);
 }
