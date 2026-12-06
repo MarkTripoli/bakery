@@ -47,7 +47,7 @@ const mockupLight = mockupBlock(":root {");
 const mockupDark = mockupBlock('[data-theme="dark"] {');
 
 const deviations: Record<string, { light?: string; dark?: string }> = {
-  "--ink-muted": { light: "#676B75" },
+  "--ink-muted": { light: "#646872", dark: "#8D929E" },
   "--status-green": { light: "#137A46" },
   "--bg-success-soft": { light: "rgba(19, 122, 70, 0.06)" },
 };
@@ -149,9 +149,16 @@ const allSurfaces = [
   "--bg-selected",
 ];
 
-Deno.test("text keeps 4.5:1 on the surfaces it sits on, in both themes", () => {
+Deno.test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes", () => {
   for (const theme of ["light", "dark"] as const) {
-    for (const ink of ["--ink-primary", "--ink-strong", "--ink-secondary"]) {
+    for (
+      const ink of [
+        "--ink-primary",
+        "--ink-strong",
+        "--ink-secondary",
+        "--ink-muted",
+      ]
+    ) {
       for (const surface of allSurfaces) {
         const ratio = contrast(value(ink, theme), value(surface, theme));
         assert(
@@ -160,14 +167,14 @@ Deno.test("text keeps 4.5:1 on the surfaces it sits on, in both themes", () => {
         );
       }
     }
-    for (const surface of pageSurfaces) {
+    for (const surface of allSurfaces) {
       const ratio = contrast(
-        value("--ink-muted", theme),
+        value("--border-input", theme),
         value(surface, theme),
       );
       assert(
-        ratio >= 4.5,
-        `--ink-muted on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
+        ratio >= 3,
+        `--border-input on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
       );
     }
     for (const status of ["--status-green", "--status-amber", "--status-red"]) {
@@ -182,18 +189,8 @@ Deno.test("text keeps 4.5:1 on the surfaces it sits on, in both themes", () => {
   }
 });
 
-Deno.test("input edges and the accent keep 3:1, and primary buttons keep 4.5:1 for their text", () => {
+Deno.test("the accent keeps 4.5:1 on the page surfaces and the primary fill keeps 4.5:1 for its text", () => {
   for (const theme of ["light", "dark"] as const) {
-    for (const surface of ["--bg-workspace", "--bg-panel"]) {
-      const ratio = contrast(
-        value("--border-input", theme),
-        value(surface, theme),
-      );
-      assert(
-        ratio >= 3,
-        `--border-input on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
-      );
-    }
     for (const surface of pageSurfaces) {
       const ratio = contrast(value("--accent", theme), value(surface, theme));
       assert(

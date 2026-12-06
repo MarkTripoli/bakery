@@ -256,19 +256,20 @@ Variables are generated into `theme.css`; the light value is the default and
 | `--bg-hover`, `--bg-hover-strong`, `--bg-selected`          | #EFEFF2, #E7E8EC, #F0F1F4 | #1E2129, #272B35, #171920     | Rows and controls                          |
 | `--bg-danger-soft`, `--bg-success-soft`, `--bg-amber-soft`  | red, green, amber at 6%   | red 12%, green 10%, amber 10% | Notices only                               |
 | `--ink-primary`, `--ink-strong`, `--ink-secondary`          | #1A1C20, #23252A, #565961 | #F4F5F7, #E7E9EE, #A8ADB8     | Text                                       |
-| `--ink-muted`                                               | #676B75                   | #7C818D                       | Help text, meta                            |
+| `--ink-muted`                                               | #646872                   | #8D929E                       | Help text, meta                            |
 | `--ink-ghost`                                               | #9397A1                   | #5A5F6B                       | Icons and dividers only, never text        |
 | `--border-hairline`, `--border-control`, `--border-strong`  | #EBEBEE, #DCDDE2, #C9CBD2 | #1E2027, #2D303A, #3D414E     | Dividers, cards                            |
-| `--border-input`                                            | #8A8E98                   | #646A76                       | Text fields, selects, checkboxes: 3:1 edge |
+| `--border-input`                                            | #81858F                   | #6E7480                       | Text fields, selects, checkboxes: 3:1 edge |
 | `--accent`, `--accent-hover`                                | #005CFF, #004AD4          | #3B82F6, #2563EB              | Links, focus ring                          |
 | `--accent-fill`, `--accent-ink`                             | #005CFF, #FFFFFF          | #2563EB, #FFFFFF              | Primary button fill and its text           |
 | `--status-green`                                            | #137A46                   | #34D399                       | Dot or icon                                |
 | `--status-amber`, `--status-red`                            | #B45309, #B93819          | #FBBF24, #F87171              | Dot or icon                                |
 | `--cmd-*` (bg, border, selected, ink, muted, shortcut, key) | as the mockup             | as the mockup                 | Command menu                               |
 
-Three values differ from the mockup because they fell below the contrast floor:
-`--ink-muted` (mockup #70747E), `--status-green` (mockup #16874D), and
-`--border-input` and `--accent-fill` are new.
+Two values differ from the mockup because they fell below the contrast floor on
+the surfaces they sit on: `--ink-muted` (mockup #70747E light, #7C818D dark) and
+`--status-green` (mockup #16874D light). `--border-input` and `--accent-fill`
+are new.
 
 ### Type
 
