@@ -6,7 +6,7 @@
 # the root package.json "prepare" script).
 # Escape hatch: BAKERY_SKIP_CHECKS=1 git commit ...
 if [ "${BAKERY_SKIP_CHECKS:-0}" != "1" ] && command -v deno >/dev/null 2>&1; then
-    if ! deno run --allow-read --allow-run scripts/ci/precommit-guard.ts; then
+    if ! deno run --allow-env --allow-read --allow-run scripts/ci/precommit-guard.ts; then
         exit 1
     fi
 fi

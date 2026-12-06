@@ -1,3 +1,5 @@
+import process from "node:process";
+import { runCommand } from "./run-command.ts";
 const LEDGER_PATHS = {
   bakery:
     /^apps\/server\/src\/(?:platform\/migrations|modules\/[^/]+\/migrations\/bakery)\/(\d{4}_[a-z0-9_]+)\.sql$/,
@@ -123,11 +125,7 @@ export function findMigrationsAtOrBelowBase(
 }
 
 async function git(args: string[]): Promise<string[]> {
-  const output = await new Deno.Command("git", {
-    args,
-    stdout: "piped",
-    stderr: "inherit",
-  }).output();
+  const output = await runCommand("git", args, { stderr: "inherit" });
   if (!output.success) throw new Error(`GIT_FAILED:${args.join(" ")}`);
   return new TextDecoder().decode(output.stdout).split("\n").filter(Boolean);
 }
@@ -184,22 +182,21 @@ async function checkPush(before: string, head: string): Promise<number> {
 }
 
 async function listTree(ref: string): Promise<string[]> {
-  const output = await new Deno.Command("git", {
-    args: ["ls-tree", "-r", "--name-only", ref, "--", "apps/server/src"],
-    stdout: "piped",
-    stderr: "inherit",
-  }).output();
+  const output = await runCommand("git", [
+    "ls-tree",
+    "-r",
+    "--name-only",
+    ref,
+    "--",
+    "apps/server/src",
+  ], { stderr: "inherit" });
   if (!output.success) throw new Error(`GIT_LS_TREE_FAILED:${ref}`);
   return new TextDecoder().decode(output.stdout).split("\n").filter(Boolean);
 }
 
 function gitSource(ref: string): ReadSource {
   return async (path) => {
-    const output = await new Deno.Command("git", {
-      args: ["show", `${ref}:${path}`],
-      stdout: "piped",
-      stderr: "inherit",
-    }).output();
+    const output = await runCommand("git", ["show", `${ref}:${path}`]);
     if (!output.success) throw new Error(`GIT_SHOW_FAILED:${ref}:${path}`);
     return new TextDecoder().decode(output.stdout);
   };
@@ -259,26 +256,26 @@ export function parseArgs(
 }
 
 if (import.meta.main) {
-  const parsed = parseArgs(Deno.args);
+  const parsed = parseArgs(process.argv.slice(2));
   if (!parsed) {
     console.error(
       "usage: check-migration-order.ts [--push] <base-ref> <candidate-ref>",
     );
-    Deno.exit(2);
+    process.exit(2);
   }
   if (parsed.mode === "push") {
-    Deno.exit(await checkPush(parsed.base, parsed.head));
+    process.exit(await checkPush(parsed.base, parsed.head));
   }
   if (isMissingBase(parsed.base)) {
     console.log(
       "MIGRATION_ORDER_SKIPPED: the push has no base commit to compare against.",
     );
-    Deno.exit(0);
+    process.exit(0);
   }
   const failures = await findLateMigrations(
     await treeAt(parsed.base),
     await treeAt(parsed.head),
   );
   report(failures, "");
-  if (failures.length > 0) Deno.exit(1);
+  if (failures.length > 0) process.exit(1);
 }

@@ -1,4 +1,9 @@
+import { spawn } from "node:child_process";
+import { statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { findSuppressionViolations } from "./check-suppressions.ts";
+import { runCommand } from "./run-command.ts";
 
 const CODE_EXTENSIONS = new Set([
   ".ts",
@@ -17,21 +22,17 @@ function isCodePath(path: string): boolean {
 }
 
 async function stagedCodeFiles(): Promise<string[]> {
-  const output = await new Deno.Command("git", {
-    args: [
-      "diff",
-      "--cached",
-      "--name-only",
-      "--diff-filter=ACM",
-      "-z",
-    ],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const output = await runCommand("git", [
+    "diff",
+    "--cached",
+    "--name-only",
+    "--diff-filter=ACM",
+    "-z",
+  ]);
   if (output.code !== 0) {
     const message = new TextDecoder().decode(output.stderr).trim();
     console.error(`[bakery] could not list staged files: ${message}`);
-    Deno.exit(1);
+    process.exit(1);
   }
   return new TextDecoder()
     .decode(output.stdout)
@@ -40,7 +41,7 @@ async function stagedCodeFiles(): Promise<string[]> {
     .filter(isCodePath)
     .filter((path) => {
       try {
-        return Deno.statSync(path).isFile;
+        return statSync(path).isFile();
       } catch {
         return false;
       }
@@ -70,7 +71,7 @@ export function isExcluded(path: string, excludes: Iterable<string>): boolean {
  *  excluded files makes Deno exit 1 with "No target files found". Entries
  *  ending in `/` exclude every file under that directory. */
 async function excludedPaths(tool: "fmt" | "lint"): Promise<string[]> {
-  const config = JSON.parse(await Deno.readTextFile("deno.json")) as {
+  const config = JSON.parse(await readFile("deno.json", "utf8")) as {
     fmt?: { exclude?: string[] };
     lint?: { exclude?: string[] };
   };
@@ -78,19 +79,20 @@ async function excludedPaths(tool: "fmt" | "lint"): Promise<string[]> {
 }
 
 async function run(command: string, args: string[]): Promise<number> {
-  const child = new Deno.Command(command, {
-    args,
-    stdout: "inherit",
-    stderr: "inherit",
-  }).spawn();
-  return (await child.status).code;
+  return await new Promise<number>((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+    child.on("error", reject);
+    child.on("close", (code) => resolve(code ?? 1));
+  });
 }
 
 async function main(): Promise<void> {
   const files = await stagedCodeFiles();
   if (files.length === 0) return;
 
-  const deno = Deno.execPath();
+  const deno = "deno";
   const fmtExcluded = await excludedPaths("fmt");
   const fmtFiles = files.filter((file) => !isExcluded(file, fmtExcluded));
   const fmtCode = fmtFiles.length === 0
@@ -100,7 +102,7 @@ async function main(): Promise<void> {
     console.error(
       "[bakery] deno fmt --check failed. Run `deno fmt` on these files, then re-stage.",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 
   const lintExcluded = await excludedPaths("lint");
@@ -113,12 +115,12 @@ async function main(): Promise<void> {
     console.error(
       "[bakery] deno lint failed. Fix the issues before committing.",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 
   const violations = [];
   for (const file of files) {
-    const text = await Deno.readTextFile(file);
+    const text = await readFile(file, "utf8");
     violations.push(...findSuppressionViolations(file, text));
   }
   if (violations.length > 0) {
@@ -132,7 +134,7 @@ async function main(): Promise<void> {
     console.error(
       'See docs/engineering-rules.md "Local validation contract" for the allowed forms.',
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 }
 

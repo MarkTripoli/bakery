@@ -15,6 +15,8 @@
 //
 // Usage: test-shard.ts <lane-root> <shard-index> <shard-total>
 
+import { readdir, stat } from "node:fs/promises";
+import process from "node:process";
 export type ShardFile = {
   readonly path: string;
   readonly bytes: number;
@@ -68,14 +70,14 @@ async function collect(laneRoot: string): Promise<ShardFile[]> {
   }
   const files: ShardFile[] = [];
   const walk = async (directory: string): Promise<void> => {
-    for await (const entry of Deno.readDir(directory)) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = `${directory}/${entry.name}`;
-      if (entry.isDirectory) {
+      if (entry.isDirectory()) {
         await walk(path);
         continue;
       }
-      if (!entry.isFile || !testFilePattern.test(entry.name)) continue;
-      files.push({ path, bytes: (await Deno.stat(path)).size });
+      if (!entry.isFile() || !testFilePattern.test(entry.name)) continue;
+      files.push({ path, bytes: (await stat(path)).size });
     }
   };
   await walk(laneRoot);
@@ -86,7 +88,7 @@ async function collect(laneRoot: string): Promise<ShardFile[]> {
 }
 
 if (import.meta.main) {
-  const [laneRoot, indexArgument, totalArgument] = Deno.args;
+  const [laneRoot, indexArgument, totalArgument] = process.argv.slice(2);
   if (!laneRoot) throw new Error("test shard: a lane root is required");
   const index = Number(indexArgument);
   const total = Number(totalArgument ?? "2");

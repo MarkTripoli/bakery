@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { runCommand } from "./run-command.ts";
 import {
   type Answer,
   askSystemOne,
@@ -339,11 +342,7 @@ export function renderSummary(
 }
 
 async function gitOutput(args: readonly string[]): Promise<string> {
-  const result = await new Deno.Command("git", {
-    args: [...args],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const result = await runCommand("git", args);
   if (result.code !== 0) {
     const detail = new TextDecoder().decode(result.stderr).trim();
     throw new Error(detail || "git command failed");
@@ -356,7 +355,7 @@ async function readInventoryAt(base: string): Promise<unknown> {
 }
 
 async function readHeadInventory(): Promise<unknown> {
-  return JSON.parse(await Deno.readTextFile(INVENTORY_PATH));
+  return JSON.parse(await readFile(INVENTORY_PATH, "utf8"));
 }
 
 async function annotate(
@@ -447,12 +446,12 @@ function parseArgs(args: readonly string[]): {
 }
 
 async function main(): Promise<void> {
-  const parsed = parseArgs(Deno.args);
+  const parsed = parseArgs(process.argv.slice(2));
   if (parsed === null) {
     console.error(
       "Usage: annotate-contract-descriptions.ts --commit-range <base> <head> | --all",
     );
-    Deno.exit(2);
+    process.exit(2);
   }
   const apiKey = readTypeSafeApiKey();
   if (apiKey === null) {

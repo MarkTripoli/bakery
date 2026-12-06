@@ -1,3 +1,5 @@
+import { chmodSync, lstatSync, readdirSync, rmSync } from "node:fs";
+import type { Dirent } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -8,9 +10,9 @@ export function kindOf(
   path: string,
 ): "directory" | "symlink" | "other" | "missing" {
   try {
-    const info = Deno.lstatSync(path);
-    if (info.isSymlink) return "symlink";
-    return info.isDirectory ? "directory" : "other";
+    const info = lstatSync(path);
+    if (info.isSymbolicLink()) return "symlink";
+    return info.isDirectory() ? "directory" : "other";
   } catch {
     return "missing";
   }
@@ -23,8 +25,8 @@ export function kindOf(
  */
 function isRealDirectory(path: string): boolean {
   try {
-    const info = Deno.lstatSync(path);
-    return info.isDirectory && !info.isSymlink;
+    const info = lstatSync(path);
+    return info.isDirectory() && !info.isSymbolicLink();
   } catch {
     return false;
   }
@@ -33,7 +35,7 @@ function isRealDirectory(path: string): boolean {
 /**
  * Removes a temp tree even when a test left a directory it made unreadable or
  * unwritable (the readiness tests lock one on purpose, and `rm -rf` and a plain
- * recursive `Deno.remove` both stop at it). Every directory below `path` is made
+ * recursive `rmSync` both stop at it). Every directory below `path` is made
  * accessible before it is listed, then the tree is removed. A path that is
  * already gone is not an error. A symlink, at the top or below, is removed as
  * the link it is and never followed: nothing it points at is changed or
@@ -52,27 +54,27 @@ export function removeTreeSync(path: string): void {
   const open = (directory: string) => {
     if (!isRealDirectory(directory)) return;
     try {
-      Deno.chmodSync(directory, 0o700);
+      chmodSync(directory, 0o700);
     } catch {
       // Gone, or not ours: the removal below reports what matters.
     }
-    let entries: Deno.DirEntry[];
+    let entries: Dirent[];
     try {
-      entries = [...Deno.readDirSync(directory)];
+      entries = readdirSync(directory, { withFileTypes: true });
     } catch {
       return;
     }
     for (const entry of entries) {
-      if (entry.isDirectory && !entry.isSymlink) {
+      if (entry.isDirectory() && !entry.isSymbolicLink()) {
         open(join(directory, entry.name));
       }
     }
   };
   open(path);
   try {
-    Deno.removeSync(path, { recursive: true });
+    rmSync(path, { recursive: true, force: false });
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if ((error as { code?: unknown } | null)?.code !== "ENOENT") throw error;
   }
 }
 
@@ -83,7 +85,7 @@ export function removeTreeSync(path: string): void {
 export function entriesOf(path: string): string[] {
   if (!isRealDirectory(path)) return [];
   try {
-    return [...Deno.readDirSync(path)].map((entry) => entry.name).sort();
+    return readdirSync(path).sort();
   } catch {
     return [];
   }
