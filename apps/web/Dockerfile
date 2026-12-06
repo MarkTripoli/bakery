@@ -42,22 +42,22 @@ ARG VITE_SENTRY_TRACES_SAMPLE_RATE=""
 # and the empty default below makes an instrumented build with no declaration
 # fail at SENTRY_BUILD_UPLOAD_DECISION_REQUIRED rather than quietly ship
 # minified frames. With it false the deployment reports browser failures
-# without the organization auth token (#353, #523); the target and token below
-# are then unused.
-# `docker build --check` warns SecretsUsedInArgOrEnv here and its usual
-# answer, RUN --mount=type=secret, is not available: Railway injects a service
-# variable into a Dockerfile build as a build argument and nothing else. The
-# token stays in this stage, which is discarded; the published image is the
-# Caddy stage below and copies only dist, so no shipped layer holds it.
+# without the organization auth token (#353, #523); the target below is then
+# unused. The auth token is a build secret mounted for the build step only
+# (--secret id=SENTRY_AUTH_TOKEN), so it is in no layer and not in the history.
 ARG SENTRY_UPLOAD_SOURCEMAPS=""
 ARG SENTRY_ORG=""
 ARG SENTRY_PROJECT=""
-ARG SENTRY_AUTH_TOKEN=""
 # VITE_SENTRY_RELEASE is deliberately not a build argument. The SDK and the
 # uploaded maps must name the release the site actually serves, so it comes from
 # the SHA the deploy stamped into .bakery-release-sha (deploy-qa.yml), never
 # from a variable that can go stale against the bundle.
-RUN set -eu; \
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,required=false \
+  set -eu; \
+  if [ -s /run/secrets/SENTRY_AUTH_TOKEN ]; then \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/SENTRY_AUTH_TOKEN)"; \
+    export SENTRY_AUTH_TOKEN; \
+  fi; \
   if [ -n "$VITE_SENTRY_DSN" ] && [ -z "$VITE_SENTRY_ENVIRONMENT" ]; then \
     echo "VITE_SENTRY_DSN is set with no VITE_SENTRY_ENVIRONMENT: a production build defaults to the production telemetry environment, so QA events would be labelled production" >&2; \
     exit 1; \
