@@ -24042,7 +24042,7 @@ export const clientManifest = {
           ]
         },
         "gates": {
-          "description": "Whether a preset run pauses for a person to approve the plan the run writes: plan pauses at the plan sign-off, none does not. Accepted only with a presetId whose definition declares a gates input (the Deliver templates), otherwise 422 gates_not_accepted; omitted means plan.",
+          "description": "Whether a preset run pauses for a person to approve the plan the run writes: plan pauses at the plan sign-off, none does not. Accepted only with a presetId whose definition declares a gates input (the Deliver templates), otherwise 422 gates_not_accepted; omitted keeps the choice of the task's latest run that made one, else plan.",
           "type": "string",
           "enum": [
             "plan",
@@ -25122,7 +25122,7 @@ export const clientManifest = {
           ]
         },
         "approvalPolicy": {
-          "description": "Stage policy snapshot for the task, an object with `plan` set to `automatic` or `human_approval`, and optionally `review` set to `automatic` or `human_approval`. Omitted means `{\"plan\":\"automatic\"}`; plan `human_approval` makes runs.create require a valid approvalId for the approved plan revision, and review `human_approval` makes a clean reviewed candidate wait for an approved run_stage approval before it may merge. TaskCreate.approvalPolicy must contain at most 1000 UTF-8 bytes.",
+          "description": "Stage policy snapshot for the task, an object with `plan` set to `automatic` or `human_approval`, and optionally `review` set to `automatic` or `human_approval` and `gates` set to `plan` or `none` (the plan sign-off choice a preset run follows when neither its request nor an earlier run of the task chose). Omitted means `{\"plan\":\"automatic\"}`; plan `human_approval` makes runs.create require a valid approvalId for the approved plan revision, and review `human_approval` makes a clean reviewed candidate wait for an approved run_stage approval before it may merge. TaskCreate.approvalPolicy must contain at most 1000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
