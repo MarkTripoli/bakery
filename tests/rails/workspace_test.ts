@@ -167,8 +167,6 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   );
   for (
     const flag of [
-      "--permission",
-      "--allow-child-process",
       "--no-addons",
       "--disable-sigusr1",
       "--import ./src/net-guard-bootstrap.ts",

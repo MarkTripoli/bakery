@@ -59,25 +59,6 @@ function resolveExecutable(
 
 type Launch = { nodeChild: boolean };
 
-const PERMISSION_FLAG =
-  /^--(no-)?(experimental-)?(permission|allow-[a-z-]+)(=|$)/;
-
-function refuseUnsafeNodeFlags(
-  file: string,
-  args: readonly string[],
-  nodeOptions: string | undefined,
-): void {
-  const inherited = new Set(
-    process.execArgv.filter((arg) => PERMISSION_FLAG.test(arg)),
-  );
-  const requested = [...args, ...(nodeOptions?.split(/\s+/) ?? [])];
-  if (
-    requested.some((arg) => PERMISSION_FLAG.test(arg) && !inherited.has(arg))
-  ) {
-    throw new RunNotAllowedError(`${file} with permission flags`);
-  }
-}
-
 export function installProcessGuard(allowed: readonly string[]): void {
   const allowedReal = new Set(
     allowed.flatMap((entry) => {
@@ -122,11 +103,6 @@ export function installProcessGuard(allowed: readonly string[]): void {
       const launch = check(options.file, searchPath);
       if (launch.nodeChild) {
         const args = options.args ?? [options.file];
-        refuseUnsafeNodeFlags(
-          options.file,
-          args.slice(1),
-          pairs.find((pair) => pair.startsWith("NODE_OPTIONS="))?.slice(13),
-        );
         options.args = [
           args[0],
           "--import",
@@ -166,11 +142,6 @@ export function installProcessGuard(allowed: readonly string[]): void {
     if (!check(file, searchPath).nodeChild) {
       return Reflect.apply(original, undefined, args);
     }
-    refuseUnsafeNodeFlags(
-      file,
-      listed ? (args[1] as string[]) : [],
-      (options?.env ?? process.env).NODE_OPTIONS,
-    );
     return Reflect.apply(original, undefined, [
       file,
       [

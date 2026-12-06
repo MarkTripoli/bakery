@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { assertEquals } from "@std/assert";
 import {
@@ -130,11 +130,6 @@ console.log(JSON.stringify({
   threadOwnEnv: await inThread(forkSource, { env: { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + otherPort } }),
   threadSharedEnv: await inThread(forkSource, { env: (await import("node:worker_threads")).SHARE_ENV }),
   threadNoExecArgv: await inThread(forkSource, { execArgv: [] }),
-  childAllowWorkerArg: await codeOf(() => cp.spawnSync(process.execPath, ["--allow-worker", "-e", "1"])),
-  childNoPermissionArg: await codeOf(() => cp.spawnSync(process.execPath, ["--no-permission", "-e", "1"])),
-  childAllowNodeOptions: await codeOf(() => cp.spawnSync(process.execPath, ["-e", "1"], { env: { ...process.env, NODE_OPTIONS: "--allow-worker" } })),
-  childForkAllowWorker: await codeOf(() => cp.fork(forkSource, [], { execArgv: ["--allow-worker"] })),
-  childAsyncAllowWorker: await codeOf(() => cp.spawn(process.execPath, ["--allow-fs-write=/", "-e", "1"])),
   reassigned,
 }));
 `;
@@ -167,7 +162,7 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 const listening = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const run = (code, args, env) => new Promise((resolve) => {
-  const child = spawn(process.execPath, ["--permission", "--allow-fs-read=*", "--allow-fs-write=*", "--allow-child-process", "--disable-warning=PERM0002", "--import", process.env.GUARD_BOOTSTRAP, "--input-type=module", "-e", code, ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, ["--import", process.env.GUARD_BOOTSTRAP, "--input-type=module", "-e", code, ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let err = "";
   child.stdout.on("data", (chunk) => out += chunk);
@@ -274,11 +269,6 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
     threadOwnEnv: "ERR_BINDING_NOT_ALLOWED",
     threadSharedEnv: "ERR_BINDING_NOT_ALLOWED",
     threadNoExecArgv: "ERR_BINDING_NOT_ALLOWED",
-    childAllowWorkerArg: "ERR_RUN_NOT_ALLOWED",
-    childNoPermissionArg: "ERR_RUN_NOT_ALLOWED",
-    childAllowNodeOptions: "ERR_RUN_NOT_ALLOWED",
-    childForkAllowWorker: "ERR_RUN_NOT_ALLOWED",
-    childAsyncAllowWorker: "ERR_RUN_NOT_ALLOWED",
     bindingWorker: "ERR_BINDING_NOT_ALLOWED",
     reassigned: "kept",
   });
@@ -288,19 +278,4 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
 Deno.test("with no allowlist every connection is refused", async () => {
   const { closed } = await drive();
   assertEquals(closed.out.trim(), "ERR_NET_NOT_ALLOWED");
-});
-
-Deno.test("the permission flags make the engine refuse worker threads without the JS guard", () => {
-  const probe =
-    'try { new (require("node:worker_threads").Worker)("1", { eval: true }); console.log("started"); } catch (error) { console.log(error.code); }';
-  const output = spawnSync(process.execPath, [
-    "--permission",
-    "--allow-fs-read=*",
-    "--allow-fs-write=*",
-    "--allow-child-process",
-    "--disable-warning=PERM0002",
-    "-e",
-    probe,
-  ], { encoding: "utf8" });
-  assertEquals(output.stdout.trim(), "ERR_ACCESS_DENIED", output.stderr);
 });

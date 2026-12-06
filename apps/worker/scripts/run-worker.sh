@@ -73,11 +73,7 @@ for path in "${write_paths[@]}"; do
 done
 common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW --env BAKERY_WORKER_RUN_ALLOW)
 
-node_flags=(
-  --permission "--allow-fs-read=*" "--allow-fs-write=*" --allow-child-process
-  --disable-warning=PERM0002 --no-addons --disable-sigusr1
-  --import ./src/net-guard-bootstrap.ts
-)
+node_flags=(--no-addons --disable-sigusr1 --import ./src/net-guard-bootstrap.ts)
 
 if [[ "${1:-}" == --print-plan ]]; then
   printf '%s\n' \
