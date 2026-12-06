@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "46fccbe7b7e25dc2de5d70af15d4b0fad8dc8464"
+    "7aa2012c174d83fdfe52b800dd94293d7125229c"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:c4897ed7a8631283e99f583b6338adc1d1b839f3f572309a3dd5a02ce10d2046",
-  "reason": "Trying one failed step again (#78): RunRetry now requires fromStepId, the failed step to run again, and retries one step of the same run instead of starting a new one, onto main 46fccbe7. The earlier approval for 8f98b5e1 is displaced.",
+  "targetCompatibilityDigest": "sha256:f24a1ee7194a2bcd0e16bd1809d640a65e61d4a47584e562c1d18192cd1911ee",
+  "reason": "Trying one failed step again (#78): RunRetry now requires fromStepId, the failed step to run again, and retries one step of the same run instead of starting a new one, onto main 7aa2012c. The earlier approval for 8f98b5e1 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
