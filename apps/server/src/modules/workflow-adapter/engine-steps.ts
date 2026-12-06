@@ -15,6 +15,7 @@ export type EngineStepRequest = Readonly<{
   traceId: string;
   stepKey: string;
   iteration: number;
+  retries?: number;
   action: string;
   input: unknown;
   declaredOutput?: Readonly<{ name: string; kind: string }>;

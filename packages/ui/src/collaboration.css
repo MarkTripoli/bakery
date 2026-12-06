@@ -133,6 +133,13 @@
   color: var(--color-status-warning);
   font: var(--type-hint);
 }
+@media (max-width: 743px) {
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event
+    > div:has(.ui-inline--stack) {
+    flex-basis: 100%;
+  }
+}
 .ui-run-timeline__connectivity:not(:empty) {
   background: var(--color-status-warning-surface);
   border: var(--border-default) solid var(--color-status-warning);
