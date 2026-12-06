@@ -6,7 +6,6 @@ import {
 } from "../../tests/helpers/durable-core/evidence.ts";
 import {
   assertOwnedPrivatePath,
-  checkoutLockDirectory,
   type DurableCoreCommandResult,
   type DurableCoreProofFile,
   type DurableCoreProofFileSystem,
@@ -18,8 +17,6 @@ import {
   selectCheckoutLockDirectory,
 } from "../../scripts/prove-durable-core.ts";
 
-const DURABLE_CORE_CHILD_ENV = "BAKERY_ISSUE_43_DURABLE_CORE_CHILD";
-const IS_DURABLE_CORE_CHILD = Deno.env.get(DURABLE_CORE_CHILD_ENV) === "1";
 const DURABLE_CORE_TEMP_DIRECTORY = Deno.env.get("TMPDIR") ??
   Deno.env.get("TMP") ??
   Deno.env.get("TEMP") ??
@@ -29,40 +26,14 @@ function registerDurableCoreTest(
   name: string,
   test: () => void | Promise<void>,
 ): void {
-  if (IS_DURABLE_CORE_CHILD) Deno.test(name, test);
+  Deno.test(name, test);
 }
 
-function spawnDurableCoreChild(): Deno.ChildProcess {
-  return new Deno.Command(Deno.execPath(), {
-    args: [
-      "test",
-      "--allow-read",
-      "--allow-env",
-      "--allow-run",
-      // Checkout locks must keep one stable path across different TMPDIRs.
-      `--allow-write=${DURABLE_CORE_TEMP_DIRECTORY},${checkoutLockDirectory()}`,
-      "--allow-sys=uid",
-      new URL(import.meta.url).pathname,
-    ],
-    env: {
-      ...Deno.env.toObject(),
-      TMPDIR: DURABLE_CORE_TEMP_DIRECTORY,
-      [DURABLE_CORE_CHILD_ENV]: "1",
-    },
-    stdout: "inherit",
-    stderr: "inherit",
-  }).spawn();
-}
-
-if (!IS_DURABLE_CORE_CHILD) {
-  Deno.test("durable-core Rails behavior runs in an isolated child", async () => {
-    const child = spawnDurableCoreChild();
-    const status = await child.status;
-    if (!status.success) {
-      throw new Error(`durable-core child exited with code ${status.code}`);
-    }
-  });
-}
+const NODE_FLAGS = [
+  "--no-warnings",
+  "--import",
+  new URL("../../scripts/node-test/register.mjs", import.meta.url).href,
+];
 
 registerDurableCoreTest(
   "durable-core checkout lock directory is per user",
@@ -133,34 +104,6 @@ registerDurableCoreTest(
       assertEquals((await Deno.stat(fresh)).mode! & 0o777, 0o700);
     } finally {
       await Deno.remove(root, { recursive: true });
-    }
-  },
-);
-
-registerDurableCoreTest(
-  "durable-core child scopes scratch writes to its selected temporary directory",
-  async () => {
-    assertEquals(Deno.env.get("TMPDIR"), DURABLE_CORE_TEMP_DIRECTORY);
-    assert(
-      (await Deno.permissions.query({ name: "write" })).state !== "granted",
-    );
-    assert(
-      (await Deno.permissions.query({
-        name: "write",
-        path: `${DURABLE_CORE_TEMP_DIRECTORY}/../durable-core-unscoped`,
-      })).state !== "granted",
-    );
-    const directory = await Deno.makeTempDir({ prefix: "durable-core-scope-" });
-    try {
-      const root = await Deno.realPath(DURABLE_CORE_TEMP_DIRECTORY);
-      assert((await Deno.realPath(directory)).startsWith(`${root}/`));
-      await Deno.writeTextFile(`${directory}/allowed.txt`, "scoped");
-      assertEquals(
-        await Deno.readTextFile(`${directory}/allowed.txt`),
-        "scoped",
-      );
-    } finally {
-      await Deno.remove(directory, { recursive: true });
     }
   },
 );
@@ -845,7 +788,8 @@ function spawnLockSmokeChild(
     '    return { success: true, code: 0, stdout: `${revision}\\n`, stderr: "" };',
     "  }",
     '  if (command === "pnpm" && args[0] === "--version") {',
-    "    const packageJson = JSON.parse(await Deno.readTextFile(`${root}/package.json`));",
+    '    const { readFile } = await import("node:fs/promises");',
+    '    const packageJson = JSON.parse(await readFile(`${root}/package.json`, "utf8"));',
     '    return { success: true, code: 0, stdout: `${packageJson.packageManager.slice("pnpm@".length)}\\n`, stderr: "" };',
     "  }",
     '  if (command === "pnpm" && args[0] === "install") {',
@@ -868,7 +812,7 @@ function spawnLockSmokeChild(
     "await runDurableCoreProof({ root, proofDirectory, runner });",
   ].join("\n");
   return new Deno.Command(Deno.execPath(), {
-    args: ["eval", source],
+    args: [...NODE_FLAGS, "--input-type=module", "-e", source],
     cwd: root,
     stdout: "piped",
     stderr: "piped",
@@ -969,19 +913,21 @@ async function assertScopedRecoveryTempDirectory(
 ): Promise<void> {
   const outsidePath =
     `${DURABLE_CORE_TEMP_DIRECTORY}/bakery-durable-core-rails-unscoped-${crypto.randomUUID()}`;
-  const probePath = `${proofDirectory}/recovery-temp-probe.ts`;
+  const probePath = `${proofDirectory}/recovery-temp-probe.mjs`;
   const code = [
     `const proofDirectory = ${JSON.stringify(`${proofDirectory}/`)};`,
-    "const temp = await Deno.makeTempDir();",
+    'import { mkdtemp, writeFile } from "node:fs/promises";',
+    'import { tmpdir } from "node:os";',
+    "const temp = await mkdtemp(`${tmpdir()}/probe-`);",
     "if (!temp.startsWith(proofDirectory)) {",
     '  throw new Error("DURABLE_CORE_RECOVERY_TMPDIR_NOT_USED");',
     "}",
-    'await Deno.writeTextFile(`${temp}/helper.txt`, "ok");',
+    'await writeFile(`${temp}/helper.txt`, "ok");',
     "let denied = false;",
     "try {",
-    `  await Deno.writeTextFile(${JSON.stringify(outsidePath)}, "forbidden");`,
+    `  await writeFile(${JSON.stringify(outsidePath)}, "forbidden");`,
     "} catch (error) {",
-    "  denied = error instanceof Deno.errors.NotCapable;",
+    '  denied = error.code === "ERR_ACCESS_DENIED";',
     "}",
     'if (!denied) throw new Error("DURABLE_CORE_RECOVERY_WRITE_SCOPE_BYPASSED");',
   ].join("\n");
@@ -990,11 +936,9 @@ async function assertScopedRecoveryTempDirectory(
     const result = await runExternalCommand(
       Deno.execPath(),
       [
-        "run",
-        "--no-config",
-        `--allow-read=${probePath}`,
-        "--allow-env=TMPDIR",
-        `--allow-write=${proofDirectory}`,
+        "--permission",
+        `--allow-fs-read=${probePath}`,
+        `--allow-fs-write=${proofDirectory}`,
         probePath,
       ],
       {

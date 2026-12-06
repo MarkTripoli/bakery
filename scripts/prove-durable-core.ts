@@ -1,3 +1,23 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { constants as fsConstants, type Stats, statSync } from "node:fs";
+import {
+  chmod,
+  type FileHandle,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { constants as osConstants, tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
 import { redactDurableCoreText } from "../tests/e2e/helpers/durable-core/evidence.ts";
 import {
   assertDurableCoreBoundaryProof,
@@ -396,57 +416,79 @@ export function errorText(error: unknown): string {
   return boundedRedacted(render(error, new Set(), 0), MAX_ERROR_BYTES);
 }
 
+function currentUid(): number | null {
+  return process.getuid?.() ?? null;
+}
+
+function hasErrorCode(error: unknown, code: string): boolean {
+  return (error as NodeJS.ErrnoException | undefined)?.code === code;
+}
+
 function createDefaultRunner(
-  activeChildren: Set<Deno.ChildProcess>,
+  activeChildren: Set<ChildProcess>,
 ): DurableCoreCommandRunner {
-  return async (
+  return (
     command: string,
     args: readonly string[],
     options: CommandOptions,
-  ): Promise<DurableCoreCommandResult> => {
-    const process = new Deno.Command("setsid", {
-      args: [command, ...args],
-      cwd: options.cwd,
-      clearEnv: options.clearEnv,
-      env: options.env,
-      stdin: options.stdin === undefined ? "null" : "piped",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    activeChildren.add(process);
-    try {
-      if (options.stdin !== undefined) {
-        const writer = process.stdin.getWriter();
-        await writer.write(new TextEncoder().encode(options.stdin));
-        await writer.close();
-      }
-      const result = await process.output();
-      return {
-        success: result.success,
-        code: result.code,
-        stdout: new TextDecoder().decode(result.stdout),
-        stderr: new TextDecoder().decode(result.stderr),
-      };
-    } finally {
-      activeChildren.delete(process);
-    }
-  };
+  ): Promise<DurableCoreCommandResult> =>
+    new Promise((resolve, reject) => {
+      const child = spawn("setsid", [command, ...args], {
+        cwd: options.cwd,
+        env: options.env,
+        stdio: [
+          options.stdin === undefined ? "ignore" : "pipe",
+          "pipe",
+          "pipe",
+        ],
+      });
+      activeChildren.add(child);
+      const stdout: Buffer[] = [];
+      const stderr: Buffer[] = [];
+      child.stdout!.on("data", (chunk: Buffer) => stdout.push(chunk));
+      child.stderr!.on("data", (chunk: Buffer) => stderr.push(chunk));
+      child.once("error", (error) => {
+        activeChildren.delete(child);
+        reject(error);
+      });
+      child.once("close", (code, signal) => {
+        activeChildren.delete(child);
+        const exitCode = code ??
+          128 + (signal ? osConstants.signals[signal] : 0);
+        resolve({
+          success: exitCode === 0,
+          code: exitCode,
+          stdout: Buffer.concat(stdout).toString("utf8"),
+          stderr: Buffer.concat(stderr).toString("utf8"),
+        });
+      });
+      if (options.stdin !== undefined) child.stdin!.end(options.stdin);
+    });
+}
+
+function childExit(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => child.once("close", () => resolve()));
 }
 
 function signalProcessTree(
-  child: Deno.ChildProcess,
-  signal: Deno.Signal,
+  child: ChildProcess,
+  signal: NodeJS.Signals,
 ): readonly unknown[] {
   const failures: unknown[] = [];
-  try {
-    Deno.kill(-child.pid, signal);
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) failures.push(error);
+  if (child.pid !== undefined) {
+    try {
+      process.kill(-child.pid, signal);
+    } catch (error) {
+      if (!hasErrorCode(error, "ESRCH")) failures.push(error);
+    }
   }
   try {
     child.kill(signal);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) failures.push(error);
+    if (!hasErrorCode(error, "ESRCH")) failures.push(error);
   }
   return failures;
 }
@@ -470,30 +512,58 @@ function assertSafeDirectoryText(path: string): void {
   }
 }
 
+export type PathInfo = {
+  readonly isFile: boolean;
+  readonly isDirectory: boolean;
+  readonly isSymlink: boolean;
+  readonly mode: number | null;
+  readonly uid: number | null;
+  readonly dev: number | null;
+  readonly ino: number | null;
+  readonly mtime: Date | null;
+};
+
+function pathInfo(stats: Stats): PathInfo {
+  return {
+    isFile: stats.isFile(),
+    isDirectory: stats.isDirectory(),
+    isSymlink: stats.isSymbolicLink(),
+    mode: stats.mode,
+    uid: stats.uid,
+    dev: stats.dev,
+    ino: stats.ino,
+    mtime: stats.mtime,
+  };
+}
+
+async function inspectPath(path: string): Promise<PathInfo> {
+  return pathInfo(await lstat(path));
+}
+
 async function ensureFreshProofDirectory(path: string): Promise<void> {
   assertSafeDirectoryText(path);
-  await Deno.mkdir(path, { recursive: true, mode: 0o700 });
+  await mkdir(path, { recursive: true, mode: 0o700 });
   let current = path.startsWith("/") ? "/" : "";
   for (const segment of path.split("/")) {
     if (segment === "") continue;
     current = current === "/" || current === ""
       ? `${current}${segment}`
       : `${current}/${segment}`;
-    if ((await Deno.lstat(current)).isSymlink) {
+    if ((await inspectPath(current)).isSymlink) {
       throw new Error("DURABLE_CORE_PROOF_DIRECTORY_UNSAFE");
     }
   }
-  const directory = await Deno.lstat(path);
+  const directory = await inspectPath(path);
   if (!directory.isDirectory || directory.isSymlink) {
     throw new Error("DURABLE_CORE_PROOF_DIRECTORY_UNSAFE");
   }
-  await Deno.chmod(path, 0o700);
-  const privateDirectory = await Deno.stat(path);
-  if (((privateDirectory.mode ?? 0) & 0o777) !== 0o700) {
+  await chmod(path, 0o700);
+  const privateDirectory = await stat(path);
+  if ((privateDirectory.mode & 0o777) !== 0o700) {
     throw new Error("DURABLE_CORE_PROOF_DIRECTORY_NOT_PRIVATE");
   }
-  for await (const entry of Deno.readDir(path)) {
-    throw new Error(`DURABLE_CORE_PROOF_PREEXISTING:${entry.name}`);
+  for (const entry of await readdir(path)) {
+    throw new Error(`DURABLE_CORE_PROOF_PREEXISTING:${entry}`);
   }
 }
 
@@ -516,7 +586,7 @@ async function readRequiredPnpmVersion(root: string): Promise<string> {
   let packageJson: unknown;
   try {
     packageJson = JSON.parse(
-      await Deno.readTextFile(`${root}/package.json`),
+      await readFile(`${root}/package.json`, "utf8"),
     );
   } catch {
     throw new Error("DURABLE_CORE_PNPM_PACKAGE_MANAGER_INVALID");
@@ -720,40 +790,41 @@ function parentPath(path: string): string {
 async function checkoutGitDirectories(
   root: string,
 ): Promise<CheckoutGitDirectories> {
-  const checkoutRoot = await Deno.realPath(root);
+  const checkoutRoot = await realpath(root);
   const dotGit = `${checkoutRoot}/.git`;
-  const dotGitInfo = await Deno.lstat(dotGit);
+  const dotGitInfo = await inspectPath(dotGit);
   let worktreeGitDir: string;
   if (dotGitInfo.isFile) {
-    const pointer = await Deno.readTextFile(dotGit);
+    const pointer = await readFile(dotGit, "utf8");
     const match = pointer.match(/^gitdir:\s*(.+?)\s*$/m);
     if (match === null) throw new Error("DURABLE_CORE_GITDIR_INVALID");
     const candidate = match[1]!;
-    worktreeGitDir = await Deno.realPath(
+    worktreeGitDir = await realpath(
       candidate.startsWith("/")
         ? candidate
         : `${parentPath(dotGit)}/${candidate}`,
     );
   } else if (dotGitInfo.isDirectory) {
-    worktreeGitDir = await Deno.realPath(dotGit);
+    worktreeGitDir = await realpath(dotGit);
   } else {
     throw new Error("DURABLE_CORE_GITDIR_INVALID");
   }
 
   let commonGitDir = worktreeGitDir;
   try {
-    const commondir = (await Deno.readTextFile(
+    const commondir = (await readFile(
       `${worktreeGitDir}/commondir`,
+      "utf8",
     )).trim();
     if (commondir !== "") {
-      commonGitDir = await Deno.realPath(
+      commonGitDir = await realpath(
         commondir.startsWith("/")
           ? commondir
           : `${worktreeGitDir}/${commondir}`,
       );
     }
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!hasErrorCode(error, "ENOENT")) throw error;
   }
 
   const commonPrefix = `${commonGitDir}/`;
@@ -977,7 +1048,9 @@ function isExecutableSourcePath(path: string): boolean {
 }
 
 type CheckoutLock = {
-  readonly file: Deno.FsFile;
+  readonly file: FileHandle;
+  readonly path: string;
+  readonly ino: number;
 };
 
 // Locks are per user: a shared fixed directory owned by another runner uid
@@ -1002,13 +1075,13 @@ export function selectCheckoutLockDirectory(
 // An XDG_RUNTIME_DIR that is missing or not ours is unusable (a runner service
 // can inherit another user's value), so selection falls back to the uid path.
 function usableRuntimeDirectory(): string | undefined {
-  const runtimeDirectory = Deno.env.get("XDG_RUNTIME_DIR");
+  const runtimeDirectory = process.env.XDG_RUNTIME_DIR;
   if (runtimeDirectory === undefined || !runtimeDirectory.startsWith("/")) {
     return undefined;
   }
   try {
-    const info = Deno.statSync(runtimeDirectory);
-    return info.isDirectory && info.uid === Deno.uid()
+    const info = statSync(runtimeDirectory);
+    return info.isDirectory() && info.uid === currentUid()
       ? runtimeDirectory
       : undefined;
   } catch {
@@ -1017,22 +1090,20 @@ function usableRuntimeDirectory(): string | undefined {
 }
 
 export function checkoutLockDirectory(): string {
-  return selectCheckoutLockDirectory(usableRuntimeDirectory(), Deno.uid());
+  return selectCheckoutLockDirectory(usableRuntimeDirectory(), currentUid());
 }
 
 export function assertOwnedPrivatePath(
-  info: Deno.FileInfo,
+  info: PathInfo,
   kind: "directory" | "file",
 ): void {
   const expectedType = kind === "directory" ? info.isDirectory : info.isFile;
-  const currentUid = typeof Deno.uid === "function" ? Deno.uid() : undefined;
+  const uid = currentUid();
   if (
     !expectedType ||
     info.isSymlink ||
     (info.mode ?? 0) & 0o077 ||
-    (currentUid !== undefined &&
-      info.uid !== null &&
-      info.uid !== currentUid)
+    (uid !== null && info.uid !== null && info.uid !== uid)
   ) {
     throw new Error("DURABLE_CORE_CHECKOUT_LOCK_PATH_UNSAFE");
   }
@@ -1042,16 +1113,14 @@ export async function ensureCheckoutLockDirectory(
   directory: string = checkoutLockDirectory(),
 ): Promise<void> {
   try {
-    await Deno.mkdir(directory, {
-      mode: CHECKOUT_LOCK_DIRECTORY_MODE,
-    });
+    await mkdir(directory, { mode: CHECKOUT_LOCK_DIRECTORY_MODE });
   } catch (error) {
-    if (!(error instanceof Deno.errors.AlreadyExists)) throw error;
+    if (!hasErrorCode(error, "EEXIST")) throw error;
   }
-  let info = await Deno.lstat(directory);
+  let info = await inspectPath(directory);
   assertOwnedPrivatePath(info, "directory");
-  await Deno.chmod(directory, CHECKOUT_LOCK_DIRECTORY_MODE);
-  info = await Deno.lstat(directory);
+  await chmod(directory, CHECKOUT_LOCK_DIRECTORY_MODE);
+  info = await inspectPath(directory);
   assertOwnedPrivatePath(info, "directory");
 }
 
@@ -1066,7 +1135,7 @@ function digestHex(digest: ArrayBuffer): string {
 async function checkoutLockPath(commonGitDir: string): Promise<string> {
   let canonicalCommonGitDir: string;
   try {
-    canonicalCommonGitDir = await Deno.realPath(commonGitDir);
+    canonicalCommonGitDir = await realpath(commonGitDir);
   } catch {
     throw new Error("DURABLE_CORE_COMMON_GIT_DIR_UNAVAILABLE");
   }
@@ -1084,57 +1153,85 @@ async function checkoutLockPath(commonGitDir: string): Promise<string> {
   return `${checkoutLockDirectory()}/common-git-${digestHex(digest)}.lock`;
 }
 
-async function acquireCheckoutLock(path: string): Promise<CheckoutLock> {
-  await ensureCheckoutLockDirectory();
-  let existing: Deno.FileInfo | undefined;
+async function holderIsGone(path: string): Promise<boolean> {
+  let holder: string;
   try {
-    existing = await Deno.lstat(path);
-    assertOwnedPrivatePath(existing, "file");
+    holder = (await readFile(path, "utf8")).trim();
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    return hasErrorCode(error, "ENOENT");
   }
-
-  const file = await Deno.open(path, {
-    create: true,
-    mode: CHECKOUT_LOCK_FILE_MODE,
-    read: true,
-    write: true,
-  });
+  const pid = Number(holder);
+  if (!/^[0-9]+$/.test(holder) || !Number.isSafeInteger(pid) || pid < 1) {
+    return false;
+  }
   try {
-    const opened = await file.stat();
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    if (!hasErrorCode(error, "ESRCH")) return false;
+  }
+  try {
+    await unlink(path);
+  } catch (error) {
+    if (!hasErrorCode(error, "ENOENT")) throw error;
+  }
+  return true;
+}
+
+async function createCheckoutLockFile(path: string): Promise<CheckoutLock> {
+  const file = await open(
+    path,
+    fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL |
+      fsConstants.O_NOFOLLOW,
+    CHECKOUT_LOCK_FILE_MODE,
+  );
+  try {
+    const opened = pathInfo(await file.stat());
     assertOwnedPrivatePath(opened, "file");
-    const current = await Deno.lstat(path);
+    const current = await inspectPath(path);
     assertOwnedPrivatePath(current, "file");
     if (current.dev !== opened.dev || current.ino !== opened.ino) {
       throw new Error("DURABLE_CORE_CHECKOUT_LOCK_PATH_CHANGED");
     }
-    if (
-      existing !== undefined && (
-        existing.dev !== opened.dev || existing.ino !== opened.ino
-      )
-    ) {
-      throw new Error("DURABLE_CORE_CHECKOUT_LOCK_PATH_CHANGED");
-    }
-
-    const deadline = Date.now() + CHECKOUT_LOCK_TIMEOUT_MS;
-    while (true) {
-      if (await file.tryLock(true)) return { file };
-      if (Date.now() >= deadline) {
-        throw new Error("DURABLE_CORE_CHECKOUT_LOCK_UNAVAILABLE");
-      }
-      await delay(CHECKOUT_LOCK_RETRY_MS);
-    }
+    await file.writeFile(`${process.pid}\n`);
+    return { file, path, ino: Number(opened.ino) };
   } catch (error) {
-    file.close();
+    await file.close();
     throw error;
+  }
+}
+
+async function acquireCheckoutLock(path: string): Promise<CheckoutLock> {
+  await ensureCheckoutLockDirectory();
+  const deadline = Date.now() + CHECKOUT_LOCK_TIMEOUT_MS;
+  while (true) {
+    try {
+      return await createCheckoutLockFile(path);
+    } catch (error) {
+      if (!hasErrorCode(error, "EEXIST")) throw error;
+    }
+    try {
+      assertOwnedPrivatePath(await inspectPath(path), "file");
+    } catch (error) {
+      if (hasErrorCode(error, "ENOENT")) continue;
+      throw error;
+    }
+    if (await holderIsGone(path)) continue;
+    if (Date.now() >= deadline) {
+      throw new Error("DURABLE_CORE_CHECKOUT_LOCK_UNAVAILABLE");
+    }
+    await delay(CHECKOUT_LOCK_RETRY_MS);
   }
 }
 
 async function releaseCheckoutLock(lock: CheckoutLock): Promise<void> {
   try {
-    await lock.file.unlock();
+    const current = await inspectPath(lock.path);
+    if (Number(current.ino) === lock.ino) await unlink(lock.path);
+  } catch (error) {
+    if (!hasErrorCode(error, "ENOENT")) throw error;
   } finally {
-    lock.file.close();
+    await lock.file.close();
   }
 }
 
@@ -1472,9 +1569,9 @@ function validateManifest(
 }
 
 async function readProofFile(path: string): Promise<DurableCoreProofFile> {
-  const info = await Deno.lstat(path);
+  const info = await inspectPath(path);
   return {
-    text: await Deno.readTextFile(path),
+    text: await readFile(path, "utf8"),
     isFile: info.isFile,
     isSymlink: info.isSymlink,
     mtimeMs: info.mtime?.getTime() ?? 0,
@@ -1488,28 +1585,27 @@ async function removeIfPresent(
   try {
     await fileSystem.remove(path);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!hasErrorCode(error, "ENOENT")) throw error;
   }
 }
 
 const defaultFileSystem: DurableCoreProofFileSystem = {
-  makeTempDir: () => Deno.makeTempDir({ prefix: "bakery-durable-core-" }),
+  makeTempDir: () => mkdtemp(join(tmpdir(), "bakery-durable-core-")),
   ensureFreshDirectory: ensureFreshProofDirectory,
-  writeText: (path, text, mode = 0o600) =>
-    Deno.writeTextFile(path, text, { mode }),
+  writeText: (path, text, mode = 0o600) => writeFile(path, text, { mode }),
   readFile: readProofFile,
-  remove: (path) => Deno.remove(path),
+  remove: (path) => rm(path),
 };
 
 export async function runDurableCoreProof(
   options: DurableCoreProofRunOptions = {},
 ): Promise<DurableCoreProofManifest> {
   const fileSystem = options.fileSystem ?? defaultFileSystem;
-  const root = options.root ?? Deno.cwd();
-  const activeChildren = new Set<Deno.ChildProcess>();
+  const root = options.root ?? process.cwd();
+  const activeChildren = new Set<ChildProcess>();
   const runner = options.runner ?? createDefaultRunner(activeChildren);
   const proofDirectory = options.proofDirectory ??
-    Deno.env.get("BAKERY_DURABLE_CORE_PROOF_DIR") ??
+    process.env.BAKERY_DURABLE_CORE_PROOF_DIR ??
     await fileSystem.makeTempDir();
   assertSafeDirectoryText(proofDirectory);
   await fileSystem.ensureFreshDirectory(proofDirectory);
@@ -1517,7 +1613,7 @@ export async function runDurableCoreProof(
     `${proofDirectory}/${DEV_CONTAINER_GIT_OVERRIDE_FILE}`;
 
   const env = explicitChildEnvironment(
-    options.environment ?? Deno.env.toObject(),
+    options.environment ?? { ...process.env } as Record<string, string>,
   );
   const runId = crypto.randomUUID();
   Object.assign(env, {
@@ -1576,7 +1672,7 @@ export async function runDurableCoreProof(
   const observedCaseRecords: DurableCoreCaseRecord[] = [];
   const ownedNetworkNames = new Set<string>();
   let cleanupPromise: Promise<void> | undefined;
-  let interruptedSignal: Deno.Signal | undefined;
+  let interruptedSignal: NodeJS.Signals | undefined;
 
   const cleanupResources = async (): Promise<void> => {
     if (cleanupPromise !== undefined) return await cleanupPromise;
@@ -1588,7 +1684,7 @@ export async function runDurableCoreProof(
       }
       if (children.length > 0) {
         await Promise.race([
-          Promise.allSettled(children.map((child) => child.status)),
+          Promise.allSettled(children.map(childExit)),
           delay(1_000),
         ]);
       }
@@ -1598,7 +1694,7 @@ export async function runDurableCoreProof(
       }
       if (survivors.length > 0) {
         await Promise.race([
-          Promise.allSettled(survivors.map((child) => child.status)),
+          Promise.allSettled(survivors.map(childExit)),
           delay(1_000),
         ]);
       }
@@ -1703,7 +1799,7 @@ export async function runDurableCoreProof(
     return await cleanupPromise;
   };
 
-  const handleSignal = (signal: Deno.Signal): void => {
+  const handleSignal = (signal: NodeJS.Signals): void => {
     if (interruptedSignal !== undefined) return;
     interruptedSignal = signal;
     void (async () => {
@@ -1717,13 +1813,13 @@ export async function runDurableCoreProof(
       } catch (error) {
         console.error(boundedRedacted(errorText(error)));
       }
-      Deno.exit(signal === "SIGINT" ? 130 : 143);
+      process.exit(signal === "SIGINT" ? 130 : 143);
     })();
   };
   const onSigint = () => handleSignal("SIGINT");
   const onSigterm = () => handleSignal("SIGTERM");
-  Deno.addSignalListener("SIGINT", onSigint);
-  Deno.addSignalListener("SIGTERM", onSigterm);
+  process.on("SIGINT", onSigint);
+  process.on("SIGTERM", onSigterm);
 
   try {
     checkoutLock = await acquireCheckoutLock(checkoutLockName);
@@ -1843,7 +1939,7 @@ export async function runDurableCoreProof(
     ) {
       throw new Error("DURABLE_CORE_DEV_CONTAINER_UID_UNAVAILABLE");
     }
-    const hostUid = Deno.uid();
+    const hostUid = currentUid();
     if (
       hostUid === null ||
       !Number.isSafeInteger(hostUid) ||
@@ -2165,8 +2261,8 @@ export async function runDurableCoreProof(
   } catch (error) {
     cleanupFailure = error;
   } finally {
-    Deno.removeSignalListener("SIGINT", onSigint);
-    Deno.removeSignalListener("SIGTERM", onSigterm);
+    process.off("SIGINT", onSigint);
+    process.off("SIGTERM", onSigterm);
   }
   if (failure !== undefined && cleanupFailure !== undefined) {
     throw new AggregateError(
@@ -2186,9 +2282,9 @@ export async function runDurableCoreProof(
 }
 
 if (import.meta.main) {
-  if (Deno.args.length !== 0) {
+  if (process.argv.length > 2) {
     console.error("durable-core proving command accepts no flags");
-    Deno.exit(2);
+    process.exit(2);
   }
   try {
     const manifest = await runDurableCoreProof();
@@ -2198,6 +2294,6 @@ if (import.meta.main) {
     );
   } catch (error) {
     console.error(errorText(error));
-    Deno.exit(1);
+    process.exit(1);
   }
 }
