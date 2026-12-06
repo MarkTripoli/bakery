@@ -128,6 +128,7 @@ import {
   recordNotesDelivered,
   undeliveredStepNotes,
 } from "../execution/step-notes.ts";
+import { countRetiredAttempts } from "../execution/step-retry.ts";
 import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
@@ -1338,20 +1339,6 @@ async function findNextPlanKeys(
  * Appends the row of one step the plan asked for, idempotently, and returns
  * its key; or ends the run failed with a stable code and returns undefined.
  */
-async function retiredAttempts(
-  database: PgDatabase,
-  row: Pick<AdmissionStepRow, "organizationId" | "runId" | "stepKey">,
-): Promise<number> {
-  const result = await database.query<{ retired: number }>(
-    `select count(*)::int as retired
-       from bakery.run_steps
-      where organization_id = $1 and run_id = $2 and step_key = $3
-        and iteration < 0`,
-    [row.organizationId, row.runId, row.stepKey],
-  );
-  return result.rows[0]?.retired ?? 0;
-}
-
 async function appendPlanStep(
   transaction: PgTransactionClient,
   context: RunEndRow,
@@ -2342,7 +2329,7 @@ async function admitEngineStep(
       traceId: originalTraceId(due.row),
       stepKey: due.row.stepKey,
       iteration: due.row.iteration,
-      retries: await retiredAttempts(database, due.row),
+      retries: await countRetiredAttempts(database, due.row),
       action: due.action,
       input: due.input,
       ...(due.declaredOutput === undefined

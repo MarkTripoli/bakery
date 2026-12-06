@@ -7,6 +7,24 @@ function conflict(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
+export async function countRetiredAttempts(
+  client: Pick<PgTransactionClient, "query">,
+  row: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly stepKey: string;
+  },
+): Promise<number> {
+  const result = await client.query<{ retired: number }>(
+    `select count(*)::int as retired
+       from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key = $3
+        and iteration < 0`,
+    [row.organizationId, row.runId, row.stepKey],
+  );
+  return result.rows[0]?.retired ?? 0;
+}
+
 export async function retryFailedStep(
   transaction: PgTransactionClient,
   input: {
@@ -44,17 +62,16 @@ export async function retryFailedStep(
   if (stepRow.iteration !== 0) conflict("step_not_current");
   if (stepRow.status !== "failed") conflict("step_not_failed");
 
-  const retired = await transaction.query<{ retired: number }>(
-    `select count(*)::int as retired from bakery.run_steps
-      where organization_id = $1 and run_id = $2 and step_key = $3
-        and iteration < 0`,
-    [organizationId, runId, stepRow.step_key],
-  );
+  const retired = await countRetiredAttempts(transaction, {
+    organizationId,
+    runId,
+    stepKey: stepRow.step_key,
+  });
   await transaction.query(
     `update bakery.run_steps
         set iteration = $4, updated_at = now(), version = version + 1
       where organization_id = $1 and run_id = $2 and id = $3`,
-    [organizationId, runId, stepId, -((retired.rows[0]?.retired ?? 0) + 1)],
+    [organizationId, runId, stepId, -(retired + 1)],
   );
   await reopenFailedRun(transaction, {
     organizationId,
