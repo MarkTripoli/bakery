@@ -974,10 +974,15 @@ test.describe("auth journey", () => {
     expect(forbiddenResponse.status()).toBe(403);
     const forbiddenBody = await forbiddenResponse.json() as { code?: string };
     expect(forbiddenBody.code).toBe("AUTH_FORBIDDEN");
-    await expect(forbiddenPage).toHaveURL("/organizations?reason=forbidden");
-    await expect(forbiddenPage.getByTestId("forbidden-state")).toBeVisible();
+    await expect(forbiddenPage).toHaveURL("/");
+    await expect(forbiddenPage.getByTestId("startup-error")).toBeVisible();
     await expect(
-      forbiddenPage.getByRole("heading", { name: "Access forbidden" }),
+      forbiddenPage.getByRole("heading", {
+        name: "Your account is turned off",
+      }),
+    ).toBeVisible();
+    await expect(
+      forbiddenPage.getByRole("button", { name: "Sign out", exact: true }),
     ).toBeVisible();
     await expectNoAxeViolations(forbiddenPage);
 

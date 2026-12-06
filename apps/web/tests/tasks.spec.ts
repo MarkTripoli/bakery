@@ -1071,20 +1071,21 @@ test.describe("tasks organization restore", () => {
       .toBeVisible();
   });
 
-  test("a forbidden lookup says so, offers another organization and no Try again", async ({ page }) => {
+  test("a forbidden lookup says the account is turned off, offers Sign out and no Try again", async ({ page }) => {
     await page.route(
       "**/v1/organizations",
       (route) => route.fulfill(organizationsProblem(403, "AUTH_FORBIDDEN")),
     );
     await page.goto("/tasks");
     await expect(page.getByRole("heading", {
-      name: "You do not have access to this organization",
+      name: "Your account is turned off",
     })).toBeVisible();
-    await expect(page.getByRole("button", {
-      name: "Choose another organization",
-    })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out", exact: true }))
+      .toBeVisible();
     await expect(page.getByRole("button", { name: "Try again", exact: true }))
       .toHaveCount(0);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await still(page, "account-off");
     await expect(page.locator('[data-ui-component="taskInbox"]'))
       .toHaveCount(0);
   });

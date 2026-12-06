@@ -2787,9 +2787,6 @@
   "shell.startup.signedOut.title": "⟪You are signed out⟫",
   "shell.startup.signedOut.body": "⟪Sign in again to carry on.⟫",
   "shell.startup.signedOut.action": "⟪Sign in⟫",
-  "shell.startup.noAccess.title": "⟪You do not have access to this organization⟫",
-  "shell.startup.noAccess.body": "⟪Ask an organization administrator for access, or choose another organization.⟫",
-  "shell.startup.noAccess.action": "⟪Choose another organization⟫",
   "shell.startup.verify.title": "⟪Confirm it is you⟫",
   "shell.startup.verify.body": "⟪Bakery needs you to verify your identity before it shows this organization.⟫",
   "shell.startup.verify.action": "⟪Verify⟫",
@@ -9725,5 +9722,7 @@
   "tasks.run.stepReason.pushCommitMismatch": "⟪The saved commits don't match the commit this step names, so nothing was pushed.⟫",
   "tasks.run.stepReason.pushBaseMissing": "⟪GitHub doesn't have the commit this run started from, so nothing was pushed.⟫",
   "tasks.run.stepReason.pushBranchExists": "⟪This branch already exists on GitHub with other commits, so nothing was pushed.⟫",
-  "tasks.run.stepReason.pushNotAllowed": "⟪The GitHub connection can't push to this repository, so nothing was pushed.⟫"
+  "tasks.run.stepReason.pushNotAllowed": "⟪The GitHub connection can't push to this repository, so nothing was pushed.⟫",
+  "shell.startup.accountOff.title": "⟪Your account is turned off⟫",
+  "shell.startup.accountOff.body": "⟪You can't use Bakery with this account right now. Ask your organization's admin to turn it back on.⟫"
 }
