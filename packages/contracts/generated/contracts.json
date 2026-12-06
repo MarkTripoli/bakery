@@ -89255,6 +89255,39 @@
                 "maxLength": 65536,
                 "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases. Each array item follows this format."
               }
+            },
+            "description": {
+              "description": "Markdown document of this task to use as the pull request description, instead of body. Bakery reads it back from GitHub after opening and refuses the step if GitHub's text differs from the document.",
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "OpenPullRequestInput.description.artifactId immutable artifact identifier."
+                },
+                "versionId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "OpenPullRequestInput.description.versionId immutable artifact-version identifier."
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "OpenPullRequestInput.description.sha256 lowercase content digest."
+                }
+              },
+              "required": [
+                "artifactId",
+                "versionId",
+                "sha256"
+              ],
+              "additionalProperties": false
+            },
+            "draft": {
+              "description": "Opens the pull request as a draft when true; omitted or false, it opens ready for review. A pull request already open from the branch keeps its state.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -353147,6 +353180,39 @@
             "maxLength": 65536,
             "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases. Each array item follows this format."
           }
+        },
+        "description": {
+          "description": "Markdown document of this task to use as the pull request description, instead of body. Bakery reads it back from GitHub after opening and refuses the step if GitHub's text differs from the document.",
+          "type": "object",
+          "properties": {
+            "artifactId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "OpenPullRequestInput.description.artifactId immutable artifact identifier."
+            },
+            "versionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "OpenPullRequestInput.description.versionId immutable artifact-version identifier."
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "OpenPullRequestInput.description.sha256 lowercase content digest."
+            }
+          },
+          "required": [
+            "artifactId",
+            "versionId",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        "draft": {
+          "description": "Opens the pull request as a draft when true; omitted or false, it opens ready for review. A pull request already open from the branch keeps its state.",
+          "type": "boolean"
         }
       },
       "required": [
