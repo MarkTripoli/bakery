@@ -26,7 +26,7 @@ import {
 export const MANIFEST_FILE = "manifest.json";
 export const CHECKSUMS_FILE = "SHA256SUMS";
 /**
- * Written by backup.sh, in shell, when it cannot build the manifest (Deno or the
+ * Written by backup.sh, in shell, when it cannot build the manifest (Node or the
  * release checkout is missing). The set keeps its dumps so the bytes exist, but
  * it declares itself incomplete: it is never `latest`, never counts as the
  * newest good set, and no restore may use it.

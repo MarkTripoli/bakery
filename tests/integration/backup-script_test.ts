@@ -1,6 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
-import { toolsWithoutDeno } from "../helpers/backup-sandbox-release.ts";
+import {
+  nodeExecutable,
+  toolsWithoutNode,
+} from "../helpers/backup-sandbox-release.ts";
 import {
   entries,
   KEY_MATERIAL,
@@ -237,11 +240,12 @@ Deno.test("the verify command accepts a finished set and refuses a tampered one"
     const name = /BACKUP_COMPLETED (\S+)/.exec(done.stdout)![1];
     const set = join(box.backups, name);
     const verify = (...extra: string[]) =>
-      new Deno.Command(Deno.execPath(), {
+      new Deno.Command(nodeExecutable(), {
         args: [
-          "run",
-          "--no-prompt",
-          `--allow-read=${set}`,
+          "--permission",
+          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+          `--allow-fs-read=${REPO}/`,
+          `--allow-fs-read=${set}/`,
           join(REPO, "scripts/deploy/backup-manifest.ts"),
           "verify",
           set,
@@ -374,10 +378,10 @@ Deno.test("with the release checkout missing the dumps are still taken, kept as 
   });
 });
 
-Deno.test("with Deno missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
+Deno.test("with Node missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
   await withSandbox({}, async (box) => {
-    await Deno.remove(join(box.bin, "deno"));
-    const tools = await toolsWithoutDeno(box.dir);
+    await Deno.remove(join(box.bin, "node"));
+    const tools = await toolsWithoutNode(box.dir);
     const result = await box.run({ PATH: `${box.bin}:${tools}` });
     await assertKeptIncomplete(box, result, null);
   });
@@ -405,11 +409,13 @@ Deno.test("the verify command can check a key file against the recorded fingerpr
     const set = join(box.backups, name);
     const keyFile = join(box.dir, "etc/bakery/secrets.key");
     const verify = async (file: string) => {
-      const output = await new Deno.Command(Deno.execPath(), {
+      const output = await new Deno.Command(nodeExecutable(), {
         args: [
-          "run",
-          "--no-prompt",
-          `--allow-read=${set},${file}`,
+          "--permission",
+          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+          `--allow-fs-read=${REPO}/`,
+          `--allow-fs-read=${set}/`,
+          `--allow-fs-read=${file}`,
           join(REPO, "scripts/deploy/backup-manifest.ts"),
           "verify",
           set,

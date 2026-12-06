@@ -9,7 +9,10 @@
  * licence question: anything outside `allow` needs a policy entry the owner
  * approved (`exceptions`) or flagged (`pendingOwnerDecision`).
  */
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { z } from "zod";
+import { runCommand } from "../ci/run-command.ts";
 
 export type Ecosystem = "pnpm" | "deno-npm" | "jsr";
 export type Status =
@@ -538,17 +541,13 @@ const run = async (
   args: string[],
   env: Record<string, string> = {},
 ): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
-  const output = await new Deno.Command(command, {
-    args,
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  const decoder = new TextDecoder();
+  const output = await runCommand(command, args, {
+    env: { ...process.env as Record<string, string>, ...env },
+  });
   return {
     ok: output.success,
-    stdout: decoder.decode(output.stdout),
-    stderr: decoder.decode(output.stderr),
+    stdout: output.stdout.toString("utf8"),
+    stderr: output.stderr.toString("utf8"),
   };
 };
 
@@ -594,8 +593,9 @@ const readDenoCachedLicence = async (
 ): Promise<string | null> => {
   try {
     const manifest = JSON.parse(
-      await Deno.readTextFile(
+      await readFile(
         `${npmCache}/registry.npmjs.org/${name}/${version}/package.json`,
+        "utf8",
       ),
     ) as { license?: unknown; licenses?: unknown };
     if (manifest.license !== undefined) {
@@ -734,9 +734,9 @@ export const paths = {
 };
 
 export const loadPolicy = async (path = paths.policy): Promise<Policy> =>
-  PolicySchema.parse(JSON.parse(await Deno.readTextFile(path)));
+  PolicySchema.parse(JSON.parse(await readFile(path, "utf8")));
 export const loadReport = async (path = paths.report): Promise<Report> =>
-  ReportSchema.parse(JSON.parse(await Deno.readTextFile(path)));
+  ReportSchema.parse(JSON.parse(await readFile(path, "utf8")));
 
 /** Reads the repo files and runs the gate. `withRescan` also re-runs pnpm. */
 export const checkRepository = async (options: {
@@ -744,11 +744,13 @@ export const checkRepository = async (options: {
   pnpmLockPath?: string;
   denoLockPath?: string;
 }): Promise<CheckResult> => {
-  const pnpmLockText = await Deno.readTextFile(
+  const pnpmLockText = await readFile(
     options.pnpmLockPath ?? paths.pnpmLock,
+    "utf8",
   );
-  const denoLockText = await Deno.readTextFile(
+  const denoLockText = await readFile(
     options.denoLockPath ?? paths.denoLock,
+    "utf8",
   );
   return checkReport({
     report: await loadReport(),
@@ -765,7 +767,7 @@ const optionValue = (
   args.find((arg) => arg.startsWith(`${flag}=`))?.slice(flag.length + 1);
 
 const main = async (): Promise<number> => {
-  const args = Deno.args;
+  const args = process.argv.slice(2);
   if (args.includes("--write")) {
     const policy = await loadPolicy();
     const pnpmScan = await scanPnpm();
@@ -776,13 +778,13 @@ const main = async (): Promise<number> => {
       return 1;
     }
     const report = await buildReport({
-      pnpmLockText: await Deno.readTextFile(paths.pnpmLock),
-      denoLockText: await Deno.readTextFile(paths.denoLock),
+      pnpmLockText: await readFile(paths.pnpmLock, "utf8"),
+      denoLockText: await readFile(paths.denoLock, "utf8"),
       policy,
       pnpmScan,
       npmCache: await denoNpmCache(),
     });
-    await Deno.writeTextFile(
+    await writeFile(
       paths.report,
       JSON.stringify(report, null, 2) + "\n",
     );
@@ -823,4 +825,4 @@ const main = async (): Promise<number> => {
   return 2;
 };
 
-if (import.meta.main) Deno.exit(await main());
+if (import.meta.main) process.exit(await main());

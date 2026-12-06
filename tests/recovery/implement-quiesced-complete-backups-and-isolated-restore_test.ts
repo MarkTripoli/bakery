@@ -21,7 +21,7 @@ import {
   withDrillFixture,
 } from "../helpers/backup-drill-fixture.ts";
 import { entries, withSandbox } from "../helpers/backup-script-sandbox.ts";
-import { toolsWithoutDeno } from "../helpers/backup-sandbox-release.ts";
+import { toolsWithoutNode } from "../helpers/backup-sandbox-release.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -239,8 +239,8 @@ Deno.test("a failed store capture leaves no set at all, and a set backup.sh coul
   });
   await withSandbox({}, async (box) => {
     // The manifest builder is missing: the dumps are kept as an incomplete set.
-    await Deno.remove(join(box.bin, "deno"));
-    const tools = await toolsWithoutDeno(box.dir);
+    await Deno.remove(join(box.bin, "node"));
+    const tools = await toolsWithoutNode(box.dir);
     const unfinished = await box.run({ PATH: `${box.bin}:${tools}` });
     assertEquals(unfinished.code, 70, unfinished.stderr);
     const names = await entries(box.backups);
