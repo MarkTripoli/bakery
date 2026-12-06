@@ -8372,9 +8372,15 @@ test("a guest sent no Raw output is told to ask the task's owner why a step fail
     error: { message: "fatal: boom" },
   }]);
   await refuseGuestOutputs(page);
+  for (const read of ["requests", "requests/mine"]) {
+    await page.route(
+      `**/v1/runs/${runId}/${read}*`,
+      (route) => route.fulfill({ json: { requests: [] } }),
+    );
+  }
   await page.route(
-    `**/v1/runs/${runId}/requests/mine*`,
-    (route) => route.fulfill({ json: { requests: [] } }),
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("failed")]) }),
   );
   await page.reload();
   await expect(page.locator('[data-placement="line"]')).toHaveText(
