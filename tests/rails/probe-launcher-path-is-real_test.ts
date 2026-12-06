@@ -17,7 +17,7 @@ const repoRoot = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 Deno.test("the default launcher is the file the repository ships", async () => {
   assertEquals(
     SERVER_ARTIFACT_PROBE_LAUNCHER,
-    `${repoRoot}/infra/server-exec/artifact-probe.sh`,
+    `${repoRoot}/infra/server-exec/artifact-probe.mjs`,
   );
   const info = await Deno.stat(SERVER_ARTIFACT_PROBE_LAUNCHER);
   assert(info.isFile, "the default launcher is not a file");
