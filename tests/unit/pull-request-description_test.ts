@@ -10,12 +10,14 @@ const REF = {
 
 type Row = {
   sha256: string;
+  publicationStatus: string;
   mediaType: string;
   content: Uint8Array | null;
 };
 
 const markdown = (text: string): Row => ({
   sha256: REF.sha256,
+  publicationStatus: "current",
   mediaType: "text/markdown",
   content: new TextEncoder().encode(text),
 });
@@ -49,6 +51,13 @@ Deno.test("a version of another task or with another digest is refused as unknow
     kind: "refused",
     reason: "description_unknown",
   });
+});
+
+Deno.test("a version that is not current is refused, whatever it says", async () => {
+  assertEquals(
+    await read({ ...markdown("Text"), publicationStatus: "refused" }),
+    { kind: "refused", reason: "description_not_current" },
+  );
 });
 
 Deno.test("a version that is not text, or not valid UTF-8, is refused", async () => {

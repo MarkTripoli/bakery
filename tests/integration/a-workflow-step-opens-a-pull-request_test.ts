@@ -439,6 +439,15 @@ Deno.test("a delivery.open_pull_request step opens the pull request from a descr
       text: "  \n",
       mediaType: "text/markdown",
     });
+    const withdrawn = await seedMarkdown(fixture, seed, runId, {
+      name: "pr-withdrawn",
+      text,
+      mediaType: "text/markdown",
+    });
+    await fixture.pgDatabase.query(
+      "update bakery.artifact_versions set publication_status = 'refused' where id = $1",
+      [withdrawn.versionId],
+    );
     const attempt = (stepKey: string, input: Record<string, unknown>) =>
       runner.run({
         organizationId: seed!.organizationId,
@@ -473,6 +482,10 @@ Deno.test("a delivery.open_pull_request step opens the pull request from a descr
     assertEquals(
       refusal(await attempt("desc-blank", { description: blank })),
       ["failed", "PULL_REQUEST_DESCRIPTION_REFUSED", "description_blank"],
+    );
+    assertEquals(
+      refusal(await attempt("desc-withdrawn", { description: withdrawn })),
+      ["failed", "PULL_REQUEST_DESCRIPTION_REFUSED", "description_not_current"],
     );
     assertEquals(
       refusal(await attempt("desc-both", { description, body: "Other" })),

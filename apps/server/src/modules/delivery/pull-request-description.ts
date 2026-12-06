@@ -10,6 +10,7 @@ type DescriptionRef = Readonly<{
 
 type DescriptionRow = Readonly<{
   sha256: string;
+  publicationStatus: string;
   mediaType: string;
   content: Uint8Array | null;
 }>;
@@ -27,7 +28,8 @@ export async function readPullRequestDescription(
   }>,
 ): Promise<PullRequestDescription> {
   const row = (await transaction.query<DescriptionRow>(
-    `select version.sha256, version.media_type as "mediaType", version.content
+    `select version.sha256, version.publication_status as "publicationStatus",
+            version.media_type as "mediaType", version.content
        from bakery.artifact_versions version
       where version.organization_id = $1 and version.task_id = $2
         and version.artifact_id = $3 and version.id = $4`,
@@ -40,6 +42,9 @@ export async function readPullRequestDescription(
   )).rows[0];
   if (row === undefined || row.sha256 !== request.reference.sha256) {
     return { kind: "refused", reason: "description_unknown" };
+  }
+  if (row.publicationStatus !== "current") {
+    return { kind: "refused", reason: "description_not_current" };
   }
   if (!row.mediaType.startsWith("text/") || row.content === null) {
     return { kind: "refused", reason: "description_not_text" };
