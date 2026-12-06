@@ -8,6 +8,8 @@ import {
   seedTaskAndRepository,
 } from "../helpers/github-intake/seed.ts";
 import {
+  type Fixture,
+  removeRunSeed,
   type Seed,
   seedRun,
   seedViewer,
@@ -139,6 +141,159 @@ Deno.test("a delivery.open_pull_request step opens the pull request as the run's
           [viewer.provider_user_id],
         );
       }
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
+const JUDGED_HEAD = "0123456789abcdef0123456789abcdef01234567";
+const OTHER_HEAD = "fedcba9876543210fedcba9876543210fedcba98";
+
+async function seedDocument(
+  fixture: Fixture,
+  seed: Seed,
+  runId: string,
+  judged: { name: string; subjectHeadSha: string; verdict: string },
+): Promise<{ artifactId: string; versionId: string; sha256: string }> {
+  const content = new TextEncoder().encode(`Verdict: ${judged.verdict}`);
+  const digest = await crypto.subtle.digest("SHA-256", content);
+  const sha256 = Array.from(
+    new Uint8Array(digest),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const artifactId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.artifacts (id, organization_id, task_id, artifact_type,
+       name)
+     values ($1, $2, $3, 'other', $4)`,
+    [artifactId, seed.organizationId, seed.taskId, judged.name],
+  );
+  const inserted = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.artifact_versions (organization_id, artifact_id,
+       task_id, revision, author_id, subject_revision, metadata, content,
+       sha256, size_bytes, media_type, run_id, publication_status)
+     values ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, 'text/markdown', $10,
+       'current')
+     returning id`,
+    [
+      seed.organizationId,
+      artifactId,
+      seed.taskId,
+      fixture.adminId,
+      judged.subjectHeadSha,
+      JSON.stringify({ immutable: true, documentVerdict: judged.verdict }),
+      content,
+      sha256,
+      content.byteLength,
+      runId,
+    ],
+  );
+  return { artifactId, versionId: inserted.rows[0]!.id, sha256 };
+}
+
+Deno.test("a delivery.open_pull_request step opens nothing until its evidence is current and shows the facts it names", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const runner = createOpenPullRequestStepRunner({
+      database: fixture.runtimePgDatabase!,
+      registration: {
+        database: fixture.runtimePgDatabase!,
+        github: fixture.github.client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+    });
+    const current = await seedDocument(fixture, seed, runId, {
+      name: "verification-current",
+      subjectHeadSha: JUDGED_HEAD,
+      verdict: "approve",
+    });
+    const stale = await seedDocument(fixture, seed, runId, {
+      name: "verification-stale",
+      subjectHeadSha: OTHER_HEAD,
+      verdict: "approve",
+    });
+    const changes = await seedDocument(fixture, seed, runId, {
+      name: "verification-changes",
+      subjectHeadSha: JUDGED_HEAD,
+      verdict: "changes",
+    });
+    const attempt = (stepKey: string, evidence: unknown[], headSha?: string) =>
+      runner.run({
+        organizationId: seed!.organizationId,
+        runId,
+        taskId: seed!.taskId,
+        repositoryId: seed!.repositoryId,
+        requestedBy: fixture.adminId,
+        traceId: crypto.randomUUID().replaceAll("-", ""),
+        stepKey,
+        iteration: 1,
+        action: "delivery.open_pull_request",
+        input: {
+          headBranch: `bakery/${stepKey}`,
+          title: stepKey,
+          ...(headSha === undefined ? {} : { headSha }),
+          evidence,
+          evidenceFacts: ["status=approve"],
+        },
+      });
+    const refusal = (result: Awaited<ReturnType<typeof attempt>>) => [
+      result.kind,
+      (result as { code?: string }).code,
+      (result as { message?: string }).message,
+    ];
+
+    assertEquals(
+      refusal(await attempt("gate-stale", [stale], JUDGED_HEAD)),
+      [
+        "failed",
+        "PUBLICATION_GATE_REFUSED",
+        `evidence_stale:${stale.versionId}`,
+      ],
+    );
+    assertEquals(
+      refusal(await attempt("gate-changes", [changes], JUDGED_HEAD)),
+      [
+        "failed",
+        "PUBLICATION_GATE_REFUSED",
+        `evidence_fact_unmet:${changes.versionId}:status`,
+      ],
+    );
+    assertEquals(
+      refusal(await attempt("gate-unnamed-head", [current])),
+      [
+        "failed",
+        "PUBLICATION_GATE_REFUSED",
+        "The step lists evidence but names no headSha to hold it to.",
+      ],
+    );
+    assertEquals(
+      refusal(
+        await attempt(
+          "gate-forged",
+          [{ ...current, sha256: "0".repeat(64) }],
+          JUDGED_HEAD,
+        ),
+      ),
+      [
+        "failed",
+        "PUBLICATION_GATE_REFUSED",
+        `evidence_unknown:${current.versionId}`,
+      ],
+    );
+    assertEquals(fixture.github.openedPullRequests().length, 0);
+
+    const opened = await attempt("gate-current", [current], JUDGED_HEAD);
+    assertEquals(opened.kind, "completed", JSON.stringify(opened));
+    assertEquals(fixture.github.openedPullRequests().length, 1);
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
       await removeSeed(fixture, seed);
     }
     await fixture.finish();
