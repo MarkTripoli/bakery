@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
-import { rows, seedPlanRun, setRow } from "../helpers/plan-run.ts";
+import { rows, seedPlanRun, setRow, state } from "../helpers/plan-run.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { compiled, noop, stop } from "../helpers/workflow-interpreter.ts";
@@ -187,6 +187,41 @@ Deno.test("a stop whose outcome is done ends the run as completed, not stopped (
     assertEquals(run.status, "completed");
     assertEquals(run.workflowStop, null);
   }));
+
+for (
+  const [outcome, ending] of [
+    ["needs_human", "canceled"],
+    ["done", "completed"],
+  ]
+) {
+  Deno.test(`a stop with outcome ${outcome} ends the task with its run and announces both (#429)`, () =>
+    withWorkerFixture(async (fixture) => {
+      const seeded = await settle(fixture, outcome);
+      const ended = await state(fixture, seeded);
+      assertEquals(
+        [ended.run.status, ended.task.status, ended.run.owner],
+        [ending, ending, null],
+      );
+      const announced = await fixture.pgDatabase.query<{ type: string }>(
+        `select event.event_type as type from bakery.domain_events as event
+           join (
+             select id, version, 'run.updated' as type
+               from bakery.workflow_runs where id = $1
+             union all
+             select id, version, 'tasks.updated' from bakery.tasks where id = $2
+           ) as latest
+             on latest.id = event.aggregate_id
+            and latest.version = event.aggregate_version
+            and latest.type = event.event_type
+          order by event.event_type`,
+        [seeded.job.runId, seeded.job.taskId],
+      );
+      assertEquals(
+        announced.rows.map((event) => event.type),
+        ["run.updated", "tasks.updated"],
+      );
+    }));
+}
 
 Deno.test("a stop and a rejection end a run with different names", () =>
   withWorkerFixture(async (fixture) => {

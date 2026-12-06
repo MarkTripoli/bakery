@@ -42,6 +42,8 @@ import {
   durationText,
   endedRunLine,
   type FileCheckLine,
+  lapsedSignOff,
+  lapsedSignOffLine,
   mergeByTime,
   passName,
   publishRefusal,
@@ -363,6 +365,7 @@ export function TaskRunSection(
     t,
     approvalSubject(content, video),
     approvalStepName,
+    stepApproval.step?.stepKey ?? null,
   );
   const seatRoute = stepApproval.approval?.route ?? null;
   const seatLabel = seatRoute === null
@@ -385,6 +388,7 @@ export function TaskRunSection(
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
     : null;
+  const lapsed = lapsedSignOff(run.data?.status, stepApproval.steps);
   const outcomePerson = outcome === null
     ? null
     : stepApproval.nameOf(outcome.decidedBy) ??
@@ -542,6 +546,22 @@ export function TaskRunSection(
     failure.problem.status === 403;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
+  const restartOffer = startRun === undefined || runOfferingTries === runId
+    ? null
+    : (
+      <>
+        <UI.Inline>
+          <UI.Button
+            variant="secondary"
+            disabled={restarting}
+            onClick={() => setRestarting(true)}
+          >
+            {t("tasks.run.startNew")}
+          </UI.Button>
+        </UI.Inline>
+        {restarting ? startRun : null}
+      </>
+    );
   // The run's state is written once, on one line, beside its badge (#57).
   const runLine = (() => {
     if (!validRun || !run.data) return null;
@@ -551,18 +571,24 @@ export function TaskRunSection(
         <UI.Text data-placement="line">{t("tasks.video.recutStopped")}</UI.Text>
       );
     }
-    if (outcome !== null && outcomePerson !== null) {
+    const signOffEnding = lapsed !== null
+      ? lapsedSignOffLine(t, lapsed)
+      : outcome === null || outcomePerson === null
+      ? null
+      : outcome.decision === "reject"
+      ? copy.rejected(outcomePerson)
+      : outcome.note === ""
+      ? t("tasks.stepApproval.outcome.changes", { name: outcomePerson })
+      : t("tasks.stepApproval.outcome.changesNote", {
+        name: outcomePerson,
+        note: outcome.note,
+      });
+    if (signOffEnding !== null) {
       return (
-        <UI.Text data-placement="line">
-          {outcome.decision === "reject"
-            ? copy.rejected(outcomePerson)
-            : outcome.note === ""
-            ? t("tasks.stepApproval.outcome.changes", { name: outcomePerson })
-            : t("tasks.stepApproval.outcome.changesNote", {
-              name: outcomePerson,
-              note: outcome.note,
-            })}
-        </UI.Text>
+        <UI.Stack gap="compact">
+          <UI.Text data-placement="line">{signOffEnding}</UI.Text>
+          {restartOffer}
+        </UI.Stack>
       );
     }
     if (stop !== null) return null;
@@ -721,23 +747,7 @@ export function TaskRunSection(
             {line === undefined
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
-            {startRun === undefined || runOfferingTries === runId
-              ? null
-              : (
-                <UI.Inline>
-                  <UI.Button
-                    variant="secondary"
-                    disabled={restarting}
-                    onClick={() => setRestarting(true)}
-                  >
-                    {t("tasks.run.startNew")}
-                  </UI.Button>
-                </UI.Inline>
-              )}
-            {startRun !== undefined && runOfferingTries !== runId &&
-                restarting
-              ? startRun
-              : null}
+            {restartOffer}
           </UI.Stack>
         );
       }
@@ -934,6 +944,7 @@ export function TaskRunSection(
             ),
             formatRowTime,
             stop?.stepId,
+            lapsed?.id,
           ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
             .map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
@@ -982,7 +993,7 @@ export function TaskRunSection(
                     ? RUN_TONES.canceled
                     : outcome !== null
                     ? outcome.decision === "reject" ? "danger" : "warning"
-                    : stop !== null
+                    : stop !== null || lapsed !== null
                     ? "neutral"
                     : agentWait !== null || waitingOnModel ||
                         (waitingOnYou && slowCut === null)
@@ -993,7 +1004,7 @@ export function TaskRunSection(
                     ? t("tasks.run.status.canceled")
                     : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
-                    : stop !== null
+                    : stop !== null || lapsed !== null
                     ? t("tasks.run.stopped.badge")
                     : waitingOnYou && slowCut === null
                     ? t("tasks.stepApproval.badge")
@@ -1029,13 +1040,14 @@ export function TaskRunSection(
               : null}
           </UI.Inline>
           {runLine}
-          {stop === null
-            ? null
-            : (
+          {stop === null ? null : (
+            <UI.Stack gap="compact">
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
                 <UI.Text>{stop.reason}</UI.Text>
               </UI.InlineNotice>
-            )}
+              {restartOffer}
+            </UI.Stack>
+          )}
           {phase === undefined ? null : (
             <UI.Text variant="muted">
               {t("tasks.run.phase", {
@@ -1120,7 +1132,7 @@ export function TaskRunSection(
                     ? t("tasks.run.status.canceled")
                     : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
-                    : stop !== null
+                    : stop !== null || lapsed !== null
                     ? t("tasks.run.stopped.badge")
                     : agentWait !== null
                     ? t("tasks.agentWait.badge")
@@ -1376,6 +1388,10 @@ export function TaskRunSection(
                               step.id === selectedStepId
                             ),
                             t,
+                            undefined,
+                            undefined,
+                            undefined,
+                            lapsed?.id,
                           )[0]?.reason}
                           // With one step there is no Step select to say which step this is.
                           stepName={steps.data.items.length === 1

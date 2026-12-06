@@ -120,6 +120,7 @@ export function StepApprovalPane(
     t,
     approvalSubject(content, video),
     read.step ? stepPhrase(t, read.step) : stepName(null),
+    read.step?.stepKey ?? null,
     lastRound,
   );
   const title = route === null

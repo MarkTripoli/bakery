@@ -17,6 +17,9 @@ export const TaskApprovalPolicySchema = z.object({
   review: z.enum(["automatic", "human_approval"]).optional().describe(
     "How a clean reviewed candidate proceeds: `automatic` (or omitted) lets it merge once checks and review pass; `human_approval` also requires a person to approve that exact candidate (a run_stage approval) before it may merge.",
   ),
+  gates: z.enum(["plan", "none"]).optional().describe(
+    "Whether a preset run of this task pauses for a person to approve the plan it writes, used when neither the run request nor an earlier run of the task chose.",
+  ),
 }).strict().describe(
   "Stage policy snapshot stored on a task at creation; its digest binds every approval to the policy in force.",
 );

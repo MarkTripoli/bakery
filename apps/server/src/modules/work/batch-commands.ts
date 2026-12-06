@@ -13,6 +13,7 @@ import {
 import { postgresErrorCode } from "../../platform/postgres-errors.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { parseMicroUsd } from "./budget.ts";
+import { openSignOffOnEndedRun } from "./ended-runs.ts";
 import { authorizeTicketAdmission } from "./ticket-request-command.ts";
 import { smallestBatchSpend } from "./batch-startable.ts";
 import type { BudgetRuntimeConfig } from "@bakery/config";
@@ -253,6 +254,7 @@ async function readWaitingOn(
           and question.task_id = run.task_id
         where issue.organization_id = $1 and issue.batch_id = $2
           and issue.state = 'started' and question.status = 'open'
+          and not (${openSignOffOnEndedRun("question")})
           and (question.run_id is null or question.run_id = run.id)
           and ($4::timestamptz is null
                or (question.created_at, question.id) > ($4, $5::uuid))

@@ -23994,7 +23994,7 @@ export const clientManifest = {
           ]
         },
         "gates": {
-          "description": "Whether a preset run pauses for a person to approve the plan the run writes: plan pauses at the plan sign-off, none does not. Accepted only with a presetId whose definition declares a gates input (the Deliver templates), otherwise 422 gates_not_accepted; omitted means plan.",
+          "description": "Whether a preset run pauses for a person to approve the plan the run writes: plan pauses at the plan sign-off, none does not. Accepted only with a presetId whose definition declares a gates input (the Deliver templates), otherwise 422 gates_not_accepted; omitted keeps the choice of the task's latest run that made one, else plan.",
           "type": "string",
           "enum": [
             "plan",
@@ -25074,7 +25074,7 @@ export const clientManifest = {
           ]
         },
         "approvalPolicy": {
-          "description": "Stage policy snapshot for the task, an object with `plan` set to `automatic` or `human_approval`, and optionally `review` set to `automatic` or `human_approval`. Omitted means `{\"plan\":\"automatic\"}`; plan `human_approval` makes runs.create require a valid approvalId for the approved plan revision, and review `human_approval` makes a clean reviewed candidate wait for an approved run_stage approval before it may merge. TaskCreate.approvalPolicy must contain at most 1000 UTF-8 bytes.",
+          "description": "Stage policy snapshot for the task, an object with `plan` set to `automatic` or `human_approval`, and optionally `review` set to `automatic` or `human_approval` and `gates` set to `plan` or `none` (the plan sign-off choice a preset run follows when neither its request nor an earlier run of the task chose). Omitted means `{\"plan\":\"automatic\"}`; plan `human_approval` makes runs.create require a valid approvalId for the approved plan revision, and review `human_approval` makes a clean reviewed candidate wait for an approved run_stage approval before it may merge. TaskCreate.approvalPolicy must contain at most 1000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -43778,6 +43778,10 @@ export const clientManifest = {
               "planningOnly": {
                 "description": "Whether the task is planning only and run admission is refused.",
                 "type": "boolean"
+              },
+              "stopped": {
+                "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -61344,7 +61348,8 @@ export const clientManifest = {
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
                   "reviewer_unavailable",
-                  "review_failed"
+                  "review_failed",
+                  "verifier_requested_changes"
                 ],
                 "description": "Machine-readable reason for the decision, such as clean, repair_selected, repeated_blocker or repair_cycles_exhausted."
               },
@@ -61547,6 +61552,21 @@ export const clientManifest = {
                 ],
                 "additionalProperties": false
               },
+              "verdictArtifactId": {
+                "description": "DeliveryDecision.verdictArtifactId may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Artifact holding the document that asked for changes to the built candidate; present only when the reason is verifier_requested_changes, and null when that document cannot be found."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -61691,7 +61711,8 @@ export const clientManifest = {
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
                   "reviewer_unavailable",
-                  "review_failed"
+                  "review_failed",
+                  "verifier_requested_changes"
                 ],
                 "description": "Machine-readable reason for that decision, such as clean, repair_selected, repeated_blocker or repair_cycles_exhausted."
               },
@@ -68914,6 +68935,10 @@ export const clientManifest = {
         },
         "planningOnly": {
           "description": "Whether the task is planning only and run admission is refused.",
+          "type": "boolean"
+        },
+        "stopped": {
+          "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
           "type": "boolean"
         }
       },
@@ -98750,7 +98775,8 @@ export const clientManifest = {
                         "repair_time_exhausted",
                         "repair_budget_exhausted",
                         "reviewer_unavailable",
-                        "review_failed"
+                        "review_failed",
+                        "verifier_requested_changes"
                       ],
                       "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
                     },
@@ -99643,7 +99669,8 @@ export const clientManifest = {
                               "repair_time_exhausted",
                               "repair_budget_exhausted",
                               "reviewer_unavailable",
-                              "review_failed"
+                              "review_failed",
+                              "verifier_requested_changes"
                             ],
                             "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
                           },
@@ -140877,7 +140904,7 @@ export const clientManifest = {
                     "name": {
                       "type": "string",
                       "maxLength": 64,
-                      "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+                      "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
                     },
                     "type": {
                       "type": "string",

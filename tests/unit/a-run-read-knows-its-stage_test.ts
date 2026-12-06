@@ -41,6 +41,16 @@ Deno.test("a run read without a stage shows no ending", () => {
   assertEquals(stageEnding({ status: "failed", stage: "plan" }), "failed");
 });
 
+Deno.test("a stopped task's run reads Stopped, and a person's cancel does not", () => {
+  const ending = (status: "failed" | "canceled", stopped?: boolean) =>
+    stageEnding({ status, stage: "plan" }, stopped);
+  assertEquals(ending("canceled", true), "stopped");
+  assertEquals(ending("failed", true), "stopped");
+  assertEquals(ending("canceled", false), "canceled");
+  assertEquals(ending("canceled"), "canceled");
+  assertEquals(ending("failed", false), "failed");
+});
+
 Deno.test("a run with no step yet is planning", async () => {
   const { stage } = await deliver();
   assertEquals(stage(), "plan");

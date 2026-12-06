@@ -1338,6 +1338,34 @@ test.describe("what a step was given", () => {
     await expect(givenButton(page)).toBeFocused();
   });
 
+  for (
+    const [value, word] of [["changes", "Changes"], ["approve", "Approve"]]
+  ) {
+    test(`a review given to a step shows its verdict as ${word} (#429)`, async ({ page }) => {
+      await open(
+        page,
+        world({
+          stepHasManifest: false,
+          given: {
+            ...givenAll,
+            documents: [{
+              ...givenAll.documents[0],
+              name: "plan-review.md",
+              kind: "review",
+              facts: [{ name: "documentVerdict", type: "string", value }],
+            }],
+          },
+        }),
+      );
+      await givenButton(page).click();
+      await expect(givenPanel(page)).toContainText(
+        new RegExp(`Verdict\\s*${word}`),
+      );
+      await expect(givenPanel(page)).not.toContainText("documentVerdict");
+      await still(page, `step-given-verdict-${value}`, false);
+    });
+  }
+
   test("a pinned folder is one closed group whose files open at the given versions (#446)", async ({ page }) => {
     await open(
       page,

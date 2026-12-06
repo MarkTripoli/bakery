@@ -281,6 +281,11 @@ Deno.test("the audit names each gap with its design reference and what stands in
   );
 });
 
+const RUN_TIME_VALUES: ReadonlyMap<string, string> = new Map([
+  ["$input.repositoryId", "6f0e0c52-2f55-4f7b-9d53-3c1f7a2b9e10"],
+  ["$delivery.headSha", "a".repeat(40)],
+]);
+
 Deno.test("every freeform step of a built-in template fits the input its worker action accepts (#429)", () => {
   const accepts = registeredWorkerActionInputSchema("agent.freeform");
   let checked = 0;
@@ -290,7 +295,18 @@ Deno.test("every freeform step of a built-in template fits the input its worker 
     const node = value as Record<string, unknown>;
     if (node.uses === "agent.freeform") {
       checked += 1;
-      const parsed = accepts.safeParse(node.with);
+      const parsed = accepts.safeParse(
+        Object.fromEntries(
+          Object.entries(node.with as Record<string, unknown>).map(
+            ([name, value]) => [
+              name,
+              typeof value === "string"
+                ? RUN_TIME_VALUES.get(value) ?? value
+                : value,
+            ],
+          ),
+        ),
+      );
       assert(parsed.success, `${node.id}: ${parsed.error?.message}`);
     }
     Object.values(node).forEach(visit);

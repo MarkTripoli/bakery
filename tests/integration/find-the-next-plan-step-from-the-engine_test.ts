@@ -20,6 +20,7 @@ import {
   seedPlanRun,
   setRow,
   state,
+  taskRead,
 } from "../helpers/plan-run.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { compiled, noop } from "../helpers/workflow-interpreter.ts";
@@ -513,6 +514,7 @@ Deno.test("an approval wait that is never answered expires instead of running fo
     assertEquals(settled.rows[0].error?.code, "APPROVAL_EXPIRED");
     const run = await state(fixture, seeded);
     assertEquals(run.run.status, "failed", "the run does not stay running");
+    assertEquals((await taskRead(fixture, seeded)).stopped, true);
 
     // Expiring is idempotent at the row level: a settled step is left alone, so
     // a second activation reading the same wait cannot rewrite the record.
