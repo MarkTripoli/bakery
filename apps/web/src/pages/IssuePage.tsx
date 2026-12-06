@@ -25,6 +25,7 @@ import { ShellSlot } from "../shell/shell-slots.tsx";
 import { presetOfPolicy } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { reasonSentence } from "./IssuesList.tsx";
+import { pageDeliveryLine } from "./issues/delivery-line.ts";
 import {
   IssuesSourcesUnreadBanner,
   IssuesTroubleBanner,
@@ -45,7 +46,9 @@ import {
   issueSnapshot,
   type IssueStatus,
   issueStatus,
+  type ListedStatus,
   reasonAction,
+  shownStatus,
   startOffer,
   troubleOf,
   unreadableOf,
@@ -62,8 +65,11 @@ const BADGE_TONE = {
   closed: "neutral",
   repositoryOff: "neutral",
   unknown: "neutral",
+  needsAnswer: "warning",
+  stopped: "warning",
+  deliveryPaused: "warning",
 } as const satisfies Record<
-  IssueStatus,
+  ListedStatus,
   "neutral" | "success" | "warning" | "danger" | "information"
 >;
 
@@ -388,6 +394,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       verdict.status !== "inProgress"
     ? "unknown"
     : verdict.status;
+  const shown = shownStatus(row, status);
+  const lineShown = row.delivery
+    ? pageDeliveryLine(row.delivery, translate) !== null
+    : false;
   const reason = guarded && status === "unknown" ? null : verdict.reason;
   const offer = guarded || repositoryOff || offline ? "none" : startOffer(row);
   const verdictHidden = guarded || status === "repositoryOff";
@@ -463,11 +473,11 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
     <UI.Stack gap="standard">
       <UI.Stack gap="compact" aria-live="polite">
         <UI.Inline gap="compact">
-          <UI.Badge tone={BADGE_TONE[status]}>
-            {translate(`issues.status.${status}` as never)}
+          <UI.Badge tone={BADGE_TONE[shown]}>
+            {translate(`issues.status.${shown}`)}
           </UI.Badge>
         </UI.Inline>
-        {status === "inProgress"
+        {shown === "inProgress" && !lineShown
           ? <UI.Text>{translate("issues.line.inProgress" as never)}</UI.Text>
           : null}
         {status === "waitingToStart" && waitingOn !== ""

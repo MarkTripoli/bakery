@@ -4,32 +4,42 @@ import { createTranslator } from "../../packages/i18n/src/index.ts";
 import {
   deliveryLine,
   type IssueDeliveryView,
+  pageDeliveryLine,
 } from "../../apps/web/src/pages/issues/delivery-line.ts";
+import {
+  type IssueRow,
+  listedStatus,
+} from "../../apps/web/src/pages/issue-state.ts";
+import { overtakenByDelivery } from "../../apps/web/src/pages/issues/work-model.ts";
 
 const t = createTranslator({
   locale: "en",
   surface: "unit",
 }) as unknown as Translator;
 
-const line = (overrides: Partial<IssueDeliveryView>): string =>
-  deliveryLine({
-    taskId: "00000000-0000-4000-8000-000000000001",
-    runId: "00000000-0000-4000-8000-000000000002",
-    state: "working",
-    stepKey: null,
-    approvalFor: null,
-    environment: null,
-    releaseStatus: null,
-    pullRequestId: null,
-    pullRequestNumber: null,
-    targetBranch: null,
-    stopReason: null,
-    mergedBranch: null,
-    pausedBy: null,
-    pausedByName: null,
-    pausedReason: null,
-    ...overrides,
-  }, t);
+const delivery = (
+  overrides: Partial<IssueDeliveryView>,
+): IssueDeliveryView => ({
+  taskId: "00000000-0000-4000-8000-000000000001",
+  runId: "00000000-0000-4000-8000-000000000002",
+  state: "working",
+  stepKey: null,
+  approvalFor: null,
+  environment: null,
+  releaseStatus: null,
+  pullRequestId: null,
+  pullRequestNumber: null,
+  targetBranch: null,
+  stopReason: null,
+  mergedBranch: null,
+  pausedBy: null,
+  pausedByName: null,
+  pausedReason: null,
+  ...overrides,
+});
+
+const line = (overrides: Partial<IssueDeliveryView>): string | null =>
+  deliveryLine(delivery(overrides), t);
 
 Deno.test("an issue's delivery line says where its work is (#429)", () => {
   assertEquals(line({ state: "starting" }), "Starting");
@@ -59,40 +69,33 @@ Deno.test("an issue's delivery line says where its work is (#429)", () => {
     line({ state: "approval_waiting", approvalFor: "step" }),
     "Waiting for approval",
   );
-  assertEquals(
-    line({ state: "question_open" }),
-    "Waiting for an answer to a question",
-  );
+  assertEquals(line({ state: "question_open" }), null);
   assertEquals(
     line({ state: "question_expired" }),
     "A question went unanswered",
   );
 });
 
-Deno.test("a paused issue says who paused it or what changed (#429)", () => {
-  assertEquals(line({ state: "paused" }), "Paused");
+Deno.test("a paused issue names the person who paused it (#429)", () => {
   assertEquals(
     line({ state: "paused", pausedBy: "person", pausedByName: "Dana" }),
-    "Paused by Dana",
+    "By Dana",
   );
-  const bakery = (pausedReason: IssueDeliveryView["pausedReason"]) =>
-    line({ state: "paused", pausedBy: "bakery", pausedReason });
+  assertEquals(line({ state: "paused" }), null);
   assertEquals(
-    bakery("edited_after_setup"),
-    "Paused: the issue changed after work started",
-  );
-  assertEquals(bakery("label_removed"), "Paused: its label was removed");
-  assertEquals(bakery("hold_label_added"), "Paused: it has the hold label");
-  assertEquals(
-    bakery("dependency_unreadable"),
-    "Paused: Bakery can't read an issue it depends on",
+    line({
+      state: "paused",
+      pausedBy: "bakery",
+      pausedReason: "hold_label_added",
+    }),
+    null,
   );
 });
 
-Deno.test("a stopped issue gives the reason when there is one (#429)", () => {
+Deno.test("a stopped issue gives only the reason, when there is one (#429)", () => {
   const stopped = (stopReason: IssueDeliveryView["stopReason"]) =>
     line({ state: "stopped", stopReason });
-  assertEquals(stopped(null), "Stopped");
+  assertEquals(stopped(null), null);
   assertEquals(
     ([
       "dispute_upheld",
@@ -105,28 +108,91 @@ Deno.test("a stopped issue gives the reason when there is one (#429)", () => {
       "repair_time_exhausted",
       "repair_budget_exhausted",
       "policy_missing",
+      "verifier_requested_changes",
     ] as const).map(stopped),
     [
-      "Stopped: the fix and the review disagree about a blocking finding.",
-      "Stopped: the review failed.",
-      "Stopped: no reviewer could run.",
-      "Stopped: the checks couldn't run.",
-      "Stopped: the checks are out of date.",
-      "Stopped: the same blocking finding came back.",
-      "Stopped: it used all its fix tries.",
-      "Stopped: it ran out of time to fix.",
-      "Stopped: it reached its cost limit while fixing.",
-      "Stopped: no review policy is set.",
+      "The fix and the review disagree about a blocking finding.",
+      "The review failed.",
+      "No reviewer could run.",
+      "The checks couldn't run.",
+      "The checks are out of date.",
+      "The same blocking finding came back.",
+      "It used all its fix tries.",
+      "It ran out of time to fix.",
+      "It reached its cost limit while fixing.",
+      "No review policy is set.",
+      "The review asked for changes.",
     ],
   );
 });
 
-Deno.test("finished, merged and released issues name the pull request, branch or environment (#429)", () => {
-  assertEquals(line({ state: "finished" }), "Done");
+Deno.test("the issue page keeps a line only where nothing else says it (#429)", () => {
+  const onPage = (overrides: Partial<IssueDeliveryView>) =>
+    pageDeliveryLine(delivery(overrides), t);
+  assertEquals(onPage({ state: "starting" }), "Starting");
+  assertEquals(onPage({ state: "merged" }), "Merged");
   assertEquals(
-    line({ state: "finished", pullRequestNumber: 214 }),
-    "Done, with pull request #214",
+    onPage({ state: "stopped", stopReason: "review_failed" }),
+    "The review failed.",
   );
+  assertEquals(onPage({ state: "finished", pullRequestNumber: 214 }), null);
+  assertEquals(onPage({ state: "question_expired" }), null);
+  assertEquals(
+    onPage({ state: "paused", pausedBy: "person", pausedByName: "Dana" }),
+    null,
+  );
+});
+
+const row = (
+  disposition: string,
+  state: IssueDeliveryView["state"],
+): IssueRow =>
+  ({
+    activeRequest: { disposition },
+    delivery: delivery({ state }),
+    openQuestionCount: 0,
+    snapshot: { state: "open" },
+    state: "open",
+  }) as unknown as IssueRow;
+
+Deno.test("the status word follows the delivery unless Bakery suspended the request (#429)", () => {
+  assertEquals(listedStatus(row("active", "stopped"), false), "stopped");
+  assertEquals(listedStatus(row("active", "paused"), false), "deliveryPaused");
+  assertEquals(
+    listedStatus(row("active", "question_open"), false),
+    "needsAnswer",
+  );
+  assertEquals(listedStatus(row("suspended", "paused"), false), "paused");
+  assertEquals(
+    listedStatus(row("active", "question_expired"), false),
+    "inProgress",
+  );
+});
+
+Deno.test("the work badge never reads as running once the delivery stopped (#429)", () => {
+  const request = (progress: "active" | "completed") => ({
+    progress,
+    workflowRunId: "00000000-0000-4000-8000-000000000002",
+  });
+  const stopped = delivery({ state: "stopped" });
+  assertEquals(overtakenByDelivery(request("active"), stopped), "stopped");
+  assertEquals(overtakenByDelivery(request("completed"), stopped), null);
+  assertEquals(
+    overtakenByDelivery(request("active"), delivery({ state: "paused" })),
+    "deliveryPaused",
+  );
+  assertEquals(
+    overtakenByDelivery(
+      request("active"),
+      delivery({ state: "stopped", runId: null }),
+    ),
+    null,
+  );
+});
+
+Deno.test("finished, merged and released issues name the branch or environment (#429)", () => {
+  assertEquals(line({ state: "finished" }), "Done");
+  assertEquals(line({ state: "finished", pullRequestNumber: 214 }), "Done");
   assertEquals(line({ state: "merged" }), "Merged");
   assertEquals(
     line({ state: "merged", mergedBranch: "main" }),
@@ -149,4 +215,5 @@ Deno.test("finished, merged and released issues name the pull request, branch or
   assertEquals(released("rolled_back"), "Release to staging was rolled back");
   assertEquals(released("degraded"), "Release to staging needs checking");
   assertEquals(released("unknown"), "Release to staging needs checking");
+  assertEquals(released("healthy", null), null);
 });

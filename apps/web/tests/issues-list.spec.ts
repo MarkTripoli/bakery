@@ -153,6 +153,39 @@ for (
             request: { disposition: "active" },
             delivery: { state: "stopped", stopReason: "dispute_upheld" },
           },
+          {
+            number: 207,
+            title: "Export totals by month",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "active" },
+            delivery: {
+              state: "paused",
+              pausedBy: "person",
+              pausedByName: "Dana Reyes",
+            },
+          },
+          {
+            number: 208,
+            title: "Keep the invoice sort order",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "suspended" },
+            delivery: {
+              state: "paused",
+              pausedBy: "bakery",
+              pausedReason: "hold_label_added",
+            },
+          },
+          {
+            number: 209,
+            title: "Name the export file",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "active" },
+            openQuestions: 1,
+            delivery: { state: "question_open" },
+          },
         ],
       });
       await page.goto("/issues");
@@ -161,11 +194,24 @@ for (
         row(page, number).getByTestId("issue-delivery-line");
       await expect(line(204)).toHaveText("Waiting for approval of the plan");
       await expect(line(206)).toHaveText(
-        "Stopped: the fix and the review disagree about a blocking finding.",
+        "The fix and the review disagree about a blocking finding.",
       );
       await expect(row(page, 201)).toContainText("Can start");
       await expect(line(201)).toHaveCount(0);
-      const status = await row(page, 206).getByText("In progress", {
+      await expect(line(207)).toHaveText("By Dana Reyes");
+      await expect(row(page, 207).getByText("Paused", { exact: true }))
+        .toBeVisible();
+      await expect(row(page, 208)).toContainText("Paused, needs attention");
+      await expect(line(208)).toHaveCount(0);
+      await expect(row(page, 209)).toContainText("Needs an answer");
+      await expect(line(209)).toHaveCount(0);
+      for (const number of [204, 206, 207]) {
+        await expect(row(page, number)).not.toContainText(
+          "Bakery is working on this.",
+        );
+      }
+      await expect(row(page, 206)).not.toContainText("In progress");
+      const status = await row(page, 206).getByText("Stopped", {
         exact: true,
       }).boundingBox();
       const words = await line(206).boundingBox();

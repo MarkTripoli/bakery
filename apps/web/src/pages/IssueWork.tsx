@@ -29,6 +29,7 @@ import { presetCopy } from "./task-composer-labels.ts";
 import {
   currentRequest,
   noteView,
+  overtakenByDelivery,
   PROGRESS_TONE,
   progressNext,
   progressReason,
@@ -41,6 +42,7 @@ import {
   stopsBeforeStart,
   waitsOnAnswer,
   workFinished,
+  type WorkProgress,
   type WorkStartedBy,
 } from "./issues/work-model.ts";
 import { DeliveryLine } from "./issues/DeliveryLine.tsx";
@@ -61,6 +63,34 @@ function byKey(by: WorkStartedBy): string {
   if (by.kind === "member" && by.name !== null) return "named";
   if (by.kind === "memberAdopted" && by.name !== null) return "namedAdopted";
   return by.kind;
+}
+
+function ProgressBadge(
+  { asking, overtaken, progress }: {
+    readonly asking: boolean;
+    readonly overtaken: "stopped" | "deliveryPaused" | null;
+    readonly progress: WorkProgress;
+  },
+) {
+  const { translate } = useI18n();
+  if (asking) {
+    return (
+      <UI.Badge tone="warning">
+        {translate("issues.work.progress.needsAnswer")}
+      </UI.Badge>
+    );
+  }
+  return overtaken === null
+    ? (
+      <UI.Badge tone={PROGRESS_TONE[progress]}>
+        {translate(`issues.work.progress.${progress}`)}
+      </UI.Badge>
+    )
+    : (
+      <UI.Badge tone="warning">
+        {translate(`issues.status.${overtaken}`)}
+      </UI.Badge>
+    );
 }
 
 /** "12 minutes ago", or "just now" inside the first minute. */
@@ -630,17 +660,11 @@ export function IssueWork(
                   </UI.Badge>
                 )
                 : (
-                  <UI.Badge
-                    tone={waitsOnAnswer(request.progress, asking)
-                      ? "warning"
-                      : PROGRESS_TONE[request.progress]}
-                  >
-                    {translate(
-                      (waitsOnAnswer(request.progress, asking)
-                        ? "issues.work.progress.needsAnswer"
-                        : `issues.work.progress.${request.progress}`) as never,
-                    )}
-                  </UI.Badge>
+                  <ProgressBadge
+                    asking={waitsOnAnswer(request.progress, asking)}
+                    overtaken={overtakenByDelivery(request, delivery)}
+                    progress={request.progress}
+                  />
                 )}
               {reason !== null && !stopping && !cardReasons.includes(reason)
                 ? <UI.Text>{reasonSentence(reason)}</UI.Text>

@@ -3,6 +3,7 @@ import type {
   TicketRequestViewResponse,
   TicketTaskLinkResponse,
 } from "../../api/client.ts";
+import type { IssueDeliveryView } from "./delivery-line.ts";
 
 /** The server's one progress value for a start request. */
 export type WorkProgress = TicketRequestViewResponse["progress"];
@@ -22,6 +23,18 @@ export const PROGRESS_TONE = {
   WorkProgress,
   "neutral" | "success" | "warning" | "danger" | "information"
 >;
+
+export function overtakenByDelivery(
+  request: Pick<TicketRequestViewResponse, "progress" | "workflowRunId">,
+  delivery: IssueDeliveryView | null,
+): "stopped" | "deliveryPaused" | null {
+  const busy = request.progress === "admitted" || request.progress === "active";
+  if (!busy || delivery === null || delivery.runId !== request.workflowRunId) {
+    return null;
+  }
+  if (delivery.state === "stopped") return "stopped";
+  return delivery.state === "paused" ? "deliveryPaused" : null;
+}
 
 /** Progress values whose sentence carries the reason the server recorded. */
 const REASONED: ReadonlySet<WorkProgress> = new Set([

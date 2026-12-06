@@ -5,8 +5,8 @@ import {
   issueNumber,
   type IssueRow,
   issueSnapshot,
-  type IssueStatus,
   issueStatus,
+  type ListedStatus,
   listedStatus,
   reasonMessage,
 } from "./issue-state.ts";
@@ -24,8 +24,10 @@ const BADGE_TONE = {
   repositoryOff: "neutral",
   unknown: "neutral",
   needsAnswer: "warning",
+  stopped: "warning",
+  deliveryPaused: "warning",
 } as const satisfies Record<
-  IssueStatus | "needsAnswer",
+  ListedStatus,
   "neutral" | "success" | "warning" | "danger" | "information"
 >;
 
@@ -39,21 +41,19 @@ export function reasonSentence(
   return translate(message.key as never, message.values);
 }
 
-/**
- * The line under an issue's title, the same shape on every row: the repository
- * first, then what to know about the issue when there is something (why it is
- * not startable, or that Bakery is working on it).
- */
 export function issueLine(
   row: IssueRow,
   translate: Translator,
   repositoryOff: boolean,
 ): string {
   const { status, reason } = issueStatus(row, repositoryOff);
-  const note = listedStatus(row, repositoryOff) === "needsAnswer"
+  const shown = listedStatus(row, repositoryOff);
+  const saidByDelivery = shown !== "inProgress" ||
+    deliveryWords(row, translate) !== null;
+  const note = shown === "needsAnswer"
     ? translate("issues.line.needsAnswer" as never)
     : status === "inProgress"
-    ? translate("issues.line.inProgress" as never)
+    ? saidByDelivery ? null : translate("issues.line.inProgress" as never)
     : reason !== null
     ? reasonSentence(row, reason, translate)
     : null;
@@ -71,7 +71,7 @@ function StatusBadge(
   const status = listedStatus(row, repositoryOff);
   return (
     <UI.Badge tone={BADGE_TONE[status]}>
-      {translate(`issues.status.${status}` as never)}
+      {translate(`issues.status.${status}`)}
     </UI.Badge>
   );
 }
@@ -145,9 +145,7 @@ function rowName(
     : "";
   const delivery = deliveryWords(row, translate);
   return [
-    `${issueTitle(row)}, ${
-      translate(`issues.status.${status}` as never)
-    }${batch}`,
+    `${issueTitle(row)}, ${translate(`issues.status.${status}`)}${batch}`,
     ...(delivery === null ? [] : [delivery]),
     issueLine(row, translate, repositoryOff),
   ].join(", ");
