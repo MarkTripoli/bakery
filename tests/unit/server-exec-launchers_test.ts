@@ -3,6 +3,7 @@ import {
   SYSTEMD_UNIT_PROPERTIES,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import {
+  SERVER_DISPATCH_LAUNCHER,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   SERVER_GIT_LAUNCHER,
   systemdLauncherArgs,
@@ -207,4 +208,40 @@ Deno.test("the connected snapshot fetch leaves out large blobs and caps what it 
       remote.indexOf("/usr/bin/git "),
     "the cap must wrap git",
   );
+});
+
+Deno.test("the dispatch launcher runs its parent Node on the fixed dispatch module and reads only the repository", async () => {
+  const commands = commandsOf(
+    await Deno.readTextFile(SERVER_DISPATCH_LAUNCHER),
+  );
+  assert(commands.includes('case "$node" in /*/node) ;; *) exit 70 ;; esac'));
+  assert(
+    commands.includes(
+      'exec "$node" --permission "--allow-fs-read=$root" \\\n' +
+        '  --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$module"',
+    ),
+  );
+  assert(
+    !/--allow-(?!fs-read=)|eval|\$[@*1-9]|deno/.test(commands),
+    "a permission beyond reading the repository, an eval, an argument or Deno",
+  );
+});
+
+Deno.test("the dispatch launcher refuses arguments and any parent but Node", async () => {
+  for (const args of [["x"], ["eval", "1"], ["--allow-all"]]) {
+    const { code } = await new Deno.Command(SERVER_DISPATCH_LAUNCHER, {
+      args,
+      clearEnv: true,
+      stdout: "null",
+      stderr: "null",
+    }).output();
+    assertEquals(code, 64, JSON.stringify(args));
+  }
+  const { code } = await new Deno.Command("/bin/sh", {
+    args: ["-c", `'${SERVER_DISPATCH_LAUNCHER}'; exit $?`],
+    clearEnv: true,
+    stdout: "null",
+    stderr: "null",
+  }).output();
+  assertEquals(code, 70);
 });
