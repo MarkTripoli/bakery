@@ -138,6 +138,11 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
           where resource_id = $1 and operation = 'workflow.plan_failed'`,
         [runId],
       )).rows.map((row) => row.code).join(",") || "no failure recorded";
+    const signoffOf = async (runId: string) =>
+      (await expectJson<{ planSignoff?: string }>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+        200,
+      )).planSignoff;
     const startedAtThePlan = async (
       extra: Record<string, unknown>,
       document = ONE_PHASE_PLAN,
@@ -210,6 +215,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
       const approval = listed.items.find((item) => item.id === approvalId);
       assert(approval, "the sign-off is in the task's approvals");
       assertEquals(approval.status, "open");
+      assertEquals(await signoffOf(gated.run.id), "needed");
 
       assertEquals(
         await engine.completeApprovalWait(signoff!, gated.owner),
@@ -235,6 +241,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
         )).rows[0];
       assertEquals(output.status, "completed");
       assertEquals(output.output.decision, "approve");
+      assertEquals(await signoffOf(gated.run.id), "approved");
       const next = await engine.findNext(gated.run.id, gated.owner);
       assertEquals(
         next?.stepKey,
@@ -262,6 +269,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
         [fixture.organizationId, ungated.run.id],
       );
       assertEquals(asked.rows[0].n, "0");
+      assertEquals(await signoffOf(ungated.run.id), undefined);
     } finally {
       await engine.releaseEngineOwner(ungated.owner);
     }
