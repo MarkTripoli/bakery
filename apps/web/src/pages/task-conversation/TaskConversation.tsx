@@ -76,6 +76,7 @@ import {
   planRefusal,
   questionOptions,
   stageEnding,
+  stageHold,
   stagesOf,
   stageWait,
   videoStage,
@@ -974,7 +975,19 @@ export function TaskConversation(
                   current={stage}
                   ending={content ? undefined : stageEnding(taskRun)}
                   stopped={recutStopped}
-                  wait={(id) => stageWait(task, id)}
+                  hold={stageHold(
+                    task,
+                    questions.data?.items ?? [],
+                    Date.now(),
+                  )}
+                  wait={(id) =>
+                    stageWait(
+                      task,
+                      id,
+                      taskRun,
+                      approval?.decision === "approve" &&
+                        approval.status !== "revoked",
+                    )}
                   planning={content ? undefined : {
                     on: planningPending ?? task.planningOnly ?? false,
                     disabled: planningPending !== null || !online,

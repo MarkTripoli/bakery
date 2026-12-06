@@ -51,6 +51,7 @@ const InkStory: StoryObj = {
       <Text variant="captionInk">Plan · Waits for your approval</Text>
       <Text variant="positive">Committed</Text>
       <Text variant="error">Could not copy</Text>
+      <Text variant="warning">Plan · Waiting for approval</Text>
     </Stack>
   ),
 };

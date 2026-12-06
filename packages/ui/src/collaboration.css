@@ -1724,6 +1724,9 @@
 .ui-stage-strip__stage[data-current="true"][data-tone="danger"] .ui-stage-strip__title {
   color: var(--color-destructive);
 }
+.ui-stage-strip__stage[data-current="true"][data-tone="warning"] .ui-stage-strip__detail {
+  color: var(--color-status-warning);
+}
 .ui-stage-strip__summary {
   align-items: center;
   display: flex;

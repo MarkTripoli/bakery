@@ -10,7 +10,7 @@ export type WorkflowStage = {
   /** Translated policy line, for example "Waits for your approval". */
   detail: string;
   current?: boolean;
-  tone?: "muted" | "danger";
+  tone?: "muted" | "danger" | "warning";
 };
 
 export type WorkflowStageStripProps =

@@ -3,8 +3,15 @@ import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-
 import { buildWorkflowPlan } from "@bakery/contracts/workflow-compiler";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
-import { runStageOf } from "../../apps/server/src/modules/workflow-adapter/run-stage.ts";
-import { stageEnding } from "../../apps/web/src/pages/task-conversation/model.ts";
+import {
+  planSignoffOf,
+  runStageOf,
+} from "../../apps/server/src/modules/workflow-adapter/run-stage.ts";
+import {
+  stageEnding,
+  stageHold,
+  stageWait,
+} from "../../apps/web/src/pages/task-conversation/model.ts";
 import { compiled, noop } from "../helpers/workflow-interpreter.ts";
 
 const deliver = async () => {
@@ -68,4 +75,169 @@ Deno.test("a plan that builds no code has no stage", async () => {
 Deno.test("a snapshot without a readable plan has no stage", () => {
   assertEquals(runStageOf(null, []), undefined);
   assertEquals(runStageOf({ runtime: { document: 4 } }, []), undefined);
+});
+
+const signoffRun = async (
+  template: "deliver-oneshot" | "deliver-full",
+  gates: "plan" | "none",
+) => {
+  const { result } = await compileWorkflowDocumentDetailed(
+    deliverTemplateDefinition(template),
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  assert(result.ok);
+  const snapshot = {
+    inputs: { gates },
+    runtime: { document: result.document },
+  };
+  return (...newestFirst: [string, string, string?][]) =>
+    planSignoffOf(
+      snapshot,
+      newestFirst.map(([stepKey, status, decision]) => ({
+        stepKey,
+        status,
+        decision: decision ?? null,
+      })),
+    );
+};
+
+const PLAN = "plan_signoff.approve";
+const DESIGN = "design_signoff.approve";
+const BUILD = "phases@1.build_the_phase";
+
+Deno.test("a run that will ask for the plan sign-off says it is needed", async () => {
+  const signoff = await signoffRun("deliver-oneshot", "plan");
+  assertEquals(signoff(), "needed");
+  assertEquals(signoff(["plan", "running"]), "needed");
+  assertEquals(signoff([PLAN, "waiting"]), "needed");
+});
+
+Deno.test("an approved plan sign-off reads approved, then through the build", async () => {
+  const signoff = await signoffRun("deliver-oneshot", "plan");
+  assertEquals(signoff([PLAN, "completed", "approve"]), "approved");
+  assertEquals(
+    signoff([BUILD, "running"], [PLAN, "completed", "approve"]),
+    "approved",
+  );
+});
+
+Deno.test("a sign-off sent back for changes is still needed", async () => {
+  const signoff = await signoffRun("deliver-oneshot", "plan");
+  assertEquals(signoff([PLAN, "completed", "request_changes"]), "needed");
+});
+
+Deno.test("one of two plan sign-offs approved is still needed", async () => {
+  const signoff = await signoffRun("deliver-full", "plan");
+  assertEquals(signoff([DESIGN, "completed", "approve"]), "needed");
+  assertEquals(
+    signoff(
+      [PLAN, "completed", "approve"],
+      [DESIGN, "completed", "approve"],
+    ),
+    "approved",
+  );
+});
+
+Deno.test("a run started without waiting for approval has no plan sign-off", async () => {
+  const signoff = await signoffRun("deliver-oneshot", "none");
+  assertEquals(signoff(), undefined);
+  assertEquals(signoff([BUILD, "running"], [PLAN, "skipped"]), undefined);
+});
+
+Deno.test("a sign-off the run passed by is not waited for", async () => {
+  const signoff = await signoffRun("deliver-oneshot", "plan");
+  assertEquals(signoff([BUILD, "running"]), undefined);
+  assertEquals(signoff([PLAN, "skipped"]), undefined);
+});
+
+Deno.test("a plan that builds no code has no plan sign-off", async () => {
+  const document = await compiled([noop("seed")] as never, {});
+  assertEquals(planSignoffOf({ runtime: { document } }, []), undefined);
+});
+
+type WaitTask = Parameters<typeof stageWait>[0];
+type OpenQuestion = Parameters<typeof stageHold>[1][number];
+
+const waitTask = (
+  approvalPolicy: unknown,
+  currentRunId: string | null = null,
+) => ({ approvalPolicy, currentRunId }) as unknown as WaitTask;
+
+const asked = (over: Partial<OpenQuestion> = {}): OpenQuestion => ({
+  kind: "approval",
+  status: "open",
+  runId: "run-1",
+  expiresAt: null,
+  ...over,
+});
+
+const NOW = Date.parse("2026-12-05T12:00:00Z");
+
+Deno.test("the plan stage says a chosen or built-in sign-off is needed", () => {
+  const chose = waitTask({ plan: "automatic", gates: "plan" });
+  assertEquals(stageWait(chose, "plan"), "needs_approval");
+  assertEquals(
+    stageWait(waitTask({ plan: "human_approval" }), "plan"),
+    "needs_approval",
+  );
+  assertEquals(
+    stageWait(waitTask({}, "run-1"), "plan", {
+      stage: "plan",
+      planSignoff: "needed",
+    }),
+    "needs_approval",
+  );
+});
+
+Deno.test("the plan stage reads approved once the sign-off was given", () => {
+  assertEquals(
+    stageWait(waitTask({}, "run-1"), "plan", {
+      stage: "implement",
+      planSignoff: "approved",
+    }),
+    "approved",
+  );
+  assertEquals(
+    stageWait(waitTask({ plan: "human_approval" }), "plan", undefined, true),
+    "approved",
+  );
+});
+
+Deno.test("the plan stage is automatic only when no sign-off applies", () => {
+  assertEquals(stageWait(waitTask({}), "plan"), "automatic");
+  assertEquals(stageWait(waitTask({}), "plan", undefined, true), "automatic");
+  assertEquals(
+    stageWait(waitTask({ gates: "plan" }, "run-1"), "plan", { stage: "plan" }),
+    "automatic",
+  );
+});
+
+Deno.test("an open sign-off on the current run holds the stage for approval", () => {
+  const task = waitTask({}, "run-1");
+  assertEquals(stageHold(task, [asked()], NOW), "approval");
+  assertEquals(
+    stageHold(task, [asked({ kind: "question" }), asked()], NOW),
+    "approval",
+  );
+  assertEquals(stageHold(task, [asked({ runId: null })], NOW), "approval");
+});
+
+Deno.test("an open question holds the stage for an answer", () => {
+  assertEquals(
+    stageHold(waitTask({}, "run-1"), [asked({ kind: "question" })], NOW),
+    "answer",
+  );
+});
+
+Deno.test("a closed, lapsed or earlier-run request holds nothing", () => {
+  const task = waitTask({}, "run-1");
+  assertEquals(
+    stageHold(task, [asked({ status: "answered" })], NOW),
+    undefined,
+  );
+  assertEquals(
+    stageHold(task, [asked({ expiresAt: "2026-12-05T11:59:00Z" })], NOW),
+    undefined,
+  );
+  assertEquals(stageHold(task, [asked({ runId: "run-0" })], NOW), undefined);
 });
