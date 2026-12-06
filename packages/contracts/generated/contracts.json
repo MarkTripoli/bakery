@@ -89204,6 +89204,57 @@
               "description": "Pull request description in Markdown; omitted, the task's description. OpenPullRequestInput.body must contain at most 65536 characters.",
               "type": "string",
               "maxLength": 65536
+            },
+            "headSha": {
+              "description": "Full 40-character commit SHA the pull request is opened for; required whenever evidence is listed, because every evidence document must have judged exactly this commit. OpenPullRequestInput.headSha must contain at least 40 characters. OpenPullRequestInput.headSha must contain at most 40 characters. OpenPullRequestInput.headSha must match the pattern ^[0-9a-f]{40}$.",
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "evidence": {
+              "description": "Documents the pull request must be backed by, such as a verification or a review. Each must be a document of this task that was written against headSha and must meet every condition in evidenceFacts, or the step refuses and opens nothing. OpenPullRequestInput.evidence must contain at most 8 items.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "artifactId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "OpenPullRequestInput.evidence[].artifactId immutable artifact identifier."
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "OpenPullRequestInput.evidence[].versionId immutable artifact-version identifier."
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "OpenPullRequestInput.evidence[].sha256 lowercase content digest."
+                  }
+                },
+                "required": [
+                  "artifactId",
+                  "versionId",
+                  "sha256"
+                ],
+                "additionalProperties": false,
+                "description": "Documents the pull request must be backed by, such as a verification or a review. Each must be a document of this task that was written against headSha and must meet every condition in evidenceFacts, or the step refuses and opens nothing. Each array item follows this format."
+              }
+            },
+            "evidenceFacts": {
+              "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases. OpenPullRequestInput.evidenceFacts must contain at most 8 items.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -353045,6 +353096,57 @@
           "description": "Pull request description in Markdown; omitted, the task's description. OpenPullRequestInput.body must contain at most 65536 characters.",
           "type": "string",
           "maxLength": 65536
+        },
+        "headSha": {
+          "description": "Full 40-character commit SHA the pull request is opened for; required whenever evidence is listed, because every evidence document must have judged exactly this commit. OpenPullRequestInput.headSha must contain at least 40 characters. OpenPullRequestInput.headSha must contain at most 40 characters. OpenPullRequestInput.headSha must match the pattern ^[0-9a-f]{40}$.",
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "evidence": {
+          "description": "Documents the pull request must be backed by, such as a verification or a review. Each must be a document of this task that was written against headSha and must meet every condition in evidenceFacts, or the step refuses and opens nothing. OpenPullRequestInput.evidence must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "artifactId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "OpenPullRequestInput.evidence[].artifactId immutable artifact identifier."
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "OpenPullRequestInput.evidence[].versionId immutable artifact-version identifier."
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "OpenPullRequestInput.evidence[].sha256 lowercase content digest."
+              }
+            },
+            "required": [
+              "artifactId",
+              "versionId",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "description": "Documents the pull request must be backed by, such as a verification or a review. Each must be a document of this task that was written against headSha and must meet every condition in evidenceFacts, or the step refuses and opens nothing. Each array item follows this format."
+          }
+        },
+        "evidenceFacts": {
+          "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases. OpenPullRequestInput.evidenceFacts must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases. Each array item follows this format."
+          }
         }
       },
       "required": [

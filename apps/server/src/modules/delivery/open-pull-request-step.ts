@@ -1,12 +1,13 @@
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
-import type { PgDatabase } from "../../platform/database.ts";
+import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
 import type {
   EngineStepRequest,
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 
 export const OPEN_PULL_REQUEST_STEP = "delivery.open_pull_request";
@@ -47,6 +48,33 @@ async function runOpen(
       "REPOSITORY_REQUIRED",
       "The step names no repository and its run has none.",
     );
+  }
+  const evidence = parsed.data.evidence ?? [];
+  const conditions = parsed.data.evidenceFacts ?? [];
+  if (
+    (evidence.length > 0 || conditions.length > 0) &&
+    parsed.data.headSha === undefined
+  ) {
+    return failed(
+      "PUBLICATION_GATE_REFUSED",
+      "The step lists evidence but names no headSha to hold it to.",
+    );
+  }
+  if (parsed.data.headSha !== undefined) {
+    const refusals = await withPgTransaction(
+      database,
+      async (transaction) =>
+        await publicationEvidenceRefusals(transaction, {
+          organizationId: request.organizationId,
+          taskId: request.taskId,
+          headSha: parsed.data.headSha!,
+          evidence,
+          conditions,
+        }),
+    );
+    if (refusals.length > 0) {
+      return failed("PUBLICATION_GATE_REFUSED", refusals.join(", "));
+    }
   }
   try {
     const pullRequest = await openPullRequestForRun(database, dependencies, {
