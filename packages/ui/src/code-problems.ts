@@ -31,12 +31,18 @@ type TipProblem = Pick<
 >;
 
 class ProblemGlyph extends GutterMarker {
+  private readonly tone: CodeProblemMark["tone"];
+  private readonly tips: readonly TipProblem[];
+  private readonly onFix: (id: string) => void;
   constructor(
-    private readonly tone: CodeProblemMark["tone"],
-    private readonly tips: readonly TipProblem[],
-    private readonly onFix: (id: string) => void,
+    tone: CodeProblemMark["tone"],
+    tips: readonly TipProblem[],
+    onFix: (id: string) => void,
   ) {
     super();
+    this.tone = tone;
+    this.tips = tips;
+    this.onFix = onFix;
   }
 
   override eq(other: GutterMarker): boolean {

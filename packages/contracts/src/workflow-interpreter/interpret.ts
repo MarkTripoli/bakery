@@ -291,18 +291,39 @@ class Run {
   /** Exports of finished lanes, keyed by `<group key>.<lane id>`. */
   private readonly laneExports = new Map<string, Record<string, JsonValue>>();
 
+  private readonly document: WorkflowSemanticDocument;
+  private readonly state: RunState;
+  private readonly groups: boolean;
+  private readonly loops: boolean;
+  private readonly loopBounds: boolean;
+  private readonly collectedLoops: boolean;
+  private readonly routes: boolean;
+  private readonly pingPong: boolean;
+  private readonly gates: boolean;
+  private readonly stuckSeats: boolean;
   constructor(
-    private readonly document: WorkflowSemanticDocument,
-    private readonly state: RunState,
-    private readonly groups: boolean = false,
-    private readonly loops: boolean = false,
-    private readonly loopBounds: boolean = false,
-    private readonly collectedLoops: boolean = false,
-    private readonly routes: boolean = false,
-    private readonly pingPong: boolean = false,
-    private readonly gates: boolean = false,
-    private readonly stuckSeats: boolean = false,
-  ) {}
+    document: WorkflowSemanticDocument,
+    state: RunState,
+    groups: boolean = false,
+    loops: boolean = false,
+    loopBounds: boolean = false,
+    collectedLoops: boolean = false,
+    routes: boolean = false,
+    pingPong: boolean = false,
+    gates: boolean = false,
+    stuckSeats: boolean = false,
+  ) {
+    this.document = document;
+    this.state = state;
+    this.groups = groups;
+    this.loops = loops;
+    this.loopBounds = loopBounds;
+    this.collectedLoops = collectedLoops;
+    this.routes = routes;
+    this.pingPong = pingPong;
+    this.gates = gates;
+    this.stuckSeats = stuckSeats;
+  }
 
   next(): NextStep {
     if (this.state.cancelRequested === true) {

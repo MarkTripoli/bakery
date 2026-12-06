@@ -98,9 +98,11 @@ export function sessionCallPath(): string {
 export class SessionRefusal extends Error {
   override readonly name = "SessionRefusal";
 
+  readonly tool: string;
+  readonly problem: ApiProblemError | ApiTransportError;
   constructor(
-    readonly tool: string,
-    readonly problem: ApiProblemError | ApiTransportError,
+    tool: string,
+    problem: ApiProblemError | ApiTransportError,
   ) {
     super(
       problem instanceof ApiProblemError
@@ -111,6 +113,8 @@ export class SessionRefusal extends Error {
         })`
         : `${tool}: ${problem.kind} failure`,
     );
+    this.tool = tool;
+    this.problem = problem;
   }
 
   /** What a person should do about it, when the answer says. */

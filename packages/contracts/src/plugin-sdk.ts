@@ -200,11 +200,16 @@ export function satisfiesSdkRange(
  * future reader to treat it as one.
  */
 export class PluginManifestError extends Error {
+  readonly code: PluginManifestErrorCode;
+  readonly detail: string;
   constructor(
-    readonly code: PluginManifestErrorCode,
-    readonly detail: string,
+    code: PluginManifestErrorCode,
+    detail: string,
   ) {
     super(`plugin manifest refused: ${code} (${detail})`);
+    this.code = code;
+    this.detail = detail;
+
     this.name = "PluginManifestError";
   }
 }
