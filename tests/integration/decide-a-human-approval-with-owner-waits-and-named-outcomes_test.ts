@@ -340,6 +340,13 @@ Deno.test("AC3: an expiry ends the run as approval_expired and records it", asyn
       [run.job.runId],
     );
     assertEquals(stored.rows[0]!.outcome, APPROVAL_EXPIRED_OUTCOME);
+    assertEquals(
+      (await run.client.query<{ status: string }>(
+        "select status from bakery.tasks where id = $1",
+        [run.taskId],
+      )).rows[0]!.status,
+      "canceled",
+    );
     // Expiry finished the run but did not succeed. Recording it as `succeeded`
     // would make an unanswered approval look like a completed one to every
     // reader that filters on status rather than outcome.

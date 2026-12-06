@@ -971,16 +971,21 @@ async function currentRunEnded(
   organizationId: string,
   task: { status: string; current_run_id: string | null },
 ): Promise<boolean> {
-  if (
-    !RESTARTABLE_ENDINGS.has(task.status) || task.current_run_id === null
-  ) return false;
-  const current = await transaction.query<{ status: string }>(
-    `select status from bakery.workflow_runs
+  if (task.status === "completed" || task.current_run_id === null) return false;
+  const current = await transaction.query<
+    { status: string; stopped: boolean }
+  >(
+    `select status, status = 'canceled' and outcome is not null as stopped
+       from bakery.workflow_runs
       where organization_id = $1 and id = $2
       for update`,
     [organizationId, task.current_run_id],
   );
-  return current.rows[0]?.status === task.status;
+  const run = current.rows[0];
+  if (run === undefined) return false;
+  return RESTARTABLE_ENDINGS.has(task.status)
+    ? run.status === task.status
+    : run.stopped;
 }
 
 async function taskGatesChoice(
@@ -1563,10 +1568,9 @@ export async function createRunCommand(
         set status = $3, current_run_id = $4,
             updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2
-        and ((status = 'draft' and current_run_id is null)
-          or (status in ('failed', 'canceled') and current_run_id = $5))
+        and status = $5 and current_run_id is not distinct from $6
       returning id, version`,
-    [organizationId, task.id, status, run.id, task.current_run_id],
+    [organizationId, task.id, status, run.id, task.status, task.current_run_id],
   );
   if (taskUpdate.rows.length !== 1) {
     throw new StandardError({ code: "STATE_CONFLICT" });

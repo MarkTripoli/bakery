@@ -60,6 +60,10 @@ const KNOWN_STEPS = {
   brief: "tasks.timeline.step.brief",
   implement: "tasks.timeline.step.implement",
   "plan_size.stop_before_building": "tasks.timeline.step.onePhaseCheck",
+  "outline_review_verdict.stop_on_outline_review":
+    "tasks.timeline.step.outlineReviewCheck",
+  "plan_review_verdict.stop_on_plan_review":
+    "tasks.timeline.step.planReviewCheck",
 } as const;
 
 const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
@@ -79,7 +83,24 @@ export type PlacedStep = {
   review?: RunStep["review"];
 };
 
+const SIGN_OFF_STEPS = {
+  "plan_signoff.approve": "plan",
+  "outline_signoff.approve": "outline",
+  "design_signoff.approve": "design",
+  "prd_signoff.approve": "requirements",
+  "tdd_signoff.approve": "technicalDesign",
+} as const;
+
+export type SignOff = (typeof SIGN_OFF_STEPS)[keyof typeof SIGN_OFF_STEPS];
+
+export function signOffOf(stepKey: string): SignOff | undefined {
+  const leaf = loopedStep(stepKey)?.leaf ?? stepKey;
+  return SIGN_OFF_STEPS[leaf as keyof typeof SIGN_OFF_STEPS];
+}
+
 export function unplacedStepTitle(t: Translator, stepKey: string): string {
+  const signOff = signOffOf(stepKey);
+  if (signOff !== undefined) return t(`tasks.signOff.title.${signOff}`);
   const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
   return known ? t(known) : capitalized(stepName(stepKey));
 }
@@ -168,7 +189,8 @@ export function stepTitleAmong(
 }
 
 export function stepPhrase(t: Translator, step: PlacedStep): string {
-  return loopedStep(step.stepKey) === null
+  return loopedStep(step.stepKey) === null &&
+      signOffOf(step.stepKey) === undefined
     ? stepName(step.stepKey)
     : stepTitle(t, step);
 }
@@ -423,6 +445,25 @@ export function endedRunLine(
   return text === undefined ? { kind: "none" } : { kind: "reason", text };
 }
 
+export function lapsedSignOff<
+  Step extends Pick<RunStep, "status" | "error">,
+>(runStatus: string | undefined, steps: readonly Step[]): Step | null {
+  if (runStatus !== "failed") return null;
+  return steps.find((step) =>
+    step.status === "failed" && faultCodeOf(step) === "APPROVAL_EXPIRED"
+  ) ?? null;
+}
+
+export function lapsedSignOffLine(
+  t: Translator,
+  lapsed: Pick<RunStep, "stepKey">,
+): string {
+  const signOff = signOffOf(lapsed.stepKey);
+  return signOff === undefined
+    ? t("tasks.stepApproval.outcome.lapsed")
+    : t(`tasks.stepApproval.outcome.lapsedOn.${signOff}`);
+}
+
 function faultCodeOf(step: Pick<RunStep, "error">): string {
   const code = (step.error as { code?: unknown } | null | undefined)?.code;
   return typeof code === "string" ? code : "";
@@ -528,6 +569,7 @@ export function stepTimelineEvents(
   /** How a time reads for the person; without it the record's own text shows. */
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
+  lapsedStepId?: string,
 ): TimelineRow[] {
   const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
@@ -554,8 +596,8 @@ export function stepTimelineEvents(
         ? {}
         : { gateNote: gateNoteOf(t, step)! }),
       ...(stuck.note === undefined ? {} : { turnNote: stuck.note }),
-      reason: step.status !== "failed" || stuck.note !== undefined &&
-          stuck.badge !== undefined
+      reason: step.status !== "failed" || step.id === lapsedStepId ||
+          stuck.note !== undefined && stuck.badge !== undefined
         ? undefined
         : stuck.failure !== undefined
         ? stuck.failure

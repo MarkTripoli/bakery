@@ -8,6 +8,7 @@ import {
   PROGRESS_RETRY_SECONDS,
   syncSourceProgress,
 } from "../../apps/server/src/modules/work/ticket-progress-sync.ts";
+import { insertDeliveryDecision } from "../helpers/review-repair/run-fixture.ts";
 import type {
   TicketStatusChange,
   TicketStatusWriter,
@@ -186,6 +187,32 @@ Deno.test("a finished run waits for its pull request and the merge, then reads d
     );
     await sync(fx, sourceId);
     assertStringIncludes(fx.notes.posts.at(-1)!.body, "Delivered.");
+  }));
+
+Deno.test("a run that failed because the review asked for changes says so on the ticket (#429)", () =>
+  withTicketFixture(async (fx) => {
+    const { sourceId, request } = await admitted(fx, 1150);
+    for (
+      const [ordinal, decision, reason] of [
+        [0, "repair", "blocking_findings"],
+        [1, "stop", "verifier_requested_changes"],
+      ] as const
+    ) {
+      await insertDeliveryDecision(fx.owner, {
+        organizationId: fx.organizationId,
+        runId: request.workflowRunId!,
+        ordinal,
+        decision,
+        reason,
+        policyDigest: null,
+      });
+    }
+    await setRun(fx, request.workflowRunId, "failed", 0);
+    await sync(fx, sourceId);
+    assertStringIncludes(
+      fx.notes.posts.at(-1)!.body,
+      "Stopped: the review asked for changes.",
+    );
   }));
 
 Deno.test("a note that did not post keeps the request and the last good phase, and is retried after the wait", () =>

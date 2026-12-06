@@ -29,6 +29,7 @@ export const PLATFORM_RULE_TYPES = Object.freeze(
     "linesAtMost",
     "numberedPhases",
     "numberedScenes",
+    "statedVerdict",
     "probedMediaType",
     "maxPixels",
     "maxDurationSeconds",
@@ -112,6 +113,18 @@ export const DocumentPhaseSchema = z.object({
 
 export type DocumentPhase = Readonly<z.infer<typeof DocumentPhaseSchema>>;
 
+export const DOCUMENT_VERDICTS = Object.freeze(
+  ["approve", "changes"] as const,
+);
+export type DocumentVerdict = typeof DOCUMENT_VERDICTS[number];
+
+export const VERDICT_LINE_RULE =
+  'State the verdict once, on its own line: "Verdict: approve" or "Verdict: changes".';
+
+const VERDICT_LINE = new RegExp(
+  `^Verdict:[ \\t]*(${DOCUMENT_VERDICTS.join("|")})[ \\t]*$`,
+);
+
 const NUMBERED_HEADINGS = {
   Phase: /^##[ \t]+Phase[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)(?:[ \t]+#+)?[ \t]*$/,
   Scene: /^##[ \t]+Scene[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)(?:[ \t]+#+)?[ \t]*$/,
@@ -129,12 +142,8 @@ export function documentScenes(
   return numberedHeadings(text, "Scene", Math.min(max, MAX_DOCUMENT_PHASES));
 }
 
-function numberedHeadings(
-  text: string,
-  word: keyof typeof NUMBERED_HEADINGS,
-  max: number,
-): readonly DocumentPhase[] | null {
-  const headings: { number: number; title: string }[] = [];
+function linesOutsideCode(text: string): readonly string[] {
+  const lines: string[] = [];
   let fence: string | undefined;
   for (const line of text.split(/\r?\n/)) {
     const [, marker, info] = CODE_FENCE.exec(line) ?? [];
@@ -146,6 +155,25 @@ function numberedHeadings(
       fence = marker;
       continue;
     }
+    lines.push(line);
+  }
+  return lines;
+}
+
+export function documentVerdict(text: string): DocumentVerdict | null {
+  const stated = linesOutsideCode(text).flatMap((line) =>
+    VERDICT_LINE.exec(line)?.[1] ?? []
+  );
+  return stated.length === 1 ? stated[0] as DocumentVerdict : null;
+}
+
+function numberedHeadings(
+  text: string,
+  word: keyof typeof NUMBERED_HEADINGS,
+  max: number,
+): readonly DocumentPhase[] | null {
+  const headings: { number: number; title: string }[] = [];
+  for (const line of linesOutsideCode(text)) {
     const heading = NUMBERED_HEADINGS[word].exec(line);
     if (heading) {
       headings.push({ number: Number(heading[1]), title: heading[2]! });
@@ -416,7 +444,8 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
     markdownDocumentKind(
       "review-record",
       "Review",
-      "What a reviewer found missing, wrong or risky in a document.",
+      `What a reviewer found missing, wrong or risky in a document. ${VERDICT_LINE_RULE}`,
+      { content: ["statedVerdict"] },
     ),
     markdownDocumentKind(
       "repair-receipt",
@@ -426,7 +455,8 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
     markdownDocumentKind(
       "verification",
       "Verification",
-      "The checks run against the built change and what each one showed.",
+      `The checks run against the built change and what each one showed. ${VERDICT_LINE_RULE}`,
+      { content: ["statedVerdict"] },
     ),
     markdownDocumentKind(
       "implementation-receipt",
@@ -458,20 +488,37 @@ function headingsOf(
     : documentScenes(text, scenes.options.value);
 }
 
-export const DOCUMENT_PHASES_METADATA = "documentPhases";
+export function yieldsDocumentVerdict(
+  definition: ArtifactKindDefinition,
+): boolean {
+  return definition.rules.some((rule) => rule.type === "statedVerdict");
+}
 
-export function withDocumentPhases(
+export const DOCUMENT_PHASES_METADATA = "documentPhases";
+export const DOCUMENT_VERDICT_METADATA = "documentVerdict";
+
+export function withDocumentReadings(
   metadata: Readonly<Record<string, unknown>>,
   definition: ArtifactKindDefinition | undefined,
   content: Uint8Array,
 ): Record<string, unknown> {
-  const { [DOCUMENT_PHASES_METADATA]: _claimed, ...rest } = metadata;
+  const {
+    [DOCUMENT_PHASES_METADATA]: _phases,
+    [DOCUMENT_VERDICT_METADATA]: _verdict,
+    ...rest
+  } = metadata;
+  const text = () => new TextDecoder().decode(content);
   const phases = definition && yieldsDocumentPhases(definition)
-    ? headingsOf(definition, new TextDecoder().decode(content))
+    ? headingsOf(definition, text())
     : null;
-  return phases === null
-    ? rest
-    : { ...rest, [DOCUMENT_PHASES_METADATA]: phases };
+  const verdict = definition && yieldsDocumentVerdict(definition)
+    ? documentVerdict(text())
+    : null;
+  return {
+    ...rest,
+    ...(phases === null ? {} : { [DOCUMENT_PHASES_METADATA]: phases }),
+    ...(verdict === null ? {} : { [DOCUMENT_VERDICT_METADATA]: verdict }),
+  };
 }
 export type ArtifactKindFact = z.output<typeof ArtifactKindFactSchema>;
 
@@ -847,6 +894,11 @@ function applyRule(
   if (rule.type === "numberedPhases") {
     return documentPhases(text) !== null ? null : defect(
       `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
+    );
+  }
+  if (rule.type === "statedVerdict") {
+    return documentVerdict(text) !== null ? null : defect(
+      `Kind ${definition.key} needs one verdict. ${VERDICT_LINE_RULE}`,
     );
   }
   if (rule.type === "numberedScenes") {

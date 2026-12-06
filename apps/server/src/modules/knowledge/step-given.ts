@@ -1,6 +1,7 @@
 import type { PgTransactionClient } from "@bakery/persistence";
 import {
   type ArtifactKindFact,
+  DOCUMENT_VERDICT_METADATA,
   type FactType,
   factValueMatchesType,
 } from "@bakery/contracts/artifact-kinds";
@@ -81,11 +82,19 @@ function publishedFacts(
   declared: readonly ArtifactKindFact[] | null,
   metadata: Readonly<Record<string, unknown>>,
 ): GivenDocumentFact[] {
-  return (declared ?? []).flatMap(({ name, type }) =>
-    Object.hasOwn(metadata, name) && factValueMatchesType(type, metadata[name])
-      ? [{ name, type, value: String(metadata[name]) }]
-      : []
-  );
+  const verdict = metadata[DOCUMENT_VERDICT_METADATA];
+  const read: GivenDocumentFact[] = typeof verdict === "string"
+    ? [{ name: DOCUMENT_VERDICT_METADATA, type: "string", value: verdict }]
+    : [];
+  return [
+    ...read,
+    ...(declared ?? []).flatMap(({ name, type }) =>
+      Object.hasOwn(metadata, name) &&
+        factValueMatchesType(type, metadata[name])
+        ? [{ name, type, value: String(metadata[name]) }]
+        : []
+    ),
+  ];
 }
 
 export type StepGiven = Readonly<{

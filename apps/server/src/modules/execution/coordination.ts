@@ -19,6 +19,7 @@ import {
 import { sweepExecutionRetention as persistSweepExecutionRetention } from "@bakery/persistence/coordination";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
+import { withdrawRunSignOffs } from "../work/run-end.ts";
 import {
   type PgTransactionClient,
   withPgTransaction,
@@ -374,6 +375,11 @@ async function cancelRunLifecycle(
 
   await input.emitJobEvents();
   if (!runEnded) return;
+  await withdrawRunSignOffs(
+    transaction,
+    input.organizationId,
+    lifecycle.runId,
+  );
   await appendDomainEvent(transaction, {
     organizationId: input.organizationId,
     applicationId: lifecycle.applicationId,

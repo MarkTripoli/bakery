@@ -842,7 +842,7 @@ const transportSchemas = {
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|numberedScenes|statedVerdict|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -10360,6 +10360,22 @@ const transportSchemas = {
             "maxLength": 4000
           },
           "description": "What a person asked to change about the earlier work, such as the note an approver left with Request changes. The session reads it with the prompt; null or absent means no note was left."
+        },
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": false,
+          "description": "Repository a reviewing session reads through a detached read-only checkout; absent when the session reads only its documents."
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40
+          },
+          "description": "Full lowercase 40-character commit SHA the session reads from that repository; absent to read the commit the run started from, before a candidate exists."
         }
       ]
     },
@@ -16781,7 +16797,7 @@ const transportSchemas = {
         },
         {
           "name": "stopReason",
-          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
+          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed|verifier_requested_changes)|null",
           "required": true,
           "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
         },
@@ -17396,7 +17412,8 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
+        "planningOnly",
+        "stopped"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -17422,7 +17439,8 @@ const transportSchemas = {
         "observationDigest": "sha256|null",
         "baseSha": "gitSha|null",
         "approvalPolicy": "json|null",
-        "planningOnly": "boolean"
+        "planningOnly": "boolean",
+        "stopped": "boolean"
       },
       "nullableFields": [
         "repositoryId",
@@ -17488,7 +17506,8 @@ const transportSchemas = {
         "observationDigest": "Canonical digest of the pinned observation; never repinned by task updates.",
         "baseSha": "Exact inspected commit pinned at task creation; null for strict-v1 or no repository.",
         "approvalPolicy": "Stage policy snapshot chosen at creation; null reads as the legacy policy where the plan stage is automatic.",
-        "planningOnly": "Whether the task is planning only and run admission is refused."
+        "planningOnly": "Whether the task is planning only and run admission is refused.",
+        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it."
       },
       "optionalFields": [
         "repositoryProfileId",
@@ -17498,8 +17517,12 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
-      ]
+        "planningOnly",
+        "stopped"
+      ],
+      "computedFields": {
+        "stopped": "True when the current run is canceled with a recorded outcome, or failed on a sign-off nobody answered."
+      }
     },
     "task_dependencies": {
       "fields": [
@@ -24597,6 +24620,7 @@ const transportSchemas = {
         "blockingFingerprints",
         "limits",
         "dispute",
+        "verdictArtifactId",
         "createdAt",
         "updatedAt",
         "version"
@@ -24607,7 +24631,7 @@ const transportSchemas = {
         "ordinal": "integer",
         "reviewCycleId": "uuid|null",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed|verifier_requested_changes)",
         "headSha": "string",
         "baseSha": "string|null",
         "policyDigest": "string|null",
@@ -24615,6 +24639,7 @@ const transportSchemas = {
         "blockingFingerprints": "sha256[]",
         "limits": "DeliveryLoopLimits",
         "dispute": "DeliveryDispute",
+        "verdictArtifactId": "uuid|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer"
@@ -24636,10 +24661,12 @@ const transportSchemas = {
       "nullableFields": [
         "reviewCycleId",
         "baseSha",
-        "policyDigest"
+        "policyDigest",
+        "verdictArtifactId"
       ],
       "optionalFields": [
-        "dispute"
+        "dispute",
+        "verdictArtifactId"
       ],
       "description": "One immutable decision the review and repair loop took for a run: proceed, repair or stop, with the reason, the candidate it was taken for, the failed checks and blocking fingerprints it acted on, and the limits it was bound by. A stop ends the run with this record as its durable explanation and never approves a candidate; proceed is not an approval either, because a merge still requires the candidate evidence to be current. Rows are never updated, so updatedAt equals createdAt and version is always 1.",
       "fieldDescriptions": {
@@ -24656,6 +24683,7 @@ const transportSchemas = {
         "blockingFingerprints": "Fingerprints of the blocking findings of the reviewed cycle, which the loop compares across cycles to recognize an unchanged blocker.",
         "limits": "Loop bounds the decision was taken under, frozen when the run was admitted.",
         "dispute": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+        "verdictArtifactId": "Artifact holding the document that asked for changes to the built candidate; present only when the reason is verifier_requested_changes, and null when that document cannot be found.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
         "version": "Always 1 because delivery decision rows are immutable."
@@ -24718,7 +24746,7 @@ const transportSchemas = {
         "runId": "uuid",
         "number": "integer",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed|verifier_requested_changes)",
         "fixedFindings": "integer",
         "cameBackFindings": "integer",
         "newFindings": "integer",
@@ -25477,7 +25505,8 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
+        "planningOnly",
+        "stopped"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25503,7 +25532,8 @@ const transportSchemas = {
         "observationDigest": "sha256|null",
         "baseSha": "gitSha|null",
         "approvalPolicy": "json|null",
-        "planningOnly": "boolean"
+        "planningOnly": "boolean",
+        "stopped": "boolean"
       },
       "nullableFields": [
         "repositoryId",
@@ -25543,7 +25573,8 @@ const transportSchemas = {
         "observationDigest": "Canonical digest of the task-pinned observation; task edits never repin it.",
         "baseSha": "Exact inspected commit frozen at task creation.",
         "approvalPolicy": "Stage policy snapshot chosen at creation; null reads as the legacy policy where the plan stage is automatic.",
-        "planningOnly": "Whether the task is planning only and run admission is refused."
+        "planningOnly": "Whether the task is planning only and run admission is refused.",
+        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it."
       },
       "optionalFields": [
         "repositoryProfileId",
@@ -25553,7 +25584,8 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
+        "planningOnly",
+        "stopped"
       ]
     },
     "TaskDependency": {
@@ -42481,11 +42513,11 @@ const transportSchemas = {
         }
       },
       "fieldDescriptions": {
-        "name": "The fact name the document's kind declares.",
+        "name": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document.",
         "type": "The value shape the kind declares, which says how to show the value.",
         "value": "The published value written as text: digits for a number, true or false for a yes or no, a UTC instant for a timestamp."
       },
-      "description": "One typed fact published with a document version and declared by its kind."
+      "description": "One typed fact published with a document version: declared by its kind, or the verdict Bakery read from it."
     },
     "GivenDocument": {
       "fields": [

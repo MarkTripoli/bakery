@@ -65,6 +65,7 @@ type Candidate = {
   in_flight: boolean;
   backing_off: boolean;
   delivered_status_id: string | null;
+  stop_reason: string | null;
 };
 
 /** What one call did. */
@@ -87,7 +88,12 @@ const READ_CANDIDATES = `
          (link.sync_health = 'pending'
             and link.updated_at > now() - make_interval(secs => $3)) as in_flight,
          (link.sync_health = 'failed'
-            and link.updated_at > now() - make_interval(secs => $4)) as backing_off
+            and link.updated_at > now() - make_interval(secs => $4)) as backing_off,
+         (select decision.reason from bakery.delivery_decisions as decision
+           where decision.organization_id = request.organization_id
+             and decision.run_id = run.id
+           order by decision.ordinal desc
+           limit 1) as stop_reason
     from bakery.ticket_requests as request
     join bakery.ticket_task_links as link
       on link.organization_id = request.organization_id
@@ -173,6 +179,7 @@ export async function syncSourceProgress(
           verdict.delivered,
         ),
         verdict,
+        row.stop_reason,
       );
       const unchanged = row.sync_health === "healthy" &&
         row.last_synced_run_revision === phase?.code;

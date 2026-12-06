@@ -972,7 +972,9 @@ export function TaskConversation(
                   people={people}
                   stages={stagesOf(task, video)}
                   current={stage}
-                  ending={content ? undefined : stageEnding(taskRun)}
+                  ending={content
+                    ? undefined
+                    : stageEnding(taskRun, task.stopped)}
                   stopped={recutStopped}
                   wait={(id) => stageWait(task, id)}
                   planning={content ? undefined : {

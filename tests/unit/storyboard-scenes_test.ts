@@ -5,7 +5,7 @@ import {
   documentScenes,
   refusesArtifactKindPublication,
   validateArtifactKindDocument,
-  withDocumentPhases,
+  withDocumentReadings,
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import {
   VIDEO_FACTORY_DEFINITION,
@@ -33,7 +33,7 @@ Deno.test("a storyboard lists one item per numbered scene heading with its title
     { number: 2, total: 2, title: "Hands slice the crust" },
   ]);
   assertEquals(
-    withDocumentPhases({}, storyboard, encoder.encode(TWO_SCENES))[
+    withDocumentReadings({}, storyboard, encoder.encode(TWO_SCENES))[
       DOCUMENT_PHASES_METADATA
     ],
     documentScenes(TWO_SCENES),

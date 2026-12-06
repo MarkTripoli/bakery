@@ -20,6 +20,10 @@ import {
   renderFreeformAnswer,
 } from "./harness-freeform.ts";
 import {
+  sweepFreeformCheckouts,
+  withFreeformWorkspace,
+} from "./freeform-checkout.ts";
+import {
   changedContextFault,
   prepareHarnessContext,
   type ReadAttemptContext,
@@ -2108,6 +2112,7 @@ async function executePiFreeform(
         "--session-dir",
         config.sessionDir,
         "--no-context-files",
+        ...(workspace === undefined ? [] : ["--no-approve"]),
         ...(tools.length === 0 ? ["--no-tools"] : [
           "--tools",
           tools.map((tool) => PI_FREEFORM_TOOL_NAMES[tool]).join(","),
@@ -2347,6 +2352,7 @@ export function createPiHarnessExecutor(
     async initialize() {
       await inner?.initialize?.();
       await initializeHarnessWorktree(guard, harnessBusy);
+      await sweepFreeformCheckouts(options.repository, options.stateDir);
     },
     readinessChecks: guard
       ? async () =>
@@ -2386,8 +2392,16 @@ export function createPiHarnessExecutor(
     },
     execute(assignment, signal, output, preparedSkills) {
       if (assignment.action === FREEFORM_ACTION) {
-        // No repository is touched, so the shared worktree latch is not taken.
-        return executePiFreeform(assignment, signal, output, options);
+        return withFreeformWorkspace(
+          assignment,
+          {
+            repository: async () => await options.repositoryFor(assignment),
+            stateDir: options.stateDir,
+          },
+          signal,
+          (workspace) =>
+            executePiFreeform(assignment, signal, output, options, workspace),
+        );
       }
       if (assignment.action === RPI_RESEARCH_ACTION) {
         // Research reads the shared repository, so it waits for and holds the
