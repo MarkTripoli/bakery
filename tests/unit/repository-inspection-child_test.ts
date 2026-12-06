@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
-import process from "node:process";
+import { join } from "node:path";
 import { assertEquals } from "@std/assert";
+import { nodeDirectory } from "../helpers/node-directory.ts";
 import { REPOSITORY_INSPECTION_CHILD } from "../../apps/worker/src/repository-inspection-child.ts";
 
 const payload = JSON.stringify({
@@ -45,7 +46,7 @@ const payload = JSON.stringify({
 });
 
 Deno.test("the inspection child runs on node and reports each tool and check", () => {
-  const run = spawnSync(process.execPath, [
+  const run = spawnSync(join(nodeDirectory, "node"), [
     "-e",
     `(async () => {\n${REPOSITORY_INSPECTION_CHILD}\n})();`,
   ], { input: payload, encoding: "utf8" });
@@ -64,7 +65,7 @@ Deno.test("the inspection child runs on node and reports each tool and check", (
 Deno.test("an expired receipt stops the inspection child before it reports", () => {
   const expired = JSON.parse(payload);
   expired.receipt.expiresAt = new Date(Date.now() - 1_000).toISOString();
-  const run = spawnSync(process.execPath, [
+  const run = spawnSync(join(nodeDirectory, "node"), [
     "-e",
     `(async () => {\n${REPOSITORY_INSPECTION_CHILD}\n})();`,
   ], { input: JSON.stringify(expired), encoding: "utf8" });

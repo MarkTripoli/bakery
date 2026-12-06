@@ -212,7 +212,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     "BAKERY_WORKER_CGROUP_ROOT: /sys/fs/cgroup/bakery-worker-pair",
   ));
   assert(workerCompose.includes(
-    "../node_modules/zod:/workspace/node_modules/zod:ro",
+    "../node_modules:/workspace/node_modules:ro",
   ));
   assert(workerCompose.includes(
     "../docs/technical-design/api-catalog.json:/workspace/docs/technical-design/api-catalog.json:ro",
@@ -244,7 +244,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     overridePairStart,
   );
   const workerOverridePair = workerOverride.slice(overridePairStart);
-  assert(workerOverride.includes("exec bash scripts/run-worker.sh"));
+  assert(workerOverride.includes("--clear-groups bash scripts/run-worker.sh"));
   assert(workerOverride.includes("BAKERY_WORKER_CGROUP_ROOT"));
   assert(workerOverride.includes("cgroup.kill"));
   assert(workerOverride.includes('profiles: ["worker"]'));
