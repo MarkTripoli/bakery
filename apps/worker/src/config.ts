@@ -624,6 +624,7 @@ export function workerRunExecutables(
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",
+    "/usr/bin/flock",
     DF_EXECUTABLE,
     ...(harnessExecutables.length > 0
       ? [...new Set(["/usr/bin/setsid", GIT_EXECUTABLE, ...harnessExecutables])]
