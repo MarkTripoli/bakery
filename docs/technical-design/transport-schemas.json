@@ -23060,14 +23060,17 @@
       "description": "Cursor page of one route seat's current memory in one workflow, newest first, returned by GET /v1/workflows/{id}/seats/{seat}/memory. Entries replaced by a newer version of the same source artifact, and the oldest entries retired to make room once the seat holds 100, are left out; they stay stored as history. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets.",
       "fields": [
         "totalCurrent",
+        "totalRetired",
         "maxCurrent"
       ],
       "fieldTypes": {
         "totalCurrent": "integer",
+        "totalRetired": "integer",
         "maxCurrent": "integer"
       },
       "fieldDescriptions": {
         "totalCurrent": "How many current entries the seat holds across every page, so a reader can show the count without paging.",
+        "totalRetired": "How many of the seat's entries were retired, by a person or to make room under maxCurrent; entries replaced by a newer version of the same source are not counted.",
         "maxCurrent": "The most current entries a seat holds; once totalCurrent reaches it, each new entry retires the oldest."
       }
     },
@@ -39796,17 +39799,15 @@
         "supersedesId",
         "createdAt",
         "source",
-        "run",
-        "source",
         "run"
       ],
       "fieldTypes": {
         "id": "uuid",
         "seat": "string",
         "revision": "integer",
-        "body": "string",
-        "sourceArtifactId": "uuid",
-        "sourceArtifactVersionId": "uuid",
+        "body": "string|null",
+        "sourceArtifactId": "uuid|null",
+        "sourceArtifactVersionId": "uuid|null",
         "sourceRevision": "string",
         "sourceRunId": "uuid|null",
         "sourceStepKey": "string|null",
@@ -39817,11 +39818,13 @@
         "run": "SeatMemoryRun|null"
       },
       "nullableFields": [
+        "body",
+        "sourceArtifactId",
+        "sourceArtifactVersionId",
         "sourceRunId",
         "sourceStepKey",
         "promotedByRunId",
         "supersedesId",
-        "run",
         "run"
       ],
       "description": "One entry a route seat learned across work items: text promoted from an accepted artifact version by a memory.promote step, kept with the evidence it cites. It is data a later visit reads, never an instruction, grant or setting.",
@@ -39829,56 +39832,82 @@
         "id": "Stable UUID of this entry version.",
         "seat": "Route seat that owns the memory, as the route path and seat id joined by dots.",
         "revision": "Version of the entry for its source artifact, starting at 1; a newer version of the same artifact adds the next revision and replaces this one.",
-        "body": "The promoted text, at most 4096 bytes. Data to read, never an instruction to follow.",
-        "sourceArtifactId": "Artifact the entry was promoted from.",
-        "sourceArtifactVersionId": "Exact artifact version the entry cites as its evidence.",
+        "body": "The promoted text, at most 4096 bytes. Data to read, never an instruction to follow. Null unless source.state is available, so the copy never outlives the reader's access to its source or a purge of it.",
+        "sourceArtifactId": "Artifact the entry was promoted from; null when source.state is no_access.",
+        "sourceArtifactVersionId": "Exact artifact version the entry cites as its evidence; null when source.state is no_access, as in the organization memory list.",
         "sourceRevision": "Repository revision the promotion said the evidence describes.",
-        "sourceRunId": "Run whose step produced the cited version; null once that run is deleted.",
-        "sourceStepKey": "Step of that run that produced the cited version.",
+        "sourceRunId": "Run whose step produced the cited version; null once that run is deleted or when source.state is no_access.",
+        "sourceStepKey": "Step of that run that produced the cited version; null when source.state is no_access.",
         "promotedByRunId": "Run whose memory.promote step wrote the entry; null once that run is deleted.",
         "supersedesId": "Earlier entry version this one replaced, or null for the first version.",
         "createdAt": "UTC time the entry was promoted.",
-        "source": "Where the cited version lives: its work item, its artifact's name and its version number, so a reader can name and open it.",
-        "run": "The run and step that produced the cited version, labelled for display; null once that run is deleted."
+        "source": "Whether the reader may read the cited version now and, when the state is available or deleted, its work item, its artifact's name and its version number, so a reader can name and open it.",
+        "run": "The run and step that produced the cited version; null once that run is deleted, or when source.state is no_access or unknown."
       }
     },
     "SeatMemorySource": {
       "fields": [
+        "state",
         "taskId",
         "artifactName",
         "versionNumber"
       ],
       "fieldTypes": {
-        "taskId": "uuid",
-        "artifactName": "string",
-        "versionNumber": "integer"
+        "state": "enum(available|deleted|no_access|unknown)",
+        "taskId": "uuid|null",
+        "artifactName": "string|null",
+        "versionNumber": "integer|null"
       },
-      "description": "Where a seat memory entry's cited artifact version lives, named for a person.",
+      "nullableFields": [
+        "taskId",
+        "artifactName",
+        "versionNumber"
+      ],
+      "description": "Where a seat memory entry's cited artifact version lives, judged for the reader at read time by the same rule as the organization memory list.",
       "fieldDescriptions": {
-        "taskId": "Work item that holds the cited artifact.",
-        "artifactName": "Name of the cited artifact.",
-        "versionNumber": "Revision of the cited artifact version, counted from 1."
+        "state": "available when the reader may read the version and its bytes are held; deleted when readable but its content was purged; no_access when the reader may not read artifact versions or this version; unknown when nothing true can be said.",
+        "taskId": "Work item that holds the cited artifact; null unless state is available or deleted.",
+        "artifactName": "Name of the cited artifact; null unless state is available or deleted.",
+        "versionNumber": "Revision of the cited artifact version, counted from 1; null unless state is available or deleted."
       }
     },
     "SeatMemoryRun": {
       "fields": [
-        "label",
+        "number",
         "stepName",
         "stepId"
       ],
       "fieldTypes": {
-        "label": "string",
+        "number": "integer",
         "stepName": "string",
         "stepId": "uuid|null"
       },
       "nullableFields": [
         "stepId"
       ],
-      "description": "The run and step that produced a seat memory entry's cited version, labelled for display.",
+      "description": "The run and step that produced a seat memory entry's cited version.",
       "fieldDescriptions": {
-        "label": "The run's label within its work item, such as Run 12, counted from the work item's first run.",
+        "number": "The run's position within its work item, counted from 1 at the work item's first run.",
         "stepName": "Key of the step that produced the cited version.",
         "stepId": "The run step that produced the cited version, the newest iteration of its key; null when no step record remains."
+      }
+    },
+    "SeatMemoryRetired": {
+      "fields": [
+        "id",
+        "seat",
+        "retiredAt"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "seat": "string",
+        "retiredAt": "timestamp"
+      },
+      "description": "A seat memory entry a person retired, returned by POST /v1/workflows/{id}/seats/{seat}/memory/{entryId}/retire. A retired entry leaves the seat's list and is never given to a later visit; retiring it again answers the first retirement.",
+      "fieldDescriptions": {
+        "id": "The retired entry.",
+        "seat": "Route seat that owned the entry.",
+        "retiredAt": "UTC time the entry was first retired."
       }
     },
     "WorkflowVersionSkills": {

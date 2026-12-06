@@ -6670,7 +6670,7 @@
   "library.seatMemory.from": "From",
   "library.seatMemory.recorded": "Recorded",
   "library.seatMemory.source": "{name}, version {version, number}",
-  "library.seatMemory.run": "{run} · {step}",
+  "library.seatMemory.run": "Run {run, number} · {step}",
   "library.seatMemory.showAll": "Show all",
   "library.seatMemory.showAllOf": "Show all of the entry from {name}, version {version, number}",
   "library.seatMemory.showLess": "Show less",

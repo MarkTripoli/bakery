@@ -9564,7 +9564,6 @@
   "library.seatMemory.from": "⟪From⟫",
   "library.seatMemory.recorded": "⟪Recorded⟫",
   "library.seatMemory.source": "⟪{name}, version {version, number}⟫",
-  "library.seatMemory.run": "⟪{run} · {step}⟫",
   "library.seatMemory.showAll": "⟪Show all⟫",
   "library.seatMemory.showAllOf": "⟪Show all of the entry from {name}, version {version, number}⟫",
   "library.seatMemory.showLess": "⟪Show less⟫",
@@ -9574,5 +9573,6 @@
   "library.seatMemory.moreFailed": "⟪More entries could not be loaded. Try Show more again.⟫",
   "tasks.run.memory.some": "⟪Given {given, number} of {total, number} {link}, newest first. Older ones didn't fit.⟫",
   "tasks.run.memory.all": "⟪{total, plural, one {Given the # {link}.} other {Given all # {link}.}}⟫",
-  "tasks.run.memory.link": "⟪{total, plural, one {memory entry} other {memory entries}}⟫"
+  "tasks.run.memory.link": "⟪{total, plural, one {memory entry} other {memory entries}}⟫",
+  "library.seatMemory.run": "⟪Run {run, number} · {step}⟫"
 }

@@ -44,11 +44,12 @@ const entry = (n: number, over: Record<string, unknown> = {}) => ({
   supersedesId: null,
   createdAt: "2026-01-01T10:00:00.000Z",
   source: {
+    state: "available",
     taskId: uuid(12),
     artifactName: "plan.md",
     versionNumber: 3,
   },
-  run: { label: "Run 12", stepName: "Review", stepId: uuid(21) },
+  run: { number: 12, stepName: "Review", stepId: uuid(21) },
   ...over,
 });
 
@@ -102,6 +103,7 @@ async function open(page: Page, memory: Memory, path = PAGE) {
           items: all.slice(from, from + limit),
           nextCursor: from + limit < all.length ? String(from + limit) : null,
           totalCurrent: seat === "team.writer" ? memory.total ?? all.length : 0,
+          totalRetired: 0,
           maxCurrent: 100,
         },
       });

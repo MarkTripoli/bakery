@@ -292,6 +292,7 @@ const implementedWorkflowActions = [
   "packages.export",
   "packages.import",
   "seatMemory.list",
+  "seatMemory.retire",
   "workflowActivations.create",
   "workflowDefinitionProposalDecisions.create",
   "workflowDefinitionProposals.get",

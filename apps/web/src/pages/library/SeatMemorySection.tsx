@@ -41,26 +41,25 @@ function Recorded({ at }: { readonly at: string }) {
 
 function SourceFile({ entry }: { readonly entry: SeatMemoryEntry }) {
   const say = useSay();
+  const { taskId, artifactName, versionNumber } = entry.source;
+  if (
+    taskId === null || artifactName === null || versionNumber === null ||
+    entry.sourceArtifactId === null || entry.sourceArtifactVersionId === null
+  ) return null;
   return (
     <RouterLink
       to="/tasks/$taskId/artifacts/$artifactId"
-      params={{
-        taskId: entry.source.taskId,
-        artifactId: entry.sourceArtifactId,
-      }}
+      params={{ taskId, artifactId: entry.sourceArtifactId }}
       search={{ version: entry.sourceArtifactVersionId }}
     >
-      {say("source", {
-        name: entry.source.artifactName,
-        version: entry.source.versionNumber,
-      })}
+      {say("source", { name: artifactName, version: versionNumber })}
     </RouterLink>
   );
 }
 
 function SourceRun({ entry }: { readonly entry: SeatMemoryEntry }) {
   const say = useSay();
-  if (entry.run === null) return null;
+  if (entry.run === null || entry.source.taskId === null) return null;
   return (
     <UI.Text variant="muted">
       <RouterLink
@@ -70,7 +69,7 @@ function SourceRun({ entry }: { readonly entry: SeatMemoryEntry }) {
           ? {}
           : { at: `step:${entry.run.stepId}` }}
       >
-        {say("run", { run: entry.run.label, step: entry.run.stepName })}
+        {say("run", { run: entry.run.number, step: entry.run.stepName })}
       </RouterLink>
     </UI.Text>
   );
@@ -78,12 +77,13 @@ function SourceRun({ entry }: { readonly entry: SeatMemoryEntry }) {
 
 function EntryText({ entry }: { readonly entry: SeatMemoryEntry }) {
   const say = useSay();
+  if (entry.body === null) return null;
   return (
     <UI.ExpandableText
       hideLabel={say("showLess")}
       showControlLabel={say("showAllOf", {
-        name: entry.source.artifactName,
-        version: entry.source.versionNumber,
+        name: entry.source.artifactName ?? "",
+        version: entry.source.versionNumber ?? 0,
       })}
       showLabel={say("showAll")}
       variant="body"

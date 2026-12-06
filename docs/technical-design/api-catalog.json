@@ -1930,6 +1930,28 @@
       ]
     },
     {
+      "group": "Memory",
+      "method": "POST",
+      "path": "/v1/workflows/{id}/seats/{seat}/memory/{entryId}/retire",
+      "action": "seatMemory.retire",
+      "access": "Admin",
+      "permission": "workflow:manage",
+      "organizationContext": "required_authenticated_context",
+      "input": "Empty",
+      "output": "SeatMemoryRetired",
+      "event": "",
+      "mcp": "bakery_seatMemory_retire",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
       "group": "Definitions",
       "method": "POST",
       "path": "/v1/workflows/{id}/versions",

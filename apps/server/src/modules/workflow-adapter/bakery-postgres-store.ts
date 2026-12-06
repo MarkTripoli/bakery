@@ -2797,17 +2797,25 @@ export function createBakeryPostgresWorkflowRepository(options: {
           ? null
           : seatOfStepKey(row.runSnapshot, row.stepKey);
         if (seat !== null) {
-          const workflow = await transaction.query<{ workflowId: string }>(
-            `select workflow_id as "workflowId" from bakery.workflow_versions
-              where organization_id = $1 and id = $2`,
-            [row.organizationId, row.workflowVersionId],
+          const workflow = await transaction.query<
+            { workflowId: string; starterPrincipalId: string }
+          >(
+            `select version.workflow_id as "workflowId",
+                    run.requested_by as "starterPrincipalId"
+               from bakery.workflow_runs run
+               join bakery.workflow_versions version
+                 on version.organization_id = run.organization_id
+                and version.id = run.workflow_version_id
+              where run.organization_id = $1 and run.id = $2`,
+            [row.organizationId, row.runId],
           );
-          const workflowId = workflow.rows[0]?.workflowId;
-          if (workflowId !== undefined) {
+          const scope = workflow.rows[0];
+          if (scope !== undefined) {
             const seatMemory = await chooseSeatMemory(transaction, {
               organizationId: row.organizationId,
-              workflowId,
+              workflowId: scope.workflowId,
               seat,
+              starterPrincipalId: scope.starterPrincipalId,
             });
             await transaction.query(
               `update bakery.run_steps

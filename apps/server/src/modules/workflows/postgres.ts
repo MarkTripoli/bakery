@@ -20,7 +20,10 @@ import {
 } from "../../platform/cursor.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-import { createSeatMemoryListHandler } from "../knowledge/seat-memory.ts";
+import {
+  createSeatMemoryListHandler,
+  retireSeatMemoryEntry,
+} from "../knowledge/seat-memory.ts";
 import { reconcilePersonalSkillUse } from "../catalog/skill-use-grants.ts";
 import {
   readWorkflowVersionSkills,
@@ -1874,6 +1877,7 @@ export function createWorkflowsHandlers(
     getVersion: getWorkflowVersion,
     getVersionSkills: readWorkflowVersionSkills,
     listSeatMemory: createSeatMemoryListHandler(secret),
+    retireSeatMemory: retireSeatMemoryEntry,
     createVersion: createWorkflowVersion,
     updateVersion: updateWorkflowVersion,
     publishVersion: publishWorkflowVersion,

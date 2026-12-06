@@ -579,6 +579,7 @@ export const WorkflowImplementedAction = Object.freeze(
     WorkflowVersionsGet: "workflowVersions.get",
     WorkflowVersionsSkills: "workflowVersions.skills",
     SeatMemoryList: "seatMemory.list",
+    SeatMemoryRetire: "seatMemory.retire",
     WorkflowVersionsCreate: "workflowVersions.create",
     WorkflowVersionsUpdate: "workflowVersions.update",
     WorkflowVersionsPublish: "workflowVersions.publish",
