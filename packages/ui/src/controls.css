@@ -452,13 +452,19 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   background: transparent;
   border: var(--border-none);
   border-block-end: var(--border-emphasis) solid transparent;
-  color: var(--ink-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
   cursor: pointer;
   flex: 0 0 auto;
-  padding: var(--space-2) var(--space-3);
+  font: var(--text-small-medium);
+  padding: var(--space-0) var(--space-2-5);
+}
+.ui-tabs__tab:hover {
+  color: var(--ink-primary);
 }
 .ui-tabs__tab[aria-selected="true"] {
-  border-block-end-color: var(--accent);
+  background: var(--bg-workspace);
+  border-block-end-color: transparent;
   color: var(--ink-primary);
 }
 .ui-tabs__panel {

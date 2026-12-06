@@ -155,7 +155,6 @@ a.bakery-application-rail__link:hover {
   justify-content: center;
 }
 
-/* Sidebar column: 208px, 16px block / 12px inline padding, 4px gap. */
 .bakery-sidebar {
   background: var(--bg-panel);
   border-inline-end: var(--border-default) solid var(--border-hairline);
@@ -164,7 +163,7 @@ a.bakery-application-rail__link:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  inline-size: var(--layout-application-rail);
+  inline-size: var(--layout-sidebar);
   max-inline-size: 100%;
   min-block-size: 100%;
   min-inline-size: 0;
@@ -175,6 +174,7 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar--compact {
   align-items: stretch;
   inline-size: auto;
+  min-inline-size: var(--layout-sidebar-collapsed);
   padding-inline: var(--space-2);
 }
 
@@ -441,11 +441,11 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-top-bar .ui-breadcrumbs {
-  font: var(--text-body);
+  font: var(--text-small);
 }
 
 .bakery-top-bar .ui-breadcrumbs li {
-  color: var(--ink-secondary);
+  color: var(--ink-muted);
 }
 
 .bakery-top-bar .ui-breadcrumbs li:last-child {
@@ -453,12 +453,12 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-top-bar .ui-breadcrumbs li:not(:last-child)::after {
-  color: var(--border-strong);
-  margin-inline-start: var(--space-3);
+  color: var(--ink-ghost);
+  margin-inline-start: var(--space-1-5);
 }
 
 .bakery-top-bar .ui-breadcrumbs ol {
-  gap: var(--space-3);
+  gap: var(--space-1-5);
 }
 
 .bakery-top-bar__title {
@@ -1031,10 +1031,9 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell__header {
   align-items: center;
   border-block-end: var(--border-default) solid var(--border-hairline);
-  /* border-box: the header is --layout-header tall including its rule. */
   box-sizing: border-box;
   display: flex;
-  min-block-size: var(--layout-header);
+  min-block-size: calc(var(--space-10) + var(--space-2));
   min-inline-size: 0;
   /* --gutter, not the Paper queue's 24px: Settings pages inherit the shell
      inset their Paper baselines were approved against. */
@@ -2440,7 +2439,7 @@ a.bakery-application-rail__link:hover {
   box-sizing: border-box;
   display: flex;
   gap: var(--space-3);
-  min-block-size: var(--layout-header);
+  min-block-size: calc(var(--space-10) + var(--space-2));
   padding-inline: var(--space-6);
 }
 .bakery-inspector-panel--sections .bakery-inspector-panel__body {

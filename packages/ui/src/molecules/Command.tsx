@@ -1,12 +1,14 @@
-import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
+import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 import "../data.css";
 
 export type CommandItem = {
   disabled?: boolean;
   id: string;
+  group?: ReactNode;
   label: ReactNode;
   searchText?: string;
+  shortcut?: string;
 };
 export type CommandProps = {
   emptyMessage?: ReactNode;
@@ -78,9 +80,10 @@ export function Command(
       onFocusCapture={() => setFocusWithin(true)}
     >
       <label>
-        {inputLabel}
+        <VisuallyHidden>{inputLabel}</VisuallyHidden>
         <input
           aria-label={inputLabel}
+          placeholder={inputLabel}
           autoComplete="off"
           onChange={(event) => {
             const next = event.currentTarget.value;
@@ -94,16 +97,29 @@ export function Command(
       {scope ? <p className="ui-command__scope">{scope}</p> : null}
       <ul>
         {visibleItems.length
-          ? visibleItems.map((item) => (
-            <li key={item.id}>
-              <button
-                disabled={item.disabled}
-                onClick={() => onRun?.(item.id)}
-                type="button"
-              >
-                {item.label}
-              </button>
-            </li>
+          ? visibleItems.map((item, index) => (
+            <Fragment key={item.id}>
+              {item.group && item.group !== visibleItems[index - 1]?.group
+                ? <li className="ui-command__group">{item.group}</li>
+                : null}
+              <li>
+                <button
+                  data-active={index === 0 || undefined}
+                  disabled={item.disabled}
+                  onClick={() => onRun?.(item.id)}
+                  type="button"
+                >
+                  {item.label}
+                  {item.shortcut
+                    ? (
+                      <kbd className="ui-command__shortcut">
+                        {item.shortcut}
+                      </kbd>
+                    )
+                    : null}
+                </button>
+              </li>
+            </Fragment>
           ))
           : <li>{emptyMessage}</li>}
       </ul>

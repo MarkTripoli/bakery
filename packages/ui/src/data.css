@@ -60,13 +60,83 @@
   color: var(--ink-ghost);
   cursor: not-allowed;
 }
-.ui-command,
 .ui-menu {
-  background: var(--bg-workspace);
+  background: var(--bg-elevated);
   border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
   max-inline-size: 24rem;
+  padding: var(--space-1-5);
+}
+.ui-menu a,
+.ui-menu button {
+  border-radius: var(--radius-sm);
+}
+.ui-menu a:hover:not([aria-disabled="true"]),
+.ui-menu button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.ui-command {
+  background: var(--cmd-bg);
+  border: var(--border-default) solid var(--cmd-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-cmd);
+  color: var(--cmd-ink);
+  inline-size: 100%;
+  max-inline-size: var(--layout-menu-blocks);
+  overflow: hidden;
+  padding: var(--space-0);
+}
+.ui-command label {
+  border-block-end: var(--border-default) solid var(--cmd-border);
+}
+.ui-command input {
+  background: transparent;
+  border: var(--border-none);
+  border-radius: var(--radius-sm);
+  color: var(--cmd-ink);
+  font: var(--text-body);
+  min-block-size: var(--size-icon-button);
+  padding: var(--space-3) var(--space-4);
+}
+.ui-command input::placeholder {
+  color: var(--cmd-muted);
+}
+.ui-command ul {
+  max-block-size: var(--layout-step-card);
+  overflow-y: auto;
   padding: var(--space-2);
+}
+.ui-command__group {
+  color: var(--cmd-muted);
+  font: var(--text-caption);
+  padding: var(--space-1-5) var(--space-2) var(--space-1);
+}
+.ui-command button {
+  align-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--cmd-ink);
+  display: flex;
+  font: var(--text-list);
+  justify-content: space-between;
+  padding-block: var(--space-0);
+}
+.ui-command button:hover:not(:disabled),
+.ui-command button:focus-visible,
+.ui-command button[data-active="true"] {
+  background: var(--cmd-selected);
+}
+.ui-command button:disabled {
+  color: var(--cmd-muted);
+  cursor: not-allowed;
+}
+.ui-command__shortcut {
+  background: var(--cmd-key);
+  border-radius: var(--radius-sm);
+  color: var(--cmd-shortcut);
+  font: var(--text-caption);
+  font-family: var(--font-code);
+  padding: var(--space-0-5) var(--space-1-5);
 }
 .ui-command label,
 .ui-combobox,
@@ -74,7 +144,6 @@
   display: grid;
   gap: var(--space-1);
 }
-.ui-command input,
 .ui-combobox select,
 .ui-resource-picker select {
   background: var(--bg-workspace);
@@ -90,11 +159,20 @@
   color: var(--ink-secondary);
   margin: var(--space-2) 0;
 }
+.ui-command__scope,
+.ui-command li:only-child:not(:has(button)) {
+  color: var(--cmd-muted);
+  padding: var(--space-2) var(--space-4);
+}
+.ui-breadcrumbs {
+  color: var(--ink-secondary);
+  font: var(--text-small);
+}
 .ui-breadcrumbs ol {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1-5);
   list-style: none;
   margin: var(--space-0);
   padding: var(--space-0);
@@ -103,19 +181,23 @@
   display: none;
 }
 .ui-breadcrumbs--collapsed li:first-child::after {
-  color: var(--ink-secondary);
+  color: var(--ink-ghost);
   content: " / … / ";
   margin-inline-start: var(--space-2);
 }
 .ui-breadcrumbs li:not(:last-child)::after {
-  color: var(--ink-secondary);
+  color: var(--ink-ghost);
   content: "/";
-  margin-inline-start: var(--space-2);
+  margin-inline-start: var(--space-1-5);
 }
 .ui-breadcrumbs a {
   align-items: center;
   display: inline-flex;
-  color: var(--accent);
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.ui-breadcrumbs a:hover {
+  color: var(--ink-primary);
 }
 .ui-notification-bell {
   display: inline-block;
@@ -207,11 +289,19 @@
 }
 .ui-cursor-controls button,
 .ui-data-table button {
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-input);
+  background: var(--bg-subtle);
+  border: var(--border-none);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
+}
+.ui-data-table thead button {
+  background: transparent;
+  color: var(--ink-muted);
+  padding-inline: var(--space-0);
+}
+.ui-data-table tbody tr:hover {
+  background: var(--bg-hover);
 }
 /* A primary Button in a cell keeps its own look. The cell rule above restyles
    every button in a table as a plain outlined one, which hid "Start work" among
@@ -352,14 +442,25 @@
   position: absolute;
 }
 .ui-data-table tbody th {
-  font: inherit;
+  color: var(--ink-primary);
+  font: var(--text-list);
 }
 .ui-data-table th,
 .ui-data-table td {
   border-block-end: var(--border-default) solid var(--border-hairline);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2-5) var(--space-2);
   text-align: start;
   vertical-align: top;
+}
+.ui-data-table th {
+  color: var(--ink-muted);
+  font: var(--text-small-medium);
+  padding-block: var(--space-2);
+  white-space: nowrap;
+}
+.ui-data-table td {
+  color: var(--ink-secondary);
+  font: var(--text-list);
 }
 /* A header row that holds a help button is taller than its plain headers, which
    sat at the top of it: centre every header of such a row on one line. */
@@ -1018,18 +1119,11 @@
 /* K-0 static object-list status plates. Runtime lifecycle pills are unchanged. */
 .ui-status-badge--online-preview,
 .ui-status-badge--offline-preview {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   font: var(--text-small-medium);
-  line-height: var(--space-5);
-  padding: calc(var(--space-1-5) / 2) var(--space-2);
 }
-.ui-status-badge--online-preview {
-  background: var(--bg-success-soft);
-  color: var(--status-green);
-}
-.ui-status-badge--offline-preview {
-  background: var(--bg-amber-soft);
-  color: var(--status-amber);
+.ui-status-badge--online-preview::before {
+  background: var(--status-green);
 }
 
 /* Paper O-0 Appearance `Color theme` card: a miniature of the shell above

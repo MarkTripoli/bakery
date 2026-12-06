@@ -7,8 +7,7 @@
    8px lead), the action column hugs its content, and on a phone the action
    moves under the text. */
 .ui-step-list {
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  border-block-start: var(--border-default) solid var(--border-hairline);
   color: var(--ink-primary);
   font: var(--text-body);
   list-style: none;
@@ -82,6 +81,10 @@
 }
 
 .ui-step-item__body {
+  align-items: baseline;
+  column-gap: var(--space-2-5);
+  display: flex;
+  flex-wrap: wrap;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -96,12 +99,12 @@
 }
 
 .ui-step-item__summary {
-  color: var(--ink-secondary);
-  margin-block-start: var(--space-0-5);
+  color: var(--ink-muted);
+  font: var(--text-small);
 }
 
 .ui-step-item[data-state="waiting"] .ui-step-item__summary {
-  color: var(--ink-primary);
+  color: var(--ink-secondary);
 }
 
 .ui-step-item[data-state="upcoming"] .ui-step-item__title,
@@ -112,6 +115,7 @@
 .ui-step-item__detail {
   border-block-start: var(--border-default) solid var(--border-hairline);
   display: flex;
+  flex: 1 1 100%;
   flex-direction: column;
   gap: var(--space-2);
   margin-block-start: var(--space-3);

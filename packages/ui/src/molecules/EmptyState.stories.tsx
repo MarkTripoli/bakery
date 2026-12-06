@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { EmptyState, IconGlyph, Stack } from "@bakery/ui";
+import { Button, EmptyState, IconGlyph, Stack } from "@bakery/ui";
 
 const meta = {
   title: "Bakery/Molecules/EmptyState",
@@ -11,16 +11,19 @@ const BaseContract: StoryObj = {
   render: () => (
     <Stack>
       <EmptyState
+        action={<Button>New task</Button>}
         title="Start your first task"
         description="New tasks will appear here."
         variant="firstUse"
       />
       <EmptyState
+        action={<Button variant="secondary">Clear search</Button>}
         title="No tasks match"
         description="Try a broader search."
         variant="filtered"
       />
       <EmptyState
+        action={<Button variant="quiet">Review history</Button>}
         title="Everything is complete"
         description="There is nothing left to review."
         variant="complete"
@@ -58,10 +61,10 @@ const StartAlignedStory: StoryObj = {
 
 export const Contract: StoryObj = {
   render: (args, context) => (
-    <>
+    <Stack>
       {BaseContract.render?.(args, context)}
       {CenteredStory.render?.(args, context)}
       {StartAlignedStory.render?.(args, context)}
-    </>
+    </Stack>
   ),
 };

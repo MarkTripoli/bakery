@@ -18,9 +18,7 @@ const BaseContract: StoryObj = {
         <Inline>
           <Button onClick={action}>Run preview</Button>
           <Button variant="secondary" onClick={action}>Secondary</Button>
-          <Button variant="outline" onClick={action}>Outline</Button>
           <Button variant="quiet" onClick={action}>Quiet</Button>
-          <Button variant="text" onClick={action}>Text</Button>
           <Button variant="destructive" onClick={action}>Destructive</Button>
           <Button data-semantic-interaction="hover" onClick={action}>
             Hover
