@@ -12,6 +12,7 @@
  * from the supervisor) and each adapter passes on the ones its CLI has (cost).
  */
 
+import { CHECK_REVISION_PATTERN } from "../../../packages/contracts/src/check-evidence.ts";
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
 import {
   type WorkflowRouteHandoff,
@@ -412,6 +413,18 @@ function isRefusedDocument(
     error.kindRefusal !== undefined;
 }
 
+function judgedCommit(assignment: JobAssignment): string | undefined {
+  const input = assignment.input;
+  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+    return undefined;
+  }
+  const { repositoryId, revision } = input;
+  return repositoryId !== undefined && typeof revision === "string" &&
+      CHECK_REVISION_PATTERN.test(revision)
+    ? revision
+    : undefined;
+}
+
 /**
  * Publishes the answer and builds the outcome. A stop is a completed outcome
  * with a non-`completed` status, so the partial answer survives as evidence;
@@ -429,6 +442,7 @@ export async function freeformOutcome(options: {
   source: string;
   extra?: Record<string, JsonValue>;
 }): Promise<ExecutionOutcome> {
+  const judged = judgedCommit(options.assignment);
   let artifact: ArtifactRef;
   try {
     artifact = await options.publish({
@@ -439,6 +453,7 @@ export async function freeformOutcome(options: {
       name:
         `freeform-${options.assignment.jobId}-${options.assignment.fence}.md`,
       bytes: options.bytes,
+      ...(judged === undefined ? {} : { subjectHeadSha: judged }),
       metadata: { source: options.source, immutable: true },
     }, options.signal);
   } catch (error) {
