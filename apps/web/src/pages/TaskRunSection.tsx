@@ -28,7 +28,7 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
-import { formatDate, formatList } from "@bakery/i18n";
+import { formatDate, formatList, stepName } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
@@ -78,7 +78,7 @@ import {
   usePaneOpen,
   useRecutSlow,
 } from "./task-media/recut-limit.ts";
-import { runOutcome, stepName } from "./task-step-approval/model.ts";
+import { runOutcome } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { publishRowKey, publishStepId } from "./task-targets/choice.ts";
 import { TargetResult } from "./task-targets/TargetResult.tsx";

@@ -42,8 +42,6 @@ export function approvalStep(
     newest(steps);
 }
 
-export { capitalized, stepName } from "@bakery/i18n";
-
 export type Decision = "approve" | "request_changes" | "reject";
 
 export type SeatRoute = NonNullable<ApprovalResponse["route"]>;
