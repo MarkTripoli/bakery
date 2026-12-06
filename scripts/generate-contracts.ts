@@ -1,3 +1,6 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { runCommand } from "./ci/run-command.ts";
 import {
   assertCompatible,
   assertDescribedJsonSchema,
@@ -77,7 +80,7 @@ function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
 async function assertFresh(path: string, expected: string): Promise<void> {
   let actual: Uint8Array;
   try {
-    actual = await Deno.readFile(path);
+    actual = await readFile(path);
   } catch {
     throw new Error(`generated file is missing or stale: ${path}`);
   }
@@ -87,37 +90,35 @@ async function assertFresh(path: string, expected: string): Promise<void> {
 }
 
 if (import.meta.main) {
-  const baseRefIndex = Deno.args.indexOf("--base-ref");
-  const baseRef = baseRefIndex >= 0 ? Deno.args[baseRefIndex + 1] : undefined;
+  const args = process.argv.slice(2);
+  const baseRefIndex = args.indexOf("--base-ref");
+  const baseRef = baseRefIndex >= 0 ? args[baseRefIndex + 1] : undefined;
   if (baseRefIndex >= 0 && !baseRef) {
     throw new Error("--base-ref requires a value");
   }
-  const migrationIndex = Deno.args.indexOf("--compatibility-migration");
+  const migrationIndex = args.indexOf("--compatibility-migration");
   const migrationPath = migrationIndex >= 0
-    ? Deno.args[migrationIndex + 1]
+    ? args[migrationIndex + 1]
     : undefined;
   if (migrationIndex >= 0 && !migrationPath) {
     throw new Error("--compatibility-migration requires a value");
   }
   let previous: CompatibleDocument | undefined;
   if (baseRef) {
-    const output = await new Deno.Command("git", {
-      args: [
-        "show",
-        `${baseRef}:packages/contracts/generated/contracts.json`,
-      ],
-      stdout: "piped",
-      stderr: "null",
-    }).output();
+    const output = await runCommand("git", [
+      "show",
+      `${baseRef}:packages/contracts/generated/contracts.json`,
+    ]);
     if (output.success) {
       previous = normalizePrevious(
         JSON.parse(new TextDecoder().decode(output.stdout)),
       );
     } else {
-      const commit = await new Deno.Command("git", {
-        args: ["cat-file", "-e", `${baseRef}^{commit}`],
-        stderr: "null",
-      }).output();
+      const commit = await runCommand("git", [
+        "cat-file",
+        "-e",
+        `${baseRef}^{commit}`,
+      ]);
       if (!commit.success) {
         throw new Error(`base ref is unavailable: ${baseRef}`);
       }
@@ -138,13 +139,13 @@ if (import.meta.main) {
         );
       }
       const migration = JSON.parse(
-        await Deno.readTextFile(migrationPath),
+        await readFile(migrationPath, "utf8"),
       ) as Record<string, unknown>;
-      const resolvedBase = await new Deno.Command("git", {
-        args: ["rev-parse", "--verify", `${baseRef}^{commit}`],
-        stdout: "piped",
-        stderr: "null",
-      }).output();
+      const resolvedBase = await runCommand("git", [
+        "rev-parse",
+        "--verify",
+        `${baseRef}^{commit}`,
+      ]);
       const resolvedBaseRef = resolvedBase.success
         ? new TextDecoder().decode(resolvedBase.stdout).trim()
         : baseRef;
@@ -211,7 +212,7 @@ if (import.meta.main) {
     'export type ClientActionDescriptor = ClientManifest["actions"][number];',
     "",
   ].join("\n");
-  if (Deno.args.includes("--check")) {
+  if (args.includes("--check")) {
     await assertFresh(
       "packages/contracts/generated/contracts.json",
       contractsSource,
@@ -221,12 +222,12 @@ if (import.meta.main) {
       manifestSource,
     );
   } else {
-    await Deno.mkdir("packages/contracts/generated", { recursive: true });
-    await Deno.writeTextFile(
+    await mkdir("packages/contracts/generated", { recursive: true });
+    await writeFile(
       "packages/contracts/generated/contracts.json",
       contractsSource,
     );
-    await Deno.writeTextFile(
+    await writeFile(
       "packages/contracts/generated/client-manifest.ts",
       manifestSource,
     );
