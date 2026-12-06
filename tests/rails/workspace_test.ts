@@ -156,6 +156,11 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   );
   const workerLauncher = await read("apps/worker/scripts/run-worker.sh");
   assert(workerLauncher.includes("infra/exec-boundary/launch.sh"));
+  assert(workerLauncher.includes("infra/exec-boundary/egress.sh"));
+  assertEquals(
+    (workerLauncher.match(/"\$\{egress_command\[@\]\}"/g) ?? []).length,
+    2,
+  );
   assert(workerLauncher.includes("BAKERY_WORKER_OUTPUT_REDACTION_SECRETS"));
   assert(workerLauncher.includes("BAKERY_WORKER_LAUNCH_ID"));
   assert(!workerLauncher.includes("deno"));

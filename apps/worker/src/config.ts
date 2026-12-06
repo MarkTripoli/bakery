@@ -12,6 +12,7 @@ import {
   stdioInstalledCopy,
   stdioWorkDir,
 } from "./stdio-mcp.ts";
+import { endpointKey, parseEgressList } from "./egress.ts";
 import { DF_EXECUTABLE } from "./machine-checks.ts";
 import { assertAbsolutePath } from "./storage.ts";
 import { WORKER_SPOOL_MIN_BYTES, WORKER_SPOOL_MIN_RECORDS } from "./types.ts";
@@ -594,6 +595,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_MCP_STDIO_ALLOWLIST",
   "BAKERY_WORKER_MCP_STDIO_PROGRAMS",
   "BAKERY_WORKER_LAUNCH_ID",
+  "BAKERY_WORKER_EGRESS_ALLOW",
   "BAKERY_WORKER_SCRIPTED_HARNESS_DIR",
   "BAKERY_CLAUDE_AUTH_SOURCE_DIR",
   "BAKERY_CODEX_AUTH_SOURCE_DIR",
@@ -608,6 +610,7 @@ export type WorkerLaunchPermissions = {
   net: readonly string[];
   run: readonly string[];
   sys: readonly string[];
+  egress: readonly string[];
 };
 
 /**
@@ -738,6 +741,32 @@ function assertCgroupRoot(value: string, field: string): string {
 
 const TOOL_GATEWAY_LISTEN_GRANT = "127.0.0.1:0";
 
+const ANTHROPIC_API_HOSTS = [
+  "api.anthropic.com:443",
+  "console.anthropic.com:443",
+  "platform.claude.com:443",
+] as const;
+const OPENAI_API_HOSTS = [
+  "api.openai.com:443",
+  "auth.openai.com:443",
+  "chatgpt.com:443",
+] as const;
+const GOOGLE_API_HOSTS = ["generativelanguage.googleapis.com:443"] as const;
+
+const HARNESS_EGRESS_HOSTS: Readonly<Record<string, readonly string[]>> = {
+  claude: ANTHROPIC_API_HOSTS,
+  codex: OPENAI_API_HOSTS,
+  pi: [...ANTHROPIC_API_HOSTS, ...OPENAI_API_HOSTS, ...GOOGLE_API_HOSTS],
+};
+
+function harnessEgressHosts(
+  codingHarnesses: readonly CodingHarnessConfig[],
+): string[] {
+  return codingHarnesses.flatMap((harness) =>
+    HARNESS_EGRESS_HOSTS[harness.name] ?? []
+  );
+}
+
 function launchStateDir(env: Record<string, string | undefined>): string {
   return launchPath(
     env.BAKERY_WORKER_STATE_DIR?.trim() || defaultStateDir(env),
@@ -828,6 +857,16 @@ export function readWorkerLaunchPermissions(
   const port = url.port || (url.protocol === "https:" ? "443" : "80");
   const sentry = readSentryConfig(env, "worker", environment);
   const ingestUrl = sentry.enabled ? new URL(sentry.dsn) : undefined;
+  const egress = [
+    ...new Set([
+      `${hostname}:${port}`,
+      ...(ingestUrl
+        ? [`${ingestUrl.hostname}:${ingestUrl.port || "443"}`]
+        : []),
+      ...harnessEgressHosts(codingHarnesses),
+      ...parseEgressList(env.BAKERY_WORKER_EGRESS_ALLOW).map(endpointKey),
+    ]),
+  ];
   return {
     read: [...readPaths],
     write: [
@@ -839,13 +878,11 @@ export function readWorkerLaunchPermissions(
         : []),
     ],
     net: [
-      `${hostname}:${port}`,
+      ...egress.slice(0, 1),
       ...(enablesHarness(codingHarnesses, "claude")
         ? [TOOL_GATEWAY_LISTEN_GRANT]
         : []),
-      ...(ingestUrl
-        ? [`${ingestUrl.hostname}:${ingestUrl.port || "443"}`]
-        : []),
+      ...egress.slice(1),
     ],
     run: [
       ...workerRunExecutables(
@@ -857,6 +894,7 @@ export function readWorkerLaunchPermissions(
       ),
     ],
     sys: ["uid"],
+    egress,
   };
 }
 
