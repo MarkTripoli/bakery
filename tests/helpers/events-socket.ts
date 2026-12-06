@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { serveApp, type ServedApp } from "./serve-app.ts";
 import {
   contractSchemas,
   organizationId as toOrganizationId,
@@ -111,7 +112,7 @@ export async function openSocketFixture(options: {
   const suffix = crypto.randomUUID();
   const email = `events-socket-${suffix}@example.test`;
   const password = `EventsSocket-${suffix}`;
-  let server: Deno.HttpServer | undefined;
+  let server: ServedApp | undefined;
   const clients = new Set<WsClient>();
   try {
     await createSuperuser({
@@ -162,16 +163,8 @@ export async function openSocketFixture(options: {
        ) values ($1, $2, $3, $4, 'Events task', 'feature', 'draft', 50, $5)`,
       [taskId, organizationId, applicationId, conversationId, principalId],
     );
-    let resolvePort: (port: number) => void = () => {};
-    const listening = new Promise<number>((resolve) => {
-      resolvePort = resolve;
-    });
-    server = Deno.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      onListen: ({ port }) => resolvePort(port),
-    }, (request) => authFixture.app.fetch(request));
-    const port = await listening;
+    server = await serveApp(authFixture.app);
+    const port = server.port;
     const connect = async (
       connectOptions: SocketFixtureConnectOptions = {},
     ): Promise<WsClient | WebSocketHandshakeFailure> => {
