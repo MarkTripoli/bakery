@@ -99,12 +99,12 @@ Deno.test("every built-in draws every step it runs: none dropped, none unreadabl
   }
 });
 
-Deno.test("the row counts the cards the diagram draws: the Deliver templates are 13, 16, 19 and 19 (#429)", () => {
+Deno.test("the row counts the cards the diagram draws: the Deliver templates are 16, 19, 22 and 22 (#429)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [13, 16, 19, 19],
+    [16, 19, 22, 22],
   );
 });
 

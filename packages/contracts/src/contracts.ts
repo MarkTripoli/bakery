@@ -1827,7 +1827,7 @@ const actionSpecs: Record<
     meanings: {
       repositoryId: "Repository the branch was pushed to.",
       branch:
-        "Branch that now exists on GitHub at headSha; a following delivery.openPullRequest step opens its pull request from it.",
+        "Branch that now exists on GitHub at headSha; a following delivery.open_pull_request step opens its pull request from it.",
       headSha:
         "Full commit SHA the branch points at, the head the run published in its git bundle.",
     },

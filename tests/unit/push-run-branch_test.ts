@@ -7,6 +7,7 @@ import {
   pushRunBranch,
   RUN_BRANCH_TOKEN_ENV,
 } from "../../apps/server/src/modules/delivery/run-branch-push.ts";
+import { runBranchName } from "../../apps/server/src/modules/delivery/push-run-branch-step.ts";
 import { gitText } from "../helpers/harness.ts";
 
 const TOKEN = "ghs_pushTokenThatMustNeverLeak0123456789";
@@ -267,4 +268,10 @@ Deno.test("a branch name that starts with a dash is refused", () => {
     ["-x", "--force", "-", "rig/x", "x-y"].map(isGitBranchName),
     [false, false, false, true, true],
   );
+});
+
+Deno.test("a push step that names no branch pushes to bakery/run- and the run's id, a valid branch name", () => {
+  const runId = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  assertEquals(runBranchName(runId), `bakery/run-${runId}`);
+  assert(isGitBranchName(runBranchName(runId)));
 });

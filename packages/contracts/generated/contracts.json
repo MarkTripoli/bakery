@@ -24531,8 +24531,8 @@
                   "coordination.split",
                   "delivery.candidate_evidence",
                   "delivery.prepare",
-                  "delivery.openPullRequest",
-                  "delivery.pushRunBranch",
+                  "delivery.open_pull_request",
+                  "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -89390,7 +89390,7 @@
             "headBranch"
           ],
           "additionalProperties": false,
-          "description": "Input to the delivery.openPullRequest workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
+          "description": "Input to the delivery.open_pull_request workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
         },
         "PushRunBranchInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -89403,10 +89403,10 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "branch": {
+              "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch. Omitted, the server names it bakery/run- followed by the run's id. PushRunBranchInput.branch must contain at least 1 characters. PushRunBranchInput.branch must contain at most 250 characters.",
               "type": "string",
               "minLength": 1,
-              "maxLength": 250,
-              "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch. PushRunBranchInput.branch must contain at least 1 characters. PushRunBranchInput.branch must contain at most 250 characters."
+              "maxLength": 250
             },
             "headSha": {
               "type": "string",
@@ -89417,11 +89417,10 @@
             }
           },
           "required": [
-            "branch",
             "headSha"
           ],
           "additionalProperties": false,
-          "description": "Input to the delivery.pushRunBranch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository."
+          "description": "Input to the delivery.push_run_branch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository."
         },
         "PrepareInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -90119,8 +90118,8 @@
                 "coordination.split",
                 "delivery.candidate_evidence",
                 "delivery.prepare",
-                "delivery.openPullRequest",
-                "delivery.pushRunBranch",
+                "delivery.open_pull_request",
+                "delivery.push_run_branch",
                 "delivery.merge",
                 "delivery.deploy",
                 "delivery.health",
@@ -206965,8 +206964,8 @@
                 "coordination.split",
                 "delivery.candidate_evidence",
                 "delivery.prepare",
-                "delivery.openPullRequest",
-                "delivery.pushRunBranch",
+                "delivery.open_pull_request",
+                "delivery.push_run_branch",
                 "delivery.merge",
                 "delivery.deploy",
                 "delivery.health",
@@ -207133,8 +207132,8 @@
                       "coordination.split",
                       "delivery.candidate_evidence",
                       "delivery.prepare",
-                      "delivery.openPullRequest",
-                      "delivery.pushRunBranch",
+                      "delivery.open_pull_request",
+                      "delivery.push_run_branch",
                       "delivery.merge",
                       "delivery.deploy",
                       "delivery.health",
@@ -207354,8 +207353,8 @@
                 "coordination.split",
                 "delivery.candidate_evidence",
                 "delivery.prepare",
-                "delivery.openPullRequest",
-                "delivery.pushRunBranch",
+                "delivery.open_pull_request",
+                "delivery.push_run_branch",
                 "delivery.merge",
                 "delivery.deploy",
                 "delivery.health",
@@ -207634,8 +207633,8 @@
                       "coordination.split",
                       "delivery.candidate_evidence",
                       "delivery.prepare",
-                      "delivery.openPullRequest",
-                      "delivery.pushRunBranch",
+                      "delivery.open_pull_request",
+                      "delivery.push_run_branch",
                       "delivery.merge",
                       "delivery.deploy",
                       "delivery.health",
@@ -325500,7 +325499,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 250,
-              "description": "Branch that now exists on GitHub at headSha; a following delivery.openPullRequest step opens its pull request from it. PushRunBranchOutput.branch must contain at least 1 characters. PushRunBranchOutput.branch must contain at most 250 characters."
+              "description": "Branch that now exists on GitHub at headSha; a following delivery.open_pull_request step opens its pull request from it. PushRunBranchOutput.branch must contain at least 1 characters. PushRunBranchOutput.branch must contain at most 250 characters."
             },
             "headSha": {
               "type": "string",
@@ -353890,7 +353889,7 @@
         "headBranch"
       ],
       "additionalProperties": false,
-      "description": "Input to the delivery.openPullRequest workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
+      "description": "Input to the delivery.open_pull_request workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
     },
     "PushRunBranchInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -353903,10 +353902,10 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "branch": {
+          "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch. Omitted, the server names it bakery/run- followed by the run's id. PushRunBranchInput.branch must contain at least 1 characters. PushRunBranchInput.branch must contain at most 250 characters.",
           "type": "string",
           "minLength": 1,
-          "maxLength": 250,
-          "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch. PushRunBranchInput.branch must contain at least 1 characters. PushRunBranchInput.branch must contain at most 250 characters."
+          "maxLength": 250
         },
         "headSha": {
           "type": "string",
@@ -353917,11 +353916,10 @@
         }
       },
       "required": [
-        "branch",
         "headSha"
       ],
       "additionalProperties": false,
-      "description": "Input to the delivery.pushRunBranch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository."
+      "description": "Input to the delivery.push_run_branch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository."
     },
     "PrepareInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -354621,8 +354619,8 @@
             "coordination.split",
             "delivery.candidate_evidence",
             "delivery.prepare",
-            "delivery.openPullRequest",
-            "delivery.pushRunBranch",
+            "delivery.open_pull_request",
+            "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -471787,8 +471785,8 @@
             "coordination.split",
             "delivery.candidate_evidence",
             "delivery.prepare",
-            "delivery.openPullRequest",
-            "delivery.pushRunBranch",
+            "delivery.open_pull_request",
+            "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -471955,8 +471953,8 @@
                   "coordination.split",
                   "delivery.candidate_evidence",
                   "delivery.prepare",
-                  "delivery.openPullRequest",
-                  "delivery.pushRunBranch",
+                  "delivery.open_pull_request",
+                  "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -472176,8 +472174,8 @@
             "coordination.split",
             "delivery.candidate_evidence",
             "delivery.prepare",
-            "delivery.openPullRequest",
-            "delivery.pushRunBranch",
+            "delivery.open_pull_request",
+            "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -472456,8 +472454,8 @@
                   "coordination.split",
                   "delivery.candidate_evidence",
                   "delivery.prepare",
-                  "delivery.openPullRequest",
-                  "delivery.pushRunBranch",
+                  "delivery.open_pull_request",
+                  "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -590468,7 +590466,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 250,
-          "description": "Branch that now exists on GitHub at headSha; a following delivery.openPullRequest step opens its pull request from it. PushRunBranchOutput.branch must contain at least 1 characters. PushRunBranchOutput.branch must contain at most 250 characters."
+          "description": "Branch that now exists on GitHub at headSha; a following delivery.open_pull_request step opens its pull request from it. PushRunBranchOutput.branch must contain at least 1 characters. PushRunBranchOutput.branch must contain at most 250 characters."
         },
         "headSha": {
           "type": "string",

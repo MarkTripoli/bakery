@@ -155,6 +155,9 @@ export const SINGLE_PHASE_STOP_SENTENCE =
 export const UNBUILT_PHASE_STOP_SENTENCE =
   "A phase didn't build. Bakery didn't check the change, so read the failed step, then start a new run.";
 
+export const UNVERIFIED_STOP_SENTENCE =
+  "The final check asked for changes. No pull request was opened, so read the check, then start a new run.";
+
 export function reviewStopSentence(subject: "outline" | "plan"): string {
   return `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;
 }
@@ -164,6 +167,7 @@ const DELIVER_STOP_SENTENCES: ReadonlySet<string> = new Set([
   reviewStopSentence("outline"),
   reviewStopSentence("plan"),
   UNBUILT_PHASE_STOP_SENTENCE,
+  UNVERIFIED_STOP_SENTENCE,
   ...Object.values(DELIVERY_STOP_ENDINGS).map((end) => end.sentence),
 ]);
 

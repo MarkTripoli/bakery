@@ -9,7 +9,7 @@ import type {
 } from "../workflow-adapter/engine-steps.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 
-export const OPEN_PULL_REQUEST_STEP = "delivery.openPullRequest";
+export const OPEN_PULL_REQUEST_STEP = "delivery.open_pull_request";
 
 const OPEN_STEP_DEADLINE_MS = 60_000;
 
