@@ -40,7 +40,7 @@ concurrency:
 
 env:
   PNPM_VERSION: 12.23.0
-  NODE_VERSION: 22.22.0
+  NODE_VERSION: 24.23.0
   CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
   RUN_ID: ${{ github.run_id }}
@@ -1014,7 +1014,7 @@ jobs:
         run: |
           command -v bwrap
           bwrap --version
-          deno eval \
+          node --input-type=module --eval \
             'import { probeNativeSandboxCapability } from "./apps/worker/src/executor.ts"; await probeNativeSandboxCapability();'
       - name: Verify delegated systemd user scope
         run: systemd-run --user --scope --quiet --property=Delegate=yes true
@@ -2643,15 +2643,7 @@ jobs:
             --unit="bakery-native-worker-${RUN_ID}-${RUN_ATTEMPT}" \
             --setenv=BAKERY_ENV=test \
             --setenv=BAKERY_WORKER_STARTUP_MARKER=1 \
-            deno run \
-            --no-prompt \
-            --preload=apps/worker/src/cgroup-permission-preload.ts \
-            --allow-env=HOME,BAKERY_ENV,BAKERY_SERVER_URL,BAKERY_VERSION,BAKERY_WORKER_STARTUP_MARKER,BAKERY_WORKER_NATIVE_SMOKE,BAKERY_WORKER_CGROUP_ROOT,BAKERY_WORKER_ENROLLMENT_TOKEN_FILE,BAKERY_WORKER_STATE_DIR,BAKERY_WORKER_CAPABILITIES \
-            --allow-read=/tmp,apps/worker,packages/config,packages/contracts,docs/technical-design/api-catalog.json,deno.json,deno.lock,node_modules/zod \
-            --allow-write=/tmp \
-            --allow-run="$(command -v deno)",/usr/bin/bwrap,/usr/bin/ldd,/usr/bin/cat,/usr/bin/test,/usr/bin/tee,/usr/bin/mkdir,/usr/bin/rmdir,/usr/bin/stat,/bin/sh \
-            --allow-net=127.0.0.1 \
-            scripts/ci/native-worker-launch-smoke.ts
+            "$(command -v node)" --import ./scripts/node-test/register.mjs scripts/ci/native-worker-launch-smoke.ts
       - name: Run adversarial native boundary tests
         run: |
           tmp="$(mktemp -d "$RUNNER_TEMP/bakery-native-test-XXXXXX")"

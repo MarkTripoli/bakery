@@ -6,12 +6,14 @@ import {
   chmod,
   lstat,
   mkdir,
+  mkdtemp,
   readFile,
   rename,
   rm,
   writeFile,
 } from "node:fs/promises";
-import { resolve as resolvePath } from "node:path";
+import { tmpdir } from "node:os";
+import { join as joinPath, resolve as resolvePath } from "node:path";
 import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
@@ -1338,7 +1340,8 @@ async function renderHarnessBundle(
   headSha: string,
   prefix: string,
 ): Promise<Uint8Array> {
-  const file = await Deno.makeTempFile({ prefix: "bakery-bundle-" });
+  const directory = await mkdtemp(joinPath(tmpdir(), "bakery-bundle-"));
+  const file = joinPath(directory, "bundle");
   try {
     await requireHarnessGit(
       repository,
@@ -1354,9 +1357,11 @@ async function renderHarnessBundle(
     } finally {
       await runHarnessGit(repository, ["update-ref", "-d", HARNESS_BUNDLE_REF]);
     }
-    return await Deno.readFile(file);
+    return new Uint8Array(await readFile(file));
   } finally {
-    await Deno.remove(file).catch(() => undefined);
+    await rm(directory, { recursive: true, force: true }).catch(() =>
+      undefined
+    );
   }
 }
 

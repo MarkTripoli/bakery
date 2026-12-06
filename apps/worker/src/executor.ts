@@ -275,7 +275,7 @@ type NativeSecretRoot = {
 type NativeRuntimeClosure = {
   readonly mounts: readonly NativeRuntimeMount[];
   readonly probeExecutable: string;
-  readonly denoExecutable: string;
+  readonly nodeExecutable: string;
   readonly actions: readonly NativeActionDefinition[];
   readonly secretRoots: readonly NativeSecretRoot[];
 };
@@ -898,12 +898,12 @@ async function prepareNativeRuntime(
   );
   const probeExecutable = actionExecutables.get("/usr/bin/true") ??
     await addExecutable("/usr/bin/true");
-  const denoExecutable = actionExecutables.get(process.execPath) ??
+  const nodeExecutable = actionExecutables.get(process.execPath) ??
     await addExecutable(process.execPath);
   return {
     mounts: runtimeMounts,
     probeExecutable,
-    denoExecutable,
+    nodeExecutable,
     actions: Object.freeze(resolvedActions),
     secretRoots: Object.freeze([...uniqueSecrets.values()]),
   };
@@ -1950,24 +1950,12 @@ export function createNativeExecutor(
         throw new NativeExecutorError("INSPECTION_SOURCE_DIRECTORY_INVALID");
       }
       const inspectionSandbox: NativeSandboxSpec = {
-        executable: currentRuntime.denoExecutable,
-        args: [
-          "run",
-          "--no-prompt",
-          "--no-config",
-          "--no-lock",
-          "--no-remote",
-          "--no-npm",
-          `--allow-read=${sourceMount.path}`,
-          `--allow-run=${GIT_EXECUTABLE},/usr/bin/node,${currentRuntime.denoExecutable}`,
-          `data:application/typescript,${
-            encodeURIComponent(REPOSITORY_INSPECTION_CHILD)
-          }`,
-        ],
+        executable: currentRuntime.nodeExecutable,
+        args: nativeEvalArgs(REPOSITORY_INSPECTION_CHILD),
         cwd: inspectionSourceDirectory,
         runtimePaths: currentRuntime.mounts,
         readOnlyPaths: [sourceMount.path],
-        environment: Object.freeze({ DENO_DIR: "/tmp/deno-cache" }),
+        environment: Object.freeze({}),
         forwardStdin: true,
       };
       child = new Command(process.execPath, {

@@ -6,7 +6,6 @@ import {
 } from "@std/assert";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
-import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
 
 const cgroupRoot = Deno.env.get("BAKERY_TEST_CGROUP_ROOT")?.trim();
 const WORKER_ROOT = new URL("../../apps/worker/", import.meta.url).pathname;
@@ -32,7 +31,6 @@ Deno.test({
         env: {
           PATH: `${dirname(Deno.execPath())}:/usr/bin:/bin`,
           HOME: base,
-          DENO_DIR: await denoCacheDirectory(),
           BAKERY_ENV: "test",
           BAKERY_SERVER_URL: "http://127.0.0.1:9",
           BAKERY_WORKER_CGROUP_ROOT: cgroupRoot!,
@@ -100,16 +98,24 @@ Deno.test({
           },
         ),
       );
-      const shim = join(base, "shim");
-      await Deno.mkdir(shim);
+      const shim = join(base, "state", "test-shim");
+      await Deno.mkdir(shim, { recursive: true });
+      const repositoryRoot = new URL("../../", import.meta.url).pathname;
+      const child = join(shim, "child.ts");
       await Deno.writeTextFile(
-        join(shim, "deno"),
+        child,
+        (await Deno.readTextFile(STDIO_CHILD)).replaceAll(
+          '"../../',
+          `"${repositoryRoot}`,
+        ),
+      );
+      await Deno.writeTextFile(
+        join(shim, "node"),
         `#!/usr/bin/bash
 args=("$@")
 last=$((\${#args[@]} - 1))
 if [[ "\${args[$last]}" == src/main.ts ]]; then
-  args=("\${args[0]}" --config=deno.json "\${args[@]:1:last-1}"
-    ${quoted(STDIO_CHILD)} ${quoted(JSON.stringify(specs))})
+  args=("\${args[@]:0:last}" ${quoted(child)} ${quoted(JSON.stringify(specs))})
 fi
 exec ${quoted(Deno.execPath())} "\${args[@]}"
 `,
@@ -120,9 +126,8 @@ exec ${quoted(Deno.execPath())} "\${args[@]}"
         cwd: WORKER_ROOT,
         clearEnv: true,
         env: {
-          PATH: `${shim}:${dirname(Deno.execPath())}:/usr/bin:/bin`,
+          PATH: `${shim}:/usr/bin:/bin`,
           HOME: base,
-          DENO_DIR: await denoCacheDirectory(),
           BAKERY_ENV: "test",
           BAKERY_SERVER_URL: "http://127.0.0.1:9",
           BAKERY_WORKER_CGROUP_ROOT: cgroupRoot!,

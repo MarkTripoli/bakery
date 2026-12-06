@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertExists } from "@std/assert";
 import { join } from "node:path";
+import { nodeFixtureArguments } from "../helpers/native-fixture-runtime.ts";
 import { agentVersionDigest } from "../../apps/server/src/modules/agents/postgres.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/mod.ts";
@@ -151,7 +152,7 @@ await Deno.stdout.write(new TextEncoder().encode(JSON.stringify(observation)));
   return {
     action: "quality.check",
     executable: Deno.execPath(),
-    args: ["eval", script],
+    args: nodeFixtureArguments(script),
   };
 }
 

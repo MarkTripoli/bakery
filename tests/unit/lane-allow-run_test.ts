@@ -12,7 +12,14 @@ import {
 
 const EXEC = "/opt/deno/bin/deno";
 const launcher = (name: string) => `/repo/infra/server-exec/${name}`;
-const context = { execPath: EXEC, serverLauncher: launcher };
+const context = {
+  execPath: EXEC,
+  serverLauncher: launcher,
+  workerLaunchers: [
+    "/repo/apps/worker/scripts/run-worker.sh",
+    "/repo/infra/exec-boundary/launch.sh",
+  ],
+};
 // Written out, not read from the module: dropping or adding a bare-grant lane
 // there must fail here.
 const BARE_LANES = [
@@ -57,6 +64,8 @@ Deno.test("each lane's --allow-run is pinned exactly", () => {
       "/usr/bin/flock",
       "/repo/infra/server-exec/git.sh",
       "/repo/infra/server-exec/draft-systemd.sh",
+      "/repo/apps/worker/scripts/run-worker.sh",
+      "/repo/infra/exec-boundary/launch.sh",
       EXEC,
     ],
   });

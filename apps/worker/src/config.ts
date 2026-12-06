@@ -796,10 +796,9 @@ export function readWorkerLaunchPermissions(
     pathUnder(root, "apps/worker"),
     pathUnder(root, "packages/config"),
     pathUnder(root, "packages/contracts"),
+    pathUnder(root, "packages/cli"),
     pathUnder(root, "docs/technical-design/api-catalog.json"),
-    pathUnder(root, "deno.json"),
-    pathUnder(root, "deno.lock"),
-    pathUnder(root, "node_modules/zod"),
+    pathUnder(root, "node_modules"),
     ...workerRuntimeReadPaths(process.execPath, {
       codingHarness: codingHarnesses.length > 0,
     }),

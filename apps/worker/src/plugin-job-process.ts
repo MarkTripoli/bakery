@@ -35,7 +35,8 @@ export function startProcessJob(
   }).spawn();
   const writer = child.stdin.getWriter();
   const encoder = new TextEncoder();
-  const reader = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
+  const output = child.stdout.getReader();
+  const decoder = new TextDecoder();
   let removal: Promise<void> | null = null;
   let oomKilled = false;
 
@@ -50,7 +51,7 @@ export function startProcessJob(
       } catch {
         // Already gone.
       }
-      await reader.cancel().catch(() => undefined);
+      await output.cancel().catch(() => undefined);
       oomKilled = (await options.cleanup().catch(() => ({ oomKilled: false })))
         .oomKilled;
     })();
@@ -60,9 +61,12 @@ export function startProcessJob(
   async function* lines(): AsyncGenerator<string> {
     let pending = "";
     while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      pending += value;
+      const { value, done } = await output.read();
+      if (done) {
+        pending += decoder.decode();
+        break;
+      }
+      pending += decoder.decode(value, { stream: true });
       // A line the job never ends is cut off by the host's line cap.
       if (
         byteLength(pending) > options.limits.lineBytes &&

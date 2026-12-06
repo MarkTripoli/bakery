@@ -53,6 +53,19 @@ function registeredRoots(): string[] {
  * the package script and the compose service spell the same relative paths.
  */
 function allowReadEntries(command: string): string[] {
+  if (/^\s*node\s/.test(command)) {
+    assert(
+      /\s--permission(\s|$)/.test(command),
+      `node launch without --permission: ${command.slice(0, 120)}`,
+    );
+    const grants = [...command.matchAll(/--allow-fs-read=([^\s"']+)/g)]
+      .map((match) => match[1].replace(/\/$/, ""));
+    assert(
+      grants.length > 0,
+      `no --allow-fs-read= in: ${command.slice(0, 120)}`,
+    );
+    return grants;
+  }
   const match = command.match(/--allow-read=([^\s"']+)/);
   assert(match, `no --allow-read= list in: ${command.slice(0, 120)}`);
   return match[1].split(",").filter(Boolean);

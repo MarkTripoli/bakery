@@ -19,6 +19,8 @@ export type AllowRunContext = {
   execPath: string;
   /** The path of a fixed launcher under `infra/server-exec`. */
   serverLauncher: (name: string) => string;
+  /** The worker's start script and the exec-boundary launcher it runs under. */
+  workerLaunchers: readonly string[];
   /** Whether the owner opted in to a real harness CLI (provider lane only). */
   providerRealCli: boolean;
 };
@@ -73,6 +75,7 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
         // spawn path, so the lane names them exactly.
         serverLauncher("git.sh"),
         serverLauncher("draft-systemd.sh"),
+        ...context.workerLaunchers,
         // For the type-level probes: a few guarantees are about what the
         // compiler REJECTS, and the only honest way to assert that is to
         // compile a snippet.

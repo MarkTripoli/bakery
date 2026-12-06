@@ -1,31 +1,30 @@
-import process from "node:process";
 import {
   REPOSITORY_INSPECTION_EXECUTABLES,
   REPOSITORY_INSPECTION_LIMITS,
 } from "../../../packages/config/src/env.ts";
 
 /** Code-owned child; stdin is withheld until cgroup attach and limits succeed. */
-export const repositoryInspectionChild = (denoExecutable: string): string => `
+export const repositoryInspectionChild = (): string => `
 const limits = ${JSON.stringify(REPOSITORY_INSPECTION_LIMITS)};
-const executables = { ...${
-  JSON.stringify(REPOSITORY_INSPECTION_EXECUTABLES)
-}, deno: ${JSON.stringify(denoExecutable)} };
-const ownerPid = Deno.ppid;
-const ownerWatch = setInterval(() => { if (Deno.ppid !== ownerPid) Deno.exit(125); }, 25);
+const executables = ${JSON.stringify(REPOSITORY_INSPECTION_EXECUTABLES)};
+const { spawn } = require('node:child_process');
+const ownerPid = process.ppid;
+const ownerWatch = setInterval(() => { if (process.ppid !== ownerPid) process.exit(125); }, 25);
 const stdin = [];
 let inputBytes = 0;
-for await (const bytes of Deno.stdin.readable) { inputBytes += bytes.length; if (inputBytes > 100000) Deno.exit(126); stdin.push(bytes); }
+for await (const bytes of process.stdin) { inputBytes += bytes.length; if (inputBytes > 100000) process.exit(126); stdin.push(bytes); }
 const merged = new Uint8Array(inputBytes);
 let position = 0;
 for (const bytes of stdin) { merged.set(bytes, position); position += bytes.length; }
 const { input, receipt, sourceDirectory, startedAt } = JSON.parse(new TextDecoder().decode(merged));
-if (Date.parse(receipt.expiresAt) <= Date.now()) Deno.exit(126);
+if (Date.parse(receipt.expiresAt) <= Date.now()) process.exit(126);
 const digest = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
 async function command(tool, args) {
   const started = performance.now();
-  let child;
-  try { child = new Deno.Command(executables[tool], { args, cwd: sourceDirectory, clearEnv: true, stdin: 'null', stdout: 'piped', stderr: 'piped' }).spawn(); }
-  catch { return { status: 'missing', reason: 'tool_missing', exitCode: null, outputDigest: null, durationMs: Math.min(limits.commandMs, Math.floor(performance.now()-started)), text: '' }; }
+  const missing = () => ({ status: 'missing', reason: 'tool_missing', exitCode: null, outputDigest: null, durationMs: Math.min(limits.commandMs, Math.floor(performance.now()-started)), text: '' });
+  if (!executables[tool]) return missing();
+  const child = spawn(executables[tool], args, { cwd: sourceDirectory, env: {}, stdio: ['ignore', 'pipe', 'pipe'] });
+  const exited = new Promise(resolve => { child.once('error', () => resolve({ failedToStart: true })); child.once('close', (code, signal) => resolve({ code, signal })); });
   let breach = null;
   let total = 0;
   const kill = () => { try { child.kill('SIGKILL'); } catch {} };
@@ -44,10 +43,12 @@ async function command(tool, args) {
     return result;
   };
   try {
-    const [stdout, stderr, status] = await Promise.all([consume(child.stdout), consume(child.stderr), child.status]);
+    const [stdout, stderr, status] = await Promise.all([consume(child.stdout), consume(child.stderr), exited]);
+    if (status.failedToStart) return missing();
+    const success = status.code === 0;
     const combined = new Uint8Array(stdout.length+stderr.length);
     combined.set(stdout); combined.set(stderr, stdout.length);
-    return { status: !breach && status.success ? 'passed' : 'failed', reason: breach ?? (status.success ? 'verified' : 'exit_nonzero'), exitCode: breach ? null : status.code >= 0 && status.code <= 255 ? status.code : null, outputDigest: await digest(combined), durationMs: Math.min(limits.commandMs, Math.floor(performance.now()-started)), text: new TextDecoder().decode(stdout) };
+    return { status: !breach && success ? 'passed' : 'failed', reason: breach ?? (success ? 'verified' : 'exit_nonzero'), exitCode: breach ? null : typeof status.code === 'number' && status.code >= 0 && status.code <= 255 ? status.code : null, outputDigest: await digest(combined), durationMs: Math.min(limits.commandMs, Math.floor(performance.now()-started)), text: new TextDecoder().decode(stdout) };
   } finally { clearTimeout(timer); }
 }
 const tools = [];
@@ -63,7 +64,7 @@ const checks = [];
 for (const check of input.profile.config.checkPolicy.checks) {
   let result;
   if (check.template === 'source.integrity.v1') result = { status: 'passed', reason: 'verified', exitCode: null, outputDigest: input.source.manifestDigest, durationMs: 0 };
-  else if (Deno.build.os !== 'linux') result = { status: 'unsupported', reason: 'platform_mismatch', exitCode: null, outputDigest: null, durationMs: 0 };
+  else if (process.platform !== 'linux') result = { status: 'unsupported', reason: 'platform_mismatch', exitCode: null, outputDigest: null, durationMs: 0 };
   else if (check.template === 'unsupported.v1') result = { status: 'unsupported', reason: 'unsupported_command', exitCode: null, outputDigest: null, durationMs: 0 };
   else if (!check.tool || !evidence[check.tool]?.available) result = { status: 'missing', reason: 'tool_missing', exitCode: null, outputDigest: null, durationMs: evidence[check.tool]?.durationMs ?? 0 };
   else if (check.template === 'tool.version.v1') result = evidence[check.tool];
@@ -72,13 +73,11 @@ for (const check of input.profile.config.checkPolicy.checks) {
   else result = { status: 'unsupported', reason: 'unsupported_command', exitCode: null, outputDigest: null, durationMs: 0 };
   checks.push({ id: check.id, template: check.template, required: check.required, status: result.status, reason: result.reason, exitCode: result.exitCode, outputDigest: result.outputDigest, durationMs: Math.min(60000, result.durationMs) });
 }
-const report = { input, receipt, host: { workerHostId: receipt.workerHostId, os: Deno.build.os === 'darwin' ? 'macos' : Deno.build.os, architecture: Deno.build.arch === 'x86_64' ? 'x64' : Deno.build.arch === 'aarch64' ? 'arm64' : Deno.build.arch, tools }, checks, startedAt, completedAt: new Date().toISOString() };
+const report = { input, receipt, host: { workerHostId: receipt.workerHostId, os: process.platform === 'darwin' ? 'macos' : process.platform, architecture: process.arch, tools }, checks, startedAt, completedAt: new Date().toISOString() };
 const bytes = new TextEncoder().encode(JSON.stringify(report));
-if (bytes.length > limits.reportBytes || Date.parse(receipt.expiresAt) <= Date.now()) Deno.exit(126);
-await Deno.stdout.write(bytes);
+if (bytes.length > limits.reportBytes || Date.parse(receipt.expiresAt) <= Date.now()) process.exit(126);
+await new Promise((resolve, reject) => process.stdout.write(bytes, error => error ? reject(error) : resolve()));
 clearInterval(ownerWatch);
 `;
 
-export const REPOSITORY_INSPECTION_CHILD = repositoryInspectionChild(
-  process.execPath,
-);
+export const REPOSITORY_INSPECTION_CHILD = repositoryInspectionChild();

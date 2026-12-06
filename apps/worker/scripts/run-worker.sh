@@ -2,31 +2,90 @@
 set -euo pipefail
 
 worker_environment_names='BAKERY_WORKER_SENTRY_DSN,BAKERY_SENTRY_ENABLED,BAKERY_SENTRY_ENVIRONMENT,BAKERY_SENTRY_RELEASE,BAKERY_SENTRY_TRACES_SAMPLE_RATE,HOME,PATH,DENO_DIR,TMPDIR,PI_CODING_AGENT_DIR,CODEX_HOME,BAKERY_ENV,BAKERY_SERVER_URL,BAKERY_VERSION,BAKERY_WORKER_STARTUP_MARKER,BAKERY_WORKER_NATIVE_SMOKE,BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE,BAKERY_WORKER_CGROUP_ROOT,BAKERY_WORKER_ENROLLMENT_TOKEN_FILE,BAKERY_WORKER_ENROLLMENT_TOKEN_FD,BAKERY_WORKER_STATE_DIR,BAKERY_WORKER_AGENT_WORKSPACE,BAKERY_WORKER_RELEASE_ROOT,BAKERY_WORKER_RELEASE_SOURCE_DIR,BAKERY_WORKER_NAME,BAKERY_WORKER_CAPABILITIES,BAKERY_WORKER_ADAPTER_CAPABILITIES,BAKERY_WORKER_TOOLCHAINS,BAKERY_WORKER_SLOTS,BAKERY_WORKER_HEARTBEAT_MS,BAKERY_WORKER_CLAIM_BACKOFF_MS,BAKERY_WORKER_CLAIM_BACKOFF_MAX_MS,BAKERY_WORKER_REQUEST_TIMEOUT_MS,BAKERY_WORKER_DRAIN_MS,BAKERY_WORKER_SPOOL_RECORDS,BAKERY_WORKER_SPOOL_BYTES,BAKERY_WORKER_OUTPUT_REDACTION_SECRETS,BAKERY_WORKER_MCP_STDIO_ALLOWLIST,BAKERY_WORKER_MCP_STDIO_PROGRAMS,NODE_V8_COVERAGE,BAKERY_WORKER_LAUNCH_ID,BAKERY_WORKER_SCRIPTED_HARNESS_DIR,BAKERY_CLAUDE_AUTH_SOURCE_DIR,BAKERY_CODEX_AUTH_SOURCE_DIR,BAKERY_CLAUDE_COORDINATOR_TIME_LIMIT_MS,BAKERY_CLAUDE_COORDINATOR_EFFORT,BAKERY_CODEX_HARNESS,BAKERY_CODEX_HARNESS_REPOSITORY,BAKERY_CODEX_HARNESS_EXECUTABLE,BAKERY_CODEX_HARNESS_TIME_LIMIT_MS,BAKERY_CODEX_HARNESS_MODEL,BAKERY_CODEX_HARNESS_EFFORT,BAKERY_PI_HARNESS,BAKERY_PI_HARNESS_REPOSITORY,BAKERY_PI_HARNESS_EXECUTABLE,BAKERY_PI_HARNESS_TIME_LIMIT_MS,BAKERY_PI_HARNESS_MODEL,BAKERY_PI_HARNESS_EFFORT,BAKERY_CLAUDE_HARNESS,BAKERY_CLAUDE_HARNESS_REPOSITORY,BAKERY_CLAUDE_HARNESS_EXECUTABLE,BAKERY_CLAUDE_HARNESS_TIME_LIMIT_MS,BAKERY_CLAUDE_HARNESS_MODEL,BAKERY_CLAUDE_HARNESS_EFFORT'
-agent_search_paths=
+hidden_directories=(
+  /home /root /mnt /media /srv /var/tmp
+  /etc/bakery /run/user /run/secrets /run/bakery-caddy /run/docker.sock
+  /var/lib/bakery /var/lib/docker /var/lib/containers /var/lib/postgresql /opt/bakery
+)
+masked_directories=("${hidden_directories[@]}" /tmp)
+
+script_directory=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+worker_directory=$(cd "${script_directory}/.." && pwd -P)
+repository_root=$(cd "${worker_directory}/../.." && pwd -P)
+launcher="${repository_root}/infra/exec-boundary/launch.sh"
+
+node_command=$(command -v node) || {
+  echo "WORKER_NODE_UNAVAILABLE" >&2
+  exit 70
+}
+[[ "${node_command}" == /* ]] || {
+  echo "WORKER_NODE_UNAVAILABLE" >&2
+  exit 70
+}
+
+declare -a environment_values=() environment_flags=() agent_search_flags=()
+IFS=, read -r -a environment_names <<<"${worker_environment_names}"
+for name in "${environment_names[@]}"; do
+  environment_flags+=(--env "${name}")
+  if [[ -n "${!name+x}" ]]; then
+    environment_values+=("${name}=${!name}")
+  fi
+done
 IFS=: read -r -a path_entries <<<"${PATH}"
 for entry in "${path_entries[@]}"; do
   [[ "${entry}" == /* && "${entry}" != *,* ]] || continue
-  agent_search_paths+="${agent_search_paths:+,}${entry}"
+  agent_search_flags+=("--allow-fs-read=${entry}")
 done
+
 mapfile -t worker_grants < <(
-  deno run --no-prompt --allow-env="${worker_environment_names}" ${agent_search_paths:+"--allow-read=${agent_search_paths}"} scripts/worker-permissions.ts
+  cd "${worker_directory}"
+  env -i "${environment_values[@]}" "${node_command}" \
+    --permission \
+    "--allow-fs-read=${repository_root}" \
+    "${agent_search_flags[@]}" \
+    scripts/worker-permissions.ts
 )
 if [[ "${#worker_grants[@]}" -ne 5 || -z "${worker_grants[0]}" || -z "${worker_grants[1]}" || -z "${worker_grants[2]}" || -z "${worker_grants[3]}" || -z "${worker_grants[4]}" ]]; then
   echo "WORKER_LAUNCH_PERMISSIONS_INVALID" >&2
   exit 1
 fi
-deno run --no-prompt \
-  "--allow-env=${worker_environment_names}" \
-  "--allow-read=${worker_grants[0]}" \
-  "--allow-write=${worker_grants[1]}" \
-  scripts/install-stdio-programs.ts
-exec deno run \
-  --no-prompt \
-  --preload=src/cgroup-permission-preload.ts \
-  "--allow-env=${worker_environment_names}" \
-  "--allow-read=${worker_grants[0]}" \
-  "--allow-write=${worker_grants[1]}" \
-  "--allow-net=${worker_grants[2]}" \
-  "--allow-run=${worker_grants[3]}" \
-  "--allow-sys=${worker_grants[4]}" \
-  src/main.ts
+
+IFS=, read -r -a read_paths <<<"${worker_grants[0]}"
+IFS=, read -r -a write_paths <<<"${worker_grants[1]}"
+mkdir -p -- "${write_paths[0]}"
+
+common=(--ro-root --proc --cwd "${worker_directory}")
+for directory in "${hidden_directories[@]}"; do
+  common+=(--hide "${directory}")
+done
+for path in "${read_paths[@]}"; do
+  [[ -e "${path}" ]] || continue
+  for directory in "${masked_directories[@]}"; do
+    if [[ "${path}" == "${directory}" || "${path}" == "${directory}/"* ]]; then
+      common+=(--ro "${path}")
+      break
+    fi
+  done
+done
+for path in "${write_paths[@]}"; do
+  [[ -e "${path}" ]] || continue
+  common+=(--rw "${path}")
+done
+common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW)
+
+if [[ "${1:-}" == --print-plan ]]; then
+  printf '%s\n' \
+    "BAKERY_WORKER_NET_ALLOW=${worker_grants[2]}" \
+    "${launcher}" "${common[@]}" -- "${node_command}" \
+    --import ./src/net-guard-bootstrap.ts src/main.ts
+  exit 0
+fi
+
+export BAKERY_WORKER_NET_ALLOW="${worker_grants[2]}"
+
+"${launcher}" "${common[@]}" -- "${node_command}" scripts/install-stdio-programs.ts
+if [[ "${1:-}" == --probe ]]; then
+  exec "${launcher}" "${common[@]}" -- "${node_command}" --import ./src/net-guard-bootstrap.ts scripts/probe-native.ts
+fi
+
+exec "${launcher}" "${common[@]}" -- "${node_command}" --import ./src/net-guard-bootstrap.ts src/main.ts
