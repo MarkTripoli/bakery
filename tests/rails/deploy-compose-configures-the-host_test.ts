@@ -33,6 +33,10 @@ async function composeArgs(
       stderr: "piped",
     }).output();
     const stderr = new TextDecoder().decode(output.stderr);
+    if (env.EXPECT_REFUSAL) {
+      assertEquals(output.code, 64, stderr);
+      return { args: [], uid: "", gid: "" };
+    }
     assertEquals(output.code, 0, stderr);
     assertEquals(
       stderr.includes(
@@ -61,6 +65,13 @@ Deno.test("the server runs as the invoking host user unless the uid is set", asy
     BAKERY_SERVER_GID: "4343",
   });
   assertEquals([set.uid, set.gid], ["4242", "4343"]);
+  const sudo = await composeArgs(null, { SUDO_UID: "4545", SUDO_GID: "4646" });
+  assertEquals([sudo.uid, sudo.gid], ["4545", "4646"]);
+});
+
+Deno.test("the server never defaults to root", async () => {
+  await composeArgs(null, { BAKERY_SERVER_UID: "0", EXPECT_REFUSAL: "1" });
+  await composeArgs(null, { SUDO_UID: "0", EXPECT_REFUSAL: "1" });
 });
 
 Deno.test("the AppArmor overlay is added only on hosts that restrict user namespaces", async () => {
