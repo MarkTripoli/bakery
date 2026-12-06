@@ -44,6 +44,12 @@ class FakeAppSocket {
   }
 }
 
+function endPair(browser: { socket: unknown }) {
+  (browser.socket as unknown as {
+    onclose: (event: { code: number; reason: string }) => void;
+  }).onclose({ code: 1000, reason: "" });
+}
+
 /** The person's socket, which never finishes connecting, and how it was closed. */
 function stuckBrowserSocket() {
   const closed: (number | undefined)[] = [];
@@ -141,7 +147,7 @@ Deno.test("frames under the limit are held, then sent in order when the person's
     browser.socket.readyState = WebSocket.OPEN;
     (browser.socket as unknown as { onopen: () => void }).onopen();
     assertEquals(browser.socket.sent, ["hello-1", "hello-2"]);
-    browser.socket.close();
+    endPair(browser);
   }));
 
 Deno.test("opening the app's socket leaves no abort listener on the request behind", () =>
@@ -172,5 +178,5 @@ Deno.test("opening the app's socket leaves no abort listener on the request behi
       ),
     );
     assertEquals([added, removed], [1, 1]);
-    browser.socket.close();
+    endPair(browser);
   }));
