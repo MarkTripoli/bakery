@@ -199,10 +199,6 @@ export type CollaborationSocketHandlerOptions = {
   registry?: CollaborationRegistry;
   limits?: Partial<CollaborationSocketLimits>;
   now?: () => Date;
-  /**
-   * Test seam replacing `upgradeWebSocket`, used to drive the output
-   * budget (`bufferedAmount`) deterministically. `createApp` never sets it.
-   */
   upgradeWebSocket?: (
     request: Request,
     options: UpgradeOptions,

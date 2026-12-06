@@ -188,7 +188,6 @@ export type ReviewerClaudeOptions = {
   readonly effort?: string;
   /** Wall-clock limit of one review run. */
   readonly timeLimitMs?: number;
-  /** Test seam: absolute group-kill helper used when a direct group kill is refused. */
   readonly groupKillExecutable?: string;
 };
 

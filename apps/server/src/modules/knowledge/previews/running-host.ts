@@ -49,7 +49,6 @@ export type RunningPreviewHostDependencies = {
   readonly socketRecheckMs?: number;
   /** Most sockets one preview may hold open at once, counted in this server process. */
   readonly maxSocketsPerPreview?: number;
-  /** Test seam replacing `upgradeWebSocket`. */
   readonly upgradeWebSocket?: PreviewSocketUpgrade;
 };
 

@@ -4,15 +4,18 @@ export const SERVER_EXEC_BROKER_VARIABLE = "BAKERY_SERVER_EXEC_BROKER";
 export const BROKER_REFUSED_EXIT = 64;
 export const BROKER_UNREACHABLE_EXIT = 70;
 
-export const SERVER_GIT_LAUNCHER =
-  new URL("infra/server-exec/git.mjs", repositoryRoot).pathname;
+export const SERVER_GIT_LAUNCHER = fileURLToPath(
+  new URL("infra/server-exec/git.mjs", repositoryRoot),
+);
 
 /** infra/server-exec/dispatch.sh: the dispatcher child of run-dispatch.ts. */
-export const SERVER_DISPATCH_LAUNCHER =
-  new URL("infra/server-exec/dispatch.sh", repositoryRoot).pathname;
+export const SERVER_DISPATCH_LAUNCHER = fileURLToPath(
+  new URL("infra/server-exec/dispatch.sh", repositoryRoot),
+);
 
-export const SERVER_DRAFT_SYSTEMD_LAUNCHER =
-  new URL("infra/server-exec/draft-systemd.mjs", repositoryRoot).pathname;
+export const SERVER_DRAFT_SYSTEMD_LAUNCHER = fileURLToPath(
+  new URL("infra/server-exec/draft-systemd.mjs", repositoryRoot),
+);
 
 export async function makeRepositoryCheckDirectory(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "bakery-repository-check-"));
@@ -260,22 +263,26 @@ export class UnsupportedSystemdInvocationError extends Error {
   }
 }
 import {
+  collected,
   Command,
   type CommandOptions,
   type CommandOutput,
   type CommandStatus,
   ProcessError,
   type SpawnedChild,
+  statusOf,
 } from "@bakery/config/process";
 import { statSync } from "node:fs";
 import { connect } from "node:net";
 import { lstat, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import process from "node:process";
 
-export const SERVER_ARTIFACT_PROBE_LAUNCHER_PATH =
-  new URL("infra/server-exec/artifact-probe.mjs", repositoryRoot).pathname;
+export const SERVER_ARTIFACT_PROBE_LAUNCHER_PATH = fileURLToPath(
+  new URL("infra/server-exec/artifact-probe.mjs", repositoryRoot),
+);
 
 export const SERVER_DRAFT_WORKER_LAUNCHER =
   "/workspace/infra/draft-worker/launch.sh";
@@ -336,24 +343,6 @@ export function fixedLauncherCommand(
   };
 }
 
-function statusOf(code: number, signal: NodeJS.Signals | null): CommandStatus {
-  return { success: code === 0 && signal === null, code, signal };
-}
-
-async function collected(
-  stream: ReadableStream<Uint8Array>,
-): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  const joined = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return joined;
-}
-
 export function brokeredChild(
   socketPath: string,
   launcher: string,
@@ -396,6 +385,7 @@ export function brokeredChild(
   const close = (result: CommandStatus) => {
     if (settled) return;
     settled = true;
+    options.signal?.removeEventListener("abort", kill);
     for (const controller of [out, err]) {
       try {
         controller.close();
@@ -423,7 +413,7 @@ export function brokeredChild(
           code: number | null;
           signal: NodeJS.Signals | null;
         };
-        close(statusOf(exit.code ?? 128, exit.signal));
+        close(statusOf(exit.code, exit.signal));
       } else if (type === FRAME_REFUSED) {
         close(statusOf(BROKER_REFUSED_EXIT, null));
       }
@@ -432,7 +422,7 @@ export function brokeredChild(
   socket.once("close", () => close(statusOf(BROKER_UNREACHABLE_EXIT, null)));
   const kill = () => {
     socket.destroy();
-    close(statusOf(137, "SIGKILL"));
+    close(statusOf(null, "SIGKILL"));
   };
   if (options.signal?.aborted) kill();
   options.signal?.addEventListener("abort", kill, { once: true });

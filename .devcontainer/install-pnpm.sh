@@ -21,11 +21,13 @@ archive="$scratch/pnpm.tgz"
 url="https://registry.npmjs.org/@pnpm/exe.linux-${arch}/-/exe.linux-${arch}-${version}.tgz"
 for attempt in 1 2 3; do
   if node --input-type=module --eval '
-    import { writeFile } from "node:fs/promises";
+    import { createWriteStream } from "node:fs";
+    import { Readable } from "node:stream";
+    import { pipeline } from "node:stream/promises";
     const [url, path] = process.argv.slice(1);
     const response = await fetch(url);
-    if (!response.ok) throw new Error(`Download failed: ${response.status}`);
-    await writeFile(path, new Uint8Array(await response.arrayBuffer()));
+    if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status}`);
+    await pipeline(Readable.fromWeb(response.body), createWriteStream(path));
   ' "$url" "$archive"; then
     break
   fi

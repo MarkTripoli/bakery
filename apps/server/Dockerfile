@@ -17,14 +17,14 @@ RUN set -eu; \
     bubblewrap \
     ca-certificates \
     coreutils \
-    git \
+    git=1:2.47.3-0+deb13u1 \
     libc-bin \
     procps \
     tini \
     util-linux; \
   rm -rf /var/lib/apt/lists/*; \
   ln -s /usr/bin/tini /tini; \
-  install -d -o 1000 -g 1000 -m 0700 /home/deno /home/deno/.bakery; \
+  install -d -o 1000 -g 1000 -m 0700 /home/node/.bakery; \
   install -d -o 1000 -g 1000 -m 0755 /var/lib/bakery /var/lib/bakery/skills; \
   sh /tmp/install-pnpm.sh /usr/local; \
   rm -f /tmp/install-pnpm.sh; \

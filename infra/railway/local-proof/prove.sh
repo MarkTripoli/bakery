@@ -784,7 +784,7 @@ EOS
 
 step_secretskey() {
   expect_eq "secrets key file is mode 600 and 32 bytes" \
-    "$(dc exec -T api stat -c '%a %s %U' /home/deno/.bakery/secrets.key | tr -d '\r')" '600 32 deno'
+    "$(dc exec -T api stat -c '%a %s %U' /home/node/.bakery/secrets.key | tr -d '\r')" '600 32 node'
   # Every process of the api container except this scanner shell and its own
   # children (docker exec starts the scanner with the container's configured
   # environment, which is not what the api processes hold at runtime).

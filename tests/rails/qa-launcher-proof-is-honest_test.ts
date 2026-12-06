@@ -222,7 +222,7 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
   await Deno.writeTextFile(file, "probe-fixture-bytes\n");
   const frame = JSON.stringify({ path: file, sizeBytes: 20 });
   const permission = workerPermission(frame, dir);
-  assertEquals(permission, `--allow-fs-read=${file}`);
+  assertEquals(permission, [`--allow-fs-read=${file}`]);
   const repositoryRoot = new URL("../../", import.meta.url).pathname.replace(
     /\/$/,
     "",
@@ -231,7 +231,7 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
     "../../apps/server/src/modules/knowledge/probe-worker.ts",
     import.meta.url,
   ).pathname;
-  const run = async (grant: string) => {
+  const run = async (grant: readonly string[]) => {
     const [node, ...args] = workerArguments({
       node: "node",
       repositoryRoot,
@@ -254,9 +254,41 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
   assertEquals(described.includes('"status":"described"'), true, described);
   assertEquals(described.includes('"byteLength":20'), true, described);
   // And without it, the defect QA found: the same worker cannot read the file.
-  const refused = await run(`--allow-fs-read=${repositoryRoot}`);
+  const refused = await run([]);
   assertEquals(refused.includes('"code":"unreadable"'), true, refused);
   await Deno.remove(dir, { recursive: true });
+});
+
+Deno.test("the worker cannot read a repository file the frame does not name", async () => {
+  const { workerArguments } = await import(
+    new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url).href
+  );
+  const repositoryRoot = new URL("../../", import.meta.url).pathname.replace(
+    /\/$/,
+    "",
+  );
+  const frame = JSON.stringify({
+    path: `${repositoryRoot}/package.json`,
+    sizeBytes: 1,
+  });
+  const [node, ...args] = workerArguments({
+    node: "node",
+    repositoryRoot,
+    permission: [],
+    worker:
+      `${repositoryRoot}/apps/server/src/modules/knowledge/probe-worker.ts`,
+  });
+  const child = new Deno.Command(node, {
+    args,
+    stdin: "piped",
+    stdout: "piped",
+  }).spawn();
+  const writer = child.stdin.getWriter();
+  await writer.write(new TextEncoder().encode(frame));
+  await writer.close();
+  const out = await new Response(child.stdout).text();
+  await child.status;
+  assertEquals(out.includes('"code":"unreadable"'), true, out);
 });
 
 Deno.test("the launcher asks the same questions the contracts declare", async () => {

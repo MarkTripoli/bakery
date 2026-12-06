@@ -62,12 +62,18 @@ function exit(code) {
   throw new Exit(code);
 }
 
+export const WORKER_MODULE_PATHS = Object.freeze([
+  "apps/server/src/modules/knowledge",
+  "apps/server/node_modules",
+  "packages/contracts",
+  "node_modules/.pnpm",
+  "docs/technical-design/api-catalog.json",
+]);
+
 export function workerPermission(frame, repositoryRoot) {
-  if (frame.includes('"selfTest":"network"')) {
-    return `--allow-fs-read=${repositoryRoot}`;
-  }
+  if (frame.includes('"selfTest":"network"')) return [];
   if (frame.includes('"selfTest":"filesystem"')) {
-    return `--allow-fs-write=${repositoryRoot}/${SELF_TEST_CANARY}`;
+    return [`--allow-fs-write=${repositoryRoot}/${SELF_TEST_CANARY}`];
   }
   const paths = frame.split("\n").flatMap((line) => {
     const match = FRAME_PATH.exec(line);
@@ -75,7 +81,7 @@ export function workerPermission(frame, repositoryRoot) {
   });
   const path = paths.join("\n").replace(/\n+$/, "");
   if (path === "") return undefined;
-  return `--allow-fs-read=${path}`;
+  return [`--allow-fs-read=${path}`];
 }
 
 export function unitArguments({ unit, repositoryRoot, spoolDirectory }) {
@@ -98,8 +104,10 @@ export function workerArguments({ node, repositoryRoot, permission, worker }) {
   return [
     node,
     "--permission",
-    `--allow-fs-read=${repositoryRoot}`,
-    permission,
+    ...WORKER_MODULE_PATHS.map((path) =>
+      `--allow-fs-read=${repositoryRoot}/${path}`
+    ),
+    ...permission,
     "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
     worker,
   ];

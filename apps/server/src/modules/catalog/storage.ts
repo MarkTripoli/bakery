@@ -252,7 +252,6 @@ async function verifyFile(
   }
 }
 
-/** Linux private no-follow store for generated immutable object keys. */
 export class SkillFileStore implements SkillObjectStore {
   readonly #root: string;
   readonly #uid: number;

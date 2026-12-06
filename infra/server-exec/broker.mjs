@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { chmodSync, realpathSync, rmSync } from "node:fs";
+import { realpathSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import process from "node:process";
@@ -27,6 +27,7 @@ const SPOOL = /^--spool-dir=\/[^\0]*$/;
 const MAX_FETCH_BLOBS = 257;
 
 const here = dirname(fileURLToPath(import.meta.url));
+const SOCKET_MASK = 0o177;
 
 export const LAUNCHERS = Object.freeze({
   git: join(here, "git.mjs"),
@@ -232,9 +233,13 @@ export function startBroker(socketPath, environment) {
       { allowHalfOpen: true },
       (socket) => serve(socket, environment),
     );
-    server.once("error", reject);
+    const previousMask = process.umask(SOCKET_MASK);
+    server.once("error", (error) => {
+      process.umask(previousMask);
+      reject(error);
+    });
     server.listen(socketPath, () => {
-      chmodSync(socketPath, 0o600);
+      process.umask(previousMask);
       resolve(server);
     });
   });

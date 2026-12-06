@@ -174,8 +174,6 @@ async function proveRepositoryAncestors(
     components.slice(0, index + 1).join("/") || "/"
   );
   signal.throwIfAborted();
-  // GNU stat does not dereference the final component without -L. Its fixed
-  // numeric format proves ancestor metadata without granting the runtime ancestor read.
   let child: SpawnedChild;
   try {
     child = new Command("/usr/bin/stat", {
