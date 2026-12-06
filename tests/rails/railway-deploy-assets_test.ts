@@ -200,6 +200,29 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
   );
 });
 
+Deno.test("the secrets key lives in the node user's home everywhere it is named", async () => {
+  const [dockerfile, secretsKey, prove] = await Promise.all([
+    read("apps/server/Dockerfile"),
+    read("infra/railway/secrets-key.sh"),
+    read("infra/railway/local-proof/prove.sh"),
+  ]);
+  for (const source of [dockerfile, secretsKey, prove]) {
+    assert(!source.includes("/home/deno"));
+  }
+  assert(
+    dockerfile.includes(
+      "install -d -o 1000 -g 1000 -m 0700 /home/node/.bakery",
+    ),
+  );
+  assert(dockerfile.includes("ENV HOME=/home/node"));
+  assert(secretsKey.includes('local dir="${1:-/home/node/.bakery}"'));
+  assert(
+    prove.includes(
+      "/home/node/.bakery/secrets.key | tr -d '\\r')\" '600 32 node'",
+    ),
+  );
+});
+
 Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, and requires the release marker", async () => {
   const dockerfile = await read("apps/server/Dockerfile");
   assertMatch(
@@ -208,7 +231,7 @@ Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, an
   );
   assert(
     !/deno/i.test(
-      withoutComments(dockerfile).replaceAll("/home/deno", "").replace(
+      withoutComments(dockerfile).replace(
         "! command -v deno",
         "",
       ),
@@ -221,7 +244,6 @@ Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, an
       "coreutils",
       "util-linux",
       "procps",
-      "git",
       "tini",
       "bash",
     ]
@@ -232,6 +254,10 @@ Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, an
       tool,
     );
   }
+  assert(
+    dockerfile.includes("    git=1:2.47.3-0+deb13u1 \\"),
+    "git is pinned to the trixie package version",
+  );
   for (
     const path of [
       "/usr/local/bin/node",
