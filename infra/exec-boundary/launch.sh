@@ -4,10 +4,12 @@ LDD=/usr/bin/ldd
 ENV=/usr/bin/env
 TRUE=/usr/bin/true
 READLINK=/usr/bin/readlink
+MKTEMP=/usr/bin/mktemp
 
 usage() {
   printf '%s\n' \
     'usage: launch.sh (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--env NAME]... [--no-net] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
+    '--proc gives the command its own pid namespace and a fresh /proc; the launcher then stays as its parent, forwards TERM, INT and HUP to it and returns its exit status' \
     '--exec binds a binary and its libraries read-only; nothing else of the host tree is visible, so a listed shell script also needs its interpreter listed' \
     '--ro-root binds / read-only; --hide empties a path, then --ro and --rw rebind what must stay readable or writable' \
     '--env passes one variable of the caller through; every other variable is cleared' \
@@ -179,4 +181,37 @@ for name in "${names[@]}"; do
     environment+=("$name=${!name}")
   fi
 done
-exec "$ENV" -i "${environment[@]}" "$BWRAP" "${args[@]}" -- "$@"
+if [ "$proc" -eq 0 ]; then
+  exec "$ENV" -i "${environment[@]}" "$BWRAP" "${args[@]}" -- "$@"
+fi
+
+[ -x "$MKTEMP" ] || refuse "no mktemp"
+info=$("$MKTEMP") || refuse "no scratch file"
+trap 'rm -f "$info"' EXIT
+
+forward() {
+  local text init target first
+  target=$sandbox
+  text=$(<"$info")
+  if [[ $text =~ \"child-pid\":\ *([0-9]+) ]]; then
+    init=${BASH_REMATCH[1]}
+    target=$init
+    if [ -r "/proc/$init/task/$init/children" ]; then
+      read -r first _ < "/proc/$init/task/$init/children" || true
+      [ -z "$first" ] || target=$first
+    fi
+  fi
+  kill -s "$1" "$target" 2> /dev/null || true
+}
+
+"$ENV" -i "${environment[@]}" "$BWRAP" --info-fd 3 "${args[@]}" -- "$@" 3> "$info" &
+sandbox=$!
+trap 'forward TERM' TERM
+trap 'forward INT' INT
+trap 'forward HUP' HUP
+status=0
+while :; do
+  wait "$sandbox" && status=0 || status=$?
+  kill -0 "$sandbox" 2> /dev/null || break
+done
+exit "$status"
