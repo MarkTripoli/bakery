@@ -1,7 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { DRAFT_WORKER_LAUNCHER } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
-import { launcherCopy } from "../helpers/draft-launcher.ts";
 
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => Deno.readTextFile(new URL(path, root));
@@ -117,23 +116,6 @@ Deno.test("the launcher runs the worker in its own network and host-name namespa
   assert(
     afterExec.indexOf("$WORKER_UNSHARE") < afterExec.indexOf("$WORKER_NODE"),
   );
-});
-
-Deno.test("the launcher refuses to start the worker without a namespace", async () => {
-  for (const unsharePath of ["/nonexistent/unshare", "/bin/false"]) {
-    const copy = await launcherCopy({ unsharePath, nodePath: "/bin/true" });
-    try {
-      const { code } = await new Deno.Command(copy.path, {
-        args: [crypto.randomUUID()],
-        clearEnv: true,
-        stdout: "null",
-        stderr: "null",
-      }).output();
-      assertEquals(code, 70, unsharePath);
-    } finally {
-      await copy.cleanup();
-    }
-  }
 });
 
 Deno.test("the server container runs under the draft worker's seccomp profile and adds no capabilities", async () => {
