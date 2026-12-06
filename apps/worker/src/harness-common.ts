@@ -20,6 +20,7 @@ import {
   runGitRaw,
 } from "./git-process.ts";
 import {
+  type GroupSignal,
   HARNESS_GROUP_KILL_EXECUTABLE,
   type HarnessGroupTeardown,
   killHarnessProcessGroup,
@@ -147,6 +148,7 @@ export type BoundedHarnessRunOptions = {
   /** Receives raw bounded chunks for adapter protocol parsing. */
   readonly onOutput?: BoundedHarnessOutputHandler;
   readonly groupKillExecutable?: string;
+  readonly groupKill?: (pid: number, signal: GroupSignal) => void;
 };
 
 export type BoundedHarnessRun = {
@@ -598,7 +600,11 @@ export async function runBoundedHarness(
   let teardown: Promise<HarnessGroupTeardown> | undefined;
   const terminate = () => {
     kills.markKilled();
-    teardown ??= killHarnessProcessGroup(child, options.groupKillExecutable);
+    teardown ??= killHarnessProcessGroup(
+      child,
+      options.groupKillExecutable,
+      options.groupKill,
+    );
   };
   let timedOut = false;
   const timer = setTimeout(() => {

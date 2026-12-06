@@ -160,6 +160,9 @@ Deno.test({
         timeLimitMs: 30_000,
         signal: controller.signal,
         groupKillExecutable: "/nonexistent/kill",
+        groupKill: () => {
+          throw Object.assign(new Error("refused"), { code: "EPERM" });
+        },
         environment: { HOME: dir },
       });
       await waitForBeat(beat);
