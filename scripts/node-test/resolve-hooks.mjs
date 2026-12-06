@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { transform } from "esbuild";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 
@@ -59,4 +62,19 @@ export async function resolve(specifier, context, next) {
       ? context
       : { ...context, parentURL: target.parentURL.href },
   );
+}
+
+export async function load(url, context, next) {
+  if (!url.startsWith("file:") || !url.endsWith(".tsx")) {
+    return await next(url, context);
+  }
+  const path = fileURLToPath(url);
+  const result = await transform(await readFile(path, "utf8"), {
+    loader: "tsx",
+    jsx: "automatic",
+    format: "esm",
+    sourcefile: path,
+    sourcemap: "inline",
+  });
+  return { format: "module", source: result.code, shortCircuit: true };
 }
