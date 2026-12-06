@@ -91,6 +91,31 @@
   ],
   "families": [
     {
+      "prefix": "@dprint/android-",
+      "reference": "dprint",
+      "note": "platform binaries published by the dprint project"
+    },
+    {
+      "prefix": "@dprint/darwin-",
+      "reference": "dprint",
+      "note": "platform binaries published by the dprint project"
+    },
+    {
+      "prefix": "@dprint/freebsd-",
+      "reference": "dprint",
+      "note": "platform binaries published by the dprint project"
+    },
+    {
+      "prefix": "@dprint/linux-",
+      "reference": "dprint",
+      "note": "platform binaries published by the dprint project"
+    },
+    {
+      "prefix": "@dprint/win32-",
+      "reference": "dprint",
+      "note": "platform binaries published by the dprint project"
+    },
+    {
       "prefix": "@esbuild/",
       "reference": "esbuild",
       "note": "platform binaries published by the esbuild project"

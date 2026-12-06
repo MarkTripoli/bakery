@@ -85,17 +85,18 @@ Deno.test("lint gate names every workspace package directory", async () => {
     }
   }
   assert(directories.length >= 5);
-  // The Deno directory walk only descends into a nested directory that carries
-  // its own deno.json, so every workspace directory must be named explicitly or
-  // its files silently leave the format and lint gate.
-  for (const script of ["fmt", "lint"]) {
-    const command = rootPackage.scripts[script] as string;
-    for (const directory of directories) {
-      assert(
-        command.includes(`${directory} `),
-        `${script} must name ${directory}`,
-      );
-    }
+  const formatterIncludes = JSON.parse(await read("dprint.json"))
+    .includes as string[];
+  const lintCommand = rootPackage.scripts.lint as string;
+  for (const directory of directories) {
+    assert(
+      formatterIncludes.some((pattern) => pattern.startsWith(`${directory}/`)),
+      `dprint.json must include ${directory}`,
+    );
+    assert(
+      lintCommand.includes(`${directory} `),
+      `lint must name ${directory}`,
+    );
   }
 });
 

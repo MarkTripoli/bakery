@@ -67,15 +67,14 @@ export function isExcluded(path: string, excludes: Iterable<string>): boolean {
   return false;
 }
 
-/** Paths excluded from `deno fmt` / `deno lint` in deno.json; passing only
- *  excluded files makes Deno exit 1 with "No target files found". Entries
- *  ending in `/` exclude every file under that directory. */
-async function excludedPaths(tool: "fmt" | "lint"): Promise<string[]> {
+/** Paths excluded from `deno lint` in deno.json; passing only excluded files
+ *  makes Deno exit 1 with "No target files found". Entries ending in `/`
+ *  exclude every file under that directory. */
+async function excludedPaths(): Promise<string[]> {
   const config = JSON.parse(await readFile("deno.json", "utf8")) as {
-    fmt?: { exclude?: string[] };
     lint?: { exclude?: string[] };
   };
-  return config[tool]?.exclude ?? [];
+  return config.lint?.exclude ?? [];
 }
 
 async function run(command: string, args: string[]): Promise<number> {
@@ -92,20 +91,20 @@ async function main(): Promise<void> {
   const files = await stagedCodeFiles();
   if (files.length === 0) return;
 
-  const deno = "deno";
-  const fmtExcluded = await excludedPaths("fmt");
-  const fmtFiles = files.filter((file) => !isExcluded(file, fmtExcluded));
-  const fmtCode = fmtFiles.length === 0
-    ? 0
-    : await run(deno, ["fmt", "--check", ...fmtFiles]);
+  const fmtCode = await run("node_modules/.bin/dprint", [
+    "check",
+    "--allow-no-files",
+    ...files,
+  ]);
   if (fmtCode !== 0) {
     console.error(
-      "[bakery] deno fmt --check failed. Run `deno fmt` on these files, then re-stage.",
+      "[bakery] dprint check failed. Run `pnpm fmt` on these files, then re-stage.",
     );
     process.exit(1);
   }
 
-  const lintExcluded = await excludedPaths("lint");
+  const deno = "deno";
+  const lintExcluded = await excludedPaths();
   const lintFiles = files.filter((file) => !isExcluded(file, lintExcluded));
   const lintCode = lintFiles.length === 0 ? 0 : await run(deno, [
     "lint",

@@ -1,25 +1,25 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "eab8c14d178636cb9f7f544b93ecb26c482309f1739a36c9cdf61d9d01ce278d",
-    "deno.lock": "3700ef7e84f7e5a2b05232d92bf5011dd1f61fb80f29e281c0b40f8f5a59c791"
+    "pnpm-lock.yaml": "0f371ffb7f24669fbf2e81fc3eaa18cab7cc1bc83de7b006613aefc96ec4a50f",
+    "deno.lock": "a009cb06aedfa56678247ec6f2ef57e7cafeb0626d82a069b18f6428a18307a0"
   },
   "summary": {
-    "total": 1558,
+    "total": 1581,
     "byEcosystem": {
-      "pnpm": 806,
+      "pnpm": 829,
       "deno-npm": 750,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1506,
+      "allowed": 1529,
       "exception": 1,
       "pendingOwnerDecision": 51,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 780,
+        "allowed": 803,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -6617,6 +6617,182 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@dprint/android-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/android-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/darwin-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/darwin-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/freebsd-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/freebsd-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/json",
+      "version": "0.22.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-arm64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-arm64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-loong64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-loong64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-ppc64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-ppc64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-riscv64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-riscv64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-s390x-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-x64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-x64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/markdown",
+      "version": "0.30.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/typescript",
+      "version": "0.96.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/win32-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/win32-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@emnapi/core",
       "version": "1.11.0",
       "licence": "MIT",
@@ -10316,6 +10492,14 @@
       "name": "dotenv",
       "version": "17.4.2",
       "licence": "BSD-2-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "dprint",
+      "version": "0.66.1",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },
