@@ -88,7 +88,7 @@ Deno.test("the container grants the server exactly the draft and git launchers a
     m[1]
   );
   assertEquals(grants, [
-    `${DRAFT_WORKER_LAUNCHER},/workspace/infra/server-exec/git.sh,/usr/bin/stat`,
+    `${DRAFT_WORKER_LAUNCHER},/workspace/infra/server-exec/git.mjs,/usr/bin/stat`,
   ]);
   assert(!/--allow-run(?!=)/.test(compose), "an unscoped --allow-run");
   assert(!/--allow-all|\s-A\s/.test(compose), "--allow-all");

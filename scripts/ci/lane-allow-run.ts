@@ -71,8 +71,8 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
         // The server's fixed launchers (infra/server-exec) are how its git and
         // systemd calls run; the unit tests exercise them through the real
         // spawn path, so the lane names them exactly.
-        serverLauncher("git.sh"),
-        serverLauncher("draft-systemd.sh"),
+        serverLauncher("git.mjs"),
+        serverLauncher("draft-systemd.mjs"),
         // For the type-level probes: a few guarantees are about what the
         // compiler REJECTS, and the only honest way to assert that is to
         // compile a snippet.

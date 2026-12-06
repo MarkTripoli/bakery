@@ -289,7 +289,7 @@ services:
           # anything through `deno eval`.
           repository_check_parent="$$(mktemp -d)"
           export TMPDIR="$$repository_check_parent"
-          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid "--allow-read=apps/server/src/modules/catalog/bundled-skills,$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" "--allow-write=$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" --allow-run=/workspace/infra/draft-worker/launch.sh,/workspace/infra/server-exec/git.sh,/usr/bin/stat apps/server/src/main.ts
+          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid "--allow-read=apps/server/src/modules/catalog/bundled-skills,$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" "--allow-write=$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" --allow-run=/workspace/infra/draft-worker/launch.sh,/workspace/infra/server-exec/git.mjs,/usr/bin/stat apps/server/src/main.ts
     environment:
       BAKERY_ENV: ${BAKERY_ENV:-development}
       BAKERY_SERVER_HOST: 0.0.0.0

@@ -26,7 +26,7 @@ outdir="${1:-./437-launcher-proof}"
 mkdir -p "$outdir" || { printf '%s\n' "cannot create $outdir"; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-launcher="$repo/infra/server-exec/artifact-probe.sh"
+launcher="$repo/infra/server-exec/artifact-probe.mjs"
 victim="$repo/scripts/qa/437-probe-victim.ts"
 summary="$outdir/summary.txt"
 failures=0
