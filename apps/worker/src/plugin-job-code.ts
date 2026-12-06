@@ -18,8 +18,10 @@ export const PLUGIN_CODE_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PATH_CHARS = 500;
 
 export class PluginCodeError extends Error {
-  constructor(readonly reason: string) {
+  readonly reason: string;
+  constructor(reason: string) {
     super(`PLUGIN_CODE_${reason.toUpperCase()}`);
+    this.reason = reason;
   }
 }
 

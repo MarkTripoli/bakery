@@ -39,12 +39,19 @@ export type StdioLaunchSpec = McpStdioLaunchSpec;
 export type StdioIsolation = "sandbox" | "allowlisted";
 
 export class StdioMcpError extends Error {
+  readonly code: string;
+  readonly diagnostic?: string;
+  readonly requestWritten: boolean;
   constructor(
-    readonly code: string,
-    readonly diagnostic?: string,
-    readonly requestWritten = true,
+    code: string,
+    diagnostic?: string,
+    requestWritten = true,
   ) {
     super(code);
+    this.code = code;
+    this.diagnostic = diagnostic;
+    this.requestWritten = requestWritten;
+
     this.name = "StdioMcpError";
   }
 }

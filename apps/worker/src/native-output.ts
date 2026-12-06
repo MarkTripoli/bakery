@@ -164,7 +164,10 @@ class ChannelSanitizer {
   private undecodedOwner: Observation | undefined;
   private readonly marker: string;
 
-  constructor(private readonly secrets: readonly string[]) {
+  private readonly secrets: readonly string[];
+  constructor(secrets: readonly string[]) {
+    this.secrets = secrets;
+
     this.marker = redactionMarker(secrets);
   }
 
@@ -295,7 +298,10 @@ export class NativeOutputCapture implements NativeOutputSink {
   private accepting = true;
   private finalizing = false;
 
-  constructor(private readonly options: NativeOutputCaptureOptions) {
+  private readonly options: NativeOutputCaptureOptions;
+  constructor(options: NativeOutputCaptureOptions) {
+    this.options = options;
+
     // Each group has its own budget on the originals; escaped variants are
     // derived from them. The lease token is a bounded server secret (at most
     // 512 bytes) and sits outside both budgets.

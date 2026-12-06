@@ -557,12 +557,21 @@ class PiRpcParser {
     parseFailure: false,
   };
 
+  private readonly onResponse: (record: JsonObject) => void;
+  private readonly onParseFailure: () => void;
+  private readonly onSettled: () => void;
+  private readonly eventRecorder?: PiHarnessEventRecorder;
   constructor(
-    private readonly onResponse: (record: JsonObject) => void,
-    private readonly onParseFailure: () => void,
-    private readonly onSettled: () => void,
-    private readonly eventRecorder?: PiHarnessEventRecorder,
-  ) {}
+    onResponse: (record: JsonObject) => void,
+    onParseFailure: () => void,
+    onSettled: () => void,
+    eventRecorder?: PiHarnessEventRecorder,
+  ) {
+    this.onResponse = onResponse;
+    this.onParseFailure = onParseFailure;
+    this.onSettled = onSettled;
+    this.eventRecorder = eventRecorder;
+  }
 
   feed(chunk: Uint8Array): void {
     if (this.#overflow || chunk.byteLength === 0) return;
