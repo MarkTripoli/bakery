@@ -157,6 +157,16 @@ function handlerFor(
       });
     };
   }
+  if (action === WorkflowRuntimeImplementedAction.ChildRun) {
+    const { input } = WORKFLOW_ACTION_METADATA[action];
+    return (value) => {
+      parser(schemas, input).parse(value);
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "workflow_child_run_settled_by_engine" },
+      });
+    };
+  }
   if (action === WorkflowRuntimeImplementedAction.ArtifactPublish) {
     const { input } = WORKFLOW_ACTION_METADATA[action];
     return (value) => {

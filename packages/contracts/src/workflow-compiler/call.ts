@@ -45,6 +45,8 @@ export type WorkflowCallNode = {
   with: Record<string, WorkflowValueNode>;
 };
 
+export const WORKFLOW_CHILD_RUN_ACTION = "workflow.child_run";
+
 /** Published child versions by id: each is the version's authored definition. */
 export type ChildWorkflows = ReadonlyMap<string, unknown>;
 
@@ -828,4 +830,147 @@ export function inlineWorkflowCalls(
   };
   swap(rewritten, []);
   document.steps = rewritten;
+}
+
+function calledVersionsOf(definition: unknown): string[] {
+  const found = new Set<string>();
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > 64 || value === null || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    const call = Object.hasOwn(record, "call") ? record["call"] : undefined;
+    if (call !== null && typeof call === "object" && !Array.isArray(call)) {
+      const version = (call as Record<string, unknown>)["workflow"];
+      if (typeof version === "string") found.add(version.toLowerCase());
+    }
+    for (const entry of Object.values(record)) visit(entry, depth + 1);
+  };
+  visit(definition, 0);
+  return [...found];
+}
+
+function reachesOwnVersion(
+  version: string,
+  children: ChildWorkflows,
+  ownVersions: ReadonlySet<string>,
+): boolean {
+  const seen = new Set<string>();
+  const pending = [version];
+  while (pending.length > 0) {
+    const next = pending.pop()!;
+    if (seen.has(next)) continue;
+    seen.add(next);
+    if (ownVersions.has(next)) return true;
+    pending.push(...calledVersionsOf(children.get(next)));
+  }
+  return false;
+}
+
+function boundInputNames(value: WorkflowValueNode | undefined): string[] {
+  if (value?.kind === "object") return Object.keys(value.fields);
+  if (
+    value?.kind === "literal" && value.value !== null &&
+    typeof value.value === "object" && !Array.isArray(value.value)
+  ) {
+    return Object.keys(value.value);
+  }
+  return [];
+}
+
+function seatCallSettings(
+  value: WorkflowValueNode,
+): Record<string, WorkflowValueNode> {
+  if (value.kind === "object") return value.fields;
+  if (
+    value.kind === "literal" && value.value !== null &&
+    typeof value.value === "object" && !Array.isArray(value.value)
+  ) {
+    return Object.fromEntries(
+      Object.entries(value.value).map(([name, field]) => [
+        name,
+        { kind: "literal" as const, value: field },
+      ]),
+    );
+  }
+  return {};
+}
+
+function workflowSeatSteps(
+  nodes: readonly WorkflowNode[],
+): WorkflowActionNode[] {
+  const found: WorkflowActionNode[] = [];
+  const visit = (node: WorkflowNode): void => {
+    switch (node.kind) {
+      case "route":
+        for (const { step } of node.seats) {
+          if (step.action === WORKFLOW_CHILD_RUN_ACTION) found.push(step);
+        }
+        return;
+      case "sequence":
+      case "forEach":
+        node.steps.forEach(visit);
+        return;
+      case "branch":
+        node.then.forEach(visit);
+        node.else.forEach(visit);
+        return;
+      case "repeat":
+        if (node.seed.form === "sequence") node.seed.steps.forEach(visit);
+        node.steps.forEach(visit);
+        return;
+      case "parallel":
+        for (const lane of node.lanes) lane.steps.forEach(visit);
+        return;
+    }
+  };
+  nodes.forEach(visit);
+  return found;
+}
+
+export function checkWorkflowSeats(
+  document: WorkflowSemanticDocument,
+  locations: NodeLocations,
+  children: ChildWorkflows,
+  shapeChild: ShapeChild,
+  ownVersions: ReadonlySet<string>,
+  collector: DiagnosticCollector,
+): void {
+  for (const step of workflowSeatSteps(document.steps)) {
+    const where = locations.get(step) ?? [];
+    const at = (...extra: PointerSegment[]) => pointerOf([...where, ...extra]);
+    const settings = seatCallSettings(step.with);
+    const pinned = settings["version"];
+    const version = pinned?.kind === "literal" &&
+        typeof pinned.value === "string"
+      ? pinned.value
+      : "";
+    const definition = children.get(version);
+    if (definition === undefined) {
+      collector.add(at("call", "workflow"), "call_version_unavailable");
+      continue;
+    }
+    if (reachesOwnVersion(version, children, ownVersions)) {
+      collector.add(at("call", "workflow"), "route_seat_runs_itself");
+      continue;
+    }
+    const childCollector = createDiagnosticCollector();
+    const shaped = shapeChild(definition, childCollector);
+    if (!shaped.document || childCollector.size > 0) {
+      collector.add(at(), "call_child_invalid");
+      continue;
+    }
+    const inputs = shaped.document.inputs;
+    const bound = boundInputNames(settings["with"]);
+    if (bound.some((name) => !Object.hasOwn(inputs, name))) {
+      collector.add(at("call", "with"), "call_input_unknown");
+    }
+    for (const [name, declared] of Object.entries(inputs)) {
+      if (declared.required && !bound.includes(name)) {
+        collector.add(at("call", "with"), "call_input_missing");
+      }
+    }
+  }
 }

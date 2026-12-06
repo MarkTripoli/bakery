@@ -346,6 +346,17 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     asked: int(),
     respondedBy: uuid(),
   }, ["outcome", "asked"]),
+  WorkflowChildRunInput: obj({
+    version: uuid(),
+    with: jsonValue(),
+  }, ["version", "with"]),
+  WorkflowChildRunOutput: obj({
+    handoff: obj({
+      to: str({ maxLength: 64 }),
+      summary: str({ maxLength: 1200 }),
+    }, ["to", "summary"]),
+    outputs: jsonValue(),
+  }, ["handoff", "outputs"]),
 });
 
 /** Check names of the design set (doc 06 specimen `checks` lists). */

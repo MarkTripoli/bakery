@@ -7,7 +7,7 @@ import {
 import { documentOutputSlot } from "../document-slots.ts";
 import { rememberAuthoredOrder } from "./authored-order.ts";
 import { isWorkflowCounterKey } from "../counters.ts";
-import type { WorkflowCallNode } from "../call.ts";
+import { WORKFLOW_CHILD_RUN_ACTION, type WorkflowCallNode } from "../call.ts";
 import { parseReferenceText } from "../reference.ts";
 import { HUMAN_APPROVAL_EVENT as HUMAN_APPROVAL_COMPILER_EVENT } from "../../human-approval.ts";
 import {
@@ -234,6 +234,7 @@ const ROUTE_SEAT_KEYS: ReadonlySet<string> = new Set([
   ...[...ACTION_KEYS].filter((key) => !ROUTE_SEAT_OMITTED.has(key)),
   "handsTo",
   "capacity",
+  "call",
 ]);
 export const ROUTE_RESERVED_IDS: ReadonlySet<string> = new Set([
   "escalate",
@@ -1800,18 +1801,31 @@ function shapeRouteSeat(
       capacity = authored;
     }
   }
-  if (!Object.hasOwn(raw, "uses")) {
+  const calls = Object.hasOwn(raw, "call");
+  if (calls && (Object.hasOwn(raw, "uses") || Object.hasOwn(raw, "with"))) {
+    report(context, path, "route_shape_invalid");
+    failed = true;
+  } else if (!calls && !Object.hasOwn(raw, "uses")) {
     report(context, [...path, "uses"], "field_missing");
     failed = true;
   }
+  const childRun = calls && !failed
+    ? shapeSeatCall(context, raw["call"], [...path, "call"])
+    : undefined;
+  if (calls && !childRun) failed = true;
   if (failed || id === undefined || !handsTo) return undefined;
   const action: Raw = Object.create(null);
   for (const key of Object.keys(raw)) {
     if (
-      key !== "handsTo" && key !== "capacity" && !ROUTE_SEAT_OMITTED.has(key)
+      key !== "handsTo" && key !== "capacity" && key !== "call" &&
+      !ROUTE_SEAT_OMITTED.has(key)
     ) {
       action[key] = raw[key];
     }
+  }
+  if (childRun) {
+    action["uses"] = WORKFLOW_CHILD_RUN_ACTION;
+    action["with"] = childRun;
   }
   action["role"] = id;
   const step = shapeAction(context, action, path, id, [], undefined);
@@ -1830,6 +1844,34 @@ function shapeRouteSeat(
     ...(capacity === undefined ? {} : { capacity }),
     step,
   };
+}
+
+function shapeSeatCall(
+  context: Context,
+  body: unknown,
+  bodyPath: Path,
+): Raw | undefined {
+  if (!isPlainObject(body)) {
+    report(context, bodyPath, "call_shape_invalid");
+    return undefined;
+  }
+  checkKeys(context, body, bodyPath, CALL_BODY_KEYS);
+  let failed = false;
+  const version = body["workflow"];
+  if (typeof version !== "string" || !UUID_TEXT.test(version)) {
+    report(context, [...bodyPath, "workflow"], "call_shape_invalid");
+    failed = true;
+  }
+  const given = Object.hasOwn(body, "with") ? body["with"] : {};
+  if (!isPlainObject(given)) {
+    report(context, [...bodyPath, "with"], "call_shape_invalid");
+    failed = true;
+  } else if (Object.keys(given).some((name) => !INPUT_NAME.test(name))) {
+    report(context, [...bodyPath, "with"], "call_input_unknown");
+    failed = true;
+  }
+  if (failed) return undefined;
+  return { version: (version as string).toLowerCase(), with: given };
 }
 
 function continuesOnRequestChanges(raw: Raw): boolean {

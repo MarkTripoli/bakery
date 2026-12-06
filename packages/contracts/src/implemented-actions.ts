@@ -1209,6 +1209,7 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     // from the plan's terminal projection (docs/technical-design/25-one-engine.md 5).
     CoordinationSplit: "coordination.split",
     PeopleTag: "people.tag",
+    ChildRun: "workflow.child_run",
     ArtifactPublish: "artifact.publish",
     MemoryPromote: "memory.promote",
   } as const satisfies Record<string, WorkflowActionName>,

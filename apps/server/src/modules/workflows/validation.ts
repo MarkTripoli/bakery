@@ -416,10 +416,15 @@ type CompiledDefinition = Readonly<{
 async function compileDefinition(
   definition: unknown,
   calls?: ReadonlyMap<string, unknown>,
+  ownVersions?: ReadonlySet<string>,
 ): Promise<CompiledDefinition> {
   const { result, actionSites } = await compileWorkflowDocumentDetailed(
     definition,
-    { catalog: defaultWorkflowCompilerCatalog(), workflows: calls },
+    {
+      catalog: defaultWorkflowCompilerCatalog(),
+      workflows: calls,
+      ownVersions,
+    },
   );
   return {
     result,
@@ -508,10 +513,15 @@ export async function validateWorkflowDefinitionStatic(
    * its own organization (called-workflows.ts). Without them a call is refused.
    */
   calls?: ReadonlyMap<string, unknown>,
+  ownVersions?: ReadonlySet<string>,
 ): Promise<WorkflowValidationReport> {
   const errors: WorkflowValidationIssue[] = [];
   const warnings: WorkflowValidationIssue[] = [];
-  const compiledDefinition = await compileDefinition(definition, calls);
+  const compiledDefinition = await compileDefinition(
+    definition,
+    calls,
+    ownVersions,
+  );
   const compiled = compiledDefinition.report;
   const finish = (): WorkflowValidationReport =>
     Object.freeze({

@@ -22,6 +22,7 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "workflow.noop",
     "workflow.stop",
     "human.approval",
+    "workflow.child_run",
     "people.tag",
     "artifact.publish",
     "memory.promote",
@@ -307,6 +308,14 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
     "human.approval": metadata({
       input: "HumanApprovalInput",
       output: "HumanApprovalOutput",
+      capabilities: [],
+      cancel: "cooperative",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "none",
+    }),
+    "workflow.child_run": metadata({
+      input: "WorkflowChildRunInput",
+      output: "WorkflowChildRunOutput",
       capabilities: [],
       cancel: "cooperative",
       retry: { maxAttempts: 1, backoff: "0s", faults: [] },

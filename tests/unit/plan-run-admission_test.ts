@@ -701,3 +701,34 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
     );
   }
 });
+
+Deno.test("a route with a workflow seat is admitted like its agent and person seats", async () => {
+  const child = "11111111-1111-4111-8111-111111111111";
+  const result = await compileWorkflowDocument(
+    workflow([{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 3,
+        exits: ["done"],
+        seats: [
+          agentSeat("writer", ["helper"]),
+          {
+            id: "helper",
+            call: { workflow: child },
+            handsTo: ["writer", "done"],
+          },
+        ],
+      },
+    }]),
+    {
+      workflows: new Map([[child, {
+        apiVersion: "bakery.dev/v1",
+        kind: "workflow",
+        steps: [noop("leaf")],
+      }]]),
+    },
+  );
+  assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
+  assertEquals(planHoldsUnsupportedNodes(result.document), false);
+});

@@ -1399,6 +1399,7 @@ export type ContractInputName =
   | "WorkflowActionVersionPath"
   | "WorkflowActionsListQuery"
   | "WorkflowActivationCreate"
+  | "WorkflowChildRunInput"
   | "WorkflowCopy"
   | "WorkflowDefinitionProposalDecision"
   | "WorkflowDraftUpdate"
