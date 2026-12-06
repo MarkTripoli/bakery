@@ -46,6 +46,13 @@ import {
   useEditorNotice,
 } from "./EditorToast.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
+import { useSeatCatalog } from "./seat-catalog.ts";
+import {
+  type PlacedSeatProblem,
+  type SeatFill,
+  seatProblemsAt,
+  seatProblemsOf,
+} from "./seat-call.ts";
 import {
   asyncKindForError,
   failureStatus,
@@ -292,6 +299,7 @@ type CheckFindings = Readonly<{
   unmapped: readonly string[];
   workflow: readonly string[];
   unboundActions: ReadonlySet<string>;
+  seats: readonly PlacedSeatProblem[];
 }>;
 
 const NO_FINDINGS: CheckFindings = {
@@ -302,6 +310,7 @@ const NO_FINDINGS: CheckFindings = {
   unmapped: [],
   workflow: [],
   unboundActions: new Set(),
+  seats: [],
 };
 
 export function WorkflowEditorPage(
@@ -873,6 +882,13 @@ export function WorkflowEditorPage(
     ),
   );
 
+  const seatCatalog = useSeatCatalog(
+    groupsOfTree(tree).some((held) =>
+      held.route !== undefined &&
+      (held.id === selectedId ||
+        held.route.seats.some((seat) => seat.workflow !== undefined))
+    ),
+  );
   const [checker, setChecker] = useState<CheckFindings>(NO_FINDINGS);
   const [checkRecord, setCheckRecord] = useState<CheckRecord>(NO_CHECK);
   const checkOrder = useRef(answerOrder()).current;
@@ -942,6 +958,7 @@ export function WorkflowEditorPage(
           problemSentence(problem.code)
         ),
         unboundActions: unboundActionsOf(found, definition),
+        seats: seatProblemsOf(found, definition),
       });
     },
   });
@@ -1610,12 +1627,35 @@ export function WorkflowEditorPage(
     if (group !== undefined) {
       if (group.route !== undefined) {
         const say = translate as Say;
+        const routePath = group.route.path.join("/");
         return {
           kind: "team",
           name: teamTitle(group.route, say),
-          seats: teamSeatRows(group.route, say, locale),
+          seats: teamSeatRows(
+            group.route,
+            say,
+            locale,
+            undefined,
+            seatCatalog.workflowOf,
+          ),
           exits: teamExitRows(group.route, say, locale),
           limits: teamLimitLines(group.route, say, locale),
+          ...(canManage
+            ? {
+              edit: {
+                catalog: seatCatalog,
+                problems: seatProblemsAt(checker.seats, routePath),
+                onSave: (row: { readonly id: string }, fill: SeatFill) => {
+                  dispatch({
+                    kind: "seat",
+                    path: group.route!.path,
+                    seat: row.id,
+                    fill,
+                  });
+                },
+              },
+            }
+            : {}),
         };
       }
       if (group.loop !== undefined) {
@@ -1917,6 +1957,8 @@ export function WorkflowEditorPage(
     repositories.data,
     repositories.isError,
     canManage,
+    seatCatalog,
+    checker.seats,
   ]);
 
   const breadcrumbs = (
@@ -2041,6 +2083,7 @@ export function WorkflowEditorPage(
       <UI.Inline gap="standard" data-ui-region="editor-work-surface">
         <UI.Stack gap="standard">
           <WorkflowDiagram
+            workflowOf={seatCatalog.workflowOf}
             tree={showsSuggestion ? previewTree : tree}
             selectedId={reading ? null : selectedId}
             {...(showsSuggestion && suggested.preview !== null

@@ -1,4 +1,10 @@
 import { COUNTER_MESSAGES } from "./team-limits.ts";
+import {
+  AGENT_SEAT_ACTION,
+  PERSON_SEAT_ACTION,
+  readSeatCall,
+  type SeatCall,
+} from "./seat-call.ts";
 import type {
   TreeCounterLimit,
   TreeGate,
@@ -15,8 +21,20 @@ export type Say = (
 
 export type AgentName = (agentVersionId: string) => string | undefined;
 
+export type WorkflowOf = (
+  versionId: string,
+) => { readonly name: string; readonly revision: number } | undefined;
+
+export type SeatSeed = {
+  readonly kind: "agent" | "person" | "workflow";
+  readonly agentVersionId: string | null;
+  readonly role: string;
+  readonly call: SeatCall | null;
+};
+
 export type TeamSeatRow = {
   readonly id: string;
+  readonly seed: SeatSeed;
   readonly seat: string;
   readonly filledBy: string;
   readonly handsTo: string;
@@ -226,8 +244,6 @@ export function escalationName(
     : targetName(route, route.escalation, translate);
 }
 
-export const AGENT_SEAT_ACTION = "agent.freeform";
-export const PERSON_SEAT_ACTION = "human.approval";
 const RUNNABLE_SEATS: ReadonlySet<string> = new Set([
   AGENT_SEAT_ACTION,
   PERSON_SEAT_ACTION,
@@ -235,7 +251,7 @@ const RUNNABLE_SEATS: ReadonlySet<string> = new Set([
 
 export function holdsSeatRunsCannotStart(route: TreeRoute): boolean {
   return route.seats.some((seat) =>
-    seat.workflow !== undefined || !RUNNABLE_SEATS.has(seat.step.uses)
+    seat.workflow === undefined && !RUNNABLE_SEATS.has(seat.step.uses)
   );
 }
 
@@ -257,12 +273,19 @@ export function filledBy(
   seat: TreeSeat,
   translate: Say,
   agentName?: AgentName,
+  workflowOf?: WorkflowOf,
 ): string {
   const step = seat.step;
   if (seat.workflow !== undefined) {
-    return say(translate, "library.editor.team.filled.workflow", {
-      name: seat.workflow,
-    });
+    const found = workflowOf?.(seat.workflow);
+    return found === undefined
+      ? say(translate, "library.editor.team.filled.workflow", {
+        name: seat.workflow,
+      })
+      : say(translate, "library.editor.team.filled.workflowVersion", {
+        name: found.name,
+        number: found.revision,
+      });
   }
   if (step.uses === PERSON_SEAT_ACTION) {
     return say(translate, "library.editor.team.filled.person", {
@@ -323,16 +346,31 @@ export function exitsLine(
     });
 }
 
+function seedOf(seat: TreeSeat): SeatSeed {
+  return {
+    kind: seat.workflow !== undefined
+      ? "workflow"
+      : seat.step.uses === PERSON_SEAT_ACTION
+      ? "person"
+      : "agent",
+    agentVersionId: seat.step.agentVersionId,
+    role: seat.step.role ?? "",
+    call: seat.call === undefined ? null : readSeatCall(seat.call),
+  };
+}
+
 export function teamSeatRows(
   route: TreeRoute,
   translate: Say,
   locale: SupportedLocale,
   agentName?: AgentName,
+  workflowOf?: WorkflowOf,
 ): readonly TeamSeatRow[] {
   return route.seats.map((seat) => ({
     id: seat.id,
+    seed: seedOf(seat),
     seat: seatName(seat, translate),
-    filledBy: filledBy(seat, translate, agentName),
+    filledBy: filledBy(seat, translate, agentName, workflowOf),
     handsTo: seat.handsTo.length === 0
       ? say(translate, "library.editor.team.handsToNone")
       : seat.handsTo.map((target) => targetName(route, target, translate))

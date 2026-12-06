@@ -81,6 +81,7 @@ export type TreeSeat = {
   readonly handsTo: readonly string[];
   readonly capacity?: number;
   readonly workflow?: string;
+  readonly call?: Readonly<Record<string, unknown>>;
 };
 
 export type TreeGate = {
@@ -650,7 +651,9 @@ function routeOf(
         ...(wholeOrNull(seat.capacity) === null
           ? {}
           : { capacity: wholeOrNull(seat.capacity)! }),
-        ...(body.call === undefined ? {} : { workflow }),
+        ...(body.call === undefined
+          ? {}
+          : { workflow, call: record(body.call) }),
       }];
     },
   );

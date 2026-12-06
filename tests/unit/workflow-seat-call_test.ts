@@ -7,7 +7,10 @@ import {
   fillSeat,
   fixedValueOf,
   readSeatCall,
-  seatProblemAt,
+  routePathOf,
+  seatProblemOf,
+  seatProblemsAt,
+  seatProblemsOf,
   sourceOf,
   unsetInputs,
 } from "../../apps/web/src/pages/library/seat-call.ts";
@@ -189,17 +192,84 @@ Deno.test("a seat wrapped in a step is filled inside the wrapper", () => {
   );
 });
 
-Deno.test("a problem path names the seat field it belongs to", () => {
-  assertEquals(seatProblemAt("steps/0/route/seats/1/call/workflow"), {
-    field: "workflow",
+Deno.test("a problem names the seat and the field it belongs to", () => {
+  const at = (code: string, path: string) => seatProblemOf({ code, path });
+  assertEquals(
+    at("route_seat_runs_itself", "steps/0/route/seats/1/call/workflow"),
+    { index: 1, field: "workflow", code: "route_seat_runs_itself" },
+  );
+  assertEquals(
+    at("call_version_unavailable", "steps/0/route/seats/1/call/workflow"),
+    { index: 1, field: "version", code: "call_version_unavailable" },
+  );
+  assertEquals(
+    at("call_input_missing", "steps/0/route/seats/2/call/with/topic"),
+    { index: 2, field: "input", input: "topic", code: "call_input_missing" },
+  );
+  assertEquals(
+    at("call_input_unknown", "steps/0/route/seats/2/call/with/topic"),
+    { index: 2, field: "version", input: "topic", code: "call_input_unknown" },
+  );
+  assertEquals(at("call_shape_invalid", "steps/0/route/seats/1/call"), {
+    index: 1,
+    field: "seat",
+    code: "call_shape_invalid",
   });
-  assertEquals(seatProblemAt("steps/0/route/seats/1/call/with/topic"), {
-    field: "input",
-    input: "topic",
+  assertEquals(at("call_child_invalid", "steps/0/route/seats/1"), {
+    index: 1,
+    field: "seat",
+    code: "call_child_invalid",
   });
-  assertEquals(seatProblemAt("steps/0/route/seats/1/call"), { field: "seat" });
-  assertEquals(seatProblemAt("steps/0/route/seats/1"), { field: "seat" });
-  assertEquals(seatProblemAt("steps/0"), null);
+  assertEquals(at("step_id_duplicate", "steps/0"), null);
+});
+
+Deno.test("problems are placed on the seat they name, by its id", () => {
+  const placed = seatProblemsOf([
+    {
+      code: "call_input_missing",
+      path: "steps/0/route/seats/1/call/with/topic",
+    },
+    { code: "call_shape_invalid", path: "steps/0/route/seats/9/call" },
+    { code: "step_id_duplicate", path: "steps/0" },
+  ], {
+    steps: [{
+      id: "team",
+      route: {
+        seats: [{ id: "writer" }, { step: { id: "helper" } }],
+      },
+    }],
+  });
+  assertEquals(placed, [{
+    routePath: "steps/0",
+    seatId: "helper",
+    problem: {
+      index: 1,
+      field: "input",
+      input: "topic",
+      code: "call_input_missing",
+    },
+  }]);
+});
+
+Deno.test("a route's problems are grouped by seat", () => {
+  const problem = (index: number) => ({
+    index,
+    field: "seat" as const,
+    code: "call_shape_invalid",
+  });
+  const at = seatProblemsAt([
+    { routePath: "steps/0", seatId: "a", problem: problem(0) },
+    { routePath: "steps/0", seatId: "a", problem: problem(0) },
+    { routePath: "steps/1", seatId: "b", problem: problem(1) },
+  ], "steps/0");
+  assertEquals([...at.keys()], ["a"]);
+  assertEquals(at.get("a")?.length, 2);
+});
+
+Deno.test("a problem path leads back to the route it sits in", () => {
+  assertEquals(routePathOf("steps/0/route/seats/1/call/workflow"), "steps/0");
+  assertEquals(routePathOf("steps/2/steps/1/seats/0"), "steps/2/steps/1");
+  assertEquals(routePathOf("steps/0"), null);
 });
 
 const definition = {

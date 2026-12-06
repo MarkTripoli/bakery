@@ -1,5 +1,5 @@
-import { AGENT_SEAT_ACTION, PERSON_SEAT_ACTION } from "./team-route.ts";
-
+export const AGENT_SEAT_ACTION = "agent.freeform";
+export const PERSON_SEAT_ACTION = "human.approval";
 export const HANDOFF_REFERENCE = "$handoff.summary";
 
 export type SeatSource =
@@ -24,11 +24,9 @@ export type DeclaredInput = {
   readonly required: boolean;
 };
 
-export type SeatProblemField =
-  | { readonly field: "workflow" }
-  | { readonly field: "version" }
-  | { readonly field: "input"; readonly input: string }
-  | { readonly field: "seat" };
+export type SeatProblemField = {
+  readonly field: "workflow" | "version" | "input" | "seat";
+};
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -188,26 +186,98 @@ export function seatsHolderOf(
   return node.route === undefined ? node : record(node.route);
 }
 
-export function seatProblemAt(path: string): SeatProblemField | null {
-  const parts = path.split("/").filter((part) => part !== "");
+export type SeatProblem = {
+  readonly index: number;
+  readonly field: SeatProblemField["field"];
+  readonly input?: string;
+  readonly code: string;
+};
+
+const POSITION = /^(0|[1-9][0-9]*)$/;
+
+const VERSION_CODES: ReadonlySet<string> = new Set([
+  "call_version_unavailable",
+]);
+const WORKFLOW_CODES: ReadonlySet<string> = new Set([
+  "route_seat_runs_itself",
+]);
+
+export function seatProblemOf(
+  problem: { readonly code: string; readonly path: string },
+): SeatProblem | null {
+  const parts = problem.path.split("/").filter((part) => part !== "");
   const seat = parts.lastIndexOf("seats");
-  if (seat === -1 || parts[seat + 1] === undefined) return null;
+  const held = seat === -1 ? undefined : parts[seat + 1];
+  if (held === undefined || !POSITION.test(held)) return null;
+  const index = Number(held);
   const inside = parts.slice(seat + 2);
-  const from = inside.indexOf("call");
-  if (from === -1) return { field: "seat" };
-  const [first, second] = inside.slice(from + 1);
-  if (first === "workflow") return { field: "workflow" };
-  if (first === "with" && second !== undefined) {
-    return { field: "input", input: second };
+  const input = inside[inside.indexOf("with") + 1];
+  if (
+    problem.code.startsWith("call_input_") && inside.includes("with") &&
+    input !== undefined
+  ) {
+    return problem.code === "call_input_unknown"
+      ? { index, field: "version", input, code: problem.code }
+      : { index, field: "input", input, code: problem.code };
   }
-  return { field: "seat" };
+  if (VERSION_CODES.has(problem.code)) {
+    return { index, field: "version", code: problem.code };
+  }
+  if (WORKFLOW_CODES.has(problem.code)) {
+    return { index, field: "workflow", code: problem.code };
+  }
+  return { index, field: "seat", code: problem.code };
 }
 
-export function seatProblemIndex(path: string): number | null {
-  const parts = path.split("/").filter((part) => part !== "");
+export function routePathOf(problemPath: string): string | null {
+  const parts = problemPath.split("/").filter((part) => part !== "");
   const seat = parts.lastIndexOf("seats");
-  const index = seat === -1 ? undefined : parts[seat + 1];
-  return index !== undefined && /^(0|[1-9][0-9]*)$/.test(index)
-    ? Number(index)
-    : null;
+  if (seat === -1) return null;
+  const before = parts.slice(0, seat);
+  if (before[before.length - 1] === "route") before.pop();
+  return before.join("/");
+}
+
+export type PlacedSeatProblem = {
+  readonly routePath: string;
+  readonly seatId: string;
+  readonly problem: SeatProblem;
+};
+
+function walk(root: unknown, parts: readonly string[]): unknown {
+  let held = root;
+  for (const part of parts) {
+    held = Array.isArray(held) ? held[Number(part)] : record(held)[part];
+  }
+  return held;
+}
+
+export function seatProblemsOf(
+  problems: readonly { readonly code: string; readonly path: string }[],
+  definition: unknown,
+): readonly PlacedSeatProblem[] {
+  return problems.flatMap((held): PlacedSeatProblem[] => {
+    const problem = seatProblemOf(held);
+    const routePath = routePathOf(held.path);
+    if (problem === null || routePath === null) return [];
+    const parts = held.path.split("/").filter((part) => part !== "");
+    const at = parts.lastIndexOf("seats");
+    const seat = walk(definition, parts.slice(0, at + 2));
+    const id = typeof seat === "object" && seat !== null
+      ? seatBodyOf(seat as Record<string, unknown>).id
+      : undefined;
+    return typeof id === "string" ? [{ routePath, seatId: id, problem }] : [];
+  });
+}
+
+export function seatProblemsAt(
+  placed: readonly PlacedSeatProblem[],
+  routePath: string,
+): ReadonlyMap<string, readonly SeatProblem[]> {
+  const byId = new Map<string, SeatProblem[]>();
+  for (const held of placed) {
+    if (held.routePath !== routePath) continue;
+    byId.set(held.seatId, [...(byId.get(held.seatId) ?? []), held.problem]);
+  }
+  return byId;
 }

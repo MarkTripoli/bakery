@@ -44,6 +44,7 @@ import {
   seatName,
   teamSubtitle,
   teamTitle,
+  type WorkflowOf,
 } from "./team-route.ts";
 import type {
   GroupLabel,
@@ -108,6 +109,7 @@ export type DiagramProps = {
   readonly view?: "diagram" | "outline";
   readonly marks?: ReadonlyMap<string, SuggestionMark>;
   readonly agentName?: AgentName;
+  readonly workflowOf?: WorkflowOf;
 };
 
 const MARK_TONE: Readonly<
@@ -148,6 +150,7 @@ export function WorkflowDiagram(
     addAfter,
     addBefore,
     agentName,
+    workflowOf,
     offer,
     canManage,
     detail,
@@ -353,7 +356,7 @@ export function WorkflowDiagram(
         <UI.StepCard
           aria-label={seatName(seat, say)}
           title={seatName(seat, say)}
-          summary={filledBy(seat, say, agentName)}
+          summary={filledBy(seat, say, agentName, workflowOf)}
           detail={
             <>
               {seat.id === route.entry ? startsHere : null}
@@ -851,7 +854,7 @@ export function WorkflowDiagram(
               }
               title={translate("library.editor.team.outlineSeat" as never, {
                 seat: seatName(seat, say),
-                filled: filledBy(seat, say, agentName),
+                filled: filledBy(seat, say, agentName, workflowOf),
               })}
             />
           ))}
