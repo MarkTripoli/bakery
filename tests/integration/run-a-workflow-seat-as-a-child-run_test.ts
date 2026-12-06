@@ -141,6 +141,21 @@ async function cancelRun(fixture: WorkerFixture, runId: string) {
   });
 }
 
+async function parentWakes(
+  fixture: WorkerFixture,
+  parentRunId: string,
+  childRunId: string,
+): Promise<number> {
+  const wakes = await fixture.pgDatabase.query<{ count: string }>(
+    `select count(*)::text as count
+       from bakery.outbox outbox
+       join bakery.domain_events event on event.id = outbox.event_id
+      where outbox.delivery_key = $1 and event.event_type = 'run.requested'`,
+    [`run:${parentRunId}:child:${childRunId}`],
+  );
+  return Number(wakes.rows[0]!.count);
+}
+
 async function seatStep(fixture: WorkerFixture, runId: string) {
   const steps = await expectJson<{
     items: {
@@ -175,6 +190,7 @@ Deno.test({
       assertEquals(childRead.parentRun?.id, team.runId);
       await finishNoopSteps(team.engine, fixture.pgDatabase, child.id);
       assertEquals((await childOf(fixture, team.runId)).status, "completed");
+      assertEquals(await parentWakes(fixture, team.runId, child.id), 1);
       assert(await team.engine.settleChildRunWait(key, team.owner));
       const settled = await seatStep(fixture, team.runId);
       assertEquals(settled.status, "completed");
@@ -210,14 +226,7 @@ Deno.test({
       const child = await childOf(fixture, team.runId);
       const canceled = await cancelRun(fixture, child.id);
       assert(canceled.status < 300, String(canceled.status));
-      const woke = await fixture.pgDatabase.query(
-        `select 1 from bakery.domain_events
-          where aggregate_id = $1 and event_type = 'run.requested'
-            and payload ->> 'runId' = $2
-          order by organization_sequence desc limit 1`,
-        [team.runId, team.runId],
-      );
-      assertEquals(woke.rows.length, 1);
+      assertEquals(await parentWakes(fixture, team.runId, child.id), 1);
       assert(await team.engine.settleChildRunWait(key, team.owner));
       const failed = await seatStep(fixture, team.runId);
       assertEquals(failed.status, "failed");

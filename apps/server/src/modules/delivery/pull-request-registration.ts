@@ -376,7 +376,7 @@ async function openOnProvider(
   authority: RegistrationAuthority,
   generation: number,
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
-  open: OpenInput & { base: string },
+  open: OpenInput & { base: string; draft?: boolean },
   signal: AbortSignal,
 ): Promise<number> {
   assertOpenable(open);
@@ -405,6 +405,7 @@ async function openOnProvider(
       ...branch,
       title: open.title,
       body: open.body ?? "",
+      ...(open.draft === true ? { draft: true } : {}),
     }, signal);
     if (outcome.kind === "opened") return outcome.number;
     if (outcome.kind === "unknown") {
@@ -439,6 +440,54 @@ async function openOnProvider(
     );
     signal.throwIfAborted();
     throw providerFailure(error);
+  }
+}
+
+function lineEndingsOf(text: string): string {
+  return text.replaceAll("\r\n", "\n");
+}
+
+async function assertBodyReadBack(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  number: number,
+  expected: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const token = await mintReadToken(
+    dependencies,
+    tokenAuthorityOf(authority, generation, credentials),
+    "pull_request",
+    signal,
+  );
+  if (token.kind === "refused") {
+    throw stateConflict("provider_read_authority_changed");
+  }
+  let detail;
+  try {
+    detail = await dependencies.github.readIssueDetail({
+      token: token.token,
+      fullName: authority.displayName,
+      number,
+    }, signal);
+  } catch (error) {
+    forgetFailedToken(
+      dependencies,
+      authority.connectionId,
+      token.token,
+      error,
+      signal,
+    );
+    signal.throwIfAborted();
+    throw providerFailure(error);
+  }
+  if (detail.kind === "gone" || detail.kind === "moved") {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  if (lineEndingsOf(detail.body) !== lineEndingsOf(expected)) {
+    throw stateConflict("pull_request_body_mismatch");
   }
 }
 
@@ -885,6 +934,8 @@ export type RunPullRequestOpen = Readonly<{
   baseBranch?: string;
   title?: string;
   body?: string;
+  draft?: boolean;
+  readBack?: boolean;
 }>;
 
 const PULL_REQUEST_TITLE_MAX = 256;
@@ -971,9 +1022,21 @@ export async function openPullRequestForRun(
       body: open.body ??
         read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
       base: open.baseBranch ?? read.defaultBranch,
+      ...(open.draft === true ? { draft: true } : {}),
     },
     signal,
   );
+  if (open.readBack === true) {
+    await assertBodyReadBack(
+      dependencies,
+      read.authority,
+      generation,
+      read.credentials,
+      number,
+      open.body ?? read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+      signal,
+    );
+  }
   const prepared = await readPullRequest(
     dependencies,
     read.authority,

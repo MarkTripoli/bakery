@@ -464,7 +464,10 @@ export function createFakeGitHubApp(
     head: string;
     base: string;
     title: string;
+    body: string;
+    draft: boolean;
   }[] = [];
+  let openedBodyTransform: ((body: string) => string) | null = null;
   const codes = new Map<string, FakeGitHubApp>();
   let nextId = 900_000 + Math.floor(Math.random() * 90_000);
   const existingApps = new Map<number, FakeExistingApp>();
@@ -2050,6 +2053,8 @@ export function createFakeGitHubApp(
             head: string;
             base: string;
             title: string;
+            body?: string;
+            draft?: boolean;
           };
           const taken = [...reads.pullRequests.values()].some((pull) =>
             pull.state === "open" && pull.headRef === wanted.head &&
@@ -2064,10 +2069,21 @@ export function createFakeGitHubApp(
           const opened = seedPullRequest(repository.id, { state: "open" });
           opened.headRef = wanted.head;
           opened.baseRef = wanted.base;
+          const sentBody = wanted.body ?? "";
           openedPullRequests.push({
             repositoryId: repository.id,
             number: opened.number,
-            ...wanted,
+            head: wanted.head,
+            base: wanted.base,
+            title: wanted.title,
+            body: sentBody,
+            draft: wanted.draft === true,
+          });
+          seedIssueDetail(repository.id, opened.number, {
+            title: wanted.title,
+            body: openedBodyTransform === null
+              ? sentBody
+              : openedBodyTransform(sentBody),
           });
           return Response.json(
             pullRequestWire(installation, repository, opened),
@@ -2346,6 +2362,9 @@ export function createFakeGitHubApp(
     transferIssue,
     seedPullRequest,
     openedPullRequests: () => [...openedPullRequests],
+    rewriteOpenedBodies: (transform: ((body: string) => string) | null) => {
+      openedBodyTransform = transform;
+    },
     seedCheckRuns,
     seedPullRequestFiles,
     seedIssueDetail,
