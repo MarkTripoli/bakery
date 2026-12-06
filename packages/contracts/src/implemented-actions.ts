@@ -1234,6 +1234,7 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.PeopleTag,
     WorkflowRuntimeImplementedAction.ArtifactPublish,
     WorkflowRuntimeImplementedAction.MemoryPromote,
+    WorkflowRuntimeImplementedAction.ChildRun,
   ] as const,
 );
 

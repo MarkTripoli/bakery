@@ -86087,6 +86087,16 @@
                 }
               ],
               "x-utf8-max-bytes": 65536
+            },
+            "handoff": {
+              "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. WorkflowChildRunInput.handoff must contain at most 64 items.",
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -107206,6 +107216,75 @@
                 }
               ],
               "description": "RunStep.seatMemory may be null in this transport value."
+            },
+            "childRun": {
+              "description": "RunStep.childRun may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Stable UUID of the child run."
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "waiting_input",
+                        "waiting_capacity",
+                        "paused",
+                        "canceling",
+                        "canceled",
+                        "completed",
+                        "failed",
+                        "blocked",
+                        "needs_human"
+                      ],
+                      "description": "Current lifecycle status of the child run."
+                    },
+                    "workflowName": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Name of the workflow the child run runs."
+                    },
+                    "versionNumber": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Revision of the pinned workflow version the child run runs."
+                    },
+                    "spentUsd": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                      "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "workflowName",
+                    "versionNumber",
+                    "spentUsd"
+                  ],
+                  "additionalProperties": false,
+                  "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -167788,6 +167867,38 @@
                         "description": "Null indicates that the value is unavailable."
                       }
                     ]
+                  },
+                  "parentRun": {
+                    "description": "Run.parentRun may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID of the parent run."
+                          },
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -168593,6 +168704,75 @@
                       }
                     ],
                     "description": "RunStep.seatMemory may be null in this transport value."
+                  },
+                  "childRun": {
+                    "description": "RunStep.childRun may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID of the child run."
+                          },
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting_input",
+                              "waiting_capacity",
+                              "paused",
+                              "canceling",
+                              "canceled",
+                              "completed",
+                              "failed",
+                              "blocked",
+                              "needs_human"
+                            ],
+                            "description": "Current lifecycle status of the child run."
+                          },
+                          "workflowName": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Name of the workflow the child run runs."
+                          },
+                          "versionNumber": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Revision of the pinned workflow version the child run runs."
+                          },
+                          "spentUsd": {
+                            "type": "string",
+                            "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                            "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "status",
+                          "workflowName",
+                          "versionNumber",
+                          "spentUsd"
+                        ],
+                        "additionalProperties": false,
+                        "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -188773,6 +188953,91 @@
           "additionalProperties": false,
           "description": "How much of its route seat's memory a run step was given when it was dispatched, and which seat that memory belongs to."
         },
+        "RunStepChildRun": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the child run."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Which run of its own task the child run is, counted from 1 by creation order."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "waiting_input",
+                "waiting_capacity",
+                "paused",
+                "canceling",
+                "canceled",
+                "completed",
+                "failed",
+                "blocked",
+                "needs_human"
+              ],
+              "description": "Current lifecycle status of the child run."
+            },
+            "workflowName": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Name of the workflow the child run runs."
+            },
+            "versionNumber": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision of the pinned workflow version the child run runs."
+            },
+            "spentUsd": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+              "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+            }
+          },
+          "required": [
+            "id",
+            "number",
+            "status",
+            "workflowName",
+            "versionNumber",
+            "spentUsd"
+          ],
+          "additionalProperties": false,
+          "description": "The child run a team seat filled by a workflow started on its visit."
+        },
+        "RunParentRun": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the parent run."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+            }
+          },
+          "required": [
+            "id",
+            "number"
+          ],
+          "additionalProperties": false,
+          "description": "The run whose team seat started this run."
+        },
         "CheckObservation": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -195014,6 +195279,38 @@
                   ],
                   "additionalProperties": false,
                   "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "parentRun": {
+              "description": "Run.parentRun may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Stable UUID of the parent run."
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
                 },
                 {
                   "type": "null",
@@ -350272,6 +350569,16 @@
             }
           ],
           "x-utf8-max-bytes": 65536
+        },
+        "handoff": {
+          "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. WorkflowChildRunInput.handoff must contain at most 64 items.",
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -371455,6 +371762,75 @@
             }
           ],
           "description": "RunStep.seatMemory may be null in this transport value."
+        },
+        "childRun": {
+          "description": "RunStep.childRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the child run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "waiting_input",
+                    "waiting_capacity",
+                    "paused",
+                    "canceling",
+                    "canceled",
+                    "completed",
+                    "failed",
+                    "blocked",
+                    "needs_human"
+                  ],
+                  "description": "Current lifecycle status of the child run."
+                },
+                "workflowName": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Name of the workflow the child run runs."
+                },
+                "versionNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Revision of the pinned workflow version the child run runs."
+                },
+                "spentUsd": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                  "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "status",
+                "workflowName",
+                "versionNumber",
+                "spentUsd"
+              ],
+              "additionalProperties": false,
+              "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -432239,6 +432615,38 @@
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "parentRun": {
+                "description": "Run.parentRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the parent run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -433044,6 +433452,75 @@
                   }
                 ],
                 "description": "RunStep.seatMemory may be null in this transport value."
+              },
+              "childRun": {
+                "description": "RunStep.childRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the child run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "running",
+                          "waiting_input",
+                          "waiting_capacity",
+                          "paused",
+                          "canceling",
+                          "canceled",
+                          "completed",
+                          "failed",
+                          "blocked",
+                          "needs_human"
+                        ],
+                        "description": "Current lifecycle status of the child run."
+                      },
+                      "workflowName": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Name of the workflow the child run runs."
+                      },
+                      "versionNumber": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Revision of the pinned workflow version the child run runs."
+                      },
+                      "spentUsd": {
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                        "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number",
+                      "status",
+                      "workflowName",
+                      "versionNumber",
+                      "spentUsd"
+                    ],
+                    "additionalProperties": false,
+                    "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -453276,6 +453753,91 @@
       "additionalProperties": false,
       "description": "How much of its route seat's memory a run step was given when it was dispatched, and which seat that memory belongs to."
     },
+    "RunStepChildRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID of the child run."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Which run of its own task the child run is, counted from 1 by creation order."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting_input",
+            "waiting_capacity",
+            "paused",
+            "canceling",
+            "canceled",
+            "completed",
+            "failed",
+            "blocked",
+            "needs_human"
+          ],
+          "description": "Current lifecycle status of the child run."
+        },
+        "workflowName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Name of the workflow the child run runs."
+        },
+        "versionNumber": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Revision of the pinned workflow version the child run runs."
+        },
+        "spentUsd": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+          "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "status",
+        "workflowName",
+        "versionNumber",
+        "spentUsd"
+      ],
+      "additionalProperties": false,
+      "description": "The child run a team seat filled by a workflow started on its visit."
+    },
+    "RunParentRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID of the parent run."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+        }
+      },
+      "required": [
+        "id",
+        "number"
+      ],
+      "additionalProperties": false,
+      "description": "The run whose team seat started this run."
+    },
     "CheckObservation": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -459517,6 +460079,38 @@
               ],
               "additionalProperties": false,
               "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "parentRun": {
+          "description": "Run.parentRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the parent run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                }
+              },
+              "required": [
+                "id",
+                "number"
+              ],
+              "additionalProperties": false,
+              "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",

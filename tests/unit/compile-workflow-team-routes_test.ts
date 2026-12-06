@@ -809,3 +809,70 @@ Deno.test("a workflow seat names either uses or call, not both", async () => {
   );
   assertEquals(refusals(both).map(([code]) => code), ["route_shape_invalid"]);
 });
+
+const HELPER_VERSION = "11111111-1111-4111-8111-111111111111";
+const handoffHelperWorkflow = {
+  apiVersion: "bakery.dev/v1",
+  kind: "workflow",
+  inputs: { topic: { type: "string", required: true } },
+  outputs: { summary: "$step.write.summary" },
+  steps: [{
+    id: "write",
+    uses: "workflow.noop",
+    with: { text: "$input.topic" },
+  }],
+};
+
+async function compileHelperSeat(given: Raw) {
+  return await compileWorkflowDocument(
+    workflow([{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 4,
+        exits: ["done"],
+        seats: [
+          seat("writer", ["helper"]),
+          {
+            id: "helper",
+            call: { workflow: HELPER_VERSION, with: given },
+            handsTo: ["done"],
+          },
+        ],
+      },
+    }], { topic: { type: "string", required: true } }),
+    {
+      workflows: new Map([[HELPER_VERSION, handoffHelperWorkflow]]),
+      ownVersions: new Set(),
+    },
+  );
+}
+
+Deno.test("a workflow seat binds $handoff.summary as an input the visit fills", async () => {
+  const result = await compileHelperSeat({ topic: "$handoff.summary" });
+  assert(result.ok);
+  const node = result.document.steps[0]!;
+  assert(node.kind === "route");
+  assertEquals(JSON.parse(JSON.stringify(node.seats[1]!.step.with)), {
+    kind: "literal",
+    value: { version: HELPER_VERSION, with: {}, handoff: ["topic"] },
+  });
+});
+
+Deno.test("a workflow seat passes a file form through for the visit to resolve", async () => {
+  const result = await compileHelperSeat({ topic: { file: "brief.md" } });
+  assert(result.ok);
+  const node = result.document.steps[0]!;
+  assert(node.kind === "route");
+  assertEquals(JSON.parse(JSON.stringify(node.seats[1]!.step.with)), {
+    kind: "literal",
+    value: { version: HELPER_VERSION, with: { topic: { file: "brief.md" } } },
+  });
+});
+
+Deno.test("$handoff.summary is refused outside a workflow seat", async () => {
+  const codes = await diagnose([
+    { id: "plain", uses: "workflow.noop", with: { text: "$handoff.summary" } },
+  ]);
+  assert(codes.some(([code]) => code === "reference_root_unknown"));
+});

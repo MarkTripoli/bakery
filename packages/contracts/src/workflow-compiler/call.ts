@@ -880,6 +880,22 @@ function boundInputNames(value: WorkflowValueNode | undefined): string[] {
   return [];
 }
 
+function handoffInputNames(value: WorkflowValueNode | undefined): string[] {
+  if (value?.kind === "literal" && Array.isArray(value.value)) {
+    return value.value.filter((name): name is string =>
+      typeof name === "string"
+    );
+  }
+  if (value?.kind === "list") {
+    return value.items.flatMap((item) =>
+      item.kind === "literal" && typeof item.value === "string"
+        ? [item.value]
+        : []
+    );
+  }
+  return [];
+}
+
 function seatCallSettings(
   value: WorkflowValueNode,
 ): Record<string, WorkflowValueNode> {
@@ -963,13 +979,18 @@ export function checkWorkflowSeats(
       continue;
     }
     const inputs = shaped.document.inputs;
-    const bound = boundInputNames(settings["with"]);
-    if (bound.some((name) => !Object.hasOwn(inputs, name))) {
-      collector.add(at("call", "with"), "call_input_unknown");
+    const bound = [
+      ...boundInputNames(settings["with"]),
+      ...handoffInputNames(settings["handoff"]),
+    ];
+    for (const name of bound) {
+      if (!Object.hasOwn(inputs, name)) {
+        collector.add(at("call", "with", name), "call_input_unknown");
+      }
     }
     for (const [name, declared] of Object.entries(inputs)) {
       if (declared.required && !bound.includes(name)) {
-        collector.add(at("call", "with"), "call_input_missing");
+        collector.add(at("call", "with", name), "call_input_missing");
       }
     }
   }
