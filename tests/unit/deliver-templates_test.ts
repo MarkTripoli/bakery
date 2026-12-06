@@ -376,6 +376,13 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
     assertEquals(open.with, {
       repositoryId: "$input.repositoryId",
       headBranch: "$step.push_run_branch.branch",
+      headSha: "$delivery.headSha",
+      evidence: [{
+        artifactId: "$step.verification.outputs.verification.artifactId",
+        versionId: "$step.verification.outputs.verification.versionId",
+        sha256: "$step.verification.outputs.verification.sha256",
+      }],
+      evidenceFacts: ["status=approve"],
     }, id);
     for (const step of [push, open]) {
       assertEquals(
