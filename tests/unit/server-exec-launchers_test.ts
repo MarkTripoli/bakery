@@ -287,6 +287,7 @@ Deno.test("the systemd draft launcher refuses everything it does not define", as
     const { code } = await new Deno.Command(SERVER_DRAFT_SYSTEMD_LAUNCHER, {
       args,
       clearEnv: true,
+      env: { PATH: Deno.env.get("PATH") ?? "" },
       stdout: "null",
       stderr: "null",
     }).output();

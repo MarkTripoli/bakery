@@ -298,8 +298,16 @@ type LauncherCommand = {
 };
 
 export function brokerSocketPath(): string | undefined {
-  const value = process.env[SERVER_EXEC_BROKER_VARIABLE];
+  const value = process.env.BAKERY_SERVER_EXEC_BROKER;
   return value === undefined || value === "" ? undefined : value;
+}
+
+function withInterpreterSearchPath(options: CommandOptions): CommandOptions {
+  const searchPath = process.env.PATH;
+  if (options.env?.PATH !== undefined || searchPath === undefined) {
+    return options;
+  }
+  return { ...options, env: { ...options.env, PATH: searchPath } };
 }
 
 export function fixedLauncherCommand(
@@ -308,8 +316,9 @@ export function fixedLauncherCommand(
   socketPath: string | undefined = brokerSocketPath(),
 ): LauncherCommand {
   const launcher = BROKERED_LAUNCHERS.get(path);
-  if (launcher === undefined || socketPath === undefined) {
-    return new Command(path, options);
+  if (launcher === undefined) return new Command(path, options);
+  if (socketPath === undefined) {
+    return new Command(path, withInterpreterSearchPath(options));
   }
   return {
     spawn: () =>
