@@ -2,7 +2,6 @@ import { open as openFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
 import type { RuntimeConfig } from "@bakery/config";
 import {
-  Command,
   type CommandOutput,
   type CommandStatus,
   isNotFound,
@@ -10,6 +9,7 @@ import {
   type SpawnedChild,
 } from "@bakery/config/process";
 import {
+  fixedLauncherCommand,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   systemdLauncherArgs,
 } from "../../platform/server-exec.ts";
@@ -463,7 +463,7 @@ async function boundedCommand(
 ): Promise<BoundedCommandResult | undefined> {
   let child: SpawnedChild;
   try {
-    child = new Command(executable, {
+    child = fixedLauncherCommand(executable, {
       args: executable === SERVER_DRAFT_SYSTEMD_LAUNCHER
         ? systemdLauncherArgs(args)
         : [...args],
@@ -1067,7 +1067,7 @@ async function systemctl(
   args: readonly string[],
 ): Promise<CommandOutput> {
   try {
-    return await new Command(executable, {
+    return await fixedLauncherCommand(executable, {
       args: executable === SERVER_DRAFT_SYSTEMD_LAUNCHER
         ? systemdLauncherArgs(["--user", ...args])
         : ["--user", ...args],
@@ -1419,7 +1419,7 @@ export function createDraftIsolation(
     const systemd = launcher === "systemd";
     let child: SpawnedChild;
     try {
-      child = new Command(
+      child = fixedLauncherCommand(
         systemd
           ? systemdLauncher ? systemdLauncherPath : systemdRunPath
           : workerLauncherPath,

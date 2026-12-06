@@ -1,5 +1,6 @@
-import { Command, type SpawnedChild } from "@bakery/config/process";
+import type { SpawnedChild } from "@bakery/config/process";
 import {
+  fixedLauncherCommand,
   gitLauncherArgs,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
@@ -256,7 +257,7 @@ async function gitOutput(
   let child: SpawnedChild;
   try {
     // The fixed git launcher sets git's clean environment itself.
-    child = new Command(SERVER_GIT_LAUNCHER, {
+    child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
       args: gitLauncherArgs(bareRepositoryPath, args),
       clearEnv: true,
       env: {},
@@ -303,7 +304,7 @@ async function gitHashObject(
   assertSignalActive(signal);
   let child: SpawnedChild;
   try {
-    child = new Command(SERVER_GIT_LAUNCHER, {
+    child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
       args: gitLauncherArgs(bareRepositoryPath, [
         "hash-object",
         "-t",
