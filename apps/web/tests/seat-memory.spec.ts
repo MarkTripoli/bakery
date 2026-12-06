@@ -150,9 +150,14 @@ async function open(
         });
       }
       memory.retired!.push(id);
+      const retired = [...memory.writer, ...memory.reviewer ?? []]
+        .find((item) => item.id === id)!;
       return route.fulfill({
-        json: [...memory.writer, ...memory.reviewer ?? []]
-          .find((item) => item.id === id),
+        json: {
+          id,
+          seat: retired.seat,
+          retiredAt: "2026-01-02T10:00:00.000Z",
+        },
       });
     },
   );
