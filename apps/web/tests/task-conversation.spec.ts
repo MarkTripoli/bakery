@@ -7026,6 +7026,11 @@ test.describe("a written content task", () => {
         "Bakery couldn't tag anyone for this step.",
       ],
       [
+        "pullRequestGate",
+        "PUBLICATION_GATE_REFUSED",
+        "The final check doesn't approve these commits, so no pull request was opened.",
+      ],
+      [
         "inputs",
         "CLAUDE_HARNESS_CONTEXT_UNREADABLE",
         "Bakery couldn't read this step's input files, so nothing ran.",

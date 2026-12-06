@@ -647,6 +647,15 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
         headBranch: "$step.push_run_branch.branch",
+        headSha: "$delivery.headSha",
+        evidence: Object.freeze([
+          Object.freeze({
+            artifactId: `${artifactOf("verification")}.artifactId`,
+            versionId: `${artifactOf("verification")}.versionId`,
+            sha256: `${artifactOf("verification")}.sha256`,
+          }),
+        ]),
+        evidenceFacts: Object.freeze(["status=approve"]),
       }),
       effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
     }),
