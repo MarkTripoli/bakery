@@ -25,7 +25,7 @@ set -euo pipefail
 #
 # Exit 0: restored and held. 64: bad arguments. 65: confirmation missing or not
 # the set's name. 66: the drill of this set did not pass. 67: the pre-restore
-# backup was not taken. 70: the host lacks Deno or the release checkout. 77: not
+# backup was not taken. 70: the host lacks Node or the release checkout. 77: not
 # root. 1: the restore failed after the stores were touched; the message names
 # the pre-restore backup, and the installation stays stopped.
 #
@@ -63,9 +63,8 @@ if [[ "$typed" != "$set_name" ]]; then
   exit 65
 fi
 
-export DENO_DIR=${DENO_DIR:-$state/backup-runner/deno}
 missing=""
-command -v deno > /dev/null 2>&1 || missing="deno (install Deno and put it on the PATH)"
+command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"
 [[ -d "$root/background" ]] || missing+="${missing:+; }the release checkout $root/background (install or enable a release)"
 if [[ -n "$missing" ]]; then
   echo "restore.sh cannot run; missing: $missing. Nothing was changed." >&2

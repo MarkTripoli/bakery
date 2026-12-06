@@ -35,7 +35,7 @@ set -euo pipefail
 # instant or is before the set finished. 67: the pre-restore backup was not
 # taken. 71: the drill of this set did not pass. 69: the archived WAL does not reach the target (the old data is back;
 # the installation stays stopped). 72: Postgres stopped or never finished the
-# replay for another reason (the old data is back; services stay stopped). 70: the host lacks Deno or the release
+# replay for another reason (the old data is back; services stay stopped). 70: the host lacks Node or the release
 # checkout. 77: not root. 1: failed after the stores were touched.
 #
 # BAKERY_BACKUP_SANDBOX: tests only, refused unless BAKERY_ENV=test.
@@ -98,9 +98,8 @@ if ! node -e 'process.exit(Date.parse(process.argv[1]) >= Date.parse(process.arg
   exit 68
 fi
 
-export DENO_DIR=${DENO_DIR:-$state/backup-runner/deno}
 missing=""
-command -v deno > /dev/null 2>&1 || missing="deno (install Deno and put it on the PATH)"
+command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"
 [[ -d "$root/background" ]] || missing+="${missing:+; }the release checkout $root/background (install or enable a release)"
 if [[ -n "$missing" ]]; then
   echo "restore-to-time.sh cannot run; missing: $missing. Nothing was changed." >&2
