@@ -10,7 +10,16 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function TaskRunOutput(
-  { taskId, stepId, stepStatus, stepErrorCode, onUsageChange, quiet }: {
+  {
+    taskId,
+    stepId,
+    stepStatus,
+    stepErrorCode,
+    onUsageChange,
+    quiet,
+    saidAbove,
+  }: {
+    readonly saidAbove?: boolean;
     readonly taskId: string;
     readonly stepId: string;
     /** The session thread is the live region, so the panel announces nothing. */
@@ -70,7 +79,8 @@ export function TaskRunOutput(
         : streams.length === 0
         ? (
           <>
-            {stepStatus === "failed" && stepErrorCode === "quota_exceeded"
+            {stepStatus === "failed" && stepErrorCode === "quota_exceeded" &&
+                !saidAbove
               ? (
                 <UI.InlineNotice tone="warning">
                   {t("tasks.run.outcome.quota.title")}:{" "}

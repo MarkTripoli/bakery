@@ -1,10 +1,12 @@
 import { assertEquals } from "@std/assert";
+import { readdirSync, readFileSync } from "node:fs";
 import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
   artifactPaneTitle,
   artifactStepTitle,
   endedRunLine,
+  knownFailureWords,
   mergeByTime,
   runFileCheckLine,
   stepLabels,
@@ -362,6 +364,9 @@ Deno.test("a failed step reads as one of Bakery's sentences (#1020)", () => {
       ["BUDGET_CAP_EXCEEDED", "tasks.timeline.budgetCapExceeded"],
       ["DETERMINISTIC_EVIDENCE_UNAVAILABLE", "tasks.timeline.stepFault"],
       ["FREEFORM_HANDOFF_CAPPED", "tasks.timeline.seatCapped"],
+      ["DELIVERY_PREPARE_REFUSED", "tasks.run.stepReason.prepareFailed"],
+      ["WORKSPACE_FOLDER_TRASHED", "tasks.run.stepReason.folderTrashed"],
+      ["TAG_INPUT_INVALID", "tasks.run.stepReason.setup"],
     ]
   ) {
     assertEquals(said({ code, message: recorded }), [key, reasonLine(key)]);
@@ -386,6 +391,66 @@ Deno.test("an unexplained failure only asks for what the viewer can do (#1020)",
       "tasks.run.line.stepFailedAskOwner",
     ],
   );
+});
+
+function serverStepFailureCodes(): string[] {
+  const root = new URL("../../apps/server/src/modules/", import.meta.url);
+  const written = readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((name) => /-steps?\.ts$/.test(name))
+    .map((name) => readFileSync(new URL(name, root), "utf8"))
+    .flatMap((source) =>
+      [...source.matchAll(/\bfailed\(\s*"([A-Z][A-Z0-9_]+)"/g)].map((found) =>
+        found[1]!
+      )
+    );
+  return [
+    ...new Set(written),
+    "ENGINE_STEP_UNAVAILABLE",
+    "WORKSPACE_FOLDER_TRASHED",
+    "WORKSPACE_FOLDER_NOT_PERMITTED",
+    "SPLIT_PLAN_FAILED",
+    "SPLIT_PLAN_PARTIALLY_DELIVERED",
+    "SPLIT_PLAN_CANCELED",
+    "SPLIT_PLAN_SUPERSEDED",
+    "ATTEMPT_BUDGET_EXHAUSTED",
+    "WORKFLOW_STEP_BOUND_EXHAUSTED",
+  ];
+}
+
+Deno.test("every step failure the server words itself has a Bakery sentence (#1020)", () => {
+  const codes = serverStepFailureCodes();
+  assertEquals(codes.includes("DELIVERY_TARGET_UNAVAILABLE"), true);
+  assertEquals(codes.includes("TAG_RECIPIENT_UNKNOWN"), true);
+  assertEquals(
+    codes.filter((code) =>
+      knownFailureWords(t, { error: { code, message: "recorded" } }) ===
+        undefined
+    ),
+    [],
+  );
+});
+
+Deno.test("a setup failure only asks for a workflow change from someone who starts runs (#1020)", () => {
+  const error = { code: "STEP_INPUT_INVALID" };
+  assertEquals(
+    [true, false].map((startsRuns) =>
+      knownFailureWords(t, { error }, startsRuns)
+    ),
+    ["tasks.run.stepReason.setup", "tasks.run.stepReason.setupAskOwner"],
+  );
+});
+
+Deno.test("a reason said above a failed step is not repeated on its row (#1020)", () => {
+  const failed = step("d", {
+    status: "failed",
+    error: { code: "quota_exceeded" },
+  });
+  const rowReason = (saidAbove?: string) =>
+    stepTimelineEvents([failed], t, undefined, undefined, undefined, {
+      saidAbove,
+    })[0]?.reason;
+  assertEquals(rowReason(), "tasks.run.outcome.quota.description");
+  assertEquals(rowReason("tasks.run.outcome.quota.description"), undefined);
 });
 
 Deno.test("a run without content says only what no step row does (#1020)", () => {

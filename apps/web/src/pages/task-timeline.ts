@@ -6,6 +6,7 @@ import {
 import type { Translator } from "@bakery/i18n";
 import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
 import type { RunStepListResponse } from "../api/client.ts";
+import { bakeryReasonKey } from "./step-reason.ts";
 import { capitalized, stepName } from "./task-step-approval/model.ts";
 
 type RunStep = RunStepListResponse["items"][number];
@@ -379,6 +380,7 @@ function quotaFault(step: Pick<RunStep, "error">): boolean {
 export function knownFailureWords(
   t: Translator,
   step: Pick<RunStep, "error">,
+  startsRuns = true,
 ): string | undefined {
   if (step.error === null || step.error === undefined) return undefined;
   if (hasHarnessFault(step)) return t("tasks.timeline.stepFault");
@@ -386,7 +388,8 @@ export function knownFailureWords(
   const budgetKey = budgetFaultReason(step);
   if (budgetKey) return t(budgetKey);
   if (quotaFault(step)) return t("tasks.run.outcome.quota.description");
-  return publishRefusal(step);
+  const reasonKey = bakeryReasonKey(faultCodeOf(step), startsRuns);
+  return publishRefusal(step) ?? (reasonKey && t(reasonKey));
 }
 
 export type EndedRunLine =
@@ -408,7 +411,13 @@ export function unexplainedFailureKey(
 
 export function endedRunLine(
   t: Translator,
-  run: Readonly<{ status: "failed" | "canceled"; seatLimitStop: boolean }>,
+  run: Readonly<
+    {
+      status: "failed" | "canceled";
+      seatLimitStop: boolean;
+      startsRuns?: boolean;
+    }
+  >,
   steps: readonly Pick<RunStep, "status" | "error" | "stepKey" | "passes">[],
   content: boolean,
 ): EndedRunLine {
@@ -420,7 +429,7 @@ export function endedRunLine(
   if (failedStep === undefined || rowExplains(stuckTurnOf(t, failedStep))) {
     return { kind: "none" };
   }
-  const words = knownFailureWords(t, failedStep);
+  const words = knownFailureWords(t, failedStep, run.startsRuns);
   if (words === undefined) return { kind: "unexplained" };
   return content ? { kind: "reason", text: words } : { kind: "none" };
 }
@@ -537,7 +546,12 @@ export function stepTimelineEvents(
   /** How a time reads for the person; without it the record's own text shows. */
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
+  viewer: Readonly<{ startsRuns?: boolean; saidAbove?: string }> = {},
 ): TimelineRow[] {
+  const rowWords = (step: RunStep) => {
+    const words = knownFailureWords(t, step, viewer.startsRuns);
+    return words === viewer.saidAbove ? undefined : words;
+  };
   const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
     const fileLine = fileCheckLine(step);
@@ -568,7 +582,7 @@ export function stepTimelineEvents(
         ? stuck.failure
         : fileLine
         ? undefined
-        : knownFailureWords(t, step),
+        : rowWords(step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,

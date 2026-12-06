@@ -266,6 +266,7 @@ const proposal = (extra: Record<string, unknown> = {}) => ({
 });
 
 type World = {
+  outputless?: boolean;
   participants: Record<string, unknown>[];
   plans: Record<string, unknown>[];
   task: Record<string, unknown>;
@@ -6134,6 +6135,33 @@ const BRIEF_TEXT = textOf("brief");
 const REVISED_TEXT = textOf("revise");
 let videoReadHeld: Promise<void> = Promise.resolve();
 
+const stepStream = (runStepId: string) => ({
+  streamId: contentUuid(80),
+  organizationId,
+  applicationId: baseTask.applicationId,
+  repositoryId: baseTask.repositoryId,
+  jobId: contentUuid(81),
+  taskId,
+  runStepId,
+  conversationId: baseTask.conversationId,
+  logicalActor: "native:harness.draft",
+  highwater: "0",
+  closed: false,
+  capture: "capturing",
+  reason: null,
+  archive: "pending",
+  archiveFailure: null,
+  archivedAt: null,
+  historyExpiresAt: null,
+  segments: [],
+  producers: [{
+    writerGeneration: "1",
+    attemptId: contentUuid(82),
+    attemptNo: 1,
+  }],
+  createdAt: baseTask.createdAt,
+});
+
 async function openContentRun(
   page: Page,
   reached: readonly (
@@ -6203,6 +6231,18 @@ async function openContentRun(
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: page_(pieces.map(artifactOf)) }),
   );
+  await page.route("**/v1/output-streams?*", (route) => {
+    const asked = new URL(route.request().url()).searchParams.get("runStepId");
+    const items = state.outputless
+      ? []
+      : steps.filter((step) => step.id === asked).map((step) =>
+        stepStream(step.id)
+      );
+    return route.fulfill({
+      json: { items, nextCursor: null, encodedBytes: 32 },
+    });
+  });
+  await page.routeWebSocket("**/v1/events?*", () => {});
   await page.route(
     `**/v1/runs/${runId}/requests/mine`,
     (route) => route.fulfill({ json: { requests: [] } }),
@@ -6707,6 +6747,80 @@ test.describe("a written content task", () => {
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toHaveCount(0);
     await expect(page.getByText("fatal: boom")).toHaveCount(0);
+  });
+
+  test("a failure with no recorded output asks the task's owner (#1020)", async ({ page }) => {
+    await openContentRun(
+      page,
+      [["brief", "completed"], ["draft", "failed", { message: "fatal: boom" }]],
+      { canWrite: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      "This step failed, and Bakery couldn't tell why. Ask the task's owner to look at it.",
+    );
+    await expect(page.getByText("fatal: boom")).toHaveCount(0);
+    await still(page, "content-task-failed-no-output");
+  });
+
+  test("a server step's reason reads in Bakery's words, once (#1020)", async ({ page }) => {
+    const words =
+      "This repository or environment has no deployment target set up.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", {
+          code: "DELIVERY_TARGET_UNAVAILABLE",
+          message: "recorded target text",
+        }],
+      ],
+      { canWrite: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(words);
+    await expect(page.getByText(words)).toHaveCount(1);
+    await expect(page.locator(".ui-run-timeline__reason")).toHaveCount(0);
+    await expect(page.getByText("recorded target text")).toHaveCount(0);
+    await still(page, "content-task-server-reason");
+  });
+
+  test("a setup failure sends someone who can't start runs to the owner (#1020)", async ({ page }) => {
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", { code: "TAG_INPUT_INVALID", message: "recorded" }],
+      ],
+      { outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      "Bakery can't run this step as the workflow sets it up. Ask the task's owner to look at it.",
+    );
+  });
+
+  test("a quota failure says so once, also with Raw output open (#1020)", async ({ page }) => {
+    const quota = "The recorded failure reports exhausted provider quota.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", { code: "quota_exceeded", message: "recorded" }],
+      ],
+      { canWrite: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(quota);
+    await page.getByText("Raw output", { exact: true }).first().click();
+    await expect(page.getByText("No output stream recorded for this step."))
+      .toBeVisible();
+    await expect(page.getByText(quota)).toHaveCount(1);
+    await still(page, "content-task-quota-once");
   });
 
   test("Start a new run on a failed content run starts one with the Start run action (#442)", async ({ page }) => {
