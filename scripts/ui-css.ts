@@ -222,7 +222,8 @@ export function validateCss(
   }
   for (const match of source.matchAll(/\b([a-z-]+):\s*([^;{}]+)/g)) {
     const property = match[1];
-    const value = match[2].trim();
+    const value = match[2].trim().replace(/\s+/g, " ").replace(/\(\s+/g, "(")
+      .replace(/\s+\)/g, ")");
     const declaration = `${property}: ${value}`;
     if (
       colorProperties.has(property) &&

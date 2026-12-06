@@ -20,24 +20,24 @@
     "textWrap": "maintain"
   },
   "includes": [
-    "apps/server/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "apps/worker/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "apps/web/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "apps/desktop/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/config/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/contracts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/i18n/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/integration-linear/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/integration-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/integration-slack/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/lint/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/persistence/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/ui/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/worker-bootstrap/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/workflow-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "packages/cli/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "scripts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}",
-    "tests/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md}"
+    "apps/server/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "apps/worker/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "apps/web/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "apps/desktop/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/config/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/contracts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/i18n/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/integration-linear/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/integration-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/integration-slack/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/lint/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/persistence/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/ui/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/worker-bootstrap/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/workflow-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/cli/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "scripts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "tests/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}"
   ],
   "excludes": [
     "apps/web/public/theme-bootstrap.js",
@@ -58,11 +58,18 @@
     "apps/desktop/web/foundations/",
     "apps/desktop/web/fonts/",
     "**/node_modules",
-    "**/pnpm-lock.yaml"
+    "**/pnpm-lock.yaml",
+    "scripts/deploy/unavailable.html"
   ],
   "plugins": [
     "./node_modules/@dprint/typescript/plugin.wasm",
     "./node_modules/@dprint/json/plugin.wasm",
-    "./node_modules/@dprint/markdown/plugin.wasm"
-  ]
+    "./node_modules/@dprint/markdown/plugin.wasm",
+    "./node_modules/dprint-plugin-malva/plugin.wasm",
+    "./node_modules/dprint-plugin-markup/plugin.wasm"
+  ],
+  "malva": {},
+  "markup": {
+    "doctypeKeywordCase": "lower"
+  }
 }

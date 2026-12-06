@@ -1,25 +1,25 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "0f371ffb7f24669fbf2e81fc3eaa18cab7cc1bc83de7b006613aefc96ec4a50f",
-    "deno.lock": "a009cb06aedfa56678247ec6f2ef57e7cafeb0626d82a069b18f6428a18307a0"
+    "pnpm-lock.yaml": "1ccface6a532298c7bd47691402a0f6972a64c56babe445eb4419f6ee41cbd57",
+    "deno.lock": "126646a56ae7516da1392c7844d5905d3b70a01235362255e5dd05d48bb290bd"
   },
   "summary": {
-    "total": 1581,
+    "total": 1583,
     "byEcosystem": {
-      "pnpm": 829,
+      "pnpm": 831,
       "deno-npm": 750,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1529,
+      "allowed": 1531,
       "exception": 1,
       "pendingOwnerDecision": 51,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 803,
+        "allowed": 805,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -10499,6 +10499,22 @@
       "ecosystem": "pnpm",
       "name": "dprint",
       "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "dprint-plugin-malva",
+      "version": "0.16.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "dprint-plugin-markup",
+      "version": "0.28.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
