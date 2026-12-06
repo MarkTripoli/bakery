@@ -115,7 +115,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
 
   assert(stackRunner.includes('args: ["scripts/run-worker.sh"]'));
   assert(!stackRunner.includes("src/main.ts"));
-  assert(stackRunner.includes("clearEnv: service.clearEnv"));
+  assert(stackRunner.includes("service.clearEnv"));
   assert(stackRunner.includes('command: "bash"'));
   assert(stackRunner.includes('args: ["scripts/run-main.sh"]'));
   assert(

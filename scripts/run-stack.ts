@@ -1,3 +1,6 @@
+import { type ChildProcess, spawn as spawnProcess } from "node:child_process";
+import { constants } from "node:os";
+import process from "node:process";
 import {
   type CgroupLease,
   provisionDelegatedCgroupV2,
@@ -18,14 +21,43 @@ export type Service = {
   readonly restartExitCode?: number;
 };
 
-type Exiting = { readonly status: Promise<Deno.CommandStatus> };
+export type StackExitStatus = {
+  readonly success: boolean;
+  readonly code: number;
+  readonly signal: NodeJS.Signals | null;
+};
+
+type Exiting = { readonly status: Promise<StackExitStatus> };
+
+type StackChild = Exiting & { kill(signal: NodeJS.Signals): void };
+
+function launch(service: Service): StackChild {
+  const child: ChildProcess = spawnProcess(service.command, [...service.args], {
+    cwd: service.cwd,
+    env: service.clearEnv
+      ? { ...service.env }
+      : { ...process.env, ...service.env },
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  const status = new Promise<StackExitStatus>((resolve) => {
+    child.once("error", (error) => {
+      console.error(error.message);
+      resolve({ success: false, code: 127, signal: null });
+    });
+    child.once("close", (code, signal) => {
+      const exitCode = code ?? 128 + (signal ? constants.signals[signal] : 0);
+      resolve({ success: exitCode === 0, code: exitCode, signal });
+    });
+  });
+  return { status, kill: (signal) => void child.kill(signal) };
+}
 
 export async function statusAfterRestarts<Child extends Exiting>(
   first: Child,
   restartExitCode: number | undefined,
   respawn: () => Child,
   stopping: () => boolean,
-): Promise<Deno.CommandStatus> {
+): Promise<StackExitStatus> {
   let child = first;
   for (;;) {
     const status = await child.status;
@@ -149,7 +181,7 @@ export async function runStack(
   servicesFor: typeof createStackServices = createStackServices,
 ): Promise<never> {
   const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
-  const inherited = Deno.env.toObject();
+  const inherited = { ...process.env } as Record<string, string>;
   let cgroupLease: CgroupLease | undefined;
   if (
     inherited.BAKERY_WORKER_PROFILE?.trim() === "worker" &&
@@ -165,18 +197,9 @@ export async function runStack(
     await cgroupLease?.release();
     throw error;
   }
-  const spawn = (service: Service): Deno.ChildProcess =>
-    new Deno.Command(service.command, {
-      args: [...service.args],
-      cwd: service.cwd,
-      clearEnv: service.clearEnv,
-      env: service.env,
-      stdout: "inherit",
-      stderr: "inherit",
-    }).spawn();
-  let children: Deno.ChildProcess[];
+  let children: StackChild[];
   try {
-    children = services.map(spawn);
+    children = services.map(launch);
   } catch (error) {
     await cgroupLease?.release();
     throw error;
@@ -185,7 +208,7 @@ export async function runStack(
   let stopping = false;
   let probing = false;
   let cgroupReleased = false;
-  const parentPid = Deno.ppid;
+  const parentPid = process.ppid;
   const releaseCgroup = async (): Promise<boolean> => {
     if (cgroupReleased || !cgroupLease) return true;
     cgroupReleased = true;
@@ -202,20 +225,22 @@ export async function runStack(
   const monitor = setInterval(() => {
     if (stopping || parentPid <= 1 || probing) return;
     probing = true;
-    void new Deno.Command("kill", {
-      args: ["-0", String(parentPid)],
-      stdout: "null",
-      stderr: "null",
-    }).output().then((result) => {
-      if (!result.success) void stopAll("SIGTERM", 0);
-    }).catch(() => void stopAll("SIGTERM", 1)).finally(() => probing = false);
+    try {
+      process.kill(parentPid, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EPERM") {
+        void stopAll("SIGTERM", 0);
+      }
+    } finally {
+      probing = false;
+    }
   }, 250);
 
   let stopped: Promise<void> | undefined;
-  function stopAll(signal: Deno.Signal, exitCode: number): Promise<void> {
+  function stopAll(signal: NodeJS.Signals, exitCode: number): Promise<void> {
     return stopped ??= stop(signal, exitCode);
   }
-  async function stop(signal: Deno.Signal, exitCode: number): Promise<void> {
+  async function stop(signal: NodeJS.Signals, exitCode: number): Promise<void> {
     stopping = true;
     clearInterval(monitor);
     for (const child of children) {
@@ -239,11 +264,11 @@ export async function runStack(
     }
     await Promise.all(statuses);
     const cleanupSucceeded = await releaseCgroup();
-    Deno.exit(cleanupSucceeded ? exitCode : 1);
+    process.exit(cleanupSucceeded ? exitCode : 1);
   }
 
-  Deno.addSignalListener("SIGTERM", () => void stopAll("SIGTERM", 0));
-  Deno.addSignalListener("SIGINT", () => void stopAll("SIGINT", 0));
+  process.on("SIGTERM", () => void stopAll("SIGTERM", 0));
+  process.on("SIGINT", () => void stopAll("SIGINT", 0));
 
   // pnpm does not forward SIGTERM to descendants. Reap the stack when its
   // parent disappears so root commands cannot strand a child service.
@@ -254,7 +279,7 @@ export async function runStack(
         services[index].restartExitCode,
         () => {
           const relaunch = servicesFor({ mode, root, inherited })[index];
-          children[index] = spawn(relaunch);
+          children[index] = launch(relaunch);
           return children[index];
         },
         () => stopping,
@@ -266,10 +291,10 @@ export async function runStack(
 }
 
 if (import.meta.main) {
-  const mode = Deno.args[0];
+  const mode = process.argv[2];
   if (mode !== "dev" && mode !== "start") {
     console.error("Expected one of: dev, start");
-    Deno.exit(2);
+    process.exit(2);
   }
   await runStack(mode);
 }

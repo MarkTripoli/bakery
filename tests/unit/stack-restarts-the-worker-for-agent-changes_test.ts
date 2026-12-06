@@ -100,11 +100,7 @@ await runStack("dev", () => (${JSON.stringify(services)}));
     );
     const stack = new Deno.Command(Deno.execPath(), {
       args: [
-        "run",
-        "-A",
-        "--config",
-        new URL("../../deno.json", import.meta.url).pathname,
-        "--no-lock",
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         `${directory}/stack.ts`,
       ],
       env: { BAKERY_WORKER_PROFILE: "" },
