@@ -1,3 +1,18 @@
+import { randomUUID } from "node:crypto";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import type { Stats } from "node:fs";
+import { join } from "node:path";
+import process from "node:process";
 import {
   evaluateArtifacts,
   evaluateEvidence,
@@ -5,6 +20,8 @@ import {
   lanesJudgedFor,
   parsePolicy,
 } from "./evaluate.ts";
+import { spawnStreaming } from "./run-command.ts";
+import type { StreamedProcess } from "./run-command.ts";
 
 /** Release-asset transport for CI evidence. Release assets are not Actions artifacts. */
 export const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
@@ -33,6 +50,18 @@ export const RELEASE_TAG = "ci-evidence";
 export const SUCCESS_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const FAILURE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_RELEASE_ASSETS = 500;
+const nullWhenMissing = (error: unknown): null => {
+  if ((error as { code?: unknown } | null)?.code === "ENOENT") return null;
+  throw error;
+};
+
+const makeTempFile = async (dir: string, suffix: string): Promise<string> => {
+  const path = join(dir, `${randomUUID()}${suffix}`);
+  const handle = await open(path, "wx", 0o600);
+  await handle.close();
+  return path;
+};
+
 const ARCHIVE_CHILD_EXIT_TIMEOUT_MS = 1_000;
 
 const GITHUB_API_ORIGIN = "https://api.github.com";
@@ -471,11 +500,7 @@ const downloadArchive = async (
     throw new Error("release evidence: downloaded archive exceeds byte limit");
   }
   if (!response.body) throw new Error("release evidence: asset has no body");
-  const file = await Deno.open(destination, {
-    create: true,
-    write: true,
-    truncate: true,
-  });
+  const file = await open(destination, "w");
   const reader = response.body.getReader();
   let total = 0;
   try {
@@ -491,11 +516,12 @@ const downloadArchive = async (
       }
       let offset = 0;
       while (offset < next.value.byteLength) {
-        offset += await file.write(next.value.subarray(offset));
+        const { bytesWritten } = await file.write(next.value, offset);
+        offset += bytesWritten;
       }
     }
   } finally {
-    file.close();
+    await file.close();
   }
 };
 const downloadAssetArchive = async (
@@ -513,7 +539,7 @@ const downloadAssetArchive = async (
   }
   const scratchDir = scratchDirectory();
   await ensureDirectoryPath(scratchDir);
-  const temp = await Deno.makeTempFile({ dir: scratchDir, suffix: ".zip" });
+  const temp = await makeTempFile(scratchDir, ".zip");
   try {
     const response = await api.request(`/releases/assets/${asset.id}`, {
       headers: { accept: "application/octet-stream" },
@@ -522,9 +548,9 @@ const downloadAssetArchive = async (
       throw new Error(`release evidence: asset download ${response.status}`);
     }
     await downloadArchive(response, temp);
-    return await Deno.readFile(temp);
+    return await readFile(temp);
   } finally {
-    await Deno.remove(temp).catch(() => undefined);
+    await rm(temp).catch(() => undefined);
   }
 };
 
@@ -533,11 +559,7 @@ const streamCommandLines = async (
   args: readonly string[],
   onLine: (line: string) => void,
 ): Promise<void> => {
-  const child = new Deno.Command(command, {
-    args: [...args],
-    stdout: "piped",
-    stderr: "null",
-  }).spawn();
+  const child = spawnStreaming(command, args);
   const decoder = new TextDecoder();
   let totalBytes = 0;
   let pending = "";
@@ -580,7 +602,7 @@ const streamCommandLines = async (
   }
 };
 
-const stopListingProcess = async (child: Deno.ChildProcess): Promise<void> => {
+const stopListingProcess = async (child: StreamedProcess): Promise<void> => {
   const exited = (() => {
     try {
       child.kill("SIGKILL");
@@ -589,7 +611,7 @@ const stopListingProcess = async (child: Deno.ChildProcess): Promise<void> => {
       return true;
     }
   })();
-  await child.stdout.cancel().catch(() => undefined);
+  child.stdout.destroy();
   if (!exited) await waitForArchiveStatus(child.status).catch(() => undefined);
 };
 
@@ -626,9 +648,9 @@ const assertArchiveEntryTypes = async (archivePath: string): Promise<void> => {
   });
 };
 
-const assertNoSymlink = async (path: string): Promise<Deno.FileInfo> => {
-  const info = await Deno.lstat(path);
-  if (info.isSymlink || !info.isFile) {
+const assertNoSymlink = async (path: string): Promise<Stats> => {
+  const info = await lstat(path);
+  if (info.isSymbolicLink() || !info.isFile()) {
     throw new Error(
       `release evidence: archive entry is not a regular file ${path}`,
     );
@@ -639,49 +661,46 @@ const assertNoSymlink = async (path: string): Promise<Deno.FileInfo> => {
 const assertDestinationPath = async (path: string): Promise<void> => {
   const parent = path.slice(0, path.lastIndexOf("/")) || ".";
   await assertNoSymlinkComponents(parent);
-  const destination = await Deno.lstat(path).catch(() => null);
-  if (destination?.isSymlink || (destination && !destination.isFile)) {
+  const destination = await lstat(path).catch(() => null);
+  if (destination?.isSymbolicLink() || (destination && !destination.isFile())) {
     throw new Error(`release evidence: destination path is unsafe ${path}`);
   }
 };
 
 const assertNoSymlinkComponents = async (path: string): Promise<void> => {
-  const absolutePath = path.startsWith("/") ? path : `${Deno.cwd()}/${path}`;
-  const resolvedPath = await Deno.realPath(absolutePath);
+  const absolutePath = path.startsWith("/") ? path : `${process.cwd()}/${path}`;
+  const resolvedPath = await realpath(absolutePath);
   if (resolvedPath !== absolutePath) {
     throw new Error(`release evidence: source path is unsafe ${path}`);
   }
 };
 
 const assertSourceDirectory = async (path: string): Promise<void> => {
-  const info = await Deno.lstat(path);
-  if (info.isSymlink || !info.isDirectory) {
+  const info = await lstat(path);
+  if (info.isSymbolicLink() || !info.isDirectory()) {
     throw new Error(`release evidence: source directory is unsafe ${path}`);
   }
   await assertNoSymlinkComponents(path);
 };
 
 const ensureDirectoryPath = async (path: string): Promise<void> => {
-  const info = await Deno.lstat(path).catch((error) => {
-    if (error instanceof Deno.errors.NotFound) return null;
-    throw error;
-  });
+  const info = await lstat(path).catch(nullWhenMissing);
   if (!info) {
-    await Deno.mkdir(path, { recursive: true });
+    await mkdir(path, { recursive: true });
   }
-  const finalInfo = await Deno.lstat(path);
-  if (finalInfo.isSymlink || !finalInfo.isDirectory) {
+  const finalInfo = await lstat(path);
+  if (finalInfo.isSymbolicLink() || !finalInfo.isDirectory()) {
     throw new Error(`release evidence: destination path is unsafe ${path}`);
   }
 };
 
 const scratchDirectory = (): string =>
-  Deno.env.get("SCRATCH_DIR") ?? Deno.env.get("HANDOFF_DIR") ?? Deno.cwd();
+  process.env["SCRATCH_DIR"] ?? process.env["HANDOFF_DIR"] ?? process.cwd();
 
 const createScratchDirectory = async (prefix: string): Promise<string> => {
   const root = scratchDirectory();
   await ensureDirectoryPath(root);
-  return await Deno.makeTempDir({ dir: root, prefix });
+  return await mkdtemp(join(root, prefix));
 };
 
 type ArchiveEntryProcess = {
@@ -726,11 +745,7 @@ const spawnArchiveEntry = (
   archivePath: string,
   entryPath: string,
 ): ArchiveEntryProcess => {
-  const child = new Deno.Command("unzip", {
-    args: ["-p", archivePath, entryPath],
-    stdout: "piped",
-    stderr: "null",
-  }).spawn();
+  const child = spawnStreaming("unzip", ["-p", archivePath, entryPath]);
   return {
     stdout: child.stdout,
     status: child.status,
@@ -921,7 +936,7 @@ const extractArchive = async (
     const destination = joinSafe(root, relative);
     await ensureDirectoryPath(parentPath(destination));
     await assertDestinationPath(destination);
-    await Deno.writeFile(destination, bytes);
+    await writeFile(destination, bytes);
   }
   return actual;
 };
@@ -945,10 +960,7 @@ const fetchAsset = async (
   await ensureDirectoryPath(artifactDir);
   const scratchDir = scratchDirectory();
   await ensureDirectoryPath(scratchDir);
-  const temp = await Deno.makeTempFile({
-    dir: scratchDir,
-    suffix: ".zip",
-  });
+  const temp = await makeTempFile(scratchDir, ".zip");
   try {
     const response = await api.request(`/releases/assets/${asset.id}`, {
       headers: { accept: "application/octet-stream" },
@@ -966,7 +978,7 @@ const fetchAsset = async (
       allowedFiles,
     );
   } finally {
-    await Deno.remove(temp).catch(() => undefined);
+    await rm(temp).catch(() => undefined);
   }
 };
 
@@ -1053,8 +1065,8 @@ export const githubRequestUrl = (
 export const githubApiFromEnv = (options: {
   readonly apiOrigin?: string;
 } = {}): ReleaseApi => {
-  const token = Deno.env.get("GITHUB_TOKEN");
-  const repository = Deno.env.get("GITHUB_REPOSITORY");
+  const token = process.env["GITHUB_TOKEN"];
+  const repository = process.env["GITHUB_REPOSITORY"];
   if (!token || !repository) {
     throw new Error("release evidence: missing GitHub credentials");
   }
@@ -1079,29 +1091,29 @@ const manifestFromEnv = (
   lane: string,
   files: readonly string[],
 ): EvidenceManifest => ({
-  runId: Deno.env.get("RUN_ID") ?? "",
-  runAttempt: Deno.env.get("RUN_ATTEMPT") ?? "",
-  workflow: Deno.env.get("WORKFLOW_SHA") ?? "",
-  candidate: Deno.env.get("CANDIDATE_SHA") ?? "",
-  base: Deno.env.get("BASE_SHA") ?? "",
+  runId: process.env["RUN_ID"] ?? "",
+  runAttempt: process.env["RUN_ATTEMPT"] ?? "",
+  workflow: process.env["WORKFLOW_SHA"] ?? "",
+  candidate: process.env["CANDIDATE_SHA"] ?? "",
+  base: process.env["BASE_SHA"] ?? "",
   lane,
   files,
 });
 
 const relativeFiles = async (root: string): Promise<string[]> => {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(root)) {
-    if (entry.isSymlink) {
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) {
       throw new Error(
         `release evidence: source symlink rejected ${entry.name}`,
       );
     }
     const path = `${root}/${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       for (const child of await relativeFiles(path)) {
         files.push(`${entry.name}/${child}`);
       }
-    } else if (entry.isFile) {
+    } else if (entry.isFile()) {
       files.push(entry.name);
     } else {
       throw new Error(`release evidence: source entry is not regular ${path}`);
@@ -1119,12 +1131,7 @@ const boundedCommandOutput = async (
   cwd: string,
   maxBytes: number,
 ): Promise<Uint8Array> => {
-  const child = new Deno.Command(command, {
-    args: [...args],
-    cwd,
-    stdout: "piped",
-    stderr: "null",
-  }).spawn();
+  const child = spawnStreaming(command, args, { cwd });
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
@@ -1182,8 +1189,8 @@ const copyArchiveSource = async (
   }
   const archivePath = `${target}/${relative}`;
   const destination = joinSafe(stage, archivePath);
-  await Deno.mkdir(parentPath(destination), { recursive: true });
-  await Deno.writeFile(destination, await Deno.readFile(sourcePath));
+  await mkdir(parentPath(destination), { recursive: true });
+  await writeFile(destination, await readFile(sourcePath));
   return archivePath;
 };
 
@@ -1205,10 +1212,7 @@ const collectLaneArchive = async (
       totals,
     ),
   );
-  const artifactInfo = await Deno.lstat(artifactDir).catch((error) => {
-    if (error instanceof Deno.errors.NotFound) return null;
-    throw error;
-  });
+  const artifactInfo = await lstat(artifactDir).catch(nullWhenMissing);
   if (artifactInfo) {
     await assertSourceDirectory(artifactDir);
     for (const entry of await relativeFiles(artifactDir)) {
@@ -1241,7 +1245,7 @@ const createLaneArchive = async (
     );
     const manifest = manifestFromEnv(lane, files);
     validateManifest(manifest);
-    await Deno.writeTextFile(
+    await writeFile(
       joinSafe(stage, "manifest.json"),
       JSON.stringify(manifest),
     );
@@ -1253,7 +1257,7 @@ const createLaneArchive = async (
     );
     return { manifest, archive };
   } finally {
-    await Deno.remove(stage, { recursive: true }).catch(() => undefined);
+    await rm(stage, { recursive: true }).catch(() => undefined);
   }
 };
 
@@ -1660,7 +1664,7 @@ const listRunJobs = async (
 };
 
 const laneDefinitions = async (path: string): Promise<LaneDefinition[]> => {
-  const policy = JSON.parse(await Deno.readTextFile(path)) as {
+  const policy = JSON.parse(await readFile(path, "utf8")) as {
     lanes?: Array<{
       lane?: unknown;
       job?: unknown;
@@ -1774,7 +1778,7 @@ const commitStagedLaneOutputs = async (
     await assertDestinationPath(entry.destination);
   }
   for (const entry of planned) {
-    await Deno.writeFile(entry.destination, await Deno.readFile(entry.source));
+    await writeFile(entry.destination, await readFile(entry.source));
   }
 };
 
@@ -1795,14 +1799,14 @@ const processRunLanes = async (
   api: ReleaseApi,
   options: ProcessRunLanesOptions,
 ): Promise<void> => {
-  const runId = Deno.env.get("RUN_ID") ?? "";
-  const runAttempt = Deno.env.get("RUN_ATTEMPT") ?? "";
-  const workflow = Deno.env.get("WORKFLOW_SHA") ?? "";
-  const expectedCandidate = Deno.env.get("CANDIDATE_SHA") || undefined;
-  const expectedBase = Deno.env.get("BASE_SHA") || undefined;
+  const runId = process.env["RUN_ID"] ?? "";
+  const runAttempt = process.env["RUN_ATTEMPT"] ?? "";
+  const workflow = process.env["WORKFLOW_SHA"] ?? "";
+  const expectedCandidate = process.env["CANDIDATE_SHA"] || undefined;
+  const expectedBase = process.env["BASE_SHA"] || undefined;
   identity(runId, runAttempt);
   if (!workflow) throw new Error("release evidence: missing workflow identity");
-  const policyPath = Deno.env.get("REQUIRED_CHECKS_POLICY");
+  const policyPath = process.env["REQUIRED_CHECKS_POLICY"];
   if (!policyPath) throw new Error("release evidence: missing lane policy");
   const definitions = await laneDefinitions(policyPath);
   const jobs = await listRunJobs(api, runId, runAttempt);
@@ -1821,7 +1825,7 @@ const processRunLanes = async (
         );
       }
       const job = matching[0];
-      const envStatus = Deno.env.get(`LANE_${definition.lane.toUpperCase()}`);
+      const envStatus = process.env[`LANE_${definition.lane.toUpperCase()}`];
       if (envStatus && envStatus !== job.conclusion) {
         throw new Error(
           `release evidence: job result mismatch ${definition.lane}`,
@@ -1849,7 +1853,7 @@ const processRunLanes = async (
         lane: definition.lane,
       };
       const archivePath = joinSafe(scratch, `${definition.lane}.zip`);
-      await Deno.writeFile(archivePath, reconstructed.archive);
+      await writeFile(archivePath, reconstructed.archive);
       const laneStage = joinSafe(scratch, `lanes/${definition.lane}`);
       const laneEvidenceDir = joinSafe(laneStage, "evidence");
       const laneArtifactDir = joinSafe(laneStage, "candidate-artifacts");
@@ -1882,7 +1886,7 @@ const processRunLanes = async (
       options.artifactDir,
     );
   } finally {
-    await Deno.remove(scratch, { recursive: true }).catch(() => undefined);
+    await rm(scratch, { recursive: true }).catch(() => undefined);
   }
 };
 const reusePublishedRunLanes = async (
@@ -1890,12 +1894,12 @@ const reusePublishedRunLanes = async (
   evidenceDir: string,
   artifactDir: string,
 ): Promise<boolean> => {
-  const runId = Deno.env.get("RUN_ID") ?? "";
-  const runAttempt = Deno.env.get("RUN_ATTEMPT") ?? "";
-  const workflow = Deno.env.get("WORKFLOW_SHA") ?? "";
-  let candidate = Deno.env.get("CANDIDATE_SHA") || undefined;
-  let base = Deno.env.get("BASE_SHA") || undefined;
-  const policyPath = Deno.env.get("REQUIRED_CHECKS_POLICY");
+  const runId = process.env["RUN_ID"] ?? "";
+  const runAttempt = process.env["RUN_ATTEMPT"] ?? "";
+  const workflow = process.env["WORKFLOW_SHA"] ?? "";
+  let candidate = process.env["CANDIDATE_SHA"] || undefined;
+  let base = process.env["BASE_SHA"] || undefined;
+  const policyPath = process.env["REQUIRED_CHECKS_POLICY"];
   if (!policyPath) throw new Error("release evidence: missing lane policy");
   const definitions = await laneDefinitions(policyPath);
   const jobs = await listRunJobs(api, runId, runAttempt);
@@ -1929,7 +1933,7 @@ const reusePublishedRunLanes = async (
       );
     }
     const job = matching[0];
-    const envStatus = Deno.env.get(`LANE_${definition.lane.toUpperCase()}`);
+    const envStatus = process.env[`LANE_${definition.lane.toUpperCase()}`];
     if (envStatus && envStatus !== job.conclusion) {
       throw new Error(
         `release evidence: job result mismatch ${definition.lane}`,
@@ -1997,13 +2001,13 @@ const reusePublishedRunLanes = async (
     }
     await commitStagedLaneOutputs(staged, evidenceDir, artifactDir);
   } finally {
-    await Deno.remove(scratch, { recursive: true }).catch(() => undefined);
+    await rm(scratch, { recursive: true }).catch(() => undefined);
   }
   return true;
 };
 export async function publishRunLanes(api: ReleaseApi): Promise<void> {
-  const evidenceDir = Deno.env.get("EVIDENCE_DIR") ?? "evidence";
-  const artifactDir = Deno.env.get("ARTIFACT_DIR") ?? "candidate-artifacts";
+  const evidenceDir = process.env["EVIDENCE_DIR"] ?? "evidence";
+  const artifactDir = process.env["ARTIFACT_DIR"] ?? "candidate-artifacts";
   if (await reusePublishedRunLanes(api, evidenceDir, artifactDir)) return;
   await processRunLanes(api, {
     evidenceDir,
@@ -2031,33 +2035,33 @@ export async function verifyRunLanesOutput(
   api: ReleaseApi,
   outputPath: string,
 ): Promise<void> {
-  const repository = Deno.env.get("GITHUB_REPOSITORY") ?? "";
-  const runId = Deno.env.get("RUN_ID") ?? "";
-  const runAttempt = Deno.env.get("RUN_ATTEMPT") ?? "";
-  const workflow = Deno.env.get("WORKFLOW_SHA") ?? "";
-  const candidate = Deno.env.get("CANDIDATE_SHA") ?? "";
-  const base = Deno.env.get("BASE_SHA") ?? "";
+  const repository = process.env["GITHUB_REPOSITORY"] ?? "";
+  const runId = process.env["RUN_ID"] ?? "";
+  const runAttempt = process.env["RUN_ATTEMPT"] ?? "";
+  const workflow = process.env["WORKFLOW_SHA"] ?? "";
+  const candidate = process.env["CANDIDATE_SHA"] ?? "";
+  const base = process.env["BASE_SHA"] ?? "";
   const failures: string[] = [];
   try {
-    const policyPath = Deno.env.get("REQUIRED_CHECKS_POLICY");
+    const policyPath = process.env["REQUIRED_CHECKS_POLICY"];
     if (!policyPath) throw new Error("release evidence: missing lane policy");
-    const policy = parsePolicy(await Deno.readTextFile(policyPath));
-    if (Deno.env.get("PUBLISH_EVIDENCE") === "false") {
+    const policy = parsePolicy(await readFile(policyPath, "utf8"));
+    if (process.env["PUBLISH_EVIDENCE"] === "false") {
       await processRunLanes(api, {
-        evidenceDir: Deno.env.get("EVIDENCE_DIR") ?? "evidence",
-        artifactDir: Deno.env.get("ARTIFACT_DIR") ?? "candidate-artifacts",
+        evidenceDir: process.env["EVIDENCE_DIR"] ?? "evidence",
+        artifactDir: process.env["ARTIFACT_DIR"] ?? "candidate-artifacts",
         scratchPrefix: "backend-evaluation-",
       });
     } else {
       await publishRunLanes(api);
     }
-    const event = Deno.env.get("GITHUB_EVENT_NAME");
+    const event = process.env["GITHUB_EVENT_NAME"];
     const judged = lanesJudgedFor(policy, event);
     const successful = judged.filter((lane) =>
-      Deno.env.get(`LANE_${lane.lane.toUpperCase()}`) === "success"
+      process.env[`LANE_${lane.lane.toUpperCase()}`] === "success"
     );
     for (const lane of judged) {
-      const status = Deno.env.get(`LANE_${lane.lane.toUpperCase()}`);
+      const status = process.env[`LANE_${lane.lane.toUpperCase()}`];
       const expected = expectedLaneStatus(lane, event);
       if (status !== expected) {
         failures.push(
@@ -2071,7 +2075,7 @@ export async function verifyRunLanesOutput(
     if (successfulNames.length > 0) {
       failures.push(
         ...await evaluateEvidence(
-          Deno.env.get("EVIDENCE_DIR") ?? "evidence",
+          process.env["EVIDENCE_DIR"] ?? "evidence",
           successfulNames,
           candidate,
           base,
@@ -2081,8 +2085,8 @@ export async function verifyRunLanesOutput(
           policy.dependencies,
         ),
         ...await evaluateArtifacts(
-          Deno.env.get("EVIDENCE_DIR") ?? "evidence",
-          Deno.env.get("ARTIFACT_DIR") ?? "candidate-artifacts",
+          process.env["EVIDENCE_DIR"] ?? "evidence",
+          process.env["ARTIFACT_DIR"] ?? "candidate-artifacts",
           successful,
         ),
       );
@@ -2109,7 +2113,7 @@ export async function verifyRunLanesOutput(
   ) {
     throw new Error("release evidence: trusted verdict exceeds byte limit");
   }
-  await Deno.writeTextFile(outputPath, `verdict=${source}\n`, { append: true });
+  await writeFile(outputPath, `verdict=${source}\n`, { flag: "a" });
 }
 
 const parseAssetIdentity = (
@@ -2285,7 +2289,6 @@ const buildActiveWorkflowRunIndex = async (
 
 class RetentionRequestBudget implements ReleaseApi {
   #used = 0;
-
   private readonly api: ReleaseApi;
   constructor(api: ReleaseApi) {
     this.api = api;
@@ -2388,12 +2391,12 @@ export async function pruneReleaseAssets(
 }
 
 const cli = async (): Promise<void> => {
-  const [operation, ...args] = Deno.args;
+  const [operation, ...args] = process.argv.slice(2);
   if (operation === "emit-log" && args.length === 1) {
     const { manifest, archive } = await createLaneArchive(
       args[0],
-      Deno.env.get("EVIDENCE_DIR") ?? "evidence",
-      Deno.env.get("ARTIFACT_DIR") ?? "candidate-artifacts",
+      process.env["EVIDENCE_DIR"] ?? "evidence",
+      process.env["ARTIFACT_DIR"] ?? "candidate-artifacts",
     );
     console.log(await encodeLaneLog(manifest, archive));
     return;
@@ -2410,9 +2413,9 @@ const cli = async (): Promise<void> => {
   if (operation === "prune" && args.length === 0) {
     const summary = await pruneReleaseAssets(api);
     console.log(JSON.stringify(summary));
-    const summaryPath = Deno.env.get("GITHUB_STEP_SUMMARY");
+    const summaryPath = process.env["GITHUB_STEP_SUMMARY"];
     if (summaryPath) {
-      await Deno.writeTextFile(
+      await writeFile(
         summaryPath,
         `## Release evidence prune\n\n- Before: ${summary.before}\n- After: ${summary.after}\n- Deleted: ${summary.deleted}\n- Protected active-run assets: ${summary.protectedActive}${
           summary.classificationComplete

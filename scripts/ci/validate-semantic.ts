@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { runCommand } from "./run-command.ts";
 const SEMANTIC_HEADER =
   /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([A-Za-z0-9][A-Za-z0-9._/-]*\))?!?: [^\s].*$/;
 export const MAX_SUBJECT_LENGTH = 72;
@@ -36,7 +39,7 @@ function commitSubject(message: string): string {
 
 function fail(message: string): never {
   console.error(message);
-  Deno.exit(1);
+  process.exit(1);
 }
 
 function requireValid(value: string, label: string): void {
@@ -49,11 +52,12 @@ export async function listCommitSubjects(
   base: string,
   head: string,
 ): Promise<readonly { sha: string; subject: string }[]> {
-  const result = await new Deno.Command("git", {
-    args: ["log", "--no-merges", "--format=%H%x00%s", `${base}..${head}`],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const result = await runCommand("git", [
+    "log",
+    "--no-merges",
+    "--format=%H%x00%s",
+    `${base}..${head}`,
+  ]);
   if (result.code !== 0) {
     throw new Error(
       new TextDecoder().decode(result.stderr).trim() || "git log failed",
@@ -118,7 +122,7 @@ function requireValidPullRequestTitle(
 }
 
 if (import.meta.main) {
-  const [mode, ...args] = Deno.args;
+  const [mode, ...args] = process.argv.slice(2);
   if (mode === "--title") {
     const pullRequestNumberFlag = args.indexOf("--pull-request-number");
     if (pullRequestNumberFlag === -1) {
@@ -142,7 +146,7 @@ if (import.meta.main) {
       requireValidPullRequestTitle(title, Number(rawNumber));
     }
   } else if (mode === "--commit-message-file" && args.length === 1) {
-    const message = await Deno.readTextFile(args[0]);
+    const message = await readFile(args[0], "utf8");
     const subject = commitSubject(message);
     if (!isSemanticCommitSubject(subject)) {
       fail(`Commit subject must match Conventional Commits syntax: ${subject}`);

@@ -1,3 +1,5 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import catalog from "../docs/technical-design/api-catalog.json" with {
   type: "json",
 };
@@ -179,27 +181,28 @@ export function renderTransportSchemasModule(): string {
 if (import.meta.main) {
   const rendered = renderCatalogLiterals();
   const renderedTransportModule = renderTransportSchemasModule();
-  if (Deno.args.includes("--check")) {
-    const current = await Deno.readTextFile(CATALOG_LITERALS_PATH);
+  if (process.argv.slice(2).includes("--check")) {
+    const current = await readFile(CATALOG_LITERALS_PATH, "utf8");
     if (current !== rendered) {
       console.error(
         `${CATALOG_LITERALS_PATH} is stale; run pnpm catalog:literals`,
       );
-      Deno.exit(1);
+      process.exit(1);
     }
-    const currentModule = await Deno.readTextFile(
+    const currentModule = await readFile(
       TRANSPORT_SCHEMAS_MODULE_PATH,
+      "utf8",
     );
     if (currentModule !== renderedTransportModule) {
       console.error(
         `${TRANSPORT_SCHEMAS_MODULE_PATH} is stale; run pnpm catalog:literals`,
       );
-      Deno.exit(1);
+      process.exit(1);
     }
   } else {
-    await Deno.writeTextFile(CATALOG_LITERALS_PATH, rendered);
-    await Deno.mkdir("packages/contracts/generated", { recursive: true });
-    await Deno.writeTextFile(
+    await writeFile(CATALOG_LITERALS_PATH, rendered);
+    await mkdir("packages/contracts/generated", { recursive: true });
+    await writeFile(
       TRANSPORT_SCHEMAS_MODULE_PATH,
       renderedTransportModule,
     );

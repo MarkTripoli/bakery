@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   type Answer,
   askSystemOne,
@@ -231,12 +232,12 @@ function parseArgs(args: readonly string[]): {
 }
 
 async function main(): Promise<void> {
-  const parsed = parseArgs(Deno.args);
+  const parsed = parseArgs(process.argv.slice(2));
   if (!parsed) {
     console.error(
       "Usage: annotate-semantic.ts --title <title> --commit-range <base> <head> [--pull-request-number <n>]",
     );
-    Deno.exit(2);
+    process.exit(2);
   }
   const apiKey = readTypeSafeApiKey();
   if (!apiKey) {
