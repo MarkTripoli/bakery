@@ -46144,6 +46144,14 @@ export const clientManifest = {
                   "review"
                 ]
               },
+              "planSignoff": {
+                "description": "Whether the run still needs a sign-off before it builds, or has it; absent when no such sign-off applies. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "needed",
+                  "approved"
+                ]
+              },
               "workflowStop": {
                 "description": "Run.workflowStop may be null in this transport value.",
                 "anyOf": [
@@ -70449,6 +70457,14 @@ export const clientManifest = {
             "plan",
             "implement",
             "review"
+          ]
+        },
+        "planSignoff": {
+          "description": "Whether the run still needs a sign-off before it builds, or has it; absent when no such sign-off applies. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "needed",
+            "approved"
           ]
         },
         "workflowStop": {
