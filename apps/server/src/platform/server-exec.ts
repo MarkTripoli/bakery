@@ -277,7 +277,11 @@ import process from "node:process";
 export const SERVER_ARTIFACT_PROBE_LAUNCHER_PATH =
   new URL("infra/server-exec/artifact-probe.mjs", repositoryRoot).pathname;
 
+export const SERVER_DRAFT_WORKER_LAUNCHER =
+  "/workspace/infra/draft-worker/launch.sh";
+
 const BROKERED_LAUNCHERS: ReadonlyMap<string, string> = new Map([
+  [SERVER_DRAFT_WORKER_LAUNCHER, "draft-worker"],
   [SERVER_GIT_LAUNCHER, "git"],
   [SERVER_DRAFT_SYSTEMD_LAUNCHER, "draft-systemd"],
   [SERVER_ARTIFACT_PROBE_LAUNCHER_PATH, "artifact-probe"],

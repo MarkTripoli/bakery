@@ -23,6 +23,7 @@ Deno.test("the broker's launcher table names the files the server asks for", asy
     git: `${repoRoot}/infra/server-exec/git.mjs`,
     "draft-systemd": `${repoRoot}/infra/server-exec/draft-systemd.mjs`,
     "artifact-probe": SERVER_ARTIFACT_PROBE_LAUNCHER,
+    "draft-worker": `${repoRoot}/infra/draft-worker/launch.sh`,
   });
   for (const path of Object.values(LAUNCHERS) as string[]) {
     assert((await Deno.stat(path)).isFile, path);

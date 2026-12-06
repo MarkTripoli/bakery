@@ -132,12 +132,15 @@ boundary, outside it, and binds only its socket into the boundary
 folder.
 
 - A request is one JSON line, `{"launcher": ..., "args": [...]}`, and nothing
-  else. The launcher must be `git`, `draft-systemd` or `artifact-probe`.
+  else. The launcher must be `git`, `draft-systemd`, `artifact-probe` or
+  `draft-worker`.
 - Each launcher has a fixed argument schema: git takes one of its named
   operations, an absolute directory and the operands that operation takes
   (object ids, object types, a remote and ref); draft-systemd takes
   `run <uuid> <1-30>`, `manager-version`, or one unit operation with a uuid;
-  artifact-probe takes a uuid and an optional absolute `--spool-dir`.
+  artifact-probe takes a uuid and an optional absolute `--spool-dir`;
+  draft-worker takes one uuid and runs `infra/draft-worker/launch.sh`, the
+  process-mode worker launcher, directly.
 - Anything else is refused with `BROKER_LAUNCHER_UNKNOWN`,
   `BROKER_ARGUMENTS_INVALID` or `BROKER_REQUEST_INVALID`, and nothing runs. The
   server reads a refusal as exit 64.

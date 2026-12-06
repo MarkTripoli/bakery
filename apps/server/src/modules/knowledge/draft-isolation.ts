@@ -11,6 +11,7 @@ import {
 import {
   fixedLauncherCommand,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
+  SERVER_DRAFT_WORKER_LAUNCHER,
   systemdLauncherArgs,
 } from "../../platform/server-exec.ts";
 import {
@@ -1167,7 +1168,7 @@ export const SYSTEMD_UNIT_PROPERTIES: readonly string[] = Object.freeze([
   "--property=InaccessiblePaths=/var/tmp",
 ]);
 
-export const DRAFT_WORKER_LAUNCHER = "/workspace/infra/draft-worker/launch.sh";
+export const DRAFT_WORKER_LAUNCHER = SERVER_DRAFT_WORKER_LAUNCHER;
 
 const DRAFT_WORKER_MODULE_PATH = new URL(
   "./draft-import-worker.ts",

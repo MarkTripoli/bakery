@@ -32,7 +32,15 @@ export const LAUNCHERS = Object.freeze({
   git: join(here, "git.mjs"),
   "draft-systemd": join(here, "draft-systemd.mjs"),
   "artifact-probe": join(here, "artifact-probe.mjs"),
+  "draft-worker": join(here, "..", "draft-worker", "launch.sh"),
 });
+
+function launcherCommand(launcher, args) {
+  const path = LAUNCHERS[launcher];
+  return path.endsWith(".mjs")
+    ? [process.execPath, [path, ...args]]
+    : [path, [...args]];
+}
 
 const remote = (operands) =>
   operands.length >= 2 && operands[0].length > 0 && operands[1].length > 0;
@@ -85,6 +93,9 @@ export function argumentsAllowed(launcher, args) {
     if (operation === "manager-version") return operands.length === 0;
     return DRAFT_UNIT_OPERATIONS.has(operation) && operands.length === 1 &&
       UUID.test(operands[0]);
+  }
+  if (launcher === "draft-worker") {
+    return args.length === 1 && UUID.test(args[0]);
   }
   if (launcher === "artifact-probe") {
     return (args.length === 1 || args.length === 2) && UUID.test(args[0]) &&
@@ -163,7 +174,8 @@ function serve(socket, environment) {
   };
   const start = ({ launcher, args }, rest) => {
     try {
-      child = spawn(process.execPath, [LAUNCHERS[launcher], ...args], {
+      const [command, commandArgs] = launcherCommand(launcher, args);
+      child = spawn(command, commandArgs, {
         cwd: "/",
         env: environment,
         stdio: ["pipe", "pipe", "pipe"],

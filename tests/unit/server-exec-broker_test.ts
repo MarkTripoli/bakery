@@ -157,3 +157,32 @@ Deno.test("run-main.sh exits 70 when the broker cannot start", () => {
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+Deno.test("the broker runs the draft worker launcher for one uuid and refuses anything else", async () => {
+  const broker = await startBroker();
+  try {
+    for (
+      const args of [
+        [],
+        ["not-a-uuid"],
+        [crypto.randomUUID(), "extra"],
+        ["--eval=1"],
+      ]
+    ) {
+      assertEquals(
+        (await brokerRequest(broker.socket, request("draft-worker", args)))
+          .refused,
+        "BROKER_ARGUMENTS_INVALID",
+        JSON.stringify(args),
+      );
+    }
+    const accepted = await brokerRequest(
+      broker.socket,
+      request("draft-worker", [crypto.randomUUID()]),
+    );
+    assertEquals(accepted.refused, undefined);
+    assert(typeof accepted.code === "number", JSON.stringify(accepted));
+  } finally {
+    await broker.stop();
+  }
+});
