@@ -140,7 +140,8 @@ Deno.test("task creation dispatches the generated operation with the reviewed pr
   assertEquals(captured?.headers.get("Bakery-Organization-Id"), organizationId);
   assertEquals(captured?.headers.get("Idempotency-Key"), "task-create-key");
   assertEquals(
-    (await captured?.json()).repositoryProfileId,
+    ((await captured?.json()) as { repositoryProfileId?: string } | undefined)
+      ?.repositoryProfileId,
     repositoryProfileId,
   );
 });
@@ -748,7 +749,13 @@ Deno.test("preference update scopes to the organization and carries the CAS vers
   );
   assertEquals(sink.request?.headers.get("Idempotency-Key"), "preference-key");
   assertEquals(sink.request?.headers.get("If-Match"), null);
-  assertEquals((await sink.request?.json()).expectedCasVersion, 1);
+  assertEquals(
+    ((await sink.request?.json()) as
+      | { expectedCasVersion?: number }
+      | undefined)
+      ?.expectedCasVersion,
+    1,
+  );
 });
 
 Deno.test("organization update sends defaultLocale with a strong If-Match", async () => {
@@ -784,7 +791,11 @@ Deno.test("organization update sends defaultLocale with a strong If-Match", asyn
     sink.request?.headers.get("Bakery-Organization-Id"),
     SETTINGS_ORGANIZATION_ID,
   );
-  assertEquals((await sink.request?.json()).defaultLocale, "en");
+  assertEquals(
+    ((await sink.request?.json()) as { defaultLocale?: string } | undefined)
+      ?.defaultLocale,
+    "en",
+  );
 });
 
 Deno.test("effective access is a scoped read that refuses another organization's answer", async () => {

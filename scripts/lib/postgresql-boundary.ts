@@ -440,7 +440,9 @@ export function assertStructuralMigration(path: string, sql: string): void {
     statements = splitStatements(sql);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`POSTGRESQL_BOUNDARY_VIOLATION: ${path} ${message}`);
+    throw new Error(`POSTGRESQL_BOUNDARY_VIOLATION: ${path} ${message}`, {
+      cause: error,
+    });
   }
 
   for (const statement of statements) {

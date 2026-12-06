@@ -257,6 +257,7 @@ test.describe("auth journey", () => {
         ?.toString().trim() ?? "";
       throw new Error(
         `web-auth-seed exited ${status}${stderr ? `: ${stderr}` : ""}`,
+        { cause: error },
       );
     }
     const lastLine = output.trim().split("\n").filter(Boolean).pop();

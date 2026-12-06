@@ -47,7 +47,7 @@ function compileTimeFailures() {
     policy: { type: ActionKind.Query, access: ActionAccess.Public },
     handler: (_context, input) => {
       // @ts-expect-error TestInput has no `invitationId` field.
-      input.invitationId;
+      void input.invitationId;
       return { ok: true };
     },
   });

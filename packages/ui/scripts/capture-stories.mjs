@@ -2038,6 +2038,7 @@ export function changedPaths({
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(
       `Unable to discover changed paths for ${range}: ${message}`,
+      { cause: error },
     );
   }
 }

@@ -483,7 +483,7 @@ async function startChild(
       ? "uncaught"
       : "unclassified";
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`${message}:${startupReason}`);
+    throw new Error(`${message}:${startupReason}`, { cause: error });
   }
 }
 

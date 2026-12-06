@@ -152,6 +152,7 @@ async function waitForRun(
       `${(error as Error).message}:${JSON.stringify({ state, hosts })}\n${
         ownedSystemdUnitOutput(worker.unit).slice(-4000)
       }`,
+      { cause: error },
     );
   }
 }

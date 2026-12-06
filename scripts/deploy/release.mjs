@@ -1056,6 +1056,7 @@ async function hostAction(name, ...args) {
   } catch (error) {
     throw new Error(
       `DEPLOY_${name.toUpperCase()}_FAILED:${error.code ?? "unknown"}`,
+      { cause: error },
     );
   }
 }
@@ -1073,7 +1074,7 @@ export async function updateTask(sha, subcommand, ...args) {
       subcommand,
       Number(error.message.split(":")[1]),
     );
-    if (refusal) throw new Error(refusal);
+    if (refusal) throw new Error(refusal, { cause: error });
     throw error;
   }
 }
@@ -1292,7 +1293,9 @@ export async function approveGate(
   try {
     gate = await review(state.active.sha, sha);
   } catch (error) {
-    if (error.code === "ENOENT") throw new Error("GATE_RELEASE_NOT_PREPARED");
+    if (error.code === "ENOENT") {
+      throw new Error("GATE_RELEASE_NOT_PREPARED", { cause: error });
+    }
     throw error;
   }
   if (gate.changes.length === 0) {

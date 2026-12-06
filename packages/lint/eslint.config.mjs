@@ -43,11 +43,7 @@ export default [
       "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
       "no-useless-escape": "off",
       "no-useless-assignment": "off",
-      "preserve-caught-error": "off",
-      "no-sparse-arrays": "off",
       "no-unexpected-multiline": "off",
-      "no-unsafe-optional-chaining": "off",
-      "@typescript-eslint/no-unused-expressions": "off",
       "no-irregular-whitespace": [
         "error",
         { skipRegExps: true, skipStrings: true, skipTemplates: true },
@@ -84,6 +80,15 @@ export default [
       "packages/contracts/src/library-packages.ts",
     ],
     rules: { "no-control-regex": "off" },
+  },
+  {
+    files: [
+      "tests/helpers/review-repair/decision-cases.ts",
+      "tests/helpers/review-repair/independence-cases.ts",
+      "tests/unit/implement-the-bounded-workflow-compiler-and-typed-expression-grammar_test.ts",
+      "tests/unit/workflow-interpreter-state-boundary_test.ts",
+    ],
+    rules: { "no-sparse-arrays": "off" },
   },
   {
     files: ["tests/unit/bounded-telemetry-export_test.ts"],

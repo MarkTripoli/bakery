@@ -308,7 +308,7 @@ async function readSpoolObservation(
     raw = await Deno.readTextFile(path);
   } catch (error) {
     if (error instanceof Deno.errors.NotFound) {
-      throw new Error("DURABLE_CORE_SPOOL_FILE_MISSING");
+      throw new Error("DURABLE_CORE_SPOOL_FILE_MISSING", { cause: error });
     }
     throw error;
   }

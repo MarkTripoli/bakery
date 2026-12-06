@@ -253,6 +253,7 @@ export async function driveRun(
   } catch (error) {
     throw new Error(
       `${(error as Error).message}\n${await diagnostics(world, run.runId)}`,
+      { cause: error },
     );
   }
 }

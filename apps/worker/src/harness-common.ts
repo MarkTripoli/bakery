@@ -84,7 +84,7 @@ export async function harnessCredentialSecrets(
     info = await lstat(file);
   } catch (error) {
     if (isNotFound(error)) return [];
-    throw new Error("HARNESS_CREDENTIAL_FILE_INVALID");
+    throw new Error("HARNESS_CREDENTIAL_FILE_INVALID", { cause: error });
   }
   if (
     info.isSymbolicLink() || !info.isFile() ||
