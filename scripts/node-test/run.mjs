@@ -27,6 +27,7 @@ function textOption(name) {
 }
 
 const stopFile = textOption("stop-file");
+const afterRed = textOption("after-red");
 const showProgress = process.argv.includes("--progress");
 const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 
@@ -110,6 +111,26 @@ const totals = { tests: 0, pass: 0, fail: 0, skipped: 0 };
 const failed = [];
 const hungFiles = [];
 const notStarted = [];
+let resets = Promise.resolve();
+let resetFailed = false;
+
+function resetAfterRed(file) {
+  resets = resets.then(
+    () =>
+      new Promise((resolve) => {
+        const child = spawn(afterRed, { shell: true, stdio: "inherit" });
+        child.on("error", () => {
+          resetFailed = true;
+          resolve();
+        });
+        child.on("exit", (code) => {
+          resetFailed ||= code !== 0;
+          process.stdout.write(`reset after ${file} exit ${code}\n`);
+          resolve();
+        });
+      }),
+  );
+}
 
 function stopRequested() {
   return stopFile !== undefined && existsSync(stopFile);
@@ -121,6 +142,7 @@ async function worker() {
       notStarted.push(file, ...queue.splice(0));
       return;
     }
+    await resets;
     const result = await runFile(file);
     if (showProgress) {
       process.stdout.write(`done ${file} exit ${result.code}\n`);
@@ -136,6 +158,9 @@ async function worker() {
     } else if (result.code !== 0) {
       failed.push(result.file);
       process.stdout.write(`✖ ${result.file}\n${result.output}\n`);
+    }
+    if (afterRed !== undefined && result.code !== 0) {
+      resetAfterRed(result.file);
     }
   }
 }
@@ -159,7 +184,8 @@ for (const file of notStarted.sort()) {
 }
 process.exit(
   files.length > 0 &&
-    failed.length + hungFiles.length + notStarted.length === 0
+    failed.length + hungFiles.length + notStarted.length === 0 &&
+    !resetFailed
     ? 0
     : 1,
 );
