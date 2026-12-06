@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "8f98b5e1846edf6d01661d235e6c1f486725aede",
+    "46fccbe7b7e25dc2de5d70af15d4b0fad8dc8464",
   ];
+  const stepRetryOn8f98Base = "8f98b5e1846edf6d01661d235e6c1f486725aede";
+  const stepRetryOn8f98Digest =
+    "sha256:d722b53560bb5b479724d123e0cdabdc0d177cc5c90539b437a58493e00c79f6";
   const pullRequestStepOn9a0cBase = "9a0c8a1941be8ae2de419a76cfc2dbf11a783617";
   const pullRequestStepOn9a0cDigest =
     "sha256:0444774676f22db6bb24d4cc95a62aca8cee1d01311e80957dc756740e966c2e";
@@ -1076,7 +1079,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:d722b53560bb5b479724d123e0cdabdc0d177cc5c90539b437a58493e00c79f6";
+    "sha256:2598a9129a0b0dbe4aaecef586f0a5adb21766d6a120d7eeee09bd667b45594a";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1524,6 +1527,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    stepRetryOn8f98,
     pullRequestStepOn9a0c,
     loopClockOnB0d8,
     seatMemoryOnC4be,
@@ -1592,6 +1596,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      stepRetryOn8f98,
       pullRequestStepOn9a0c,
       loopClockOnB0d8,
       seatMemoryOnC4be,
@@ -1663,6 +1668,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[stepRetryOn8f98Base], stepRetryOn8f98Digest],
       [[pullRequestStepOn9a0cBase], pullRequestStepOn9a0cDigest],
       [[loopClockOnB0d8Base], loopClockOnB0d8Digest],
       [[seatMemoryOnC4beBase], seatMemoryOnC4beDigest],

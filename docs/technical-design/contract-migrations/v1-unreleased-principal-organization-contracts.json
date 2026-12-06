@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "8f98b5e1846edf6d01661d235e6c1f486725aede"
+    "46fccbe7b7e25dc2de5d70af15d4b0fad8dc8464"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:d722b53560bb5b479724d123e0cdabdc0d177cc5c90539b437a58493e00c79f6",
-  "reason": "A pull request step may list evidence documents and the facts each must show (#429 A11), so OpenPullRequestInput gains headSha, evidence and evidenceFacts, all optional, onto main 8f98b5e1. The earlier approval for 9a0c8a19 is displaced.",
+  "targetCompatibilityDigest": "sha256:2598a9129a0b0dbe4aaecef586f0a5adb21766d6a120d7eeee09bd667b45594a",
+  "reason": "Trying one failed step again (#78): RunRetry now requires fromStepId, the failed step to run again, and retries one step of the same run instead of starting a new one, onto main 46fccbe7. The earlier approval for 8f98b5e1 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "8f98b5e1846edf6d01661d235e6c1f486725aede"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:d722b53560bb5b479724d123e0cdabdc0d177cc5c90539b437a58493e00c79f6",
+      "reason": "A pull request step may list evidence documents and the facts each must show (#429 A11), so OpenPullRequestInput gains headSha, evidence and evidenceFacts, all optional, onto main 8f98b5e1. The earlier approval for 9a0c8a19 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

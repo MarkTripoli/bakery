@@ -1170,6 +1170,30 @@ export const clientManifest = {
     },
     {
       "group": "Work",
+      "method": "POST",
+      "path": "/v1/runs/{id}/retries",
+      "action": "runs.retry",
+      "access": "Developer",
+      "permission": "run:control",
+      "input": "RunRetry",
+      "output": "Run",
+      "event": "run.requested",
+      "mcp": "bakery_runs_retry",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Work",
       "method": "GET",
       "path": "/v1/sessions/{id}",
       "action": "sessions.get",
@@ -24415,6 +24439,28 @@ export const clientManifest = {
           ]
         }
       }
+    },
+    "RunRetry": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "fromStepId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The failed step to try again. Every other step keeps its recorded output and is not re-executed. Must be the current failed step of the run being retried."
+        },
+        "reason": {
+          "description": "Optional explanation for why this run is being retried, kept for audit history. RunRetry.reason must contain at most 2000 characters.",
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "fromStepId"
+      ],
+      "additionalProperties": false,
+      "description": "Tries one failed step of a failed run again. The run stays the same run, pinned to its workflow version, repository profile and graph: it goes back to queued, the failed step is kept as history and runs again as a fresh step, and every other step keeps its recorded output. A confirmed external effect is never resent; the retry sends under a new effect key. A run that is not failed, a step that is not the run's current failed step, or a run that is not a plan run is refused with STATE_CONFLICT naming the reason. The model, provider and harness cannot be changed here."
     },
     "SecretCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

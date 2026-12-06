@@ -590,6 +590,7 @@ export function createRunQueryHandlers(secret: string) {
            from bakery.run_steps
           where organization_id = $1
             and run_id = $2
+            and iteration >= 0
             and (
               $3::integer is null or
               (position, iteration, id) > ($3, $4, $5::uuid)

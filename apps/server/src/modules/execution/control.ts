@@ -80,6 +80,7 @@ import { readerMayReadArtifactVersions } from "../knowledge/memory-source-state.
 import { getHandoffManifest } from "./handoff-manifests.ts";
 import { admitHandoffContinuation } from "./handoff-continuations.ts";
 import { takeOverRunStep } from "./step-takeover.ts";
+import { retryFailedStep } from "./step-retry.ts";
 import { revertRunStepWrites } from "./step-write-revert.ts";
 import { createSessionFeedHandler } from "./session-feed.ts";
 import { openSessionFeedStream } from "./session-feed-stream.ts";
@@ -108,6 +109,7 @@ type RunControlRow = RunRow & {
   conversation_id: string | null;
 };
 type RunControlInput = z.output<typeof contractSchemas.RunControl>;
+type RunRetryInput = z.output<typeof contractSchemas.RunRetry>;
 type RunOutput = z.output<typeof contractSchemas.Run>;
 type RunControlCapabilitiesOutput = z.output<
   typeof contractSchemas.RunControlCapabilities
@@ -560,6 +562,59 @@ export async function runControlAction(
   );
 }
 
+export async function runRetryAction(
+  context: ActionContext,
+  input: RunRetryInput,
+): Promise<RunOutput> {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  const runId = context.params.id;
+  if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const exercised = await assertAgentMayExercise(transaction, context, {
+    organizationId,
+    principalId,
+    power: AgentPower.RunControl,
+  });
+  await assertAgentMayTarget(transaction, exercised, {
+    organizationId,
+    power: AgentPower.RunControl,
+    targetRunId: runId,
+  });
+  await retryFailedStep(transaction, {
+    organizationId,
+    principalId,
+    runId,
+    stepId: input.fromStepId,
+    requestId: context.requestId,
+    traceId: context.traceId,
+    ...(input.reason === undefined ? {} : { reason: input.reason }),
+  });
+  const updatedResult = await transaction.query<RunControlRow>(
+    `select ${RUN_COLUMNS},
+            task.application_id,
+            task.repository_id,
+            task.conversation_id
+       from bakery.workflow_runs as run
+       join bakery.tasks as task
+         on task.organization_id = run.organization_id
+        and task.id = run.task_id
+      where run.organization_id = $1 and run.id = $2
+        and run.kind = 'workflow'`,
+    [organizationId, runId],
+  );
+  const updated = updatedResult.rows[0];
+  if (!updated) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  return toRun(
+    updated,
+    await readRunBudgetSummary(transaction, {
+      organizationId,
+      runId: updated.id,
+      limitUsd: String(updated.budget_limit_usd),
+    }),
+  );
+}
+
 /**
  * The run-control, session-read and transcript operations, built so the routes
  * and the session tool gateway (#414) can run the same handlers under the same
@@ -614,6 +669,20 @@ export function createRunControlRegistry(
         OrganizationContextPolicy.RequiredAuthenticatedContext,
     },
     handler: runControlAction,
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunsRetry,
+    method: HttpMethod.Post,
+    path: "/v1/runs/:id/retries",
+    input: contractSchemas.RunRetry,
+    output: contractSchemas.Run,
+    policy: {
+      type: ActionKind.Command,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: runRetryAction,
   });
   registry.register({
     name: ExecutionImplementedAction.SessionsGet,

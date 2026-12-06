@@ -4059,8 +4059,8 @@ const transportSchemas = {
         {
           "name": "fromStepId",
           "type": "uuid",
-          "required": false,
-          "description": "Step of the failed run to resume from: steps before it keep their recorded outputs and are not re-executed, that step and everything after it run again. Omit to re-execute from the first step. Must belong to the run being retried."
+          "required": true,
+          "description": "The failed step to try again. Every other step keeps its recorded output and is not re-executed. Must be the current failed step of the run being retried."
         },
         {
           "name": "reason",
@@ -4072,7 +4072,7 @@ const transportSchemas = {
           "description": "Optional explanation for why this run is being retried, kept for audit history."
         }
       ],
-      "description": "Creates a new run linked to a failed one, pinned to the same workflow version, repository profile and graph. Confirmed external effects are never resent and uncertain ones are reconciled before their owning step runs; the model, provider and harness cannot be changed here."
+      "description": "Tries one failed step of a failed run again. The run stays the same run, pinned to its workflow version, repository profile and graph: it goes back to queued, the failed step is kept as history and runs again as a fresh step, and every other step keeps its recorded output. A confirmed external effect is never resent; the retry sends under a new effect key. A run that is not failed, a step that is not the run's current failed step, or a run that is not a plan run is refused with STATE_CONFLICT naming the reason. The model, provider and harness cannot be changed here."
     },
     "SecretCreate": {
       "fields": [
