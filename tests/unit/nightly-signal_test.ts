@@ -18,6 +18,7 @@ import {
   type GhRunner,
   ghRunner,
   type GhSpawn,
+  INFORMATIONAL_JOB_NAMES,
   type Job,
   jobsFromPages,
   redBody,
@@ -109,6 +110,14 @@ Deno.test("a red run opens one tracking issue naming the failing jobs", async ()
   // A green job is not a failure either, however many there are.
   assert(!created.body.includes("fast / format"), created.body);
   assert(created.body.includes(options.runUrl), created.body);
+});
+
+Deno.test("the informational jobs are the three paper parity jobs of the policy", () => {
+  assertEquals(INFORMATIONAL_JOB_NAMES, [
+    "ui / paper parity artifacts",
+    "ui / paper parity entitlements",
+    "ui / paper parity runtime",
+  ]);
 });
 
 Deno.test("a run red only on paper parity closes the issue instead of raising it", async () => {

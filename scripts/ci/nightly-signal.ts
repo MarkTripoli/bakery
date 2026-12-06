@@ -21,6 +21,8 @@
  *     outcome instead of throwing, and the caller reports it without failing.
  */
 
+import { parsePolicy } from "./evaluate.ts";
+
 /** The issue title. Stable and undated: a dated title cannot be found again. */
 export const SIGNAL_TITLE = "nightly red: scheduled CI";
 
@@ -65,11 +67,12 @@ export type Job = {
  */
 export const SIGNAL_JOB_NAME = "nightly / red signal";
 
-export const INFORMATIONAL_JOB_NAMES: readonly string[] = [
-  "ui / paper parity artifacts",
-  "ui / paper parity entitlements",
-  "ui / paper parity runtime",
-];
+export const INFORMATIONAL_JOB_NAMES: readonly string[] = parsePolicy(
+  Deno.readTextFileSync(new URL("./required-checks.json", import.meta.url)),
+).lanes
+  .filter((lane) => lane.informational === true)
+  .map((lane) => lane.job)
+  .sort();
 
 const canTurnTheRunRed = (job: Job): boolean =>
   job.name !== SIGNAL_JOB_NAME && !INFORMATIONAL_JOB_NAMES.includes(job.name);
