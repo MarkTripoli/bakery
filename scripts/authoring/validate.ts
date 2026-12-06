@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { text } from "node:stream/consumers";
 export const fields = {
   issue: [
     "Description",
@@ -587,17 +590,17 @@ export function validateReview(body: string): string[] {
 }
 
 if (import.meta.main) {
-  const [kind, path] = Deno.args;
+  const [kind, path] = process.argv.slice(2);
   if (
     !(Object.hasOwn(fields, kind ?? "") || kind === "review") || !path ||
-    Deno.args.length !== 2
+    process.argv.length !== 4
   ) {
     console.error("Usage: validate.ts issue|epic|pr|review <body.md|->");
-    Deno.exit(2);
+    process.exit(2);
   }
   const body = path === "-"
-    ? await new Response(Deno.stdin.readable).text()
-    : await Deno.readTextFile(path);
+    ? await text(process.stdin)
+    : await readFile(path, "utf8");
   // Only format errors fail. A verification line nobody has ticked yet is
   // pending: listed, but the exit code stays 0 (same rule as the CI check).
   const { errors, pending } = splitMessages(
@@ -606,5 +609,5 @@ if (import.meta.main) {
       : validateDescription(kind as Kind, body),
   );
   console.log(JSON.stringify({ ok: errors.length === 0, errors, pending }));
-  if (errors.length) Deno.exit(1);
+  if (errors.length) process.exit(1);
 }
