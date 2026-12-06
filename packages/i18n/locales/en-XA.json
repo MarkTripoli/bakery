@@ -9568,5 +9568,21 @@
   "tasks.stepApproval.outcome.lapsedOn.plan": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë þļàñ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.stepApproval.outcome.lapsedOn.requirements": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë ŕëǫûïŕëɱëñŧš ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.stepApproval.outcome.lapsedOn.technicalDesign": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë ŧëçĥñïçàļ ðëšïĝñ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.stepApproval.outcome.lapsed": "⟦Ñôƀôðÿ àñšŵëŕëð ŧĥë šïĝñ-ôƒƒ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "tasks.stepApproval.outcome.lapsed": "⟦Ñôƀôðÿ àñšŵëŕëð ŧĥë šïĝñ-ôƒƒ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "tasks.signOff.title.plan": "⟦Àþþŕôṽë ŧĥë þļàñ ŧëš⟧",
+  "tasks.signOff.title.outline": "⟦Àþþŕôṽë ŧĥë ôûŧļïñë ŧëšŧ⟧",
+  "tasks.signOff.title.design": "⟦Àþþŕôṽë ŧĥë ðëšïĝñ ŧëšŧ⟧",
+  "tasks.signOff.title.requirements": "⟦Àþþŕôṽë ŧĥë ŕëǫûïŕëɱëñŧš ŧëšŧ ç⟧",
+  "tasks.signOff.title.technicalDesign": "⟦Àþþŕôṽë ŧĥë ŧëçĥñïçàļ ðëšïĝñ ŧëšŧ çô⟧",
+  "tasks.signOff.noun.plan": "⟦þļàñ⟧",
+  "tasks.signOff.noun.outline": "⟦ôûŧļïñë…⟧",
+  "tasks.signOff.noun.design": "⟦ðëšïĝñ…⟧",
+  "tasks.signOff.noun.requirements": "⟦ŕëǫûïŕëɱëñŧš ŧë⟧",
+  "tasks.signOff.noun.technicalDesign": "⟦ŧëçĥñïçàļ ðëšïĝñ ŧëš⟧",
+  "tasks.signOff.object.plan": "⟦ŧĥë þļàñ…⟧",
+  "tasks.signOff.object.outline": "⟦ŧĥë ôûŧļïñë ŧ⟧",
+  "tasks.signOff.object.design": "⟦ŧĥë ðëšïĝñ ŧ⟧",
+  "tasks.signOff.object.requirements": "⟦ŧĥë ŕëǫûïŕëɱëñŧš ŧëš⟧",
+  "tasks.signOff.object.technicalDesign": "⟦ŧĥë ŧëçĥñïçàļ ðëšïĝñ ŧëšŧ⟧",
+  "tasks.signOff.requirementsLine": "⟦Ŧĥë ŕëǫûïŕëɱëñŧš ñëëð ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ ƀûïļðš. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

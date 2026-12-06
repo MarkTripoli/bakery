@@ -439,6 +439,48 @@ test("a run waiting at an approval step says so and offers the review", async ({
   await still(page, "step-approval-waiting");
 });
 
+test("a Deliver plan sign-off is named for the plan, never for its step key (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: (waitingStatus) => [
+      stepRow(doneStepId, "plan", "completed"),
+      stepRow(waitingStepId, "plan_signoff.approve", waitingStatus),
+    ],
+    prepare: async (page, state) => {
+      state.approvals = [
+        approval({ prompt: "Approve the plan before the build starts." }),
+      ];
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) =>
+          r.fulfill({
+            json: { ...run, status: state.runStatus, stage: "plan" },
+          }),
+      );
+    },
+  });
+  await expect(page.locator('[data-ui-region="stage-strip"]'))
+    .toContainText(/Plan · (Current stage|Automatic)/);
+  await expect(
+    page.getByText("The plan needs your approval before Bakery builds."),
+  ).toBeVisible();
+  await expect(page.getByText("Approve the plan", { exact: true }).first())
+    .toBeVisible();
+  const offer = page.getByRole("button", { name: "Review the plan" });
+  await expect(offer).toBeVisible();
+  await expect(page.getByText(/signoff/i)).toHaveCount(0);
+  await page.mouse.move(5, 5);
+  await still(page, "sign-off-waiting-plan");
+  await review(page, "Review the plan");
+  const named = { name: "Approve the plan" };
+  await expect(
+    page.getByRole("region", named).or(page.getByRole("dialog", named))
+      .first(),
+  ).toBeVisible();
+  await expect(pane(page).first()).not.toContainText(/signoff/i);
+  await page.mouse.move(5, 5);
+  await still(page, "sign-off-review-plan");
+});
+
 test("someone outside the audience is told, and offered no decision", async ({ page }) => {
   const state = await open(page);
   state.approvals = [approval({ mayDecide: false })];
@@ -709,7 +751,7 @@ test("a sign-off nobody answered reads Stopped, says why and offers a new run (#
   ).toBeVisible();
   await expect(page.getByText("The approval window closed with no decision."))
     .toHaveCount(0);
-  await expect(page.getByText("Plan signoff approve", { exact: true }).first())
+  await expect(page.getByText("Approve the plan", { exact: true }).first())
     .toBeVisible();
   const strip = page.locator('[data-ui-region="stage-strip"]');
   await expect(strip).toContainText("Plan · Stopped here");

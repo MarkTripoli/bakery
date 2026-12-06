@@ -250,7 +250,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           ),
           reviewVerdict("outline_review", "outline"),
           signoff(
-            "plan_signoff",
+            "outline_signoff",
             ["outline_review_verdict"],
             "Approve the outline before the build starts.",
           ),
@@ -647,6 +647,7 @@ const VARIANT_WORDS: Readonly<
 
 const SIGNOFF_SUBJECT: Readonly<Record<string, string>> = Object.freeze({
   plan_signoff: "the plan",
+  outline_signoff: "the outline",
   design_signoff: "the design",
   prd_signoff: "the requirements",
   tdd_signoff: "the technical design",
@@ -667,9 +668,7 @@ function present(
     }
     if (step.branch !== undefined) {
       const branch = step.branch as Json;
-      const subject = id === "plan_signoff" && template === "deliver-lean"
-        ? "the outline"
-        : SIGNOFF_SUBJECT[id];
+      const subject = SIGNOFF_SUBJECT[id];
       return Object.freeze({
         ...step,
         branch: Object.freeze({

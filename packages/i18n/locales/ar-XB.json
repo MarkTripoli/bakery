@@ -9568,5 +9568,21 @@
   "tasks.stepApproval.outcome.lapsedOn.plan": "⟪Nobody signed off on the plan in time, so the run stopped.⟫",
   "tasks.stepApproval.outcome.lapsedOn.requirements": "⟪Nobody signed off on the requirements in time, so the run stopped.⟫",
   "tasks.stepApproval.outcome.lapsedOn.technicalDesign": "⟪Nobody signed off on the technical design in time, so the run stopped.⟫",
-  "tasks.stepApproval.outcome.lapsed": "⟪Nobody answered the sign-off in time, so the run stopped.⟫"
+  "tasks.stepApproval.outcome.lapsed": "⟪Nobody answered the sign-off in time, so the run stopped.⟫",
+  "tasks.signOff.title.plan": "⟪Approve the plan⟫",
+  "tasks.signOff.title.outline": "⟪Approve the outline⟫",
+  "tasks.signOff.title.design": "⟪Approve the design⟫",
+  "tasks.signOff.title.requirements": "⟪Approve the requirements⟫",
+  "tasks.signOff.title.technicalDesign": "⟪Approve the technical design⟫",
+  "tasks.signOff.noun.plan": "⟪plan⟫",
+  "tasks.signOff.noun.outline": "⟪outline⟫",
+  "tasks.signOff.noun.design": "⟪design⟫",
+  "tasks.signOff.noun.requirements": "⟪requirements⟫",
+  "tasks.signOff.noun.technicalDesign": "⟪technical design⟫",
+  "tasks.signOff.object.plan": "⟪the plan⟫",
+  "tasks.signOff.object.outline": "⟪the outline⟫",
+  "tasks.signOff.object.design": "⟪the design⟫",
+  "tasks.signOff.object.requirements": "⟪the requirements⟫",
+  "tasks.signOff.object.technicalDesign": "⟪the technical design⟫",
+  "tasks.signOff.requirementsLine": "⟪The requirements need your approval before Bakery builds.⟫"
 }

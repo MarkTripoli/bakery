@@ -82,6 +82,19 @@ async function ask(
   );
 }
 
+async function askAtStep(fx: TicketFixture, at: Started): Promise<void> {
+  await fx.owner.query(
+    `insert into bakery.questions (
+       organization_id, kind, conversation_id, task_id, run_id, generation,
+       prompt, status, subject_type, subject_id
+     )
+     select organization_id, 'approval', conversation_id, id, $3, 1, 'Ready?',
+            'open', 'run_step', gen_random_uuid()
+       from bakery.tasks where organization_id = $1 and id = $2`,
+    [fx.organizationId, at.taskId, at.runId],
+  );
+}
+
 async function merge(
   fx: TicketFixture,
   taskId: string,
@@ -229,6 +242,7 @@ Deno.test("issue 60: one issues page carries each issue's delivery line", () =>
     const shipped = await start(fx, sourceId, 613);
     const held = await start(fx, sourceId, 614);
     const parked = await start(fx, sourceId, 615);
+    const leftover = await start(fx, sourceId, 616);
 
     for (const each of [working, waiting, asked, lapsed, merged, released]) {
       await setRun(fx, each.runId, "running");
@@ -237,6 +251,8 @@ Deno.test("issue 60: one issues page carries each issue's delivery line", () =>
     await ask(fx, asked.taskId, "question");
     await ask(fx, lapsed.taskId, "question", true);
     await setRun(fx, failed.runId, "failed");
+    await askAtStep(fx, leftover);
+    await setRun(fx, leftover.runId, "canceled");
     await ask(fx, moved.taskId, "question", true);
     await fx.owner.query(
       `update bakery.questions set created_at = now() - interval '1 hour'
@@ -282,6 +298,8 @@ Deno.test("issue 60: one issues page carries each issue's delivery line", () =>
     assertEquals(line(asked).state, "question_open");
     assertEquals(line(lapsed).state, "question_expired");
     assertEquals(line(failed).state, "stopped");
+    assertEquals(line(leftover).state, "stopped");
+    assertEquals(line(leftover).approvalFor, null);
     assertEquals(line(moved).state, "question_open");
     assertEquals(line(paused).state, "paused");
     assertEquals(line(merged).state, "merged");

@@ -48,7 +48,7 @@ import {
   effectiveApprovalPolicy,
   REVIEW_STAGE,
 } from "../work/stage-policy.ts";
-import { ENDED_RUN_STATUS_LIST } from "../work/ended-runs.ts";
+import { openSignOffOnEndedRun } from "../work/ended-runs.ts";
 import {
   DEFAULT_QUESTION_TTL_SECONDS,
   queueAgentRequest,
@@ -102,11 +102,7 @@ type ApprovalRow = {
  * stale approval keeps the stage paused before any sweep runs.
  */
 const EFFECTIVE_STATUS = `case
-  when q.status = 'open' and q.subject_type = 'run_step' and exists (
-    select 1 from bakery.workflow_runs as ended
-     where ended.organization_id = q.organization_id and ended.id = q.run_id
-       and ended.status in ${ENDED_RUN_STATUS_LIST}
-  ) then 'withdrawn'
+  when ${openSignOffOnEndedRun("q")} then 'withdrawn'
   when q.status = 'open' and q.expires_at is not null and q.expires_at <= now()
     then 'expired'
   when q.status = 'answered' and q.decision = 'approve'

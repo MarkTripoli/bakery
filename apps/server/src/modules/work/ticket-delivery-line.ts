@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { pausedReason } from "./ticket-request-state.ts";
+import { openSignOffOnEndedRun } from "./ended-runs.ts";
 
 type DeliveryOutput = z.output<typeof contractSchemas.IssueDelivery>;
 
@@ -179,6 +180,7 @@ export async function deliveryFor(
           where pending.organization_id = $1 and pending.task_id = latest.task_id
             and pending.kind = 'approval' and pending.status = 'open'
             and (pending.expires_at is null or pending.expires_at > now())
+            and not (${openSignOffOnEndedRun("pending")})
           order by pending.created_at desc, pending.id desc
           limit 1
        ) as approval on true

@@ -83,7 +83,24 @@ export type PlacedStep = {
   review?: RunStep["review"];
 };
 
+const SIGN_OFF_STEPS = {
+  "plan_signoff.approve": "plan",
+  "outline_signoff.approve": "outline",
+  "design_signoff.approve": "design",
+  "prd_signoff.approve": "requirements",
+  "tdd_signoff.approve": "technicalDesign",
+} as const;
+
+export type SignOff = (typeof SIGN_OFF_STEPS)[keyof typeof SIGN_OFF_STEPS];
+
+export function signOffOf(stepKey: string): SignOff | undefined {
+  const leaf = loopedStep(stepKey)?.leaf ?? stepKey;
+  return SIGN_OFF_STEPS[leaf as keyof typeof SIGN_OFF_STEPS];
+}
+
 export function unplacedStepTitle(t: Translator, stepKey: string): string {
+  const signOff = signOffOf(stepKey);
+  if (signOff !== undefined) return t(`tasks.signOff.title.${signOff}`);
   const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
   return known ? t(known) : capitalized(stepName(stepKey));
 }
@@ -172,7 +189,8 @@ export function stepTitleAmong(
 }
 
 export function stepPhrase(t: Translator, step: PlacedStep): string {
-  return loopedStep(step.stepKey) === null
+  return loopedStep(step.stepKey) === null &&
+      signOffOf(step.stepKey) === undefined
     ? stepName(step.stepKey)
     : stepTitle(t, step);
 }
@@ -436,34 +454,14 @@ export function lapsedSignOff<
   ) ?? null;
 }
 
-const SIGN_OFF_SUBJECT_LINES = {
-  "design_signoff.approve": "tasks.stepApproval.outcome.lapsedOn.design",
-  "prd_signoff.approve": "tasks.stepApproval.outcome.lapsedOn.requirements",
-  "tdd_signoff.approve": "tasks.stepApproval.outcome.lapsedOn.technicalDesign",
-} as const;
-
-function planSignOffLine(steps: readonly Pick<RunStep, "stepKey">[]) {
-  if (steps.some((step) => step.stepKey === "plan")) {
-    return "tasks.stepApproval.outcome.lapsedOn.plan" as const;
-  }
-  return steps.some((step) => step.stepKey === "outline")
-    ? "tasks.stepApproval.outcome.lapsedOn.outline" as const
-    : "tasks.stepApproval.outcome.lapsed" as const;
-}
-
 export function lapsedSignOffLine(
   t: Translator,
   lapsed: Pick<RunStep, "stepKey">,
-  steps: readonly Pick<RunStep, "stepKey">[],
 ): string {
-  if (lapsed.stepKey === "plan_signoff.approve") {
-    return t(planSignOffLine(steps));
-  }
-  return t(
-    SIGN_OFF_SUBJECT_LINES[
-      lapsed.stepKey as keyof typeof SIGN_OFF_SUBJECT_LINES
-    ] ?? "tasks.stepApproval.outcome.lapsed",
-  );
+  const signOff = signOffOf(lapsed.stepKey);
+  return signOff === undefined
+    ? t("tasks.stepApproval.outcome.lapsed")
+    : t(`tasks.stepApproval.outcome.lapsedOn.${signOff}`);
 }
 
 function faultCodeOf(step: Pick<RunStep, "error">): string {

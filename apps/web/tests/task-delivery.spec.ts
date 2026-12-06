@@ -1019,7 +1019,7 @@ for (
     await page.setViewportSize(
       isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     );
-    await mockRun(page, FAILED_RUN);
+    await mockRun(page, { ...FAILED_RUN, stage: "review" });
     await quietTaskReads(page);
     const stop = {
       ...decisionRow(1, "stop", "verifier_requested_changes", NEW),
@@ -1033,6 +1033,8 @@ for (
     const now = page.getByTestId("delivery-section").getByTestId(
       "delivery-now",
     );
+    await expect(page.locator('[data-ui-region="stage-strip"]'))
+      .toContainText("Review · Failed here");
     await expect(now).toContainText("The review asked for changes");
     await expect(now).toContainText(
       `The review of the built work asked for changes, so it can't merge. ${next}`,

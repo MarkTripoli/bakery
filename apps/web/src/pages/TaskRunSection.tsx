@@ -365,6 +365,7 @@ export function TaskRunSection(
     t,
     approvalSubject(content, video),
     approvalStepName,
+    stepApproval.step?.stepKey ?? null,
   );
   const seatRoute = stepApproval.approval?.route ?? null;
   const seatLabel = seatRoute === null
@@ -571,7 +572,7 @@ export function TaskRunSection(
       );
     }
     const signOffEnding = lapsed !== null
-      ? lapsedSignOffLine(t, lapsed, stepApproval.steps)
+      ? lapsedSignOffLine(t, lapsed)
       : outcome === null || outcomePerson === null
       ? null
       : outcome.decision === "reject"

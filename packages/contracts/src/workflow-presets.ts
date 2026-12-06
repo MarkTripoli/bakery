@@ -541,7 +541,7 @@ const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
     "deliver-oneshot":
       "f90169a2e1cc79dea07714ad94aa52eb10713b580ab21068adf6ca60d7222332",
     "deliver-lean":
-      "012d40847cb08f92c5883b9935219935e88db5adeef721feaf5ef240b579dcd1",
+      "07101b1b7c4419f42d78f8169ca5e44299294fc1c6c968d8c0988f9b5c051670",
     "deliver-full":
       "1fae1e8f6e9e2d8d5a7538ac3663b32f280a9211f0b0b4b79de5b81662d4a34c",
     "deliver-prd":

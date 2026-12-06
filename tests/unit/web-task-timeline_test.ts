@@ -1,4 +1,6 @@
 import { assertEquals } from "@std/assert";
+import { createTranslator } from "@bakery/i18n";
+import { approvalCopy } from "../../apps/web/src/pages/task-step-approval/approval-copy.ts";
 import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
@@ -9,6 +11,7 @@ import {
   mergeByTime,
   runFileCheckLine,
   stepLabels,
+  stepPhrase,
   stepTimelineEvents,
   stepTitle,
   stuckTurnOf,
@@ -602,28 +605,22 @@ Deno.test("an extra turn and a deciding turn say why they exist", () => {
 });
 
 Deno.test("a lapsed Deliver sign-off names what it was for, and the lapsed step drops its fault line (#429)", () => {
-  const lines = ([
-    ["plan_signoff.approve", ["plan"]],
-    ["plan_signoff.approve", ["outline", "plan"]],
-    ["plan_signoff.approve", ["outline"]],
-    ["design_signoff.approve", []],
-    ["prd_signoff.approve", []],
-    ["tdd_signoff.approve", []],
-    ["plan_signoff.approve", []],
-    ["release.approve", ["plan"]],
-  ] as const).map(([stepKey, earlier]) =>
-    lapsedSignOffLine(t, { stepKey }, earlier.map((key) => ({ stepKey: key })))
-  );
+  const lines = [
+    "plan_signoff.approve",
+    "outline_signoff.approve",
+    "design_signoff.approve",
+    "prd_signoff.approve",
+    "tdd_signoff.approve",
+    "release.approve",
+  ].map((stepKey) => lapsedSignOffLine(t, { stepKey }));
   assertEquals(
     lines.map((line) => line.replace("tasks.stepApproval.outcome.", "")),
     [
-      "lapsedOn.plan",
       "lapsedOn.plan",
       "lapsedOn.outline",
       "lapsedOn.design",
       "lapsedOn.requirements",
       "lapsedOn.technicalDesign",
-      "lapsed",
       "lapsed",
     ],
   );
@@ -644,4 +641,51 @@ Deno.test("a lapsed Deliver sign-off names what it was for, and the lapsed step 
     "lapsed",
   );
   assertEquals([row.reason, row.status], [undefined, "failed"]);
+});
+
+Deno.test("a Deliver sign-off is named for what it approves, never for its step key (#429)", () => {
+  const english = createTranslator({ locale: "en", surface: "unit" });
+  const said = [
+    "plan_signoff.approve",
+    "outline_signoff.approve",
+    "design_signoff.approve",
+    "prd_signoff.approve",
+    "tdd_signoff.approve",
+  ].map((stepKey) => {
+    const name = stepPhrase(english, { stepKey });
+    const copy = approvalCopy(english, "build", name, stepKey);
+    return [
+      stepTitle(english, { stepKey }),
+      copy.title,
+      copy.line,
+      copy.review,
+      copy.changesTitle,
+      copy.rejectTitle,
+      copy.rejected("Ada"),
+    ];
+  });
+  const sentences = (title: string, noun: string, needs = "needs") => [
+    title,
+    title,
+    `The ${noun} ${needs} your approval before Bakery builds.`,
+    `Review the ${noun}`,
+    `Ask for changes to the ${noun}?`,
+    `Reject the ${noun}?`,
+    `Ada rejected the ${noun}.`,
+  ];
+  assertEquals(said, [
+    sentences("Approve the plan", "plan"),
+    sentences("Approve the outline", "outline"),
+    sentences("Approve the design", "design"),
+    sentences("Approve the requirements", "requirements", "need"),
+    sentences("Approve the technical design", "technical design"),
+  ]);
+  const custom = approvalCopy(
+    english,
+    "build",
+    "release approve",
+    "release.approve",
+  );
+  assertEquals(custom.title, "Release approve");
+  assertEquals(custom.review, "Review the release approve");
 });

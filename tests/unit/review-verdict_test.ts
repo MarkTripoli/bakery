@@ -159,7 +159,7 @@ Deno.test("an outline review that asks for changes stops a run with sign-off off
   );
   assertEquals(
     (await afterOutlineReview("plan", "changes")).key,
-    "plan_signoff.approve",
+    "outline_signoff.approve",
   );
 });
 

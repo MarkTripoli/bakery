@@ -1,4 +1,5 @@
 import type { Translator } from "@bakery/i18n";
+import { type SignOff, signOffOf } from "../task-timeline.ts";
 import { capitalized } from "./model.ts";
 
 export type ApprovalSubject = "build" | "content" | "video";
@@ -15,6 +16,7 @@ export function approvalCopy(
   t: Translator,
   subject: ApprovalSubject,
   step: string,
+  stepKey: string | null,
   lastRound = false,
 ) {
   const changes = {
@@ -52,15 +54,40 @@ export function approvalCopy(
         t("tasks.stepApproval.content.rejected", { name }),
     };
   }
+  const signOff = stepKey === null ? undefined : signOffOf(stepKey);
+  const words = signOff === undefined
+    ? stepWordsOf(t, step)
+    : signOffWords(t, signOff);
   return {
     ...changes,
-    title: capitalized(step),
-    line: t("tasks.stepApproval.line", { step }),
-    review: t("tasks.stepApproval.review", { step }),
-    changesTitle: t("tasks.stepApproval.changesTitle", { step }),
-    rejectTitle: t("tasks.stepApproval.rejectTitle", { step }),
+    title: words.title,
+    line: words.line,
+    review: t("tasks.stepApproval.review", { step: words.noun }),
+    changesTitle: t("tasks.stepApproval.changesTitle", { step: words.object }),
+    rejectTitle: t("tasks.stepApproval.rejectTitle", { step: words.object }),
     rejectBody: t("tasks.stepApproval.rejectBody"),
     rejected: (name: string) =>
-      t("tasks.stepApproval.outcome.rejected", { name, step }),
+      t("tasks.stepApproval.outcome.rejected", { name, step: words.object }),
+  };
+}
+
+function stepWordsOf(t: Translator, step: string) {
+  return {
+    title: capitalized(step),
+    noun: step,
+    object: step,
+    line: t("tasks.stepApproval.line", { step }),
+  };
+}
+
+function signOffWords(t: Translator, signOff: SignOff) {
+  const noun = t(`tasks.signOff.noun.${signOff}`);
+  return {
+    title: t(`tasks.signOff.title.${signOff}`),
+    noun,
+    object: t(`tasks.signOff.object.${signOff}`),
+    line: signOff === "requirements"
+      ? t("tasks.signOff.requirementsLine")
+      : t("tasks.stepApproval.line", { step: noun }),
   };
 }
