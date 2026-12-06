@@ -492,6 +492,18 @@ input.ui-one-time-code-input {
   padding: var(--space-2) var(--space-2-5);
   resize: vertical;
 }
+.ui-field input:not([type="checkbox"], [type="radio"], [type="hidden"], .ui-text-input, .ui-password-input__field, .ui-one-time-code-input),
+.ui-field select {
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-input);
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+  color: var(--ink-primary);
+  font: var(--text-body);
+  inline-size: 100%;
+  min-block-size: max(var(--size-field), var(--target-min));
+  padding: var(--space-2) var(--space-2-5);
+}
 input.ui-text-input::placeholder,
 textarea.ui-text-input::placeholder,
 input.ui-password-input__field::placeholder,
@@ -514,6 +526,8 @@ input.ui-one-time-code-input[data-kind="totp"] {
   max-inline-size: 280px; /* auth.css:21 .otp-input */
 }
 .ui-text-input:disabled,
+.ui-field input:disabled,
+.ui-field select:disabled,
 .ui-field--textarea textarea:disabled:not(.ui-text-input),
 .ui-password-input[data-state="disabled"] .ui-password-input__field,
 .ui-one-time-code-input:disabled {
@@ -521,6 +535,7 @@ input.ui-one-time-code-input[data-kind="totp"] {
   opacity: .55;
 }
 .ui-text-input[readonly],
+.ui-field input[readonly],
 .ui-field--textarea textarea[readonly]:not(.ui-text-input) {
   border-color: var(--border-hairline);
   background: var(--bg-subtle);
