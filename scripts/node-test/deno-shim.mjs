@@ -1,4 +1,13 @@
 import { test } from "node:test";
+import { resolve as resolveName } from "node:dns/promises";
+import { inspect } from "node:util";
+import {
+  connect,
+  connectTls,
+  listen,
+  serve,
+  upgradeWebSocket,
+} from "./deno-net.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { Buffer } from "node:buffer";
 import { randomBytes } from "node:crypto";
@@ -39,7 +48,9 @@ const ERROR_FOR_CODE = {
 };
 
 function translated(error) {
-  const Mapped = ERROR_FOR_CODE[error?.code];
+  const Mapped = error?.code === "EADDRNOTAVAIL"
+    ? AddrNotAvailable
+    : ERROR_FOR_CODE[error?.code];
   if (Mapped === undefined) return error;
   const next = new Mapped(error.message);
   next.cause = error;
@@ -710,6 +721,27 @@ Deno.openSync = guarded((path, options) => {
   });
 });
 
+Deno.serve ??= (...args) => {
+  try {
+    return serve(...args);
+  } catch (error) {
+    throw translated(error);
+  }
+};
+Deno.listen ??= (options) => {
+  try {
+    return listen(options);
+  } catch (error) {
+    throw translated(error);
+  }
+};
+Deno.connect ??= connect;
+Deno.connectTls ??= connectTls;
+Deno.upgradeWebSocket ??= upgradeWebSocket;
+Deno.readLink ??= (path) => fsp.readlink(path);
+Deno.utimeSync ??= (path, atime, mtime) => fs.utimesSync(path, atime, mtime);
+Deno.resolveDns ??= (name, type) => resolveName(name, type);
+Deno.inspect ??= (value, options) => inspect(value, options);
 Deno.version ??= { deno: "2.0.0", v8: process.versions.v8, typescript: "5" };
 Deno.ppid ??= process.ppid;
 Deno.memoryUsage ??= () => {
