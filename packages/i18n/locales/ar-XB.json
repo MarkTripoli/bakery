@@ -9780,5 +9780,6 @@
   "library.editor.seat.inputsUpdated": "⟪Inputs updated for version {number}.⟫",
   "library.editor.seat.loading": "⟪Loading…⟫",
   "library.editor.seat.loadFailed": "⟪Workflows could not be loaded. Close the editor and open it again.⟫",
-  "library.editor.seat.source.handoff": "⟪Last seat's handoff⟫"
+  "library.editor.seat.source.handoff": "⟪Last seat's handoff⟫",
+  "tasks.run.child.cancelFailed": "⟪The workflow run was not canceled. Nothing changed. Try again.⟫"
 }

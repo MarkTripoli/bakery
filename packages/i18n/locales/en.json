@@ -1128,6 +1128,7 @@
   "tasks.run.child.cancel": "Cancel workflow run",
   "tasks.run.child.cancelWarning": "The parent run stops waiting and this step fails.",
   "tasks.run.child.keep": "Keep it running",
+  "tasks.run.child.cancelFailed": "The workflow run was not canceled. Nothing changed. Try again.",
   "tasks.run.child.stopped": "{workflow} stopped: {reason}",
   "tasks.run.child.stoppedPlain": "{workflow} stopped.",
   "tasks.run.child.parent": "Part of {run}. It spends from that run's budget.",

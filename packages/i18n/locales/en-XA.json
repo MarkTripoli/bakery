@@ -9780,5 +9780,6 @@
   "library.editor.seat.inputsUpdated": "⟦Ïñþûŧš ûþðàŧëð ƒôŕ ṽëŕšïôñ {number}. ŧëšŧ çôþÿŧ⟧",
   "library.editor.seat.loading": "⟦Ļôàðïñĝ……⟧",
   "library.editor.seat.loadFailed": "⟦Ŵôŕķƒļôŵš çôûļð ñôŧ ƀë ļôàðëð. Çļôšë ŧĥë ëðïŧôŕ àñð ôþëñ ïŧ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "library.editor.seat.source.handoff": "⟦Ļàšŧ šëàŧ'š ĥàñðôƒƒ ŧëšŧ⟧"
+  "library.editor.seat.source.handoff": "⟦Ļàšŧ šëàŧ'š ĥàñðôƒƒ ŧëšŧ⟧",
+  "tasks.run.child.cancelFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŕûñ ŵàš ñôŧ çàñçëļëð. Ñôŧĥïñĝ çĥàñĝëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }

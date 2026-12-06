@@ -266,6 +266,48 @@ test("a step that ran a workflow shows its child run and can cancel it", async (
   expect(canceled[0]).toMatchObject({ action: "cancel" });
 });
 
+test("a cancel the server refuses keeps the confirm open and says so", async ({ page }) => {
+  await open(page, {
+    ids: PARENT,
+    title: "Ship the release",
+    shown: parentRead,
+    steps: [
+      stepOf(PARENT.runId, 22, "team@2.reviewer", "running", {
+        childRun: childRun("running", "0.42"),
+      }),
+    ],
+    others: [runOf(CHILD)],
+    cancelable: [CHILD.runId],
+  });
+  await page.route(`**/v1/runs/${CHILD.runId}/controls`, (route) => {
+    if (route.request().method() === "POST") {
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          detail: "The run has already ended.",
+        },
+      });
+    }
+    return route.fallback();
+  });
+  await page.getByRole("button", { name: "Cancel workflow run" }).click();
+  const confirm = page.getByRole("group", { name: "Cancel workflow run" });
+  await confirm.getByRole("button", { name: "Cancel workflow run" }).click();
+  await expect(
+    confirm.getByText(
+      "The workflow run was not canceled. Nothing changed. Try again.",
+    ),
+  ).toBeVisible();
+  await expect(
+    confirm.getByRole("button", { name: "Cancel workflow run" }),
+  ).toBeEnabled();
+  await still(page, "run-child-cancel-failed");
+});
+
 test("a child run's page says which run it is part of and whose budget it spends", async ({ page }) => {
   await open(page, {
     ids: CHILD,

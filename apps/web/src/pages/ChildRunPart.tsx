@@ -49,22 +49,29 @@ export function ChildRunPart(
     ) === true;
   const [asking, setAsking] = useState(false);
   const [canceling, setCanceling] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState(false);
   const spend = childSpendLine(t, child);
   const taskId = read.data?.taskId ?? null;
 
   const cancel = async () => {
     if (scope.organizationId === null) return;
     setCanceling(true);
+    setCancelFailed(false);
+    let accepted = false;
     try {
-      await api.controlRun({
+      const result = await api.controlRun({
         organizationId: scope.organizationId,
         runId: child.id,
         input: { action: "cancel" },
         idempotencyKey: crypto.randomUUID(),
       });
+      accepted = result.ok;
+    } catch {
+      accepted = false;
     } finally {
       setCanceling(false);
-      setAsking(false);
+      setCancelFailed(!accepted);
+      setAsking(!accepted);
       await cache.invalidateQueries({
         predicate: ({ queryKey: key }) => {
           const input = key[4];
@@ -90,7 +97,13 @@ export function ChildRunPart(
         )}
         {open && mayCancel && !asking
           ? (
-            <UI.Button onClick={() => setAsking(true)} variant="quiet">
+            <UI.Button
+              onClick={() => {
+                setCancelFailed(false);
+                setAsking(true);
+              }}
+              variant="quiet"
+            >
               {t("tasks.run.child.cancel")}
             </UI.Button>
           )
@@ -105,6 +118,13 @@ export function ChildRunPart(
             aria-label={t("tasks.run.child.cancel")}
           >
             <UI.Text>{t("tasks.run.child.cancelWarning")}</UI.Text>
+            {cancelFailed
+              ? (
+                <UI.Text role="alert">
+                  {t("tasks.run.child.cancelFailed")}
+                </UI.Text>
+              )
+              : null}
             <UI.Inline gap="compact">
               <UI.Button
                 disabled={canceling}
