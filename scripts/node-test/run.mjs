@@ -1,0 +1,137 @@
+import { spawn } from "node:child_process";
+import { glob } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = process.env.BAKERY_ROOT ?? join(here, "..", "..");
+const workingDirectory = process.cwd();
+const registerUrl = new URL("./register.mjs", import.meta.url).href;
+
+function option(name, fallback) {
+  const prefix = `--${name}=`;
+  const found = process.argv.find((arg) => arg.startsWith(prefix));
+  return found === undefined ? fallback : Number(found.slice(prefix.length));
+}
+
+const concurrency = option("concurrency", 3);
+const fileTimeoutMs = option("file-timeout-ms", 1_200_000);
+const idleMs = option("idle-ms", 150_000);
+const testTimeoutMs = option("test-timeout-ms", 120_000);
+const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+
+async function expand() {
+  const files = [];
+  for (const pattern of patterns) {
+    for await (const match of glob(pattern, { cwd: workingDirectory })) {
+      files.push(match);
+    }
+  }
+  return [...new Set(files)].sort();
+}
+
+function runFile(file) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      process.execPath,
+      [
+        "--experimental-transform-types",
+        "--no-warnings",
+        "--import",
+        registerUrl,
+        "--test",
+        "--test-force-exit",
+        `--test-timeout=${testTimeoutMs}`,
+        "--test-reporter=spec",
+        file,
+      ],
+      {
+        cwd: workingDirectory,
+        env: {
+          ...process.env,
+          BAKERY_ROOT: root,
+          NODE_TEST_CONTEXT: undefined,
+        },
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let output = "";
+    let hung;
+    let idleTimer;
+    const stop = (reason) => {
+      hung = reason;
+      process.kill(-child.pid, "SIGKILL");
+    };
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(
+        () => stop(`printed nothing for ${idleMs} ms`),
+        idleMs,
+      );
+    };
+    armIdle();
+    const onData = (chunk) => {
+      output += chunk;
+      armIdle();
+    };
+    child.stdout.on("data", onData);
+    child.stderr.on("data", onData);
+    const timer = setTimeout(
+      () => stop(`ran longer than ${fileTimeoutMs} ms`),
+      fileTimeoutMs,
+    );
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      clearTimeout(idleTimer);
+      resolve({ file, code, hung, output });
+    });
+  });
+}
+
+function count(output, name) {
+  const found = [...output.matchAll(new RegExp(`^ℹ ${name} (\\d+)`, "gm"))];
+  return found.length === 0 ? 0 : Number(found.at(-1)[1]);
+}
+
+const files = await expand();
+const queue = [...files];
+const totals = { tests: 0, pass: 0, fail: 0, skipped: 0 };
+const failed = [];
+const hungFiles = [];
+
+async function worker() {
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    const result = await runFile(file);
+    for (const key of Object.keys(totals)) {
+      totals[key] += count(result.output, key);
+    }
+    if (result.hung !== undefined) {
+      hungFiles.push(result.file);
+      process.stdout.write(
+        `✖ ${result.file} did not exit: ${result.hung}\n${result.output}\n`,
+      );
+    } else if (result.code !== 0) {
+      failed.push(result.file);
+      process.stdout.write(`✖ ${result.file}\n${result.output}\n`);
+    }
+  }
+}
+
+await Promise.all(Array.from({ length: concurrency }, worker));
+process.stdout.write(
+  `files ${files.length} | tests ${totals.tests} | pass ${totals.pass} | fail ${totals.fail} | skipped ${totals.skipped}\n`,
+);
+for (const file of failed) {
+  process.stdout.write(
+    `failed file: ${
+      relative(workingDirectory, join(workingDirectory, file))
+    }\n`,
+  );
+}
+for (const file of hungFiles) {
+  process.stdout.write(`hung file: ${file}\n`);
+}
+process.exit(
+  files.length > 0 && failed.length + hungFiles.length === 0 ? 0 : 1,
+);
