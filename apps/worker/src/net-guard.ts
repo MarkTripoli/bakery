@@ -2,7 +2,6 @@ import dgram from "node:dgram";
 import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
 import workerThreads from "node:worker_threads";
-import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const NET_ALLOW_ENVIRONMENT_NAME = "BAKERY_WORKER_NET_ALLOW";
@@ -132,7 +131,7 @@ export function installNetGuard(allowed: readonly NetEndpoint[]): void {
       throw new NetNotAllowedError("udp");
     });
   }
-  lock(workerThreads, "Worker", GuardedWorker);
+  lock(workerThreads, "Worker", guardedWorkerClass(frozen));
   syncBuiltinESMExports();
 }
 
@@ -140,30 +139,30 @@ const NET_GUARD_BOOTSTRAP = fileURLToPath(
   new URL("./net-guard-bootstrap.ts", import.meta.url),
 );
 
-function importsBootstrap(execArgv: readonly string[]): boolean {
-  return execArgv.some((argument, index) => {
-    const target = argument === "--import"
-      ? execArgv[index + 1]
-      : argument.startsWith("--import=")
-      ? argument.slice("--import=".length)
-      : undefined;
-    return target !== undefined && resolve(target) === NET_GUARD_BOOTSTRAP;
-  });
-}
-
-class GuardedWorker extends workerThreads.Worker {
-  constructor(
-    filename: ConstructorParameters<typeof workerThreads.Worker>[0],
-    options: workerThreads.WorkerOptions = {},
-  ) {
-    const execArgv = options.execArgv ?? process.execArgv;
-    super(filename, {
-      ...options,
-      execArgv: importsBootstrap(execArgv)
-        ? execArgv
-        : [...execArgv, "--import", NET_GUARD_BOOTSTRAP],
-    });
-  }
+function guardedWorkerClass(
+  allowed: readonly NetEndpoint[],
+): typeof workerThreads.Worker {
+  const serialized = allowed.map((entry) => `${entry.host}:${entry.port}`)
+    .join(",");
+  return class GuardedWorker extends workerThreads.Worker {
+    constructor(
+      filename: ConstructorParameters<typeof workerThreads.Worker>[0],
+      options: workerThreads.WorkerOptions = {},
+    ) {
+      const requested = typeof options.env === "object" && options.env !== null
+        ? options.env
+        : process.env;
+      super(filename, {
+        ...options,
+        env: { ...requested, [NET_ALLOW_ENVIRONMENT_NAME]: serialized },
+        execArgv: [
+          "--import",
+          NET_GUARD_BOOTSTRAP,
+          ...(options.execArgv ?? process.execArgv),
+        ],
+      });
+    }
+  };
 }
 
 export function netGuardInstalled(): boolean {

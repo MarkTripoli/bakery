@@ -42,10 +42,10 @@ const udp = (method) => outcome(async () => {
     socket.close();
   }
 });
-const inThread = async (port, execArgv) => {
+const inThread = async (port, extra) => {
   const { Worker } = await import("node:worker_threads");
   const source = 'const { parentPort, workerData } = await import("node:worker_threads"); const net = await import("node:net"); try { net.connect(workerData.port, "127.0.0.1").on("error", () => undefined).destroy(); parentPort.postMessage("allowed"); } catch (error) { parentPort.postMessage(error.code); }';
-  const worker = new Worker(source, { eval: true, workerData: { port }, ...(execArgv === undefined ? {} : { execArgv }) });
+  const worker = new Worker(source, { eval: true, workerData: { port }, ...extra });
   const code = await new Promise((resolve, reject) => { worker.once("message", resolve); worker.once("error", reject); });
   await worker.terminate();
   return code;
@@ -73,7 +73,9 @@ console.log(JSON.stringify({
   udpConnect: await udp("connect"),
   threadAllowed: await inThread(allowedPort),
   threadOther: await inThread(otherPort),
-  threadOtherNoExecArgv: await inThread(otherPort, []),
+  threadOtherNoExecArgv: await inThread(otherPort, { execArgv: [] }),
+  threadOtherOwnEnv: await inThread(otherPort, { env: { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + otherPort } }),
+  threadOtherSharedEnv: await inThread(otherPort, { env: (await import("node:worker_threads")).SHARE_ENV }),
   reassigned,
 }));
 `;
@@ -173,6 +175,8 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
     threadAllowed: "allowed",
     threadOther: "ERR_NET_NOT_ALLOWED",
     threadOtherNoExecArgv: "ERR_NET_NOT_ALLOWED",
+    threadOtherOwnEnv: "ERR_NET_NOT_ALLOWED",
+    threadOtherSharedEnv: "ERR_NET_NOT_ALLOWED",
     reassigned: "kept",
   });
   assertEquals(connectedToOther, false);
