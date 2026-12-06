@@ -256,6 +256,8 @@ services:
       context: ..
       dockerfile: apps/server/Dockerfile
       target: tooling
+    security_opt:
+      - seccomp=./draft-worker/seccomp.json
     working_dir: /workspace
     command:
       - sh

@@ -135,3 +135,47 @@ Deno.test("the launcher refuses to start the worker without a namespace", async 
     }
   }
 });
+
+Deno.test("the server container runs under the draft worker's seccomp profile and adds no capabilities", async () => {
+  const compose = await read("infra/compose.yaml");
+  const start = compose.indexOf("\n  server:\n");
+  assert(start >= 0, "no server service");
+  const rest = compose.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z][a-z0-9_-]*:\n/);
+  const server = next < 0 ? rest : rest.slice(0, next + 1);
+  assert(
+    server.includes(
+      "    security_opt:\n      - seccomp=./draft-worker/seccomp.json\n",
+    ),
+    "the server service does not use the draft worker seccomp profile",
+  );
+  assert(!/cap_add|privileged|unconfined/.test(server), "added privilege");
+  const profile = JSON.parse(await read("infra/draft-worker/seccomp.json")) as {
+    defaultAction: string;
+    syscalls: {
+      names: string[];
+      action: string;
+      args?: { index: number; value: number; op: string }[];
+      includes?: unknown;
+    }[];
+  };
+  assertEquals(profile.defaultAction, "SCMP_ACT_ERRNO");
+  const otherNamespaces = 0x7E020000 & ~(0x10000000 | 0x40000000 | 0x04000000);
+  const added = profile.syscalls.slice(-3);
+  assertEquals(added.map((rule) => rule.names), [
+    ["unshare"],
+    ["clone"],
+    ["sethostname"],
+  ]);
+  for (const rule of added.slice(0, 2)) {
+    assertEquals(rule.args, [{
+      index: 0,
+      value: otherNamespaces,
+      op: "SCMP_CMP_MASKED_EQ",
+    }]);
+  }
+  for (const rule of added) {
+    assertEquals(rule.action, "SCMP_ACT_ALLOW");
+    assertEquals(rule.includes, undefined);
+  }
+});

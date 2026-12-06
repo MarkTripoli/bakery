@@ -5,6 +5,9 @@ import {
   DraftIsolationError,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
+import { spawn } from "node:child_process";
+import { connect, createServer, type Server } from "node:net";
+import { hostname } from "node:os";
 import process from "node:process";
 import { readDraftIsolationLauncher } from "../../packages/config/src/env.ts";
 import {
@@ -50,6 +53,69 @@ function variableNames(environ: string): string[] {
   return environ.split("\0").filter(Boolean).map((pair) =>
     pair.slice(0, pair.indexOf("="))
   );
+}
+
+type HostBoundary = {
+  input: string;
+  workerListenerReached(): boolean;
+  hostListenerReached(): boolean;
+  close(): Promise<void>;
+};
+
+async function listening(server: Server): Promise<number> {
+  await new Promise<void>((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve())
+  );
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("NO_PORT");
+  }
+  return address.port;
+}
+
+async function hostBoundary(): Promise<HostBoundary> {
+  let hostReached = false;
+  const hostListener = createServer((socket) => {
+    hostReached = true;
+    socket.destroy();
+  });
+  const connectPort = await listening(hostListener);
+  const spare = createServer();
+  const listenPort = await listening(spare);
+  await new Promise<void>((resolve) => spare.close(() => resolve()));
+  let workerReached = false;
+  const knock = setInterval(() => {
+    const socket = connect({ host: "127.0.0.1", port: listenPort });
+    socket.once("connect", () => {
+      workerReached = true;
+      socket.destroy();
+    });
+    socket.once("error", () => socket.destroy());
+  }, 100);
+  return {
+    input: JSON.stringify({ hostname: hostname(), connectPort, listenPort }),
+    workerListenerReached: () => workerReached,
+    hostListenerReached: () => hostReached,
+    close: async () => {
+      clearInterval(knock);
+      await new Promise<void>((resolve) => hostListener.close(() => resolve()));
+    },
+  };
+}
+
+function framed(parts: readonly string[]): Uint8Array {
+  const encoded = parts.map((part) => new TextEncoder().encode(part));
+  const output = new Uint8Array(
+    encoded.reduce((total, part) => total + 4 + part.length, 0),
+  );
+  const view = new DataView(output.buffer);
+  let offset = 0;
+  for (const part of encoded) {
+    view.setUint32(offset, part.length, false);
+    output.set(part, offset + 4);
+    offset += 4 + part.length;
+  }
+  return output;
 }
 
 // Set by a recording shell itself, never passed to it.
@@ -179,17 +245,26 @@ Deno.test("the launcher execs in place: the worker's parent is the server", asyn
 });
 
 Deno.test("a process-launched worker has no environment, file, subprocess, network, FFI or import access", async () => {
-  await withLauncher(
-    { workerPath: fixture("permissions.ts") },
-    async (isolation) => {
-      const error = await assertRejects(
-        () => isolation.initialize("x"),
-        DraftIsolationError,
-      );
-      // Exit 43: every probe was denied. 42 would mean one got through.
-      assertEquals(error.message, "WORKER_EXIT_43");
-    },
-  );
+  const boundary = await hostBoundary();
+  try {
+    await withLauncher(
+      {
+        workerPath: fixture("permissions.ts"),
+        totalDeadlineMs: LIFTED_DEADLINE_MS,
+      },
+      async (isolation) => {
+        const error = await assertRejects(
+          () => isolation.initialize(boundary.input),
+          DraftIsolationError,
+        );
+        assertEquals(error.message, "WORKER_EXIT_43");
+      },
+    );
+    assertEquals(boundary.hostListenerReached(), false, "host reached");
+    assertEquals(boundary.workerListenerReached(), false, "worker reached");
+  } finally {
+    await boundary.close();
+  }
 });
 
 Deno.test("a worker never writes the project lockfile", async () => {
@@ -519,14 +594,28 @@ Deno.test("the launcher refuses anything but exactly one lower-case UUID", async
 });
 
 Deno.test("the probe fixture is not blind: with every permission it reports access", async () => {
-  const output = await new Deno.Command(process.execPath, {
-    args: ["--no-warnings", fixture("permissions.ts")],
-    stdin: "null",
-    stdout: "null",
-    stderr: "piped",
-  }).output();
-  assertEquals(output.code, 42);
-  const reached = new TextDecoder().decode(output.stderr).split(",");
+  const boundary = await hostBoundary();
+  let stderr = "";
+  let code: number | null;
+  try {
+    const child = spawn(
+      process.execPath,
+      ["--no-warnings", fixture("permissions.ts")],
+      { stdio: ["pipe", "ignore", "pipe"] },
+    );
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => stderr += chunk);
+    child.stdin.end(framed(["{}", boundary.input]));
+    code = await new Promise<number | null>((resolve) =>
+      child.once("exit", (exit) => resolve(exit))
+    );
+  } finally {
+    await boundary.close();
+  }
+  assertEquals(code, 42);
+  assert(boundary.hostListenerReached(), "the host listener saw no connect");
+  assert(boundary.workerListenerReached(), "the worker listener saw no knock");
+  const reached = stderr.split(",");
   for (
     const name of [
       "env",
