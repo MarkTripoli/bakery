@@ -112,7 +112,7 @@ async function remoteBranch(remote: Remote, branch: string) {
   return listed === "" ? null : listed;
 }
 
-Deno.test("a delivery.pushRunBranch step pushes the run's bundle as a branch, and the pull request takes the task's title", async () => {
+Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, and the pull request takes the task's title", async () => {
   const fixture = await openGitHubAppFixture();
   const remote = await openRemote();
   let seed: Seed | undefined;
@@ -147,10 +147,10 @@ Deno.test("a delivery.pushRunBranch step pushes the run's bundle as a branch, an
       traceId: crypto.randomUUID().replaceAll("-", ""),
       stepKey: "deliver.push",
       iteration: 1,
-      action: "delivery.pushRunBranch",
+      action: "delivery.push_run_branch",
       input: { branch: "bakery/run-branch", headSha: remote.headSha },
     };
-    assertEquals(push.handles("delivery.pushRunBranch"), true);
+    assertEquals(push.handles("delivery.push_run_branch"), true);
 
     const viewerId = await seedViewer(fixture, seed.organizationId);
     const unpermitted = await push.run({ ...step, requestedBy: viewerId });
@@ -191,7 +191,7 @@ Deno.test("a delivery.pushRunBranch step pushes the run's bundle as a branch, an
     const opened = await open.run({
       ...step,
       stepKey: "deliver.open",
-      action: "delivery.openPullRequest",
+      action: "delivery.open_pull_request",
       input: { headBranch: "bakery/run-branch" },
     });
     assertEquals(opened.kind, "completed", JSON.stringify(opened));

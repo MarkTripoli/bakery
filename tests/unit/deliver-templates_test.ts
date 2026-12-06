@@ -15,7 +15,10 @@ import {
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import { FROM_DECISION_STOP_OUTCOME } from "../../packages/contracts/src/human-approval.ts";
-import { isDeliverStopSentence } from "../../packages/contracts/src/review-evidence.ts";
+import {
+  isDeliverStopSentence,
+  UNVERIFIED_STOP_SENTENCE,
+} from "../../packages/contracts/src/review-evidence.ts";
 import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/video-factory-template.ts";
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -84,6 +87,8 @@ Deno.test("the template audit: only public primitives, no private engine path (#
     "quality.check",
     "review.independent",
     "workflow.stop",
+    "delivery.push_run_branch",
+    "delivery.open_pull_request",
   ]);
   for (const id of DELIVER_TEMPLATE_IDS) {
     const definition = deliverTemplateDefinition(id);
@@ -334,6 +339,52 @@ Deno.test("each phase review reads the brief and plan, and a rereview also reads
       ],
       id,
     );
+  }
+});
+
+Deno.test("every Deliver template pushes its run branch and opens the pull request after verification, then ends (#429 G4)", () => {
+  const tailOf = (id: DeliverTemplateId) => {
+    const steps = (deliverTemplateDefinition(id) as unknown as {
+      steps: Record<string, unknown>[];
+    }).steps;
+    return steps.slice(-5);
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const [verification, verdict, push, open, done] = tailOf(id);
+    assertEquals(verification.id, "verification", id);
+    assertEquals(verdict.id, "verification_result", id);
+    assertEquals(verdict.needs, ["verification"], id);
+    assertEquals(
+      (verdict.branch as { when: string }).when,
+      '$step.verification.outputs.verification.facts.status == "changes"',
+      id,
+    );
+    assertEquals(
+      (verdict.branch as { then: { with: unknown }[] }).then[0].with,
+      { outcome: "needs_human", reason: UNVERIFIED_STOP_SENTENCE },
+      id,
+    );
+    assert(isDeliverStopSentence(UNVERIFIED_STOP_SENTENCE), id);
+    assertEquals(push.uses, "delivery.push_run_branch", id);
+    assertEquals(push.needs, ["verification_result"], id);
+    assertEquals(push.with, {
+      repositoryId: "$input.repositoryId",
+      headSha: "$delivery.headSha",
+    }, id);
+    assertEquals(open.uses, "delivery.open_pull_request", id);
+    assertEquals(open.needs, ["push_run_branch"], id);
+    assertEquals(open.with, {
+      repositoryId: "$input.repositoryId",
+      headBranch: "$step.push_run_branch.branch",
+    }, id);
+    for (const step of [push, open]) {
+      assertEquals(
+        (step.effectKey as string[]).slice(1),
+        ["$task.id", "$delivery.headSha"],
+        `${id}: ${step.id} is keyed to the task and the head`,
+      );
+    }
+    assertEquals(done.needs, ["open_pull_request"], id);
   }
 });
 

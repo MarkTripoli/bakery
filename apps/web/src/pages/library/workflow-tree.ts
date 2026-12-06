@@ -218,6 +218,7 @@ const SINGLE_STOP_CHECKS: readonly RegExp[] = [
   /^\$step\.[a-z_]+\.fix\.currentCandidate\.decision != "proceed"$/,
   /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/,
   /^\$input\.gates == "none" && \$step\.[a-z_]+\.outputs\.review\.facts\.status == "changes"$/,
+  /^\$step\.verification\.outputs\.verification\.facts\.status == "changes"$/,
 ];
 
 function singleCheckStop(

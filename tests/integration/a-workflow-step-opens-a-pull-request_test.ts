@@ -14,7 +14,7 @@ import {
 } from "../helpers/workflow-step-run-seed.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
 
-Deno.test("a delivery.openPullRequest step opens the pull request as the run's principal, once", async () => {
+Deno.test("a delivery.open_pull_request step opens the pull request as the run's principal, once", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;
   try {
@@ -39,10 +39,10 @@ Deno.test("a delivery.openPullRequest step opens the pull request as the run's p
       traceId: crypto.randomUUID().replaceAll("-", ""),
       stepKey: "deliver.open",
       iteration: 1,
-      action: "delivery.openPullRequest",
+      action: "delivery.open_pull_request",
       input: { headBranch: "bakery/run-branch", title: "Run changes" },
     };
-    assertEquals(runner.handles("delivery.openPullRequest"), true);
+    assertEquals(runner.handles("delivery.open_pull_request"), true);
     const first = await runner.run(step);
     assertEquals(first.kind, "completed", JSON.stringify(first));
     const output =

@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "b0d8fdfd71f503ab422750709a7f84696ac456ca"
+    "9a0c8a1941be8ae2de419a76cfc2dbf11a783617"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:57306bbcee7318b9ee910dd148e38204d92b1d6c20b5b804daa3ae857e3f6f43",
-  "reason": "A plan run may keep its declared clock of up to seven days, so DeliveryLoopLimits.maxLoopDurationMs allows 604800000 (#429), onto main b0d8fdfd. The earlier approval for c4be6c65 is displaced.",
+  "targetCompatibilityDigest": "sha256:0444774676f22db6bb24d4cc95a62aca8cee1d01311e80957dc756740e966c2e",
+  "reason": "The Deliver template ends by pushing the run branch and opening its pull request (#429 G4), so the two delivery actions are renamed to delivery.push_run_branch and delivery.open_pull_request, and a push step may omit its branch, onto main 9a0c8a19. The earlier approval for b0d8fdfd is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "b0d8fdfd71f503ab422750709a7f84696ac456ca"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:57306bbcee7318b9ee910dd148e38204d92b1d6c20b5b804daa3ae857e3f6f43",
+      "reason": "A plan run may keep its declared clock of up to seven days, so DeliveryLoopLimits.maxLoopDurationMs allows 604800000 (#429), onto main b0d8fdfd. The earlier approval for c4be6c65 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

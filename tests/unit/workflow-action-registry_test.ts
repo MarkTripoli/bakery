@@ -39,7 +39,7 @@ function registration(
 
 Deno.test("workflow registry exposes the exact documented metadata allowlist", () => {
   assertEquals(WORKFLOW_ACTION_NAMES.length, 28);
-  assertEquals(WORKFLOW_ACTION_METADATA["delivery.pushRunBranch"], {
+  assertEquals(WORKFLOW_ACTION_METADATA["delivery.push_run_branch"], {
     input: "PushRunBranchInput",
     output: "PushRunBranchOutput",
     capabilities: ["delivery"],
@@ -51,7 +51,7 @@ Deno.test("workflow registry exposes the exact documented metadata allowlist", (
     },
     effectPolicy: "external_effect_keyed",
   });
-  assertEquals(WORKFLOW_ACTION_METADATA["delivery.openPullRequest"], {
+  assertEquals(WORKFLOW_ACTION_METADATA["delivery.open_pull_request"], {
     input: "OpenPullRequestInput",
     output: "PullRequest",
     capabilities: ["delivery"],
@@ -305,7 +305,9 @@ Deno.test("workflow runtime registers the exact runtime set with strict schemas"
       "coordination.split",
       "delivery.deploy",
       "delivery.health",
+      "delivery.open_pull_request",
       "delivery.prepare",
+      "delivery.push_run_branch",
       "evaluation.check",
       "evaluation.score",
       "harness.implement",
@@ -374,4 +376,26 @@ Deno.test("workflow runtime assertions reject tampering and drift", () => {
       ),
     ImplementedActionRegistryError,
   );
+});
+
+Deno.test("the push and pull request steps validate their input and are settled by the engine (#429)", () => {
+  const runtime = createWorkflowActionRuntime();
+  const repositoryId = "00000000-0000-4000-8000-0000000000a1";
+  const valid = {
+    "delivery.push_run_branch": { repositoryId, headSha: "a".repeat(40) },
+    "delivery.open_pull_request": {
+      repositoryId,
+      headBranch: "bakery/run-0f8fad5b-d9cb-469f-a165-70867728950e",
+    },
+  } as const;
+  for (const [name, input] of Object.entries(valid)) {
+    const { handle } = runtime.get(name as keyof typeof valid).handler;
+    const error = assertThrows(() => handle(input));
+    assertEquals(
+      (error as { params?: { reason?: string } }).params?.reason,
+      "workflow_pull_request_step_settled_by_engine",
+      name,
+    );
+    assertThrows(() => handle({ extra: true }));
+  }
 });

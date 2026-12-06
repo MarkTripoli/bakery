@@ -147,6 +147,19 @@ function handlerFor(
       });
     };
   }
+  if (
+    action === WorkflowRuntimeImplementedAction.DeliveryPushRunBranch ||
+    action === WorkflowRuntimeImplementedAction.DeliveryOpenPullRequest
+  ) {
+    const { input } = WORKFLOW_ACTION_METADATA[action];
+    return (value) => {
+      parser(schemas, input).parse(value);
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "workflow_pull_request_step_settled_by_engine" },
+      });
+    };
+  }
   if (action === WorkflowRuntimeImplementedAction.PeopleTag) {
     const { input } = WORKFLOW_ACTION_METADATA[action];
     return (value) => {
