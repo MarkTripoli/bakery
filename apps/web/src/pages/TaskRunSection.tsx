@@ -86,6 +86,12 @@ import {
   useTargetChoice,
   useTargetSave,
 } from "./task-targets/use-target-choice.ts";
+import {
+  ChildRunPart,
+  ChildStoppedLine,
+  ParentRunLine,
+} from "./ChildRunPart.tsx";
+import { childStepTitle, childStopped } from "./child-run.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
 import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
@@ -775,9 +781,17 @@ export function TaskRunSection(
           }))
           : undefined;
         saidUnderHeading = ended.kind === "reason" ? line : undefined;
+        const stoppedChild = current.status === "failed"
+          ? (steps.data?.items ?? []).find((step) =>
+            step.status === "failed" && step.childRun != null &&
+            childStopped(step.childRun)
+          )?.childRun
+          : undefined;
         return (
           <UI.Stack gap="compact">
-            {line === undefined
+            {stoppedChild != null
+              ? <ChildStoppedLine child={stoppedChild} />
+              : line === undefined
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
             {offersNewRun ? restartOffer : null}
@@ -929,6 +943,21 @@ export function TaskRunSection(
       ),
     };
   };
+  const withChildRun = (row: DescribedRow): DescribedRow => {
+    const child = steps.data?.items.find((item) => item.id === row.id)
+      ?.childRun;
+    if (child === undefined || child === null) return row;
+    return {
+      ...row,
+      title: childStepTitle(t, row.title, child),
+      description: (
+        <UI.Stack gap="tight">
+          <ChildRunPart child={child} parentRunId={runId} />
+          <span>{row.description}</span>
+        </UI.Stack>
+      ),
+    };
+  };
   const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -998,8 +1027,8 @@ export function TaskRunSection(
               stopSaysNothing: timeStop !== null,
             },
           ).map(withPhaseTitle).map(withReview).map(withSeatMemory).map(
-            withGiven,
-          )
+            withChildRun,
+          ).map(withGiven)
             .map(withSteered).map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
         ),
@@ -1094,6 +1123,9 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {validRun && run.data?.parentRun != null
+            ? <ParentRunLine parent={run.data.parentRun} />
+            : null}
           {runLine}
           {stop === null || stop.fromDecision ? null : (
             <UI.Stack gap="compact">

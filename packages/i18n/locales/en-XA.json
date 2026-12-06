@@ -9767,5 +9767,15 @@
   "library.editor.seat.saved": "⟦Šëàŧ {seat} šàṽëð. ŧëšŧ⟧",
   "library.editor.seat.inputsUpdated": "⟦Ïñþûŧš ûþðàŧëð ƒôŕ ṽëŕšïôñ {number}. ŧëšŧ çôþÿŧ⟧",
   "library.editor.seat.loading": "⟦Ļôàðïñĝ……⟧",
-  "library.editor.seat.loadFailed": "⟦Ŵôŕķƒļôŵš çôûļð ñôŧ ƀë ļôàðëð. Çļôšë ŧĥë ëðïŧôŕ àñð ôþëñ ïŧ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
+  "library.editor.seat.loadFailed": "⟦Ŵôŕķƒļôŵš çôûļð ñôŧ ƀë ļôàðëð. Çļôšë ŧĥë ëðïŧôŕ àñð ôþëñ ïŧ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.run.child.step": "⟦{seat}: ŕàñ {workflow}, ṽëŕšïôñ {version} ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.run.child.open": "⟦Ôþëñ ŕûñ {number} ŧëš⟧",
+  "tasks.run.child.spent": "⟦Šþëñŧ {amount} ƒŕôɱ ŧĥïš ŕûñ'š ƀûðĝëŧ. ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.run.child.cancel": "⟦Çàñçëļ ŵôŕķƒļôŵ ŕûñ ŧëšŧ⟧",
+  "tasks.run.child.cancelWarning": "⟦Ŧĥë þàŕëñŧ ŕûñ šŧôþš ŵàïŧïñĝ àñð ŧĥïš šŧëþ ƒàïļš. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.child.keep": "⟦Ķëëþ ïŧ ŕûññïñĝ ŧëš⟧",
+  "tasks.run.child.stopped": "⟦{workflow} šŧôþþëð: {reason} ŧëšŧ çô⟧",
+  "tasks.run.child.stoppedPlain": "⟦{workflow} šŧôþþëð. ŧëšŧ⟧",
+  "tasks.run.child.parent": "⟦Þàŕŧ ôƒ {run}. Ïŧ šþëñðš ƒŕôɱ ŧĥàŧ ŕûñ'š ƀûðĝëŧ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.run.child.parentRun": "⟦ŕûñ {number} ŧë⟧"
 }
