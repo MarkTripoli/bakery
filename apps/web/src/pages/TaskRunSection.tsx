@@ -9,6 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
@@ -404,6 +405,9 @@ export function TaskRunSection(
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
     : null;
+  const timeStop = stop === null || stop.fromDecision
+    ? null
+    : timeStopParts(stop.reason);
   const lapsed = lapsedSignOff(run.data?.status, stepApproval.steps);
   const outcomePerson = outcome === null
     ? null
@@ -973,7 +977,11 @@ export function TaskRunSection(
             formatRowTime,
             stop?.stepId,
             lapsed?.id,
-            { fixesSetup, saidAbove: saidUnderHeading },
+            {
+              fixesSetup,
+              saidAbove: saidUnderHeading,
+              stopSaysNothing: timeStop !== null,
+            },
           ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
             .map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
@@ -1073,7 +1081,14 @@ export function TaskRunSection(
           {stop === null || stop.fromDecision ? null : (
             <UI.Stack gap="compact">
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
-                <UI.Text>{stop.reason}</UI.Text>
+                {timeStop === null
+                  ? <UI.Text>{stop.reason}</UI.Text>
+                  : (
+                    <UI.Stack gap="compact">
+                      <UI.Text variant="strong">{timeStop.title}</UI.Text>
+                      <UI.Text>{timeStop.body}</UI.Text>
+                    </UI.Stack>
+                  )}
               </UI.InlineNotice>
               {restartOffer}
             </UI.Stack>

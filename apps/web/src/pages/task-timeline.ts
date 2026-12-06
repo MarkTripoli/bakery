@@ -589,7 +589,11 @@ export function stepTimelineEvents(
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
   lapsedStepId?: string,
-  viewer: Readonly<{ fixesSetup?: boolean; saidAbove?: string }> = {},
+  viewer: Readonly<{
+    fixesSetup?: boolean;
+    saidAbove?: string;
+    stopSaysNothing?: boolean;
+  }> = {},
 ): TimelineRow[] {
   const rowWords = (step: RunStep) => {
     const words = knownFailureWords(t, step, viewer.fixesSetup);
@@ -608,7 +612,7 @@ export function stepTimelineEvents(
       title: labels.get(step.id)!,
       description: waitingText ??
         (stoppedTheRun
-          ? t("tasks.run.stopped.step")
+          ? viewer.stopSaysNothing ? "" : t("tasks.run.stopped.step")
           : badgeSays
           ? ""
           : t(`tasks.run.step.${step.status}`)),

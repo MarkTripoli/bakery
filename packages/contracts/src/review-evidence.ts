@@ -207,6 +207,17 @@ const WORKING_TIME_STOP_PATTERN =
 const STEP_TIME_STOP_PATTERN =
   /^A step ran past its time limit\. [^.]+ had \d+ (?:hour|minute|second)s?, so Bakery stopped the run\. Read the step, then start a new run\.$/;
 
+export function timeStopParts(
+  reason: string,
+): Readonly<{ title: string; body: string }> | null {
+  if (
+    !WORKING_TIME_STOP_PATTERN.test(reason) &&
+    !STEP_TIME_STOP_PATTERN.test(reason)
+  ) return null;
+  const end = reason.indexOf(". ");
+  return { title: reason.slice(0, end), body: reason.slice(end + 2) };
+}
+
 export function isDeliverStopSentence(sentence: string): boolean {
   return DELIVER_STOP_SENTENCES.has(sentence) ||
     WORKING_TIME_STOP_PATTERN.test(sentence) ||
