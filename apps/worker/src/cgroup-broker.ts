@@ -1,3 +1,5 @@
+import { Command, type CommandOutput } from "@bakery/config/process";
+import process from "node:process";
 import { REPOSITORY_INSPECTION_LIMITS } from "../../../packages/config/src/env.ts";
 
 const CAT = "/usr/bin/cat";
@@ -81,8 +83,8 @@ function parseRoot(value: string | undefined): string {
 async function run(
   command: string,
   args: readonly string[],
-): Promise<Deno.CommandOutput> {
-  const output = await new Deno.Command(command, {
+): Promise<CommandOutput> {
+  const output = await new Command(command, {
     args: [...args],
     stdin: "null",
     stdout: "piped",
@@ -92,7 +94,7 @@ async function run(
   return output;
 }
 
-function decode(output: Deno.CommandOutput): string {
+function decode(output: CommandOutput): string {
   return new TextDecoder().decode(output.stdout);
 }
 
@@ -133,14 +135,14 @@ function boundaryPath(root: string, path: string): boolean {
 }
 async function statPath(root: string, path: string): Promise<FileInfo> {
   confinedPath(root, path);
-  const output = await new Deno.Command(STAT, {
+  const output = await new Command(STAT, {
     args: ["-c", "%F %d %i", "--", path],
     stdin: "null",
     stdout: "piped",
     stderr: "piped",
   }).output();
   if (!output.success) {
-    const exists = await new Deno.Command(TEST, {
+    const exists = await new Command(TEST, {
       args: ["-e", path],
       stdin: "null",
       stdout: "null",
@@ -198,16 +200,16 @@ async function writePath(
   ) {
     fail("CGROUP_BROKER_WRITE_INVALID");
   }
-  const process = new Deno.Command(TEE, {
+  const tee = new Command(TEE, {
     args: ["--", path],
     stdin: "piped",
     stdout: "null",
     stderr: "null",
   }).spawn();
-  const writer = process.stdin.getWriter();
+  const writer = tee.stdin.getWriter();
   await writer.write(new TextEncoder().encode(data));
   await writer.close();
-  if (!(await process.status).success) {
+  if (!(await tee.status).success) {
     fail(`CGROUP_BROKER_OPERATION_FAILED:${TEE}`);
   }
 }
@@ -280,22 +282,22 @@ async function handle(root: string, request: BrokerRequest): Promise<unknown> {
 }
 
 async function send(response: BrokerResponse): Promise<void> {
-  await Deno.stdout.write(
-    new TextEncoder().encode(`${JSON.stringify(response)}\n`),
-  );
+  await new Promise<void>((resolve) => {
+    process.stdout.write(`${JSON.stringify(response)}\n`, () => resolve());
+  });
 }
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
 function resetIdleTimer(): void {
-  idleTimer = setTimeout(() => Deno.exit(0), 1_000);
+  idleTimer = setTimeout(() => process.exit(0), 1_000);
 }
 
 async function main(): Promise<void> {
-  const root = parseRoot(Deno.args[0]);
+  const root = parseRoot(process.argv[2]);
   await verifyRoot(root);
   resetIdleTimer();
   let buffer = "";
-  for await (const chunk of Deno.stdin.readable) {
+  for await (const chunk of process.stdin) {
     clearTimeout(idleTimer);
     buffer += new TextDecoder().decode(chunk);
     while (true) {

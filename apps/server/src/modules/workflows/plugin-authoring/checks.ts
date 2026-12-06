@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
+import { Command } from "@bakery/config/process";
 import {
   parsePluginManifest,
   PLUGIN_SDK_VERSION,
@@ -504,62 +508,60 @@ function checkIsolation(files: PluginPackageFiles): PluginPackageDiagnostic[] {
 async function checkTypes(
   files: PluginPackageFiles,
 ): Promise<PluginPackageDiagnostic[]> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-plugin-check-" });
+  const dir = await mkdtemp(join(tmpdir(), "bakery-plugin-check-"));
   try {
     const complete: Record<string, string> = { ...files, ...HOST_OWNED_FILES };
     for (const [path, content] of Object.entries(complete)) {
       const target = join(dir, ...path.split("/"));
       const parent = target.slice(0, target.lastIndexOf("/"));
-      await Deno.mkdir(parent, { recursive: true });
-      await Deno.writeTextFile(target, content);
+      await mkdir(parent, { recursive: true });
+      await writeFile(target, content);
     }
     // The package's own config, so nothing from the host's (an import map,
     // a node_modules directory) can name a file for it.
-    await Deno.writeTextFile(
+    await writeFile(
       join(dir, "deno.json"),
       JSON.stringify({ nodeModulesDir: "none", imports: {} }),
     );
-    let output: Deno.CommandOutput;
-    try {
-      output = await new Deno.Command(Deno.execPath(), {
-        args: [
-          "check",
-          "--quiet",
-          "--no-remote",
-          "--no-npm",
-          "--config",
-          "deno.json",
-          "--no-lock",
-          "runner.ts",
-        ],
-        cwd: dir,
-        clearEnv: true,
-        env: {
-          NO_COLOR: "1",
-          HOME: dir,
-          DENO_DIR: join(dir, ".deno"),
-          DENO_NO_UPDATE_CHECK: "1",
-        },
-        stdout: "piped",
-        stderr: "piped",
-        signal: AbortSignal.timeout(PLUGIN_PACKAGE_LIMITS.typecheckTimeoutMs),
-      }).output();
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "TimeoutError") {
-        return [diagnostic(
-          "typecheck",
-          "TYPECHECK_TIMEOUT",
-          "deno check did not finish within 60 seconds",
-        )];
-      }
-      throw error;
+    const deadline = AbortSignal.timeout(
+      PLUGIN_PACKAGE_LIMITS.typecheckTimeoutMs,
+    );
+    const output = await new Command(process.execPath, {
+      args: [
+        "check",
+        "--quiet",
+        "--no-remote",
+        "--no-npm",
+        "--config",
+        "deno.json",
+        "--no-lock",
+        "runner.ts",
+      ],
+      cwd: dir,
+      clearEnv: true,
+      env: {
+        NO_COLOR: "1",
+        HOME: dir,
+        DENO_DIR: join(dir, ".deno"),
+        DENO_NO_UPDATE_CHECK: "1",
+      },
+      stdout: "piped",
+      stderr: "piped",
+      signal: deadline,
+    }).output();
+    if (deadline.aborted) {
+      return [diagnostic(
+        "typecheck",
+        "TYPECHECK_TIMEOUT",
+        "deno check did not finish within 60 seconds",
+      )];
     }
     if (output.success) return [];
     const text = new TextDecoder().decode(output.stderr) +
       new TextDecoder().decode(output.stdout);
     return typecheckDiagnostics(text, dir);
   } finally {
-    await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+    await rm(dir, { recursive: true }).catch(() => undefined);
   }
 }
 

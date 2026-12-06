@@ -1,3 +1,4 @@
+import { Command, type SpawnedChild } from "@bakery/config/process";
 import {
   gitLauncherArgs,
   SERVER_GIT_LAUNCHER,
@@ -165,7 +166,7 @@ function assertSignalActive(signal: AbortSignal): void {
   if (signal.aborted) fail("DEPENDENCY_TIMEOUT");
 }
 
-async function killAndReap(child: Deno.ChildProcess): Promise<void> {
+async function killAndReap(child: SpawnedChild): Promise<void> {
   try {
     child.kill("SIGKILL");
   } catch {
@@ -179,7 +180,7 @@ async function killAndReap(child: Deno.ChildProcess): Promise<void> {
 }
 
 async function readProcessOutput(
-  child: Deno.ChildProcess,
+  child: SpawnedChild,
   limit: number,
 ): Promise<Uint8Array> {
   const reader = child.stdout.getReader();
@@ -214,7 +215,7 @@ async function readProcessOutput(
 }
 
 async function readGitBlobOutput(
-  child: Deno.ChildProcess,
+  child: SpawnedChild,
   size: number,
 ): Promise<Uint8Array> {
   const reader = child.stdout.getReader();
@@ -252,10 +253,10 @@ async function gitOutput(
   expectedSize?: number,
 ): Promise<Uint8Array> {
   assertSignalActive(signal);
-  let child: Deno.ChildProcess;
+  let child: SpawnedChild;
   try {
     // The fixed git launcher sets git's clean environment itself.
-    child = new Deno.Command(SERVER_GIT_LAUNCHER, {
+    child = new Command(SERVER_GIT_LAUNCHER, {
       args: gitLauncherArgs(bareRepositoryPath, args),
       clearEnv: true,
       env: {},
@@ -300,9 +301,9 @@ async function gitHashObject(
   objectType: "blob" | "commit" | "tree" = "blob",
 ): Promise<string> {
   assertSignalActive(signal);
-  let child: Deno.ChildProcess;
+  let child: SpawnedChild;
   try {
-    child = new Deno.Command(SERVER_GIT_LAUNCHER, {
+    child = new Command(SERVER_GIT_LAUNCHER, {
       args: gitLauncherArgs(bareRepositoryPath, [
         "hash-object",
         "-t",

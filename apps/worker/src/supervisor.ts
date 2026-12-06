@@ -2,7 +2,7 @@ import { syncAdmissionPause } from "./control-state.ts";
 import {
   disabledMonitoring,
   type RuntimeMonitoring,
-} from "@bakery/config/sentry-deno";
+} from "@bakery/config/sentry-node";
 import type { WorkerConfig } from "./config.ts";
 import { WorkerApiClient, WorkerRequestError } from "./client.ts";
 import { boundedNativeDiagnostic, type WorkerExecutor } from "./executor.ts";

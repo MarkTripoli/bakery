@@ -1,3 +1,4 @@
+import { Command } from "@bakery/config/process";
 import type {
   ContainmentProbe,
   PluginJobLimits,
@@ -25,7 +26,7 @@ export function startProcessJob(
     cleanup(): Promise<{ oomKilled: boolean }>;
   }>,
 ): RunningPluginJob {
-  const child = new Deno.Command(options.bin, {
+  const child = new Command(options.bin, {
     args: [...options.args],
     ...(options.env ? { clearEnv: true, env: { ...options.env } } : {}),
     stdin: "piped",

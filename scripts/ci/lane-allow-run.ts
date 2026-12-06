@@ -67,6 +67,7 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
         "/usr/bin/prlimit",
         "/usr/bin/setsid",
         "/usr/bin/kill",
+        "/usr/bin/flock",
         // The server's fixed launchers (infra/server-exec) are how its git and
         // systemd calls run; the unit tests exercise them through the real
         // spawn path, so the lane names them exactly.

@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   readDatabaseConfig,
   readEnvironmentSnapshot,
@@ -47,8 +48,8 @@ export async function runOutboxDispatchTask(): Promise<void> {
   const database = openPgDatabase(databaseConfig.url);
   const controller = new AbortController();
   const stop = () => controller.abort();
-  Deno.addSignalListener("SIGINT", stop);
-  Deno.addSignalListener("SIGTERM", stop);
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
   try {
     await assertApplicationDatabase(database);
     const dispatcher = createOutboxDispatcher({
@@ -64,8 +65,8 @@ export async function runOutboxDispatchTask(): Promise<void> {
       if (result.claimed === 0) await waitForNextPoll(controller.signal);
     }
   } finally {
-    Deno.removeSignalListener("SIGINT", stop);
-    Deno.removeSignalListener("SIGTERM", stop);
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
     await closePgDatabase(database);
   }
 }

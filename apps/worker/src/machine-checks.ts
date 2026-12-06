@@ -1,3 +1,14 @@
+import { Command, isNotFound } from "@bakery/config/process";
+import type { Stats } from "node:fs";
+import {
+  lstat,
+  open,
+  readFile,
+  realpath,
+  rm,
+  stat as statPath,
+  writeFile,
+} from "node:fs/promises";
 import type { WorkerInventoryCheck } from "./types.ts";
 
 /**
@@ -73,7 +84,7 @@ export function parseDfAvailableBytes(output: string): number | null {
 /** Free bytes under `path` by `df`; null when it cannot run or answers oddly. */
 export async function dfFreeBytes(path: string): Promise<number | null> {
   try {
-    const result = await new Deno.Command(DF_EXECUTABLE, {
+    const result = await new Command(DF_EXECUTABLE, {
       args: ["-Pk", "--", path],
       env: { LC_ALL: "C" },
       clearEnv: true,
@@ -102,21 +113,21 @@ function directoryOf(path: string): string {
 async function spoolAccess(spoolPath: string): Promise<Outcome> {
   const probe = `${directoryOf(spoolPath)}/.readiness-${crypto.randomUUID()}`;
   try {
-    await Deno.writeTextFile(probe, "ok", { createNew: true, mode: 0o600 });
-    const read = await Deno.readTextFile(probe);
+    await writeFile(probe, "ok", { flag: "wx", mode: 0o600 });
+    const read = await readFile(probe, "utf8");
     if (read !== "ok") return { status: "fail", reason: "spool_unreadable" };
   } catch {
     return { status: "fail", reason: "spool_not_writable" };
   } finally {
-    await Deno.remove(probe).catch(() => undefined);
+    await rm(probe).catch(() => undefined);
   }
   try {
-    const stat = await Deno.lstat(spoolPath);
-    if (!stat.isFile) return { status: "fail", reason: "spool_not_a_file" };
-    using file = await Deno.open(spoolPath, { read: true, write: true });
-    void file;
+    const stat = await lstat(spoolPath);
+    if (!stat.isFile()) return { status: "fail", reason: "spool_not_a_file" };
+    const file = await open(spoolPath, "r+");
+    await file.close();
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) {
+    if (!isNotFound(error)) {
       return { status: "fail", reason: "spool_unreadable" };
     }
   }
@@ -133,15 +144,15 @@ async function credentialIsolation(
   homeDir: string | null,
   uid: number | null,
 ): Promise<Outcome> {
-  let stat: Deno.FileInfo;
+  let stat: Stats;
   let real: string;
   try {
-    stat = await Deno.stat(stateDir);
-    real = await Deno.realPath(stateDir);
+    stat = await statPath(stateDir);
+    real = await realpath(stateDir);
   } catch {
     return { status: "fail", reason: "state_dir_unreadable" };
   }
-  if (!stat.isDirectory) {
+  if (!stat.isDirectory()) {
     return { status: "fail", reason: "state_dir_not_a_directory" };
   }
   if (stat.mode !== null && (stat.mode & 0o077) !== 0) {
@@ -151,7 +162,7 @@ async function credentialIsolation(
     return { status: "fail", reason: "state_dir_not_owned" };
   }
   if (homeDir !== null) {
-    const realHome = await Deno.realPath(homeDir).catch(() => homeDir);
+    const realHome = await realpath(homeDir).catch(() => homeDir);
     if (real === realHome) {
       return { status: "fail", reason: "state_dir_is_home" };
     }

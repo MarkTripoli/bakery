@@ -1,6 +1,7 @@
 {
   "name": "@bakery/worker",
   "private": true,
+  "type": "module",
   "license": "AGPL-3.0-only",
   "version": "0.0.0",
   "scripts": {
@@ -12,7 +13,6 @@
   "dependencies": {
     "@bakery/config": "workspace:*",
     "@bakery/contracts": "workspace:*",
-    "@sentry/deno": "11.20.0",
     "zod": "4.6.7"
   }
 }

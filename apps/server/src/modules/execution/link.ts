@@ -31,6 +31,7 @@ import {
   sha256Hex,
   withPgTransaction,
 } from "./shared.ts";
+import type { PeerAddress } from "../../platform/client-address.ts";
 
 /**
  * The one-paste machine link (#70): inspecting a link code before the machine
@@ -74,7 +75,7 @@ export function linkRefusal(reason: LinkRefusalReason): StandardError {
 
 /** The peer address the server saw, never a forwarded header a caller can write. */
 export function requestSource(context: Context): string {
-  const peer = (context.env as { remoteAddr?: Deno.Addr } | undefined)
+  const peer = (context.env as { remoteAddr?: PeerAddress } | undefined)
     ?.remoteAddr;
   return peer?.transport === "tcp" ? peer.hostname : "unknown";
 }

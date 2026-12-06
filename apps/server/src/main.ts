@@ -1,3 +1,6 @@
+import { serve } from "./platform/http-serve.ts";
+import { readFile, stat } from "node:fs/promises";
+import process from "node:process";
 import {
   assertRuntimeConfig,
   readDatabaseConfig,
@@ -7,7 +10,7 @@ import {
 } from "@bakery/config";
 import { boundedShutdown } from "@bakery/contracts/shutdown";
 import { installProblemErrorReporter } from "@bakery/contracts/http";
-import { initializeDenoMonitoring } from "@bakery/config/sentry-deno";
+import { initializeNodeMonitoring } from "@bakery/config/sentry-node";
 import { createReadyAuthProvider } from "./modules/auth/index.ts";
 import { createPostgresAuthPersistence } from "./modules/auth/adapters/postgres.ts";
 import { createBrowserSessionMiddleware } from "./modules/auth/middleware.ts";
@@ -37,7 +40,10 @@ import {
   isPreviewRequestHost,
   previewHostname,
 } from "./modules/knowledge/previews/shared.ts";
-import { resolveClientAddress } from "./platform/client-address.ts";
+import {
+  type PeerAddress,
+  resolveClientAddress,
+} from "./platform/client-address.ts";
 
 import { createPostgresInstallationSettingsReader } from "./modules/auth/adapters/installation-settings-postgres.ts";
 import { createEventsSocketRegistry } from "./modules/work/events-socket.ts";
@@ -83,11 +89,14 @@ export function createSecretIdentityProviderFixtureFetch(
       init?.method !== "GET" || init?.redirect !== "error" ||
       !new Headers(init.headers).get("Authorization")?.startsWith("Bearer ")
     ) throw new Error("SECRET_IDENTITY_PROVIDER_FIXTURE_REQUEST_INVALID");
-    const stat = await Deno.stat(fixture.file);
-    if (!stat.isFile || stat.size < 2 || stat.size > 65_536) {
+    const fixtureStat = await stat(fixture.file);
+    if (
+      !fixtureStat.isFile() || fixtureStat.size < 2 ||
+      fixtureStat.size > 65_536
+    ) {
       throw new Error("SECRET_IDENTITY_PROVIDER_FIXTURE_FILE_INVALID");
     }
-    const body = await Deno.readFile(fixture.file);
+    const body = await readFile(fixture.file);
     calls += 1;
     console.log(JSON.stringify({
       event: "CONTROLLED_SECRET_IDENTITY_PROVIDER_IO",
@@ -111,7 +120,7 @@ export function mainRouter(apps: {
   previewOrigin?: string;
 } = {}): (
   request: Request,
-  info: { remoteAddr: Deno.Addr },
+  info: { remoteAddr: PeerAddress },
 ) => Response | Promise<Response> {
   const previewHost = options.previewOrigin
     ? previewHostname(options.previewOrigin)
@@ -143,7 +152,7 @@ export function mainRouter(apps: {
 async function main(): Promise<void> {
   const config = readRuntimeConfig(undefined, "server");
   assertRuntimeConfig(config);
-  const monitoring = await initializeDenoMonitoring(
+  const monitoring = await initializeNodeMonitoring(
     config.sentry,
     "server",
     config.publicBaseUrl,
@@ -277,7 +286,7 @@ async function runServer(config: RuntimeConfig): Promise<void> {
     publicBaseUrl: config.publicBaseUrl,
     secret: config.auth.secret,
   });
-  const server = Deno.serve(
+  const server = await serve(
     { hostname: config.host, port: config.port },
     mainRouter({
       cleanup: executionWorkerCleanupApp,
@@ -316,19 +325,19 @@ async function runServer(config: RuntimeConfig): Promise<void> {
         }
       },
       5_000,
-      () => Deno.exit(1),
+      () => process.exit(1),
     );
   }
   const stop = () => {
     void shutdown();
   };
-  Deno.addSignalListener("SIGTERM", stop);
-  Deno.addSignalListener("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
   try {
     await server.finished;
   } finally {
-    Deno.removeSignalListener("SIGTERM", stop);
-    Deno.removeSignalListener("SIGINT", stop);
+    process.off("SIGTERM", stop);
+    process.off("SIGINT", stop);
     await shutdown();
   }
 }

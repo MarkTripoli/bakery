@@ -1,3 +1,12 @@
+import {
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { Command } from "@bakery/config/process";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
@@ -115,7 +124,7 @@ async function runLauncher(
   signal: AbortSignal,
 ): Promise<string> {
   signal.throwIfAborted();
-  const child = new Deno.Command(SERVER_GIT_LAUNCHER, {
+  const child = new Command(SERVER_GIT_LAUNCHER, {
     args: gitLauncherArgs(directory, args),
     cwd: directory,
     clearEnv: true,
@@ -127,11 +136,7 @@ async function runLauncher(
   let stopped = false;
   const kill = () => {
     stopped = true;
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      return;
-    }
+    child.kill("SIGTERM");
   };
   const timer = setTimeout(kill, FETCH_DEADLINE_MS);
   signal.addEventListener("abort", kill, { once: true });
@@ -150,9 +155,13 @@ export const SNAPSHOT_PACK_BYTES = 268_435_456;
 
 export async function packReachedSizeCap(directory: string): Promise<boolean> {
   try {
-    for await (const entry of Deno.readDir(`${directory}/objects/pack`)) {
-      if (!entry.isFile || !entry.name.startsWith("tmp_pack_")) continue;
-      const { size } = await Deno.stat(
+    for (
+      const entry of await readdir(`${directory}/objects/pack`, {
+        withFileTypes: true,
+      })
+    ) {
+      if (!entry.isFile() || !entry.name.startsWith("tmp_pack_")) continue;
+      const { size } = await stat(
         `${directory}/objects/pack/${entry.name}`,
       );
       if (size >= SNAPSHOT_PACK_BYTES) return true;
@@ -200,12 +209,12 @@ export async function fetchConnectedRepositorySnapshot(
     url,
   ).catch(() => sourceUnreadable());
   const directory = await makeRepositoryCheckDirectory();
-  const cleanup = () => Deno.remove(directory, { recursive: true });
+  const cleanup = () => rm(directory, { recursive: true });
   try {
     await runLauncher(directory, ["init", "--bare"], signal);
     const configPath = `${directory}/config`;
-    const config = await Deno.readTextFile(configPath);
-    await Deno.writeTextFile(
+    const config = await readFile(configPath, "utf8");
+    await writeFile(
       configPath,
       `${config}[http]\n\textraHeader = Authorization: Basic ${
         basicAuthorization(token)
@@ -227,7 +236,7 @@ export async function fetchConnectedRepositorySnapshot(
         throw error;
       });
     } finally {
-      await Deno.writeTextFile(configPath, config);
+      await writeFile(configPath, config);
     }
     const snapshotSha = await runLauncher(
       directory,
@@ -239,7 +248,7 @@ export async function fetchConnectedRepositorySnapshot(
     }
     const mappingRevision = connectedMappingRevision(row.providerRepoId);
     return {
-      bareRepositoryPath: await Deno.realPath(directory),
+      bareRepositoryPath: await realpath(directory),
       mappingRevision,
       mappingDigest: await connectedMappingDigest(
         scope,

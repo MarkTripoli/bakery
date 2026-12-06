@@ -1,3 +1,6 @@
+import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
+import process from "node:process";
+import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
 import {
   gitLauncherArgs,
   SERVER_GIT_LAUNCHER,
@@ -86,11 +89,11 @@ async function git(
   signal: AbortSignal,
 ): Promise<Uint8Array> {
   signal.throwIfAborted();
-  let child: Deno.ChildProcess;
+  let child: SpawnedChild;
   try {
     // The fixed git launcher applies the address-space limit, hooks and
     // fsmonitor off, protocol.allow=never and the clean environment itself.
-    child = new Deno.Command(SERVER_GIT_LAUNCHER, {
+    child = new Command(SERVER_GIT_LAUNCHER, {
       args: gitLauncherArgs(cwd, args),
       cwd,
       clearEnv: true,
@@ -102,11 +105,7 @@ async function git(
   } catch {
     return fail("source_unavailable");
   }
-  const kill = () => {
-    try {
-      child.kill("SIGKILL");
-    } catch { /* Already exited. */ }
-  };
+  const kill = () => child.kill("SIGKILL");
   const timer = setTimeout(kill, LIMITS.commandMs);
   signal.addEventListener("abort", kill, { once: true });
   try {
@@ -175,10 +174,10 @@ async function proveRepositoryAncestors(
   );
   signal.throwIfAborted();
   // GNU stat does not dereference the final component without -L. Its fixed
-  // numeric format proves ancestor metadata without granting Deno ancestor read.
-  let child: Deno.ChildProcess;
+  // numeric format proves ancestor metadata without granting the runtime ancestor read.
+  let child: SpawnedChild;
   try {
-    child = new Deno.Command("/usr/bin/stat", {
+    child = new Command("/usr/bin/stat", {
       args: ["--format=%f:%u", "--", ...ancestors],
       cwd: "/",
       clearEnv: true,
@@ -189,11 +188,7 @@ async function proveRepositoryAncestors(
   } catch {
     return fail("source_unavailable");
   }
-  const kill = () => {
-    try {
-      child.kill("SIGKILL");
-    } catch { /* Already exited. */ }
-  };
+  const kill = () => child.kill("SIGKILL");
   const timer = setTimeout(kill, LIMITS.commandMs);
   signal.addEventListener("abort", kill, { once: true });
   try {
@@ -239,22 +234,21 @@ async function validateRepository(
       i > 0 && (!part || part === "." || part === "..")
     )
   ) fail("source_authority");
-  if (await Deno.realPath(path) !== path) fail("source_authority");
-  const uid = Deno.uid();
+  if (await realpath(path) !== path) fail("source_authority");
+  const uid = process.getuid?.() ?? null;
   await proveRepositoryAncestors(path, uid, signal);
   let count = 0;
   const scan = async (candidate: string, depth: number): Promise<void> => {
     signal.throwIfAborted();
     if (++count > 16384 || depth > 32) fail("source_limit");
-    const stat = await Deno.lstat(candidate);
+    const info = await lstat(candidate);
     if (
-      stat.isSymlink || (!stat.isFile && !stat.isDirectory) ||
-      stat.uid === null || (stat.uid !== uid && stat.uid !== 0) ||
-      ((stat.mode ?? 0) & 0o022) !== 0
+      info.isSymbolicLink() || (!info.isFile() && !info.isDirectory()) ||
+      (info.uid !== uid && info.uid !== 0) || (info.mode & 0o022) !== 0
     ) fail("source_authority");
-    if (stat.isDirectory) {
-      for await (const entry of Deno.readDir(candidate)) {
-        await scan(`${candidate}/${entry.name}`, depth + 1);
+    if (info.isDirectory()) {
+      for (const entry of await readdir(candidate)) {
+        await scan(`${candidate}/${entry}`, depth + 1);
       }
     }
   };
@@ -263,15 +257,15 @@ async function validateRepository(
     const suffix of ["objects/info/alternates", "objects/info/http-alternates"]
   ) {
     try {
-      if ((await Deno.stat(`${path}/${suffix}`)).size > 0) {
+      if ((await stat(`${path}/${suffix}`)).size > 0) {
         fail("source_authority");
       }
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
     }
   }
-  if ((await Deno.stat(`${path}/config`)).size > 65536) fail("source_limit");
-  const config = await Deno.readTextFile(`${path}/config`);
+  if ((await stat(`${path}/config`)).size > 65536) fail("source_limit");
+  const config = await readFile(`${path}/config`, "utf8");
   if (config.length > 65536 || /\[\s*(?:include|includeIf)\b/i.test(config)) {
     fail("source_authority");
   }
