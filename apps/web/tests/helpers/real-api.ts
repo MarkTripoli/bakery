@@ -12,12 +12,6 @@ import { canvasSettled } from "./canvas-settled.ts";
 import { spawnServerScript } from "./script-runner.ts";
 
 /**
- * Helpers for the real-API browser journeys: a Node child runs the real
- * Bakery app on a real test database and the page's requests are forwarded to
- * it unchanged (see tests/helpers/*-server.child.ts).
- */
-
-/**
  * Every page in these journeys is a hard load of the unbundled Vite dev server
  * followed by reads through the real API, which takes several seconds on a
  * shared, loaded host and exceeds the default 5 s `expect` timeout. The
@@ -37,7 +31,6 @@ export type ChildServer = AdminChildServer & {
   readonly developerCookie: string;
 };
 
-/** Starts the Node child at `script` (repo-relative) and waits for its JSON line. */
 export async function startChild<T extends AdminChildServer>(
   script: string,
 ): Promise<{ readonly child: ChildProcess; readonly server: T }> {

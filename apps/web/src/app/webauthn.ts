@@ -1,16 +1,3 @@
-/**
- * Native WebAuthn ceremony helpers: `navigator.credentials.create/get` with
- * local base64url conversion, so the web app needs no ceremony library.
- *
- * The auth provider speaks the WebAuthn JSON dialect (binary members are
- * unpadded base64url strings); the browser API takes `ArrayBuffer`s. These
- * helpers translate both ways and map the browser's failures onto the three
- * outcomes the screens render: `canceled`, `unsupported` and `failed`.
- *
- * Types are structural on purpose: the helpers run under Node unit tests,
- * which carry no DOM `PublicKeyCredential` typings.
- */
-
 /** Why a ceremony ended without a credential. */
 export type WebAuthnFailureKind = "canceled" | "unsupported" | "failed";
 

@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { serve } from "../../apps/server/src/platform/http-serve.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { registerOAuthClient } from "../../apps/server/src/modules/auth/oauth-clients.ts";
 import {
@@ -7,7 +10,7 @@ import {
 } from "../helpers/auth.ts";
 
 function required(name: string): string {
-  const value = Deno.env.get(name)?.trim();
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`${name}_REQUIRED`);
   return value;
 }
@@ -77,15 +80,17 @@ try {
       `browser-events-${applicationId.slice(0, 8)}`,
     ],
   );
-  const authHtml = await Deno.readTextFile(
+  const authHtml = await readFile(
     new URL("./fixtures/auth.html", import.meta.url),
+    "utf8",
   );
   fixture.app.get(
     "/__test__/auth",
     (context) => context.html(authHtml, 200, { "cache-control": "no-store" }),
   );
-  const eventsHtml = (await Deno.readTextFile(
+  const eventsHtml = (await readFile(
     new URL("./fixtures/events.html", import.meta.url),
+    "utf8",
   )).replaceAll("__ORGANIZATION_ID__", organizationId).replaceAll(
     "__APPLICATION_ID__",
     applicationId,
@@ -111,8 +116,9 @@ try {
       rememberMe: false,
     },
   });
-  const twoFactorHtml = await Deno.readTextFile(
+  const twoFactorHtml = await readFile(
     new URL("./fixtures/two-factor.html", import.meta.url),
+    "utf8",
   );
   fixture.app.get(
     "/__test__/two-factor",
@@ -158,11 +164,13 @@ try {
       scopes: ["bakery:read", "bakery:operate"],
     },
   );
-  const consentHtml = await Deno.readTextFile(
+  const consentHtml = await readFile(
     new URL("./fixtures/oauth-consent.html", import.meta.url),
+    "utf8",
   );
-  const callbackHtml = await Deno.readTextFile(
+  const callbackHtml = await readFile(
     new URL("./fixtures/oauth-callback.html", import.meta.url),
+    "utf8",
   );
   fixture.app.get(
     "/oauth/consent",
@@ -188,8 +196,9 @@ try {
         { "cache-control": "no-store" },
       ),
   );
-  const passkeysHtml = await Deno.readTextFile(
+  const passkeysHtml = await readFile(
     new URL("./fixtures/passkeys.html", import.meta.url),
+    "utf8",
   );
   fixture.app.get(
     "/__test__/passkeys",
@@ -227,7 +236,7 @@ try {
     const asset = context.req.path.slice("/__test__/design/".length);
     const contentType = designAssets[asset];
     if (!contentType) return context.notFound();
-    const body = await Deno.readFile(new URL(asset, designRoot));
+    const body = await readFile(new URL(asset, designRoot));
     return context.body(body, 200, {
       "content-type": contentType,
       "cache-control": "no-store",
@@ -238,13 +247,10 @@ try {
   // spec's `/sign-in/*` calls in the same rate-limit bucket; the browser
   // lane exercises the UI flow, not the limiter, so give each request its
   // own synthetic client instead (`tests/security/...` covers the limiter).
-  const server = Deno.serve({
-    // The page origin is `localhost`; bind the loopback IP explicitly so the
-    // listener does not depend on how `localhost` resolves on this host.
-    hostname: "127.0.0.1",
-    port,
-    onListen: () => {},
-  }, (request) => fixture.app.fetch(request, nextClientEnv()));
+  const server = await serve(
+    { hostname: "127.0.0.1", port },
+    (request) => fixture.app.fetch(request, nextClientEnv()),
+  );
   let shutdownPromise: Promise<void> | undefined;
   const shutdown = () =>
     shutdownPromise ??= (async () => {
@@ -252,13 +258,13 @@ try {
       await server.finished;
     })();
   const stop = () => void shutdown();
-  Deno.addSignalListener("SIGTERM", stop);
-  Deno.addSignalListener("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
   try {
     await server.finished;
   } finally {
-    Deno.removeSignalListener("SIGTERM", stop);
-    Deno.removeSignalListener("SIGINT", stop);
+    process.off("SIGTERM", stop);
+    process.off("SIGINT", stop);
   }
 } finally {
   await fixture.pgDatabase.query("delete from public.jwks").catch(() => {});

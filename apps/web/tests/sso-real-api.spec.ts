@@ -12,23 +12,6 @@ import {
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { spawnServerScript } from "./helpers/script-runner.ts";
 
-/**
- * Browser proof of the single sign-on settings page against the real API: a
- * Node child (tests/helpers/sso-settings-server.child.ts) runs the real
- * Bakery app on a real test database with a real local OpenID Provider and a
- * real TXT DNS server. The page's requests are forwarded to it unchanged,
- * with the seeded person's session cookie and the API's own Origin; nothing
- * is stubbed with `page.route` fulfilment. The sign-in and break-glass
- * semantics are asked of the same server through its control URL, because a
- * password sign-in is an API call, not a page.
- *
- * Needs a migrated test database (`DATABASE_URL`, `BAKERY_APP_DATABASE_URL`,
- * `BAKERY_ENV=test`) and `deno`. It seeds its own Admin, so it runs alone in
- * the `desktop-real-sso` project when the operator sets both
- * `BAKERY_REAL_API=1` and `BAKERY_REAL_API_SSO=1`; it is never CI-selected.
- * `BAKERY_EVIDENCE_VIDEO=1` records video; `BAKERY_EVIDENCE_DIR=<dir>` saves a
- * desktop (1440x900) and a phone (390x844) screenshot of each key state there.
- */
 const enabled = process.env.BAKERY_REAL_API === "1" &&
   process.env.BAKERY_REAL_API_SSO === "1";
 const SSO_PAGE = "/settings/organization/sso";
