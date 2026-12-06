@@ -1,0 +1,28 @@
+# Test counts per lane before the Deno removal
+
+The counts each lane reported on main before epic #139 (Deno to Node.js 24 LTS)
+started. Later slices keep these counts: a slice that moves a lane to a new
+runner must show the same passed count or say why it changed.
+
+Source: CI run 47589296749, push to main at cdc66b4bc, read from each job's log.
+
+| lane (job)                           | runner           | passed       | failed | note                                                                                                           |
+| ------------------------------------ | ---------------- | ------------ | ------ | -------------------------------------------------------------------------------------------------------------- |
+| unit (fast / focused unit)           | GitHub Actions   | 4206         | 0      |                                                                                                                |
+| unit (fast / focused unit b)         | GitHub Actions   | 3637         | 0      |                                                                                                                |
+| backend rails (fast / backend rails) | GitHub Actions   | 489          | 0      | plus 26 in the second rails pass                                                                               |
+| provider conformance                 | GitHub Actions   | 190          | 0      |                                                                                                                |
+| contract descriptions                | GitHub Actions   | 95           | 0      |                                                                                                                |
+| contract descriptions b              | GitHub Actions   | 128          | 0      |                                                                                                                |
+| contract descriptions c              | GitHub Actions   | 178          | 0      |                                                                                                                |
+| ui architecture rules and debt       | GitHub Actions   | 257          | 0      | node --test, 259 tests                                                                                         |
+| ui catalog and storybook             | GitHub Actions   | 28           | 0      | node --test                                                                                                    |
+| storybook browser                    | bakery-hetzner-5 | 384          | 0      |                                                                                                                |
+| web shell browser (shard 1)          | bakery-hetzner-2 | 25           | 0      |                                                                                                                |
+| auth browser                         | bakery-hetzner-4 | 15           | 0      |                                                                                                                |
+| web shell browser b, c, d            | bakery-hetzner-4 | none printed | 0      | shards 2 to 4 print no Playwright total                                                                        |
+| full integration                     | bakery-hetzner-1 | 3520         | 2      | 3 ignored; the 2 failures were runner slowness and an undiagnosable compose exit, both passing on a quiet host |
+
+Under Node 24.23.0, on the slice 1 branch: the browser node --test files
+(browser-gates, browser-workflow, browser-ordering) pass 29 of 29, and the unit
+files that carry the Node pin pass.
