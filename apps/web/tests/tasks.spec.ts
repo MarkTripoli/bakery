@@ -148,6 +148,7 @@ const step = {
   runId,
   stepKey: "publish",
   iteration: 1,
+  seatMemory: null,
   status: "completed",
   input: {},
   output: null,

@@ -1908,6 +1908,50 @@
       ]
     },
     {
+      "group": "Memory",
+      "method": "GET",
+      "path": "/v1/workflows/{id}/seats/{seat}/memory",
+      "action": "seatMemory.list",
+      "access": "Developer",
+      "permission": "memory:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "CursorQuery",
+      "output": "Page<SeatMemoryEntry>",
+      "event": "",
+      "mcp": "bakery_seatMemory_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Memory",
+      "method": "POST",
+      "path": "/v1/workflows/{id}/seats/{seat}/memory/{entryId}/retire",
+      "action": "seatMemory.retire",
+      "access": "Admin",
+      "permission": "workflow:manage",
+      "organizationContext": "required_authenticated_context",
+      "input": "Empty",
+      "output": "SeatMemoryRetired",
+      "event": "",
+      "mcp": "bakery_seatMemory_retire",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
       "group": "Definitions",
       "method": "POST",
       "path": "/v1/workflows/{id}/versions",
