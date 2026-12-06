@@ -289,10 +289,8 @@ const definition = {
 };
 
 Deno.test("a seat edit fills the seat inside the route and nothing else", () => {
-  const path = treeOf(definition).nodes[0].kind === "group"
-    ? (treeOf(definition).nodes[0] as { route: { path: (string | number)[] } })
-      .route.path
-    : [];
+  const node = treeOf(definition).nodes[0];
+  const path = node?.kind === "group" && node.route ? [...node.route.path] : [];
   const state = editorReducer(editorStateOf([]), {
     kind: "seat",
     path,
@@ -304,7 +302,7 @@ Deno.test("a seat edit fills the seat inside the route and nothing else", () => 
     edited.steps[0].route.seats[0],
     definition.steps[0].route.seats[0],
   );
-  assertEquals(edited.steps[0].route.seats[1], {
+  assertEquals<unknown>(edited.steps[0].route.seats[1], {
     id: "helper",
     handsTo: ["done"],
     call: { workflow: VERSION },
