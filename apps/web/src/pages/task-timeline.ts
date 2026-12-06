@@ -436,6 +436,36 @@ export function lapsedSignOff<
   ) ?? null;
 }
 
+const SIGN_OFF_SUBJECT_LINES = {
+  "design_signoff.approve": "tasks.stepApproval.outcome.lapsedOn.design",
+  "prd_signoff.approve": "tasks.stepApproval.outcome.lapsedOn.requirements",
+  "tdd_signoff.approve": "tasks.stepApproval.outcome.lapsedOn.technicalDesign",
+} as const;
+
+function planSignOffLine(steps: readonly Pick<RunStep, "stepKey">[]) {
+  if (steps.some((step) => step.stepKey === "plan")) {
+    return "tasks.stepApproval.outcome.lapsedOn.plan" as const;
+  }
+  return steps.some((step) => step.stepKey === "outline")
+    ? "tasks.stepApproval.outcome.lapsedOn.outline" as const
+    : "tasks.stepApproval.outcome.lapsed" as const;
+}
+
+export function lapsedSignOffLine(
+  t: Translator,
+  lapsed: Pick<RunStep, "stepKey">,
+  steps: readonly Pick<RunStep, "stepKey">[],
+): string {
+  if (lapsed.stepKey === "plan_signoff.approve") {
+    return t(planSignOffLine(steps));
+  }
+  return t(
+    SIGN_OFF_SUBJECT_LINES[
+      lapsed.stepKey as keyof typeof SIGN_OFF_SUBJECT_LINES
+    ] ?? "tasks.stepApproval.outcome.lapsed",
+  );
+}
+
 function faultCodeOf(step: Pick<RunStep, "error">): string {
   const code = (step.error as { code?: unknown } | null | undefined)?.code;
   return typeof code === "string" ? code : "";
@@ -541,6 +571,7 @@ export function stepTimelineEvents(
   /** How a time reads for the person; without it the record's own text shows. */
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
+  lapsedStepId?: string,
 ): TimelineRow[] {
   const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
@@ -567,8 +598,8 @@ export function stepTimelineEvents(
         ? {}
         : { gateNote: gateNoteOf(t, step)! }),
       ...(stuck.note === undefined ? {} : { turnNote: stuck.note }),
-      reason: step.status !== "failed" || stuck.note !== undefined &&
-          stuck.badge !== undefined
+      reason: step.status !== "failed" || step.id === lapsedStepId ||
+          stuck.note !== undefined && stuck.badge !== undefined
         ? undefined
         : stuck.failure !== undefined
         ? stuck.failure

@@ -5,6 +5,7 @@ import {
   artifactPaneTitle,
   artifactStepTitle,
   endedRunLine,
+  lapsedSignOffLine,
   mergeByTime,
   runFileCheckLine,
   stepLabels,
@@ -598,4 +599,49 @@ Deno.test("an extra turn and a deciding turn say why they exist", () => {
     { note: "tasks.run.stuck.deciding(Writer)" },
   );
   assertEquals(stuckTurnOf(spoken, step("s2")), {});
+});
+
+Deno.test("a lapsed Deliver sign-off names what it was for, and the lapsed step drops its fault line (#429)", () => {
+  const lines = ([
+    ["plan_signoff.approve", ["plan"]],
+    ["plan_signoff.approve", ["outline", "plan"]],
+    ["plan_signoff.approve", ["outline"]],
+    ["design_signoff.approve", []],
+    ["prd_signoff.approve", []],
+    ["tdd_signoff.approve", []],
+    ["plan_signoff.approve", []],
+    ["release.approve", ["plan"]],
+  ] as const).map(([stepKey, earlier]) =>
+    lapsedSignOffLine(t, { stepKey }, earlier.map((key) => ({ stepKey: key })))
+  );
+  assertEquals(
+    lines.map((line) => line.replace("tasks.stepApproval.outcome.", "")),
+    [
+      "lapsedOn.plan",
+      "lapsedOn.plan",
+      "lapsedOn.outline",
+      "lapsedOn.design",
+      "lapsedOn.requirements",
+      "lapsedOn.technicalDesign",
+      "lapsed",
+      "lapsed",
+    ],
+  );
+  const lapsed = step("lapsed", {
+    stepKey: "plan_signoff.approve",
+    status: "failed",
+    error: {
+      code: "APPROVAL_EXPIRED",
+      message: "The approval window closed with no decision.",
+    },
+  });
+  const [row] = stepTimelineEvents(
+    [lapsed],
+    t,
+    undefined,
+    undefined,
+    undefined,
+    "lapsed",
+  );
+  assertEquals([row.reason, row.status], [undefined, "failed"]);
 });

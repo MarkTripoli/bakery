@@ -679,26 +679,41 @@ test("Reject confirms, its reason is optional, and the run reads Rejected", asyn
 test("a sign-off nobody answered reads Stopped, says why and offers a new run (#429)", async ({ page }) => {
   await open(page, {
     teamRows: () => [
-      stepRow(doneStepId, "design", "completed"),
+      stepRow(doneStepId, "plan", "completed"),
       {
-        ...stepRow(waitingStepId, "signoff", "failed"),
+        ...stepRow(waitingStepId, "plan_signoff.approve", "failed"),
         error: {
           code: "APPROVAL_EXPIRED",
           message: "The approval window closed with no decision.",
         },
       },
     ],
-    prepare: (_, state) => {
+    prepare: async (page, state) => {
       state.runStatus = "failed";
       state.approvals = [approval({ status: "expired", mayDecide: false })];
-      return Promise.resolve();
+      await page.route(
+        `**/v1/tasks/${id}`,
+        (r) =>
+          r.fulfill({ json: { ...task, status: "failed", stopped: true } }),
+      );
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) => r.fulfill({ json: { ...run, status: "failed", stage: "plan" } }),
+      );
     },
   });
   await expect(
     page.getByText(
-      "Nobody answered the signoff sign-off in time, so the run stopped.",
+      "Nobody signed off on the plan in time, so the run stopped.",
     ),
   ).toBeVisible();
+  await expect(page.getByText("The approval window closed with no decision."))
+    .toHaveCount(0);
+  await expect(page.getByText("Plan signoff approve", { exact: true }).first())
+    .toBeVisible();
+  const strip = page.locator('[data-ui-region="stage-strip"]');
+  await expect(strip).toContainText("Plan · Stopped here");
+  await expect(strip).not.toContainText("Current stage");
   await expect(page.getByRole("status", { name: "Run updates" }))
     .toContainText("Current run: Stopped");
   const heading = page.locator("#task-run-heading").locator("..");

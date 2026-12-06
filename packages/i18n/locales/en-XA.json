@@ -9563,5 +9563,10 @@
   "tasks.delivery.now.stopped.verdict.body": "⟦Ŧĥë ŕëṽïëŵ ôƒ ŧĥë ƀûïļŧ ŵôŕķ àšķëð ƒôŕ çĥàñĝëš, šô ïŧ çàñ'ŧ ɱëŕĝë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.delivery.now.stopped.verdict.next": "⟦Ŕëàð ŧĥë ŕëṽïëŵ, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.queue.stage.stopped": "⟦Šŧôþþëð…⟧",
-  "tasks.stepApproval.outcome.lapsed": "⟦Ñôƀôðÿ àñšŵëŕëð ŧĥë {step} šïĝñ-ôƒƒ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "tasks.stepApproval.outcome.lapsedOn.design": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë ðëšïĝñ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.stepApproval.outcome.lapsedOn.outline": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë ôûŧļïñë ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.stepApproval.outcome.lapsedOn.plan": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë þļàñ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.stepApproval.outcome.lapsedOn.requirements": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë ŕëǫûïŕëɱëñŧš ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.stepApproval.outcome.lapsedOn.technicalDesign": "⟦Ñôƀôðÿ šïĝñëð ôƒƒ ôñ ŧĥë ŧëçĥñïçàļ ðëšïĝñ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.stepApproval.outcome.lapsed": "⟦Ñôƀôðÿ àñšŵëŕëð ŧĥë šïĝñ-ôƒƒ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

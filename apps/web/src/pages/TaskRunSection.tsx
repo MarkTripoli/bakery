@@ -43,6 +43,7 @@ import {
   endedRunLine,
   type FileCheckLine,
   lapsedSignOff,
+  lapsedSignOffLine,
   mergeByTime,
   passName,
   publishRefusal,
@@ -570,9 +571,7 @@ export function TaskRunSection(
       );
     }
     const signOffEnding = lapsed !== null
-      ? t("tasks.stepApproval.outcome.lapsed", {
-        step: passName(t, stepPhrase(t, lapsed), lapsed, repeated),
-      })
+      ? lapsedSignOffLine(t, lapsed, stepApproval.steps)
       : outcome === null || outcomePerson === null
       ? null
       : outcome.decision === "reject"
@@ -1387,6 +1386,10 @@ export function TaskRunSection(
                               step.id === selectedStepId
                             ),
                             t,
+                            undefined,
+                            undefined,
+                            undefined,
+                            lapsed?.id,
                           )[0]?.reason}
                           // With one step there is no Step select to say which step this is.
                           stepName={steps.data.items.length === 1
