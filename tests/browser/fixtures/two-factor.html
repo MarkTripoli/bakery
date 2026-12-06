@@ -12,13 +12,23 @@
       <form id="sign-in-form">
         <p>
           <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="email"
-            required>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+          >
         </p>
         <p>
           <label for="password">Password</label>
-          <input id="password" name="password" type="password"
-            autocomplete="current-password" required>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          >
         </p>
         <button type="submit">Sign in</button>
       </form>
@@ -28,8 +38,14 @@
       <form id="challenge-form" hidden>
         <p>
           <label for="challenge-code">Authenticator code</label>
-          <input id="challenge-code" name="code" type="text"
-            inputmode="numeric" autocomplete="one-time-code" required>
+          <input
+            id="challenge-code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            required
+          >
         </p>
         <button type="submit">Verify</button>
       </form>
@@ -42,8 +58,13 @@
         <form id="enable-form">
           <p>
             <label for="enable-password">Confirm your password</label>
-            <input id="enable-password" name="password" type="password"
-              autocomplete="current-password" required>
+            <input
+              id="enable-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            >
           </p>
           <button type="submit">Enable authenticator</button>
         </form>
@@ -57,8 +78,14 @@
           <form id="verify-form">
             <p>
               <label for="verify-code">Authenticator code</label>
-              <input id="verify-code" name="code" type="text"
-                inputmode="numeric" autocomplete="one-time-code" required>
+              <input
+                id="verify-code"
+                name="code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                required
+              >
             </p>
             <button type="submit">Verify</button>
           </form>
@@ -88,7 +115,9 @@
     const enablePasswordInput = document.querySelector("#enable-password");
     const enrollmentDetails = document.querySelector("#enrollment-details");
     const totpUriEl = document.querySelector('[data-testid="totp-uri"]');
-    const backupCodesEl = document.querySelector('[data-testid="backup-codes"]');
+    const backupCodesEl = document.querySelector(
+      '[data-testid="backup-codes"]',
+    );
     const verifyForm = document.querySelector("#verify-form");
     const verifyCodeInput = document.querySelector("#verify-code");
     const identity = document.querySelector("#identity");

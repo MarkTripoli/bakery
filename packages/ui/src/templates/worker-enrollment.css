@@ -168,7 +168,8 @@
   border-radius: var(--radius-circle);
   font: var(--type-hint);
 }
-.ui-worker-enrollment__step:not(:last-child) .ui-worker-enrollment__track::after {
+.ui-worker-enrollment__step:not(:last-child)
+  .ui-worker-enrollment__track::after {
   content: "";
   inline-size: var(--border-default);
   min-block-size: var(--space-4);
@@ -329,11 +330,16 @@
   }
 }
 
-.ui-worker-enrollment__navigation + .ui-text + .ui-worker-enrollment__navigation {
+.ui-worker-enrollment__navigation
+  + .ui-text
+  + .ui-worker-enrollment__navigation {
   font: var(--type-hint);
 }
 
-.ui-worker-enrollment__navigation + .ui-text + .ui-worker-enrollment__navigation li {
+.ui-worker-enrollment__navigation
+  + .ui-text
+  + .ui-worker-enrollment__navigation
+  li {
   padding-inline: var(--space-2);
 }
 .ui-worker-enrollment__navigation [data-selected] > .ui-icon {

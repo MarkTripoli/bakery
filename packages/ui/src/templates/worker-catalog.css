@@ -184,7 +184,8 @@
 }
 .ui-worker-catalog__rows > li {
   display: grid;
-  grid-template-columns: calc(var(--layout-inspector) + var(--space-10))
+  grid-template-columns:
+    calc(var(--layout-inspector) + var(--space-10))
     minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);

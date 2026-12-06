@@ -53,7 +53,11 @@
 .ui-installation-settings__choice-copy strong {
   font: var(--type-body);
 }
-.ui-installation-settings .ui-radio input:checked ~ .ui-installation-settings__choice-copy strong {
+.ui-installation-settings
+  .ui-radio
+  input:checked
+  ~ .ui-installation-settings__choice-copy
+  strong {
   font: var(--type-control);
 }
 .ui-installation-settings__label span,
@@ -94,9 +98,7 @@
 .ui-installation-settings__radio-glyph {
   position: absolute;
   inset-inline-start: var(--space-0);
-  inset-block-start: calc(
-    (var(--target-coarse) - 1.125rem) / 2
-  );
+  inset-block-start: calc((var(--target-coarse) - 1.125rem) / 2);
   box-sizing: border-box;
   inline-size: 1.125rem;
   block-size: 1.125rem;
@@ -105,16 +107,25 @@
   background: transparent;
   pointer-events: none;
 }
-.ui-installation-settings .ui-radio input:checked + .ui-installation-settings__radio-glyph {
+.ui-installation-settings
+  .ui-radio
+  input:checked
+  + .ui-installation-settings__radio-glyph {
   border-style: solid;
   border-width: 0.3125rem;
   border-color: var(--color-selection);
 }
-.ui-installation-settings .ui-radio input:focus-visible + .ui-installation-settings__radio-glyph {
+.ui-installation-settings
+  .ui-radio
+  input:focus-visible
+  + .ui-installation-settings__radio-glyph {
   outline: var(--space-0-5) solid var(--color-selection);
   outline-offset: var(--space-1);
 }
-.ui-installation-settings .ui-radio input:disabled + .ui-installation-settings__radio-glyph {
+.ui-installation-settings
+  .ui-radio
+  input:disabled
+  + .ui-installation-settings__radio-glyph {
   border-color: var(--color-control-border);
 }
 

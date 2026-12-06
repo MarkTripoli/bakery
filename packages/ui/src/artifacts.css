@@ -31,7 +31,8 @@
 .ui-artifact-layout__description {
   color: var(--color-fg-muted);
 }
-.ui-artifact-layout__notice[data-notice="pinned"] .ui-artifact-layout__description {
+.ui-artifact-layout__notice[data-notice="pinned"]
+  .ui-artifact-layout__description {
   font: var(--type-meta);
 }
 .ui-artifact-layout__header,
@@ -530,8 +531,10 @@
   background: transparent;
 }
 .ui-dialog:has(.ui-send-to-agent-dialog) {
-  inline-size: min(calc(var(--layout-dialog) - var(--space-10)), calc(100dvi -
-    var(--space-8)));
+  inline-size: min(
+    calc(var(--layout-dialog) - var(--space-10)),
+    calc(100dvi - var(--space-8))
+  );
 }
 .ui-send-to-agent-dialog > p {
   color: var(--color-fg-muted);

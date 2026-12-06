@@ -29,8 +29,8 @@
      another. The row's extra height above the text comes out of the top
      padding, so the title stays where it was. */
   padding-block-start: calc(
-    var(--space-4) - (var(--target-min, var(--target-coarse)) - var(--space-5))
-    / 2
+    var(--space-4) -
+      (var(--target-min, var(--target-coarse)) - var(--space-5)) / 2
   );
 }
 
@@ -47,7 +47,7 @@
   justify-content: center;
   margin-block-start: calc(
     (var(--target-min, var(--target-coarse)) - var(--space-5)) / 2 +
-    var(--space-0-5)
+      var(--space-0-5)
   );
 }
 
@@ -121,8 +121,9 @@
 .ui-step-item__action {
   display: flex;
   justify-self: end;
-  margin-block-start: calc((var(--target-min, var(--target-coarse)) -
-    var(--space-5)) / 2);
+  margin-block-start: calc(
+    (var(--target-min, var(--target-coarse)) - var(--space-5)) / 2
+  );
   min-inline-size: 0;
 }
 
@@ -218,8 +219,9 @@
 }
 .ui-step-card--selected {
   border-color: var(--color-selection);
-  box-shadow: var(--shadow-subtle), inset 0 0 0 var(--border-emphasis)
-    var(--color-selection);
+  box-shadow:
+    var(--shadow-subtle),
+    inset 0 0 0 var(--border-emphasis) var(--color-selection);
 }
 .ui-step-card--needs-setup {
   border-color: var(--color-destructive);
@@ -311,7 +313,7 @@
   block-size: 100%;
   inline-size: var(--border-default);
   inset-block: 0;
-  inset-inline-start: calc(var(--space-4) + (var(--size-control) / 2));
+  inset-inline-start: calc(var(--space-4) + var(--size-control) / 2);
   position: absolute;
   translate: -50% 0;
 }
@@ -327,7 +329,7 @@
   /* The hit area is centred on the line's x, not on the column, and centred on
      the line vertically, so the "+" sits at the line's midpoint. */
   inset-block: 0;
-  inset-inline-start: calc(var(--space-4) + (var(--size-control) / 2));
+  inset-inline-start: calc(var(--space-4) + var(--size-control) / 2);
   position: absolute;
   translate: -50% 0;
 }
@@ -358,7 +360,7 @@
   color: var(--color-fg-muted);
   font: var(--type-label);
   inset-block-start: 50%;
-  inset-inline-start: calc(var(--space-4) + (var(--size-control) / 2));
+  inset-inline-start: calc(var(--space-4) + var(--size-control) / 2);
   padding-block: var(--space-1);
   padding-inline: var(--space-2);
   position: absolute;
@@ -388,7 +390,9 @@
   inline-size: var(--layout-step-panel);
   max-inline-size: 100%;
 }
-.bakery-app-shell--sheet [data-ui-region="editor-work-surface"] > #editor-draft-history {
+.bakery-app-shell--sheet
+  [data-ui-region="editor-work-surface"]
+  > #editor-draft-history {
   inline-size: 100%;
 }
 [data-ui-region="editor-work-surface"] > *:first-child {
@@ -493,7 +497,7 @@
   block-size: 100%;
   display: inline-flex;
   inset-block: 0;
-  inset-inline-start: calc(var(--space-4) + (var(--size-control) / 2));
+  inset-inline-start: calc(var(--space-4) + var(--size-control) / 2);
   justify-content: center;
   position: absolute;
   translate: -50% 0;
@@ -551,21 +555,24 @@
  * no fade at any width. WorkflowDiagram.tsx sets these attributes from the real
  * scroll position, so the fade appears only while rows are hidden past that edge.
  */
-[data-testid="step-picker"] > [data-picker-list="true"][data-picker-fade-bottom="true"] {
+[data-testid="step-picker"]
+  > [data-picker-list="true"][data-picker-fade-bottom="true"] {
   mask-image: linear-gradient(
     to bottom,
     black calc(100% - var(--space-6)),
     transparent
   );
 }
-[data-testid="step-picker"] > [data-picker-list="true"][data-picker-fade-top="true"] {
+[data-testid="step-picker"]
+  > [data-picker-list="true"][data-picker-fade-top="true"] {
   mask-image: linear-gradient(
     to bottom,
     transparent,
     black var(--space-6)
   );
 }
-[data-testid="step-picker"] > [data-picker-list="true"][data-picker-fade-top="true"][data-picker-fade-bottom="true"] {
+[data-testid="step-picker"]
+  > [data-picker-list="true"][data-picker-fade-top="true"][data-picker-fade-bottom="true"] {
   mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -620,8 +627,9 @@
 }
 .ui-step-group--selected {
   border-color: var(--color-selection);
-  box-shadow: var(--shadow-subtle), inset 0 0 0 var(--border-emphasis)
-    var(--color-selection);
+  box-shadow:
+    var(--shadow-subtle),
+    inset 0 0 0 var(--border-emphasis) var(--color-selection);
 }
 .ui-step-group[data-variant="arm"] {
   border: var(--border-none);
@@ -759,8 +767,9 @@ button.ui-outline__main:focus-visible {
 .ui-outline__item[data-selected="true"] > .ui-outline__row {
   background: var(--color-surface-subtle);
   border-color: var(--color-selection);
-  box-shadow: var(--shadow-subtle), inset 0 0 0 var(--border-emphasis)
-    var(--color-selection);
+  box-shadow:
+    var(--shadow-subtle),
+    inset 0 0 0 var(--border-emphasis) var(--color-selection);
 }
 .ui-outline__item[data-needs-setup="true"] {
   outline: var(--border-none);
