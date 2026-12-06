@@ -64,8 +64,7 @@ test.describe("Storybook assertion contracts", () => {
       "viewportMode:zoom-200",
     );
     const rail = page.locator(".bakery-sidebar--labelled").first();
-    await expect(rail.locator(".bakery-sidebar__product")).toBeHidden();
-    await expect(rail.getByRole("link", { name: "Bakery home" })).toBeVisible();
+    await expect(rail.getByRole("button", { name: /New task/ })).toBeVisible();
     const title = rail.locator(".bakery-sidebar__recent-title").first();
     await expect(title).toHaveCSS("white-space", "nowrap");
     await expect(title).toHaveCSS("text-overflow", "ellipsis");

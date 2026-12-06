@@ -1,6 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
-import { LogoMark } from "../atoms/LogoMark.tsx";
 import "../navigation.css";
 
 export type SidebarRecentItem = {
@@ -9,24 +8,23 @@ export type SidebarRecentItem = {
   href: string;
 };
 
+export type SidebarAction = {
+  label: string;
+  hint?: string;
+  onSelect: () => void;
+};
+
 export type SidebarNavProps = {
-  /** Visible product name beside the mark (the mark itself is named). */
-  productName: ReactNode;
-  /** Where the brand row leads, usually the Work home. */
-  homeHref: string;
-  homeLabel: string;
-  /** `WorkspaceSwitcher` for the active organization. */
   workspace?: ReactNode;
-  /** Primary destinations, an `ApplicationRail`. */
+  collapse?: ReactNode;
+  newTask?: SidebarAction;
+  search?: SidebarAction;
   navigation: ReactNode;
-  /** Recently opened sessions; omit when none are known. */
   recent?: {
     label: string;
     items: readonly SidebarRecentItem[];
   };
-  /** `UserMenu` pinned to the bottom of the sidebar. */
   footer?: ReactNode;
-  /** Optional build or data provenance line under the footer. */
   note?: ReactNode;
   onNavigate?: (
     event: MouseEvent<HTMLAnchorElement>,
@@ -35,28 +33,23 @@ export type SidebarNavProps = {
   variant?: "labelled" | "compact" | "drawer";
 };
 
-/**
- * The left column of the Paper app shell (frame 5J-0): brand, workspace
- * switcher, primary navigation, recent sessions, and the account footer.
- * `compact` is the pane-profile icon rail; `drawer` is the same content in
- * the phone navigation sheet.
- */
 export function SidebarNav(
   {
+    collapse,
     footer,
-    homeHref,
-    homeLabel,
     navigation,
+    newTask,
     note,
     onNavigate,
-    productName,
     recent,
+    search,
     variant = "labelled",
     workspace,
   }: SidebarNavProps,
 ) {
   const showRecent = variant !== "compact" && recent &&
     recent.items.length > 0;
+  const iconOnly = variant === "compact";
   return (
     <div
       className={`bakery-sidebar bakery-sidebar--${variant}`}
@@ -64,17 +57,67 @@ export function SidebarNav(
       data-ui-component="sidebarNav"
       data-variant={variant}
     >
-      <a
-        aria-label={homeLabel}
-        className="bakery-sidebar__brand"
-        href={homeHref}
-        onClick={(event) => onNavigate?.(event, { href: homeHref })}
-      >
-        <LogoMark aria-hidden="true" variant="compact" />
-        <span className="bakery-sidebar__product">{productName}</span>
-      </a>
-      {workspace
-        ? <div className="bakery-sidebar__workspace">{workspace}</div>
+      {workspace || collapse
+        ? (
+          <div className="bakery-sidebar__top">
+            {workspace
+              ? <div className="bakery-sidebar__workspace">{workspace}</div>
+              : null}
+            {collapse}
+          </div>
+        )
+        : null}
+      {newTask || search
+        ? (
+          <div className="bakery-sidebar__actions">
+            {newTask
+              ? (
+                <button
+                  aria-label={iconOnly ? newTask.label : undefined}
+                  className="bakery-sidebar__action bakery-sidebar__action--primary"
+                  onClick={newTask.onSelect}
+                  title={iconOnly ? newTask.label : undefined}
+                  type="button"
+                >
+                  <IconGlyph name="plus" size="small" />
+                  <span className="bakery-sidebar__action-label">
+                    {newTask.label}
+                  </span>
+                  {newTask.hint
+                    ? (
+                      <kbd className="bakery-sidebar__action-hint">
+                        {newTask.hint}
+                      </kbd>
+                    )
+                    : null}
+                </button>
+              )
+              : null}
+            {search
+              ? (
+                <button
+                  aria-label={iconOnly ? search.label : undefined}
+                  className="bakery-sidebar__action"
+                  onClick={search.onSelect}
+                  title={iconOnly ? search.label : undefined}
+                  type="button"
+                >
+                  <IconGlyph name="search" size="small" />
+                  <span className="bakery-sidebar__action-label">
+                    {search.label}
+                  </span>
+                  {search.hint
+                    ? (
+                      <kbd className="bakery-sidebar__action-hint">
+                        {search.hint}
+                      </kbd>
+                    )
+                    : null}
+                </button>
+              )
+              : null}
+          </div>
+        )
         : null}
       {navigation}
       {showRecent

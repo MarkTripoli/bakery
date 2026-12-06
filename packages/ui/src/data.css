@@ -76,10 +76,21 @@
 .ui-menu button:hover:not(:disabled) {
   background: var(--bg-hover);
 }
+.ui-command-overlay {
+  align-items: start;
+  background: var(--color-overlay-backdrop);
+  box-sizing: border-box;
+  display: flex;
+  inset: var(--space-0);
+  justify-content: center;
+  padding: calc(100dvb / 5) var(--space-4) var(--space-4);
+  position: fixed;
+  z-index: var(--layer-popover);
+}
 .ui-command {
   background: var(--cmd-bg);
   border: var(--border-default) solid var(--cmd-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-cmd);
   color: var(--cmd-ink);
   inline-size: 100%;

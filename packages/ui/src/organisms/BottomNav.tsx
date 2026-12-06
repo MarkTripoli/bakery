@@ -16,10 +16,12 @@ export type BottomNavProps = {
     event: MouseEvent<HTMLAnchorElement>,
     item: ApplicationRailItem,
   ) => void;
-  /**
-   * Trailing "More" tab that opens the navigation drawer instead of routing
-   * (Paper E8-0 fourth tab).
-   */
+  actions?: readonly {
+    id: string;
+    label: ReactNode;
+    icon: ReactNode;
+    onSelect: () => void;
+  }[];
   more?: {
     label: ReactNode;
     icon: ReactNode;
@@ -38,6 +40,7 @@ export type BottomNavProps = {
  */
 export function BottomNav(
   {
+    actions,
     currentPath,
     items,
     label,
@@ -101,6 +104,23 @@ export function BottomNav(
                   </span>
                 </a>
               )}
+          </li>
+        ))}
+        {actions?.map((action) => (
+          <li key={action.id}>
+            <button
+              className="bakery-bottom-nav__link"
+              onClick={action.onSelect}
+              type="button"
+            >
+              {action.icon}
+              <span
+                className="bakery-bottom-nav__label"
+                data-rail="truncation-allowed"
+              >
+                {action.label}
+              </span>
+            </button>
           </li>
         ))}
         {more
