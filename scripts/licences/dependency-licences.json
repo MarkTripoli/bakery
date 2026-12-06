@@ -1,25 +1,25 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "1ccface6a532298c7bd47691402a0f6972a64c56babe445eb4419f6ee41cbd57",
-    "deno.lock": "126646a56ae7516da1392c7844d5905d3b70a01235362255e5dd05d48bb290bd"
+    "pnpm-lock.yaml": "a27541d488183256629657cc8a055edca0722f953056b8c25b4400e2ba64aa23",
+    "deno.lock": "89acef7c93a64c4250ca395ffced532943c6d909547d81a6250a9c9e471f5b2f"
   },
   "summary": {
-    "total": 1583,
+    "total": 1588,
     "byEcosystem": {
-      "pnpm": 831,
+      "pnpm": 836,
       "deno-npm": 750,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1531,
+      "allowed": 1536,
       "exception": 1,
       "pendingOwnerDecision": 51,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 805,
+        "allowed": 810,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -7089,6 +7089,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@eslint/js",
+      "version": "10.0.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@eslint/object-schema",
       "version": "3.0.5",
       "licence": "Apache-2.0",
@@ -9625,6 +9633,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@typescript-eslint/eslint-plugin",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@typescript-eslint/parser",
       "version": "8.74.0",
       "licence": "MIT",
@@ -9657,6 +9673,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@typescript-eslint/type-utils",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@typescript-eslint/types",
       "version": "8.74.0",
       "licence": "MIT",
@@ -9666,6 +9690,14 @@
     {
       "ecosystem": "pnpm",
       "name": "@typescript-eslint/typescript-estree",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/utils",
       "version": "8.74.0",
       "licence": "MIT",
       "resolution": "package.json",
@@ -10963,6 +10995,14 @@
       "ecosystem": "pnpm",
       "name": "ignore",
       "version": "5.3.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "ignore",
+      "version": "7.0.17",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"

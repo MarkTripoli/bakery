@@ -153,7 +153,6 @@ test.describe("auth journey", () => {
 
   // Playwright requires an object destructuring pattern here to recognise
   // the hook's fixture parameter.
-  // deno-lint-ignore no-empty-pattern
   test.beforeEach(({}, testInfo) => {
     test.skip(
       testInfo.project.name !== AUTH_BOOTSTRAP_PROJECT,
@@ -275,7 +274,6 @@ test.describe("auth journey", () => {
     organizationId = seeded.organizationId;
   });
 
-  // deno-lint-ignore no-empty-pattern
   test.afterAll(({}, workerInfo) => {
     if (workerInfo.project.name !== AUTH_BOOTSTRAP_PROJECT) return;
     // Best-effort: an interrupted assertion 8 could leave the admin's

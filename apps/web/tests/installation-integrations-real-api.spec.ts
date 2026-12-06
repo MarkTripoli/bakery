@@ -173,7 +173,6 @@ test.describe("installation integrations against the real API", () => {
       "the fixture default only applies when BAKERY_ENV=test",
   );
 
-  // deno-lint-ignore no-empty-pattern
   test.beforeEach(({}, testInfo) => {
     test.skip(
       testInfo.project.name !== "desktop-shared-admin",
@@ -181,7 +180,6 @@ test.describe("installation integrations against the real API", () => {
     );
   });
 
-  // deno-lint-ignore no-empty-pattern
   test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
     deno("web-auth-seed", [ADMIN_EMAIL], {

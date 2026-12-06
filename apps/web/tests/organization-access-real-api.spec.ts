@@ -256,7 +256,6 @@ test.describe("organization access against the real API", () => {
       "the fixture default only applies when BAKERY_ENV=test",
   );
 
-  // deno-lint-ignore no-empty-pattern
   test.beforeEach(({}, testInfo) => {
     test.skip(
       testInfo.project.name !== "desktop-shared-admin",
@@ -266,7 +265,6 @@ test.describe("organization access against the real API", () => {
 
   let organizationA: string;
 
-  // deno-lint-ignore no-empty-pattern
   test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
     const output = runScript(seedScriptPath, [ADMIN_EMAIL], {

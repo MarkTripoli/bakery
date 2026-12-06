@@ -25,6 +25,7 @@ const TS_EXPECT_ERROR_PATTERN = new RegExp(
   `${TS_EXPECT_ERROR}\\b:?(\\s*(\\S.*))?`,
 );
 const BARE_DENO_LINT_IGNORE = /\/\/\s*deno-lint-ignore(?:-file)?\s*$/;
+const ESLINT_DIRECTIVE = /(?:\/\/|\/\*)\s*eslint-(?:disable|enable)\b/;
 
 /**
  * Rules that guard the integration boundaries (chapter 09 section 12.8, rail B4).
@@ -114,6 +115,17 @@ export function findSuppressionViolations(
         path,
         line: lineNumber,
         reason: `${TS_EXPECT_ERROR} needs an inline reason`,
+        text: trimmed,
+      });
+      continue;
+    }
+
+    if (ESLINT_DIRECTIVE.test(line)) {
+      violations.push({
+        path,
+        line: lineNumber,
+        reason:
+          "inline eslint directives are banned; set the rule in packages/lint/eslint.config.mjs",
         text: trimmed,
       });
       continue;

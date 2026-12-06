@@ -9,7 +9,6 @@ import {
   runtimeGlobalQuery,
   servedBuildIdentityIssues,
   storyUrl,
-  // deno-lint-ignore no-sloppy-imports
 } from "../scripts/capture-stories.mjs";
 
 export {

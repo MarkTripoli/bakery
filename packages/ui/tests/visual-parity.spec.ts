@@ -33,14 +33,10 @@ import {
   sourceRefreshed,
   uxRulingRefreshIssue,
   validateCycle,
-  // deno-lint-ignore no-sloppy-imports
 } from "../scripts/compare-paper.mjs";
 import { excludedResult } from "../scripts/compare-paper.mjs";
 // Playwright executes the .mjs runtime; its .d.mts sidecar supplies types.
-import {
-  scorePixels,
-  // deno-lint-ignore no-sloppy-imports
-} from "../scripts/image-score.mjs";
+import { scorePixels } from "../scripts/image-score.mjs";
 import type {
   ScorePixelsIssue,
   ScorePixelsResult,
@@ -52,19 +48,14 @@ import {
   includePaperCases,
   selectCases,
   sourceIdentity,
-  // deno-lint-ignore no-sloppy-imports
 } from "../scripts/capture-stories.mjs";
 // Playwright executes the .mjs runtime; its .d.mts sidecar supplies types.
-import {
-  deviceChromeDrift,
-  // deno-lint-ignore no-sloppy-imports
-} from "../scripts/render-enterprise-references.mjs";
+import { deviceChromeDrift } from "../scripts/render-enterprise-references.mjs";
 // Playwright executes the .mjs runtime; its .d.mts sidecar supplies types.
 import {
   captureCaseFor,
   routeOwnedPaths,
   selectDesignCases,
-  // deno-lint-ignore no-sloppy-imports
 } from "../scripts/capture-enterprise.mjs";
 // Playwright executes the .mjs runtime; its .d.mts sidecar supplies types.
 import {
@@ -76,7 +67,6 @@ import {
   isSiteManifest,
   manifestProfile,
   plannedCases,
-  // deno-lint-ignore no-sloppy-imports
 } from "../scripts/paper-manifests.mjs";
 
 const compatibleCandidate = {

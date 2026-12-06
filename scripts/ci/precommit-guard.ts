@@ -52,7 +52,7 @@ function normalise(path: string): string {
   return path.replace(/^(\.\/)+/, "");
 }
 
-/** True when `path` falls under a deno.json exclude entry. An entry ending in
+/** True when `path` falls under an exclude entry. An entry ending in
  *  `/` matches that directory and everything below it; any other entry
  *  matches the exact path or a directory of that name. Entries are literal:
  *  `*` is not expanded. */
@@ -65,16 +65,6 @@ export function isExcluded(path: string, excludes: Iterable<string>): boolean {
     if (target === entry || target.startsWith(directory)) return true;
   }
   return false;
-}
-
-/** Paths excluded from `deno lint` in deno.json; passing only excluded files
- *  makes Deno exit 1 with "No target files found". Entries ending in `/`
- *  exclude every file under that directory. */
-async function excludedPaths(): Promise<string[]> {
-  const config = JSON.parse(await readFile("deno.json", "utf8")) as {
-    lint?: { exclude?: string[] };
-  };
-  return config.lint?.exclude ?? [];
 }
 
 async function run(command: string, args: string[]): Promise<number> {
@@ -103,16 +93,18 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const deno = "deno";
-  const lintExcluded = await excludedPaths();
-  const lintFiles = files.filter((file) => !isExcluded(file, lintExcluded));
-  const lintCode = lintFiles.length === 0 ? 0 : await run(deno, [
-    "lint",
-    ...lintFiles,
+  const lintCode = await run(process.execPath, [
+    "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+    "packages/lint/node_modules/eslint/bin/eslint.js",
+    "--quiet",
+    "--no-warn-ignored",
+    "--config",
+    "packages/lint/eslint.config.mjs",
+    ...files,
   ]);
   if (lintCode !== 0) {
     console.error(
-      "[bakery] deno lint failed. Fix the issues before committing.",
+      "[bakery] eslint failed. Fix the issues before committing.",
     );
     process.exit(1);
   }

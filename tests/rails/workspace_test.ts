@@ -87,15 +87,16 @@ Deno.test("lint gate names every workspace package directory", async () => {
   assert(directories.length >= 5);
   const formatterIncludes = JSON.parse(await read("dprint.json"))
     .includes as string[];
-  const lintCommand = rootPackage.scripts.lint as string;
+  const lintRoots = (rootPackage.scripts["lint:code"] as string).split(" ");
+  assertEquals(rootPackage.scripts.lint.includes("pnpm lint:code"), true);
   for (const directory of directories) {
     assert(
       formatterIncludes.some((pattern) => pattern.startsWith(`${directory}/`)),
       `dprint.json must include ${directory}`,
     );
     assert(
-      lintCommand.includes(`${directory} `),
-      `lint must name ${directory}`,
+      lintRoots.some((root) => directory.startsWith(`${root}/`)),
+      `lint:code must cover ${directory}`,
     );
   }
 });

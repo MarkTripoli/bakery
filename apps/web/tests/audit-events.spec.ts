@@ -189,8 +189,6 @@ for (
 const ADA_ID = "00000000-0000-4000-8000-0000000000a1";
 const BOT_ID = "00000000-0000-4000-8000-0000000000a2";
 
-type OrgRow = Row & { outcomeOverride?: string };
-
 function orgRow(
   index: number,
   overrides: Partial<Row> = {},

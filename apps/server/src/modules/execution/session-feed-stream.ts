@@ -14,7 +14,6 @@ const POLL_MS = 1_000;
 const HEARTBEAT_MS = 15_000;
 
 type FeedPage = ContractOutput<"SessionFeed">;
-type FeedItem = FeedPage["items"][number];
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
