@@ -1,7 +1,4 @@
 import { assertEquals, assertThrows } from "@std/assert";
-import { connect, createServer } from "node:net";
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import {
   EgressEntryInvalidError,
   endpointKey,
@@ -10,7 +7,6 @@ import {
   parseEgressList,
   parseRouteMap,
   planEgress,
-  serveOuterRelay,
 } from "../../apps/worker/src/egress.ts";
 import { readWorkerLaunchPermissions } from "../../apps/worker/src/config.ts";
 
@@ -76,65 +72,6 @@ Deno.test("a plan keeps loopback in place, gives each name one address and adds 
     "127.0.0.1 localhost\n::1 localhost\n127.77.0.1 api.example.com\n127.77.0.2 other.example.com\n",
   );
   assertEquals(parseRouteMap(formatRouteMap(plan)), plan.routes);
-});
-
-async function listener(): Promise<{
-  port: number;
-  hits: () => number;
-  close: () => void;
-}> {
-  let hits = 0;
-  const server = createServer((socket) => {
-    hits += 1;
-    socket.end("served");
-  });
-  await new Promise<void>((resolve) =>
-    server.listen(0, "127.0.0.1", () => resolve())
-  );
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("bound");
-  return { port: address.port, hits: () => hits, close: () => server.close() };
-}
-
-async function ask(socketPath: string, request: string): Promise<string> {
-  return await new Promise((resolve) => {
-    const socket = connect(socketPath);
-    let received = "";
-    socket.on("connect", () => socket.write(request));
-    socket.on("data", (chunk) => received += chunk);
-    socket.on("error", () => resolve(received));
-    socket.on("close", () => resolve(received));
-    setTimeout(() => {
-      socket.destroy();
-      resolve(received);
-    }, 1500);
-  });
-}
-
-Deno.test("the outside relay dials only an exactly listed endpoint", async () => {
-  const listed = await listener();
-  const unlisted = await listener();
-  const directory = mkdtempSync(join("/var/tmp", "bakery-egress-test-"));
-  const socketPath = join(directory, "relay.sock");
-  const relay = serveOuterRelay(socketPath, [
-    { host: "127.0.0.1", port: listed.port },
-  ]);
-  await new Promise<void>((resolve) => relay.on("listening", () => resolve()));
-  try {
-    assertEquals(
-      await ask(socketPath, `127.0.0.1:${listed.port}\n`),
-      "served",
-    );
-    assertEquals(await ask(socketPath, `127.0.0.1:${unlisted.port}\n`), "");
-    assertEquals(await ask(socketPath, `localhost:${listed.port}\n`), "");
-    assertEquals(await ask(socketPath, "x".repeat(400)), "");
-    assertEquals([listed.hits(), unlisted.hits()], [1, 0]);
-  } finally {
-    relay.close();
-    listed.close();
-    unlisted.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
 });
 
 Deno.test("harness hosts and the operator list join the worker grants, and the tool gateway listener stays out of egress", () => {

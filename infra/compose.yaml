@@ -420,6 +420,7 @@ services:
     build:
       context: ..
       dockerfile: apps/worker/Dockerfile
+    pull_policy: build
     working_dir: /workspace
     command:
       - sh

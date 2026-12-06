@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
+import { randomUUID } from "node:crypto";
+import { connect, createServer, type Server } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { serveOuterRelay } from "../../apps/worker/src/egress.ts";
 
 const egressLauncher = new URL(
   "../../infra/exec-boundary/egress.sh",
@@ -17,11 +20,17 @@ type Result = { code: number | null; out: string; err: string };
 
 type Target = { port: number; hits: () => number; server: Server };
 
+const TOKEN = `probe-${randomUUID()}`;
+
 async function target(label: string): Promise<Target> {
   let hits = 0;
   const server = createServer((socket) => {
-    hits += 1;
-    socket.end(label);
+    socket.on("data", (chunk) => {
+      if (!chunk.toString().includes(TOKEN)) return;
+      hits += 1;
+      socket.end(label);
+    });
+    socket.on("error", () => socket.destroy());
   });
   await new Promise<void>((resolve) =>
     server.listen(0, "127.0.0.1", () => resolve())
@@ -67,14 +76,14 @@ const reach = `
 const net = require("node:net");
 const cp = require("node:child_process");
 const attempt = (host, port) => new Promise((resolve) => {
-  const socket = net.connect({ host, port });
+  const socket = net.connect({ host, port }, () => socket.write(process.env.TOKEN + "\\n"));
   let data = "";
   socket.on("data", (chunk) => data += chunk);
   socket.on("error", (error) => resolve(error.code));
   socket.on("close", () => resolve("got:" + data));
   setTimeout(() => { socket.destroy(); resolve("timeout"); }, 4000);
 });
-const childAttempt = (port) => cp.spawnSync("/usr/bin/bash", ["-c", "exec 3<>/dev/tcp/127.0.0.1/" + port + "; head -c 8 <&3"], { encoding: "utf8", timeout: 6000 });
+const childAttempt = (port) => cp.spawnSync("/usr/bin/bash", ["-c", "exec 3<>/dev/tcp/127.0.0.1/" + port + "; echo " + process.env.TOKEN + " >&3; head -c 8 <&3"], { encoding: "utf8", timeout: 6000 });
 (async () => {
   const [listed, unlisted, listedName, internet] = [
     await attempt("127.0.0.1", Number(process.env.LISTED)),
@@ -100,7 +109,7 @@ Deno.test("inside the egress boundary the worker and its children reach a listed
   try {
     const result = await runInside(
       `127.0.0.1:${listed.port},named.test:${listed.port}`,
-      `process.env.LISTED=${
+      `process.env.TOKEN=${JSON.stringify(TOKEN)};process.env.LISTED=${
         JSON.stringify(String(listed.port))
       };process.env.UNLISTED=${JSON.stringify(String(unlisted.port))};${reach}`,
     );
@@ -141,12 +150,151 @@ Deno.test("a bad allowlist stops the launch before the command runs", async () =
 
 Deno.test("the relay and its scratch directory are gone when the command ends", async () => {
   const before = new Set(
-    readdirSync("/var/tmp").filter((name) => name.startsWith("bakery-egress-")),
+    readdirSync(tmpdir()).filter((name) => name.startsWith("bakery-egress-")),
   );
   const result = await runInside("127.0.0.1:9", "process.exit(3)");
   assertEquals(result.code, 3, result.err);
-  const after = readdirSync("/var/tmp").filter((name) =>
+  const after = readdirSync(tmpdir()).filter((name) =>
     name.startsWith("bakery-egress-") && !before.has(name)
   );
   assertEquals(after, []);
+});
+async function ask(socketPath: string, request: string): Promise<string> {
+  return await new Promise((resolve) => {
+    const socket = connect(socketPath);
+    let received = "";
+    socket.on("connect", () => socket.write(request));
+    socket.on("data", (chunk) => received += chunk);
+    socket.on("error", () => resolve(received));
+    socket.on("close", () => resolve(received));
+    setTimeout(() => {
+      socket.destroy();
+      resolve(received);
+    }, 1500);
+  });
+}
+
+Deno.test("the outside relay dials only an exactly listed endpoint", async () => {
+  const listed = await target("served");
+  const unlisted = await target("leaked");
+  const directory = mkdtempSync(join(tmpdir(), "bakery-egress-relay-"));
+  const socketPath = join(directory, "relay.sock");
+  const relay = serveOuterRelay(socketPath, [
+    { host: "127.0.0.1", port: listed.port },
+  ]);
+  await new Promise<void>((resolve) => relay.on("listening", () => resolve()));
+  try {
+    assertEquals(
+      await ask(socketPath, `127.0.0.1:${listed.port}\n${TOKEN}\n`),
+      "served",
+    );
+    assertEquals(
+      await ask(socketPath, `127.0.0.1:${unlisted.port}\n${TOKEN}\n`),
+      "",
+    );
+    assertEquals(
+      await ask(socketPath, `localhost:${listed.port}\n${TOKEN}\n`),
+      "",
+    );
+    assertEquals(await ask(socketPath, "x".repeat(400)), "");
+    assertEquals([listed.hits(), unlisted.hits()], [1, 0]);
+  } finally {
+    relay.close();
+    listed.server.close();
+    unlisted.server.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+const REPOSITORY = new URL("../../", import.meta.url).pathname;
+
+Deno.test({
+  name:
+    "the egress boundary starts inside the worker image under the compose security options",
+  ignore: Deno.env.get("BAKERY_TEST_DOCKER") !== "1",
+  fn: async () => {
+    const tag = "bakery-worker-egress-test:local";
+    const run = (args: string[]): Promise<Result> =>
+      new Promise((resolve) => {
+        const child = spawn("docker", args, { cwd: REPOSITORY });
+        let out = "";
+        let err = "";
+        child.stdout.on("data", (chunk) => out += chunk);
+        child.stderr.on("data", (chunk) => err += chunk);
+        child.on("close", (code) => resolve({ code, out, err }));
+      });
+    const build = await run([
+      "build",
+      "-q",
+      "-f",
+      "apps/worker/Dockerfile",
+      "-t",
+      tag,
+      ".",
+    ]);
+    assertEquals(build.code, 0, build.err);
+    try {
+      const inside = `
+const net = require("node:net");
+console.log("uid " + process.getuid());
+console.log(require("node:fs").readFileSync("/etc/hosts", "utf8"));
+net.connect({ host: "1.1.1.1", port: 80 }).on("error", (error) => {
+  console.log("internet " + error.code);
+  process.exit(0);
+});
+setTimeout(() => process.exit(1), 4000);`;
+      const result = await run([
+        "run",
+        "--rm",
+        "--cap-drop",
+        "ALL",
+        "--cap-add",
+        "CHOWN",
+        "--cap-add",
+        "SETUID",
+        "--cap-add",
+        "SETGID",
+        "--security-opt",
+        "no-new-privileges:true",
+        "--security-opt",
+        "seccomp=./infra/exec-boundary/seccomp.json",
+        "--security-opt",
+        "systempaths=unconfined",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,nodev",
+        "-v",
+        `${REPOSITORY}apps/worker:/workspace/apps/worker:ro`,
+        "-v",
+        `${REPOSITORY}infra/exec-boundary:/workspace/infra/exec-boundary:ro`,
+        tag,
+        "setpriv",
+        "--reuid=1000",
+        "--regid=1000",
+        "--clear-groups",
+        "bash",
+        "/workspace/infra/exec-boundary/egress.sh",
+        "--node",
+        "/usr/local/bin/node",
+        "--script",
+        "/workspace/apps/worker/scripts/egress-relay.ts",
+        "--allow",
+        "api.example.com:443",
+        "--",
+        "--ro-root",
+        "--proc",
+        "--env",
+        "PATH",
+        "--",
+        "/usr/local/bin/node",
+        "-e",
+        inside,
+      ]);
+      assertEquals(result.code, 0, result.err);
+      assertStringIncludes(result.out, "uid 1000");
+      assertStringIncludes(result.out, "127.77.0.1 api.example.com");
+      assertStringIncludes(result.out, "internet ENETUNREACH");
+    } finally {
+      await run(["rmi", "-f", tag]);
+    }
+  },
 });

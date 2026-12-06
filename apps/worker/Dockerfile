@@ -9,8 +9,9 @@ RUN set -eu; \
     ca-certificates \
     coreutils \
     git \
+    iproute2 \
     procps \
     util-linux; \
   rm -rf /var/lib/apt/lists/*; \
-  test -x /usr/bin/bwrap && test -x /usr/bin/ldd && test -x /usr/bin/git && test -x /usr/bin/mktemp && test -x /usr/local/bin/node
+  test -x /usr/bin/bwrap && test -x /usr/bin/ldd && test -x /usr/bin/git && test -x /usr/bin/mktemp && test -x /usr/bin/ip && test -x /usr/bin/unshare && test -x /usr/local/bin/node
 WORKDIR /workspace

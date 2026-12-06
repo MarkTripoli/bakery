@@ -35,7 +35,7 @@ done
 [ -x "$MKTEMP" ] || refuse "no mktemp"
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || refuse "unreadable launcher directory"
-runtime=$("$MKTEMP" -d /var/tmp/bakery-egress-XXXXXXXX) || refuse "no scratch directory"
+runtime=$("$MKTEMP" -d -t bakery-egress-XXXXXXXX) || refuse "no scratch directory"
 outer=
 sandbox=
 

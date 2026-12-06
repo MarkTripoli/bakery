@@ -1,10 +1,15 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { assertEquals } from "@std/assert";
 import {
   isNetAllowed,
   parseNetAllowlist,
 } from "../../apps/worker/src/net-guard.ts";
+
+const NODE = process.versions.deno === undefined
+  ? process.execPath
+  : execFileSync("node", ["-p", "process.execPath"], { encoding: "utf8" })
+    .trim();
 
 const bootstrap = fileURLToPath(
   new URL("../../apps/worker/src/net-guard-bootstrap.ts", import.meta.url),
@@ -194,7 +199,7 @@ async function drive(): Promise<{
   connectedToOther: boolean;
 }> {
   const child = spawn(
-    process.execPath,
+    NODE,
     ["--input-type=module", "-e", DRIVER],
     {
       env: { GUARD_BOOTSTRAP: bootstrap, GUARD_PROBE: PROBE },
