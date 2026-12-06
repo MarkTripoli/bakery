@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { glob } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,15 @@ const concurrency = option("concurrency", 3);
 const fileTimeoutMs = option("file-timeout-ms", 1_200_000);
 const idleMs = option("idle-ms", 150_000);
 const testTimeoutMs = option("test-timeout-ms", 120_000);
+function textOption(name) {
+  const prefix = `--${name}=`;
+  return process.argv.find((arg) => arg.startsWith(prefix))?.slice(
+    prefix.length,
+  );
+}
+
+const stopFile = textOption("stop-file");
+const showProgress = process.argv.includes("--progress");
 const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 
 async function expand() {
@@ -99,10 +109,22 @@ const queue = [...files];
 const totals = { tests: 0, pass: 0, fail: 0, skipped: 0 };
 const failed = [];
 const hungFiles = [];
+const notStarted = [];
+
+function stopRequested() {
+  return stopFile !== undefined && existsSync(stopFile);
+}
 
 async function worker() {
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (stopRequested()) {
+      notStarted.push(file, ...queue.splice(0));
+      return;
+    }
     const result = await runFile(file);
+    if (showProgress) {
+      process.stdout.write(`done ${file} exit ${result.code}\n`);
+    }
     for (const key of Object.keys(totals)) {
       totals[key] += count(result.output, key);
     }
@@ -132,6 +154,12 @@ for (const file of failed) {
 for (const file of hungFiles) {
   process.stdout.write(`hung file: ${file}\n`);
 }
+for (const file of notStarted.sort()) {
+  process.stdout.write(`not started: ${file}\n`);
+}
 process.exit(
-  files.length > 0 && failed.length + hungFiles.length === 0 ? 0 : 1,
+  files.length > 0 &&
+    failed.length + hungFiles.length + notStarted.length === 0
+    ? 0
+    : 1,
 );
