@@ -54,6 +54,12 @@
 .ui-menu button[aria-pressed="true"] {
   background: var(--bg-selected);
 }
+.ui-menu a[aria-disabled="true"],
+.ui-menu button:disabled {
+  background: transparent;
+  color: var(--ink-ghost);
+  cursor: not-allowed;
+}
 .ui-command,
 .ui-menu {
   background: var(--bg-workspace);
@@ -2047,6 +2053,22 @@
 /* A combobox that failed validation has the same destructive border as a text field. */
 .ui-combobox select[aria-invalid="true"] {
   border-color: var(--status-red);
+}
+.ui-combobox[data-state="loading"] select {
+  animation: ui-combobox-loading var(--duration-disclosure) var(--ease-standard)
+    infinite alternate;
+  background: var(--bg-subtle);
+  cursor: progress;
+}
+@keyframes ui-combobox-loading {
+  to {
+    opacity: 0.56;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-combobox[data-state="loading"] select {
+    animation: none;
+  }
 }
 /* Column headings kept for assistive technology and hidden visually, for a
    table whose rows explain themselves. */

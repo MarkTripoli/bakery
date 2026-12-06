@@ -338,10 +338,12 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 }
 .ui-switch input:checked::after {
   background: var(--accent-ink);
-  translate: calc(var(--size-switch) - var(--size-checkbox) - var(--space-0-5)) -50%;
+  translate: calc(var(--size-switch) - var(--size-checkbox) - var(--space-0-5))
+    -50%;
 }
 :dir(rtl) .ui-switch input:checked::after {
-  translate: calc(var(--size-checkbox) + var(--space-0-5) - var(--size-switch)) -50%;
+  translate: calc(var(--size-checkbox) + var(--space-0-5) - var(--size-switch))
+    -50%;
 }
 .ui-switch[data-state="disabled"],
 .ui-checkbox[data-state="disabled"] {
@@ -349,6 +351,12 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 }
 .ui-switch input:disabled {
   cursor: not-allowed;
+}
+.ui-checkbox[data-state="invalid"] input,
+.ui-radio[data-state="invalid"] input {
+  accent-color: var(--status-red);
+  outline: var(--border-default) solid var(--status-red);
+  outline-offset: var(--space-0-5);
 }
 .ui-switch input:disabled::before {
   background: var(--ink-ghost);
