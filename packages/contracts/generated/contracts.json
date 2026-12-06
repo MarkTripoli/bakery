@@ -24540,6 +24540,7 @@
                   "workflow.noop",
                   "workflow.stop",
                   "human.approval",
+                  "workflow.child_run",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -86037,6 +86038,185 @@
           "additionalProperties": false,
           "description": "The second ask of a waiting Notify step: who to ask, and after how many hours of no response."
         },
+        "WorkflowChildRunInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The published workflow version the seat runs, pinned when the workflow is published; a version of the workflow the seat sits in is refused."
+            },
+            "with": {
+              "description": "Value for each input the called workflow declares, bound exactly to its declared inputs; each value is a literal or what the seat may read when it is visited. WorkflowChildRunInput.with must contain at most 65536 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowChildRunInput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/WorkflowChildRunInput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 65536
+            },
+            "handoff": {
+              "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. WorkflowChildRunInput.handoff must contain at most 64 items.",
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. Each array item follows this format."
+              }
+            }
+          },
+          "required": [
+            "version",
+            "with"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the workflow.child_run workflow action: the seat of a team that runs another published workflow as its own run. The visit starts a child run of the pinned version with these inputs and waits for it to end."
+        },
+        "WorkflowChildRunInput____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowChildRunInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowChildRunInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowChildRunInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowChildRunInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
         "PeopleTagInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -90031,6 +90211,7 @@
                 "workflow.noop",
                 "workflow.stop",
                 "human.approval",
+                "workflow.child_run",
                 "people.tag",
                 "artifact.publish",
                 "memory.promote",
@@ -107118,6 +107299,75 @@
                 }
               ],
               "description": "RunStep.seatMemory may be null in this transport value."
+            },
+            "childRun": {
+              "description": "RunStep.childRun may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Stable UUID of the child run."
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "waiting_input",
+                        "waiting_capacity",
+                        "paused",
+                        "canceling",
+                        "canceled",
+                        "completed",
+                        "failed",
+                        "blocked",
+                        "needs_human"
+                      ],
+                      "description": "Current lifecycle status of the child run."
+                    },
+                    "workflowName": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Name of the workflow the child run runs."
+                    },
+                    "versionNumber": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Revision of the pinned workflow version the child run runs."
+                    },
+                    "spentUsd": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                      "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "workflowName",
+                    "versionNumber",
+                    "spentUsd"
+                  ],
+                  "additionalProperties": false,
+                  "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -167700,6 +167950,38 @@
                         "description": "Null indicates that the value is unavailable."
                       }
                     ]
+                  },
+                  "parentRun": {
+                    "description": "Run.parentRun may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID of the parent run."
+                          },
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -168505,6 +168787,75 @@
                       }
                     ],
                     "description": "RunStep.seatMemory may be null in this transport value."
+                  },
+                  "childRun": {
+                    "description": "RunStep.childRun may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID of the child run."
+                          },
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "waiting_input",
+                              "waiting_capacity",
+                              "paused",
+                              "canceling",
+                              "canceled",
+                              "completed",
+                              "failed",
+                              "blocked",
+                              "needs_human"
+                            ],
+                            "description": "Current lifecycle status of the child run."
+                          },
+                          "workflowName": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Name of the workflow the child run runs."
+                          },
+                          "versionNumber": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Revision of the pinned workflow version the child run runs."
+                          },
+                          "spentUsd": {
+                            "type": "string",
+                            "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                            "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "status",
+                          "workflowName",
+                          "versionNumber",
+                          "spentUsd"
+                        ],
+                        "additionalProperties": false,
+                        "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -188685,6 +189036,91 @@
           "additionalProperties": false,
           "description": "How much of its route seat's memory a run step was given when it was dispatched, and which seat that memory belongs to."
         },
+        "RunStepChildRun": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the child run."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Which run of its own task the child run is, counted from 1 by creation order."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "waiting_input",
+                "waiting_capacity",
+                "paused",
+                "canceling",
+                "canceled",
+                "completed",
+                "failed",
+                "blocked",
+                "needs_human"
+              ],
+              "description": "Current lifecycle status of the child run."
+            },
+            "workflowName": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Name of the workflow the child run runs."
+            },
+            "versionNumber": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision of the pinned workflow version the child run runs."
+            },
+            "spentUsd": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+              "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+            }
+          },
+          "required": [
+            "id",
+            "number",
+            "status",
+            "workflowName",
+            "versionNumber",
+            "spentUsd"
+          ],
+          "additionalProperties": false,
+          "description": "The child run a team seat filled by a workflow started on its visit."
+        },
+        "RunParentRun": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the parent run."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+            }
+          },
+          "required": [
+            "id",
+            "number"
+          ],
+          "additionalProperties": false,
+          "description": "The run whose team seat started this run."
+        },
         "CheckObservation": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -194926,6 +195362,38 @@
                   ],
                   "additionalProperties": false,
                   "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "parentRun": {
+              "description": "Run.parentRun may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Stable UUID of the parent run."
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
                 },
                 {
                   "type": "null",
@@ -206589,6 +207057,7 @@
                 "workflow.noop",
                 "workflow.stop",
                 "human.approval",
+                "workflow.child_run",
                 "people.tag",
                 "artifact.publish",
                 "memory.promote",
@@ -206756,6 +207225,7 @@
                       "workflow.noop",
                       "workflow.stop",
                       "human.approval",
+                      "workflow.child_run",
                       "people.tag",
                       "artifact.publish",
                       "memory.promote",
@@ -206976,6 +207446,7 @@
                 "workflow.noop",
                 "workflow.stop",
                 "human.approval",
+                "workflow.child_run",
                 "people.tag",
                 "artifact.publish",
                 "memory.promote",
@@ -207255,6 +207726,7 @@
                       "workflow.noop",
                       "workflow.stop",
                       "human.approval",
+                      "workflow.child_run",
                       "people.tag",
                       "artifact.publish",
                       "memory.promote",
@@ -326835,6 +327307,191 @@
           "additionalProperties": false,
           "description": "SplitOutput is the pinned worker action output contract."
         },
+        "WorkflowChildRunOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "handoff": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1200,
+                  "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+                }
+              },
+              "required": [
+                "to",
+                "summary"
+              ],
+              "additionalProperties": false,
+              "description": "Where the seat hands the work once the child run succeeded: the child's to when it names one of the seat's paths, else the seat's first path, and the child's summary or its outputs in brief."
+            },
+            "outputs": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowChildRunOutput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/WorkflowChildRunOutput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "The outputs the child workflow declares, as its run ended with them."
+            }
+          },
+          "required": [
+            "handoff",
+            "outputs"
+          ],
+          "additionalProperties": false,
+          "description": "WorkflowChildRunOutput is the pinned worker action output contract."
+        },
+        "WorkflowChildRunOutput____schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowChildRunOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowChildRunOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowChildRunOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowChildRunOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
         "PeopleTagOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -349946,6 +350603,187 @@
       "additionalProperties": false,
       "description": "The second ask of a waiting Notify step: who to ask, and after how many hours of no response."
     },
+    "WorkflowChildRunInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The published workflow version the seat runs, pinned when the workflow is published; a version of the workflow the seat sits in is refused."
+        },
+        "with": {
+          "description": "Value for each input the called workflow declares, bound exactly to its declared inputs; each value is a literal or what the seat may read when it is visited. WorkflowChildRunInput.with must contain at most 65536 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 65536
+        },
+        "handoff": {
+          "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. WorkflowChildRunInput.handoff must contain at most 64 items.",
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit. Each array item follows this format."
+          }
+        }
+      },
+      "required": [
+        "version",
+        "with"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the workflow.child_run workflow action: the seat of a team that runs another published workflow as its own run. The visit starts a child run of the pinned version with these inputs and waits for it to end.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
     "PeopleTagInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -353958,6 +354796,7 @@
             "workflow.noop",
             "workflow.stop",
             "human.approval",
+            "workflow.child_run",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -371089,6 +371928,75 @@
             }
           ],
           "description": "RunStep.seatMemory may be null in this transport value."
+        },
+        "childRun": {
+          "description": "RunStep.childRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the child run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "waiting_input",
+                    "waiting_capacity",
+                    "paused",
+                    "canceling",
+                    "canceled",
+                    "completed",
+                    "failed",
+                    "blocked",
+                    "needs_human"
+                  ],
+                  "description": "Current lifecycle status of the child run."
+                },
+                "workflowName": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Name of the workflow the child run runs."
+                },
+                "versionNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Revision of the pinned workflow version the child run runs."
+                },
+                "spentUsd": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                  "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "status",
+                "workflowName",
+                "versionNumber",
+                "spentUsd"
+              ],
+              "additionalProperties": false,
+              "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -431873,6 +432781,38 @@
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "parentRun": {
+                "description": "Run.parentRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the parent run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -432678,6 +433618,75 @@
                   }
                 ],
                 "description": "RunStep.seatMemory may be null in this transport value."
+              },
+              "childRun": {
+                "description": "RunStep.childRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the child run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "running",
+                          "waiting_input",
+                          "waiting_capacity",
+                          "paused",
+                          "canceling",
+                          "canceled",
+                          "completed",
+                          "failed",
+                          "blocked",
+                          "needs_human"
+                        ],
+                        "description": "Current lifecycle status of the child run."
+                      },
+                      "workflowName": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Name of the workflow the child run runs."
+                      },
+                      "versionNumber": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Revision of the pinned workflow version the child run runs."
+                      },
+                      "spentUsd": {
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                        "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number",
+                      "status",
+                      "workflowName",
+                      "versionNumber",
+                      "spentUsd"
+                    ],
+                    "additionalProperties": false,
+                    "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -452910,6 +453919,91 @@
       "additionalProperties": false,
       "description": "How much of its route seat's memory a run step was given when it was dispatched, and which seat that memory belongs to."
     },
+    "RunStepChildRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID of the child run."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Which run of its own task the child run is, counted from 1 by creation order."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting_input",
+            "waiting_capacity",
+            "paused",
+            "canceling",
+            "canceled",
+            "completed",
+            "failed",
+            "blocked",
+            "needs_human"
+          ],
+          "description": "Current lifecycle status of the child run."
+        },
+        "workflowName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Name of the workflow the child run runs."
+        },
+        "versionNumber": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Revision of the pinned workflow version the child run runs."
+        },
+        "spentUsd": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+          "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "status",
+        "workflowName",
+        "versionNumber",
+        "spentUsd"
+      ],
+      "additionalProperties": false,
+      "description": "The child run a team seat filled by a workflow started on its visit."
+    },
+    "RunParentRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID of the parent run."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+        }
+      },
+      "required": [
+        "id",
+        "number"
+      ],
+      "additionalProperties": false,
+      "description": "The run whose team seat started this run."
+    },
     "CheckObservation": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -459151,6 +460245,38 @@
               ],
               "additionalProperties": false,
               "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "parentRun": {
+          "description": "Run.parentRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the parent run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                }
+              },
+              "required": [
+                "id",
+                "number"
+              ],
+              "additionalProperties": false,
+              "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",
@@ -470836,6 +471962,7 @@
             "workflow.noop",
             "workflow.stop",
             "human.approval",
+            "workflow.child_run",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -471003,6 +472130,7 @@
                   "workflow.noop",
                   "workflow.stop",
                   "human.approval",
+                  "workflow.child_run",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -471223,6 +472351,7 @@
             "workflow.noop",
             "workflow.stop",
             "human.approval",
+            "workflow.child_run",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -471502,6 +472631,7 @@
                   "workflow.noop",
                   "workflow.stop",
                   "human.approval",
+                  "workflow.child_run",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -591231,6 +592361,193 @@
       ],
       "additionalProperties": false,
       "description": "SplitOutput is the pinned worker action output contract."
+    },
+    "WorkflowChildRunOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "handoff": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+            }
+          },
+          "required": [
+            "to",
+            "summary"
+          ],
+          "additionalProperties": false,
+          "description": "Where the seat hands the work once the child run succeeded: the child's to when it names one of the seat's paths, else the seat's first path, and the child's summary or its outputs in brief."
+        },
+        "outputs": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "The outputs the child workflow declares, as its run ended with them."
+        }
+      },
+      "required": [
+        "handoff",
+        "outputs"
+      ],
+      "additionalProperties": false,
+      "description": "WorkflowChildRunOutput is the pinned worker action output contract.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
     },
     "PeopleTagOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

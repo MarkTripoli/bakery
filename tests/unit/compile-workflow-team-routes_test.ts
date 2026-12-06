@@ -623,3 +623,256 @@ Deno.test("a person's seat cannot keep the run going on request changes", async 
   );
   assert(ending.ok);
 });
+
+const HELPER = "11111111-1111-4111-8111-111111111111";
+const GRAND = "22222222-2222-4222-8222-222222222222";
+const OWN = "33333333-3333-4333-8333-333333333333";
+
+const helperWorkflow = {
+  apiVersion: "bakery.dev/v1",
+  kind: "workflow",
+  inputs: { topic: { type: "string", required: true } },
+  outputs: { summary: "$step.write.summary" },
+  steps: [{
+    id: "write",
+    uses: "workflow.noop",
+    with: { text: "$input.topic" },
+  }],
+};
+
+const workflowSeat = (call: Raw, handsTo = ["done"]): Raw => ({
+  id: "helper",
+  call,
+  handsTo,
+});
+
+const helperTeam = (call: Raw): Raw =>
+  team({
+    seats: [
+      seat("writer", ["helper"]),
+      workflowSeat(call, ["writer", "done"]),
+    ],
+  });
+
+const compileWith = (
+  steps: Raw[],
+  workflows: Record<string, unknown>,
+  ownVersions: readonly string[] = [],
+) =>
+  compileWorkflowDocument(
+    workflow(steps, { topic: { type: "string", required: true } }),
+    {
+      workflows: new Map(Object.entries(workflows)),
+      ownVersions: new Set(ownVersions),
+    },
+  );
+
+const refusals = (result: Awaited<ReturnType<typeof compileWith>>) =>
+  result.ok ? [] : result.diagnostics.map((item) => [item.code, item.path]);
+
+Deno.test("a workflow seat compiles to a workflow.child_run step that pins the version and passes its inputs", async () => {
+  const result = await compileWith(
+    [helperTeam({ workflow: HELPER, with: { topic: "$input.topic" } })],
+    { [HELPER]: helperWorkflow },
+  );
+  assert(result.ok, JSON.stringify(refusals(result)));
+  const node = result.document.steps[0]!;
+  assert(node.kind === "route");
+  const helper = node.seats[1]!;
+  assertEquals(helper.handsTo, ["done", "writer"]);
+  assertEquals(helper.step.id, "helper");
+  assertEquals(helper.step.role, "helper");
+  assertEquals(helper.step.action, "workflow.child_run");
+  assertEquals(helper.step.with, {
+    kind: "object",
+    fields: {
+      version: { kind: "literal", value: HELPER },
+      with: {
+        kind: "object",
+        fields: { topic: { kind: "ref", root: "input", path: ["topic"] } },
+      },
+    },
+  });
+  assertEquals(
+    result.plan.steps.some((step) => step.qualifiedId.endsWith("write")),
+    false,
+  );
+});
+
+Deno.test("a workflow seat refuses a version not on offer and inputs that do not bind", async () => {
+  assertEquals(
+    refusals(await compileWith([helperTeam({ workflow: HELPER })], {})),
+    [["call_version_unavailable", "/steps/0/route/seats/1/call/workflow"]],
+  );
+  assertEquals(
+    refusals(
+      await compileWith([helperTeam({ workflow: HELPER })], {
+        [HELPER]: helperWorkflow,
+      }),
+    ).map(([code]) => code),
+    ["call_input_missing"],
+  );
+  assertEquals(
+    refusals(
+      await compileWith(
+        [helperTeam({ workflow: HELPER, with: { topic: "x", color: "red" } })],
+        { [HELPER]: helperWorkflow },
+      ),
+    ).map(([code]) => code),
+    ["call_input_unknown"],
+  );
+});
+
+Deno.test("a workflow seat cannot end up running the workflow it sits in", async () => {
+  const direct = await compileWith(
+    [helperTeam({ workflow: OWN, with: { topic: "x" } })],
+    { [OWN]: helperWorkflow },
+    [OWN],
+  );
+  assertEquals(refusals(direct), [[
+    "route_seat_runs_itself",
+    "/steps/0/route/seats/1/call/workflow",
+  ]]);
+  const throughSeat = {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    inputs: helperWorkflow.inputs,
+    steps: [{
+      id: "inner",
+      route: {
+        entry: "again",
+        maxHops: 2,
+        exits: ["done"],
+        seats: [{ id: "again", call: { workflow: GRAND }, handsTo: ["done"] }],
+      },
+    }],
+  };
+  const throughCall = {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    steps: [{ id: "deeper", call: { workflow: OWN } }],
+  };
+  const ownLeaf = {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    steps: [noop("leaf")],
+  };
+  const transitive = await compileWith(
+    [helperTeam({ workflow: HELPER, with: { topic: "x" } })],
+    { [HELPER]: throughSeat, [GRAND]: throughCall, [OWN]: ownLeaf },
+    [OWN],
+  );
+  assertEquals(refusals(transitive), [[
+    "route_seat_runs_itself",
+    "/steps/0/route/seats/1/call/workflow",
+  ]]);
+  const elsewhere = await compileWith(
+    [helperTeam({ workflow: HELPER, with: { topic: "x" } })],
+    { [HELPER]: throughSeat, [GRAND]: throughCall, [OWN]: ownLeaf },
+  );
+  assert(elsewhere.ok, JSON.stringify(refusals(elsewhere)));
+});
+
+Deno.test("a call outside a seat is still inlined beside a workflow seat", async () => {
+  const result = await compileWith(
+    [
+      { id: "research", call: { workflow: HELPER, with: { topic: "x" } } },
+      {
+        ...helperTeam({ workflow: HELPER, with: { topic: "y" } }),
+        needs: ["research"],
+      },
+    ],
+    { [HELPER]: helperWorkflow },
+  );
+  assert(result.ok, JSON.stringify(refusals(result)));
+  const [research, route] = result.document.steps;
+  assertEquals(research!.kind, "sequence");
+  assert(route!.kind === "route");
+  assertEquals(route.seats[1]!.step.action, "workflow.child_run");
+  assert(
+    result.plan.steps.some((step) => step.qualifiedId === "research.write"),
+  );
+});
+
+Deno.test("a workflow seat names either uses or call, not both", async () => {
+  const both = await compileWith(
+    [team({
+      seats: [
+        seat("writer", ["helper"]),
+        {
+          ...workflowSeat({ workflow: HELPER, with: { topic: "x" } }),
+          uses: "workflow.noop",
+        },
+      ],
+    })],
+    { [HELPER]: helperWorkflow },
+  );
+  assertEquals(refusals(both).map(([code]) => code), ["route_shape_invalid"]);
+});
+
+const HELPER_VERSION = "11111111-1111-4111-8111-111111111111";
+const handoffHelperWorkflow = {
+  apiVersion: "bakery.dev/v1",
+  kind: "workflow",
+  inputs: { topic: { type: "string", required: true } },
+  outputs: { summary: "$step.write.summary" },
+  steps: [{
+    id: "write",
+    uses: "workflow.noop",
+    with: { text: "$input.topic" },
+  }],
+};
+
+async function compileHelperSeat(given: Raw) {
+  return await compileWorkflowDocument(
+    workflow([{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 4,
+        exits: ["done"],
+        seats: [
+          seat("writer", ["helper"]),
+          {
+            id: "helper",
+            call: { workflow: HELPER_VERSION, with: given },
+            handsTo: ["done"],
+          },
+        ],
+      },
+    }], { topic: { type: "string", required: true } }),
+    {
+      workflows: new Map([[HELPER_VERSION, handoffHelperWorkflow]]),
+      ownVersions: new Set(),
+    },
+  );
+}
+
+Deno.test("a workflow seat binds $handoff.summary as an input the visit fills", async () => {
+  const result = await compileHelperSeat({ topic: "$handoff.summary" });
+  assert(result.ok);
+  const node = result.document.steps[0]!;
+  assert(node.kind === "route");
+  assertEquals(JSON.parse(JSON.stringify(node.seats[1]!.step.with)), {
+    kind: "literal",
+    value: { version: HELPER_VERSION, with: {}, handoff: ["topic"] },
+  });
+});
+
+Deno.test("a workflow seat passes a file form through for the visit to resolve", async () => {
+  const result = await compileHelperSeat({ topic: { file: "brief.md" } });
+  assert(result.ok);
+  const node = result.document.steps[0]!;
+  assert(node.kind === "route");
+  assertEquals(JSON.parse(JSON.stringify(node.seats[1]!.step.with)), {
+    kind: "literal",
+    value: { version: HELPER_VERSION, with: { topic: { file: "brief.md" } } },
+  });
+});
+
+Deno.test("$handoff.summary is refused outside a workflow seat", async () => {
+  const codes = await diagnose([
+    { id: "plain", uses: "workflow.noop", with: { text: "$handoff.summary" } },
+  ]);
+  assert(codes.some(([code]) => code === "reference_root_unknown"));
+});

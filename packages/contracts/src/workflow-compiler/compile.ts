@@ -66,6 +66,7 @@ export type WorkflowCompileOptions = {
    * any call whose version is not here.
    */
   readonly workflows?: ReadonlyMap<string, unknown> | undefined;
+  readonly ownVersions?: ReadonlySet<string> | undefined;
   /**
    * Catalog to resolve actions, checks, limits, events and `with` fields
    * against. Without one the compiler validates shape and identifiers only.
@@ -240,7 +241,11 @@ export async function compileWorkflowDocumentDetailed(
     decoded.value,
     collector,
     options.workflows
-      ? { children: options.workflows, shapeChild: shapeChildDefinition }
+      ? {
+        children: options.workflows,
+        shapeChild: shapeChildDefinition,
+        ownVersions: options.ownVersions,
+      }
       : undefined,
   );
   if (document && options.catalog && collector.size === 0) {

@@ -274,3 +274,52 @@ Deno.test("calls nest two levels through the loader and a third level is refused
     await resetDatabase();
   }
 });
+
+Deno.test("a workflow seat runs a published version of another workflow, never one of its own (#423)", async () => {
+  await resetDatabase();
+  const fixture = await openAuthFixture({ databaseConfig });
+  try {
+    const org = await seedOrganization(fixture, "seats");
+    const teamOf = (version: string) => ({
+      ...base,
+      steps: [{
+        id: "team",
+        route: {
+          entry: "helper",
+          maxHops: 2,
+          exits: ["done"],
+          seats: [{
+            id: "helper",
+            call: { workflow: version, with: { topic: "Write it." } },
+            handsTo: ["done"],
+          }],
+        },
+      }],
+    });
+    const made = await draftOf(org, "helper", child);
+    const published = await publish(org, made.workflowId, made.draftId);
+
+    const other = await draftOf(org, "team", teamOf(published.id));
+    await publish(org, other.workflowId, other.draftId);
+
+    const again = await org.json<{ id: string }>(
+      await org.send(
+        "POST",
+        `/v1/workflows/${made.workflowId}/versions`,
+        { definition: teamOf(published.id) },
+      ),
+      201,
+    );
+    const refused = await org.send(
+      "POST",
+      `/v1/workflows/${made.workflowId}/versions/${again.id}/publish`,
+      {},
+      { "If-Match": '"1"' },
+    );
+    const body = await refused.text();
+    assertEquals(refused.status, 422, body);
+    assert(body.includes("route_seat_runs_itself"), body);
+  } finally {
+    await fixture.close();
+  }
+});

@@ -2,6 +2,7 @@ import type { DiagnosticCollector } from "./diagnostics.ts";
 import { indexWorkflowNodes } from "./passes/index.ts";
 import { type NodeLocations, shapeWorkflow } from "./passes/shape.ts";
 import {
+  checkWorkflowSeats,
   type ChildWorkflows,
   inlineWorkflowCalls,
   type ShapeChild,
@@ -25,6 +26,7 @@ export function normalizeWorkflow(
   calls?: {
     readonly children: ChildWorkflows;
     readonly shapeChild: ShapeChild;
+    readonly ownVersions?: ReadonlySet<string> | undefined;
   },
 ): NormalizeResult {
   const before = collector.size;
@@ -42,6 +44,20 @@ export function normalizeWorkflow(
       document: undefined,
       locations: shaped.locations,
     })),
+    collector,
+  );
+  if (collector.size > before) {
+    return { document: undefined, locations: shaped.locations };
+  }
+  checkWorkflowSeats(
+    shaped.document,
+    shaped.locations,
+    calls?.children ?? new Map(),
+    calls?.shapeChild ?? (() => ({
+      document: undefined,
+      locations: shaped.locations,
+    })),
+    calls?.ownVersions ?? new Set(),
     collector,
   );
   if (collector.size > before) {

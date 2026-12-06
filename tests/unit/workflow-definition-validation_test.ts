@@ -800,3 +800,43 @@ Deno.test("a version the compiler did not accept carries no pin, not half of one
   assertEquals(legacy.semanticDigest, null);
   assertEquals(compilerPinOf(legacy), null);
 });
+
+Deno.test("a workflow seat is refused when its version is not on offer or would run the workflow itself", async () => {
+  const child = "11111111-1111-4111-8111-111111111111";
+  const childSpec = {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    steps: [{ id: "leaf", uses: "workflow.noop", with: {} }],
+  };
+  const team = {
+    ...compilerDoc,
+    steps: [{
+      id: "team",
+      route: {
+        entry: "helper",
+        maxHops: 2,
+        exits: ["done"],
+        seats: [{ id: "helper", call: { workflow: child }, handsTo: ["done"] }],
+      },
+    }],
+  };
+  const unpublished = await validateWorkflowDefinitionStatic(team);
+  assertEquals(unpublished.compilerDiagnostics.map((d) => [d.path, d.code]), [
+    ["/steps/0/route/seats/0/call/workflow", "call_version_unavailable"],
+  ]);
+  const calls = new Map([[child, childSpec]]);
+  const offered = await validateWorkflowDefinitionStatic(team, calls);
+  assertEquals(offered.compilerDiagnostics, []);
+  assertEquals(offered.valid, true);
+  const itself = await validateWorkflowDefinitionStatic(
+    team,
+    calls,
+    new Set([child]),
+  );
+  assertFalse(itself.valid);
+  assertEquals(itself.compilerDiagnostics, [{
+    path: "/steps/0/route/seats/0/call/workflow",
+    code: "route_seat_runs_itself",
+    message: "This workflow would end up running itself. Choose another.",
+  }]);
+});
