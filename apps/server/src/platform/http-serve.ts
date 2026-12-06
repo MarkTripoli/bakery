@@ -63,6 +63,7 @@ type NodeSocketServer = {
 
 const pendingUpgrades = new WeakMap<Request, PendingUpgrade>();
 const acceptedUpgrades = new WeakMap<Response, BridgedSocket>();
+const acceptedByRequest = new WeakMap<Request, BridgedSocket>();
 
 const CONNECTING = 0;
 const OPEN = 1;
@@ -362,6 +363,7 @@ export function upgradeWebSocket(
   );
   const response = new Response(null, { status: 200 });
   acceptedUpgrades.set(response, socket);
+  acceptedByRequest.set(request, socket);
   pendingUpgrades.set(request, pending);
   return { socket: socket as unknown as WebSocket, response };
 }
@@ -398,7 +400,8 @@ export function serve(
     const request = requestOf(incoming, abort.signal);
     pendingUpgrades.set(request, { incoming, socket, head });
     void answer(request, incoming).then(async (response) => {
-      const bridged = acceptedUpgrades.get(response);
+      const bridged = acceptedUpgrades.get(response) ??
+        (response.status === 200 ? acceptedByRequest.get(request) : undefined);
       const pending = pendingUpgrades.get(request);
       pendingUpgrades.delete(request);
       if (bridged === undefined || pending === undefined) {
