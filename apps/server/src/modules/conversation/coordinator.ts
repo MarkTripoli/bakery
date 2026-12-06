@@ -1,3 +1,6 @@
+import { readFile, stat } from "node:fs/promises";
+import process from "node:process";
+import { isNotFound } from "@bakery/config/process";
 import { z } from "zod";
 import type { BudgetRuntimeConfig } from "@bakery/config";
 import type { PgDatabase } from "@bakery/persistence";
@@ -103,10 +106,10 @@ export function createUnavailableCoordinatorExecutor(): CoordinatorTurnExecutor 
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
+    if (isNotFound(error)) return false;
     throw error;
   }
 }
@@ -157,7 +160,7 @@ export function createScriptedCoordinatorExecutor(
         const path = `${directory}/${name}.json`;
         if (!await exists(path)) continue;
         const parsed = CoordinatorScriptSchema.safeParse(
-          JSON.parse(await Deno.readTextFile(path)),
+          JSON.parse(await readFile(path, "utf8")),
         );
         if (!parsed.success) {
           return {
@@ -213,15 +216,8 @@ export type CoordinatorExecutorDeps = Readonly<{
  * - Unset: `worker` outside `BAKERY_ENV=test` when a database is given, else
  *   `unavailable`, so test stacks without a script never wait on a claim.
  */
-/**
- * The five variables the coordinator executor reads, and only those: the three
- * it selects on plus the two worker timeouts, which `readCoordinatorExecutor`
- * reads through `readTimeout`. A named `Deno.env.get` is allowed under a lane's
- * scoped `--allow-env`, where reading the whole environment throws NotCapable
- * (#322).
- */
 export function readCoordinatorEnv(
-  read: (name: string) => string | undefined = (name) => Deno.env.get(name),
+  read: (name: string) => string | undefined = (name) => process.env[name],
 ): Record<string, string | undefined> {
   return {
     [COORDINATOR_EXECUTOR_ENV]: read(COORDINATOR_EXECUTOR_ENV),

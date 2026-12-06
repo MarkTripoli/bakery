@@ -125,13 +125,6 @@ export function createServerTelemetryFromConfig(
 /** The server's telemetry facade, plus the sink whose counters it cannot see. */
 export type ServerTelemetry = Telemetry & { readonly sink?: TelemetrySink };
 
-/**
- * The filesystem the rotating sink uses.
- *
- * `node:fs/promises` rather than `Deno.writeTextFile`, because #139 removes Deno
- * and new code should not add to the migration. Appends open with `a` so two
- * writers cannot interleave inside a line.
- */
 const nodeRotatingLogFileSystem: RotatingLogFileSystem = {
   async append(path, bytes) {
     const handle = await open(path, "a");
