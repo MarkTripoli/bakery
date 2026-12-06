@@ -8,9 +8,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "validate": "deno run --allow-read scripts/validate-catalogs.ts",
-    "pseudo": "deno run --allow-read --allow-write scripts/pseudo.ts",
-    "pseudo:check": "deno run --allow-read scripts/pseudo.ts --check",
+    "validate": "node scripts/validate-catalogs.ts",
+    "pseudo": "node scripts/pseudo.ts",
+    "pseudo:check": "node scripts/pseudo.ts --check",
     "typecheck": "deno check src/index.ts scripts/validate-catalogs.ts scripts/pseudo.ts && pnpm validate",
     "build": "deno check src/index.ts scripts/validate-catalogs.ts scripts/pseudo.ts && pnpm validate"
   },
