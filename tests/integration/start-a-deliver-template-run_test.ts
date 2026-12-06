@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { UNBUILT_PHASE_STOP_SENTENCE } from "../../packages/contracts/src/review-evidence.ts";
 import {
   apiCall,
   createPresetTask,
@@ -385,6 +386,33 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the 
         [fixture.organizationId, ungated.run.id],
       );
       assertEquals(asked.rows[0].n, "0");
+      await engine.admit(next!, ungated.owner);
+      await database.query(
+        `update bakery.jobs set status = 'failed'
+          where run_step_id in
+            (select id from bakery.run_steps where run_id = $1)`,
+        [ungated.run.id],
+      );
+      await database.query(
+        `update bakery.run_steps set status = 'failed'
+          where run_id = $1 and step_key = 'phases@1.build_the_phase'`,
+        [ungated.run.id],
+      );
+      const stop = await engine.findNext(ungated.run.id, ungated.owner);
+      assertEquals(
+        stop?.stepKey,
+        "build_result.stop_on_a_failed_phase",
+        await failureOf(ungated.run.id),
+      );
+      await engine.admit(stop!, ungated.owner);
+      const read = await expectJson<
+        { status: string; workflowStop: { reason: string } | null }
+      >(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${ungated.run.id}`),
+        200,
+      );
+      assertEquals(read.status, "canceled");
+      assertEquals(read.workflowStop?.reason, UNBUILT_PHASE_STOP_SENTENCE);
     } finally {
       await engine.releaseEngineOwner(ungated.owner);
     }
