@@ -276,7 +276,7 @@ Deno.test("grants and session cookies never reach logs, reports or monitoring", 
       assert(!serialized.includes(secret));
       assert(!captured.join("\n").includes(secret));
     }
-    assertEquals(sentryEvent.request, undefined);
+    assertEquals(Object.hasOwn(sentryEvent, "request"), false);
   } finally {
     stopReporting();
     Object.assign(console, originals);

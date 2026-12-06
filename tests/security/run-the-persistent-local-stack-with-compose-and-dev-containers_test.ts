@@ -14,6 +14,10 @@ type ComposeService = {
   networks?: Record<string, unknown>;
   volumes?: Array<string | { source?: string; target?: string }>;
   read_only?: boolean;
+  user?: string;
+  cap_drop?: string[];
+  security_opt?: string[];
+  working_dir?: string;
   healthcheck?: unknown;
   depends_on?: Record<string, unknown>;
 };
@@ -191,11 +195,31 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assertEquals(serverBuild?.target, "tooling");
   const serverDockerfile = await Deno.readTextFile("apps/server/Dockerfile");
   assert(
-    /^FROM denoland\/deno:2\.9\.8@sha256:[0-9a-f]{64} AS tooling$/m.test(
+    /^FROM node:24\.[0-9.]+-[a-z]+-slim@sha256:[0-9a-f]{64} AS tooling$/m.test(
       serverDockerfile,
     ),
-    "the server tooling image must use a digest-pinned Deno base",
+    "the server tooling image must use a digest-pinned Node 24 base",
   );
+  const serverScripts = JSON.parse(
+    await Deno.readTextFile("apps/server/package.json"),
+  ).scripts as Record<string, string>;
+  for (const name of ["probe-runner", "agent-releases", "storage-purges"]) {
+    const task = services[name];
+    assertEquals(task?.build?.dockerfile, "apps/server/Dockerfile");
+    assertEquals(task?.build?.target, "tooling");
+    assertEquals(task?.user, "1000:1000");
+    assertEquals(task?.cap_drop, ["ALL"]);
+    assert(task?.security_opt?.includes("no-new-privileges:true"));
+    assertEquals(task?.working_dir, "/workspace/apps/server");
+    assert(
+      (task?.command ?? []).join(" ").includes(`pnpm --silent run ${name};`),
+      `${name} must run its server package script`,
+    );
+    assert(
+      serverScripts[name]?.startsWith("node --permission "),
+      `${name} script must run on node with the permission model`,
+    );
+  }
   for (const name of ["postgres", "redis", "inngest", "server"]) {
     assert(services[name].healthcheck, `${name} must have a health check`);
   }
@@ -332,4 +356,6 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assert(inngestCommand.includes("URI-safe"));
   const serverCommand = (services.server.command ?? []).join(" ");
   assert(serverCommand.includes("URI-safe"));
+  assert(serverCommand.includes("exec bash scripts/run-main.sh"));
+  assert(!serverCommand.includes("deno"));
 });

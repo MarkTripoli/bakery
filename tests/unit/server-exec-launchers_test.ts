@@ -71,6 +71,15 @@ Deno.test("the systemd draft launcher pins the server's unit properties", async 
   const knowledge = "/repo/apps/server/src/modules/knowledge";
   const worker = `${knowledge}/draft-import-worker.ts`;
   const loroLink = "/repo/apps/server/node_modules/loro-crdt";
+  const boundaryAt = plan.args.indexOf("/repo/infra/exec-boundary/launch.sh");
+  assertEquals(plan.args.slice(boundaryAt, boundaryAt + 5), [
+    "/repo/infra/exec-boundary/launch.sh",
+    "--ro-root",
+    "--hostname",
+    "bakery-draft-worker",
+    "--",
+  ]);
+  assertEquals(plan.args.indexOf("/opt/node/bin/node"), boundaryAt + 5);
   assertEquals(plan.args.slice(plan.args.indexOf("/opt/node/bin/node")), [
     "/opt/node/bin/node",
     "--permission",
@@ -121,6 +130,12 @@ Deno.test("the systemd draft launcher runs the worker only under a Node parent, 
       draftHost({ executable: () => false }),
     ),
     { exit: 64 },
+  );
+  assertEquals(
+    runPlan({
+      executable: (path: string) => !path.endsWith("/exec-boundary/launch.sh"),
+    }),
+    { exit: 70 },
   );
   assertEquals(runPlan({ parentExecutable: () => "/usr/bin/deno" }), {
     exit: 70,
@@ -272,6 +287,7 @@ Deno.test("the systemd draft launcher refuses everything it does not define", as
     const { code } = await new Deno.Command(SERVER_DRAFT_SYSTEMD_LAUNCHER, {
       args,
       clearEnv: true,
+      env: { PATH: Deno.env.get("PATH") ?? "" },
       stdout: "null",
       stderr: "null",
     }).output();

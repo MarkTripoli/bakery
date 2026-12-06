@@ -10,7 +10,6 @@ readonly allowed_names=(
   HOME
   DENO_DIR
   XDG_RUNTIME_DIR
-  DBUS_SESSION_BUS_ADDRESS
   BAKERY_APP_DATABASE_URL
   BAKERY_CONTAINER_BASE_URL
   BAKERY_BUDGET_INSTALLATION_MONTHLY_LIMIT_USD
@@ -24,6 +23,7 @@ readonly allowed_names=(
   BAKERY_RETURNED_FILE_FETCH_MAX_BYTES
   BAKERY_RETURNED_FILE_INLINE_MAX_BYTES
   BAKERY_SECRET_IDENTITY_PROVIDER_FIXTURE_FILE
+  BAKERY_SCRIPTED_COORDINATOR_DIR
   BAKERY_SECRETS_KEY_FILE
   BAKERY_SECRETS_KEY_ID
   BAKERY_SERVER_HOST
@@ -128,7 +128,7 @@ if declare -p BAKERY_SKILL_FILE_ROOT &>/dev/null; then
   read_permissions+=("--allow-fs-read=$BAKERY_SKILL_FILE_ROOT")
   write_permissions+=("--allow-fs-write=$BAKERY_SKILL_FILE_ROOT")
 fi
-for path_name in BAKERY_SECRETS_KEY_FILE BAKERY_SECRET_IDENTITY_PROVIDER_FIXTURE_FILE BAKERY_ARTIFACT_DATA_DIRECTORY; do
+for path_name in BAKERY_SECRETS_KEY_FILE BAKERY_SECRET_IDENTITY_PROVIDER_FIXTURE_FILE BAKERY_ARTIFACT_DATA_DIRECTORY BAKERY_SCRIPTED_COORDINATOR_DIR; do
   if declare -p "$path_name" &>/dev/null && [[ -n "${!path_name}" ]]; then
     read_permissions+=("--allow-fs-read=${!path_name}")
   fi
@@ -145,11 +145,6 @@ if declare -p BAKERY_TRUSTED_REPOSITORIES_JSON &>/dev/null; then
   fi
 fi
 
-# Optional init wrapper (the container image sets BAKERY_RUN_MAIN_INIT=/tini).
-# The variable is not in the allowlist, so only the sanitized environment ever
-# reaches the wrapper. The wrapper is exec'd, so inside a container it becomes
-# PID 1 with the same sanitized environment as the server: nothing readable at
-# /proc/1/environ holds a variable this script dropped.
 init_wrapper=()
 if [[ -n "${BAKERY_RUN_MAIN_INIT:-}" ]]; then
   if [[ "$BAKERY_RUN_MAIN_INIT" != /* || "$BAKERY_RUN_MAIN_INIT" =~ [[:cntrl:][:space:]] || ! -x "$BAKERY_RUN_MAIN_INIT" ]]; then
@@ -159,7 +154,64 @@ if [[ -n "${BAKERY_RUN_MAIN_INIT:-}" ]]; then
   init_wrapper=("$BAKERY_RUN_MAIN_INIT" -s --)
 fi
 
+node_binary="$(PATH="$PATH" command -v node)" || exit 70
+node_binary="$(readlink -f -- "$node_binary")" || exit 70
+boundary="$repo_root/infra/exec-boundary/launch.sh"
+broker="$repo_root/infra/server-exec/broker.mjs"
+api_execs=(
+  /usr/bin/stat
+)
+host_reads=(
+  /etc/resolv.conf
+  /etc/hosts
+  /etc/nsswitch.conf
+  /etc/ssl
+  /etc/ca-certificates
+  /etc/pki
+)
+
+broker_directory="$(mktemp -d "$repository_check_base/run-$$.broker.XXXXXXXX")" || exit 70
+broker_socket="$broker_directory/exec.sock"
+broker_environment=(PATH=/usr/bin:/bin)
+for name in HOME XDG_RUNTIME_DIR; do
+  if [[ -n "${!name:-}" ]]; then
+    broker_environment+=("$name=${!name}")
+  fi
+done
+env -i "${broker_environment[@]}" "$node_binary" "$broker" "$broker_socket" </dev/null &
+broker_pid=$!
+for _ in $(seq 1 50); do
+  [[ -S "$broker_socket" ]] && break
+  kill -0 "$broker_pid" 2>/dev/null || exit 70
+  /usr/bin/sleep 0.1
+done
+[[ -S "$broker_socket" ]] || exit 70
+
+sanitized_environment[0]="PATH=${node_binary%/*}:/usr/bin:/bin"
+sanitized_environment+=("BAKERY_SERVER_EXEC_BROKER=$broker_socket")
+
+boundary_arguments=(--proc --cwd "$(pwd -P)" --exec "$node_binary")
+for path in "${api_execs[@]}"; do
+  boundary_arguments+=(--exec "$path")
+done
+for permission in "${read_permissions[@]}"; do
+  boundary_arguments+=(--ro "${permission#--allow-fs-read=}")
+done
+for path in "${host_reads[@]}"; do
+  if [[ -e "$path" ]]; then
+    boundary_arguments+=(--ro "$path")
+  fi
+done
+boundary_arguments+=(--rw "$broker_socket")
+for permission in "${write_permissions[@]}"; do
+  boundary_arguments+=(--rw "${permission#--allow-fs-write=}")
+done
+for assignment in "${sanitized_environment[@]}"; do
+  boundary_arguments+=(--env "${assignment%%=*}")
+done
+
 exec env -i "${sanitized_environment[@]}" \
-  "${init_wrapper[@]}" node --permission --allow-child-process \
+  "${init_wrapper[@]}" "$boundary" "${boundary_arguments[@]}" -- \
+  "$node_binary" --permission --allow-child-process \
   --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   "${read_permissions[@]}" "${write_permissions[@]}" src/main.ts

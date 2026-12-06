@@ -277,7 +277,9 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   const serverLauncher = await read("apps/server/scripts/run-main.sh");
   assert(serverLauncher.includes('exec env -i "${sanitized_environment[@]}"'));
   assert(
-    serverLauncher.includes("node --permission --allow-child-process \\\n"),
+    serverLauncher.includes(
+      '"$node_binary" --permission --allow-child-process \\\n',
+    ),
   );
   assert(serverLauncher.includes("INNGEST_EVENT_KEY"));
   const allowedLauncherNames = new Set(

@@ -5,6 +5,7 @@
 // every executable on the host. Each such need goes through a fixed-argv
 // launcher instead (infra/draft-worker/launch.sh, infra/server-exec/*.sh).
 import { assert, assertEquals } from "@std/assert";
+import { RUN_MAIN, runMainBoundary } from "../helpers/run-main-boundary.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -133,4 +134,22 @@ Deno.test("the rail recognises exec wrappers however the grant is spelled", () =
     ).scoped.filter(forbiddenGrant),
     [],
   );
+});
+
+Deno.test("the API's exec boundary lists only stat besides Node, and the launchers run through the broker", async () => {
+  const script = await Deno.readTextFile(RUN_MAIN);
+  const { apiExecs } = runMainBoundary(script);
+  assertEquals(apiExecs.filter(forbiddenGrant), []);
+  assertEquals(apiExecs, ["/usr/bin/stat"]);
+  for (
+    const name of [
+      "launcher_execs",
+      "server_execs",
+      "DBUS_SESSION_BUS_ADDRESS",
+    ]
+  ) {
+    assert(!script.includes(name), name);
+  }
+  assert(script.includes('boundary_arguments+=(--rw "$broker_socket")'));
+  assert(script.includes('[[ -S "$broker_socket" ]] || exit 70'));
 });

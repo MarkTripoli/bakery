@@ -1,33 +1,33 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "964ab9ba856870e265d4a0827f5b16226060d5f99563d038a852bd6f76ea1fbe",
-    "deno.lock": "ff089b26cb5bdbbc0ea264a19131be115e04fbea9b393e567eaf8d5792cef083"
+    "pnpm-lock.yaml": "28e6c3af320df33e2f670ac2d0068dee8f3e0eea42323232f3329c02df248d13",
+    "deno.lock": "76842a75240bc58668070973263838eeea907842f93acc71441d49e2045e8cd9"
   },
   "summary": {
-    "total": 1531,
+    "total": 1488,
     "byEcosystem": {
-      "pnpm": 757,
-      "deno-npm": 772,
+      "pnpm": 736,
+      "deno-npm": 750,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1477,
-      "exception": 0,
-      "pendingOwnerDecision": 54,
+      "allowed": 1436,
+      "exception": 1,
+      "pendingOwnerDecision": 51,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 730,
+        "allowed": 710,
         "exception": 0,
-        "pendingOwnerDecision": 27,
+        "pendingOwnerDecision": 26,
         "unresolved": 0
       },
       "deno-npm": {
-        "allowed": 745,
-        "exception": 0,
-        "pendingOwnerDecision": 27,
+        "allowed": 724,
+        "exception": 1,
+        "pendingOwnerDecision": 25,
         "unresolved": 0
       },
       "jsr": {
@@ -913,14 +913,6 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@isaacs/nonrecursive-glob-match",
-      "version": "1.1.0",
-      "licence": "BlueOak-1.0.0",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@joshwooding/vite-plugin-react-docgen-typescript",
       "version": "0.7.0",
       "licence": "MIT",
@@ -979,6 +971,22 @@
       "ecosystem": "deno-npm",
       "name": "@js-sdsl/ordered-map",
       "version": "4.4.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "deno-npm",
+      "name": "@jsr/std__assert",
+      "version": "1.0.19",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "deno-npm",
+      "name": "@jsr/std__internal",
+      "version": "1.0.14",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -1137,8 +1145,24 @@
     },
     {
       "ecosystem": "deno-npm",
+      "name": "@opentelemetry/api",
+      "version": "1.9.1",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "deno-npm",
       "name": "@opentelemetry/api-logs",
       "version": "0.203.0",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "deno-npm",
+      "name": "@opentelemetry/api-logs",
+      "version": "0.220.0",
       "licence": "Apache-2.0",
       "resolution": "package.json",
       "status": "allowed"
@@ -1307,6 +1331,14 @@
       "ecosystem": "deno-npm",
       "name": "@opentelemetry/instrumentation",
       "version": "0.203.0",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "deno-npm",
+      "name": "@opentelemetry/instrumentation",
+      "version": "0.220.0",
       "licence": "Apache-2.0",
       "resolution": "package.json",
       "status": "allowed"
@@ -1881,24 +1913,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-android-arm-eabi",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-android-arm64",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-android-arm64",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -1913,24 +1929,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-darwin-arm64",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-darwin-x64",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-darwin-x64",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -1945,24 +1945,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-freebsd-x64",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-linux-arm-gnueabihf",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-arm-gnueabihf",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -1977,24 +1961,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-arm-musleabihf",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-linux-arm64-gnu",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-arm64-gnu",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -2009,24 +1977,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-arm64-musl",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-linux-ppc64-gnu",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-ppc64-gnu",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -2041,24 +1993,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-riscv64-gnu",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-linux-riscv64-musl",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-riscv64-musl",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -2073,24 +2009,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-s390x-gnu",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-linux-x64-gnu",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-x64-gnu",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -2105,24 +2025,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-linux-x64-musl",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-openharmony-arm64",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-openharmony-arm64",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -2145,24 +2049,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-win32-arm64-msvc",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-parser/binding-win32-ia32-msvc",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-win32-ia32-msvc",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -2177,24 +2065,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@oxc-parser/binding-win32-x64-msvc",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@oxc-project/types",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "@oxc-project/types",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -2721,14 +2593,6 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@sentry/bundler-plugins",
-      "version": "11.20.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@sentry/cli",
       "version": "2.58.6",
       "licence": "FSL-1.1-MIT",
@@ -2842,7 +2706,15 @@
     {
       "ecosystem": "deno-npm",
       "name": "@sentry/node",
-      "version": "11.20.0",
+      "version": "10.78.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "deno-npm",
+      "name": "@sentry/node-core",
+      "version": "10.78.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -2850,7 +2722,7 @@
     {
       "ecosystem": "deno-npm",
       "name": "@sentry/opentelemetry",
-      "version": "11.20.0",
+      "version": "10.78.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -2881,16 +2753,8 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "@sentry/server-runtime-injection",
-      "version": "11.20.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "@sentry/server-utils",
-      "version": "11.20.0",
+      "version": "10.78.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -3733,7 +3597,7 @@
       "version": "3.0.4",
       "licence": "PSF-2.0",
       "resolution": "package.json",
-      "status": "pendingOwnerDecision"
+      "status": "exception"
     },
     {
       "ecosystem": "deno-npm",
@@ -4473,14 +4337,6 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "glob",
-      "version": "14.0.7",
-      "licence": "BlueOak-1.0.0",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "google-logging-utils",
       "version": "1.1.3",
       "licence": "Apache-2.0",
@@ -4970,14 +4826,6 @@
     {
       "ecosystem": "deno-npm",
       "name": "minimatch",
-      "version": "11.0.9",
-      "licence": "BlueOak-1.0.0",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "minimatch",
       "version": "9.0.9",
       "licence": "ISC",
       "resolution": "package.json",
@@ -5089,14 +4937,6 @@
     },
     {
       "ecosystem": "deno-npm",
-      "name": "oxc-parser",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
       "name": "oxc-resolver",
       "version": "11.21.2",
       "licence": "MIT",
@@ -5195,14 +5035,6 @@
       "ecosystem": "deno-npm",
       "name": "path-scurry",
       "version": "2.0.2",
-      "licence": "BlueOak-1.0.0",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "path-scurry",
-      "version": "3.0.3",
       "licence": "BlueOak-1.0.0",
       "resolution": "package.json",
       "status": "allowed"
@@ -5614,14 +5446,6 @@
       "licence": "ISC",
       "resolution": "package.json",
       "status": "allowed"
-    },
-    {
-      "ecosystem": "deno-npm",
-      "name": "sentry",
-      "version": "0.50.0",
-      "licence": "FSL-1.1-Apache-2.0",
-      "resolution": "package.json",
-      "status": "pendingOwnerDecision"
     },
     {
       "ecosystem": "deno-npm",
@@ -7346,6 +7170,14 @@
     {
       "ecosystem": "pnpm",
       "name": "@opentelemetry/api-logs",
+      "version": "0.220.0",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@opentelemetry/api-logs",
       "version": "0.222.0",
       "licence": "Apache-2.0",
       "resolution": "package.json",
@@ -7475,6 +7307,14 @@
       "ecosystem": "pnpm",
       "name": "@opentelemetry/instrumentation",
       "version": "0.203.0",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@opentelemetry/instrumentation",
+      "version": "0.220.0",
       "licence": "Apache-2.0",
       "resolution": "package.json",
       "status": "allowed"
@@ -7993,24 +7833,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-android-arm-eabi",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-android-arm64",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-android-arm64",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8025,24 +7849,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-darwin-arm64",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-darwin-x64",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-darwin-x64",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8057,24 +7865,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-freebsd-x64",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-linux-arm-gnueabihf",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-arm-gnueabihf",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8089,24 +7881,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-arm-musleabihf",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-linux-arm64-gnu",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-arm64-gnu",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8121,24 +7897,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-arm64-musl",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-linux-ppc64-gnu",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-ppc64-gnu",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8153,24 +7913,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-riscv64-gnu",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-linux-riscv64-musl",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-riscv64-musl",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8185,24 +7929,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-s390x-gnu",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-linux-x64-gnu",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-x64-gnu",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -8217,24 +7945,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-linux-x64-musl",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-openharmony-arm64",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-openharmony-arm64",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8257,24 +7969,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-win32-arm64-msvc",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-parser/binding-win32-ia32-msvc",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-win32-ia32-msvc",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "family",
       "status": "allowed"
@@ -8289,24 +7985,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@oxc-parser/binding-win32-x64-msvc",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "family",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@oxc-project/types",
       "version": "0.127.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "@oxc-project/types",
-      "version": "0.152.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -8953,14 +8633,6 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@sentry/bundler-plugins",
-      "version": "11.20.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@sentry/cli",
       "version": "2.58.6",
       "licence": "FSL-1.1-MIT",
@@ -9074,7 +8746,15 @@
     {
       "ecosystem": "pnpm",
       "name": "@sentry/node",
-      "version": "11.20.0",
+      "version": "10.78.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@sentry/node-core",
+      "version": "10.78.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -9082,7 +8762,7 @@
     {
       "ecosystem": "pnpm",
       "name": "@sentry/opentelemetry",
-      "version": "11.20.0",
+      "version": "10.78.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -9113,16 +8793,8 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@sentry/server-runtime-injection",
-      "version": "11.20.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "@sentry/server-utils",
-      "version": "11.20.0",
+      "version": "10.78.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -11217,14 +10889,6 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "oxc-parser",
-      "version": "0.152.0",
-      "licence": "MIT",
-      "resolution": "package.json",
-      "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
       "name": "oxc-resolver",
       "version": "11.21.2",
       "licence": "MIT",
@@ -11726,14 +11390,6 @@
       "licence": "ISC",
       "resolution": "package.json",
       "status": "allowed"
-    },
-    {
-      "ecosystem": "pnpm",
-      "name": "sentry",
-      "version": "0.50.0",
-      "licence": "FSL-1.1-Apache-2.0",
-      "resolution": "package.json",
-      "status": "pendingOwnerDecision"
     },
     {
       "ecosystem": "pnpm",
