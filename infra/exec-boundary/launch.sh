@@ -160,6 +160,8 @@ for path in "${rws[@]}"; do
 done
 
 trial=("$TRUE")
+command_prefix=()
+[ "$rooted" -eq 0 ] || command_prefix=("$ENV" -u PWD --)
 if [ "$rooted" -eq 0 ]; then
   for link in /bin /sbin /lib /lib64; do
     if [ -L "$link" ]; then
@@ -188,7 +190,7 @@ for name in "${names[@]}"; do
   fi
 done
 if [ "$proc" -eq 0 ]; then
-  exec "$ENV" -i "${environment[@]}" "$BWRAP" "${args[@]}" -- "$@"
+  exec "$ENV" -i "${environment[@]}" "$BWRAP" "${args[@]}" -- "${command_prefix[@]}" "$@"
 fi
 
 [ -x "$MKTEMP" ] || refuse "no mktemp"
@@ -210,7 +212,7 @@ forward() {
   kill -s "$1" "$target" 2> /dev/null || true
 }
 
-"$ENV" -i "${environment[@]}" "$BWRAP" --info-fd 3 "${args[@]}" -- "$@" 3> "$info" &
+"$ENV" -i "${environment[@]}" "$BWRAP" --info-fd 3 "${args[@]}" -- "${command_prefix[@]}" "$@" 3> "$info" &
 sandbox=$!
 trap 'forward TERM' TERM
 trap 'forward INT' INT

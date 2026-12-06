@@ -27,10 +27,13 @@ export async function initializeNodeMonitoring(
     /[.*+?^${}()|[\]\\]/g,
     "\\$&",
   );
+  const privacy = sentryPrivacyOptions(service, config);
   Sentry.init({
     ...config,
-    ...sentryPrivacyOptions(service, config),
-    enableOpenTelemetrySetup: false,
+    ...privacy,
+    traceLifecycle: "stream",
+    beforeSendSpan: Sentry.withStreamedSpan(privacy.beforeSendSpan),
+    skipOpenTelemetrySetup: true,
     defaultIntegrations: false,
     integrations: [
       Sentry.onUncaughtExceptionIntegration(),

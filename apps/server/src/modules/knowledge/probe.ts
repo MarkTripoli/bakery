@@ -20,7 +20,11 @@
  *   compared with the blob row before the child is started: a 900 MB file is
  *   described as too large by the server, which costs it nothing.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import type { SpawnedChild } from "@bakery/config/process";
+import {
+  fixedLauncherCommand,
+  SERVER_ARTIFACT_PROBE_LAUNCHER_PATH,
+} from "../../platform/server-exec.ts";
 import { randomUUID } from "node:crypto";
 import type { PgDatabase } from "../../platform/database.ts";
 import {
@@ -74,16 +78,8 @@ export const ARTIFACT_PROBE_UNIT_PROPERTIES: readonly string[] = Object.freeze([
   "--property=ReadOnlyPaths=@SPOOL_DIR@",
 ]);
 
-// Five levels, not four: this file sits in `modules/knowledge/`, one directory
-// deeper than `platform/server-exec.ts`, which is where the four-level form was
-// copied from. With four the constant named `<repo>/apps/infra/...`, which does
-// not exist, so every probe without an explicit launcher path answered
-// `sandbox-unavailable` -- and every test passed one, so nothing noticed.
-const repositoryRoot = new URL("../../../../../", import.meta.url);
-
-/** Path the server's `--allow-run` grant may name, and nothing else. */
 export const SERVER_ARTIFACT_PROBE_LAUNCHER =
-  new URL("infra/server-exec/artifact-probe.mjs", repositoryRoot).pathname;
+  SERVER_ARTIFACT_PROBE_LAUNCHER_PATH;
 
 const FRAME_LIMIT = 4_096;
 
@@ -178,25 +174,19 @@ async function runLauncher(
   timeoutMs: number,
   spoolDir?: string,
 ): Promise<LauncherExchange> {
-  let child: ChildProcess;
+  let child: SpawnedChild;
   try {
-    child = spawn(
-      launcherPath,
-      [
+    child = fixedLauncherCommand(launcherPath, {
+      args: [
         randomUUID(),
         ...(spoolDir === undefined ? [] : [`--spool-dir=${spoolDir}`]),
       ],
-      {
-        stdio: ["pipe", "pipe", "ignore"],
-        // Its own process group, so the kill below reaches the launcher and
-        // anything it started: a grandchild holding the pipes open would
-        // otherwise keep this waiting for ever.
-        detached: true,
-      },
-    );
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "null",
+      detached: true,
+    }).spawn();
   } catch {
-    // The launcher could not be started at all: a missing file or a host with
-    // no systemd. Either way nothing ran, so nothing was measured.
     return {
       code: null,
       bytes: new Uint8Array(),
@@ -206,29 +196,30 @@ async function runLauncher(
     };
   }
 
-  // `spawn` reports a missing launcher as an event, not a throw, and an exit
-  // that never comes must not hang the caller: both settle this promise.
-  const exited = new Promise<{ code: number | null; signal: string | null }>(
-    (resolve) => {
-      child.once("error", () => resolve({ code: null, signal: null }));
-      child.once("exit", (code, signal) => resolve({ code, signal }));
-    },
+  const exited = child.status.then(
+    (status) => ({
+      code: status.signal === null ? status.code : null,
+      signal: status.signal as string | null,
+    }),
+    () => ({ code: null, signal: null }),
   );
 
-  child.stdin?.on("error", () => {});
-  child.stdin?.end(JSON.stringify(request));
+  const writer = child.stdin.getWriter();
+  writer.write(new TextEncoder().encode(JSON.stringify(request)))
+    .then(() => writer.close())
+    .catch(() => undefined);
 
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
     try {
-      if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+      if (child.pid > 0) process.kill(-child.pid, "SIGKILL");
+      else child.kill("SIGKILL");
     } catch {
-      // The group may already be gone; the process itself may not be.
       try {
         child.kill("SIGKILL");
       } catch {
-        // The child may already have exited.
+        return;
       }
     }
   }, timeoutMs);
@@ -239,7 +230,7 @@ async function runLauncher(
     // timer above would have changed nothing.
     const elapsed = await Promise.race([
       Promise.all([
-        readBounded(child.stdout ?? (async function* () {})()),
+        readBounded(child.stdout),
         exited,
       ]).then((
         [out, st],

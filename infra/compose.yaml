@@ -211,12 +211,19 @@ services:
   # facts are the point, and a file uploaded a minute ago should have them. Runs
   # as the owner because it writes probe answers and clears requests.
   probe-runner:
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
-    working_dir: /workspace
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /workspace/apps/server
     command:
       - sh
       - -c
-      - while true; do deno run --allow-env --allow-net apps/server/src/tasks.ts probe-runner; sleep 60; done
+      - while true; do pnpm --silent run probe-runner; sleep 60; done
     environment:
       DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
     volumes:
@@ -229,12 +236,19 @@ services:
     restart: unless-stopped
 
   agent-releases:
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
-    working_dir: /workspace
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /workspace/apps/server
     command:
       - sh
       - -c
-      - while true; do deno run --allow-env --allow-net apps/server/src/tasks.ts agent-releases; sleep 21600; done
+      - while true; do pnpm --silent run agent-releases; sleep 21600; done
     environment:
       DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
     volumes:
@@ -247,12 +261,19 @@ services:
     restart: unless-stopped
 
   storage-purges:
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
-    working_dir: /workspace
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /workspace/apps/server
     command:
       - sh
       - -c
-      - while true; do deno run --allow-env --allow-net apps/server/src/tasks.ts storage-purges; sleep 600; done
+      - while true; do pnpm --silent run storage-purges; sleep 600; done
     environment:
       DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
     volumes:
@@ -269,11 +290,15 @@ services:
       context: ..
       dockerfile: apps/server/Dockerfile
       target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
     security_opt:
-      - seccomp=./draft-worker/seccomp.json
+      - seccomp=./exec-boundary/seccomp.json
+      - no-new-privileges:true
+      - systempaths=unconfined
     working_dir: /workspace
     command:
-      - sh
+      - bash
       - -eu
       - -c
       - |
@@ -281,28 +306,10 @@ services:
             *[!A-Za-z0-9._~-]*) echo "Bakery local passwords must be URI-safe" >&2; exit 78 ;;
           esac
           export BAKERY_APP_DATABASE_URL="postgres://bakery_app:$$BAKERY_LOCAL_APP_PASSWORD@postgres:5432/bakery"
-          if [ "$$BAKERY_DEV_WATCH" = "1" ]; then
-            set -- --watch
-          else
-            set --
-          fi
-          # ee/ is imported dynamically, so Deno needs read access to its graph.
-          if [ -d ee/server ]; then
-            set -- "$$@" "--allow-read=ee,packages,apps/server/src,node_modules"
-          fi
-          for fixture_path in "$${BAKERY_SECRETS_KEY_FILE:-}" "$${BAKERY_SECRET_IDENTITY_PROVIDER_FIXTURE_FILE:-}" "$${BAKERY_SCRIPTED_COORDINATOR_DIR:-}"; do
-            if [ -n "$$fixture_path" ]; then
-              set -- "$$@" "--allow-read=$$fixture_path"
-            fi
-          done
-          # Draft isolation starts each Loro worker through one fixed launcher
-          # (no systemd in the container). It is the only executable the
-          # server may run: it takes one UUID and execs Deno on the fixed
-          # worker module with pinned flags. Granting Deno itself would allow
-          # anything through `deno eval`.
-          repository_check_parent="$$(mktemp -d)"
-          export TMPDIR="$$repository_check_parent"
-          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid "--allow-read=apps/server/src/modules/catalog/bundled-skills,$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" "--allow-write=$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" --allow-run=/workspace/infra/draft-worker/launch.sh,/workspace/infra/server-exec/git.mjs,/usr/bin/stat apps/server/src/main.ts
+          unset BAKERY_LOCAL_APP_PASSWORD
+          export BAKERY_RUN_MAIN_INIT=/tini
+          cd apps/server
+          exec bash scripts/run-main.sh
     environment:
       BAKERY_ENV: ${BAKERY_ENV:-development}
       BAKERY_SERVER_HOST: 0.0.0.0
@@ -339,7 +346,6 @@ services:
       # Test-only scripted coordinator directory; rejected outside BAKERY_ENV=test.
       BAKERY_SCRIPTED_COORDINATOR_DIR: ${BAKERY_SCRIPTED_COORDINATOR_DIR:-}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET must be set}
-      BAKERY_DEV_WATCH: "0"
       INNGEST_URL: http://inngest:8288
       INNGEST_SIGNING_KEY: ${BAKERY_INNGEST_SIGNING_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
       INNGEST_EVENT_KEY: ${BAKERY_INNGEST_EVENT_KEY:-local-event-key}
@@ -365,10 +371,9 @@ services:
     healthcheck:
       test: [
         "CMD",
-        "deno",
-        "eval",
-        "--no-config",
-        "const r = await fetch('http://127.0.0.1:8000/health/live'); if (!r.ok) Deno.exit(1)",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:8000/health/live').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
       ]
       interval: 3s
       timeout: 5s

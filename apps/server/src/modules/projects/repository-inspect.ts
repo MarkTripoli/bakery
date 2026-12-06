@@ -2,6 +2,7 @@ import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
 import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
 import {
+  fixedLauncherCommand,
   gitLauncherArgs,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
@@ -93,7 +94,7 @@ async function git(
   try {
     // The fixed git launcher applies the address-space limit, hooks and
     // fsmonitor off, protocol.allow=never and the clean environment itself.
-    child = new Command(SERVER_GIT_LAUNCHER, {
+    child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
       args: gitLauncherArgs(cwd, args),
       cwd,
       clearEnv: true,

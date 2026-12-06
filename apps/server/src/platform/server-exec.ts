@@ -1,5 +1,9 @@
 const repositoryRoot = new URL("../../../../", import.meta.url);
 
+export const SERVER_EXEC_BROKER_VARIABLE = "BAKERY_SERVER_EXEC_BROKER";
+export const BROKER_REFUSED_EXIT = 64;
+export const BROKER_UNREACHABLE_EXIT = 70;
+
 export const SERVER_GIT_LAUNCHER =
   new URL("infra/server-exec/git.mjs", repositoryRoot).pathname;
 
@@ -255,7 +259,221 @@ export class UnsupportedSystemdInvocationError extends Error {
     this.name = "UnsupportedSystemdInvocationError";
   }
 }
+import {
+  Command,
+  type CommandOptions,
+  type CommandOutput,
+  type CommandStatus,
+  ProcessError,
+  type SpawnedChild,
+} from "@bakery/config/process";
+import { statSync } from "node:fs";
+import { connect } from "node:net";
 import { lstat, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+
+export const SERVER_ARTIFACT_PROBE_LAUNCHER_PATH =
+  new URL("infra/server-exec/artifact-probe.mjs", repositoryRoot).pathname;
+
+export const SERVER_DRAFT_WORKER_LAUNCHER =
+  "/workspace/infra/draft-worker/launch.sh";
+
+const BROKERED_LAUNCHERS: ReadonlyMap<string, string> = new Map([
+  [SERVER_DRAFT_WORKER_LAUNCHER, "draft-worker"],
+  [SERVER_GIT_LAUNCHER, "git"],
+  [SERVER_DRAFT_SYSTEMD_LAUNCHER, "draft-systemd"],
+  [SERVER_ARTIFACT_PROBE_LAUNCHER_PATH, "artifact-probe"],
+]);
+
+const FRAME_STDOUT = 1;
+const FRAME_STDERR = 2;
+const FRAME_EXIT = 3;
+const FRAME_REFUSED = 4;
+
+type LauncherCommand = {
+  spawn(): SpawnedChild;
+  output(): Promise<CommandOutput>;
+};
+
+export function brokerSocketPath(): string | undefined {
+  const value = process.env.BAKERY_SERVER_EXEC_BROKER;
+  return value === undefined || value === "" ? undefined : value;
+}
+
+function withInterpreterSearchPath(options: CommandOptions): CommandOptions {
+  const searchPath = process.env.PATH;
+  if (options.env?.PATH !== undefined || searchPath === undefined) {
+    return options;
+  }
+  return { ...options, env: { ...options.env, PATH: searchPath } };
+}
+
+export function fixedLauncherCommand(
+  path: string,
+  options: CommandOptions,
+  socketPath: string | undefined = brokerSocketPath(),
+): LauncherCommand {
+  const launcher = BROKERED_LAUNCHERS.get(path);
+  if (launcher === undefined) return new Command(path, options);
+  if (socketPath === undefined) {
+    return new Command(path, withInterpreterSearchPath(options));
+  }
+  return {
+    spawn: () =>
+      brokeredChild(socketPath, launcher, options, {
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+      }),
+    output: async () =>
+      await brokeredChild(socketPath, launcher, options, {
+        stdin: "null",
+        stdout: "piped",
+        stderr: "piped",
+      }).output(),
+  };
+}
+
+function statusOf(code: number, signal: NodeJS.Signals | null): CommandStatus {
+  return { success: code === 0 && signal === null, code, signal };
+}
+
+async function collected(
+  stream: ReadableStream<Uint8Array>,
+): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const joined = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return joined;
+}
+
+export function brokeredChild(
+  socketPath: string,
+  launcher: string,
+  options: CommandOptions,
+  defaults: Readonly<
+    Record<"stdin" | "stdout" | "stderr", "piped" | "inherit" | "null">
+  >,
+): SpawnedChild {
+  try {
+    if (!statSync(socketPath).isSocket()) throw new Error("not a socket");
+  } catch {
+    throw new ProcessError("ENOENT", "the exec broker is unavailable");
+  }
+  const stdinMode = options.stdin ?? defaults.stdin;
+  const stdoutMode = options.stdout ?? defaults.stdout;
+  const stderrMode = options.stderr ?? defaults.stderr;
+  const socket = connect(socketPath);
+  socket.on("error", () => undefined);
+  socket.write(
+    JSON.stringify({ launcher, args: [...(options.args ?? [])] }) + "\n",
+  );
+  if (stdinMode !== "piped") socket.end();
+  let out!: ReadableStreamDefaultController<Uint8Array>;
+  let err!: ReadableStreamDefaultController<Uint8Array>;
+  const stdout = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      out = controller;
+    },
+  });
+  const stderr = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      err = controller;
+    },
+  });
+  let settled = false;
+  let resolveStatus!: (status: CommandStatus) => void;
+  const status = new Promise<CommandStatus>((resolve) => {
+    resolveStatus = resolve;
+  });
+  const close = (result: CommandStatus) => {
+    if (settled) return;
+    settled = true;
+    for (const controller of [out, err]) {
+      try {
+        controller.close();
+      } catch {
+        continue;
+      }
+    }
+    resolveStatus(result);
+  };
+  let buffer = Buffer.alloc(0);
+  socket.on("data", (chunk: Buffer) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (buffer.length >= 5) {
+      const length = buffer.readUInt32BE(1);
+      if (buffer.length < 5 + length) break;
+      const type = buffer.readUInt8(0);
+      const body = buffer.subarray(5, 5 + length);
+      buffer = buffer.subarray(5 + length);
+      if (type === FRAME_STDOUT && stdoutMode === "piped" && !settled) {
+        out.enqueue(new Uint8Array(body));
+      } else if (type === FRAME_STDERR && stderrMode === "piped" && !settled) {
+        err.enqueue(new Uint8Array(body));
+      } else if (type === FRAME_EXIT) {
+        const exit = JSON.parse(body.toString("utf8")) as {
+          code: number | null;
+          signal: NodeJS.Signals | null;
+        };
+        close(statusOf(exit.code ?? 128, exit.signal));
+      } else if (type === FRAME_REFUSED) {
+        close(statusOf(BROKER_REFUSED_EXIT, null));
+      }
+    }
+  });
+  socket.once("close", () => close(statusOf(BROKER_UNREACHABLE_EXIT, null)));
+  const kill = () => {
+    socket.destroy();
+    close(statusOf(137, "SIGKILL"));
+  };
+  if (options.signal?.aborted) kill();
+  options.signal?.addEventListener("abort", kill, { once: true });
+  const stdin = new WritableStream<Uint8Array>({
+    write: (chunk) =>
+      new Promise<void>((resolve, reject) => {
+        if (stdinMode !== "piped") {
+          reject(
+            new ProcessError("ERR_STREAM_UNAVAILABLE", "stdin is not piped"),
+          );
+          return;
+        }
+        socket.write(chunk, (error) => (error ? reject(error) : resolve()));
+      }),
+    close: () => {
+      socket.end();
+    },
+    abort: () => {
+      socket.end();
+    },
+  });
+  return {
+    pid: 0,
+    stdin,
+    stdout,
+    stderr,
+    status,
+    output: async () => {
+      const [stdoutBytes, stderrBytes, result] = await Promise.all([
+        collected(stdout),
+        collected(stderr),
+        status,
+      ]);
+      return { ...result, stdout: stdoutBytes, stderr: stderrBytes };
+    },
+    kill: () => kill(),
+    ref: () => socket.ref(),
+    unref: () => socket.unref(),
+    [Symbol.asyncDispose]: async () => {
+      if (!settled) kill();
+      await status;
+    },
+  };
+}
