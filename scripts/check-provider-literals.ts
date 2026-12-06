@@ -20,7 +20,9 @@
  *   deno run --allow-read --allow-write scripts/check-provider-literals.ts --report-only
  *   deno run --allow-read --allow-write scripts/check-provider-literals.ts --write-baseline
  */
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
+import process from "node:process";
 
 export const LITERAL_LEDGER_PATH =
   "docs/technical-design/integration-baselines/provider-literals.json";
@@ -214,13 +216,13 @@ function jsonHits(path: string, source: string): LiteralHit[] {
 async function* walk(directory: string): AsyncGenerator<string> {
   let entries;
   try {
-    entries = await Array.fromAsync(Deno.readDir(directory));
+    entries = await readdir(directory, { withFileTypes: true });
   } catch {
     return;
   }
   for (const entry of entries) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (SKIP_DIRECTORIES.has(entry.name)) continue;
       yield* walk(path);
     } else if (SOURCE_EXTENSIONS.has(extname(entry.name))) {
@@ -238,11 +240,11 @@ export async function collectLiteralHits(): Promise<LiteralHit[]> {
     for await (const file of walk(join(ROOT, root))) {
       const path = relative(ROOT, file).replaceAll("\\", "/");
       if (zoneFor(path) === undefined) continue;
-      hits.push(...literalHits(path, await Deno.readTextFile(file)));
+      hits.push(...literalHits(path, await readFile(file, "utf8")));
     }
   }
   for (const catalog of [CATALOG_PATH]) {
-    const text = await Deno.readTextFile(join(ROOT, catalog)).catch(() => null);
+    const text = await readFile(join(ROOT, catalog), "utf8").catch(() => null);
     if (text === null) continue;
     // The catalog is its own neutral zone: everything outside
     // integrations.<slug>.* must stay provider-free.
@@ -343,7 +345,7 @@ export function formatLiteralReport(
 }
 
 async function readLedger(): Promise<LiteralLedger> {
-  const text = await Deno.readTextFile(join(ROOT, LITERAL_LEDGER_PATH)).catch(
+  const text = await readFile(join(ROOT, LITERAL_LEDGER_PATH), "utf8").catch(
     () => null,
   );
   if (text === null) {
@@ -353,19 +355,19 @@ async function readLedger(): Promise<LiteralLedger> {
 }
 
 if (import.meta.main) {
-  const args = new Set(Deno.args);
+  const args = new Set(process.argv.slice(2));
   const hits = await collectLiteralHits();
   if (args.has("--write-baseline")) {
     const ledger = buildLiteralLedger(hits);
     const path = join(ROOT, LITERAL_LEDGER_PATH);
-    await Deno.mkdir(join(path, ".."), { recursive: true });
-    await Deno.writeTextFile(path, `${JSON.stringify(ledger, null, 2)}\n`);
+    await mkdir(join(path, ".."), { recursive: true });
+    await writeFile(path, `${JSON.stringify(ledger, null, 2)}\n`);
     console.log(
       `B2 provider literals: wrote ${
         Object.keys(ledger.counts).length
       } ledger row(s)`,
     );
-    Deno.exit(0);
+    process.exit(0);
   }
   const comparison = compareLiterals(hits, await readLedger());
   console.log(formatLiteralReport(comparison, hits.length));
@@ -375,6 +377,6 @@ if (import.meta.main) {
   // comment rather than a ratchet. `--report-only` is for reading the report by
   // hand; nothing in the repo calls it. See the same note in
   // check-integration-boundaries.ts.
-  if (failed && !args.has("--report-only")) Deno.exit(1);
-  Deno.exit(0);
+  if (failed && !args.has("--report-only")) process.exit(1);
+  process.exit(0);
 }
