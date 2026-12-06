@@ -42,15 +42,7 @@ export function approvalStep(
     newest(steps);
 }
 
-export function stepName(stepKey: string | null): string {
-  if (stepKey === null) return "step";
-  const words = stepKey.replace(/[._-]+/g, " ").trim().toLowerCase();
-  return words === "" ? "step" : words;
-}
-
-export function capitalized(text: string): string {
-  return text.length === 0 ? text : text[0]!.toUpperCase() + text.slice(1);
-}
+export { capitalized, stepName } from "@bakery/i18n";
 
 export type Decision = "approve" | "request_changes" | "reject";
 

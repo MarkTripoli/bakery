@@ -69,6 +69,7 @@ import {
   stepTimeStopSentence,
   workingTimeStopSentence,
 } from "@bakery/contracts/review-evidence";
+import { createTranslator, timelineStepName } from "@bakery/i18n";
 import { WALL_CLOCK_EXHAUSTED_OUTCOME } from "../work/working-time-stop.ts";
 import {
   cancelStepAttempts,
@@ -148,6 +149,8 @@ const MAX_WORKFLOW_STEPS = 32;
 const STEP_OPERATION_BUDGET = 900;
 /** The reason `stateFromRow` gives for a job a cancel was requested on. */
 const CANCEL_REQUESTED = "cancel_requested_at";
+const englishTranslator = createTranslator({ locale: "en", surface: "server" });
+
 const MIN_STEP_TIME_RECHECK_MS = 5_000;
 const MAX_RECONCILIATION_WAITS = 8;
 /**
@@ -1130,12 +1133,15 @@ async function stopRunForStepTime(
   owner: EngineOwner | undefined,
   step: Readonly<{
     stepId: string;
-    stepName: string;
+    stepKey: string;
     limitMs: number;
     attemptIds: readonly string[];
   }>,
 ): Promise<void> {
-  const reason = stepTimeStopSentence(step.stepName, step.limitMs);
+  const reason = stepTimeStopSentence(
+    timelineStepName(englishTranslator, step.stepKey),
+    step.limitMs,
+  );
   const traceId = originalTraceId(context);
   await requireEngineOwner(transaction, context.runId, owner);
   await settleRunToolCallCosts(transaction, {
@@ -1165,10 +1171,6 @@ async function stopRunForStepTime(
   });
 }
 
-function stepNameOfKey(stepKey: string): string {
-  return stepKey.slice(stepKey.lastIndexOf(".") + 1);
-}
-
 async function stopWhenStepRanOut(
   transaction: PgTransactionClient,
   context: RunEndRow,
@@ -1187,7 +1189,7 @@ async function stopWhenStepRanOut(
     if (running === null || running.elapsedMs < planned.timeoutMs) continue;
     await stopRunForStepTime(transaction, context, owner, {
       stepId: running.stepId,
-      stepName: planned.id,
+      stepKey: planned.key,
       limitMs: planned.timeoutMs,
       attemptIds: running.attemptIds,
     });
@@ -2128,7 +2130,7 @@ async function admitEngineStep(
       if (context !== undefined) {
         await stopRunForStepTime(transaction, context, owner, {
           stepId: row.runStepId,
-          stepName: stepNameOfKey(row.stepKey),
+          stepKey: row.stepKey,
           limitMs: due.timeoutMs!,
           attemptIds: [],
         });

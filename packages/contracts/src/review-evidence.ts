@@ -191,12 +191,11 @@ export function workingTimeStopSentence(limitMs: number): string {
   }, not counting time spent waiting for a person. Start a new run to carry on.`;
 }
 
-export function stepTimeStopSentence(stepId: string, limitMs: number): string {
-  const words = stepId.replace(/[._-]+/g, " ").trim().toLowerCase();
-  const name = words === "" ? "step" : words;
-  return `A step ran past its time limit. ${
-    name[0]!.toUpperCase() + name.slice(1)
-  } had ${
+export function stepTimeStopSentence(
+  stepTitle: string,
+  limitMs: number,
+): string {
+  return `A step ran past its time limit. ${stepTitle} had ${
     wholeUnitDuration(limitMs, "hour")
   }, so Bakery stopped the run. Read the step, then start a new run.`;
 }

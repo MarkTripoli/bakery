@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { createTranslator, timelineStepName } from "@bakery/i18n";
 import {
   isDeliverStopSentence,
   stepTimeStopSentence,
@@ -23,11 +24,11 @@ Deno.test("a step limit is said in hours or less, never days", () => {
 
 Deno.test("the step reason says what ran over, in the timeline's plain name", () => {
   assertEquals(
-    stepTimeStopSentence("repair_check", 60 * 60_000),
+    stepTimeStopSentence("Repair check", 60 * 60_000),
     "A step ran past its time limit. Repair check had 1 hour, so Bakery stopped the run. Read the step, then start a new run.",
   );
   assertEquals(
-    stepTimeStopSentence("build", 2 * 3_600_000),
+    stepTimeStopSentence("Build", 2 * 3_600_000),
     "A step ran past its time limit. Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.",
   );
 });
@@ -41,11 +42,23 @@ Deno.test("the stored reason names the limit and what did not count", () => {
 
 Deno.test("the inbox announces both time stops and nothing close to them", () => {
   assert(isDeliverStopSentence(workingTimeStopSentence(12 * 3_600_000)));
-  assert(isDeliverStopSentence(stepTimeStopSentence("build", 90 * 60_000)));
+  assert(isDeliverStopSentence(stepTimeStopSentence("Build", 90 * 60_000)));
   assert(!isDeliverStopSentence("The run ran out of working time."));
   assert(
     !isDeliverStopSentence(
       "A step ran past its time limit. Build had soon, so Bakery stopped the run. Read the step, then start a new run.",
     ),
   );
+});
+
+Deno.test("the stored step name is the one the timeline shows", () => {
+  const t = createTranslator({ locale: "en" });
+  assertEquals(timelineStepName(t, "build_result.build"), "Build result build");
+  assertEquals(
+    timelineStepName(t, "plan_size.stop_before_building"),
+    "Check the plan has one phase",
+  );
+  assertEquals(timelineStepName(t, "review@0.review"), "Review");
+  assertEquals(timelineStepName(t, "review@2.review"), "Review · 2");
+  assertEquals(timelineStepName(t, "plan_signoff.approve"), "Approve the plan");
 });
