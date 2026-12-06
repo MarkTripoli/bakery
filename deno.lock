@@ -44,6 +44,7 @@
         "npm:@axe-core/playwright@4.14.1",
         "npm:@better-auth/scim@1.7.29",
         "npm:@better-auth/sso@1.7.29",
+        "npm:@jsr/std__assert@1.0.19",
         "npm:@playwright/test@1.65.1",
         "npm:@types/node@22.20.7",
         "npm:better-auth@1.7.29",
