@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import process from "node:process";
 import { assert, assertEquals } from "@std/assert";
+import { nodeDirectory } from "../helpers/node-directory.ts";
 
 const workerRoot = new URL("../../apps/worker/", import.meta.url).pathname;
 
@@ -37,9 +37,7 @@ function plan(stateDir: string): string[] {
   ], {
     cwd: workerRoot,
     env: {
-      PATH: `${
-        new URL(".", `file://${process.execPath}`).pathname
-      }:/usr/bin:/bin`,
+      PATH: `${nodeDirectory}:/usr/bin:/bin`,
       HOME: stateDir,
       BAKERY_SERVER_URL: "http://127.0.0.1:8000",
       BAKERY_WORKER_STATE_DIR: join(stateDir, "state"),

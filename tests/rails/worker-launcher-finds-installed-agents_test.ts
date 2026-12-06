@@ -2,6 +2,7 @@ import { assert, assertEquals, assertMatch } from "@std/assert";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { nodeDirectory } from "../helpers/node-directory.ts";
 import { createStackServices } from "../../scripts/run-stack.ts";
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
@@ -34,8 +35,6 @@ function mounts(plan: Plan, flag: "--ro" | "--rw"): string[] {
     plan.argv[index - 1] === flag ? [argument] : []
   );
 }
-
-const nodeDirectory = new URL(".", `file://${Deno.execPath()}`).pathname;
 
 Deno.test("a Claude worker's boundary lets it serve its tool gateway and run its judge", async () => {
   const base = await Deno.makeTempDir({ prefix: "bakery-worker-grants-" });

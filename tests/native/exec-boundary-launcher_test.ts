@@ -312,7 +312,7 @@ Deno.test("--proc forwards TERM to the command so it can drain, and returns its 
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   assertStringIncludes(out, "ready");
-  child.kill("SIGTERM");
+  process.kill(child.pid!, "SIGTERM");
   const code = await new Promise((resolve) => child.once("close", resolve));
   assertEquals(code, 9);
   assertStringIncludes(out, "drained");

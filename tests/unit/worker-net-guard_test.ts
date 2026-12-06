@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { assertEquals } from "@std/assert";
 import {
@@ -77,83 +76,78 @@ Deno.test("the allowlist parser keeps host and port, and rejects a malformed ent
   assertEquals(failure, "NET_ALLOWLIST_ENTRY_INVALID no-port");
 });
 
+const DRIVER = `
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+const listening = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const run = (code, args, env) => new Promise((resolve) => {
+  const child = spawn(process.execPath, ["--import", process.env.GUARD_BOOTSTRAP, "--input-type=module", "-e", code, ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (chunk) => out += chunk);
+  child.stderr.on("data", (chunk) => err += chunk);
+  child.once("close", (status) => resolve({ status, out, err }));
+});
+const server = createServer((socket) => socket.end());
+const other = createServer();
+await listening(server);
+await listening(other);
+const allowedPort = server.address().port;
+const otherPort = other.address().port;
+let connectedToOther = false;
+other.on("connection", () => { connectedToOther = true; });
+const probed = await run(process.env.GUARD_PROBE, ["--", String(allowedPort), String(otherPort)], { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + allowedPort + ",127.0.0.1:0" });
+const closed = await run(
+  'import net from "node:net"; try { net.connect(' + allowedPort + ', "127.0.0.1"); console.log("allowed"); } catch (e) { console.log(e.code); }',
+  [],
+  {},
+);
+server.close();
+other.close();
+console.log(JSON.stringify({ probed, closed, connectedToOther }));
+`;
+
+async function drive(): Promise<{
+  probed: { status: number; out: string; err: string };
+  closed: { status: number; out: string; err: string };
+  connectedToOther: boolean;
+}> {
+  const child = spawn(
+    "node",
+    ["--input-type=module", "-e", DRIVER],
+    {
+      env: { GUARD_BOOTSTRAP: bootstrap, GUARD_PROBE: PROBE },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (chunk) => out += chunk);
+  child.stderr.on("data", (chunk) => err += chunk);
+  const code = await new Promise((resolve) => child.once("close", resolve));
+  assertEquals(code, 0, err);
+  return JSON.parse(out.trim().split("\n").at(-1)!);
+}
+
 Deno.test("an unlisted host or port is refused before any connection and the guard cannot be replaced", async () => {
-  const server = createServer((socket) => socket.end());
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const other = createServer();
-  await new Promise<void>((resolve) => other.listen(0, "127.0.0.1", resolve));
-  const allowedPort = (server.address() as { port: number }).port;
-  const otherPort = (other.address() as { port: number }).port;
-  let connectedToOther = false;
-  other.on("connection", () => {
-    connectedToOther = true;
+  const { probed, connectedToOther } = await drive();
+  assertEquals(probed.status, 0, probed.err);
+  assertEquals(JSON.parse(probed.out.trim().split("\n").at(-1)!), {
+    allowedHost: "allowed",
+    otherPort: "refused",
+    otherHost: "refused",
+    fetchAllowed: "allowed",
+    fetchOther: "refused",
+    fetchUnlistedHost: "refused",
+    listenAllowed: "allowed",
+    listenOther: "refused",
+    localPath: "failed:ENOENT",
+    reassigned: "kept",
   });
-  try {
-    const child = spawn(
-      process.execPath,
-      [
-        "--import",
-        bootstrap,
-        "--input-type=module",
-        "-e",
-        PROBE,
-        "--",
-        String(allowedPort),
-        String(otherPort),
-      ],
-      {
-        env: {
-          BAKERY_WORKER_NET_ALLOW: `127.0.0.1:${allowedPort},127.0.0.1:0`,
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    let out = "";
-    let err = "";
-    child.stdout.on("data", (chunk) => out += chunk);
-    child.stderr.on("data", (chunk) => err += chunk);
-    const code = await new Promise((resolve) => child.once("close", resolve));
-    assertEquals(code, 0, err);
-    assertEquals(JSON.parse(out.trim().split("\n").at(-1)!), {
-      allowedHost: "allowed",
-      otherPort: "refused",
-      otherHost: "refused",
-      fetchAllowed: "allowed",
-      fetchOther: "refused",
-      fetchUnlistedHost: "refused",
-      listenAllowed: "allowed",
-      listenOther: "refused",
-      localPath: "failed:ENOENT",
-      reassigned: "kept",
-    });
-    assertEquals(connectedToOther, false);
-  } finally {
-    server.close();
-    other.close();
-  }
+  assertEquals(connectedToOther, false);
 });
 
 Deno.test("with no allowlist every connection is refused", async () => {
-  const server = createServer((socket) => socket.end());
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as { port: number }).port;
-  try {
-    const child = spawn(
-      process.execPath,
-      [
-        "--import",
-        bootstrap,
-        "--input-type=module",
-        "-e",
-        `import net from "node:net"; try { net.connect(${port}, "127.0.0.1"); console.log("allowed"); } catch (e) { console.log(e.code); }`,
-      ],
-      { env: {}, stdio: ["ignore", "pipe", "inherit"] },
-    );
-    let out = "";
-    child.stdout.on("data", (chunk) => out += chunk);
-    await new Promise((resolve) => child.once("close", resolve));
-    assertEquals(out.trim(), "ERR_NET_NOT_ALLOWED");
-  } finally {
-    server.close();
-  }
+  const { closed } = await drive();
+  assertEquals(closed.out.trim(), "ERR_NET_NOT_ALLOWED");
 });

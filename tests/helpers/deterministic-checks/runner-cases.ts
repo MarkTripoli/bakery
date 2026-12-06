@@ -5,6 +5,8 @@ import {
   assertRejects,
   assertStringIncludes,
 } from "@std/assert";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   CHECK_REASON_RESULTS,
@@ -31,8 +33,8 @@ import {
 } from "../../../apps/worker/src/executor.ts";
 import { main } from "../../../apps/worker/src/main.ts";
 import type { SupervisorState } from "../../../apps/worker/src/supervisor-state.ts";
-import { readWorkerLaunchPermissions } from "../../../apps/worker/src/config.ts";
 import { supervisorConfig } from "../worker-execution/recovery-support.ts";
+import { nodeDirectory } from "../node-directory.ts";
 import {
   CapturingOutputSink,
   gitText,
@@ -1347,18 +1349,15 @@ export function registerRunnerCases(): void {
   });
 
   runnerTest(
-    "under the deployed worker grants a missing tool is tool_missing and a present tool runs",
+    "inside the deployed worker boundary a missing tool is tool_missing and a present tool runs",
     async () => {
-      // The deployed worker reads only an exact list of paths and may spawn only
-      // an exact list of executables (apps/worker/scripts/run-worker.sh), so a
-      // file-API tool lookup would throw PermissionDenied for every tool. The
-      // child below runs the executor under those very grants.
       const root = decodeURIComponent(
         new URL("../../..", import.meta.url).pathname,
       )
         .replace(/\/$/, "");
       const scratch = await committedScratch({ "marker.txt": "granted\n" });
       const state = await stateWithCredentials();
+      let sentinelCleanup = () => {};
       try {
         const profile = await fixtureProfile(
           [
@@ -1372,42 +1371,62 @@ export function registerRunnerCases(): void {
           checks: ["install", "unit"],
           profile: profile.context,
         });
-        const grants = readWorkerLaunchPermissions({
-          BAKERY_SERVER_URL: "http://127.0.0.1:8000",
-          BAKERY_WORKER_STATE_DIR: state.stateDir,
-          BAKERY_WORKER_CAPABILITIES: "git",
-          BAKERY_CODEX_HARNESS: "1",
-          BAKERY_CODEX_HARNESS_REPOSITORY: scratch.dir,
-          BAKERY_CODEX_AUTH_SOURCE_DIR: syntheticAuthSource("auth.json"),
-        }, root);
-        assert(grants.read.includes("/usr/bin/setsid"));
-        assert(!grants.read.includes("/usr/bin/env"));
-        const child = new URL("./runner-restricted.child.ts", import.meta.url);
-        const output = await new Deno.Command("/usr/bin/setsid", {
-          args: [
-            Deno.execPath(),
-            "run",
-            "--no-prompt",
-            "--config",
-            join(root, "deno.json"),
-            `--allow-read=${grants.read.join(",")}`,
-            `--allow-write=${grants.write.join(",")}`,
-            `--allow-run=${grants.run.join(",")}`,
-            "--allow-env=PATH,DENO_DIR,TMPDIR,HOME",
-            "--allow-sys=uid",
-            decodeURIComponent(child.pathname),
+        const planned = spawnSync(
+          join(root, "apps/worker/scripts/run-worker.sh"),
+          [
+            "--print-plan",
+          ],
+          {
+            cwd: join(root, "apps/worker"),
+            env: {
+              PATH: `${nodeDirectory}:/usr/bin:/bin`,
+              HOME: state.stateDir,
+              BAKERY_SERVER_URL: "http://127.0.0.1:8000",
+              BAKERY_WORKER_STATE_DIR: state.stateDir,
+              BAKERY_WORKER_CAPABILITIES: "git",
+              BAKERY_CODEX_HARNESS: "1",
+              BAKERY_CODEX_HARNESS_REPOSITORY: scratch.dir,
+              BAKERY_CODEX_AUTH_SOURCE_DIR: syntheticAuthSource("auth.json"),
+            },
+            encoding: "utf8",
+          },
+        );
+        assertEquals(planned.status, 0, planned.stderr);
+        const argv = planned.stdout.trimEnd().split("\n").slice(1);
+        const launcherArguments = argv.slice(0, argv.indexOf("--"));
+        const childDirectory = decodeURIComponent(
+          new URL(".", import.meta.url).pathname,
+        ).replace(/\/$/, "");
+        const child = join(childDirectory, "runner-restricted.child.ts");
+        const sentinelDirectory = mkdtempSync("/var/tmp/bakery-boundary-");
+        sentinelCleanup = () =>
+          rmSync(sentinelDirectory, { recursive: true, force: true });
+        const hiddenSentinel = join(sentinelDirectory, "visible-only-outside");
+        writeFileSync(hiddenSentinel, "host file\n");
+        const run = spawnSync(
+          launcherArguments[0]!,
+          [
+            ...launcherArguments.slice(1),
+            "--ro",
+            childDirectory,
+            "--",
+            join(nodeDirectory, "node"),
+            child,
             JSON.stringify({
               repository: scratch.dir,
               stateDir: state.stateDir,
               credentialPaths: [state.registrationPath, state.spoolPath],
+              hiddenSentinel,
               assignment,
             }),
           ],
-          cwd: root,
-          stdin: "null",
-          stdout: "piped",
-          stderr: "piped",
-        }).output();
+          { env: {}, encoding: "utf8" },
+        );
+        const output = {
+          success: run.status === 0,
+          stderr: Buffer.from(run.stderr),
+          stdout: Buffer.from(run.stdout),
+        };
         const stderr = new TextDecoder().decode(output.stderr);
         assert(output.success, `restricted child failed: ${stderr}`);
         const report = JSON.parse(new TextDecoder().decode(output.stdout)) as {
@@ -1427,6 +1446,7 @@ export function registerRunnerCases(): void {
         assertEquals(report.leftover, []);
         assertEquals(await extraWorktrees(scratch.dir), []);
       } finally {
+        sentinelCleanup();
         await disposeRun({ stateDir: state.stateDir, scratch });
       }
     },

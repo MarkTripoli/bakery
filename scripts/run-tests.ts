@@ -84,6 +84,10 @@ const permissions = lane === "native" ? ["--allow-all"] : [
   ...allowRunFlags(lane, {
     execPath: Deno.execPath(),
     serverLauncher,
+    workerLaunchers: [
+      new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,
+      new URL("../infra/exec-boundary/launch.sh", import.meta.url).pathname,
+    ],
     providerRealCli:
       (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "").trim().length > 0,
   }),
