@@ -5,7 +5,6 @@ import {
   childStepTitle,
   childStopped,
   childStoppedLine,
-  childToneOf,
   firstSentence,
 } from "../../apps/web/src/pages/child-run.ts";
 
@@ -61,5 +60,4 @@ Deno.test("only a failed or canceled child counts as stopped", () => {
   assertEquals(childStopped({ status: "running" }), false);
   assertEquals(childEnded({ status: "canceling" }), true);
   assertEquals(childEnded({ status: "waiting_input" }), false);
-  assertEquals(childToneOf({ status: "completed" }), "success");
 });

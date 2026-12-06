@@ -9762,7 +9762,6 @@
   "library.editor.seat.inputs.required": "⟪Required⟫",
   "library.editor.seat.inputs.outputs": "⟪Its results go to the next seat as the handoff.⟫",
   "library.editor.seat.source.choose": "⟪Choose a source⟫",
-  "library.editor.seat.source.handoff": "⟪What the last seat handed over⟫",
   "library.editor.seat.source.fixed": "⟪A fixed value⟫",
   "library.editor.seat.source.code": "⟪Set in View as code⟫",
   "library.editor.seat.source.fixedValue": "⟪Fixed value for {input}⟫",
@@ -9778,5 +9777,6 @@
   "library.editor.seat.saved": "⟪Seat {seat} saved.⟫",
   "library.editor.seat.inputsUpdated": "⟪Inputs updated for version {number}.⟫",
   "library.editor.seat.loading": "⟪Loading…⟫",
-  "library.editor.seat.loadFailed": "⟪Workflows could not be loaded. Close the editor and open it again.⟫"
+  "library.editor.seat.loadFailed": "⟪Workflows could not be loaded. Close the editor and open it again.⟫",
+  "library.editor.seat.source.handoff": "⟪The last seat's handoff⟫"
 }

@@ -9762,7 +9762,6 @@
   "library.editor.seat.inputs.required": "⟦Ŕëǫûïŕëð…⟧",
   "library.editor.seat.inputs.outputs": "⟦Ïŧš ŕëšûļŧš ĝô ŧô ŧĥë ñëẋŧ šëàŧ àš ŧĥë ĥàñðôƒƒ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.editor.seat.source.choose": "⟦Çĥôôšë à šôûŕçë ŧëš⟧",
-  "library.editor.seat.source.handoff": "⟦Ŵĥàŧ ŧĥë ļàšŧ šëàŧ ĥàñðëð ôṽëŕ ŧëšŧ çôþ⟧",
   "library.editor.seat.source.fixed": "⟦À ƒïẋëð ṽàļûë ŧë⟧",
   "library.editor.seat.source.code": "⟦Šëŧ ïñ Ṽïëŵ àš çôðë ŧëšŧ⟧",
   "library.editor.seat.source.fixedValue": "⟦Ƒïẋëð ṽàļûë ƒôŕ {input} ŧëšŧ ç⟧",
@@ -9778,5 +9777,6 @@
   "library.editor.seat.saved": "⟦Šëàŧ {seat} šàṽëð. ŧëšŧ⟧",
   "library.editor.seat.inputsUpdated": "⟦Ïñþûŧš ûþðàŧëð ƒôŕ ṽëŕšïôñ {number}. ŧëšŧ çôþÿŧ⟧",
   "library.editor.seat.loading": "⟦Ļôàðïñĝ……⟧",
-  "library.editor.seat.loadFailed": "⟦Ŵôŕķƒļôŵš çôûļð ñôŧ ƀë ļôàðëð. Çļôšë ŧĥë ëðïŧôŕ àñð ôþëñ ïŧ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
+  "library.editor.seat.loadFailed": "⟦Ŵôŕķƒļôŵš çôûļð ñôŧ ƀë ļôàðëð. Çļôšë ŧĥë ëðïŧôŕ àñð ôþëñ ïŧ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "library.editor.seat.source.handoff": "⟦Ŧĥë ļàšŧ šëàŧ'š ĥàñðôƒƒ ŧëšŧ ç⟧"
 }

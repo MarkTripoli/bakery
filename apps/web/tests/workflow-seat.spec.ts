@@ -100,7 +100,7 @@ test("a team seat can be filled by a published workflow, with its inputs", async
   await expect(form.getByText("Required")).toBeVisible();
   await form.getByRole("combobox", { name: "Comes from" }).first().selectOption(
     {
-      label: "What the last seat handed over",
+      label: "The last seat's handoff",
     },
   );
   await still(page, "seat-editor-workflow-inputs");

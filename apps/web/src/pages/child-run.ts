@@ -6,27 +6,6 @@ type RunStep = RunStepListResponse["items"][number];
 
 export type ChildRun = NonNullable<RunStep["childRun"]>;
 
-export type ChildTone =
-  | "neutral"
-  | "information"
-  | "warning"
-  | "success"
-  | "danger";
-
-const CHILD_TONES: Readonly<Record<ChildRun["status"], ChildTone>> = {
-  queued: "neutral",
-  running: "information",
-  waiting_input: "warning",
-  waiting_capacity: "warning",
-  paused: "neutral",
-  canceling: "warning",
-  canceled: "neutral",
-  completed: "success",
-  failed: "danger",
-  blocked: "warning",
-  needs_human: "warning",
-};
-
 const ENDED: ReadonlySet<ChildRun["status"]> = new Set([
   "canceled",
   "completed",
@@ -37,9 +16,6 @@ const STOPPED: ReadonlySet<ChildRun["status"]> = new Set([
   "canceled",
   "failed",
 ]);
-
-export const childToneOf = (child: Pick<ChildRun, "status">): ChildTone =>
-  CHILD_TONES[child.status];
 
 export const childEnded = (child: Pick<ChildRun, "status">): boolean =>
   ENDED.has(child.status) || child.status === "canceling";

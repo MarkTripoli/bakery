@@ -15,7 +15,6 @@ import {
   childSpendLine,
   childStopped,
   childStoppedLine,
-  childToneOf,
 } from "./child-run.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 
@@ -80,9 +79,6 @@ export function ChildRunPart(
   return (
     <UI.Stack gap="tight" data-child-run={child.id}>
       <UI.Inline gap="compact">
-        <UI.Badge tone={childToneOf(child)}>
-          {t(`tasks.run.status.${child.status}`)}
-        </UI.Badge>
         {taskId === null ? null : (
           <RouterLink
             params={{ taskId }}
