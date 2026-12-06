@@ -9648,5 +9648,11 @@
   "tasks.run.stepReason.inputsUnreadable": "⟪Bakery couldn't read this step's input files, so nothing ran.⟫",
   "tasks.run.stepReason.inputsNotSetUp": "⟪Bakery couldn't set up this step's input files, so nothing ran.⟫",
   "tasks.run.stepReason.inputsChanged": "⟪The check's input files changed while it ran, so its result wasn't used.⟫",
-  "tasks.run.stepReason.notHandedOn": "⟪The seat didn't hand the work on. What it wrote is kept.⟫"
+  "tasks.run.stepReason.notHandedOn": "⟪The seat didn't hand the work on. What it wrote is kept.⟫",
+  "tasks.run.stepReason.pushNoCommits": "⟪This run saved no commits, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushTooLarge": "⟪This run's commits are too large to push, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushCommitMismatch": "⟪The saved commits don't match the commit this step names, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushBaseMissing": "⟪GitHub doesn't have the commit this run started from, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushBranchExists": "⟪This branch already exists on GitHub with other commits, so nothing was pushed.⟫",
+  "tasks.run.stepReason.pushNotAllowed": "⟪The GitHub connection can't push to this repository, so nothing was pushed.⟫"
 }

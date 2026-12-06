@@ -180,7 +180,10 @@ async function runPush(
       signal,
     );
     if (token.kind === "refused") {
-      return failed("STATE_CONFLICT", "provider_push_authority_missing");
+      return failed(
+        "DELIVERY_PUSH_AUTHORITY_MISSING",
+        "provider_push_authority_missing",
+      );
     }
     const pushed = await pushRunBranch({
       bundleBytes,
