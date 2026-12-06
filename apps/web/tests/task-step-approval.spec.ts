@@ -725,6 +725,45 @@ test("a sign-off nobody answered reads Stopped, says why and offers a new run (#
   await still(page, "sign-off-nobody-answered");
 });
 
+test("a run canceled by hand at its sign-off asks nothing more (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: () => [
+      stepRow(doneStepId, "plan", "completed"),
+      stepRow(waitingStepId, "plan_signoff.approve", "canceled"),
+    ],
+    prepare: async (page, state) => {
+      state.runStatus = "canceled";
+      state.approvals = [approval({ status: "withdrawn", mayDecide: false })];
+      await page.route(
+        `**/v1/tasks/${id}`,
+        (r) => r.fulfill({ json: { ...task, status: "canceled" } }),
+      );
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) =>
+          r.fulfill({
+            json: {
+              ...run,
+              status: "canceled",
+              stage: "plan",
+              finishedAt: "2026-01-01T00:01:00.000Z",
+            },
+          }),
+      );
+    },
+  });
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+  await expect(page.locator('[data-ui-region="stage-strip"]'))
+    .not.toContainText("Current stage");
+  await expect(page.getByText("Waiting for you")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Review|Approve)\b/ }))
+    .toHaveCount(0);
+  await page.getByRole("button", { name: "Start a new run" })
+    .scrollIntoViewIfNeeded();
+  await still(page, "sign-off-canceled-by-hand");
+});
+
 test("a reason typed for Reject is sent", async ({ page }) => {
   const state = await open(page);
   decideAs(state, "reject");
