@@ -1871,8 +1871,22 @@ function shapeSeatCall(
     failed = true;
   }
   if (failed) return undefined;
-  return { version: (version as string).toLowerCase(), with: given };
+  const fields = given as Raw;
+  const handoff = Object.keys(fields).filter((name) =>
+    fields[name] === SEAT_HANDOFF_REFERENCE
+  );
+  const passed: Raw = Object.create(null);
+  for (const name of Object.keys(fields)) {
+    if (!handoff.includes(name)) passed[name] = fields[name];
+  }
+  return {
+    version: (version as string).toLowerCase(),
+    with: passed,
+    ...(handoff.length === 0 ? {} : { handoff }),
+  };
 }
+
+const SEAT_HANDOFF_REFERENCE = "$handoff.summary";
 
 function continuesOnRequestChanges(raw: Raw): boolean {
   const settings = raw["with"];

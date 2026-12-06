@@ -686,6 +686,75 @@ async function assertPlanBudget(
   if (held + amount > plan.limit) conflict("plan_budget_cap_exceeded");
 }
 
+export type RunTreeBudget = Readonly<{ limit: bigint; spent: bigint }>;
+
+export function runTreeOverBudget(
+  ancestors: readonly RunTreeBudget[],
+  amount: bigint,
+): boolean {
+  return ancestors.some((ancestor) => ancestor.spent + amount > ancestor.limit);
+}
+
+async function assertRunTreeBudget(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+  amount: bigint,
+): Promise<void> {
+  const trees = await transaction.query<{ limitUsd: string; spent: string }>(
+    `with recursive ancestor(id, depth) as (
+       select parent.id, 1
+         from bakery.workflow_runs child
+         join bakery.run_steps step
+           on step.organization_id = child.organization_id
+          and step.id = child.parent_step_id
+         join bakery.workflow_runs parent
+           on parent.organization_id = step.organization_id
+          and parent.id = step.run_id
+        where child.organization_id = $1 and child.id = $2
+       union all
+       select parent.id, ancestor.depth + 1
+         from ancestor
+         join bakery.workflow_runs child
+           on child.organization_id = $1 and child.id = ancestor.id
+         join bakery.run_steps step
+           on step.organization_id = child.organization_id
+          and step.id = child.parent_step_id
+         join bakery.workflow_runs parent
+           on parent.organization_id = step.organization_id
+          and parent.id = step.run_id
+        where ancestor.depth < 16
+     )
+     select root.budget_limit_usd::text as "limitUsd",
+            (with recursive tree(id, depth) as (
+               select root.id, 0
+               union all
+               select descendant.id, tree.depth + 1
+                 from tree
+                 join bakery.run_steps step
+                   on step.organization_id = $1 and step.run_id = tree.id
+                 join bakery.workflow_runs descendant
+                   on descendant.organization_id = step.organization_id
+                  and descendant.parent_step_id = step.id
+                where tree.depth < 16
+             )
+             select coalesce(sum(account.reserved_usd + account.settled_usd), 0)
+               from bakery.budget_accounts account
+              where account.scope = 'run' and account.organization_id = $1
+                and account.run_id in (select id from tree))::text as spent
+       from ancestor
+       join bakery.workflow_runs root
+         on root.organization_id = $1 and root.id = ancestor.id
+      order by ancestor.depth`,
+    [organizationId, runId],
+  );
+  const ancestors = trees.rows.map((row) => ({
+    limit: parseMicroUsd(row.limitUsd, "run_tree_limit"),
+    spent: parseMicroUsd(row.spent, "run_tree_spent"),
+  }));
+  if (runTreeOverBudget(ancestors, amount)) conflict("budget_cap_exceeded");
+}
+
 export async function reserveWorkflowAction(
   transaction: PgTransactionClient,
   options: WorkflowBudgetReservationInput,
@@ -710,6 +779,12 @@ export async function reserveWorkflowAction(
     transaction,
     options.organizationId,
     options.runId,
+  );
+  await assertRunTreeBudget(
+    transaction,
+    options.organizationId,
+    options.runId,
+    amount,
   );
   const period = await installationPeriod(transaction);
   const installation = await account(transaction, {
@@ -979,6 +1054,12 @@ export async function reserveToolCallCost(
     transaction,
     options.organizationId,
     options.runId,
+  );
+  await assertRunTreeBudget(
+    transaction,
+    options.organizationId,
+    options.runId,
+    amount,
   );
   const period = await installationPeriod(transaction);
   const installation = await account(transaction, {
