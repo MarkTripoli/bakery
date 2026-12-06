@@ -98,7 +98,7 @@ bind_closure() {
   real=$("$READLINK" -f -- "$path") || refuse "unreadable $path"
   [ -f "$real" ] || refuse "not a file $path"
   add_bind "$real" "$real"
-  add_bind "$real" "$path"
+  add_bind "$real" "$(canonical_destination "$path")"
   [ -x "$LDD" ] || refuse "no ldd"
   if ! dependencies=$("$LDD" "$real" 2>&1); then
     case "$dependencies" in
@@ -116,8 +116,14 @@ bind_closure() {
     [ -n "$dependency" ] || continue
     dependency_real=$("$READLINK" -f -- "$dependency") || refuse "unreadable $dependency"
     add_bind "$dependency_real" "$dependency_real"
-    add_bind "$dependency_real" "$dependency"
+    add_bind "$dependency_real" "$(canonical_destination "$dependency")"
   done <<< "$dependencies"
+}
+
+canonical_destination() {
+  local directory
+  directory=$("$READLINK" -f -- "${1%/*}") || refuse "unreadable $1"
+  printf '%s/%s' "${directory%/}" "${1##*/}"
 }
 
 add_bind() {
