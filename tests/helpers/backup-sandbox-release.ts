@@ -1,4 +1,6 @@
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import process from "node:process";
 import { pathToFileURL } from "node:url";
 
 /**
@@ -43,10 +45,39 @@ export async function installDenoWrapper(bin: string): Promise<void> {
  * /usr/bin/deno (a dev or CI host may). Scripts, not links, for the reason
  * above.
  */
-export async function toolsWithoutDeno(dir: string): Promise<string> {
-  const tools = join(dir, "tools-without-deno");
+export function toolsWithoutDeno(dir: string): Promise<string> {
+  return toolsWithout(dir, "deno");
+}
+
+export function toolsWithoutNode(dir: string): Promise<string> {
+  return toolsWithout(dir, "node");
+}
+
+export function nodeExecutable(): string {
+  for (const directory of (process.env["PATH"] ?? "").split(delimiter)) {
+    const candidate = join(directory, "node");
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error("node is not on the PATH");
+}
+
+export async function installNodeWrapper(
+  bin: string,
+  repo: string,
+): Promise<void> {
+  await Deno.writeTextFile(
+    join(bin, "node"),
+    `#!/bin/sh\nexec ${JSON.stringify(nodeExecutable())} ${
+      JSON.stringify(`--allow-fs-read=${repo}/`)
+    } "$@"\n`,
+    { mode: 0o755 },
+  );
+}
+
+async function toolsWithout(dir: string, name: string): Promise<string> {
+  const tools = join(dir, `tools-without-${name}`);
   await Deno.mkdir(tools);
-  const seen = new Set<string>(["deno"]);
+  const seen = new Set<string>([name]);
   for (const source of ["/usr/bin", "/bin"]) {
     for await (const entry of Deno.readDir(source)) {
       if (seen.has(entry.name)) continue;
