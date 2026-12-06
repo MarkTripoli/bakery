@@ -217,9 +217,7 @@ Deno.test("off-heap memory is bounded too: an ArrayBuffer flood ends the worker"
   );
 });
 
-Deno.test("the launcher execs in place: the worker's parent is the server", async () => {
-  // Without exec the shell would stay between them, and the kill timer would
-  // end the shell while the worker kept running.
+Deno.test("the launcher execs in place: the worker's parent is the process the server started", async () => {
   const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-pid-" });
   const stand = `${recorded}/node`;
   await Deno.writeTextFile(
@@ -227,16 +225,17 @@ Deno.test("the launcher execs in place: the worker's parent is the server", asyn
     `#!/bin/sh\nprintf '%s' "$PPID" > '${recorded}/parent'\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ nodePath: stand });
+  const copy = await launcherCopy({ nodePath: stand, visible: [recorded] });
   try {
-    const { code } = await new Deno.Command(copy.path, {
+    const child = new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],
       clearEnv: true,
-    }).output();
+    }).spawn();
+    const { code } = await child.status;
     assertEquals(code, 0);
     assertEquals(
       await Deno.readTextFile(`${recorded}/parent`),
-      String(Deno.pid),
+      String(child.pid),
     );
   } finally {
     await copy.cleanup();
@@ -530,7 +529,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
     `#!/bin/sh\n${record(`${recorded}/worker-env`)}\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ nodePath: stand });
+  const copy = await launcherCopy({ nodePath: stand, visible: [recorded] });
   try {
     const output = await new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],

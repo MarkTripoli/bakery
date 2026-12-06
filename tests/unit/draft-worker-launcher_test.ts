@@ -64,7 +64,9 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
   ) {
     assert(script.includes(`  "--allow-fs-read=${grant}" \\`), grant);
   }
-  assert(script.includes("exec /usr/bin/env -i \\"));
+  assert(
+    script.includes('exec /usr/bin/env -i HOME="$WORKER_HOME" NO_COLOR=1 \\'),
+  );
   assert(script.includes('  "$WORKER_NODE" \\'));
   const afterExec = script.slice(script.indexOf("exec /usr/bin/env -i"));
   assert(!/\$[@*1-9#]|\$\{?[A-Z_]*ARG/.test(afterExec), "argv reaches Node");
@@ -94,34 +96,30 @@ Deno.test("the container grants the server exactly the draft and git launchers a
   assert(!/--allow-all|\s-A\s/.test(compose), "--allow-all");
 });
 
-Deno.test("the launcher runs the worker in its own network and host-name namespace", async () => {
+Deno.test("the launcher runs the worker under the exec boundary with no network and its own host name", async () => {
   const script = await read("infra/draft-worker/launch.sh");
   assertEquals(
-    /^WORKER_UNSHARE=(.+)$/m.exec(script)?.[1],
-    "/usr/bin/unshare",
+    /^WORKER_BOUNDARY=(.+)$/m.exec(script)?.[1],
+    "/workspace/infra/exec-boundary/launch.sh",
   );
-  assert(
-    script.includes(
-      '"$WORKER_UNSHARE" --map-root-user --net --uts -- /bin/true \\',
-    ),
-    "the namespace is not checked before exec",
-  );
-  assert(script.includes("  > /dev/null 2>&1 || exit 70"));
+  await Deno.stat(new URL("infra/exec-boundary/launch.sh", root));
+  assert(script.includes('[ -x "$WORKER_BOUNDARY" ] || exit 70'));
   const afterExec = script.slice(script.indexOf("exec /usr/bin/env -i"));
   assert(
     afterExec.startsWith(
-      'exec /usr/bin/env -i \\\n  "$WORKER_UNSHARE" --map-root-user --net --uts -- \\',
+      'exec /usr/bin/env -i HOME="$WORKER_HOME" NO_COLOR=1 \\\n  "$WORKER_BOUNDARY" --ro-root --env HOME --env NO_COLOR \\\n  --no-net --hostname bakery-draft-worker -- \\',
     ),
-    "the worker does not start inside the namespace",
+    "the worker does not start inside the boundary",
   );
   assert(
-    afterExec.indexOf("$WORKER_UNSHARE") < afterExec.indexOf("$WORKER_NODE"),
+    afterExec.indexOf("$WORKER_BOUNDARY") < afterExec.indexOf("$WORKER_NODE"),
   );
+  assert(!script.includes("unshare"), "a second namespace path");
 });
 
-Deno.test("the launcher refuses to start the worker without a namespace", async () => {
-  for (const unsharePath of ["/nonexistent/unshare", "/bin/false"]) {
-    const copy = await launcherCopy({ unsharePath, nodePath: "/bin/true" });
+Deno.test("the launcher refuses to start the worker without the boundary", async () => {
+  for (const bwrapPath of ["/nonexistent/bwrap", "/bin/false"]) {
+    const copy = await launcherCopy({ bwrapPath, nodePath: "/bin/true" });
     try {
       const { code } = await new Deno.Command(copy.path, {
         args: [crypto.randomUUID()],
@@ -129,7 +127,7 @@ Deno.test("the launcher refuses to start the worker without a namespace", async 
         stdout: "null",
         stderr: "null",
       }).output();
-      assertEquals(code, 70, unsharePath);
+      assertEquals(code, 70, bwrapPath);
     } finally {
       await copy.cleanup();
     }

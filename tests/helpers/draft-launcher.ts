@@ -1,6 +1,10 @@
 import process from "node:process";
 
 const source = new URL("../../infra/draft-worker/launch.sh", import.meta.url);
+const boundarySource = new URL(
+  "../../infra/exec-boundary/launch.sh",
+  import.meta.url,
+);
 const knowledge = new URL(
   "../../apps/server/src/modules/knowledge/",
   import.meta.url,
@@ -10,7 +14,8 @@ export type LauncherOptions = {
   workerPath?: string;
   nodePath?: string;
   prelude?: string;
-  unsharePath?: string;
+  bwrapPath?: string;
+  visible?: string[];
 };
 
 export async function launcherCopy(
@@ -41,16 +46,27 @@ export async function launcherCopy(
     `WORKER_NODE='${options.nodePath ?? process.execPath}'`,
   );
   replace(/^WORKER_HOME=.*$/m, `WORKER_HOME='${home}'`);
-  if (options.unsharePath !== undefined) {
-    replace(
-      /^WORKER_UNSHARE=.*$/m,
-      `WORKER_UNSHARE='${options.unsharePath}'`,
+  const directory = await Deno.makeTempDir({ prefix: "bakery-draft-launch-" });
+  let boundary = boundarySource.pathname;
+  if (options.bwrapPath !== undefined) {
+    boundary = `${directory}/boundary.sh`;
+    const original = await Deno.readTextFile(boundarySource);
+    if (!/^BWRAP=.*$/m.test(original)) {
+      throw new Error("LAUNCHER_COPY_PATTERN BWRAP");
+    }
+    await Deno.writeTextFile(
+      boundary,
+      original.replace(/^BWRAP=.*$/m, `BWRAP='${options.bwrapPath}'`),
     );
+    await Deno.chmod(boundary, 0o700);
+  }
+  replace(/^WORKER_BOUNDARY=.*$/m, `WORKER_BOUNDARY='${boundary}'`);
+  for (const path of options.visible ?? []) {
+    replace(/ --ro-root /, ` --ro-root --rw '${path}' `);
   }
   if (options.prelude) {
     replace(/^#!\/bin\/sh\n/, `#!/bin/sh\n${options.prelude}\n`);
   }
-  const directory = await Deno.makeTempDir({ prefix: "bakery-draft-launch-" });
   const path = `${directory}/launch.sh`;
   await Deno.writeTextFile(path, text);
   await Deno.chmod(path, 0o700);

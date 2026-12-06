@@ -80,8 +80,15 @@ function needSystemd(host) {
   }
 }
 
+export const DRAFT_BOUNDARY_ARGUMENTS = Object.freeze([
+  "--ro-root",
+  "--hostname",
+  "bakery-draft-worker",
+  "--",
+]);
+
 export function runArguments(
-  { unit, runtimeSeconds, node, worker, knowledge, loroLink, loro },
+  { unit, runtimeSeconds, boundary, node, worker, knowledge, loroLink, loro },
 ) {
   return [
     "--user",
@@ -92,6 +99,8 @@ export function runArguments(
     ...DRAFT_UNIT_PROPERTIES.slice(0, 4),
     `--property=RuntimeMaxSec=${runtimeSeconds}s`,
     ...DRAFT_UNIT_PROPERTIES.slice(4),
+    boundary,
+    ...DRAFT_BOUNDARY_ARGUMENTS,
     node,
     "--permission",
     `--allow-fs-read=${worker}`,
@@ -111,6 +120,8 @@ function runPlan(operands, host) {
   if (node === undefined || !PARENT_NODE.test(node)) exit(SOFTWARE);
   const root = host.repositoryRoot();
   if (root === undefined) exit(SOFTWARE);
+  const boundary = `${root}/infra/exec-boundary/launch.sh`;
+  if (!host.executable(boundary)) exit(SOFTWARE);
   const knowledge = `${root}/apps/server/src/modules/knowledge`;
   const worker = `${knowledge}/draft-import-worker.ts`;
   if (!host.isFile(worker)) exit(SOFTWARE);
@@ -122,6 +133,7 @@ function runPlan(operands, host) {
     runArguments({
       unit,
       runtimeSeconds: operands[1],
+      boundary,
       node,
       worker,
       knowledge,
