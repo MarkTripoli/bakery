@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "4f1ada9184ad2356d029ac4c3fdee5f1ea1eae68"
+    "74f0566fa0cae010d40714ea6bb5f23fe3df98df"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:cd5610df66f67fa52bbcab290cb5f9801489bc9bdd0495faee3fb78a8c22b654",
-  "reason": "Seat memory (#423): a seat memory page says totalCurrent and maxCurrent, each entry names its source (work item, artifact name, version number) and the run and step that made it, and RunStep.seatMemory says how many entries a step was given and left out, onto main 4f1ada91. The earlier approval for 55782775 is displaced.",
+  "reason": "Seat memory (#423): a seat memory page says totalCurrent and maxCurrent, each entry names its source (work item, artifact name, version number) and the run and step that made it, and RunStep.seatMemory says how many entries a step was given and left out, onto main 74f0566f. The earlier approval for 4f1ada91 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "4f1ada9184ad2356d029ac4c3fdee5f1ea1eae68"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:cd5610df66f67fa52bbcab290cb5f9801489bc9bdd0495faee3fb78a8c22b654",
+      "reason": "Seat memory (#423): a seat memory page says totalCurrent and maxCurrent, each entry names its source (work item, artifact name, version number) and the run and step that made it, and RunStep.seatMemory says how many entries a step was given and left out, onto main 4f1ada91. The earlier approval for 55782775 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
