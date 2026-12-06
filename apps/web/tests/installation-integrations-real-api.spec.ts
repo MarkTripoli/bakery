@@ -23,7 +23,11 @@ const MEMBER_EMAIL = "integrations-member@example.test";
 const helper = (name: string) =>
   fileURLToPath(new URL(`../../../tests/helpers/${name}.ts`, import.meta.url));
 
-function deno(file: string, args: string[], env: Record<string, string> = {}) {
+function helperScript(
+  file: string,
+  args: string[],
+  env: Record<string, string> = {},
+) {
   return runScript(helper(file), [...args], { env: env });
 }
 
@@ -184,7 +188,7 @@ test.describe("installation integrations against the real API", () => {
   // deno-lint-ignore no-empty-pattern
   test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
-    deno("web-auth-seed", [ADMIN_EMAIL], {
+    helperScript("web-auth-seed", [ADMIN_EMAIL], {
       WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD,
     });
   });
@@ -326,7 +330,7 @@ test.describe("installation integrations against the real API", () => {
   test("a member who is not an installation administrator sees forbidden and no action", async ({ browser, page }) => {
     await signIn(page);
     const member = JSON.parse(
-      deno("web-member-seed", [
+      helperScript("web-member-seed", [
         ADMIN_EMAIL,
         MEMBER_EMAIL,
         "Integrations Member",
