@@ -27,6 +27,7 @@ export function SeatMemoryLine(
           params={{ workflowId: memory.workflowId }}
           search={{ seat: memory.seatKey }}
           to="/library/workflows/$workflowId"
+          variant="sentence"
         >
           {say("link", { total })}
         </RouterLink>,

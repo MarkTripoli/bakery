@@ -1332,6 +1332,9 @@ test.describe("how much seat memory a step got", () => {
           "href",
           `/library/workflows/${uuid(10)}?seat=team.writer`,
         );
+      const linkBox = await seatMemoryLine(page).getByRole("link")
+        .boundingBox();
+      expect(linkBox?.height).toBeLessThan(28);
       await still(page, row.still, false);
     });
   }
