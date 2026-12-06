@@ -1,8 +1,8 @@
 /**
  * The fixed coding tasks of the M1 journey and the checks on the
- * patches they produce. No Playwright import and no side effect, so Deno (the
- * unit tests `tests/unit/m1-task_test.ts` and friends) and Node (the journey
- * spec) both import it.
+ * patches they produce. No Playwright import and no side effect, so the
+ * unit tests (`tests/unit/m1-task_test.ts` and friends) and the journey
+ * spec both import it.
  *
  * Every funded run gets its own task over its own functions: the main run
  * (`main`, the plan-first task of P4 to P7) documents one function, and the

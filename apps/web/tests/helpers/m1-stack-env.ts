@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 /**
  * Pure definitions for the M1 (#132) proof stack: the `stack.env` reader, the
  * restart environment, and the owner SQL the stack controls run. No Playwright
- * import and no side effect on load, so Deno (the unit test
- * `tests/unit/m1-stack-env_test.ts`, the orchestrator) and Node (Playwright)
+ * import and no side effect on load, so the unit test
+ * `tests/unit/m1-stack-env_test.ts`, the orchestrator and Playwright
  * both import it.
  *
  * `<state>/stack.env` is the complete first-start compose environment plus the

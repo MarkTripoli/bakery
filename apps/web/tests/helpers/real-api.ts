@@ -12,7 +12,7 @@ import { canvasSettled } from "./canvas-settled.ts";
 import { spawnServerScript } from "./script-runner.ts";
 
 /**
- * Helpers for the real-API browser journeys: a Deno child runs the real
+ * Helpers for the real-API browser journeys: a Node child runs the real
  * Bakery app on a real test database and the page's requests are forwarded to
  * it unchanged (see tests/helpers/*-server.child.ts).
  */
@@ -37,7 +37,7 @@ export type ChildServer = AdminChildServer & {
   readonly developerCookie: string;
 };
 
-/** Starts the Deno child at `script` (repo-relative) and waits for its JSON line. */
+/** Starts the Node child at `script` (repo-relative) and waits for its JSON line. */
 export async function startChild<T extends AdminChildServer>(
   script: string,
 ): Promise<{ readonly child: ChildProcess; readonly server: T }> {

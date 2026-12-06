@@ -14,7 +14,7 @@ import { spawnServerScript } from "./helpers/script-runner.ts";
 
 /**
  * Browser proof of the single sign-on settings page against the real API: a
- * Deno child (tests/helpers/sso-settings-server.child.ts) runs the real
+ * Node child (tests/helpers/sso-settings-server.child.ts) runs the real
  * Bakery app on a real test database with a real local OpenID Provider and a
  * real TXT DNS server. The page's requests are forwarded to it unchanged,
  * with the seeded person's session cookie and the API's own Origin; nothing

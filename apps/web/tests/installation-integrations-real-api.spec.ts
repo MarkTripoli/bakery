@@ -13,7 +13,7 @@ import { runScript } from "./helpers/script-runner.ts";
  *
  * What a started server can show is the unregistered installation: it cannot
  * inject the fake GitHub client, so the registered view is proved by
- * `installation-integrations.spec.ts` and the stored result by the #477 Deno
+ * `installation-integrations.spec.ts` and the stored result by the #477
  * integration test.
  *
  * `begin` needs a secrets key mounted in the API. The CI `ui_web` stack has
@@ -31,7 +31,7 @@ import { runScript } from "./helpers/script-runner.ts";
  * The existing-App form (#480) is proved here only on paths the server
  * refuses before it would call GitHub `GET /app`: a malformed key, and a
  * well-formed key without a secrets key. A confirmed App needs the fake
- * GitHub client the Deno integration suite injects.
+ * GitHub client the integration suite injects.
  */
 const enabled = process.env.BAKERY_REAL_API === "1";
 const explicitEmail = process.env.BAKERY_REAL_EMAIL?.trim().toLowerCase();

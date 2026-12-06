@@ -31,7 +31,7 @@ import { runScript } from "./helpers/script-runner.ts";
  * the same admin/rate-limit state.
  *
  * `beforeAll` seeds the single bootstrap admin via
- * `tests/helpers/web-auth-seed.ts` (a Deno script — `pnpm createsuperuser`
+ * `tests/helpers/web-auth-seed.ts` (a Node script — `pnpm createsuperuser`
  * itself refuses a non-TTY stdin). Everything after that seed uses real HTTP
  * against the real API proxied by the Vite dev server
  * (`apps/web/vite.config.ts`'s `/health`, `/v1`, `/api` proxy targets).
