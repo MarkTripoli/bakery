@@ -16,6 +16,7 @@ import {
 } from "../../scripts/ci/evaluate.ts";
 import { assertWorkflowArtifactTransportPolicy } from "../../scripts/ci/runner-label-policy.mjs";
 import { AFFECTED_LANES_TABLE } from "../../scripts/ci/classify-changes.ts";
+import { INFORMATIONAL_JOB_NAMES } from "../../scripts/ci/nightly-signal.ts";
 import { writeEvidence } from "../../scripts/ci/write-evidence.ts";
 
 const candidateSha = "a".repeat(40);
@@ -2208,5 +2209,22 @@ Deno.test("storybook browser lane serves on a free port, not 6006", async () => 
   assert(
     evidence.includes("BASE_URL=http://127.0.0.1:$STORYBOOK_PORT"),
     "evidence records the real port",
+  );
+});
+
+Deno.test("only the paper parity jobs may fail without failing the run", async () => {
+  const workflow = await readWorkflow("ci.yml");
+  const informational = jobIdsOf(workflow)
+    .map((id) => jobBodyOf(workflow, id))
+    .filter((body) => /^ {4}continue-on-error: true$/m.test(body))
+    .map((body) => /^ {4}name: (.+)$/m.exec(body)![1]);
+  assertEquals(informational.sort(), [...INFORMATIONAL_JOB_NAMES].sort());
+});
+
+Deno.test("full integration runs only on the fast hosts of the heavy pool", async () => {
+  const workflow = await readWorkflow("ci.yml");
+  assertMatch(
+    jobBodyOf(workflow, "integration"),
+    /^ {4}runs-on: \[self-hosted, linux, bakery-heavy, bakery-fast, X64\]$/m,
   );
 });

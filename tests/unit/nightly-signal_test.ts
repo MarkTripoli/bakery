@@ -18,6 +18,7 @@ import {
   type GhRunner,
   ghRunner,
   type GhSpawn,
+  INFORMATIONAL_JOB_NAMES,
   type Job,
   jobsFromPages,
   redBody,
@@ -109,6 +110,33 @@ Deno.test("a red run opens one tracking issue naming the failing jobs", async ()
   // A green job is not a failure either, however many there are.
   assert(!created.body.includes("fast / format"), created.body);
   assert(created.body.includes(options.runUrl), created.body);
+});
+
+Deno.test("a run red only on paper parity closes the issue instead of raising it", async () => {
+  const { gh, calls } = recordingGh({
+    jobs: [
+      job("fast / format", "success"),
+      ...INFORMATIONAL_JOB_NAMES.map((name) => job(name, "failure")),
+    ],
+    openIssues: [42],
+  });
+
+  const outcome = await runNightlySignal(gh, options);
+
+  assertEquals(outcome.kind, "closed");
+  assertEquals(calls.map((call) => call.op), ["close"]);
+});
+
+Deno.test("a red run never lists a paper parity job beside a real failure", () => {
+  assertEquals(
+    failingJobs([
+      job("full / integration", "failure"),
+      job("ui / paper parity runtime", "failure"),
+      job("ui / paper parity entitlements", "cancelled"),
+      job("ui / paper parity artifacts", "failure"),
+    ]),
+    ["full / integration"],
+  );
 });
 
 Deno.test("a second red run updates the open issue instead of duplicating it", async () => {
