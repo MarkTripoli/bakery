@@ -48,6 +48,7 @@ export function SeatEditor(
   const { translate } = useI18n();
   const say = (key: string, values?: Record<string, string | number>) =>
     translate(`library.editor.seat.${key}` as never, values as never);
+  const closeLabel = translate("core.actions.close");
   const base = `seat-${seat.id}`;
   const root = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<SeatForm>(() =>
@@ -236,7 +237,14 @@ export function SeatEditor(
               <>
                 <UI.Combobox
                   error={sentence(at("workflow"))}
-                  help={say("workflow.help")}
+                  help={
+                    <UI.HelpTip
+                      closeLabel={closeLabel}
+                      label={say("workflow.label")}
+                    >
+                      {say("workflow.help")}
+                    </UI.HelpTip>
+                  }
                   id={`${base}-workflow`}
                   label={say("workflow.label")}
                   onChange={(event) => {
@@ -254,7 +262,14 @@ export function SeatEditor(
                 {form.workflowId === "" ? null : (
                   <UI.Combobox
                     error={sentence(at("version"))}
-                    help={say("version.help")}
+                    help={
+                      <UI.HelpTip
+                        closeLabel={closeLabel}
+                        label={say("version.label")}
+                      >
+                        {say("version.help")}
+                      </UI.HelpTip>
+                    }
                     id={`${base}-version`}
                     label={say("version.label")}
                     onChange={(event) => {

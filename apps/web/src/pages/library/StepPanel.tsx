@@ -961,6 +961,23 @@ export function TeamPanelBody(
                         {[row.capacity, row.waits].filter(Boolean).join(" · ")}
                       </UI.Text>
                     )}
+                  {edit === undefined ? null : (
+                    <UI.Inline gap="compact">
+                      <UI.Button
+                        aria-label={translate(
+                          "library.editor.seat.editLabel" as never,
+                          { seat: row.seat } as never,
+                        )}
+                        onClick={() => {
+                          setSaved(null);
+                          setOpen(row.id);
+                        }}
+                        variant="quiet"
+                      >
+                        {say("library.editor.seat.edit")}
+                      </UI.Button>
+                    </UI.Inline>
+                  )}
                 </UI.Stack>
               ),
             },
@@ -974,26 +991,6 @@ export function TeamPanelBody(
               header: say("library.editor.team.panel.handsTo"),
               cell: (row) => row.handsTo,
             },
-            ...(edit === undefined ? [] : [{
-              id: "edit",
-              header: say("library.editor.seat.edit"),
-              align: "end" as const,
-              cell: (row: TeamSeatRow) => (
-                <UI.Button
-                  aria-label={translate(
-                    "library.editor.seat.editLabel" as never,
-                    { seat: row.seat } as never,
-                  )}
-                  onClick={() => {
-                    setSaved(null);
-                    setOpen(row.id);
-                  }}
-                  variant="quiet"
-                >
-                  {say("library.editor.seat.edit")}
-                </UI.Button>
-              ),
-            }]),
           ]}
           getRowAttributes={(row) => ({ "data-seat": row.id })}
           getRowKey={(row) => row.id}
