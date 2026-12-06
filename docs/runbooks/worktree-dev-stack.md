@@ -107,9 +107,10 @@ with no session cookie and answers 401).
 
 ## 6. Tear down
 
-The API is started with `exec`, and `run-main.sh` itself execs `deno`, so the
-pid in the file is the `deno` process. Backgrounding the whole `cd ... && bash ...`
-list instead would record a subshell and leave `deno` running after the kill.
+The API is started with `exec`, and `run-main.sh` itself execs the exec boundary
+launcher that runs `node`, so the pid in the file is that launcher. Backgrounding
+the whole `cd ... && bash ...` list instead would record a subshell and leave
+`node` running after the kill.
 
 ```bash
 kill "$(cat "$SCRATCH/server.pid")" 2>/dev/null
