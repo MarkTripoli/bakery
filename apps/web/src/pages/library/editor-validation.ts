@@ -153,6 +153,18 @@ const SENTENCES: Readonly<Record<string, string>> = {
   step_not_object: "Bakery cannot read this step. Delete it and add it again.",
   step_requires_invalid:
     "Bakery cannot read this step. Delete it and add it again.",
+  route_seat_runs_itself:
+    "A seat in this team would end up running this workflow itself. Choose another workflow for it.",
+  call_version_unavailable:
+    "A seat in this team runs a workflow version that was withdrawn or is not there. Choose another version.",
+  call_input_missing:
+    "A seat in this team leaves out an input its workflow needs. Choose where it comes from.",
+  call_input_unknown:
+    "A seat in this team passes an input its workflow version does not have. Pick the version again.",
+  call_shape_invalid:
+    "Bakery cannot read a seat's workflow in this team. Choose the workflow again.",
+  call_child_invalid:
+    "A workflow a seat runs has a problem of its own. Open that workflow and fix it first.",
 };
 
 /** The sentence shown where the table has no entry for a code. */

@@ -211,3 +211,19 @@ Deno.test("a late answer to an older draft check is ignored, the newest one is k
   assertEquals(order.isLatest(older), false);
   assertEquals(order.isLatest(newer), true);
 });
+
+Deno.test("seat workflow codes read as sentences, not the generic fallback", () => {
+  const generic = problemSentence("no_such_code");
+  for (
+    const code of [
+      "route_seat_runs_itself",
+      "call_version_unavailable",
+      "call_input_missing",
+      "call_input_unknown",
+      "call_shape_invalid",
+      "call_child_invalid",
+    ]
+  ) {
+    assertEquals(problemSentence(code) === generic, false);
+  }
+});
