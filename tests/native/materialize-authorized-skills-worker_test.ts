@@ -113,32 +113,33 @@ async function waitForTerminal(fixture: WorkerFixture, jobId: string) {
 
 function nativeObservationAction(): NativeActionDefinition {
   const script = `
-const roots = JSON.parse(Deno.env.get("BAKERY_WORKER_SKILL_ROOTS") ?? "[]");
+const fs = require("node:fs");
+const crypto = require("node:crypto");
+const roots = JSON.parse(process.env.BAKERY_WORKER_SKILL_ROOTS ?? "[]");
 if (roots.length !== 1) throw new Error("ISSUE279_EXACT_ROOT_REQUIRED");
 const rootPath = roots[0];
 const entryPath = rootPath + "/SKILL.md";
 const executablePath = rootPath + "/bin/run.sh";
-const digest = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-const entryBytes = await Deno.readFile(entryPath);
-const executableBytes = await Deno.readFile(executablePath);
+const digest = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
+const entryBytes = fs.readFileSync(entryPath);
+const executableBytes = fs.readFileSync(executablePath);
 let mutationRejected = false;
-const mutation = new TextEncoder().encode("attempt-private-mutation\\n");
 try {
-  await Deno.writeFile(entryPath, mutation);
+  fs.writeFileSync(entryPath, "attempt-private-mutation\\n");
 } catch {
   mutationRejected = true;
 }
-const root = await Deno.lstat(rootPath);
-const entry = await Deno.lstat(entryPath);
-const executable = await Deno.lstat(executablePath);
+const root = fs.lstatSync(rootPath);
+const entry = fs.lstatSync(entryPath);
+const executable = fs.lstatSync(executablePath);
 const observation = {
-  pid: Deno.pid,
-  cgroup: await Deno.readTextFile("/proc/self/cgroup"),
+  pid: process.pid,
+  cgroup: fs.readFileSync("/proc/self/cgroup", "utf8"),
   roots,
   rootPath,
   entryPath,
-  entryDigest: await digest(entryBytes),
-  executableDigest: await digest(executableBytes),
+  entryDigest: digest(entryBytes),
+  executableDigest: digest(executableBytes),
   mutationRejected,
   rootMode: root.mode & 511,
   entryMode: entry.mode & 511,
@@ -147,7 +148,7 @@ const observation = {
   entryInode: String(entry.ino),
   entryLinks: entry.nlink,
 };
-await Deno.stdout.write(new TextEncoder().encode(JSON.stringify(observation)));
+process.stdout.write(JSON.stringify(observation));
 `;
   return {
     action: "quality.check",
