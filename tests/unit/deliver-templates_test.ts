@@ -347,10 +347,10 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
     const steps = (deliverTemplateDefinition(id) as unknown as {
       steps: Record<string, unknown>[];
     }).steps;
-    return steps.slice(-5);
+    return steps.slice(-6);
   };
   for (const id of DELIVER_TEMPLATE_IDS) {
-    const [verification, verdict, push, open, done] = tailOf(id);
+    const [verification, verdict, describe, push, open, done] = tailOf(id);
     assertEquals(verification.id, "verification", id);
     assertEquals(verdict.id, "verification_result", id);
     assertEquals(verdict.needs, ["verification"], id);
@@ -365,8 +365,15 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
       id,
     );
     assert(isDeliverStopSentence(UNVERIFIED_STOP_SENTENCE), id);
+    assertEquals(describe.id, "pr_description", id);
+    assertEquals(describe.uses, "agent.freeform", id);
+    assertEquals(describe.role, "writer", id);
+    assertEquals(describe.needs, ["verification_result"], id);
+    assertEquals(describe.outputs, [
+      { name: "pr_description", kind: "bakery-pr-description" },
+    ], id);
     assertEquals(push.uses, "delivery.push_run_branch", id);
-    assertEquals(push.needs, ["verification_result"], id);
+    assertEquals(push.needs, ["pr_description"], id);
     assertEquals(push.with, {
       repositoryId: "$input.repositoryId",
       headSha: "$delivery.headSha",
@@ -383,6 +390,11 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
         sha256: "$step.verification.outputs.verification.sha256",
       }],
       evidenceFacts: ["status=approve"],
+      description: {
+        artifactId: "$step.pr_description.outputs.pr_description.artifactId",
+        versionId: "$step.pr_description.outputs.pr_description.versionId",
+        sha256: "$step.pr_description.outputs.pr_description.sha256",
+      },
     }, id);
     for (const step of [push, open]) {
       assertEquals(

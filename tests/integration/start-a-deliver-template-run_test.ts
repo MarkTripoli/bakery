@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { DELIVER_TEMPLATE_IDS } from "../../packages/contracts/src/deliver-templates.ts";
 import { UNBUILT_PHASE_STOP_SENTENCE } from "../../packages/contracts/src/review-evidence.ts";
 import {
   apiCall,
@@ -489,4 +490,139 @@ Deno.test("an organization that ran the first revision of a Deliver template can
       }),
       201,
     );
+  }));
+
+Deno.test("a Deliver template pasted as JSON and a copy of one published from the catalog both keep the preset's digest, and the pasted one starts a run (#429)", () =>
+  withFixture(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "pasted");
+    const repository = await onboardObserved(
+      fixture,
+      Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
+    );
+    const database = fixture.pgDatabase;
+    type Version = {
+      digest: string;
+      semantic_digest: string | null;
+      compiler_version: string | null;
+    };
+    const versionOf = async (versionId: string) =>
+      (await database.query<Version>(
+        `select digest, semantic_digest, compiler_version
+           from bakery.workflow_versions where id = $1`,
+        [versionId],
+      )).rows[0];
+    const publishDraft = async (workflowId: string, draftId: string) => {
+      const published = await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/workflows/${workflowId}/versions/${draftId}/publish`,
+        { body: {}, headers: { "If-Match": '"1"' } },
+      );
+      assertEquals(published.status, 200, await published.clone().text());
+      return draftId;
+    };
+    const publishDefinition = async (slug: string, definition: unknown) => {
+      const workflow = await expectJson<{ id: string }>(
+        await apiCall(fixture, fixture, "POST", "/v1/workflows", {
+          body: { slug, name: slug, description: "" },
+        }),
+        201,
+      );
+      const draft = await expectJson<{ id: string }>(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/workflows/${workflow.id}/versions`,
+          { body: { definition } },
+        ),
+        201,
+      );
+      return await publishDraft(workflow.id, draft.id);
+    };
+
+    const startTask = await createPresetTask(fixture, fixture, repository, {
+      title: "Start from the catalog",
+    });
+    const catalogRun = await expectJson<
+      { id: string; workflowVersionId: string }
+    >(
+      await startPresetRun(fixture, fixture, startTask, repository, {
+        extra: { presetId: "deliver-lean" },
+      }),
+      201,
+    );
+    const runInputs = (await database.query<{ inputs: unknown }>(
+      "select inputs from bakery.runs where id = $1",
+      [catalogRun.id],
+    )).rows[0].inputs;
+
+    const pinned = new Map<string, string | null>();
+    let leanVersionId = "";
+    for (const id of DELIVER_TEMPLATE_IDS) {
+      const preset = WORKFLOW_PRESETS.find((candidate) => candidate.id === id)!;
+      const versionId = await publishDefinition(
+        `pasted-${id}`,
+        JSON.parse(preset.sourceYaml),
+      );
+      const stored = await versionOf(versionId);
+      assertEquals(stored.digest, preset.digest, id);
+      assert(stored.semantic_digest, id);
+      pinned.set(id, stored.semantic_digest);
+      if (id === "deliver-lean") leanVersionId = versionId;
+    }
+
+    const pastedTask = await createPresetTask(fixture, fixture, repository, {
+      title: "Start from the pasted JSON",
+    });
+    await expectJson<{ id: string }>(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/tasks/${pastedTask.id}/runs`,
+        {
+          body: {
+            workflowVersionId: leanVersionId,
+            executionMode: "repository",
+            repositoryProfileId: repository.profileId,
+            inputs: runInputs,
+          },
+        },
+      ),
+      201,
+    );
+
+    const catalogWorkflowId = (await database.query<{ workflow_id: string }>(
+      "select workflow_id from bakery.workflow_versions where id = $1",
+      [catalogRun.workflowVersionId],
+    )).rows[0].workflow_id;
+    const copy = await expectJson<{ id: string }>(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/workflows/${catalogWorkflowId}/copy`,
+        {
+          body: {
+            slug: "copy-of-deliver-lean",
+            name: "Copy of Deliver: lean",
+            description: "",
+            sourceVersionId: catalogRun.workflowVersionId,
+          },
+        },
+      ),
+      201,
+    );
+    const copyDraftId = (await database.query<{ id: string }>(
+      "select id from bakery.workflow_drafts where workflow_id = $1",
+      [copy.id],
+    )).rows[0].id;
+    const copied = await versionOf(await publishDraft(copy.id, copyDraftId));
+    const lean = WORKFLOW_PRESETS.find((candidate) =>
+      candidate.id === "deliver-lean"
+    )!;
+    assertEquals(copied.digest, lean.digest);
+    assertEquals(copied.semantic_digest, pinned.get("deliver-lean"));
   }));

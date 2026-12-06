@@ -539,13 +539,13 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "96ad52af009cfc9a7c26891186057d78530ba1310bf20eb9fe656807c46dac1f",
+      "8d4ebdf082ec128c2dcff48062551c60ec27f2e4df2809573c125f7d6b88ca65",
     "deliver-lean":
-      "8d890665d0fb003e471c7ff519d4b6c26ad50ef4df063d84a9a21f0db7d0dcd7",
+      "ca99e50e4c5e7ab4c31093c6397a8ddc85630144dd9348d82557147180a54eae",
     "deliver-full":
-      "b3c454fae518b507631c27eae1f01d10b1f7ea5e3eb46e216074bff221460f2d",
+      "38c4ac9434009438c7d4195334364a09d7cc3a67fa1209a3259d77fe086a88cf",
     "deliver-prd":
-      "3f5b27371fe53399e9a9cd4234a6cd8cfb590ec43f45c42357d7c2c3a65833f4",
+      "f2305db9e3c58a4f45eba3b8c5d0f0a80dea69ae83152b9ae257ed05fb5b99ba",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
@@ -560,7 +560,7 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   const spec = deliverTemplateDefinition(id);
   return Object.freeze({
     id,
-    revision: 8,
+    revision: 9,
     slug: `preset:${id}`,
     nameKey: DELIVER_NAME_KEYS[id],
     defaultBudgetLimitUsd: "60.00",
