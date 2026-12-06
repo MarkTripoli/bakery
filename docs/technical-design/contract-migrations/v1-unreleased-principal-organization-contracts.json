@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "93e1eac1afb402fa770c1d02f7789d6444b53430"
+    "0450ed94e9d7c9ab289f951ee26b26fb7a7afdb4"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:b624ff7364e70a4927e583090fa7ba09ac7e364cb5e892d9ff34dd1f53803e5a",
-  "reason": "A task target read says whether the reader may save the result into the file (TaskTarget.maySave, required) (#446), onto main 93e1eac1. The earlier approval for 323016af is displaced.",
+  "targetCompatibilityDigest": "sha256:47288beff6904123678c8f0118a393e7840eafa1045574f9ad511e2ad388e80c",
+  "reason": "A plan run may keep its declared clock of up to seven days, so DeliveryLoopLimits.maxLoopDurationMs allows 604800000 (#429), onto main 0450ed94. The earlier approval for 93e1eac1 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "93e1eac1afb402fa770c1d02f7789d6444b53430"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:b624ff7364e70a4927e583090fa7ba09ac7e364cb5e892d9ff34dd1f53803e5a",
+      "reason": "A task target read says whether the reader may save the result into the file (TaskTarget.maySave, required) (#446), onto main 93e1eac1. The earlier approval for 323016af is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
