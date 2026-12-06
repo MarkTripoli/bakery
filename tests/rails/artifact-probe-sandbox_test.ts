@@ -1,16 +1,3 @@
-/**
- * The probe's sandbox is the launcher's, and the launcher's is the server's
- * (#437 slice 2).
- *
- * Two lists describe one thing: `ARTIFACT_PROBE_UNIT_PROPERTIES` is what the
- * server says it asks for, and `infra/server-exec/artifact-probe.mjs` is what
- * actually runs. A property added to one and not the other is a limit the
- * server believes it has, so this test compares them literally rather than
- * sampling the ones it remembers.
- *
- * The launcher also has to be unusable as anything but a probe: it takes one
- * UUID and nothing else, and it never runs an interpreter a caller names.
- */
 import { assert, assertEquals } from "@std/assert";
 import { ARTIFACT_PROBE_UNIT_PROPERTIES } from "../../apps/server/src/modules/knowledge/probe.ts";
 

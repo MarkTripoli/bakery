@@ -358,10 +358,6 @@ export type EventsSocketHandlerOptions = {
   registry?: EventsSocketRegistry;
   limits?: Partial<EventsSocketLimits>;
   now?: () => Date;
-  /**
-   * Test seam replacing `upgradeWebSocket`, used to drive the output
-   * budget (`bufferedAmount`) deterministically. `createApp` never sets it.
-   */
   upgradeWebSocket?: (
     request: Request,
     options: UpgradeOptions,
@@ -519,7 +515,6 @@ function utf8Length(text: string): number {
   return bytes;
 }
 
-/** Rejects a non-WebSocket GET before `upgradeWebSocket` can throw. */
 function assertWebSocketHandshake(headers: Headers): void {
   const upgrade = headers.get("upgrade")?.toLowerCase().split(",") ?? [];
   const connection = headers.get("connection")?.toLowerCase().split(",") ?? [];

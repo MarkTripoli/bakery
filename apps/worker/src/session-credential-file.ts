@@ -131,20 +131,6 @@ export async function writeSessionCredentialFile(
   return path;
 }
 
-/**
- * Removes a credential file and the empty folders it lived in.
- *
- * Missing is success: the end of an attempt runs once, and an attempt that never
- * got a credential has nothing here. `rm` on a symlink removes the link
- * and never its target, so one call covers both the file this wrote and a link
- * someone left in its place — which is why the write refuses a link but the
- * removal does not need to tell them apart.
- *
- * The two folders above the file are named for the attempt and the fence, so
- * leaving them behind grew the worker's state with one empty pair per attempt
- * until the next restart. They are removed only when empty, which is what an
- * attempt that failed before writing needs to be safe.
- */
 export async function removeSessionCredentialFile(path: string): Promise<void> {
   await rm(path).catch(() => undefined);
   let directory = path.slice(0, path.lastIndexOf("/"));

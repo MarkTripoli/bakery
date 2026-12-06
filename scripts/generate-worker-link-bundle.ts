@@ -1,12 +1,3 @@
-/**
- * Builds the one file `npx <origin>/v1/worker/link.tgz` runs (#70): the
- * worker bootstrap (packages/worker-bootstrap, node: APIs only) bundled by
- * esbuild into one ES module that runs under Node, written as a string
- * the server packs into an npm tarball. The source digest lets a unit test
- * see a stale bundle without running the bundler.
- *
- *   node scripts/generate-worker-link-bundle.ts [--check]
- */
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
