@@ -1,15 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { startS3Receiver } from "../helpers/s3-receiver.ts";
 
-/**
- * The runner as the host runs it: a `deno run` subprocess started from
- * apps/server with exactly the permission flags that scripts/deploy/runtime.sh
- * ships for its `backup-runner` action (only the backups directory is pointed
- * at a temporary one, and the run grant for backup.sh is left out because the
- * stand-in entry has no script to start). A permission the real unit lacks
- * therefore fails here, not on a production host.
- */
-
 const TOKEN = "runner-credential-0123456789abcdef0123456789";
 const LEASE = "lease-token-0123456789abcdef0123456789abcd";
 const KEY_ID = "AKIAEXAMPLEKEY123456";
@@ -18,7 +9,6 @@ const RUN = "11111111-1111-4111-8111-111111111111";
 
 const repository = new URL("../../", import.meta.url).pathname;
 
-/** The flags of the shipped `exec deno run` line, tokens as the shell would see them. */
 async function shippedFlags(): Promise<string[]> {
   const text = await Deno.readTextFile(
     `${repository}scripts/deploy/runtime.sh`,
@@ -26,45 +16,57 @@ async function shippedFlags(): Promise<string[]> {
   const start = text.indexOf("  backup-runner)");
   assert(start >= 0, "runtime.sh has no backup-runner action");
   const block = text.slice(start, text.indexOf("    ;;", start));
-  const line = block.split("\n").find((l) => l.includes("exec deno run"));
-  assert(line !== undefined, "the backup-runner action does not exec deno run");
+  const line = block.split("\n").find((l) => l.includes("exec node"));
+  assert(line !== undefined, "the backup-runner action does not exec node");
   return line.trim().split(/\s+/).map((t) => t.replace(/^"|"$/g, "")).filter((
     t,
-  ) => t.startsWith("--"));
+  ) => t.startsWith("--")).map((t) =>
+    t.replaceAll("$release", repository.replace(/\/$/, ""))
+  );
 }
 
-Deno.test("the shipped permission flags are scoped: no blanket grants, one fixed script", async () => {
+const ENTRY = "tests/helpers/backup-runner-entry.ts";
+
+async function entryArgs(root: string): Promise<string[]> {
+  return [
+    ...(await shippedFlags()).map((f) =>
+      f.replaceAll("/var/lib/bakery/backups", root)
+    ),
+    `--allow-fs-read=${repository}${ENTRY}`,
+    "--disable-warning=SecurityWarning",
+    `../../${ENTRY}`,
+  ];
+}
+
+Deno.test("the shipped permission flags are scoped: no blanket grants", async () => {
   const flags = await shippedFlags();
-  const names = flags.map((f) => f.split("=")[0]);
+  const names = [...new Set(flags.map((f) => f.split("=")[0]))];
   assertEquals(names.sort(), [
-    "--allow-env",
-    "--allow-net",
-    "--allow-read",
-    "--allow-run",
-    "--allow-sys",
-    "--allow-write",
-    "--no-prompt",
+    "--allow-child-process",
+    "--allow-fs-read",
+    "--allow-fs-write",
+    "--disable-warning",
+    "--permission",
   ]);
-  const scoped = (name: string) => flags.find((f) => f.startsWith(`${name}=`));
-  // Files: the backups directory (the set and retention), the WAL spool
-  // (Restore to any minute: read, ship, then remove) and the one env file that
-  // names the public age recipient.
-  assertEquals(
-    scoped("--allow-read"),
-    "--allow-read=/var/lib/bakery/backups,/var/lib/bakery/wal-spool,/etc/bakery/backup.env",
-  );
-  assertEquals(
-    scoped("--allow-write"),
-    "--allow-write=/var/lib/bakery/backups,/var/lib/bakery/wal-spool",
-  );
-  // Processes: the one fixed script and age, never a shell or a general launcher.
-  assertEquals(
-    scoped("--allow-run"),
-    "--allow-run=$root/deploy/backup.sh,age",
-  );
-  // The AWS SDK reads the OS release for its user-agent; nothing else of the system.
-  assertEquals(scoped("--allow-sys"), "--allow-sys=osRelease");
-  assert(!flags.some((f) => /^(-A|--allow-all|--allow-ffi)/.test(f)));
+  const scoped = (name: string) =>
+    flags.filter((f) => f.startsWith(`${name}=`)).map((f) =>
+      f.slice(name.length + 1)
+    );
+  const release = repository.replace(/\/$/, "");
+  assertEquals(scoped("--allow-fs-read"), [
+    `${release}/scripts/deploy/backup-runner.ts`,
+    `${release}/scripts/deploy/backup-runner`,
+    `${release}/apps/server`,
+    `${release}/node_modules`,
+    "/var/lib/bakery/backups",
+    "/var/lib/bakery/wal-spool",
+    "/etc/bakery/backup.env",
+  ]);
+  assertEquals(scoped("--allow-fs-write"), [
+    "/var/lib/bakery/backups",
+    "/var/lib/bakery/wal-spool",
+  ]);
+  assert(!flags.some((f) => /^--allow-(addons|wasi|worker)/.test(f)));
 });
 
 function fakeApi(options: {
@@ -172,12 +174,8 @@ function fakeApi(options: {
 }
 
 async function runProcess(apiUrl: string, root: string) {
-  const flags = (await shippedFlags())
-    // The stand-in entry starts no script, so the run grant is not needed here.
-    .filter((f) => !f.startsWith("--allow-run"))
-    .map((f) => f.replaceAll("/var/lib/bakery/backups", root));
-  const output = await new Deno.Command(Deno.execPath(), {
-    args: ["run", ...flags, "../../tests/helpers/backup-runner-entry.ts"],
+  const output = await new Deno.Command("node", {
+    args: await entryArgs(root),
     cwd: `${repository}apps/server`,
     env: {
       BAKERY_API_URL: apiUrl,
@@ -206,7 +204,7 @@ Deno.test("under the shipped flags the runner claims, backs up, uploads, verifie
       0,
       `${text}\nlast report: ${JSON.stringify(api.seen.reports.at(-1)?.body)}`,
     );
-    assert(!/NotCapable|Requires .* access|PermissionDenied/i.test(text), text);
+    assert(!/ERR_ACCESS_DENIED/.test(text), text);
     assertEquals(api.seen.claims, 1);
     // The installation is held once, before settings are read.
     assertEquals(api.seen.maintain, 1);
@@ -256,11 +254,8 @@ Deno.test("a missing or short credential stops before any request", async () => 
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
   const api = fakeApi({ claim: true, receiverEndpoint: "http://127.0.0.1:1" });
   try {
-    const flags = (await shippedFlags()).filter((f) =>
-      !f.startsWith("--allow-run")
-    ).map((f) => f.replaceAll("/var/lib/bakery/backups", root));
-    const output = await new Deno.Command(Deno.execPath(), {
-      args: ["run", ...flags, "../../tests/helpers/backup-runner-entry.ts"],
+    const output = await new Deno.Command("node", {
+      args: await entryArgs(root),
       cwd: `${repository}apps/server`,
       env: {
         BAKERY_API_URL: api.url,

@@ -15,8 +15,6 @@ const PRODUCTION_COMPOSE = "infra/production/compose.yaml";
 const LEFT_OUT_OF_BACKUPS: Readonly<Record<string, string>> = {
   "/var/lib/bakery/backup-runner":
     "the backup runner's own work directory, rebuilt by runtime.sh",
-  "/var/lib/bakery/backup-runner/deno":
-    "the backup runner's Deno cache, downloaded again on first use",
   "/var/lib/bakery/backups": "the backup sets themselves",
   "/var/lib/bakery/deploy":
     "only a directory; each file in it is listed on its own",
@@ -193,7 +191,6 @@ Deno.test("every host state path is in a store or left out on purpose", () => {
   const paths = hostStatePaths();
   assertEquals(paths, [
     "/var/lib/bakery/backup-runner",
-    "/var/lib/bakery/backup-runner/deno",
     "/var/lib/bakery/backups",
     "/var/lib/bakery/deploy",
     "/var/lib/bakery/deploy/gate-approvals.json",

@@ -1,9 +1,3 @@
-/**
- * #80 P1b: the backup runner's WAL pass as a process, under the exact Deno
- * flags runtime.sh ships, against a fake API and an S3 receiver. A stand-in
- * `age` on the PATH marks what it encrypted, so an unencrypted upload or a
- * dropped window report fails here. (Lifted from QA's #865 probes.)
- */
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { startS3Receiver } from "../helpers/s3-receiver.ts";
@@ -29,10 +23,12 @@ async function shippedFlags(): Promise<string[]> {
   );
   const start = text.indexOf("  backup-runner)");
   const block = text.slice(start, text.indexOf("    ;;", start));
-  const line = block.split("\n").find((l) => l.includes("exec deno run"))!;
+  const line = block.split("\n").find((l) => l.includes("exec node"))!;
   return line.trim().split(/\s+/).map((t) => t.replace(/^"|"$/g, "")).filter((
     t,
-  ) => t.startsWith("--"));
+  ) => t.startsWith("--")).map((t) =>
+    t.replaceAll("$release", repository.replace(/\/$/, ""))
+  );
 }
 
 function fakeApi(options: { endpoint: string; pointInTime: boolean }) {
@@ -128,10 +124,14 @@ async function runRunnerProcess(
         "/var/lib/bakery/wal-spool",
         w.spool,
       ).replaceAll("/etc/bakery/backup.env", w.envFile)
-    )
-    .map((f) => f.startsWith("--allow-run") ? "--allow-run=age" : f);
-  const output = await new Deno.Command(Deno.execPath(), {
-    args: ["run", ...flags, "../../tests/helpers/backup-runner-wal-entry.ts"],
+    );
+  const output = await new Deno.Command("node", {
+    args: [
+      ...flags,
+      `--allow-fs-read=${repository}tests/helpers/backup-runner-wal-entry.ts`,
+      "--disable-warning=SecurityWarning",
+      "../../tests/helpers/backup-runner-wal-entry.ts",
+    ],
     cwd: repository + "apps/server",
     env: {
       BAKERY_API_URL: apiUrl,
@@ -181,7 +181,7 @@ Deno.test("switch on, under the shipped flags: spooled WAL is encrypted, uploade
     );
     assertEquals(r.code, 0, r.text);
     assert(
-      !/NotCapable|Requires .* access|PermissionDenied/i.test(r.text),
+      !/ERR_ACCESS_DENIED/.test(r.text),
       r.text,
     );
     assertEquals(
