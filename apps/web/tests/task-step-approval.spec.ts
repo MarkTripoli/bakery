@@ -145,6 +145,19 @@ const problem = (status: number, code: string, reason?: string) => ({
 });
 const list = <T>(items: T[]) => ({ items, nextCursor: null });
 
+const runOutput = {
+  id: uuid(70),
+  taskId: id,
+  artifactType: "plan",
+  name: "Export plan",
+  currentVersionId: uuid(71),
+  createdAt: "2026-01-01T00:00:30.000Z",
+  updatedAt: "2026-01-01T00:00:30.000Z",
+  version: 1,
+  pinnedAt: null,
+  pinnedBy: null,
+};
+
 type State = {
   approvals: ReturnType<typeof approval>[];
   decisions: { key: string | undefined; body: Record<string, unknown> }[];
@@ -164,6 +177,7 @@ type OpenOptions = {
   waitingFor?: { principalId: string; displayName: string }[];
   target?: (route: Route) => Promise<void>;
   finished?: boolean;
+  outputs?: boolean;
   teamRows?: (waitingStatus: string) => Record<string, unknown>[];
 };
 
@@ -262,6 +276,16 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       `**/v1/runs/${runId}/route-continuations`,
     ]
   ) await page.route(pattern, empty);
+  if (options.outputs) {
+    await page.route("**/v1/artifacts?*", (r) =>
+      r.fulfill({
+        json: list(
+          new URL(r.request().url()).searchParams.has("artifactType")
+            ? []
+            : [runOutput],
+        ),
+      }));
+  }
   await page.route("**/v1/conversations/*/participants*", (r) =>
     r.fulfill({
       json: list([
@@ -472,7 +496,7 @@ test("a run with no open step approval shows no review", async ({ page }) => {
 });
 
 test("the pane is titled by its step and leads with the workflow's question", async ({ page }) => {
-  await open(page);
+  await open(page, { outputs: true });
   await review(page);
   await expect(page.getByText("What you were asked did not load.")).toHaveCount(
     0,
@@ -490,6 +514,27 @@ test("the pane is titled by its step and leads with the workflow's question", as
   for (const name of ["Reject", "Request changes", "Approve"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
+});
+
+test("the link to what the run wrote takes you to the run outputs (#446)", async ({ page }) => {
+  await open(page, { outputs: true });
+  await review(page);
+  await page.getByRole("link", { name: "See what this run wrote" }).click();
+  const outputs = page.locator("#task-run-artifacts");
+  await expect(outputs).toBeFocused();
+  await expect(outputs).toBeInViewport();
+  await expect(outputs).toContainText("Export plan");
+});
+
+test("a viewer with no run output on the page gets no link to it (#446)", async ({ page }) => {
+  await open(page);
+  await review(page);
+  await expect(pane(page).first()).toContainText(
+    "Approve the design before Bakery builds.",
+  );
+  await expect(page.locator("#task-run-artifacts")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "See what this run wrote" }))
+    .toHaveCount(0);
 });
 
 test("the pane shows no document, however the run's artifacts look", async ({ page }) => {
@@ -719,6 +764,18 @@ const REFUSALS: [string, number, string | undefined, string][] = [
   ],
   ["forbidden", 403, undefined, "You are not allowed to decide on this."],
   [
+    "a target file no longer open",
+    403,
+    "target_hidden",
+    "Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.",
+  ],
+  [
+    "a target file deleted for good",
+    403,
+    "target_deleted",
+    "Your decision wasn't recorded: the file this task changes was deleted, so only an administrator can decide. Ask one to decide, or cancel the run.",
+  ],
+  [
     "another failure",
     422,
     undefined,
@@ -735,13 +792,19 @@ for (const [name, status, reason, sentence] of REFUSALS) {
         contentType: "application/problem+json",
         json: problem(
           status,
-          status === 409 ? "STATE_CONFLICT" : "REFUSED",
+          status === 409
+            ? "STATE_CONFLICT"
+            : status === 403
+            ? "AUTH_FORBIDDEN"
+            : "REFUSED",
           reason,
         ),
       });
     await review(page);
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(page.getByText(sentence)).toBeVisible();
+    if (reason === "target_hidden") await still(page, "decision-file-not-open");
+    if (reason === "target_deleted") await still(page, "decision-file-deleted");
   });
 }
 
@@ -927,6 +990,8 @@ test("after a seat got stuck, the person seat is told which one and offers only 
   ).toBeVisible();
   await expect(page.getByText(/handoff limit/)).toHaveCount(0);
   await expect(pane(page).getByRole("radio")).toHaveCount(1);
+  await expect(pane(page).getByRole("radio")).toBeEnabled();
+  await expect(page.getByText(/handed over is hidden/)).toHaveCount(0);
   await still(page, "step-approval-person-seat-stuck");
 });
 
@@ -1117,6 +1182,60 @@ test("a person seat links to what the previous seat wrote on that visit", async 
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });
 
+for (
+  const [name, fileState, sentence, frame] of [
+    [
+      "closed to the person",
+      "hidden",
+      "What Writer handed over is hidden: you can no longer open the file this task changes. Ask for access to it.",
+      "step-approval-handover-hidden",
+    ],
+    [
+      "deleted for good",
+      "removed",
+      "What Writer handed over is hidden: the file this task changes was deleted. Ask an administrator to decide, or cancel the run.",
+      "step-approval-handover-deleted",
+    ],
+  ] as const
+) {
+  test(`a person seat says the handover is hidden once the task's file is ${name}`, async ({ page }) => {
+    await open(page, {
+      route: seatRoute({ fromSummary: null, fromStepKey: null }),
+      teamSteps: true,
+      target: (route) =>
+        route.fulfill({
+          json: target({
+            fileName: null,
+            fileState,
+            baseRevision: null,
+            currentVersionId: null,
+            currentRevision: null,
+            state: "awaiting_result",
+            resultVersionId: null,
+            maySave: false,
+          }),
+        }),
+    });
+    await review(page, "Take your turn");
+    await expect(pane(page).getByText("From Writer")).toBeVisible();
+    await expect(pane(page).getByText(sentence)).toBeVisible();
+    await expect(page.getByRole("link", { name: "See what Writer wrote" }))
+      .toHaveCount(0);
+    await expect(page.getByRole("link", { name: "See what this run wrote" }))
+      .toHaveCount(0);
+    await expect(pane(page).getByRole("radio").first()).toBeDisabled();
+    const box = pane(page).locator('textarea[name="handover-summary"]');
+    await expect(box).toBeDisabled();
+    await expect(box).toHaveCSS("opacity", "0.55");
+    await expect(box).toHaveCSS("cursor", "not-allowed");
+    for (const name of ["Hand over", "Request changes", "Reject"]) {
+      await expect(page.getByRole("button", { name, exact: true }))
+        .toBeDisabled();
+    }
+    await still(page, frame);
+  });
+}
+
 const targetFileId = uuid(60);
 const baseVersionId = uuid(61);
 const currentVersionId = uuid(62);
@@ -1173,6 +1292,7 @@ async function openChoice(
     },
   };
   const opened = await open(page, {
+    outputs: true,
     prepare: async (page, state) => {
       state.approvals = [];
       state.runStatus = "completed";

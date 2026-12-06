@@ -135,7 +135,8 @@ Deno.test("pre-aborted request signal is honored", async () => {
       headers: { "content-type": "application/json" },
     }),
   );
-  assertEquals(response.status, 504);
+  assertEquals(response.status, 499);
+  assertEquals(await response.text(), "");
 });
 
 Deno.test("pre-aborted GET does not call authorization or handler", async () => {
@@ -163,7 +164,8 @@ Deno.test("pre-aborted GET does not call authorization or handler", async () => 
   const response = await createApiRouter({ registry }).fetch(
     new Request("http://test/v1/aborted-read", { signal: signal.signal }),
   );
-  assertEquals(response.status, 504);
+  assertEquals(response.status, 499);
+  assertEquals(await response.text(), "");
   assertEquals(calls, 0);
 });
 
@@ -200,7 +202,7 @@ Deno.test("cancellation after authorization prevents handler dispatch", async ()
   await new Promise((resolve) => setTimeout(resolve, 0));
   assertEquals(handlerCalls, 0);
 });
-Deno.test("synchronous authorization cancellation maps to timeout", async () => {
+Deno.test("a caller abort during synchronous authorization ends as caller closed", async () => {
   const requestController = new AbortController();
   const registry = new ActionRegistry().register({
     name: "cancel.sync" as CatalogActionName,
@@ -222,7 +224,8 @@ Deno.test("synchronous authorization cancellation maps to timeout", async () => 
       signal: requestController.signal,
     }),
   );
-  assertEquals(response.status, 504);
+  assertEquals(response.status, 499);
+  assertEquals(await response.text(), "");
 });
 
 Deno.test("non-UUID route slugs use string fallback validation", async () => {
