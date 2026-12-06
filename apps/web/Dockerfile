@@ -6,42 +6,19 @@
 # Build variables: the Sentry ARG block before the Vite build; without them the
 # bundle is uninstrumented.
 
-# ---- build: Vite production bundle (same pinned Node/pnpm recipe as the server)
-FROM denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS build
-
-ARG NODE_VERSION=22.22.0
+# ---- build: Vite production bundle on Node ---------------------------------
+FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS build
 
 USER root
 COPY .devcontainer/install-pnpm.sh /tmp/install-pnpm.sh
-# git: pinned like the original server image. ca-certificates rolls forward (git
-# clones over HTTPS need it). No curl/xz-utils: Debian security updates broke
-# their exact-version pins within weeks, so archives come down through Deno and
-# Node's .tar.gz, each verified against a pinned sha (nodejs.org SHASUMS256.txt).
 RUN set -eu; \
   apt-get update; \
   DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes \
     ca-certificates \
     git=1:2.47.3-0+deb13u1; \
   rm -rf /var/lib/apt/lists/*; \
-  case "$(dpkg --print-architecture)" in \
-    amd64) node_arch=x64; node_sha=c33c39ed9c80deddde77c960d00119918b9e352426fd604ba41638d6526a4744 ;; \
-    arm64) node_arch=arm64; node_sha=25ba95dfb96871fa2ef977f11f95ea90818c8fa15c0f2110771db08d4ba423be ;; \
-    *) echo "Unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
-  esac; \
-  download() { \
-    for attempt in 1 2 3; do \
-      DOWNLOAD_URL="$1" DOWNLOAD_OUT="$2" deno eval \
-        'const r = await fetch(Deno.env.get("DOWNLOAD_URL")); if (!r.ok) throw new Error(String(r.status)); await Deno.writeFile(Deno.env.get("DOWNLOAD_OUT"), new Uint8Array(await r.arrayBuffer()));' \
-        && return 0; \
-      sleep 2; \
-    done; \
-    return 1; \
-  }; \
-  download "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" /tmp/node.tar.gz; \
-  echo "${node_sha}  /tmp/node.tar.gz" | sha256sum --check --status -; \
-  tar --extract --gzip --file /tmp/node.tar.gz --strip-components=1 --directory /usr/local; \
   sh /tmp/install-pnpm.sh /usr/local; \
-  rm -f /tmp/node.tar.gz /tmp/install-pnpm.sh; \
+  rm -f /tmp/install-pnpm.sh; \
   test -x /usr/bin/git && test -x /usr/bin/bash && test -x /usr/bin/prlimit && test -x /usr/bin/stat
 
 WORKDIR /workspace
