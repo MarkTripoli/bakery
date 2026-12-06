@@ -8,7 +8,9 @@ import { join } from "node:path";
 const root = process.env.BAKERY_ROOT ?? process.cwd();
 const denoConfig = JSON.parse(readFileSync(join(root, "deno.json"), "utf8"));
 const rootUrl = pathToFileURL(join(root, "/"));
-const jsrParent = pathToFileURL(join(root, "package.json"));
+const jsrParent = process.env.BAKERY_JSR_HOME === undefined
+  ? pathToFileURL(join(root, "package.json"))
+  : pathToFileURL(join(process.env.BAKERY_JSR_HOME, "x.mjs"));
 const entries = Object.entries(denoConfig.imports ?? {});
 const prefixes = entries.filter(([key]) => key.endsWith("/"));
 const exact = new Map(entries);
