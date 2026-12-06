@@ -1,37 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Restore an installation in place from a completed backup set (issue #64 slice
-# E2). This is DESTRUCTIVE: it replaces the whole installation's stores. It is
-# run as root on the host, by the operator who holds the age identity.
-#
-#   sudo bash /opt/bakery/deploy/restore.sh <set> <age identity> --confirm <set name>
-#
-# Order, and why:
-#   1. refuse unless the typed confirmation is the set's own name;
-#   2. refuse unless a restore drill of THIS set passes now (restore-drill.sh);
-#   3. refuse unless a backup of the current installation is taken first, so a
-#      restore can itself be undone;
-#   4. put the Caddy pending page up and stop the api, dispatch, worker and
-#      Inngest;
-#   5. replace Postgres (bakery, inngest), Redis and the skills tree from the
-#      set; the worker's state is MOVED ASIDE and never restored: a copied
-#      worker journal must not be replayed against older database truth;
-#   6. bring the schema up to the running release (the fence needs it), then run
-#      the restore-fence task: every unsettled effect becomes uncertain, every
-#      active attempt is quarantined, every worker host is revoked;
-#   7. start the api only (the restore hold keeps every guarded door closed) and
-#      put the proxy back. Dispatch, the worker and Inngest stay stopped until an
-#      installation administrator re-enables the installation (slice E3).
-#
-# Exit 0: restored and held. 64: bad arguments. 65: confirmation missing or not
-# the set's name. 66: the drill of this set did not pass. 67: the pre-restore
-# backup was not taken. 70: the host lacks Node or the release checkout. 77: not
-# root. 1: the restore failed after the stores were touched; the message names
-# the pre-restore backup, and the installation stays stopped.
-#
-# BAKERY_BACKUP_SANDBOX is for tests only (it roots the paths and skips the root
-# check); it is refused unless BAKERY_ENV=test, before anything is touched. The
-# systemd units and operators never set it.
 if [[ -n "${BAKERY_BACKUP_SANDBOX:-}" ]]; then
   if [[ "${BAKERY_ENV:-}" != test ]]; then
     echo "BAKERY_BACKUP_SANDBOX is only honoured when BAKERY_ENV=test; refusing to run" >&2

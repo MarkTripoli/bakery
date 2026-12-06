@@ -345,9 +345,10 @@ export function serve(...args) {
   const socketsOf = () =>
     sockets ??= new (loadWebSocketServer())({
       noServer: true,
-      handleProtocols: (protocols, incoming) =>
-        chosenProtocols.get(incoming) || protocols.values().next().value ||
-        false,
+      handleProtocols: (protocols, incoming) => {
+        const chosen = chosenProtocols.get(incoming);
+        return chosen !== undefined && protocols.has(chosen) ? chosen : false;
+      },
     });
   const answer = async (request, incoming) => {
     try {

@@ -592,20 +592,20 @@ function fileKind(name: string): "trace" | "media" | "binary" | "text" {
 
 // ---- default services -------------------------------------------------------
 
-function attempt(action: () => void): void {
+function ignoreGone(action: () => void): void {
   try {
     action();
   } catch (error) {
-    void error;
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
   }
 }
 
 function signalTree(child: ChildProcess, signal: NodeJS.Signals): void {
   if (child.pid !== undefined) {
     const group = -child.pid;
-    attempt(() => process.kill(group, signal));
+    ignoreGone(() => process.kill(group, signal));
   }
-  attempt(() => child.kill(signal));
+  ignoreGone(() => child.kill(signal));
 }
 
 function exitOf(child: ChildProcess): Promise<number> {

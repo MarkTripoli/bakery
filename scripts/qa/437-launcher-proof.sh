@@ -141,11 +141,6 @@ step_launcher() {
   record_unit "$unit"
   printf '%s' '{"path":"/dev/null","sizeBytes":0}' >"$outdir/frame.json"
 
-  # The launcher runs under a node parent, because that is the only parent it
-  # will accept: a shell would get exit 70 and prove nothing about the sandbox.
-  # The unit is sampled WHILE it runs, because systemd removes a transient unit
-  # that exits successfully -- asking afterwards returns default values, which is
-  # how a proof can report MemoryMax=infinity and look finished.
   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$repo/scripts/qa/437-launcher-under-node.ts" "$id" \
     "$outdir/frame.json" "$outdir/launcher" \
     >"$outdir/launcher-run.txt" 2>&1 &
@@ -249,12 +244,7 @@ run_victim() {
   local outside=${5:-} suffix=${6:-} id unit runtime wargs
   local grant_prop=""
   local -a permission_flags=("--allow-fs-read=$repo")
-  # The worker that reads a spool must be ALLOWED to write it, or node refuses
-  # the write itself and the step proves the permission flag rather than the
-  # mount. The mount is what must refuse.
   if [ "$mode" = "spool" ]; then
-    # Both paths, so node's own permission can never be the thing that refuses:
-    # the only difference between the spool and the path outside it is the mount.
     permission_flags+=("--allow-fs-read=$spool" "--allow-fs-write=$spool")
     [ -n "$outside" ] && permission_flags+=("--allow-fs-write=$outside")
   fi
@@ -391,16 +381,6 @@ fi
 
 say ""
 say "## step 5: the unit reads the spool and cannot write it"
-# The spool is the one directory outside the repository the unit may read: it is
-# how a blob whose store cannot hand over a path gets described. Three claims:
-# the unit can read it (or a healthy file reports an unreadable one), it cannot
-# write it (or a sandboxed process edits what it reads), and the refusal is the
-# MOUNT rather than a dropped node permission -- a worker without --allow-fs-write
-# would refuse the write on a fully writable directory, which proves nothing.
-#
-# The directory lives under the runtime directory: outside /tmp, /var/tmp and
-# $HOME (where the launcher refuses to grant), and writable by this user, which
-# /var/lib is not.
 spool_dir="$runtime_dir/bakery-spool-$$"
 if ! mkdir -m 700 "$spool_dir" 2>"$outdir/spool-mkdir.txt"; then
   say "step 5: cannot make $spool_dir: $(cat "$outdir/spool-mkdir.txt")"
@@ -539,9 +519,6 @@ for seal in network filesystem; do
   say "$seal: exit $seal_code, answered: $seal_out"
   printf '%s\n' "$seal_out" >>"$summary"
 
-  # The control: the same worker, the same frame, the one permission the
-  # question needs, and no sandbox. It must answer "yes", or the sandboxed "no"
-  # is node's permission check rather than the unit.
   if [ "$seal" = "network" ]; then
     control_out=$(printf '{"selfTest":"network"}' | node --permission \
       "--allow-fs-read=$repo" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
@@ -566,8 +543,6 @@ for seal in network filesystem; do
   else
     record "step-6 the $seal control can answer yes without a sandbox" 1
   fi
-  # A "no" that is node's own permission error is not a seal, and must not be
-  # recorded as one.
   if printf '%s' "$seal_out" | grep -q '"detail":"NotCapable"'; then
     record "step-6 the $seal seal holds (the worker lacked the permission)" 1
   elif printf '%s' "$seal_out" | grep -q "$sealed"; then

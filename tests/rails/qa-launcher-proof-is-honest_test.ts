@@ -154,11 +154,6 @@ printf 'outside:%s\n' "$(worker_args_for spool 10 /run/user/1000/spool /run/user
 });
 
 Deno.test("the spool worker refuses on the mount, not on its own permissions", async () => {
-  // QA's finding: the sandboxed worker said "NotCapable" because it had no
-  // write permission at all, and the identical unsandboxed worker said the same
-  // thing. A permission flag is not a sandbox. Both halves are run here: given
-  // the write permission the worker writes, and given only read it cannot -- so
-  // a refusal inside the unit can only come from the mount.
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-spool-" });
   await Deno.writeTextFile(
     `${dir}/probe-fixture.blob`,

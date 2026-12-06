@@ -1,9 +1,5 @@
 import { join } from "node:path";
 
-/**
- * `$root/background`, as a link to the repository, so the script under test
- * sees a release checkout and runs the repository's real manifest command line.
- */
 export async function installReleaseManifestShim(
   opt: string,
   repo: string,
@@ -11,7 +7,6 @@ export async function installReleaseManifestShim(
   await Deno.symlink(repo, join(opt, "background"));
 }
 
-/** A `node` on the sandbox PATH that runs the real Node binary. */
 export async function installNodeWrapper(bin: string): Promise<void> {
   await Deno.writeTextFile(
     join(bin, "node"),
@@ -20,11 +15,6 @@ export async function installNodeWrapper(bin: string): Promise<void> {
   );
 }
 
-/**
- * A directory of wrappers for every system tool except `node`, so a test that
- * needs "Node is not installed" does not depend on whether the host has
- * /usr/bin/node (a dev or CI host may).
- */
 export async function toolsWithoutNode(dir: string): Promise<string> {
   const tools = join(dir, "tools-without-node");
   await Deno.mkdir(tools);

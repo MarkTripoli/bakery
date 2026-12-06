@@ -1,44 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Restore an installation to one minute (issue #80, P2). DESTRUCTIVE, like
-# restore.sh: it replaces the whole installation. Run as root on the host by the
-# operator who holds the age identity.
-#
-#   sudo bash /opt/bakery/deploy/restore-to-time.sh <set> <age identity> --to <UTC instant> \
-#     --wal <directory of archived WAL> --confirm <set name>
-#
-# <set> is a completed backup set taken while Restore to any minute was on, so
-# it carries base.tar.age. --wal names a directory holding the archived WAL
-# segments (<segment>.age, as the runner ships them under <prefix>wal/); the
-# host spool (/var/lib/bakery/wal-spool) is read too, for the newest segments
-# not shipped yet.
-#
-# Order, and why:
-#   1. refuse unless the confirmation is the set's name, the set has a base
-#      backup, and the target is a UTC instant no earlier than the set finished;
-#   2. a restore drill of this set must pass now, then a backup of the current
-#      installation, so this can be undone;
-#   3. pending page, stop everything that writes;
-#   4. decrypt the WAL into a restore directory, move the Postgres data
-#      directory aside, prepare a new one from the base backup (pitr-prepare.sh)
-#      and start Postgres: it replays to the target and promotes. If the WAL
-#      ends before the target, Postgres refuses and the old data is put back;
-#   5. Redis and the skills tree from the set (as restore.sh); the worker's
-#      state is moved aside;
-#   6. schema up to the running release, then the restore fence with the
-#      target as the cutoff;
-#   7. the api only, then the proxy. The rest stays stopped until an
-#      installation administrator re-enables the installation.
-#
-# Exit 0: restored and held. 64: bad arguments. 65: confirmation missing or not
-# the set's name. 66: the set has no base backup. 68: the target is not a UTC
-# instant or is before the set finished. 67: the pre-restore backup was not
-# taken. 71: the drill of this set did not pass. 69: the archived WAL does not reach the target (the old data is back;
-# the installation stays stopped). 72: Postgres stopped or never finished the
-# replay for another reason (the old data is back; services stay stopped). 70: the host lacks Node or the release
-# checkout. 77: not root. 1: failed after the stores were touched.
-#
-# BAKERY_BACKUP_SANDBOX: tests only, refused unless BAKERY_ENV=test.
 if [[ -n "${BAKERY_BACKUP_SANDBOX:-}" ]]; then
   if [[ "${BAKERY_ENV:-}" != test ]]; then
     echo "BAKERY_BACKUP_SANDBOX is only honoured when BAKERY_ENV=test; refusing to run" >&2
