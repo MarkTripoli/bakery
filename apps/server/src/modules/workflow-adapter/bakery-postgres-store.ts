@@ -66,19 +66,21 @@ import {
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
 import {
-  WALL_CLOCK_EXHAUSTED_OUTCOME,
-  workingTimeStopReason,
-} from "../work/working-time-stop.ts";
+  stepTimeStopSentence,
+  workingTimeStopSentence,
+} from "@bakery/contracts/review-evidence";
+import { WALL_CLOCK_EXHAUSTED_OUTCOME } from "../work/working-time-stop.ts";
 import {
   cancelStepAttempts,
+  raceStepTimeLimit,
   STEP_TIME_EXHAUSTED_OUTCOME,
-  stepTimeStopReason,
 } from "../work/step-time-stop.ts";
 import {
   activeRunElapsedMs,
   activeStepAttemptElapsedMs,
   requestHumanApproval,
   stopRun,
+  withoutRunWaits,
 } from "../work/human-approval-store.ts";
 import { personSeatStepInput } from "../work/person-seat.ts";
 import {
@@ -1111,7 +1113,7 @@ async function stopWhenWorkingTimeRanOut(
     runId: context.runId,
     taskId: context.taskId,
     outcome: WALL_CLOCK_EXHAUSTED_OUTCOME,
-    reason: workingTimeStopReason(document.limits.wallClockMs),
+    reason: workingTimeStopSentence(document.limits.wallClockMs),
     runStepId: stepId,
     decidedBy: context.requestedBy,
     traceId: originalTraceId(context),
@@ -1120,6 +1122,51 @@ async function stopWhenWorkingTimeRanOut(
     conversationId: context.conversationId,
   });
   return true;
+}
+
+async function stopRunForStepTime(
+  transaction: PgTransactionClient,
+  context: RunEndRow,
+  owner: EngineOwner | undefined,
+  step: Readonly<{
+    stepId: string;
+    stepName: string;
+    limitMs: number;
+    attemptIds: readonly string[];
+  }>,
+): Promise<void> {
+  const reason = stepTimeStopSentence(step.stepName, step.limitMs);
+  const traceId = originalTraceId(context);
+  await requireEngineOwner(transaction, context.runId, owner);
+  await settleRunToolCallCosts(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
+  await stopRun(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+    taskId: context.taskId,
+    outcome: STEP_TIME_EXHAUSTED_OUTCOME,
+    reason,
+    runStepId: step.stepId,
+    decidedBy: context.requestedBy,
+    traceId,
+    applicationId: context.applicationId,
+    repositoryId: context.repositoryId,
+    conversationId: context.conversationId,
+  });
+  await cancelStepAttempts(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+    stepId: step.stepId,
+    attemptIds: step.attemptIds,
+    reason,
+    traceId,
+  });
+}
+
+function stepNameOfKey(stepKey: string): string {
+  return stepKey.slice(stepKey.lastIndexOf(".") + 1);
 }
 
 async function stopWhenStepRanOut(
@@ -1138,33 +1185,11 @@ async function stopWhenStepRanOut(
       stepKey: planned.key,
     });
     if (running === null || running.elapsedMs < planned.timeoutMs) continue;
-    const reason = stepTimeStopReason(planned.id, planned.timeoutMs);
-    const traceId = originalTraceId(context);
-    await requireEngineOwner(transaction, context.runId, owner);
-    await settleRunToolCallCosts(transaction, {
-      organizationId: context.organizationId,
-      runId: context.runId,
-    });
-    await stopRun(transaction, {
-      organizationId: context.organizationId,
-      runId: context.runId,
-      taskId: context.taskId,
-      outcome: STEP_TIME_EXHAUSTED_OUTCOME,
-      reason,
-      runStepId: running.stepId,
-      decidedBy: context.requestedBy,
-      traceId,
-      applicationId: context.applicationId,
-      repositoryId: context.repositoryId,
-      conversationId: context.conversationId,
-    });
-    await cancelStepAttempts(transaction, {
-      organizationId: context.organizationId,
-      runId: context.runId,
+    await stopRunForStepTime(transaction, context, owner, {
       stepId: running.stepId,
+      stepName: planned.id,
+      limitMs: planned.timeoutMs,
       attemptIds: running.attemptIds,
-      reason,
-      traceId,
     });
     return true;
   }
@@ -1951,6 +1976,7 @@ async function admitEngineStep(
       action,
       input,
       limits: dispatch.limits,
+      timeoutMs: dispatch.timeoutMs,
       declaredOutput,
       eligible: eligible === true,
     };
@@ -2049,21 +2075,39 @@ async function admitEngineStep(
     }
   });
   if (costReservation === false) return { key, terminal: true };
-  const result = await runner.run({
-    organizationId: due.row.organizationId,
-    runId: due.row.runId,
-    taskId: due.row.taskId,
-    repositoryId: due.row.runRepositoryId,
-    requestedBy,
-    traceId: originalTraceId(due.row),
-    stepKey: due.row.stepKey,
-    iteration: due.row.iteration,
-    action: due.action,
-    input: due.input,
-    ...(due.declaredOutput === undefined
-      ? {}
-      : { declaredOutput: due.declaredOutput }),
-  });
+  const raced = await raceStepTimeLimit(
+    runner.run({
+      organizationId: due.row.organizationId,
+      runId: due.row.runId,
+      taskId: due.row.taskId,
+      repositoryId: due.row.runRepositoryId,
+      requestedBy,
+      traceId: originalTraceId(due.row),
+      stepKey: due.row.stepKey,
+      iteration: due.row.iteration,
+      action: due.action,
+      input: due.input,
+      ...(due.declaredOutput === undefined
+        ? {}
+        : { declaredOutput: due.declaredOutput }),
+    }),
+    due.timeoutMs,
+  );
+  const ranOver = raced.kind === "overran" && due.timeoutMs !== undefined &&
+    await withPgTransaction(
+      database,
+      async (transaction) =>
+        await withoutRunWaits(transaction, {
+          organizationId: due.row.organizationId,
+          runId: due.row.runId,
+          wallElapsedMs: raced.elapsedMs,
+        }) >= due.timeoutMs!,
+    );
+  const result = raced.kind === "finished"
+    ? raced.value
+    : ranOver
+    ? undefined
+    : await raced.finished;
   return await withPgTransaction(database, async (transaction) => {
     await requireEngineOwner(transaction, key.runId, owner);
     const row = await loadLogical(transaction, key, true) as AdmissionStepRow;
@@ -2075,6 +2119,18 @@ async function admitEngineStep(
         await settleToolCallCost(transaction, {
           organizationId: row.organizationId,
           intentId: costReservation.intentId,
+        });
+      }
+      return { key, terminal: true };
+    }
+    if (result === undefined) {
+      const context = await loadRunEndContext(transaction, row.runId);
+      if (context !== undefined) {
+        await stopRunForStepTime(transaction, context, owner, {
+          stepId: row.runStepId,
+          stepName: stepNameOfKey(row.stepKey),
+          limitMs: due.timeoutMs!,
+          attemptIds: [],
         });
       }
       return { key, terminal: true };

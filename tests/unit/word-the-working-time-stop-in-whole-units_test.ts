@@ -1,9 +1,10 @@
-import { assertEquals } from "@std/assert";
-import { stepTimeStopReason } from "../../apps/server/src/modules/work/step-time-stop.ts";
+import { assert, assertEquals } from "@std/assert";
 import {
+  isDeliverStopSentence,
+  stepTimeStopSentence,
   wholeUnitDuration,
-  workingTimeStopReason,
-} from "../../apps/server/src/modules/work/working-time-stop.ts";
+  workingTimeStopSentence,
+} from "../../packages/contracts/src/review-evidence.ts";
 
 Deno.test("a duration is said in the largest whole unit that holds it", () => {
   assertEquals(wholeUnitDuration(4 * 86_400_000), "4 days");
@@ -22,18 +23,29 @@ Deno.test("a step limit is said in hours or less, never days", () => {
 
 Deno.test("the step reason says what ran over, in the timeline's plain name", () => {
   assertEquals(
-    stepTimeStopReason("repair_check", 60 * 60_000),
+    stepTimeStopSentence("repair_check", 60 * 60_000),
     "A step ran past its time limit. Repair check had 1 hour, so Bakery stopped the run. Read the step, then start a new run.",
   );
   assertEquals(
-    stepTimeStopReason("build", 2 * 3_600_000),
+    stepTimeStopSentence("build", 2 * 3_600_000),
     "A step ran past its time limit. Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.",
   );
 });
 
 Deno.test("the stored reason names the limit and what did not count", () => {
   assertEquals(
-    workingTimeStopReason(4 * 86_400_000),
+    workingTimeStopSentence(4 * 86_400_000),
     "The run ran out of working time. It had 4 days, not counting time spent waiting for a person. Start a new run to carry on.",
+  );
+});
+
+Deno.test("the inbox announces both time stops and nothing close to them", () => {
+  assert(isDeliverStopSentence(workingTimeStopSentence(12 * 3_600_000)));
+  assert(isDeliverStopSentence(stepTimeStopSentence("build", 90 * 60_000)));
+  assert(!isDeliverStopSentence("The run ran out of working time."));
+  assert(
+    !isDeliverStopSentence(
+      "A step ran past its time limit. Build had soon, so Bakery stopped the run. Read the step, then start a new run.",
+    ),
   );
 });

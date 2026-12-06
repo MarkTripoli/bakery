@@ -4,21 +4,8 @@ import {
   cancelQueuedJobsOfRun,
   enqueueWorkerControlCommand,
 } from "../execution/coordination.ts";
-import { wholeUnitDuration } from "./working-time-stop.ts";
 
 export const STEP_TIME_EXHAUSTED_OUTCOME = "step_time_exhausted";
-
-function plainStepName(stepId: string): string {
-  const words = stepId.replace(/[._-]+/g, " ").trim().toLowerCase();
-  const name = words === "" ? "step" : words;
-  return name[0]!.toUpperCase() + name.slice(1);
-}
-
-export function stepTimeStopReason(stepId: string, limitMs: number): string {
-  return `A step ran past its time limit. ${plainStepName(stepId)} had ${
-    wholeUnitDuration(limitMs, "hour")
-  }, so Bakery stopped the run. Read the step, then start a new run.`;
-}
 
 export async function cancelStepAttempts(
   transaction: PgTransactionClient,
@@ -53,4 +40,36 @@ export async function cancelStepAttempts(
     runId: input.runId,
     traceId: input.traceId,
   });
+}
+
+export type StepTimeRace<T> =
+  | Readonly<{ kind: "finished"; value: T }>
+  | Readonly<{ kind: "overran"; elapsedMs: number; finished: Promise<T> }>;
+
+export async function raceStepTimeLimit<T>(
+  work: Promise<T>,
+  limitMs: number | undefined,
+): Promise<StepTimeRace<T>> {
+  if (limitMs === undefined) return { kind: "finished", value: await work };
+  const startedAt = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<"expired">((resolve) => {
+    timer = setTimeout(() => resolve("expired"), limitMs);
+  });
+  try {
+    const first = await Promise.race([
+      work.then((value) => ({ value })),
+      expired,
+    ]);
+    if (first === "expired") {
+      return {
+        kind: "overran",
+        elapsedMs: Date.now() - startedAt,
+        finished: work,
+      };
+    }
+    return { kind: "finished", value: first.value };
+  } finally {
+    clearTimeout(timer);
+  }
 }

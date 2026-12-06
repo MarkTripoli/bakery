@@ -1068,7 +1068,7 @@ export async function activeStepAttemptElapsedMs(
   };
 }
 
-async function withoutRunWaits(
+export async function withoutRunWaits(
   transaction: PgTransactionClient,
   input: { organizationId: string; runId: string; wallElapsedMs: number },
 ): Promise<number> {
