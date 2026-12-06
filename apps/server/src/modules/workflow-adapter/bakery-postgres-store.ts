@@ -1224,11 +1224,11 @@ async function findNextPlanKeys(
     await endPlanRunFailed(transaction, context, activeOwner, host.halt);
     return undefined;
   }
-  if (await stopWhenWorkingTimeRanOut(transaction, context, activeOwner)) {
-    return undefined;
-  }
   let answer;
   try {
+    if (await stopWhenWorkingTimeRanOut(transaction, context, activeOwner)) {
+      return undefined;
+    }
     answer = await askPlan(transaction, context, host);
   } catch (error) {
     if (
