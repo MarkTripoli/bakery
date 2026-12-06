@@ -26,7 +26,7 @@ import {
 } from "../../packages/contracts/src/contracts.ts";
 import { ContractQualityError } from "../../packages/contracts/src/exceptions.ts";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
-import contractQualityPlugin from "../../scripts/lint/contract-quality.ts";
+import { runContractQuality } from "../../packages/lint/src/run-plugin.ts";
 import {
   isApprovedCompatibilityMigration,
 } from "../../scripts/generate-contracts.ts";
@@ -162,11 +162,8 @@ Deno.test("ArtifactQuery exposes only implemented scoped filters", () => {
   assert(!schema.safeParse({ status: "review" }).success);
 });
 
-const lintSource = (fileName: string, source: string) =>
-  Deno.lint.runPlugin(contractQualityPlugin, fileName, source);
-
 const descriptionDiagnostics = (fileName: string, source: string) =>
-  lintSource(fileName, source).filter((diagnostic) =>
+  runContractQuality(fileName, source).filter((diagnostic) =>
     diagnostic.id === "bakery-contracts/described-zod-schema"
   );
 
