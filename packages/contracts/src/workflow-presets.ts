@@ -541,7 +541,7 @@ const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
     "deliver-oneshot":
       "e229d8af9e7739b3dd0d4c3bc1b1655cfe33b394a1f359e71bec744dc3b8d1a9",
     "deliver-lean":
-      "6cb83780d02dccc35d8020fbe691ad7a5ea2c4c43314934a2663a6d598024cff",
+      "b6124b64fc0b409bf1abf7da47ffeec20838725af63c2f70c0b79e872a9d123d",
     "deliver-full":
       "2865d66c56ea23873f84690ae4bdbe7c785fe552b605cf4e41b294b6fbe695e8",
     "deliver-prd":
@@ -560,7 +560,7 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   const spec = deliverTemplateDefinition(id);
   return Object.freeze({
     id,
-    revision: 4,
+    revision: 5,
     slug: `preset:${id}`,
     nameKey: DELIVER_NAME_KEYS[id],
     defaultBudgetLimitUsd: "60.00",
