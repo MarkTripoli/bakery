@@ -4,7 +4,6 @@ import {
 } from "./lib/cgroup-v2.ts";
 import {
   AGENTS_CHANGED_EXIT_CODE,
-  readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../apps/worker/src/config.ts";
 
@@ -71,12 +70,10 @@ export function createStackServices({
   mode,
   root,
   inherited,
-  denoPath,
 }: {
   mode: StackMode;
   root: string;
   inherited: Record<string, string>;
-  denoPath: string;
 }): readonly Service[] {
   const webHost = readWebHost(inherited.BAKERY_WEB_HOST);
   const webPort = readWebPort(inherited.BAKERY_WEB_PORT);
@@ -127,22 +124,9 @@ export function createStackServices({
     const workerEnv = selectEnvironment(inherited, workerEnvironmentNames);
     workerEnv.BAKERY_SERVER_URL ||= `http://${workerHost}:${workerPort}`;
     workerEnv.BAKERY_WORKER_CAPABILITIES ||= "git";
-    const permissions = readWorkerLaunchPermissions(workerEnv, root);
-    const denoCommand = [
-      "run",
-      "--no-prompt",
-      "--preload=src/cgroup-permission-preload.ts",
-      `--allow-env=${workerEnvironmentNames.join(",")}`,
-      `--allow-read=${permissions.read.join(",")}`,
-      `--allow-write=${permissions.write.join(",")}`,
-      `--allow-run=${permissions.run.join(",")}`,
-      `--allow-net=${permissions.net.join(",")}`,
-      `--allow-sys=${permissions.sys.join(",")}`,
-      "src/main.ts",
-    ] as const;
     services.push({
-      command: denoPath,
-      args: denoCommand,
+      command: "bash",
+      args: ["scripts/run-worker.sh"],
       cwd: `${root}apps/worker`,
       clearEnv: true,
       env: workerEnv,
@@ -176,12 +160,7 @@ export async function runStack(
   }
   let services: readonly Service[];
   try {
-    services = servicesFor({
-      mode,
-      root,
-      inherited,
-      denoPath: Deno.execPath(),
-    });
+    services = servicesFor({ mode, root, inherited });
   } catch (error) {
     await cgroupLease?.release();
     throw error;
@@ -274,12 +253,7 @@ export async function runStack(
         child,
         services[index].restartExitCode,
         () => {
-          const relaunch = servicesFor({
-            mode,
-            root,
-            inherited,
-            denoPath: Deno.execPath(),
-          })[index];
+          const relaunch = servicesFor({ mode, root, inherited })[index];
           children[index] = spawn(relaunch);
           return children[index];
         },

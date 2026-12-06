@@ -212,15 +212,17 @@ function useOnline() {
 }
 
 type TaskStatus = WorkStatus;
+type QueueStage = TaskStatus | "stopped";
 
 /** Queue group order: what needs a person first, then live, then waiting. */
-const groupOrder: readonly TaskStatus[] = [
+const groupOrder: readonly QueueStage[] = [
   "waiting_input",
   "blocked",
   "active",
   "queued",
   "draft",
   "failed",
+  "stopped",
   "canceled",
   "completed",
 ];
@@ -229,7 +231,7 @@ const viewStatuses: readonly TaskStatus[] = [
   "active",
   "queued",
 ];
-const stageTones: Record<TaskStatus, UI.StatusDotTone> = {
+const stageTones: Record<QueueStage, UI.StatusDotTone> = {
   draft: "neutral",
   queued: "neutral",
   active: "information",
@@ -238,6 +240,7 @@ const stageTones: Record<TaskStatus, UI.StatusDotTone> = {
   completed: "success",
   failed: "destructive",
   canceled: "neutral",
+  stopped: "neutral",
 };
 
 function useTaskAge() {
@@ -337,16 +340,19 @@ function InboxResults(
   // Nothing is filtered, so "no tasks" means none exist yet, not "none match".
   const noFilters = !filters.search && !filters.repositoryId && !filters.status;
   const items = query.isError ? [] : query.data?.items ?? [];
-  const rows = items.map((task) => ({
-    id: task.id,
-    status: task.status,
-    title: task.title,
-    stage: {
-      label: t(`tasks.queue.stage.${task.status}`),
-      tone: stageTones[task.status],
-    },
-    age: age(task.createdAt),
-  }));
+  const rows = items.map((task) => {
+    const status: QueueStage = task.stopped ? "stopped" : task.status;
+    return {
+      id: task.id,
+      status,
+      title: task.title,
+      stage: {
+        label: t(`tasks.queue.stage.${status}`),
+        tone: stageTones[status],
+      },
+      age: age(task.createdAt),
+    };
+  });
   const groups = groupOrder.map((status) => ({
     id: status,
     label: t(`tasks.queue.stage.${status}`),

@@ -170,12 +170,13 @@ export function currentStage(
 
 export function stageEnding(
   run: StageRun | undefined,
+  taskStopped = false,
 ): StageEnding | undefined {
   if (run?.stage === undefined) return undefined;
-  if (run.status === "failed") return "failed";
+  if (run.status === "failed") return taskStopped ? "stopped" : "failed";
   if (run.status === "needs_human") return "stopped";
   if (run.status !== "canceled") return undefined;
-  return run.workflowStop ? "stopped" : "canceled";
+  return taskStopped || run.workflowStop ? "stopped" : "canceled";
 }
 
 /** Latest revision first, as the server lists them. */

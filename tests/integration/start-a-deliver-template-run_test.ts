@@ -9,6 +9,7 @@ import {
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import type { WorkerFixture as ExecutionFixture } from "../helpers/worker-execution.ts";
 import {
   answer,
   claimAt,
@@ -116,6 +117,94 @@ Deno.test("a Deliver run takes gates from the request; the plan sign-off is a De
     );
     assert(malformed.status >= 400 && malformed.status < 500);
     await malformed.body?.cancel();
+  }));
+
+async function endedRunGates(
+  fixture: Pick<ExecutionFixture, "pgDatabase">,
+  taskId: string,
+  response: Response,
+): Promise<unknown> {
+  const started = await expectJson<{ id: string }>(response, 201);
+  await fixture.pgDatabase.query(
+    "update bakery.workflow_runs set status = 'canceled' where id = $1",
+    [started.id],
+  );
+  await fixture.pgDatabase.query(
+    "update bakery.tasks set status = 'canceled' where id = $1",
+    [taskId],
+  );
+  return (await fixture.pgDatabase.query<{ gates: unknown }>(
+    `select snapshot -> 'inputs' -> 'gates' as gates
+       from bakery.workflow_runs where id = $1`,
+    [started.id],
+  )).rows[0].gates;
+}
+
+Deno.test("a new run on a task keeps the plan sign-off choice of its latest Deliver run (#429)", () =>
+  withFixture(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "restart");
+    const repository = await onboardObserved(
+      fixture,
+      Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
+    );
+    for (const chosen of ["none", "plan"] as const) {
+      const task = await createPresetTask(fixture, fixture, repository, {
+        title: `restarted ${chosen}`,
+      });
+      const run = async (extra: Record<string, unknown>) =>
+        await endedRunGates(
+          fixture,
+          task.id,
+          await startPresetRun(fixture, fixture, task, repository, { extra }),
+        );
+      const other = chosen === "none" ? "plan" : "none";
+      assertEquals(
+        await run({ presetId: "deliver-oneshot", gates: chosen }),
+        chosen,
+      );
+      assertEquals(await run({ presetId: "deliver-oneshot" }), chosen);
+      await run({ presetId: "fixed-coding" });
+      assertEquals(await run({ presetId: "deliver-lean" }), chosen);
+      assertEquals(
+        await run({ presetId: "deliver-oneshot", gates: other }),
+        other,
+      );
+      assertEquals(await run({ presetId: "deliver-oneshot" }), other);
+    }
+  }));
+
+Deno.test("a task that stored its plan sign-off choice starts a run that follows it, until a later run chooses otherwise (#429)", () =>
+  withFixture(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "stored");
+    const repository = await onboardObserved(
+      fixture,
+      Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
+    );
+    for (const chosen of ["none", "plan"] as const) {
+      const task = await createPresetTask(fixture, fixture, repository, {
+        title: `stored ${chosen}`,
+        approvalPolicy: { plan: "automatic", gates: chosen },
+      });
+      const run = async (extra: Record<string, unknown>) =>
+        await endedRunGates(
+          fixture,
+          task.id,
+          await startPresetRun(
+            fixture,
+            fixture,
+            task,
+            repository,
+            { extra },
+          ),
+        );
+      const other = chosen === "none" ? "plan" : "none";
+      assertEquals(await run({ presetId: "deliver-oneshot" }), chosen);
+      assertEquals(
+        await run({ presetId: "deliver-oneshot", gates: other }),
+        other,
+      );
+      assertEquals(await run({ presetId: "deliver-oneshot" }), other);
+    }
   }));
 
 Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a decision lets the run go on (#429)", () =>

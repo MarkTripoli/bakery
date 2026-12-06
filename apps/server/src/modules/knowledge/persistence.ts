@@ -30,7 +30,7 @@ import { declaredDocumentSlot } from "../artifact-kinds/step-document-kind.ts";
 import { stepDocumentArtifact, unchangedStepVersion } from "./step-document.ts";
 import {
   hasProbeBackedRules,
-  withDocumentPhases,
+  withDocumentReadings,
 } from "@bakery/contracts/artifact-kinds";
 import { assertActiveLease, lockAttempt } from "../execution/events.ts";
 import {
@@ -195,7 +195,7 @@ export async function commitArtifactVersion(
       );
     }
   }
-  const metadata = withDocumentPhases(
+  const metadata = withDocumentReadings(
     version.metadata,
     binding?.definition,
     version.content,

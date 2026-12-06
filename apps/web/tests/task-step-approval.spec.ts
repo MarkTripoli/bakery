@@ -439,6 +439,78 @@ test("a run waiting at an approval step says so and offers the review", async ({
   await still(page, "step-approval-waiting");
 });
 
+test("a Deliver plan sign-off is named for the plan, never for its step key (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: (waitingStatus) => [
+      stepRow(doneStepId, "plan", "completed"),
+      stepRow(waitingStepId, "plan_signoff.approve", waitingStatus),
+    ],
+    prepare: async (page, state) => {
+      state.approvals = [
+        approval({ prompt: "Approve the plan before the build starts." }),
+      ];
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) =>
+          r.fulfill({
+            json: { ...run, status: state.runStatus, stage: "plan" },
+          }),
+      );
+    },
+  });
+  await expect(page.locator('[data-ui-region="stage-strip"]'))
+    .toContainText(/Plan · (Current stage|Automatic)/);
+  await expect(
+    page.getByText("The plan needs your approval before Bakery builds."),
+  ).toBeVisible();
+  await expect(page.getByText("Approve the plan", { exact: true }).first())
+    .toBeVisible();
+  const offer = page.getByRole("button", { name: "Review the plan" });
+  await expect(offer).toBeVisible();
+  await expect(page.getByText(/signoff/i)).toHaveCount(0);
+  await page.mouse.move(5, 5);
+  await still(page, "sign-off-waiting-plan");
+  await review(page, "Review the plan");
+  const named = { name: "Approve the plan" };
+  await expect(
+    page.getByRole("region", named).or(page.getByRole("dialog", named))
+      .first(),
+  ).toBeVisible();
+  await expect(pane(page).first()).not.toContainText(/signoff/i);
+  await page.mouse.move(5, 5);
+  await still(page, "sign-off-review-plan");
+});
+
+test("a Deliver design sign-off says the plan comes next, not the build (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: (waitingStatus) => [
+      stepRow(doneStepId, "design", "completed"),
+      stepRow(waitingStepId, "design_signoff.approve", waitingStatus),
+    ],
+    prepare: async (page, state) => {
+      state.approvals = [
+        approval({ prompt: "Approve the design before it is planned." }),
+      ];
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) =>
+          r.fulfill({
+            json: { ...run, status: state.runStatus, stage: "plan" },
+          }),
+      );
+    },
+  });
+  await expect(
+    page.getByText(
+      "The design needs your approval before Bakery plans the work.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review the design" }))
+    .toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "sign-off-waiting-design");
+});
+
 test("someone outside the audience is told, and offered no decision", async ({ page }) => {
   const state = await open(page);
   state.approvals = [approval({ mayDecide: false })];
@@ -629,6 +701,8 @@ test("Request changes confirms, needs a note, and shows the run's outcome", asyn
     .toBeVisible();
   await expect(page.getByText("asked for changes: “Cover refunds too.”"))
     .toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
   await expect(
     page.locator('[data-placement="line"]').filter({ hasText: "Ana Ruiz" }),
   ).toBeVisible();
@@ -664,12 +738,102 @@ test("Reject confirms, its reason is optional, and the run reads Rejected", asyn
   });
   await expect(page.getByText("Rejected", { exact: true })).toBeVisible();
   await expect(page.getByText(/rejected signoff\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("status", { name: "Run updates" })).not
     .toContainText("Canceled");
   await expect(page.getByRole("button", { name: "Run actions" })).toHaveCount(
     0,
   );
+});
+
+test("a sign-off nobody answered reads Stopped, says why and offers a new run (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: () => [
+      stepRow(doneStepId, "plan", "completed"),
+      {
+        ...stepRow(waitingStepId, "plan_signoff.approve", "failed"),
+        error: {
+          code: "APPROVAL_EXPIRED",
+          message: "The approval window closed with no decision.",
+        },
+      },
+    ],
+    prepare: async (page, state) => {
+      state.runStatus = "failed";
+      state.approvals = [approval({ status: "expired", mayDecide: false })];
+      await page.route(
+        `**/v1/tasks/${id}`,
+        (r) =>
+          r.fulfill({ json: { ...task, status: "failed", stopped: true } }),
+      );
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) => r.fulfill({ json: { ...run, status: "failed", stage: "plan" } }),
+      );
+    },
+  });
+  await expect(
+    page.getByText(
+      "Nobody signed off on the plan in time, so the run stopped.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("The approval window closed with no decision."))
+    .toHaveCount(0);
+  await expect(page.getByText("Approve the plan", { exact: true }).first())
+    .toBeVisible();
+  const strip = page.locator('[data-ui-region="stage-strip"]');
+  await expect(strip).toContainText("Plan · Stopped here");
+  await expect(strip).not.toContainText("Current stage");
+  await expect(page.getByRole("status", { name: "Run updates" }))
+    .toContainText("Current run: Stopped");
+  const heading = page.locator("#task-run-heading").locator("..");
+  await expect(heading.getByText("Stopped", { exact: true })).toBeVisible();
+  await expect(heading.getByText("Failed", { exact: true })).toHaveCount(0);
+  const startNew = page.getByRole("button", { name: "Start a new run" });
+  await expect(startNew).toBeVisible();
+  await startNew.scrollIntoViewIfNeeded();
+  await still(page, "sign-off-nobody-answered");
+});
+
+test("a run canceled by hand at its sign-off asks nothing more (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: () => [
+      stepRow(doneStepId, "plan", "completed"),
+      stepRow(waitingStepId, "plan_signoff.approve", "canceled"),
+    ],
+    prepare: async (page, state) => {
+      state.runStatus = "canceled";
+      state.approvals = [approval({ status: "withdrawn", mayDecide: false })];
+      await page.route(
+        `**/v1/tasks/${id}`,
+        (r) => r.fulfill({ json: { ...task, status: "canceled" } }),
+      );
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) =>
+          r.fulfill({
+            json: {
+              ...run,
+              status: "canceled",
+              stage: "plan",
+              finishedAt: "2026-01-01T00:01:00.000Z",
+            },
+          }),
+      );
+    },
+  });
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+  await expect(page.locator('[data-ui-region="stage-strip"]'))
+    .not.toContainText("Current stage");
+  await expect(page.getByText("Waiting for you")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Review|Approve)\b/ }))
+    .toHaveCount(0);
+  await page.getByRole("button", { name: "Start a new run" })
+    .scrollIntoViewIfNeeded();
+  await still(page, "sign-off-canceled-by-hand");
 });
 
 test("a reason typed for Reject is sent", async ({ page }) => {

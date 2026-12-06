@@ -54,6 +54,7 @@ import {
   lockApplication,
   requireTaskApplication,
 } from "./postgres.ts";
+import { withdrawRunSignOffs } from "./run-end.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
 type PlanCreateInput = z.output<typeof contractSchemas.CoordinationPlanCreate>;
@@ -1135,6 +1136,7 @@ async function cancelChildTask(
       [facts.organizationId, runId],
     );
     const runVersion = runUpdate.rows[0]?.version;
+    await withdrawRunSignOffs(transaction, facts.organizationId, runId);
     const taskUpdate = await transaction.query<{ version: number }>(
       `update bakery.tasks
           set status = 'canceled', updated_at = now(), version = version + 1

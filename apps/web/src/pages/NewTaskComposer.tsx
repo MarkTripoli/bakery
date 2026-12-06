@@ -604,6 +604,12 @@ export function NewTaskComposer(
     ) {
       return null;
     }
+    const signOff = declaresGates
+      ? { gates: approval ? "plan" as const : "none" as const }
+      : undefined;
+    const stagePolicy = planning
+      ? { plan: "human_approval" }
+      : signOff && { plan: "automatic", ...signOff };
     const task: TaskCreate = {
       applicationId: repository.applicationId,
       repositoryId: repository.id,
@@ -612,7 +618,7 @@ export function NewTaskComposer(
       title: values.title.trim(),
       description: values.description,
       ...targetInput,
-      ...(planning ? { approvalPolicy: { plan: "human_approval" } } : {}),
+      ...(stagePolicy === undefined ? {} : { approvalPolicy: stagePolicy }),
     };
     const run: RunCreate | null = planning || preset === undefined ||
         profileId === null
@@ -622,7 +628,7 @@ export function NewTaskComposer(
         repositoryProfileId: profileId,
         executionMode: "repository",
         budgetLimitUsd: values.budget.trim(),
-        ...(declaresGates ? { gates: approval ? "plan" : "none" } : {}),
+        ...signOff,
       };
     return { task, run, ...(planning ? { brief: briefOf(task) } : {}) };
   };

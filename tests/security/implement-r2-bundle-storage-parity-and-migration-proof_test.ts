@@ -406,7 +406,6 @@ Deno.test("worker config excludes storage references and provider failures canno
     const services = createStackServices({
       mode: "dev",
       root: Deno.cwd() + "/",
-      denoPath: Deno.execPath(),
       inherited: {
         ...env,
         PATH: "/usr/bin",

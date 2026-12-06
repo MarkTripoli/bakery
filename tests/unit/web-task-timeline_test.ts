@@ -2,6 +2,8 @@ import { assertEquals } from "@std/assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { MCP_TOOL_CALL_FAILURES } from "../../apps/server/src/modules/mcp/tool-transport.ts";
 import { TOOL_CALL_FAILURES } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
+import { createTranslator } from "@bakery/i18n";
+import { approvalCopy } from "../../apps/web/src/pages/task-step-approval/approval-copy.ts";
 import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
@@ -9,9 +11,11 @@ import {
   artifactStepTitle,
   endedRunLine,
   knownFailureWords,
+  lapsedSignOffLine,
   mergeByTime,
   runFileCheckLine,
   stepLabels,
+  stepPhrase,
   stepTimelineEvents,
   stepTitle,
   stuckTurnOf,
@@ -567,9 +571,17 @@ Deno.test("a reason said above a failed step is not repeated on its row (#1020)"
     error: { code: "quota_exceeded" },
   });
   const rowReason = (saidAbove?: string) =>
-    stepTimelineEvents([failed], t, undefined, undefined, undefined, {
-      saidAbove,
-    })[0]?.reason;
+    stepTimelineEvents(
+      [failed],
+      t,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        saidAbove,
+      },
+    )[0]?.reason;
   assertEquals(rowReason(), "tasks.run.outcome.quota.description");
   assertEquals(rowReason("tasks.run.outcome.quota.description"), undefined);
 });
@@ -801,4 +813,110 @@ Deno.test("an extra turn and a deciding turn say why they exist", () => {
     { note: "tasks.run.stuck.deciding(Writer)" },
   );
   assertEquals(stuckTurnOf(spoken, step("s2")), {});
+});
+
+Deno.test("a lapsed Deliver sign-off names what it was for, and the lapsed step drops its fault line (#429)", () => {
+  const lines = [
+    "plan_signoff.approve",
+    "outline_signoff.approve",
+    "design_signoff.approve",
+    "prd_signoff.approve",
+    "tdd_signoff.approve",
+    "release.approve",
+  ].map((stepKey) => lapsedSignOffLine(t, { stepKey }));
+  assertEquals(
+    lines.map((line) => line.replace("tasks.stepApproval.outcome.", "")),
+    [
+      "lapsedOn.plan",
+      "lapsedOn.outline",
+      "lapsedOn.design",
+      "lapsedOn.requirements",
+      "lapsedOn.technicalDesign",
+      "lapsed",
+    ],
+  );
+  const lapsed = step("lapsed", {
+    stepKey: "plan_signoff.approve",
+    status: "failed",
+    error: {
+      code: "APPROVAL_EXPIRED",
+      message: "The approval window closed with no decision.",
+    },
+  });
+  const [row] = stepTimelineEvents(
+    [lapsed],
+    t,
+    undefined,
+    undefined,
+    undefined,
+    "lapsed",
+  );
+  assertEquals([row.reason, row.status], [undefined, "failed"]);
+});
+
+Deno.test("a Deliver sign-off is named for what it approves, never for its step key (#429)", () => {
+  const english = createTranslator({ locale: "en", surface: "unit" });
+  const said = [
+    "plan_signoff.approve",
+    "outline_signoff.approve",
+    "design_signoff.approve",
+    "prd_signoff.approve",
+    "tdd_signoff.approve",
+  ].map((stepKey) => {
+    const name = stepPhrase(english, { stepKey });
+    const copy = approvalCopy(english, "build", name, stepKey);
+    return [
+      stepTitle(english, { stepKey }),
+      copy.title,
+      copy.line,
+      copy.review,
+      copy.changesTitle,
+      copy.rejectTitle,
+      copy.rejected("Ada"),
+    ];
+  });
+  const sentences = (title: string, noun: string, line: string) => [
+    title,
+    title,
+    line,
+    `Review the ${noun}`,
+    `Ask for changes to the ${noun}?`,
+    `Reject the ${noun}?`,
+    `Ada rejected the ${noun}.`,
+  ];
+  assertEquals(said, [
+    sentences(
+      "Approve the plan",
+      "plan",
+      "The plan needs your approval before Bakery builds.",
+    ),
+    sentences(
+      "Approve the outline",
+      "outline",
+      "The outline needs your approval before Bakery builds.",
+    ),
+    sentences(
+      "Approve the design",
+      "design",
+      "The design needs your approval before Bakery plans the work.",
+    ),
+    sentences(
+      "Approve the requirements",
+      "requirements",
+      "The requirements need your approval before Bakery writes the technical design.",
+    ),
+    sentences(
+      "Approve the technical design",
+      "technical design",
+      "The technical design needs your approval before Bakery plans the work.",
+    ),
+  ]);
+  const custom = approvalCopy(
+    english,
+    "build",
+    "release approve",
+    "release.approve",
+  );
+  assertEquals(custom.title, "Release approve");
+  assertEquals(custom.review, "Review the release approve");
 });

@@ -5,6 +5,11 @@ import {
   planRuntimeFromSnapshot,
 } from "../../apps/server/src/modules/workflow-adapter/plan-state.ts";
 import { pinWorkflowRuntime } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import {
+  TASK_COLUMNS,
+  type TaskRow,
+  toTask,
+} from "../../apps/server/src/modules/work/postgres.ts";
 import type { compiled } from "./workflow-interpreter.ts";
 import { seedFundedModelJob } from "./funded-model-job.ts";
 import type { WorkerFixture } from "./worker-execution.ts";
@@ -106,6 +111,14 @@ export async function state(fixture: WorkerFixture, seeded: Seeded) {
     [seeded.job.taskId],
   )).rows[0];
   return { run, task };
+}
+
+export async function taskRead(fixture: WorkerFixture, seeded: Seeded) {
+  const read = await fixture.pgDatabase.query<TaskRow>(
+    `select ${TASK_COLUMNS} from bakery.tasks where id = $1`,
+    [seeded.job.taskId],
+  );
+  return toTask(read.rows[0]!);
 }
 
 export const setRow = (

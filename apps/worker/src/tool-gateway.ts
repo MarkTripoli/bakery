@@ -408,6 +408,7 @@ type GatewayClient = Readonly<{
 
 export type LocalToolOptions = Readonly<{
   stdioAllowlist: readonly string[];
+  stdioWorkDir?: string;
   launch?: typeof launchStdioMcpServer;
   sessionServerUrl?: string;
   sessionFetcher?: typeof fetch;
@@ -446,6 +447,7 @@ export function createToolGatewayFactory(
       if (started === undefined) {
         const launching = launch(tool.launchSpec!, {
           allowlist: local.stdioAllowlist,
+          workDir: local.stdioWorkDir,
           signal,
         });
         started = launching;

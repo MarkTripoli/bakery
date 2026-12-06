@@ -30,7 +30,7 @@ export const ONE_PHASE_PLAN = "# Plan\n\n## Phase 1: Retry uploads\n\nOne.\n";
 export const TWO_PHASE_PLAN =
   "# Plan\n\n## Phase 1: Retry uploads\n\nOne.\n\n## Phase 2: Show retries\n\nTwo.\n";
 
-async function claimingWorker(fixture: WorkerFixture) {
+export async function claimingWorker(fixture: WorkerFixture) {
   const worker = await registeredWorker(fixture, { slots: 1 });
   const client = new WorkerApiClient({
     baseUrl: fixture.config.publicBaseUrl,
