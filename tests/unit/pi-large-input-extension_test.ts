@@ -17,6 +17,8 @@ type RegisteredTool = {
   }>;
 };
 
+type Sent = { url: string; init: RequestInit };
+
 async function loadTool(): Promise<RegisteredTool> {
   const dir = await Deno.makeTempDir({ prefix: "bakery-pi-extension-" });
   const file = `${dir}/extension.mjs`;
@@ -31,53 +33,42 @@ async function loadTool(): Promise<RegisteredTool> {
   return registered[0];
 }
 
-async function withGateway<T>(
-  answer: (request: Request) => Response | Promise<Response>,
-  body: (url: string, requests: Request[]) => Promise<T>,
-): Promise<T> {
-  const requests: Request[] = [];
-  const server = Deno.serve(
-    { port: 0, onListen: () => undefined },
-    (request) => {
-      requests.push(request.clone());
-      return answer(request);
-    },
-  );
-  try {
-    const address = server.addr as Deno.NetAddr;
-    return await body(`http://127.0.0.1:${address.port}/mcp`, requests);
-  } finally {
-    await server.shutdown();
-  }
-}
-
-async function callTool(url: string, token: string, params: unknown) {
+async function callTool(
+  answer: (sent: Sent) => Response | Promise<Response>,
+  token: string,
+  params: unknown,
+) {
   const tool = await loadTool();
-  const env = Deno.env;
+  const realFetch = globalThis.fetch;
+  const sent: Sent[] = [];
   const before = [
-    env.get(PI_GATEWAY_URL_VARIABLE),
-    env.get(PI_GATEWAY_TOKEN_VARIABLE),
+    Deno.env.get(PI_GATEWAY_URL_VARIABLE),
+    Deno.env.get(PI_GATEWAY_TOKEN_VARIABLE),
   ];
-  env.set(PI_GATEWAY_URL_VARIABLE, url);
-  env.set(PI_GATEWAY_TOKEN_VARIABLE, token);
+  Deno.env.set(PI_GATEWAY_URL_VARIABLE, "http://gateway.test/mcp");
+  Deno.env.set(PI_GATEWAY_TOKEN_VARIABLE, token);
+  globalThis.fetch = ((url: string, init: RequestInit) => {
+    const call = { url, init };
+    sent.push(call);
+    return Promise.resolve(answer(call));
+  }) as typeof fetch;
   try {
-    return {
-      tool,
-      result: await tool.execute(
-        "call-1",
-        params,
-        new AbortController().signal,
-      ),
-    };
+    const result = await tool.execute(
+      "call-1",
+      params,
+      new AbortController().signal,
+    );
+    return { tool, result, sent };
   } finally {
+    globalThis.fetch = realFetch;
     for (
       const [name, value] of [
         [PI_GATEWAY_URL_VARIABLE, before[0]],
         [PI_GATEWAY_TOKEN_VARIABLE, before[1]],
       ] as const
     ) {
-      if (value === undefined) env.delete(name);
-      else env.set(name, value);
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
     }
   }
 }
@@ -87,7 +78,7 @@ Deno.test({
     "The Pi extension registers bakery_input_read and returns the gateway's ranged bytes",
   fn: async () => {
     const params = { versionId: "v-1", offset: 2, length: 5 };
-    await withGateway(
+    const { tool, result, sent } = await callTool(
       () =>
         Response.json({
           jsonrpc: "2.0",
@@ -97,24 +88,22 @@ Deno.test({
             isError: false,
           },
         }),
-      async (url, requests) => {
-        const { tool, result } = await callTool(url, "secret-token", params);
-        assertEquals(tool.name, "bakery_input_read");
-        assertEquals(result.isError, false);
-        assertEquals(result.content, [{ type: "text", text: "large" }]);
-        assertEquals(requests.length, 1);
-        assertEquals(
-          requests[0].headers.get("authorization"),
-          "Bearer secret-token",
-        );
-        const sent = await requests[0].json();
-        assertEquals(sent.method, "tools/call");
-        assertEquals(sent.params, {
-          name: "bakery_input_read",
-          arguments: params,
-        });
-      },
+      "secret-token",
+      params,
     );
+    assertEquals(tool.name, "bakery_input_read");
+    assertEquals(result.isError, false);
+    assertEquals(result.content, [{ type: "text", text: "large" }]);
+    assertEquals(sent.length, 1);
+    assertEquals(sent[0].url, "http://gateway.test/mcp");
+    const headers = sent[0].init.headers as Record<string, string>;
+    assertEquals(headers.authorization, "Bearer secret-token");
+    const body = JSON.parse(String(sent[0].init.body));
+    assertEquals(body.method, "tools/call");
+    assertEquals(body.params, {
+      name: "bakery_input_read",
+      arguments: params,
+    });
   },
 });
 
@@ -122,33 +111,40 @@ Deno.test({
   name:
     "The Pi extension reports a refused or unreachable gateway as an unreadable input",
   fn: async () => {
-    await withGateway(
+    const refused = await callTool(
       () => new Response("no", { status: 401 }),
-      async (url) => {
-        const { result } = await callTool(url, "wrong", {});
-        assertEquals(result.isError, true);
-        assertStringIncludes(
-          result.content[0].text,
-          "The input could not be read",
-        );
-      },
+      "wrong",
+      {},
     );
-    const { result } = await callTool("http://127.0.0.1:1/mcp", "t", {});
-    assert(result.isError);
-    assertStringIncludes(result.content[0].text, "The input could not be read");
+    assertEquals(refused.result.isError, true);
+    assertStringIncludes(
+      refused.result.content[0].text,
+      "The input could not be read",
+    );
+    const unreachable = await callTool(
+      () => {
+        throw new TypeError("connection refused");
+      },
+      "t",
+      {},
+    );
+    assert(unreachable.result.isError);
+    assertStringIncludes(
+      unreachable.result.content[0].text,
+      "The input could not be read",
+    );
   },
 });
 
 Deno.test({
   name: "The Pi extension reports a gateway answer with no content",
   fn: async () => {
-    await withGateway(
+    const { result } = await callTool(
       () => Response.json({ jsonrpc: "2.0", id: 1, error: { code: -1 } }),
-      async (url) => {
-        const { result } = await callTool(url, "t", {});
-        assertEquals(result.isError, true);
-        assertStringIncludes(result.content[0].text, "no content");
-      },
+      "t",
+      {},
     );
+    assertEquals(result.isError, true);
+    assertStringIncludes(result.content[0].text, "no content");
   },
 });

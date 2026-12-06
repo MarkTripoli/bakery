@@ -147,8 +147,15 @@ Deno.test("every coding harness is given its design tool", async () => {
   assertEquals(constructors.length, 3);
   assertEquals(wired.length, 2);
   assert(
-    /createClaudeHarnessExecutor\(\{[^]*?toolGateway: createToolGatewayFactory\(/
-      .test(main),
-    "the Claude harness is not given the tool gateway",
+    /const toolGateway = createToolGatewayFactory\(/.test(main),
+    "the worker builds no tool gateway",
   );
+  for (const harness of ["Claude", "Codex", "Pi"]) {
+    const start = main.indexOf(`create${harness}HarnessExecutor({`);
+    const end = main.indexOf("\n    const ", start);
+    assert(
+      /\btoolGateway\b/.test(main.slice(start, end)),
+      `the ${harness} harness is not given the tool gateway`,
+    );
+  }
 });
