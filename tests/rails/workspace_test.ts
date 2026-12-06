@@ -10,7 +10,7 @@ import { FAULTS } from "../../packages/contracts/src/http.ts";
 import transportSchemas from "../../docs/technical-design/transport-schemas.json" with {
   type: "json",
 };
-import contractQualityPlugin from "../../scripts/lint/contract-quality.ts";
+import { runContractQuality } from "../../packages/lint/src/run-plugin.ts";
 import { createStackServices } from "../../scripts/run-stack.ts";
 import { dispatchEnvironment } from "../../apps/server/scripts/run-dispatch.ts";
 
@@ -709,8 +709,7 @@ Deno.test("every problem code is registered in the transport-schemas fault catal
 
 Deno.test("client roots cannot import server authority", () => {
   const clientFile = `${root}apps/web/src/example.ts`;
-  const safe = Deno.lint.runPlugin(
-    contractQualityPlugin,
+  const safe = runContractQuality(
     clientFile,
     `import { healthResponseSchema } from "../../../packages/contracts/src/health.ts";
      export { healthResponseSchema };`,
@@ -722,8 +721,7 @@ Deno.test("client roots cannot import server authority", () => {
     [],
   );
 
-  const forbidden = Deno.lint.runPlugin(
-    contractQualityPlugin,
+  const forbidden = runContractQuality(
     clientFile,
     `export { default as serverApp } from "../../../apps/server/src/main.ts";
      export * from "../../../apps/server/src/main.ts";

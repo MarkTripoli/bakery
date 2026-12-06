@@ -1,21 +1,6 @@
 import { readFileSync } from "node:fs";
 
 /**
- * Pure definitions for the M1 (#132) proof stack: the `stack.env` reader, the
- * restart environment, and the owner SQL the stack controls run. No Playwright
- * import and no side effect on load, so Deno (the unit test
- * `tests/unit/m1-stack-env_test.ts`, the orchestrator) and Node (Playwright)
- * both import it.
- *
- * `<state>/stack.env` is the complete first-start compose environment plus the
- * resolved host ports, written by `scripts/evidence/prove-m1.ts` as one
- * `KEY=value` per line (no quoting, no `export`, `#` comments allowed). Every
- * later compose call loads all of it, so a restart cannot drop a variable the
- * first start had (a dropped budget variable would leave the server without a
- * budget policy; a dropped port would let compose pick a new one).
- */
-
-/**
  * Every key a restart needs. The orchestrator in `scripts/evidence` defines the
  * same list; the names must stay identical.
  */

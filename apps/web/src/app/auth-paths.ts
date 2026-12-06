@@ -1,12 +1,3 @@
-/**
- * Public route path literals and the `isPublicAuthPath`/`isAuthEntryPath`
- * predicates they back. Deliberately dependency-free (no React, no router,
- * no `@bakery/ui`): every other auth module — `auth-return.ts` most
- * notably, whose Deno unit tests import it directly — can depend on this
- * file without dragging in the app shell's React tree. `auth-required.tsx`
- * re-exports these for the many route guards and pages that already import
- * them from there.
- */
 export const SETUP_PATH: string = "/setup";
 export const SIGN_IN_PATH: string = "/sign-in";
 export const TWO_FACTOR_PATH: string = "/sign-in/two-factor";
