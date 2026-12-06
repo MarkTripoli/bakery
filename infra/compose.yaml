@@ -303,6 +303,7 @@ services:
     cap_drop: ["ALL"]
     security_opt:
       - seccomp=./exec-boundary/seccomp.json
+      - apparmor=unconfined
       - no-new-privileges:true
       - systempaths=unconfined
     working_dir: /workspace
