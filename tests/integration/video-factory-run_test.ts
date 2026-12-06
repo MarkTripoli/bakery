@@ -729,6 +729,68 @@ Deno.test("one failed scene is tried again, the other scenes keep their clips an
     }
   }, { env: presetBudgetEnv }));
 
+Deno.test("a failed storyboard job is tried again, a new job runs and the run finishes (#78)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, [], undefined, {
+        storyboard: "Scene one: a loaf. Scene two: a knife.\n",
+      });
+      const failed = (await fixture.pgDatabase.query<{ id: string }>(
+        "select id from bakery.run_steps where run_id = $1 and step_key = 'storyboard' and status = 'failed'",
+        [run.id],
+      )).rows;
+      assertEquals(failed.length, 1);
+      const jobsBefore = await fixture.pgDatabase.query<{ id: string }>(
+        "select job.id from bakery.jobs job where job.run_step_id = $1",
+        [failed[0]!.id],
+      );
+      assertEquals(jobsBefore.rows.length, 1);
+      await expectJson(
+        await apiCall(fixture, fixture, "POST", `/v1/runs/${run.id}/retries`, {
+          body: { fromStepId: failed[0]!.id },
+        }),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, ["approve"]);
+      const storyboards = (await fixture.pgDatabase.query<
+        { id: string; status: string; iteration: number }
+      >(
+        "select id, status, iteration from bakery.run_steps where run_id = $1 and step_key = 'storyboard' order by iteration desc",
+        [run.id],
+      )).rows;
+      assertEquals(
+        storyboards.map((row) => [row.status, row.iteration]),
+        [["completed", 0], ["failed", -1]],
+        JSON.stringify(storyboards),
+      );
+      assert(storyboards[0]!.id !== failed[0]!.id);
+      const jobsAfter = await fixture.pgDatabase.query<{ id: string }>(
+        "select job.id from bakery.jobs job where job.run_step_id = $1",
+        [storyboards[0]!.id],
+      );
+      assertEquals(jobsAfter.rows.length, 1);
+      assert(jobsAfter.rows[0]!.id !== jobsBefore.rows[0]!.id);
+      const finished = (await fixture.pgDatabase.query<{ status: string }>(
+        "select status from bakery.workflow_runs where id = $1",
+        [run.id],
+      )).rows[0];
+      assertEquals(finished?.status, "completed");
+      assertEquals(
+        media.calls.filter((call) => call.name === "generate_clip").length,
+        SCENES,
+      );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
 Deno.test("a step that did not fail cannot be tried again and the refusal names why (#78)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
