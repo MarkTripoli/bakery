@@ -31,7 +31,8 @@ The draft import worker turns untrusted collaboration bytes into a draft. It run
 - The server starts it through one of two fixed launchers. `infra/server-exec/draft-systemd.mjs` (the default) runs it in a transient systemd unit with memory, task, CPU, runtime and network limits. `infra/draft-worker/launch.sh` (containers without systemd) runs it under `prlimit` with V8 heap and WebAssembly page caps.
 - Both launchers start Node with `--permission` and four read grants: the worker module, `drafts.ts`, and the `loro-crdt` package (its link and the folder it resolves to). Nothing else is granted: no writes, child processes, worker threads, addons, WASI or inspector.
 - Both clear the environment. The process launcher passes only `HOME` and `NO_COLOR`.
-- The process launcher runs the worker in its own network namespace and host-name namespace (`unshare --map-root-user --net --uts`, host name `bakery-draft-worker`). It refuses to start (exit 70) if it cannot create them.
+- The process launcher runs the worker through the shared exec boundary, `infra/exec-boundary/launch.sh`, with a read-only root, no network and its own host name (`--ro-root --no-net --hostname bakery-draft-worker`). It refuses to start (exit 70) when the boundary is missing or cannot be set up.
+- The systemd launcher runs the worker through the same boundary inside its unit (`--ro-root --hostname bakery-draft-worker`). The unit already gives the worker no network, so the boundary does not set up a second one there, and the launcher exits 70 when the boundary is missing.
 - The systemd launcher runs only when its parent is a Node binary, and uses that binary for the worker. The process launcher pins `/usr/local/bin/node`, the image's Node.
 - The worker checks at start-up that the permission model is active and that every scope above is refused. If not, it exits before reading any input, and the server answers with the existing unavailable error (503). A launcher that cannot find the worker or the `loro-crdt` package exits the same way.
 
@@ -47,9 +48,15 @@ The fixed launchers in `infra/server-exec` pin the runtime by reading the parent
 | --- | --- |
 | `--allow-read` (bundled skills, repository check folder, skill file root, secrets key file, identity fixture file, artifact data folder, trusted repositories) | `--allow-fs-read` for the same paths, plus the repository root, because Node needs read access to load the server's own modules |
 | `--allow-write` (repository check folder, skill file root) | `--allow-fs-write` for the same paths |
-| `--allow-run=$run_grant` (`git.sh`, `draft-systemd.sh`, `artifact-probe.sh`, `/usr/bin/stat`) | `--allow-child-process`, which Node cannot limit to named files. For now the server only starts those launchers through the fixed paths in `server-exec.ts`. The exec allowlist moves to an operating system launcher that is still to come, and the tests that pin `run_grant` stay unchanged until it lands |
-| `--allow-env` | the launcher clears the environment with `env -i` and passes only the names in its allowlist |
+| `--allow-run=$run_grant` (`git.sh`, `draft-systemd.sh`, `artifact-probe.sh`, `/usr/bin/stat`) | `--allow-child-process` in Node, plus the exec boundary: `run-main.sh` starts Node through `infra/exec-boundary/launch.sh` in closed mode, so only listed programs exist for the server. `server_execs` names what the server starts (`git.mjs`, `draft-systemd.mjs`, `artifact-probe.mjs`, `/usr/bin/stat`); `launcher_execs` names what those launchers run themselves (Node, `prlimit`, `timeout`, `git` and its HTTP helper, `systemd-run`, `systemctl`, `journalctl`), bound only when the host has them |
+| `--allow-env` | the script clears the environment with `env -i`, and the boundary passes on only the names in its allowlist |
 | `--allow-net` | no runtime grant; network is left to the container |
 | `--allow-sys=uid,statfs,osRelease` | no Node equivalent, so Node always allows these. They covered reading the user id (checks that a scratch folder belongs to the server), file system usage (artifact capacity warnings and pauses), and the kernel release, which no server code reads after the port |
 
 The artifact probe launcher grants its worker read access to the repository root plus the one file it is asked to describe, write access only to the canary for the filesystem self-test, and no network grant. Its network is closed by the systemd unit.
+
+## API server exec boundary
+
+The boundary binds read-only every path Node may read and writable every path it may write, plus the host's name-resolution and certificate files. It gives the server its own process list. If `bwrap` is missing, a listed path is missing or the boundary fails a trial run, the script exits 70 before the server starts. There is no fallback to starting without it.
+
+The tests read the two exec lists from `run-main.sh` and run a probe inside the same boundary. A shell, another runtime and an unlisted binary are not there to start, a listed wrapper cannot reach a shell, and the server-exec launchers still refuse every call outside their fixed forms.
