@@ -6820,21 +6820,116 @@ test.describe("a written content task", () => {
     await still(page, "content-task-server-reason");
   });
 
-  test("a setup failure sends someone who can't start runs to the owner (#1020)", async ({ page }) => {
+  for (
+    const [who, viewer, name] of [
+      ["can't start runs", {}, "viewer"],
+      [
+        "starts runs but can't change workflows",
+        { canWrite: true, canManageWorkflows: false },
+        "developer",
+      ],
+    ] as const
+  ) {
+    test(`a setup failure sends someone who ${who} to a person who can (#1020)`, async ({ page }) => {
+      await openContentRun(
+        page,
+        [
+          ["brief", "completed"],
+          ["draft", "failed", {
+            code: "TAG_INPUT_INVALID",
+            message: "recorded",
+          }],
+        ],
+        { ...viewer, outputless: true },
+        null,
+        "failed",
+      );
+      await expect(page.locator('[data-placement="line"]')).toHaveText(
+        "Bakery can't run this step as the workflow sets it up. Ask someone who can change workflows to look at it.",
+      );
+      await still(page, `content-task-setup-${name}`);
+    });
+  }
+
+  test("a setup failure asks someone who can change workflows to change it (#1020)", async ({ page }) => {
     await openContentRun(
       page,
       [
         ["brief", "completed"],
-        ["draft", "failed", { code: "TAG_INPUT_INVALID", message: "recorded" }],
+        ["draft", "failed", { code: "TOOL_CALL_INPUT_INVALID" }],
       ],
-      { outputless: true },
+      { canWrite: true, canManageWorkflows: true, outputless: true },
       null,
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(
-      "Bakery can't run this step as the workflow sets it up. Ask the task's owner to look at it.",
+      "Bakery can't run this step as the workflow sets it up. Change the workflow, then start a new run.",
     );
+    await still(page, "content-task-setup-editor");
   });
+
+  for (
+    const [name, code, words] of [
+      [
+        "provider",
+        "TOOL_CALL_PROVIDER_FAILED_RATE_LIMITED",
+        "The service didn't finish the request.",
+      ],
+      [
+        "credential",
+        "TOOL_CALL_MCP_CREDENTIAL_REVOKED",
+        "The connection's credential was revoked, so the call wasn't sent.",
+      ],
+      [
+        "timeout",
+        "ENGINE_STEP_TIMED_OUT",
+        "The step didn't finish within its time limit.",
+      ],
+      ["expired", "APPROVAL_EXPIRED", "Nobody answered the sign-off in time."],
+      [
+        "input",
+        "STEP_INPUT_UNAVAILABLE",
+        "A file this step needs wasn't available.",
+      ],
+      [
+        "deployment",
+        "DELIVERY_DEPLOY_NOT_KNOWN",
+        "The deployment target has no record of this deployment.",
+      ],
+      [
+        "version",
+        "PUBLISH_ARTIFACT_NOT_CURRENT",
+        "That file version was withdrawn or hasn't passed its checks, so nothing was published.",
+      ],
+      [
+        "tag",
+        "TAG_REFUSED",
+        "Bakery couldn't tag anyone for this step.",
+      ],
+      [
+        "inputs",
+        "CLAUDE_HARNESS_CONTEXT_UNREADABLE",
+        "Bakery couldn't read this step's input files, so nothing ran.",
+      ],
+    ] as const
+  ) {
+    test(`a failure Bakery words reads as its own sentence: ${name} (#1020)`, async ({ page }) => {
+      await openContentRun(
+        page,
+        [
+          ["brief", "completed"],
+          ["draft", "failed", { code, message: "recorded text" }],
+        ],
+        { canWrite: true, outputless: true },
+        null,
+        "failed",
+      );
+      await expect(page.locator('[data-placement="line"]')).toHaveText(words);
+      await expect(page.getByText(words)).toHaveCount(1);
+      await expect(page.getByText("recorded text")).toHaveCount(0);
+      await still(page, `content-task-reason-${name}`);
+    });
+  }
 
   test("a quota failure says so once, also with Raw output open (#1020)", async ({ page }) => {
     const quota = "The recorded failure reports exhausted provider quota.";
@@ -8273,6 +8368,10 @@ test("a guest sent no Raw output is told to ask the task's owner why a step fail
     error: { message: "fatal: boom" },
   }]);
   await refuseGuestOutputs(page);
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
   await page.reload();
   await expect(page.locator('[data-placement="line"]')).toHaveText(
     "This step failed, and Bakery couldn't tell why. Ask the task's owner to look at it.",
@@ -8281,4 +8380,9 @@ test("a guest sent no Raw output is told to ask the task's owner why a step fail
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toHaveCount(0);
   await expect(page.getByText("fatal: boom")).toHaveCount(0);
+  await expect(page.getByText("What you were asked did not load."))
+    .toHaveCount(0);
+  await still(page, "run-unexplained-guest", undefined, {
+    scrollTo: page.locator("[data-placement=line]"),
+  });
 });

@@ -1,5 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { readdirSync, readFileSync } from "node:fs";
+import { MCP_TOOL_CALL_FAILURES } from "../../apps/server/src/modules/mcp/tool-transport.ts";
+import { TOOL_CALL_FAILURES } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
 import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
@@ -249,7 +251,10 @@ Deno.test("only a seat stopped by its limit is told to raise it", () => {
     reason("FREEFORM_HANDOFF_CAPPED_TIME"),
     "tasks.timeline.seatCapped",
   );
-  assertEquals(reason("FREEFORM_HANDOFF_INVALID"), undefined);
+  assertEquals(
+    reason("FREEFORM_HANDOFF_INVALID"),
+    "tasks.run.stepReason.notHandedOn",
+  );
 });
 
 Deno.test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
@@ -393,50 +398,166 @@ Deno.test("an unexplained failure only asks for what the viewer can do (#1020)",
   );
 });
 
+const source = (path: string) =>
+  readFileSync(new URL(`../../apps/${path}`, import.meta.url), "utf8");
+
+const captured = (text: string, pattern: RegExp) =>
+  [...text.matchAll(pattern)].map((found) => found[1]!);
+
 function serverStepFailureCodes(): string[] {
-  const root = new URL("../../apps/server/src/modules/", import.meta.url);
-  const written = readdirSync(root, { recursive: true, encoding: "utf8" })
-    .filter((name) => /-steps?\.ts$/.test(name))
-    .map((name) => readFileSync(new URL(name, root), "utf8"))
-    .flatMap((source) =>
-      [...source.matchAll(/\bfailed\(\s*"([A-Z][A-Z0-9_]+)"/g)].map((found) =>
-        found[1]!
-      )
-    );
+  const modules = "server/src/modules";
+  const stepFiles = readdirSync(
+    new URL(`../../apps/${modules}/`, import.meta.url),
+    { recursive: true, encoding: "utf8" },
+  ).filter((name) => /-steps?\.ts$/.test(name));
+  const returned = stepFiles.flatMap((name) =>
+    captured(
+      source(`${modules}/${name}`),
+      /(?:\bfailed\(|kind: "failed",\s*code:)\s*"([A-Z][A-Z0-9_]+)"/g,
+    )
+  );
+  const store = source(
+    `${modules}/workflow-adapter/bakery-postgres-store.ts`,
+  );
+  const workspace = captured(
+    source(`${modules}/work/files-workspaces.ts`),
+    /\b(workspace_folder_[a-z_]+):/g,
+  ).map((code) => code.toUpperCase());
   return [
-    ...new Set(written),
-    "ENGINE_STEP_UNAVAILABLE",
-    "WORKSPACE_FOLDER_TRASHED",
-    "WORKSPACE_FOLDER_NOT_PERMITTED",
-    "SPLIT_PLAN_FAILED",
-    "SPLIT_PLAN_PARTIALLY_DELIVERED",
-    "SPLIT_PLAN_CANCELED",
-    "SPLIT_PLAN_SUPERSEDED",
-    "ATTEMPT_BUDGET_EXHAUSTED",
-    "WORKFLOW_STEP_BOUND_EXHAUSTED",
+    ...new Set([
+      ...returned,
+      ...captured(store, /"([A-Z]+(?:_[A-Z0-9]+)+):[A-Z]/g),
+      ...captured(store, /code: "((?:PLAN_)?(?:BUDGET|BILLING)_[A-Z_]+)"/g),
+      ...captured(
+        source(`${modules}/workflow-adapter/step-context-inputs.ts`),
+        /"([A-Z]+_[A-Z0-9_]+)"/g,
+      ),
+      ...TOOL_CALL_FAILURES,
+      ...TOOL_CALL_FAILURES.map((code) => `${code}_RATE_LIMITED`).filter(
+        (code) =>
+          /^TOOL_CALL_(PROVIDER_FAILED|REFUSED|MCP_REFUSED|FILE_REFUSED)_/.test(
+            code,
+          ),
+      ),
+      ...MCP_TOOL_CALL_FAILURES.map((reason) =>
+        `TOOL_CALL_MCP_${reason.toUpperCase()}`
+      ),
+      ...workspace,
+      "SPLIT_PLAN_FAILED",
+      "SPLIT_PLAN_PARTIALLY_DELIVERED",
+      "SPLIT_PLAN_CANCELED",
+      "SPLIT_PLAN_SUPERSEDED",
+      "ATTEMPT_BUDGET_EXHAUSTED",
+      "WORKFLOW_STEP_BOUND_EXHAUSTED",
+    ]),
   ];
 }
 
+function workerStepFailureCodes(): string[] {
+  const faults = captured(
+    source("worker/src/harness-context.ts"),
+    /\| "(CONTEXT_[A-Z_]+)"/g,
+  );
+  const prefixes = ["claude", "codex", "pi"].flatMap((harness) =>
+    captured(
+      source(`worker/src/${harness}-harness.ts`),
+      /`([A-Z]+_HARNESS)_\$\{context\.code\}`/g,
+    )
+  );
+  return [
+    ...new Set([
+      ...prefixes.flatMap((prefix) =>
+        faults.map((fault) => `${prefix}_${fault}`)
+      ),
+      ...captured(
+        source("worker/src/check-runner.ts"),
+        /"(CHECK_CONTEXT_[A-Z_]+)"/g,
+      ),
+      ...captured(
+        source("worker/src/harness-freeform.ts"),
+        /"(FREEFORM_HANDOFF_INVALID)"/g,
+      ),
+    ]),
+  ];
+}
+
+const unworded = (codes: readonly string[]) =>
+  codes.filter((code) =>
+    knownFailureWords(t, { error: { code, message: "recorded" } }) ===
+      undefined
+  );
+
 Deno.test("every step failure the server words itself has a Bakery sentence (#1020)", () => {
   const codes = serverStepFailureCodes();
-  assertEquals(codes.includes("DELIVERY_TARGET_UNAVAILABLE"), true);
-  assertEquals(codes.includes("TAG_RECIPIENT_UNKNOWN"), true);
+  for (
+    const expected of [
+      "DELIVERY_TARGET_UNAVAILABLE",
+      "TAG_RECIPIENT_UNKNOWN",
+      "TOOL_CALL_EFFECT_FAILED",
+      "TOOL_CALL_PROVIDER_FAILED_RATE_LIMITED",
+      "TOOL_CALL_MCP_CREDENTIAL_REVOKED",
+      "TOOL_CALL_MCP_TIMEOUT",
+      "ENGINE_STEP_TIMED_OUT",
+      "ENGINE_STEP_UNAVAILABLE",
+      "APPROVAL_EXPIRED",
+      "STEP_INPUT_UNAVAILABLE",
+      "REVIEW_INPUT_FORBIDDEN",
+      "BUDGET_POLICY_INVALID",
+      "WORKSPACE_FOLDER_TRASHED",
+    ]
+  ) assertEquals([expected, codes.includes(expected)], [expected, true]);
+  assertEquals(unworded(codes), ["TOOL_CALL_FILE_PROBE_REFUSED"]);
   assertEquals(
-    codes.filter((code) =>
-      knownFailureWords(t, { error: { code, message: "recorded" } }) ===
-        undefined
-    ),
-    [],
+    runFileCheckLine([
+      step("d", {
+        status: "failed",
+        error: { code: "TOOL_CALL_FILE_PROBE_REFUSED", fileCheck: "refused" },
+      }),
+    ]) === undefined,
+    false,
   );
 });
 
-Deno.test("a setup failure only asks for a workflow change from someone who starts runs (#1020)", () => {
+Deno.test("every input and handoff failure a worker words itself has a Bakery sentence (#1020)", () => {
+  const codes = workerStepFailureCodes();
+  assertEquals(codes.length, 14);
+  assertEquals(unworded(codes), []);
+});
+
+Deno.test("each failure family reads as its own sentence (#1020)", () => {
+  assertEquals(
+    [
+      "DELIVERY_DEPLOY_NOT_KNOWN",
+      "DELIVERY_DEPLOYMENT_UNKNOWN",
+      "TOOL_CALL_FILE_REFUSED_SHAPE",
+      "TOOL_CALL_FILE_REFUSED_UNPROCESSABLE",
+      "TOOL_CALL_MCP_REFUSED_AUTH_FORBIDDEN",
+      "TOOL_CALL_MCP_TOOL_FAILED",
+      "PROJECTION_INPUT_INVALID",
+      "PI_HARNESS_CONTEXT_UNMATERIALIZABLE",
+      "CHECK_CONTEXT_UNREADABLE",
+    ].map((code) => knownFailureWords(t, { error: { code } })),
+    [
+      "targetNoRecord",
+      "deploymentUnknown",
+      "fileShape",
+      "fileNotSaved",
+      "callRefused",
+      "mcpUnusableAnswer",
+      "setup",
+      "inputsNotSetUp",
+      "inputsUnreadable",
+    ].map((name) => `tasks.run.stepReason.${name}`),
+  );
+});
+
+Deno.test("a setup failure only asks for a workflow change from someone who can make it (#1020)", () => {
   const error = { code: "STEP_INPUT_INVALID" };
   assertEquals(
-    [true, false].map((startsRuns) =>
-      knownFailureWords(t, { error }, startsRuns)
+    [true, false].map((fixesSetup) =>
+      knownFailureWords(t, { error }, fixesSetup)
     ),
-    ["tasks.run.stepReason.setup", "tasks.run.stepReason.setupAskOwner"],
+    ["tasks.run.stepReason.setup", "tasks.run.stepReason.setupAskEditor"],
   );
 });
 

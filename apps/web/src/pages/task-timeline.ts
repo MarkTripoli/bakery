@@ -380,7 +380,7 @@ function quotaFault(step: Pick<RunStep, "error">): boolean {
 export function knownFailureWords(
   t: Translator,
   step: Pick<RunStep, "error">,
-  startsRuns = true,
+  fixesSetup = true,
 ): string | undefined {
   if (step.error === null || step.error === undefined) return undefined;
   if (hasHarnessFault(step)) return t("tasks.timeline.stepFault");
@@ -388,7 +388,7 @@ export function knownFailureWords(
   const budgetKey = budgetFaultReason(step);
   if (budgetKey) return t(budgetKey);
   if (quotaFault(step)) return t("tasks.run.outcome.quota.description");
-  const reasonKey = bakeryReasonKey(faultCodeOf(step), startsRuns);
+  const reasonKey = bakeryReasonKey(faultCodeOf(step), fixesSetup);
   return publishRefusal(step) ?? (reasonKey && t(reasonKey));
 }
 
@@ -415,7 +415,7 @@ export function endedRunLine(
     {
       status: "failed" | "canceled";
       seatLimitStop: boolean;
-      startsRuns?: boolean;
+      fixesSetup?: boolean;
     }
   >,
   steps: readonly Pick<RunStep, "status" | "error" | "stepKey" | "passes">[],
@@ -429,7 +429,7 @@ export function endedRunLine(
   if (failedStep === undefined || rowExplains(stuckTurnOf(t, failedStep))) {
     return { kind: "none" };
   }
-  const words = knownFailureWords(t, failedStep, run.startsRuns);
+  const words = knownFailureWords(t, failedStep, run.fixesSetup);
   if (words === undefined) return { kind: "unexplained" };
   return content ? { kind: "reason", text: words } : { kind: "none" };
 }
@@ -546,10 +546,10 @@ export function stepTimelineEvents(
   /** How a time reads for the person; without it the record's own text shows. */
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
-  viewer: Readonly<{ startsRuns?: boolean; saidAbove?: string }> = {},
+  viewer: Readonly<{ fixesSetup?: boolean; saidAbove?: string }> = {},
 ): TimelineRow[] {
   const rowWords = (step: RunStep) => {
-    const words = knownFailureWords(t, step, viewer.startsRuns);
+    const words = knownFailureWords(t, step, viewer.fixesSetup);
     return words === viewer.saidAbove ? undefined : words;
   };
   const labels = stepLabels(t, steps, true);

@@ -276,6 +276,8 @@ export function TaskRunSection(
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const mayStartRuns = access.data === undefined ||
     access.data.capabilities.includes("run:write");
+  const fixesSetup = mayStartRuns &&
+    access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
   const [changed, setChanged] = useState<
@@ -710,7 +712,7 @@ export function TaskRunSection(
           {
             status: current.status,
             seatLimitStop: current.seatLimitStop === true,
-            startsRuns: mayStartRuns,
+            fixesSetup,
           },
           steps.data?.items ?? [],
           content,
@@ -956,7 +958,7 @@ export function TaskRunSection(
             ),
             formatRowTime,
             stop?.stepId,
-            { startsRuns: mayStartRuns, saidAbove: saidUnderHeading },
+            { fixesSetup, saidAbove: saidUnderHeading },
           ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
             .map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
@@ -1403,10 +1405,7 @@ export function TaskRunSection(
                             undefined,
                             undefined,
                             undefined,
-                            {
-                              startsRuns: mayStartRuns,
-                              saidAbove: saidUnderHeading,
-                            },
+                            { fixesSetup, saidAbove: saidUnderHeading },
                           )[0]?.reason}
                           // With one step there is no Step select to say which step this is.
                           stepName={steps.data.items.length === 1
