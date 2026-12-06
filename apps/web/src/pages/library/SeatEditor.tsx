@@ -307,7 +307,7 @@ export function SeatEditor(
                         columns={[
                           {
                             id: "input",
-                            width: "34%",
+                            width: "28%",
                             header: say("inputs.input"),
                             cell: (input) => (
                               <UI.Inline gap="compact">
@@ -324,7 +324,7 @@ export function SeatEditor(
                           },
                           {
                             id: "comesFrom",
-                            width: "66%",
+                            width: "72%",
                             header: say("inputs.comesFrom"),
                             cell: (input) => {
                               const source = form.inputs[input.name];
