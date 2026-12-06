@@ -861,7 +861,7 @@ test("renders the transcript with attribution, plan, question and stage strip", 
     "step",
   );
   await expect(strip.locator('[data-stage="plan"]')).toContainText(
-    "Human approval",
+    "Waiting for an answer",
   );
   await expect(strip.locator('[data-stage="implement"]')).toContainText(
     "Automatic",
