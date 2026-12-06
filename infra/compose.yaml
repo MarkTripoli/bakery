@@ -168,6 +168,7 @@ services:
       retries: 30
 
   migrate:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -215,6 +216,7 @@ services:
   # facts are the point, and a file uploaded a minute ago should have them. Runs
   # as the owner because it writes probe answers and clears requests.
   probe-runner:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -240,6 +242,7 @@ services:
     restart: unless-stopped
 
   agent-releases:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -265,6 +268,7 @@ services:
     restart: unless-stopped
 
   storage-purges:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -290,6 +294,7 @@ services:
     restart: unless-stopped
 
   server:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
