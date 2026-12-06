@@ -69,6 +69,9 @@ type NodeSocketServer = {
 const pendingUpgrades = new WeakMap<Request, PendingUpgrade>();
 const acceptedUpgrades = new WeakMap<Response, BridgedSocket>();
 const acceptedByRequest = new WeakMap<Request, BridgedSocket>();
+const chosenProtocols = new WeakMap<IncomingMessage, string>();
+
+const SHUTDOWN_GRACE_MS = 1_000;
 
 const CONNECTING = 0;
 const OPEN = 1;
@@ -142,7 +145,7 @@ class BridgedSocket extends EventTarget {
 
   attach(socket: NodeSocket): void {
     this.#socket = socket;
-    this.#protocol = socket.protocol || this.#protocol;
+    this.#protocol = socket.protocol;
     this.#state = OPEN;
     let alive = true;
     const pinger = this.#idleTimeoutMs > 0
@@ -153,7 +156,7 @@ class BridgedSocket extends EventTarget {
         }
         alive = false;
         socket.ping();
-      }, this.#idleTimeoutMs)
+      }, this.#idleTimeoutMs / 2)
       : undefined;
     socket.on("pong", () => {
       alive = true;
@@ -403,8 +406,10 @@ export function serve(
     const created = new WebSocketServer({
       noServer: true,
       maxPayload,
-      handleProtocols: (protocols: Set<string>) =>
-        protocols.values().next().value ?? false,
+      handleProtocols: (protocols: Set<string>, incoming: IncomingMessage) => {
+        const chosen = chosenProtocols.get(incoming);
+        return chosen !== undefined && protocols.has(chosen) ? chosen : false;
+      },
     }) as unknown as NodeSocketServer;
     socketServers.set(maxPayload, created);
     return created;
@@ -422,13 +427,19 @@ export function serve(
       if (!outgoing.writableFinished) abort.abort();
     });
     const request = requestOf(incoming, abort.signal);
-    void answer(request, incoming).then((response) =>
-      writeResponse(response, outgoing)
-    );
+    void answer(request, incoming)
+      .then((response) => writeResponse(response, outgoing))
+      .catch(() => outgoing.destroy());
   });
+  const upgradeSockets = new Set<Duplex>();
+  const openSockets = new Set<NodeSocket>();
   server.on("upgrade", (incoming: IncomingMessage, socket, head: Buffer) => {
     const abort = new AbortController();
-    socket.once("close", () => abort.abort());
+    upgradeSockets.add(socket);
+    socket.once("close", () => {
+      upgradeSockets.delete(socket);
+      abort.abort();
+    });
     const request = requestOf(incoming, abort.signal);
     pendingUpgrades.set(request, { incoming, socket, head });
     void answer(request, incoming).then(async (response) => {
@@ -441,13 +452,23 @@ export function serve(
         return;
       }
       acceptedUpgrades.delete(response);
+      if (bridged.protocol !== "") {
+        chosenProtocols.set(pending.incoming, bridged.protocol);
+      }
+      pending.socket.once("close", () => {
+        if (bridged.readyState === CONNECTING) bridged.refuse();
+      });
       socketServerFor(bridged.maxPayload).handleUpgrade(
         pending.incoming,
         pending.socket,
         pending.head,
-        (accepted) => bridged.attach(accepted),
+        (accepted) => {
+          openSockets.add(accepted);
+          accepted.on("close", () => openSockets.delete(accepted));
+          bridged.attach(accepted);
+        },
       );
-    });
+    }).catch(() => socket.destroy());
   });
   const finished = new Promise<void>((resolve) => {
     server.once("close", () => resolve());
@@ -465,7 +486,17 @@ export function serve(
         shutdown: async () => {
           server.close();
           server.closeIdleConnections();
-          await finished;
+          for (const open of openSockets) open.close(1001, "server shutdown");
+          const grace = setTimeout(() => {
+            for (const open of openSockets) open.terminate();
+            for (const upgrading of upgradeSockets) upgrading.destroy();
+            server.closeAllConnections();
+          }, SHUTDOWN_GRACE_MS);
+          try {
+            await finished;
+          } finally {
+            clearTimeout(grace);
+          }
         },
       });
     });
