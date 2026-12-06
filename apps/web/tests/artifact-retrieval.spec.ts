@@ -1128,8 +1128,8 @@ test.describe("artifact retrieval states", () => {
       {
         code: "AUTH_FORBIDDEN",
         status: 403,
-        title: "You do not have access to this organization",
-        action: "Choose another organization",
+        title: "Your account is turned off",
+        action: "Sign out",
         destination: null,
       },
       {

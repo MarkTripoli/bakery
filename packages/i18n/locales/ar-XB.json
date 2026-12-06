@@ -2787,9 +2787,6 @@
   "shell.startup.signedOut.title": "⟪You are signed out⟫",
   "shell.startup.signedOut.body": "⟪Sign in again to carry on.⟫",
   "shell.startup.signedOut.action": "⟪Sign in⟫",
-  "shell.startup.noAccess.title": "⟪You do not have access to this organization⟫",
-  "shell.startup.noAccess.body": "⟪Ask an organization administrator for access, or choose another organization.⟫",
-  "shell.startup.noAccess.action": "⟪Choose another organization⟫",
   "shell.startup.verify.title": "⟪Confirm it is you⟫",
   "shell.startup.verify.body": "⟪Bakery needs you to verify your identity before it shows this organization.⟫",
   "shell.startup.verify.action": "⟪Verify⟫",
@@ -9719,5 +9716,7 @@
   "tasks.run.stepReason.memoryNotText": "⟪Only text can be saved to memory, and this output isn't text.⟫",
   "tasks.run.stepReason.memoryExpired": "⟪This output has expired, so it wasn't saved to memory.⟫",
   "tasks.run.stepReason.memoryBlank": "⟪This output is empty, so nothing was saved to memory.⟫",
-  "tasks.run.stepReason.memoryTooLarge": "⟪This output is too large to save to memory.⟫"
+  "tasks.run.stepReason.memoryTooLarge": "⟪This output is too large to save to memory.⟫",
+  "shell.startup.accountOff.title": "⟪Your account is turned off⟫",
+  "shell.startup.accountOff.body": "⟪You can't use Bakery with this account right now. Ask your organization's admin to turn it back on.⟫"
 }

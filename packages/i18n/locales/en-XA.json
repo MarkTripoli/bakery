@@ -2790,9 +2790,6 @@
   "shell.startup.signedOut.title": "⟦Ÿôû àŕë šïĝñëð ôûŧ ŧëšŧ⟧",
   "shell.startup.signedOut.body": "⟦Šïĝñ ïñ àĝàïñ ŧô çàŕŕÿ ôñ. ŧëšŧ çô⟧",
   "shell.startup.signedOut.action": "⟦Šïĝñ ïñ…⟧",
-  "shell.startup.noAccess.title": "⟦Ÿôû ðô ñôŧ ĥàṽë àççëšš ŧô ŧĥïš ôŕĝàñïžàŧïôñ ŧëšŧ çôþÿ ŧëš⟧",
-  "shell.startup.noAccess.body": "⟦Àšķ àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ ƒôŕ àççëšš, ôŕ çĥôôšë àñôŧĥëŕ ôŕĝàñïžàŧïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "shell.startup.noAccess.action": "⟦Çĥôôšë àñôŧĥëŕ ôŕĝàñïžàŧïôñ ŧëšŧ çô⟧",
   "shell.startup.verify.title": "⟦Çôñƒïŕɱ ïŧ ïš ÿôû ŧëš⟧",
   "shell.startup.verify.body": "⟦Ɓàķëŕÿ ñëëðš ÿôû ŧô ṽëŕïƒÿ ÿôûŕ ïðëñŧïŧÿ ƀëƒôŕë ïŧ šĥôŵš ŧĥïš ôŕĝàñïžàŧïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "shell.startup.verify.action": "⟦Ṽëŕïƒÿ…⟧",
@@ -9719,5 +9716,7 @@
   "tasks.run.stepReason.memoryNotText": "⟦Ôñļÿ ŧëẋŧ çàñ ƀë šàṽëð ŧô ɱëɱôŕÿ, àñð ŧĥïš ôûŧþûŧ ïšñ'ŧ ŧëẋŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.run.stepReason.memoryExpired": "⟦Ŧĥïš ôûŧþûŧ ĥàš ëẋþïŕëð, šô ïŧ ŵàšñ'ŧ šàṽëð ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.run.stepReason.memoryBlank": "⟦Ŧĥïš ôûŧþûŧ ïš ëɱþŧÿ, šô ñôŧĥïñĝ ŵàš šàṽëð ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "tasks.run.stepReason.memoryTooLarge": "⟦Ŧĥïš ôûŧþûŧ ïš ŧôô ļàŕĝë ŧô šàṽë ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëš⟧"
+  "tasks.run.stepReason.memoryTooLarge": "⟦Ŧĥïš ôûŧþûŧ ïš ŧôô ļàŕĝë ŧô šàṽë ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëš⟧",
+  "shell.startup.accountOff.title": "⟦Ÿôûŕ àççôûñŧ ïš ŧûŕñëð ôƒƒ ŧëšŧ çô⟧",
+  "shell.startup.accountOff.body": "⟦Ÿôû çàñ'ŧ ûšë Ɓàķëŕÿ ŵïŧĥ ŧĥïš àççôûñŧ ŕïĝĥŧ ñôŵ. Àšķ ÿôûŕ ôŕĝàñïžàŧïôñ'š àðɱïñ ŧô ŧûŕñ ïŧ ƀàçķ ôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }
