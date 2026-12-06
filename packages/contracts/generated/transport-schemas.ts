@@ -7870,6 +7870,35 @@ const transportSchemas = {
       ],
       "description": "The second ask of a waiting Notify step: who to ask, and after how many hours of no response."
     },
+    "WorkflowChildRunInput": {
+      "description": "Input to the workflow.child_run workflow action: the seat of a team that runs another published workflow as its own run. The visit starts a child run of the pinned version with these inputs and waits for it to end.",
+      "fields": [
+        {
+          "name": "version",
+          "type": "uuid",
+          "required": true,
+          "description": "The published workflow version the seat runs, pinned when the workflow is published; a version of the workflow the seat sits in is refused."
+        },
+        {
+          "name": "with",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 65536
+          },
+          "description": "Value for each input the called workflow declares, bound exactly to its declared inputs; each value is a literal or what the seat may read when it is visited."
+        },
+        {
+          "name": "handoff",
+          "type": "string[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 64
+          },
+          "description": "Names of the called workflow's inputs that take the summary the previous seat handed over, written as $handoff.summary in the seat's call.with; each is the empty string on the team's first visit."
+        }
+      ]
+    },
     "PeopleTagInput": {
       "fields": [
         {
@@ -9972,7 +10001,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -24108,7 +24137,8 @@ const transportSchemas = {
         "passes",
         "review",
         "waitingFor",
-        "seatMemory"
+        "seatMemory",
+        "childRun"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -24128,7 +24158,8 @@ const transportSchemas = {
         "passes": "StepPass[]",
         "review": "StepReview",
         "waitingFor": "ApprovalDecider[]",
-        "seatMemory": "RunStepSeatMemory|null"
+        "seatMemory": "RunStepSeatMemory|null",
+        "childRun": "RunStepChildRun|null"
       },
       "nullableFields": [
         "output",
@@ -24136,7 +24167,8 @@ const transportSchemas = {
         "startedAt",
         "finishedAt",
         "handoffManifest",
-        "seatMemory"
+        "seatMemory",
+        "childRun"
       ],
       "description": "One attempt at a named semantic node in a workflow run's DAG, keyed by (runId, stepKey, iteration) so an Inngest retry reuses the same logical node instead of creating a new one; output stores references or small typed summaries, never a duplicate artifact body.",
       "fieldDescriptions": {
@@ -24157,12 +24189,14 @@ const transportSchemas = {
         "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say.",
         "review": "Present when the step ran in a reviewer's session; absent for any other step.",
         "waitingFor": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise.",
-        "seatMemory": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record."
+        "seatMemory": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record.",
+        "childRun": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
       },
       "optionalFields": [
         "passes",
         "review",
-        "waitingFor"
+        "waitingFor",
+        "childRun"
       ],
       "fieldBounds": {
         "passes": {
@@ -24303,6 +24337,48 @@ const transportSchemas = {
         "leftOut": "How many current entries did not fit the step's memory budget and were left out.",
         "workflowId": "Workflow whose seat holds the memory, the id GET /v1/workflows/{id}/seats/{seat}/memory reads.",
         "seatKey": "Route seat whose memory the step was given, as the route path and seat id joined by dots."
+      }
+    },
+    "RunStepChildRun": {
+      "fields": [
+        "id",
+        "number",
+        "status",
+        "workflowName",
+        "versionNumber",
+        "spentUsd"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "number": "integer",
+        "status": "enum(queued|running|waiting_input|waiting_capacity|paused|canceling|canceled|completed|failed|blocked|needs_human)",
+        "workflowName": "string",
+        "versionNumber": "integer",
+        "spentUsd": "decimal"
+      },
+      "description": "The child run a team seat filled by a workflow started on its visit.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of the child run.",
+        "number": "Which run of its own task the child run is, counted from 1 by creation order.",
+        "status": "Current lifecycle status of the child run.",
+        "workflowName": "Name of the workflow the child run runs.",
+        "versionNumber": "Revision of the pinned workflow version the child run runs.",
+        "spentUsd": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+      }
+    },
+    "RunParentRun": {
+      "fields": [
+        "id",
+        "number"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "number": "integer"
+      },
+      "description": "The run whose team seat started this run.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of the parent run.",
+        "number": "Which run of its own task the parent run is, counted from 1 by creation order."
       }
     },
     "CheckRun": {
@@ -25855,7 +25931,8 @@ const transportSchemas = {
         "currentPhase",
         "stage",
         "planSignoff",
-        "workflowStop"
+        "workflowStop",
+        "parentRun"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -25895,7 +25972,8 @@ const transportSchemas = {
         "seatStuckStop": "boolean",
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
-        "agentWaitMachines": "AgentWaitMachine[]"
+        "agentWaitMachines": "AgentWaitMachine[]",
+        "parentRun": "RunParentRun|null"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -25917,7 +25995,8 @@ const transportSchemas = {
         "seatWait",
         "agentWaitReason",
         "agentWaitAgentKey",
-        "workflowStop"
+        "workflowStop",
+        "parentRun"
       ],
       "optionalFields": [
         "kind",
@@ -25937,7 +26016,8 @@ const transportSchemas = {
         "currentPhase",
         "stage",
         "planSignoff",
-        "workflowStop"
+        "workflowStop",
+        "parentRun"
       ],
       "computedFields": {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
@@ -25953,7 +26033,8 @@ const transportSchemas = {
         "waitingOnModel": "True when a live job of a non-terminal run is pinned to an active provider route with an open incident that the step has not been continued past; the same rule as routeContinuations.list.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read.",
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
-        "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read."
+        "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read.",
+        "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read."
       },
       "fieldDescriptions": {
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
@@ -25993,7 +26074,8 @@ const transportSchemas = {
         "seatWait": "The limit a run in waiting_capacity waits on: which limit is full, the seat its next visit is for, the limit's maximum and how much of it is in use now; null in every other status. Served by runs.get; omitted by other run responses.",
         "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
         "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
-        "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."
+        "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+        "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {
@@ -29069,7 +29151,7 @@ const transportSchemas = {
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -29114,7 +29196,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",

@@ -2,6 +2,8 @@ import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { wakeSeatWaiters } from "../workflow-adapter/seat-capacity.ts";
 import { reconcileCoordinationForTerminalTask } from "./coordination-projection.ts";
+import { wakeParentOfEndedChild } from "./child-run-wake.ts";
+import { cancelOpenChildRuns } from "./child-run-cancel.ts";
 
 export type EndedRun = Readonly<{
   organizationId: string;
@@ -61,6 +63,15 @@ export async function endTaskWithRun(
 ): Promise<boolean> {
   await appendRunUpdated(transaction, run);
   await withdrawRunSignOffs(transaction, run.organizationId, run.runId);
+  await wakeParentOfEndedChild(transaction, {
+    organizationId: run.organizationId,
+    runId: run.runId,
+  });
+  await cancelOpenChildRuns(transaction, {
+    organizationId: run.organizationId,
+    runId: run.runId,
+    traceId: run.traceId,
+  });
   const task = await transaction.query<{ version: number }>(
     `update bakery.tasks
         set status = $4, updated_at = now(), version = version + 1

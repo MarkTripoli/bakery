@@ -38,7 +38,7 @@ function registration(
 }
 
 Deno.test("workflow registry exposes the exact documented metadata allowlist", () => {
-  assertEquals(WORKFLOW_ACTION_NAMES.length, 28);
+  assertEquals(WORKFLOW_ACTION_NAMES.length, 29);
   assertEquals(WORKFLOW_ACTION_METADATA["delivery.push_run_branch"], {
     input: "PushRunBranchInput",
     output: "PushRunBranchOutput",
@@ -69,6 +69,14 @@ Deno.test("workflow registry exposes the exact documented metadata allowlist", (
   assertEquals(WORKFLOW_ACTION_METADATA["people.tag"], {
     input: "PeopleTagInput",
     output: "PeopleTagOutput",
+    capabilities: [],
+    cancel: "cooperative",
+    retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+    effectPolicy: "none",
+  });
+  assertEquals(WORKFLOW_ACTION_METADATA["workflow.child_run"], {
+    input: "WorkflowChildRunInput",
+    output: "WorkflowChildRunOutput",
     capabilities: [],
     cancel: "cooperative",
     retry: { maxAttempts: 1, backoff: "0s", faults: [] },
@@ -323,6 +331,7 @@ Deno.test("workflow runtime registers the exact runtime set with strict schemas"
       "secret.identity.read",
       "task.brief",
       "tool.call",
+      "workflow.child_run",
       "workflow.noop",
       "workflow.stop",
     ],

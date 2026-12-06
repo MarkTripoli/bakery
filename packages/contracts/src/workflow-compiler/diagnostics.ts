@@ -138,6 +138,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "route_seat_changes_continue",
     "route_target_unknown",
     "route_seat_unreachable",
+    "route_seat_runs_itself",
     "route_exit_unreachable",
     "route_expansion_exceeded",
     // Calls and declared workflow outputs.
@@ -342,6 +343,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A seat hands the work to something that is not a seat or exit of its route.",
   route_seat_unreachable:
     "No path from the entry seat reaches this seat, counting escalation as a path to the escalation seat.",
+  route_seat_runs_itself:
+    "This workflow would end up running itself. Choose another.",
   route_exit_unreachable: "No path from the entry seat reaches an exit.",
   route_expansion_exceeded:
     "The route's seats times its visits (maxHops, one extra turn per seat and one deciding visit) exceeds the expanded step limit of 1000.",

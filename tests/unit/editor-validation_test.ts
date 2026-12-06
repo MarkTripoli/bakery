@@ -162,19 +162,19 @@ Deno.test("a failed check reads as not checked in the header", () => {
   assertEquals(problemChipOf(1, false, "failed"), "problems");
 });
 
-Deno.test("the check state follows the steps and loops it was sent for", () => {
+Deno.test("the check state follows the steps and edits it was sent for", () => {
   const steps = ["a"];
-  const loops = { again: 3 };
-  const input = { steps, loops };
+  const edits = { again: 3 };
+  const input = { steps, edits };
   assertEquals(checkStateOf(NO_CHECK, input), "idle");
   const sent = checkSent(NO_CHECK, input);
   assertEquals(checkStateOf(sent, input), "pending");
   const answered = checkAnswered(sent, input);
   assertEquals(checkStateOf(answered, input), "answered");
-  assertEquals(checkStateOf(answered, { steps, loops: { again: 2 } }), "idle");
-  assertEquals(checkStateOf(answered, { steps: ["a"], loops }), "idle");
-  const failed = checkFailed(answered, { steps, loops: { again: 2 } });
-  const loopEdit = { steps, loops: failed.failed?.loops };
+  assertEquals(checkStateOf(answered, { steps, edits: { again: 2 } }), "idle");
+  assertEquals(checkStateOf(answered, { steps: ["a"], edits }), "idle");
+  const failed = checkFailed(answered, { steps, edits: { again: 2 } });
+  const loopEdit = { steps, edits: failed.failed?.edits };
   assertEquals(checkStateOf(failed, loopEdit), "failed");
   assertEquals(
     checkStateOf(checkAnswered(failed, loopEdit), loopEdit),
@@ -183,7 +183,7 @@ Deno.test("the check state follows the steps and loops it was sent for", () => {
 });
 
 Deno.test("check again after a failure reads as checking until it answers", () => {
-  const input = { steps: [], loops: {} };
+  const input = { steps: [], edits: {} };
   const failed = checkFailed(checkSent(NO_CHECK, input), input);
   assertEquals(checkStateOf(failed, input), "failed");
   const retried = checkSent(failed, input);
@@ -210,4 +210,20 @@ Deno.test("a late answer to an older draft check is ignored, the newest one is k
   const newer = order.send();
   assertEquals(order.isLatest(older), false);
   assertEquals(order.isLatest(newer), true);
+});
+
+Deno.test("seat workflow codes read as sentences, not the generic fallback", () => {
+  const generic = problemSentence("no_such_code");
+  for (
+    const code of [
+      "route_seat_runs_itself",
+      "call_version_unavailable",
+      "call_input_missing",
+      "call_input_unknown",
+      "call_shape_invalid",
+      "call_child_invalid",
+    ]
+  ) {
+    assertEquals(problemSentence(code) === generic, false);
+  }
 });

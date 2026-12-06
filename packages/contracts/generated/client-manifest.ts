@@ -31829,6 +31829,7 @@ export const clientManifest = {
             "workflow.noop",
             "workflow.stop",
             "human.approval",
+            "workflow.child_run",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -46234,6 +46235,38 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "parentRun": {
+                "description": "Run.parentRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the parent run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -47039,6 +47072,75 @@ export const clientManifest = {
                   }
                 ],
                 "description": "RunStep.seatMemory may be null in this transport value."
+              },
+              "childRun": {
+                "description": "RunStep.childRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the child run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "running",
+                          "waiting_input",
+                          "waiting_capacity",
+                          "paused",
+                          "canceling",
+                          "canceled",
+                          "completed",
+                          "failed",
+                          "blocked",
+                          "needs_human"
+                        ],
+                        "description": "Current lifecycle status of the child run."
+                      },
+                      "workflowName": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Name of the workflow the child run runs."
+                      },
+                      "versionNumber": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Revision of the pinned workflow version the child run runs."
+                      },
+                      "spentUsd": {
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                        "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number",
+                      "status",
+                      "workflowName",
+                      "versionNumber",
+                      "spentUsd"
+                    ],
+                    "additionalProperties": false,
+                    "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -66521,6 +66623,75 @@ export const clientManifest = {
             }
           ],
           "description": "RunStep.seatMemory may be null in this transport value."
+        },
+        "childRun": {
+          "description": "RunStep.childRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the child run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "waiting_input",
+                    "waiting_capacity",
+                    "paused",
+                    "canceling",
+                    "canceled",
+                    "completed",
+                    "failed",
+                    "blocked",
+                    "needs_human"
+                  ],
+                  "description": "Current lifecycle status of the child run."
+                },
+                "workflowName": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Name of the workflow the child run runs."
+                },
+                "versionNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Revision of the pinned workflow version the child run runs."
+                },
+                "spentUsd": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                  "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "status",
+                "workflowName",
+                "versionNumber",
+                "spentUsd"
+              ],
+              "additionalProperties": false,
+              "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -70547,6 +70718,38 @@ export const clientManifest = {
               ],
               "additionalProperties": false,
               "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "parentRun": {
+          "description": "Run.parentRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the parent run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                }
+              },
+              "required": [
+                "id",
+                "number"
+              ],
+              "additionalProperties": false,
+              "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",
@@ -88978,6 +89181,7 @@ export const clientManifest = {
             "workflow.noop",
             "workflow.stop",
             "human.approval",
+            "workflow.child_run",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -89145,6 +89349,7 @@ export const clientManifest = {
                   "workflow.noop",
                   "workflow.stop",
                   "human.approval",
+                  "workflow.child_run",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -89508,6 +89713,7 @@ export const clientManifest = {
                   "workflow.noop",
                   "workflow.stop",
                   "human.approval",
+                  "workflow.child_run",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",

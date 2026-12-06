@@ -66,3 +66,19 @@ export async function loadCalledWorkflows(
   }
   return loaded;
 }
+
+export async function ownCalledVersions(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workflowId: string,
+  calls: ReadonlyMap<string, unknown>,
+): Promise<ReadonlySet<string>> {
+  if (calls.size === 0) return new Set();
+  const found = await transaction.query<{ id: string }>(
+    `select id from bakery.workflow_versions
+      where organization_id = $1 and workflow_id = $2
+        and id = any($3::uuid[])`,
+    [organizationId, workflowId, [...calls.keys()]],
+  );
+  return new Set(found.rows.map((row) => row.id.toLowerCase()));
+}

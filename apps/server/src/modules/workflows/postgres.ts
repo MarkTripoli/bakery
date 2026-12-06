@@ -52,7 +52,7 @@ import {
 } from "./validation.ts";
 import { createPackageHandlers, type PackageDependencies } from "./packages.ts";
 import { assertWorkflowSatisfiesRepositoryRules } from "./rule-guard.ts";
-import { loadCalledWorkflows } from "./called-workflows.ts";
+import { loadCalledWorkflows, ownCalledVersions } from "./called-workflows.ts";
 import { readStarts } from "./start-read.ts";
 import { attributeAction } from "../auth/application/action-attribution.ts";
 import {
@@ -1423,6 +1423,7 @@ export async function publishWorkflowVersion(
   const report = await validateWorkflowDefinitionStatic(
     draft.definition,
     calls,
+    await ownCalledVersions(transaction, organizationId, workflowId, calls),
   );
   const bindingErrors: readonly WorkflowValidationIssue[] = report.valid
     ? (await validateWorkflowBindings(

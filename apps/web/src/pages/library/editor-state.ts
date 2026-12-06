@@ -7,6 +7,7 @@
 
 import { canvasGraph } from "./canvas-graph.ts";
 import type { Tree } from "./workflow-tree.ts";
+import { fillSeat, type SeatFill, seatsHolderOf } from "./seat-call.ts";
 import type { WorkflowStart } from "@bakery/contracts/workflow-starts";
 import {
   type ApprovalFields,
@@ -47,9 +48,27 @@ export type LoopEdit = {
   readonly allow: number | null;
 };
 
+export type SeatEdit = {
+  readonly path: readonly (string | number)[];
+  readonly seat: string;
+  readonly fill: SeatFill;
+};
+
+export type DefinitionEdit = LoopEdit | SeatEdit;
+
+export function isSeatEdit(edit: DefinitionEdit): edit is SeatEdit {
+  return "fill" in edit;
+}
+
+export function loopEditsOf(
+  edits: readonly DefinitionEdit[],
+): readonly LoopEdit[] {
+  return edits.filter((edit): edit is LoopEdit => !isSeatEdit(edit));
+}
+
 export type EditorSnapshot = {
   readonly steps: readonly EditorStep[];
-  readonly loops: readonly LoopEdit[];
+  readonly edits: readonly DefinitionEdit[];
   readonly starts: readonly WorkflowStart[];
 };
 
@@ -79,6 +98,12 @@ export type EditorAction =
     readonly min: number | null;
     readonly max: number;
     readonly allow: number | null;
+  }
+  | {
+    readonly kind: "seat";
+    readonly path: readonly (string | number)[];
+    readonly seat: string;
+    readonly fill: SeatFill;
   }
   | {
     readonly kind: "approval";
@@ -174,9 +199,9 @@ export function nodeIds(value: unknown): ReadonlySet<string> {
 export function definitionOf(
   spec: Readonly<Record<string, unknown>> | null,
   steps: readonly EditorStep[],
-  loops: readonly LoopEdit[] = [],
+  edits: readonly DefinitionEdit[] = [],
 ): Record<string, unknown> {
-  const authored = applyLoops(spec, loops);
+  const authored = applyEdits(spec, edits);
   const held = Array.isArray(authored?.steps) ? authored.steps : [];
   if (straightLineOf(held)) {
     return { ...(authored ?? {}), steps: stepNodes(held, steps) };
@@ -243,28 +268,46 @@ function stepNodes(
   });
 }
 
-export function applyLoops(
+export function applyEdits(
   spec: Readonly<Record<string, unknown>> | null,
-  loops: readonly LoopEdit[],
+  edits: readonly DefinitionEdit[],
 ): Readonly<Record<string, unknown>> | null {
-  if (spec === null || loops.length === 0) return spec;
+  if (spec === null || edits.length === 0) return spec;
   const copy = structuredClone(spec) as Record<string, unknown>;
-  for (const loop of loops) {
-    const node = nodeAt(copy, loop.path);
-    if (node === null) continue;
-    const held = loopBodyOf(node);
-    if (held !== node) {
-      delete node.min;
-      delete node.max;
-      delete node.allow;
-    }
-    if (loop.min === null) delete held.min;
-    else held.min = loop.min;
-    held.max = loop.max;
-    if (loop.allow === null) delete held.allow;
-    else held.allow = loop.allow;
+  for (const edit of edits) {
+    if (isSeatEdit(edit)) applySeatEdit(copy, edit);
+    else applyLoopEdit(copy, edit);
   }
   return copy;
+}
+
+function applySeatEdit(copy: Record<string, unknown>, edit: SeatEdit): void {
+  const node = nodeAt(copy, edit.path);
+  if (node === null) return;
+  const holder = seatsHolderOf(node);
+  if (!Array.isArray(holder.seats)) return;
+  holder.seats = holder.seats.map((raw: unknown) => {
+    const seat = objectOf(raw);
+    if (seat === null) return raw;
+    const body = seat.step === undefined ? seat : objectOf(seat.step);
+    return body?.id === edit.seat ? fillSeat(seat, edit.fill) : raw;
+  });
+}
+
+function applyLoopEdit(copy: Record<string, unknown>, loop: LoopEdit): void {
+  const node = nodeAt(copy, loop.path);
+  if (node === null) return;
+  const held = loopBodyOf(node);
+  if (held !== node) {
+    delete node.min;
+    delete node.max;
+    delete node.allow;
+  }
+  if (loop.min === null) delete held.min;
+  else held.min = loop.min;
+  held.max = loop.max;
+  if (loop.allow === null) delete held.allow;
+  else held.allow = loop.allow;
 }
 
 const AUTHORED_WRAPPERS = [
@@ -379,7 +422,7 @@ export function editorStateOf(
 ): EditorState {
   return {
     steps: [...steps],
-    loops: [],
+    edits: [],
     starts: [...starts],
     past: [],
     future: [],
@@ -417,7 +460,7 @@ export function freeStepId(
 
 const snapshot = (state: EditorState): EditorSnapshot => ({
   steps: state.steps,
-  loops: state.loops,
+  edits: state.edits,
   starts: state.starts,
 });
 
@@ -426,7 +469,7 @@ const changed = (
   steps: readonly EditorStep[],
 ): EditorState => ({
   steps,
-  loops: state.loops,
+  edits: state.edits,
   starts: state.starts,
   past: [...state.past, snapshot(state)],
   future: [],
@@ -501,26 +544,56 @@ export function editorReducer(
     }
     case "loop": {
       const key = action.path.join("/");
-      const at = state.loops.findIndex((loop) => loop.path.join("/") === key);
+      const at = state.edits.findIndex((held) =>
+        !isSeatEdit(held) && held.path.join("/") === key
+      );
       const next: LoopEdit = {
         path: action.path,
         min: action.min,
         max: action.max,
         allow: action.allow,
       };
-      const held = at === -1 ? undefined : state.loops[at];
+      const held = at === -1 ? undefined : state.edits[at] as LoopEdit;
       if (
         held !== undefined && held.min === next.min && held.max === next.max &&
         held.allow === next.allow
       ) {
         return state;
       }
-      const loops = at === -1
-        ? [...state.loops, next]
-        : state.loops.map((loop, index) => index === at ? next : loop);
+      const edits = at === -1
+        ? [...state.edits, next]
+        : state.edits.map((one, index) => index === at ? next : one);
       return {
         steps: state.steps,
-        loops,
+        edits,
+        starts: state.starts,
+        past: [...state.past, snapshot(state)],
+        future: [],
+      };
+    }
+    case "seat": {
+      const key = `${action.path.join("/")}#${action.seat}`;
+      const at = state.edits.findIndex((held) =>
+        isSeatEdit(held) && `${held.path.join("/")}#${held.seat}` === key
+      );
+      const next: SeatEdit = {
+        path: action.path,
+        seat: action.seat,
+        fill: action.fill,
+      };
+      const held = at === -1 ? undefined : state.edits[at] as SeatEdit;
+      if (
+        held !== undefined &&
+        JSON.stringify(held.fill) === JSON.stringify(next.fill)
+      ) {
+        return state;
+      }
+      const edits = at === -1
+        ? [...state.edits, next]
+        : state.edits.map((one, index) => index === at ? next : one);
+      return {
+        steps: state.steps,
+        edits,
         starts: state.starts,
         past: [...state.past, snapshot(state)],
         future: [],
