@@ -18,6 +18,7 @@ import {
 } from "../helpers/claim-plan-step.ts";
 import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import { readPlanHost } from "../../apps/server/src/modules/delivery/plan-host.ts";
 import { presetBudgetPolicy } from "../helpers/fixed-coding-preset.ts";
 
 type PresetsPage = {
@@ -219,6 +220,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the 
       database: fixture.runtimePgDatabase,
       maxAttempts: 1,
       budgetPolicy: presetBudgetPolicy,
+      planHost: readPlanHost,
     });
 
     const failureOf = async (runId: string) =>

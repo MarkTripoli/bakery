@@ -1568,10 +1568,7 @@ async function completeStopStep(
     reason: stop.reason ??
       "The workflow ended the run from a workflow.stop step.",
     runStepId: row.runStepId,
-    // A stop the engine reached on its own has no requesting person; the ledger
-    // already allows that for a system ending, and the audit row above names the
-    // step instead.
-    decidedBy: row.requestedBy ?? "system:workflow_stop",
+    decidedBy: row.requestedBy,
     traceId: originalTraceId(row),
     applicationId: row.applicationId,
     repositoryId: row.repositoryId,

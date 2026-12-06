@@ -95,17 +95,15 @@ for (
         unavailable: [2],
       });
       await page.goto("/notifications");
-      await expect(page.getByText(
+      await expect(page.locator(inboxRowSelector(0))).toContainText(
         "Your task stopped: The fix and the review disagree.",
-        { exact: true },
-      )).toBeVisible();
-      await expect(page.getByText(
+      );
+      await expect(page.locator(inboxRowSelector(1))).toContainText(
         "Your task stopped: The plan review asked for changes, so nothing was built. Read the review, then start a new run.",
-        { exact: true },
-      )).toBeVisible();
+      );
       const unreachable = page.locator(inboxRowSelector(2));
-      await expect(unreachable.getByText("Your task stopped", { exact: true }))
-        .toBeVisible();
+      await expect(unreachable).toContainText("Your task stopped");
+      await expect(unreachable).not.toContainText("Your task stopped:");
       await expect(unreachable.getByText("No longer available")).toBeVisible();
       await page.mouse.move(700, 800);
       await still(page, "notifications-run-stopped");

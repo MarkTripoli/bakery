@@ -233,7 +233,7 @@ Deno.test("a run Bakery stopped on its own says its sentence on the ticket and k
           kind: "stop",
           subjectKind: "run",
           subjectId: request.workflowRunId!,
-          decidedBy: "system:workflow_stop",
+          decidedBy: fx.adminId,
           reason: "The fix and the review disagree.",
           detail: { outcome: "needs_human", runStepId: crypto.randomUUID() },
         }),

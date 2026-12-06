@@ -911,7 +911,7 @@ export async function stopRun(
     outcome: string;
     reason: string;
     runStepId: string;
-    decidedBy: string;
+    decidedBy: string | null;
     traceId: string;
     applicationId: string;
     repositoryId: string | null;

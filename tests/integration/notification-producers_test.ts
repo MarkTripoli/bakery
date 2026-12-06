@@ -132,7 +132,7 @@ Deno.test("a run Bakery stopped on its own is announced with its sentence; a han
             outcome: "needs_human",
             reason,
             runStepId: run.stepId,
-            decidedBy: "system:workflow_stop",
+            decidedBy: fixture.principalId,
             traceId: crypto.randomUUID().replaceAll("-", ""),
             applicationId: fixture.applicationId,
             repositoryId: null,
