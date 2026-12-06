@@ -86,8 +86,8 @@ function signOffWords(t: Translator, signOff: SignOff) {
     title: t(`tasks.signOff.title.${signOff}`),
     noun,
     object: t(`tasks.signOff.object.${signOff}`),
-    line: signOff === "requirements"
-      ? t("tasks.signOff.requirementsLine")
-      : t("tasks.stepApproval.line", { step: noun }),
+    line: signOff === "plan" || signOff === "outline"
+      ? t("tasks.stepApproval.line", { step: noun })
+      : t(`tasks.signOff.line.${signOff}`),
   };
 }

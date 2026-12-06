@@ -664,21 +664,41 @@ Deno.test("a Deliver sign-off is named for what it approves, never for its step 
       copy.rejected("Ada"),
     ];
   });
-  const sentences = (title: string, noun: string, needs = "needs") => [
+  const sentences = (title: string, noun: string, line: string) => [
     title,
     title,
-    `The ${noun} ${needs} your approval before Bakery builds.`,
+    line,
     `Review the ${noun}`,
     `Ask for changes to the ${noun}?`,
     `Reject the ${noun}?`,
     `Ada rejected the ${noun}.`,
   ];
   assertEquals(said, [
-    sentences("Approve the plan", "plan"),
-    sentences("Approve the outline", "outline"),
-    sentences("Approve the design", "design"),
-    sentences("Approve the requirements", "requirements", "need"),
-    sentences("Approve the technical design", "technical design"),
+    sentences(
+      "Approve the plan",
+      "plan",
+      "The plan needs your approval before Bakery builds.",
+    ),
+    sentences(
+      "Approve the outline",
+      "outline",
+      "The outline needs your approval before Bakery builds.",
+    ),
+    sentences(
+      "Approve the design",
+      "design",
+      "The design needs your approval before Bakery plans the work.",
+    ),
+    sentences(
+      "Approve the requirements",
+      "requirements",
+      "The requirements need your approval before Bakery writes the technical design.",
+    ),
+    sentences(
+      "Approve the technical design",
+      "technical design",
+      "The technical design needs your approval before Bakery plans the work.",
+    ),
   ]);
   const custom = approvalCopy(
     english,

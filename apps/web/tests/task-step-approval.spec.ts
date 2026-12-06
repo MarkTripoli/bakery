@@ -481,6 +481,36 @@ test("a Deliver plan sign-off is named for the plan, never for its step key (#42
   await still(page, "sign-off-review-plan");
 });
 
+test("a Deliver design sign-off says the plan comes next, not the build (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: (waitingStatus) => [
+      stepRow(doneStepId, "design", "completed"),
+      stepRow(waitingStepId, "design_signoff.approve", waitingStatus),
+    ],
+    prepare: async (page, state) => {
+      state.approvals = [
+        approval({ prompt: "Approve the design before it is planned." }),
+      ];
+      await page.route(
+        `**/v1/runs/${runId}`,
+        (r) =>
+          r.fulfill({
+            json: { ...run, status: state.runStatus, stage: "plan" },
+          }),
+      );
+    },
+  });
+  await expect(
+    page.getByText(
+      "The design needs your approval before Bakery plans the work.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review the design" }))
+    .toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "sign-off-waiting-design");
+});
+
 test("someone outside the audience is told, and offered no decision", async ({ page }) => {
   const state = await open(page);
   state.approvals = [approval({ mayDecide: false })];
