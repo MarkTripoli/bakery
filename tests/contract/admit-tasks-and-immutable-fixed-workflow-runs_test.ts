@@ -129,6 +129,7 @@ Deno.test("RunStep always states its newest saved handoff manifest or null", () 
     createdAt: "2026-09-19T00:00:00.000Z",
     updatedAt: "2026-09-19T00:00:00.000Z",
     version: 1,
+    seatMemory: null,
   };
   const saved = {
     id: ID,

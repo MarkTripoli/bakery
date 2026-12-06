@@ -311,6 +311,7 @@ Deno.test("workflow runtime registers the exact runtime set with strict schemas"
       "harness.implement",
       "harness.repair",
       "human.approval",
+      "memory.promote",
       "people.tag",
       "quality.check",
       "review.independent",

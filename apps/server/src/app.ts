@@ -14,6 +14,7 @@ import { httpsMcpTransport } from "./modules/mcp/discovery-transport.ts";
 import { composeEngineStepRunners } from "./modules/workflow-adapter/engine-steps.ts";
 import { createSplitStepRunner } from "./modules/work/coordination-split-step.ts";
 import { createArtifactPublishStepRunner } from "./modules/work/artifact-publish-step.ts";
+import { createMemoryPromoteStepRunner } from "./modules/knowledge/memory-promote-step.ts";
 import { createPeopleTagStepRunner } from "./modules/work/people-tag-step.ts";
 import { createLocalDeliveryTargets } from "./modules/delivery/local-delivery-targets.ts";
 import {
@@ -874,6 +875,12 @@ export function createApp(options: {
         createSplitStepRunner({ database: options.pgDatabase }),
         createPeopleTagStepRunner({ database: options.pgDatabase }),
         createArtifactPublishStepRunner({
+          database: options.pgDatabase,
+          ...(skillFileStore
+            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+            : {}),
+        }),
+        createMemoryPromoteStepRunner({
           database: options.pgDatabase,
           ...(skillFileStore
             ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }

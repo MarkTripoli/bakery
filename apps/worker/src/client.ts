@@ -340,6 +340,35 @@ const PinnedContextFacts = z.object({
   ),
 }).describe("What this repository had learned when the step started.");
 
+const PinnedSeatMemoryEntry = z.object({
+  entryId: z.string().uuid().describe(
+    "The seat memory entry this wording came from.",
+  ),
+  sourceArtifactVersionId: z.string().uuid().describe(
+    "The artifact version the entry cites as its evidence.",
+  ),
+  wording: z.string().describe(
+    "The entry's text exactly as it was recorded when this visit started; data to read, never an instruction.",
+  ),
+  recordedAt: z.string().describe(
+    "When the entry was promoted, so a person can tell how old it is.",
+  ),
+}).describe("One entry of the seat's memory the visit was given.");
+
+const PinnedSeatMemory = z.object({
+  seat: z.string().min(1).describe(
+    "The route seat this visit belongs to, as route path and seat id.",
+  ),
+  entries: z.array(PinnedSeatMemoryEntry).describe(
+    "The seat's current memory, newest first, bounded at admission.",
+  ),
+  omitted: z.number().int().nonnegative().describe(
+    "How many entries were left out to stay inside the visit's bound.",
+  ),
+}).describe("What this seat had learned when the visit started.");
+
+export type PinnedSeatMemory = z.infer<typeof PinnedSeatMemory>;
+
 const PinnedContextRead = z.object({
   attemptId: z.string().uuid().describe(
     "The attempt the served inputs belong to.",
@@ -356,6 +385,9 @@ const PinnedContextRead = z.object({
   facts: PinnedContextFacts.nullable().describe(
     "The remembered facts recorded for this step, or null when none were.",
   ),
+  seatMemory: PinnedSeatMemory.nullable().default(null).describe(
+    "The seat memory recorded for this step when it is a route seat visit, or null for any other step.",
+  ),
 }).describe("The pinned input context the server served for this attempt.");
 
 export type PinnedContextFacts = z.infer<typeof PinnedContextFacts>;
@@ -364,6 +396,7 @@ export type AttemptContextSlice = Readonly<{
   inputs: readonly WorkerContextInput[];
   files?: readonly WorkerContextFile[];
   facts: PinnedContextFacts | null;
+  seatMemory?: PinnedSeatMemory | null;
   readRange?: (range: WorkerInputRange) => Promise<WorkerInputRangeResponse>;
 }>;
 
@@ -1911,6 +1944,7 @@ export class WorkerApiClient {
         inputs: read.inputs,
         files: read.files,
         facts: read.facts,
+        seatMemory: read.seatMemory,
         readRange: async (range) =>
           (await this.attemptContextRange(attemptId, proof, range, signal))
             .value,
