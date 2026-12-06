@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/env.ts",
     "./desktop-update-feed": "./src/desktop-update-feed.ts",
+    "./process": "./src/process.ts",
     "./sentry": "./src/sentry.ts",
     "./sentry-build": "./src/sentry-build.ts",
     "./sentry-deno": "./src/sentry-deno.ts",
