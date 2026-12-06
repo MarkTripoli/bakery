@@ -20,8 +20,8 @@
     "./telemetry-trace": "./src/telemetry-trace.ts"
   },
   "scripts": {
-    "typecheck": "deno check src/env.ts src/telemetry.ts src/telemetry-attributes.ts src/telemetry-sink.ts",
-    "build": "deno check src/env.ts"
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@sentry/core": "11.20.0",

@@ -20,12 +20,12 @@ trap 'rm -rf "$scratch"' EXIT
 archive="$scratch/pnpm.tgz"
 url="https://registry.npmjs.org/@pnpm/exe.linux-${arch}/-/exe.linux-${arch}-${version}.tgz"
 for attempt in 1 2 3; do
-  if deno eval --no-config '
-    const [url, path] = Deno.args;
+  if node --input-type=module --eval '
+    import { writeFile } from "node:fs/promises";
+    const [url, path] = process.argv.slice(1);
     const response = await fetch(url);
-    if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status}`);
-    const file = await Deno.open(path, { write: true, create: true, truncate: true });
-    await response.body.pipeTo(file.writable);
+    if (!response.ok) throw new Error(`Download failed: ${response.status}`);
+    await writeFile(path, new Uint8Array(await response.arrayBuffer()));
   ' "$url" "$archive"; then
     break
   fi

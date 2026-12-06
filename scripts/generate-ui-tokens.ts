@@ -1,3 +1,6 @@
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
+
 type Values = { light?: string; dark?: string; value?: string };
 type PaperBinding = { light: string; dark: string } | { value: string };
 export type TokenRole = {
@@ -205,10 +208,10 @@ function render(manifest: TokenManifest) {
 
 export async function generate(check = false): Promise<void> {
   const manifest = JSON.parse(
-    await Deno.readTextFile(manifestPath),
+    await readFile(manifestPath, "utf8"),
   ) as TokenManifest;
   const paper = JSON.parse(
-    await Deno.readTextFile(paperManifestPath),
+    await readFile(paperManifestPath, "utf8"),
   ) as PaperManifest;
   await validateManifest(manifest);
   validatePaperAlignment(manifest, paper);
@@ -216,11 +219,11 @@ export async function generate(check = false): Promise<void> {
   for (const [key, content] of Object.entries(files)) {
     const path = outputPaths[key as keyof typeof outputPaths];
     if (check) {
-      if (await Deno.readTextFile(path) !== content) {
+      if (await readFile(path, "utf8") !== content) {
         throw new Error(`Generated output drift: ${path.pathname}`);
       }
-    } else await Deno.writeTextFile(path, content);
+    } else await writeFile(path, content);
   }
 }
 
-if (import.meta.main) await generate(Deno.args.includes("--check"));
+if (import.meta.main) await generate(process.argv.includes("--check"));

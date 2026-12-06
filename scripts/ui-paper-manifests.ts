@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { PaperBaselineManifest } from "./verify-ui-stories.ts";
 
 const additionalPaperBaselinePaths = [
@@ -10,7 +11,7 @@ export async function loadAdditionalPaperBaselines(): Promise<
   const root = new URL("../", import.meta.url);
   return await Promise.all(additionalPaperBaselinePaths.map(async (path) => {
     const manifest: PaperBaselineManifest = JSON.parse(
-      await Deno.readTextFile(new URL(path, root)),
+      await readFile(new URL(path, root), "utf8"),
     );
     return manifest;
   }));

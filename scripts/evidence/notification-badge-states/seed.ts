@@ -20,6 +20,7 @@
  *
  *   set -a; . ./.env.<project>; set +a
  */
+import process from "node:process";
 import {
   readDatabaseConfig,
   readEnvironmentSnapshot,
@@ -43,7 +44,7 @@ const PASSWORD = "Evidence-Pass-1";
 const DISPLAY = "Sam Lee";
 const ACTOR = "Priya Raman";
 
-const mode = Deno.args[0] ?? "base";
+const mode = process.argv[2] ?? "base";
 
 const databaseConfig = readDatabaseConfig(
   readEnvironmentSnapshot(["DATABASE_URL"]),

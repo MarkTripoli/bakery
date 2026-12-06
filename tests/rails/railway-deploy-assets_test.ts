@@ -348,10 +348,12 @@ Deno.test("the web image declares every browser telemetry build argument and shi
       ...SENTRY_WEB_ENVIRONMENT_NAMES.filter((n) =>
         n !== "VITE_SENTRY_RELEASE"
       ),
-      // Upload declaration, target and token: the same rail, because an
+      // Upload declaration and target: the same rail, because an
       // undeclared SENTRY_UPLOAD_SOURCEMAPS reaches the build as absent and
       // an instrumented build with no declaration fails rather than guessing.
-      ...SENTRY_WEB_BUILD_ENVIRONMENT_NAMES,
+      ...SENTRY_WEB_BUILD_ENVIRONMENT_NAMES.filter((n) =>
+        n !== "SENTRY_AUTH_TOKEN"
+      ),
     ]
   ) {
     assert(declared.includes(name), `apps/web/Dockerfile needs ARG ${name}`);
@@ -360,6 +362,16 @@ Deno.test("the web image declares every browser telemetry build argument and shi
       `ARG ${name} must be declared before the build that reads it`,
     );
   }
+  assert(
+    !declared.includes("SENTRY_AUTH_TOKEN") &&
+      !/^ENV\s+SENTRY_AUTH_TOKEN/m.test(build),
+    "the auth token must not be an ARG or ENV: it would land in the image history",
+  );
+  assertMatch(
+    build,
+    /RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,required=false/,
+    "the auth token must come from an optional build secret mount",
+  );
   assert(
     !declared.includes("VITE_SENTRY_RELEASE"),
     "the release must not be a build argument: a stale one would name a different bundle",
