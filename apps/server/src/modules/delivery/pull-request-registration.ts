@@ -131,7 +131,7 @@ function stateConflict(reason: string): StandardError {
   return new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
-async function connectionIdFor(
+export async function connectionIdFor(
   transaction: PgTransactionClient,
   organizationId: string,
   repositoryId: string,
@@ -152,7 +152,7 @@ async function connectionIdFor(
   return connectionId;
 }
 
-async function defaultBranchOf(
+export async function defaultBranchOf(
   transaction: PgTransactionClient,
   organizationId: string,
   repositoryId: string,
@@ -169,7 +169,7 @@ async function defaultBranchOf(
   return branch;
 }
 
-async function readRegistrationAuthority(
+export async function readRegistrationAuthority(
   transaction: PgTransactionClient,
   organizationId: string,
   taskId: string,
@@ -335,7 +335,7 @@ function providerFailure(error: unknown): StandardError {
   return new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
 }
 
-function tokenAuthorityOf(
+export function tokenAuthorityOf(
   authority: RegistrationAuthority,
   generation: number,
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
@@ -883,13 +883,35 @@ export type RunPullRequestOpen = Readonly<{
   repositoryId: string;
   headBranch: string;
   baseBranch?: string;
-  title: string;
+  title?: string;
   body?: string;
 }>;
 
-async function runActor(
+const PULL_REQUEST_TITLE_MAX = 256;
+const PULL_REQUEST_BODY_MAX = 65_536;
+
+async function taskTextOf(
   transaction: PgTransactionClient,
-  open: RunPullRequestOpen,
+  organizationId: string,
+  taskId: string,
+): Promise<{ title: string; description: string }> {
+  const result = await transaction.query<
+    { title: string; description: string }
+  >(
+    `select title, description from bakery.tasks
+      where organization_id = $1 and id = $2`,
+    [organizationId, taskId],
+  );
+  const task = result.rows[0];
+  if (task === undefined) {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  return task;
+}
+
+export async function runActor(
+  transaction: PgTransactionClient,
+  open: Pick<RunPullRequestOpen, "principalId" | "organizationId">,
 ): Promise<OrganizationActor> {
   const actor = await resolveOrganizationActor(
     transaction,
@@ -935,6 +957,7 @@ export async function openPullRequestForRun(
       open.organizationId,
       open.repositoryId,
     ),
+    task: await taskTextOf(transaction, open.organizationId, open.taskId),
   }));
   const number = await openOnProvider(
     dependencies,
@@ -944,8 +967,9 @@ export async function openPullRequestForRun(
     {
       repositoryId: open.repositoryId,
       headBranch: open.headBranch,
-      title: open.title,
-      ...(open.body === undefined ? {} : { body: open.body }),
+      title: open.title ?? read.task.title.slice(0, PULL_REQUEST_TITLE_MAX),
+      body: open.body ??
+        read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
       base: open.baseBranch ?? read.defaultBranch,
     },
     signal,

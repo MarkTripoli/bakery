@@ -733,6 +733,7 @@ function hasForbiddenRefCharacter(name: string): boolean {
 
 export function isGitBranchName(name: string): boolean {
   if (name.length === 0 || name.length > 250 || name === "@") return false;
+  if (name.startsWith("-")) return false;
   if (hasForbiddenRefCharacter(name)) return false;
   if (name.includes("..") || name.includes("@{") || name.includes("//")) {
     return false;

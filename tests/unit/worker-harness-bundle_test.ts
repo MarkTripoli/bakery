@@ -1,0 +1,116 @@
+import { assert, assertEquals, assertFalse } from "@std/assert";
+import {
+  HARNESS_BUNDLE_MEDIA_TYPE,
+  harnessBundleFits,
+  publishHarnessPatch,
+} from "../../apps/worker/src/harness-common.ts";
+import { MAX_ARTIFACT_BYTES } from "../../packages/contracts/src/catalog-literals.ts";
+import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
+import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
+
+type Published = {
+  mediaType: string;
+  artifactType: string;
+  name: string;
+  bytes: Uint8Array;
+  subjectHeadSha?: string;
+  subjectBaseSha?: string;
+};
+
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return Array.from(
+    new Uint8Array(digest),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function publishFrom(repository: string, baseSha: string) {
+  const published: Published[] = [];
+  const result = await publishHarnessPatch({
+    assignment: localAssignment(),
+    repository,
+    baseSha,
+    signal: new AbortController().signal,
+    publish: async (artifact) => {
+      published.push(artifact);
+      return {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: await sha256(artifact.bytes),
+      };
+    },
+    commitMessage: "bundle change",
+    commitUserEmail: "writer@bakery.local",
+    commitUserName: "Writer",
+    artifactName: "writer.patch",
+    source: "test",
+    commitFailureCode: "TEST_COMMIT_FAILED",
+    digestMismatchCode: "TEST_DIGEST_MISMATCH",
+  });
+  return { result, published };
+}
+
+Deno.test("a published run carries a git bundle whose only tip is the head and that unbundles onto the base", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-");
+  const clone = await Deno.makeTempDir({ prefix: "harness-bundle-clone-" });
+  try {
+    await Deno.writeTextFile(`${repo.dir}/feature.txt`, "new work");
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("headSha" in result);
+    assertEquals(result.artifacts.length, 2);
+    const bundle = published.find((item) =>
+      item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
+    );
+    assert(bundle !== undefined);
+    assertEquals(bundle.artifactType, "other");
+    assertEquals(bundle.name, "writer.patch.bundle");
+    assertEquals(bundle.subjectHeadSha, result.headSha);
+    assertEquals(bundle.subjectBaseSha, repo.baseSha);
+    assertEquals(
+      await gitText(repo.dir, ["for-each-ref", "refs/bakery"]),
+      "",
+    );
+
+    const file = `${clone}/run.bundle`;
+    await Deno.writeFile(file, bundle.bytes);
+    await gitText(clone, ["init", "-b", "main", "repo"]);
+    const target = `${clone}/repo`;
+    const heads = (await gitText(target, ["bundle", "list-heads", file]))
+      .split("\n").filter(Boolean);
+    assertEquals(heads.length, 1);
+    assertEquals(heads[0]!.split(" ")[0], result.headSha);
+    await gitText(target, ["fetch", repo.dir, repo.baseSha]);
+    await gitText(target, [
+      "fetch",
+      file,
+      "refs/bakery/candidate:refs/heads/run",
+    ]);
+    assertEquals(
+      await gitText(target, ["rev-parse", "refs/heads/run"]),
+      result.headSha,
+    );
+  } finally {
+    await Deno.remove(repo.dir, { recursive: true });
+    await Deno.remove(clone, { recursive: true });
+  }
+});
+
+Deno.test("a run that changed nothing publishes no bundle", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-");
+  try {
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("headSha" in result);
+    assertEquals(result.headSha, repo.baseSha);
+    assertEquals(published.length, 0);
+  } finally {
+    await Deno.remove(repo.dir, { recursive: true });
+  }
+});
+
+Deno.test("a bundle over the artifact cap is skipped, not failed", () => {
+  assert(harnessBundleFits(MAX_ARTIFACT_BYTES));
+  assertFalse(harnessBundleFits(MAX_ARTIFACT_BYTES + 1));
+  assertFalse(harnessBundleFits(11, 10));
+  assert(harnessBundleFits(10, 10));
+});

@@ -14,10 +14,12 @@ import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 
 const RUN_PERMISSIONS = { sanitizeResources: false, sanitizeOps: false };
 
-async function sha256Hex(text: string): Promise<string> {
+async function sha256Hex(text: string | Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(text),
+    typeof text === "string"
+      ? new TextEncoder().encode(text)
+      : new Uint8Array(text),
   );
   return Array.from(
     new Uint8Array(digest),
@@ -98,7 +100,7 @@ function recordingPublisher(published: string[]) {
     return {
       artifactId: crypto.randomUUID(),
       versionId: crypto.randomUUID(),
-      sha256: await sha256Hex(text),
+      sha256: await sha256Hex(request.bytes),
     };
   };
 }
