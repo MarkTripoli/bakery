@@ -187,10 +187,58 @@ function toWeb(readable) {
   });
 }
 
+const DENO_RUN_FLAGS_WITH_VALUE = new Set(["--config", "-c"]);
+const registerUrl = new URL("./register.mjs", import.meta.url).href;
+
+function nodeArgsForDenoRun(args) {
+  const rest = args.slice(1);
+  const script = [];
+  let index = 0;
+  while (index < rest.length && rest[index].startsWith("-")) {
+    index += DENO_RUN_FLAGS_WITH_VALUE.has(rest[index]) ? 2 : 1;
+  }
+  script.push(...rest.slice(index));
+  return [
+    "--experimental-transform-types",
+    "--no-warnings",
+    "--import",
+    registerUrl,
+    ...script,
+  ];
+}
+
+const CACHE_DIRECTORY_REPORT =
+  "console.log(JSON.stringify({denoDir:require('node:os').tmpdir()}))";
+
+function nodeCommand(command, options) {
+  const args = options.args ?? [];
+  if (command === process.execPath && args[0] === "info") {
+    return {
+      command,
+      options: { ...options, args: ["-e", CACHE_DIRECTORY_REPORT] },
+    };
+  }
+  if (command !== process.execPath || args[0] !== "run") {
+    return { command, options };
+  }
+  return {
+    command,
+    options: {
+      ...options,
+      args: nodeArgsForDenoRun(args),
+      env: {
+        ...options.env,
+        BAKERY_ROOT: process.env.BAKERY_ROOT ?? process.cwd(),
+      },
+    },
+  };
+}
+
 class Command {
   constructor(command, options = {}) {
-    this.command = command;
-    this.options = options;
+    const lowered = nodeCommand(command, options);
+    this.command = lowered.command;
+    this.options = lowered.options;
   }
   #spawn() {
     const { options } = this;
@@ -698,11 +746,31 @@ function eventFor(type, args) {
   return { type };
 }
 
+const suspendedRunnerHandlers = [];
+const rejectionListeners = new Set();
+
+function suspendRunnerRejectionHandlers() {
+  if (rejectionListeners.size > 0) return;
+  suspendedRunnerHandlers.push(...process.listeners("unhandledRejection"));
+  process.removeAllListeners("unhandledRejection");
+}
+
+function restoreRunnerRejectionHandlers() {
+  if (rejectionListeners.size > 0) return;
+  for (const handler of suspendedRunnerHandlers.splice(0)) {
+    process.on("unhandledRejection", handler);
+  }
+}
+
 globalThis.addEventListener ??= (type, listener) => {
   const processEvent = PROCESS_EVENTS[type];
   if (processEvent === undefined) return;
   const wrapped = (...args) => listener(eventFor(type, args));
   registered.set(listener, wrapped);
+  if (type === "unhandledrejection") {
+    suspendRunnerRejectionHandlers();
+    rejectionListeners.add(listener);
+  }
   process.on(processEvent, wrapped);
 };
 globalThis.removeEventListener ??= (type, listener) => {
@@ -710,6 +778,10 @@ globalThis.removeEventListener ??= (type, listener) => {
   const wrapped = registered.get(listener);
   if (processEvent === undefined || wrapped === undefined) return;
   process.off(processEvent, wrapped);
+  if (type === "unhandledrejection") {
+    rejectionListeners.delete(listener);
+    restoreRunnerRejectionHandlers();
+  }
 };
 
 class MemoryStorage {
