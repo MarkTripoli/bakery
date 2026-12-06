@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { presetRunInputs } from "../../apps/server/src/modules/work/workflow-presets.ts";
 import { DELIVER_TEMPLATE_IDS } from "../../packages/contracts/src/deliver-templates.ts";
 import { UNBUILT_PHASE_STOP_SENTENCE } from "../../packages/contracts/src/review-evidence.ts";
 import {
@@ -553,10 +554,20 @@ Deno.test("a Deliver template pasted as JSON and a copy of one published from th
       }),
       201,
     );
-    const runInputs = (await database.query<{ inputs: unknown }>(
-      "select inputs from bakery.runs where id = $1",
-      [catalogRun.id],
-    )).rows[0].inputs;
+    const lean = WORKFLOW_PRESETS.find((candidate) =>
+      candidate.id === "deliver-lean"
+    )!;
+    const runInputs = presetRunInputs(
+      lean,
+      {
+        title: "Start from the pasted JSON",
+        description: "Retry failed uploads twice.",
+        task_type: "feature",
+        repository_id: repository.repositoryId,
+      },
+      null,
+      "none",
+    );
 
     const pinned = new Map<string, string | null>();
     let leanVersionId = "";
@@ -585,6 +596,7 @@ Deno.test("a Deliver template pasted as JSON and a copy of one published from th
         {
           body: {
             workflowVersionId: leanVersionId,
+            budgetLimitUsd: lean.defaultBudgetLimitUsd,
             executionMode: "repository",
             repositoryProfileId: repository.profileId,
             inputs: runInputs,
@@ -620,9 +632,6 @@ Deno.test("a Deliver template pasted as JSON and a copy of one published from th
       [copy.id],
     )).rows[0].id;
     const copied = await versionOf(await publishDraft(copy.id, copyDraftId));
-    const lean = WORKFLOW_PRESETS.find((candidate) =>
-      candidate.id === "deliver-lean"
-    )!;
     assertEquals(copied.digest, lean.digest);
     assertEquals(copied.semantic_digest, pinned.get("deliver-lean"));
   }));

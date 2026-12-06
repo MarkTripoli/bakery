@@ -33,6 +33,12 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
     stand_in:
       "the build and finish steps are built once in code and inlined into each variant at publish; a test pins them identical",
   },
+  {
+    construct: "skills on a step",
+    design: "G13",
+    stand_in:
+      "each step carries its instructions inline, because a step's skills are per-organization version ids that a code-owned digest cannot hold",
+  },
 ]);
 
 const PHASE_HEADINGS =
