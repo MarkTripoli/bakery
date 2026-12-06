@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -227,4 +227,93 @@ Deno.test("--no-net leaves only loopback and --hostname sets a private hostname"
     .map((line) => line.split(":")[0]!.trim());
   assertEquals(interfaces, ["lo"]);
   assertStringIncludes(run.out, "boundary-test");
+});
+
+Deno.test("--proc hides host processes, gives a fresh /proc and returns the exit status", () => {
+  const listing = launch([
+    "--ro-root",
+    "--proc",
+    "--",
+    "/usr/bin/ls",
+    "/proc",
+  ]);
+  assertEquals(listing.code, 0, listing.err);
+  assertEquals(
+    listing.out.split("\n").includes(String(process.pid)),
+    false,
+  );
+  assertEquals(
+    launch(["--ro-root", "--proc", "--", SH, "-c", "exit 7"]).code,
+    7,
+  );
+});
+
+Deno.test("--proc runs a nested bwrap, which a read-only host /proc would refuse", () => {
+  const nested = launch([
+    "--ro-root",
+    "--proc",
+    "--",
+    "/usr/bin/bwrap",
+    "--unshare-user",
+    "--unshare-pid",
+    "--proc",
+    "/proc",
+    "--ro-bind",
+    "/usr",
+    "/usr",
+    "--symlink",
+    "usr/lib",
+    "/lib",
+    "--symlink",
+    "usr/lib",
+    "/lib64",
+    "--symlink",
+    "usr/bin",
+    "/bin",
+    "--",
+    CAT,
+    "/proc/self/comm",
+  ]);
+  assertEquals(nested.code, 0, nested.err);
+  assertEquals(nested.out.trim(), "cat");
+  const withoutProc = launch([
+    "--ro-root",
+    "--",
+    "/usr/bin/bwrap",
+    "--unshare-user",
+    "--proc",
+    "/proc",
+    "--ro-bind",
+    "/usr",
+    "/usr",
+    "--",
+    CAT,
+  ]);
+  assert(withoutProc.code !== 0);
+});
+
+Deno.test("--proc forwards TERM to the command so it can drain, and returns its status", async () => {
+  const child = spawn(
+    source,
+    [
+      "--ro-root",
+      "--proc",
+      "--",
+      "/usr/bin/bash",
+      "-c",
+      'trap "echo drained; exit 9" TERM; echo ready; while :; do read -t 0.2 line || true; done',
+    ],
+    { env: {}, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let out = "";
+  child.stdout.on("data", (chunk) => out += chunk);
+  const deadline = Date.now() + 15_000;
+  while (!out.includes("ready") && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assertStringIncludes(out, "ready");
+  child.kill("SIGTERM");
+  const code = await new Promise((resolve) => child.once("close", resolve));
+  assertEquals(code, 9);
+  assertStringIncludes(out, "drained");
 });
