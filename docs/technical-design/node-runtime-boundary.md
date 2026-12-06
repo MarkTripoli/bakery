@@ -31,6 +31,7 @@ The draft import worker turns untrusted collaboration bytes into a draft. It run
 - The server starts it through one of two fixed launchers. `infra/server-exec/draft-systemd.sh` (the default) runs it in a transient systemd unit with memory, task, CPU, runtime and network limits. `infra/draft-worker/launch.sh` (containers without systemd) runs it under `prlimit` with V8 heap and WebAssembly page caps.
 - Both launchers start Node with `--permission` and four read grants: the worker module, `drafts.ts`, and the `loro-crdt` package (its link and the folder it resolves to). Nothing else is granted: no writes, child processes, worker threads, addons, WASI or inspector.
 - Both clear the environment. The process launcher passes only `HOME` and `NO_COLOR`.
+- The process launcher runs the worker in its own network namespace and host-name namespace (`unshare --map-root-user --net --uts`, host name `bakery-draft-worker`). It refuses to start (exit 70) if it cannot create them.
 - The systemd launcher runs only when its parent is a Node binary, and uses that binary for the worker. The process launcher pins `/usr/local/bin/node`, the image's Node.
 - The worker checks at start-up that the permission model is active and that every scope above is refused. If not, it exits before reading any input, and the server answers with the existing unavailable error (503). A launcher that cannot find the worker or the `loro-crdt` package exits the same way.
 

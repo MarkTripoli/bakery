@@ -10,6 +10,7 @@ export type LauncherOptions = {
   workerPath?: string;
   nodePath?: string;
   prelude?: string;
+  unsharePath?: string;
 };
 
 export async function launcherCopy(
@@ -40,6 +41,12 @@ export async function launcherCopy(
     `WORKER_NODE='${options.nodePath ?? process.execPath}'`,
   );
   replace(/^WORKER_HOME=.*$/m, `WORKER_HOME='${home}'`);
+  if (options.unsharePath !== undefined) {
+    replace(
+      /^WORKER_UNSHARE=.*$/m,
+      `WORKER_UNSHARE='${options.unsharePath}'`,
+    );
+  }
   if (options.prelude) {
     replace(/^#!\/bin\/sh\n/, `#!/bin/sh\n${options.prelude}\n`);
   }

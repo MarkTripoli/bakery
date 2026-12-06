@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { DRAFT_WORKER_LAUNCHER } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
+import { launcherCopy } from "../helpers/draft-launcher.ts";
 
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => Deno.readTextFile(new URL(path, root));
@@ -91,4 +92,46 @@ Deno.test("the container grants the server exactly the draft and git launchers a
   ]);
   assert(!/--allow-run(?!=)/.test(compose), "an unscoped --allow-run");
   assert(!/--allow-all|\s-A\s/.test(compose), "--allow-all");
+});
+
+Deno.test("the launcher runs the worker in its own network and host-name namespace", async () => {
+  const script = await read("infra/draft-worker/launch.sh");
+  assertEquals(
+    /^WORKER_UNSHARE=(.+)$/m.exec(script)?.[1],
+    "/usr/bin/unshare",
+  );
+  assert(
+    script.includes(
+      '"$WORKER_UNSHARE" --map-root-user --net --uts -- /bin/true \\',
+    ),
+    "the namespace is not checked before exec",
+  );
+  assert(script.includes("  > /dev/null 2>&1 || exit 70"));
+  const afterExec = script.slice(script.indexOf("exec /usr/bin/env -i"));
+  assert(
+    afterExec.startsWith(
+      'exec /usr/bin/env -i \\\n  "$WORKER_UNSHARE" --map-root-user --net --uts -- \\',
+    ),
+    "the worker does not start inside the namespace",
+  );
+  assert(
+    afterExec.indexOf("$WORKER_UNSHARE") < afterExec.indexOf("$WORKER_NODE"),
+  );
+});
+
+Deno.test("the launcher refuses to start the worker without a namespace", async () => {
+  for (const unsharePath of ["/nonexistent/unshare", "/bin/false"]) {
+    const copy = await launcherCopy({ unsharePath, nodePath: "/bin/true" });
+    try {
+      const { code } = await new Deno.Command(copy.path, {
+        args: [crypto.randomUUID()],
+        clearEnv: true,
+        stdout: "null",
+        stderr: "null",
+      }).output();
+      assertEquals(code, 70, unsharePath);
+    } finally {
+      await copy.cleanup();
+    }
+  }
 });
