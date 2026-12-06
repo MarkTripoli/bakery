@@ -579,6 +579,10 @@
   min-inline-size: 0;
 }
 
+.ui-dialog__header .ui-feedback-dismiss {
+  margin-block: calc(var(--space-2-5) * -1);
+}
+
 .ui-dialog__title {
   color: var(--ink-strong);
   flex: 1 1 auto;
@@ -633,6 +637,11 @@
   inset-inline-start: auto;
   max-block-size: none;
   max-inline-size: 100%;
+}
+@media (max-width: 743px) {
+  .ui-sheet--side {
+    inline-size: 100%;
+  }
 }
 .ui-sheet--bottom {
   inset-block-start: auto;

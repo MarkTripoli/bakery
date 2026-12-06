@@ -103,6 +103,14 @@
   font: var(--text-small);
 }
 
+.ui-step-item__summary .ui-data-text {
+  inline-size: auto;
+}
+
+.ui-step-item__detail .ui-stack > .ui-badge {
+  align-self: flex-start;
+}
+
 .ui-step-item[data-state="waiting"] .ui-step-item__summary {
   color: var(--ink-secondary);
 }

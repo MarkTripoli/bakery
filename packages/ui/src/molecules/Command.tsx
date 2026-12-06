@@ -37,6 +37,7 @@ export function Command(
 ) {
   const [internalSearch, setInternalSearch] = useState("");
   const [focusWithin, setFocusWithin] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const search = query ?? internalSearch;
   const visibleItems = search
     ? items.filter((item) =>
@@ -45,6 +46,15 @@ export function Command(
         .toLocaleLowerCase().includes(search.toLocaleLowerCase())
     )
     : items;
+  const enabledItems = visibleItems.filter((item) => !item.disabled);
+  const active = enabledItems.find((item) => item.id === activeId) ??
+    enabledItems[0];
+  const moveActive = (step: 1 | -1) => {
+    if (enabledItems.length === 0) return;
+    const index = active ? enabledItems.indexOf(active) : 0;
+    const next = (index + step + enabledItems.length) % enabledItems.length;
+    setActiveId(enabledItems[next].id);
+  };
   const resolvedState = focusWithin
     ? "focused"
     : visibleItems.length === 0
@@ -78,6 +88,18 @@ export function Command(
         }
       }}
       onFocusCapture={() => setFocusWithin(true)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          moveActive(event.key === "ArrowDown" ? 1 : -1);
+        } else if (
+          event.key === "Enter" && active &&
+          event.target instanceof HTMLInputElement
+        ) {
+          event.preventDefault();
+          onRun?.(active.id);
+        }
+      }}
     >
       <label>
         <VisuallyHidden>{inputLabel}</VisuallyHidden>
@@ -87,6 +109,7 @@ export function Command(
           autoComplete="off"
           onChange={(event) => {
             const next = event.currentTarget.value;
+            setActiveId(null);
             if (query === undefined) setInternalSearch(next);
             onQueryChange?.(next);
           }}
@@ -104,9 +127,11 @@ export function Command(
                 : null}
               <li>
                 <button
-                  data-active={index === 0 || undefined}
+                  data-active={item.id === active?.id || undefined}
                   disabled={item.disabled}
                   onClick={() => onRun?.(item.id)}
+                  onFocus={() => setActiveId(item.id)}
+                  onMouseEnter={() => setActiveId(item.id)}
                   type="button"
                 >
                   {item.label}

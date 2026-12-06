@@ -463,7 +463,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--ink-primary);
 }
 .ui-tabs__tab[aria-selected="true"] {
-  background: var(--bg-workspace);
+  background: var(--bg-subtle);
   border-block-end-color: transparent;
   color: var(--ink-primary);
 }

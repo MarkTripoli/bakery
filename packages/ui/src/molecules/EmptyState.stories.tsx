@@ -55,13 +55,14 @@ const StartAlignedStory: StoryObj = {
       titleStyle="heading"
       title="This page was not found"
       description="It may not exist, or you may not have access to it."
+      action={<Button variant="secondary">Back to work</Button>}
     />
   ),
 };
 
 export const Contract: StoryObj = {
   render: (args, context) => (
-    <Stack>
+    <Stack gap="spacious">
       {BaseContract.render?.(args, context)}
       {CenteredStory.render?.(args, context)}
       {StartAlignedStory.render?.(args, context)}

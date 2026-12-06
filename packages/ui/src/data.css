@@ -458,6 +458,9 @@
   padding-block: var(--space-2);
   white-space: nowrap;
 }
+.ui-data-table thead th {
+  vertical-align: middle;
+}
 .ui-data-table td {
   color: var(--ink-secondary);
   font: var(--text-list);
