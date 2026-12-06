@@ -1168,6 +1168,7 @@
       "action": "runs.retry",
       "access": "Developer",
       "permission": "run:control",
+      "organizationContext": "required_authenticated_context",
       "input": "RunRetry",
       "output": "Run",
       "event": "run.requested",
@@ -1176,7 +1177,9 @@
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
         "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",

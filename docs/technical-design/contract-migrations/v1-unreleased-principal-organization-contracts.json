@@ -5,7 +5,7 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:2598a9129a0b0dbe4aaecef586f0a5adb21766d6a120d7eeee09bd667b45594a",
+  "targetCompatibilityDigest": "sha256:c4897ed7a8631283e99f583b6338adc1d1b839f3f572309a3dd5a02ce10d2046",
   "reason": "Trying one failed step again (#78): RunRetry now requires fromStepId, the failed step to run again, and retries one step of the same run instead of starting a new one, onto main 46fccbe7. The earlier approval for 8f98b5e1 is displaced.",
   "priorApprovals": [
     {
