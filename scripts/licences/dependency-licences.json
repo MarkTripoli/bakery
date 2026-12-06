@@ -2705,7 +2705,7 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@sentry/deno",
+      "name": "@sentry/feedback",
       "version": "11.20.0",
       "licence": "MIT",
       "resolution": "package.json",
@@ -2713,7 +2713,7 @@
     },
     {
       "ecosystem": "pnpm",
-      "name": "@sentry/feedback",
+      "name": "@sentry/node",
       "version": "11.20.0",
       "licence": "MIT",
       "resolution": "package.json",

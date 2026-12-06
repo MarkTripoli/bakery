@@ -1,3 +1,4 @@
+import { serve } from "./platform/http-serve.ts";
 import { readFile, stat } from "node:fs/promises";
 import process from "node:process";
 import {
@@ -9,7 +10,7 @@ import {
 } from "@bakery/config";
 import { boundedShutdown } from "@bakery/contracts/shutdown";
 import { installProblemErrorReporter } from "@bakery/contracts/http";
-import { initializeDenoMonitoring } from "@bakery/config/sentry-deno";
+import { initializeNodeMonitoring } from "@bakery/config/sentry-node";
 import { createReadyAuthProvider } from "./modules/auth/index.ts";
 import { createPostgresAuthPersistence } from "./modules/auth/adapters/postgres.ts";
 import { createBrowserSessionMiddleware } from "./modules/auth/middleware.ts";
@@ -151,7 +152,7 @@ export function mainRouter(apps: {
 async function main(): Promise<void> {
   const config = readRuntimeConfig(undefined, "server");
   assertRuntimeConfig(config);
-  const monitoring = await initializeDenoMonitoring(
+  const monitoring = await initializeNodeMonitoring(
     config.sentry,
     "server",
     config.publicBaseUrl,
@@ -285,7 +286,7 @@ async function runServer(config: RuntimeConfig): Promise<void> {
     publicBaseUrl: config.publicBaseUrl,
     secret: config.auth.secret,
   });
-  const server = Deno.serve(
+  const server = await serve(
     { hostname: config.host, port: config.port },
     mainRouter({
       cleanup: executionWorkerCleanupApp,
