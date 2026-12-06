@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { assertEquals } from "@std/assert";
 import {
@@ -27,7 +28,7 @@ const outcome = async (run) => {
 };
 const reach = (host, port) => new Promise((resolve, reject) => {
   const socket = net.connect(port, host);
-  socket.once("connect", () => { socket.destroy(); resolve(); });
+  socket.once("connect", () => { socket.end(process.env.PROBE_TOKEN); resolve(); });
   socket.once("error", reject);
 });
 const listen = (host, port) => new Promise((resolve, reject) => {
@@ -181,8 +182,11 @@ await listening(other);
 const allowedPort = server.address().port;
 const otherPort = other.address().port;
 let connectedToOther = false;
-other.on("connection", () => { connectedToOther = true; });
-const probed = await run(process.env.GUARD_PROBE, ["--", String(allowedPort), String(otherPort)], { BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + allowedPort + ",127.0.0.1:0,localhost:" + allowedPort, BAKERY_WORKER_RUN_ALLOW: process.execPath + ",/usr/bin/true" });
+other.on("connection", (socket) => {
+  socket.on("data", (chunk) => { if (String(chunk).includes(process.env.PROBE_TOKEN)) connectedToOther = true; });
+  socket.on("error", () => socket.destroy());
+});
+const probed = await run(process.env.GUARD_PROBE, ["--", String(allowedPort), String(otherPort)], { PROBE_TOKEN: process.env.PROBE_TOKEN, BAKERY_WORKER_NET_ALLOW: "127.0.0.1:" + allowedPort + ",127.0.0.1:0,localhost:" + allowedPort, BAKERY_WORKER_RUN_ALLOW: process.execPath + ",/usr/bin/true" });
 const closed = await run(
   'import net from "node:net"; try { net.connect(' + allowedPort + ', "127.0.0.1"); console.log("allowed"); } catch (e) { console.log(e.code); }',
   [],
@@ -202,7 +206,11 @@ async function drive(): Promise<{
     NODE,
     ["--input-type=module", "-e", DRIVER],
     {
-      env: { GUARD_BOOTSTRAP: bootstrap, GUARD_PROBE: PROBE },
+      env: {
+        GUARD_BOOTSTRAP: bootstrap,
+        GUARD_PROBE: PROBE,
+        PROBE_TOKEN: `probe-${randomUUID()}`,
+      },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
