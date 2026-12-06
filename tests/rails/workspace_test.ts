@@ -381,7 +381,11 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assertEquals(bootstrapPermissions, [
     "--permission",
     "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-    "--allow-fs-read=../../",
+    "--allow-fs-read=.",
+    "--allow-fs-read=../../packages",
+    "--allow-fs-read=../../node_modules",
+    "--allow-fs-read=../../docs/technical-design/api-catalog.json",
+    "--allow-fs-read=../../scripts/deploy/release-contract.mjs",
   ]);
   const bootstrapEnvironment: readonly string[] = BOOTSTRAP_ENVIRONMENT_NAMES;
   const bootstrapSource = await read(
