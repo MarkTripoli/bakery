@@ -11,5 +11,5 @@ find "$RUNNER_HOME/_work/bakery" -maxdepth 4 -type d \
   \( -name test-results -o -name playwright-report -o -name blob-report \) -not -path '*/node_modules/*' \
   -mmin "+$AGE" -exec rm -rf -- {} + 2>/dev/null
 find "$RUNNER_HOME/_work/_temp" -mindepth 1 -mmin "+30" -exec rm -rf -- {} + 2>/dev/null
-find "$RUNNER_HOME/_diag" -type f -mtime "+3" -delete 2>/dev/null
+find "$RUNNER_HOME/_diag" -type f -mmin "+4320" -delete 2>/dev/null
 exit 0

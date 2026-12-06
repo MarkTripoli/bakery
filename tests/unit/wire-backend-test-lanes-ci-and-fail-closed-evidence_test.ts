@@ -10,8 +10,11 @@ import {
   enterpriseNotSelectableIds,
   evaluateArtifacts,
   evaluateEvidence,
+  evaluateLaneExpectations,
   evaluateRequiredLanes,
   type LanePolicy,
+  lanesJudgedFor,
+  type LaneStatus,
   parsePolicy,
 } from "../../scripts/ci/evaluate.ts";
 import { assertWorkflowArtifactTransportPolicy } from "../../scripts/ci/runner-label-policy.mjs";
@@ -2219,6 +2222,72 @@ Deno.test("only the paper parity jobs may fail without failing the run", async (
     .filter((body) => /^ {4}continue-on-error: true$/m.test(body))
     .map((body) => /^ {4}name: (.+)$/m.exec(body)![1]);
   assertEquals(informational.sort(), [...INFORMATIONAL_JOB_NAMES].sort());
+});
+
+const requiredChecksPolicy = async () =>
+  parsePolicy(await Deno.readTextFile("scripts/ci/required-checks.json"));
+
+const paperLanes = [
+  "ui_paper_runtime",
+  "ui_paper_entitlements",
+  "ui_paper_artifacts",
+];
+
+const everyLane = (
+  policy: Awaited<ReturnType<typeof requiredChecksPolicy>>,
+  status: (lane: LanePolicy) => LaneStatus,
+) => Object.fromEntries(policy.lanes.map((lane) => [lane.lane, status(lane)]));
+
+Deno.test("the policy marks the three paper parity lanes informational and no other", async () => {
+  const policy = await requiredChecksPolicy();
+  assertEquals(
+    policy.lanes.filter((lane) => lane.informational === true)
+      .map((lane) => lane.lane),
+    paperLanes,
+  );
+});
+
+Deno.test("a failed paper parity lane does not fail the lane expectations of a push or nightly run", async () => {
+  const policy = await requiredChecksPolicy();
+  const lanes = everyLane(
+    policy,
+    (lane) => paperLanes.includes(lane.lane) ? "failure" : "success",
+  );
+  for (const event of ["push", "schedule", "workflow_dispatch"]) {
+    assertEquals(evaluateLaneExpectations(lanes, policy, event), {
+      ok: true,
+      failures: [],
+    });
+    assertEquals(
+      lanesJudgedFor(policy, event).some((lane) =>
+        paperLanes.includes(lane.lane)
+      ),
+      false,
+    );
+  }
+});
+
+Deno.test("a failed lane that is not paper parity still fails a push run", async () => {
+  const policy = await requiredChecksPolicy();
+  const lanes = everyLane(
+    policy,
+    (lane) => lane.lane === "integration_tests" ? "failure" : "success",
+  );
+  assertEquals(evaluateLaneExpectations(lanes, policy, "push").failures, [
+    "integration_tests: expected success, observed failure",
+  ]);
+});
+
+Deno.test("a pull request still expects the paper parity lanes to be skipped", async () => {
+  const policy = await requiredChecksPolicy();
+  const lanes = everyLane(policy, () => "success");
+  const failures = evaluateLaneExpectations(lanes, policy, "pull_request")
+    .failures;
+  assert(
+    paperLanes.every((lane) =>
+      failures.includes(`${lane}: expected skipped, observed success`)
+    ),
+  );
 });
 
 Deno.test("full integration runs only on the fast hosts of the heavy pool", async () => {

@@ -29,6 +29,7 @@ case "$1" in "${root}"/*) exec /usr/bin/find "$@" ;; esac
       Deno.utimeSync(path, written, written);
     };
     log("old.log", 5);
+    log("stale.log", 3.5);
     log("recent.log", 1);
 
     const run = await new Deno.Command("bash", {

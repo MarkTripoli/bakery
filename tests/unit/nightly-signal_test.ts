@@ -18,7 +18,6 @@ import {
   type GhRunner,
   ghRunner,
   type GhSpawn,
-  INFORMATIONAL_JOB_NAMES,
   type Job,
   jobsFromPages,
   redBody,
@@ -116,7 +115,9 @@ Deno.test("a run red only on paper parity closes the issue instead of raising it
   const { gh, calls } = recordingGh({
     jobs: [
       job("fast / format", "success"),
-      ...INFORMATIONAL_JOB_NAMES.map((name) => job(name, "failure")),
+      job("ui / paper parity runtime", "failure"),
+      job("ui / paper parity entitlements", "failure"),
+      job("ui / paper parity artifacts", "failure"),
     ],
     openIssues: [42],
   });
