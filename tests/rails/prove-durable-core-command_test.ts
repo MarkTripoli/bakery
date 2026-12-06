@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import process from "node:process";
 import { redactDurableCoreText } from "../../tests/e2e/helpers/durable-core/evidence.ts";
 import {
   assertDurableCoreBoundaryProof,
@@ -967,7 +968,7 @@ async function assertScopedRecoveryTempDirectory(
   try {
     await Deno.writeTextFile(probePath, code);
     const result = await runExternalCommand(
-      "node",
+      process.execPath,
       [
         "--permission",
         `--allow-fs-read=${probePath}`,
