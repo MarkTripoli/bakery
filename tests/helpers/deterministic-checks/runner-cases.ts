@@ -1393,7 +1393,7 @@ export function registerRunnerCases(): void {
             `--allow-read=${grants.read.join(",")}`,
             `--allow-write=${grants.write.join(",")}`,
             `--allow-run=${grants.run.join(",")}`,
-            "--allow-env=PATH,DENO_DIR,TMPDIR,HOME",
+            "--allow-env",
             "--allow-sys=uid",
             decodeURIComponent(child.pathname),
             JSON.stringify({
