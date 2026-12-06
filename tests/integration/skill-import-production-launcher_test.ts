@@ -10,7 +10,7 @@ const serverRoot = `${root}/apps/server`;
 const launcher = "scripts/run-main.sh";
 const decoder = new TextDecoder();
 
-async function writeCaptureDeno(directory: string): Promise<{
+async function writeCaptureNode(directory: string): Promise<{
   argsPath: string;
   rootPath: string;
   unrelatedPath: string;
@@ -18,7 +18,7 @@ async function writeCaptureDeno(directory: string): Promise<{
   const argsPath = `${directory}/args`;
   const rootPath = `${directory}/root`;
   const unrelatedPath = `${directory}/unrelated`;
-  const executable = `${directory}/deno`;
+  const executable = `${directory}/node`;
   await Deno.writeTextFile(
     executable,
     `#!/usr/bin/env bash\nset -euo pipefail\nprintf '%s\\0' "$@" > '${argsPath}'\nprintf '%s' "\${BAKERY_SKILL_FILE_ROOT-}" > '${rootPath}'\nif [[ -v BAKERY_LAUNCHER_UNRELATED_SECRET ]]; then printf present > '${unrelatedPath}'; else printf absent > '${unrelatedPath}'; fi\n`,
@@ -64,7 +64,7 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
     await Deno.writeTextFile(secretsKeyFile, "private-key", { mode: 0o600 });
     await Deno.writeTextFile(providerFixtureFile, "{}", { mode: 0o600 });
     await Deno.writeTextFile(unrelatedReadPath, "private");
-    const capture = await writeCaptureDeno(fakeBin);
+    const capture = await writeCaptureNode(fakeBin);
 
     const configured = await launch(fakeBin, {
       BAKERY_ENV: "test",
@@ -77,14 +77,16 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
     const args = await capturedArgs(capture.argsPath);
     assertEquals(await Deno.readTextFile(capture.rootPath), skillRoot);
     assertEquals(await Deno.readTextFile(capture.unrelatedPath), "absent");
-    assert(args.includes(`--allow-read=${skillRoot}`));
-    assert(args.includes(`--allow-write=${skillRoot}`));
-    assert(args.includes("--allow-read=src/modules/catalog/bundled-skills"));
-    assert(args.includes(`--allow-read=${secretsKeyFile}`));
-    assert(args.includes(`--allow-read=${providerFixtureFile}`));
-    assert(!args.includes(`--allow-write=${secretsKeyFile}`));
-    assert(!args.includes(`--allow-write=${providerFixtureFile}`));
-    assert(!args.includes("--allow-all"));
+    assertEquals(args[0], "--permission");
+    assert(args.includes(`--allow-fs-read=${skillRoot}`));
+    assert(args.includes(`--allow-fs-write=${skillRoot}`));
+    assert(args.includes(`--allow-fs-read=${root}`));
+    assert(args.includes(`--allow-fs-read=${secretsKeyFile}`));
+    assert(args.includes(`--allow-fs-read=${providerFixtureFile}`));
+    assert(!args.includes(`--allow-fs-write=${secretsKeyFile}`));
+    assert(!args.includes(`--allow-fs-write=${providerFixtureFile}`));
+    assert(!args.some((argument) => argument === "--allow-fs-write=*"));
+    assert(!args.some((argument) => argument === "--allow-fs-read=*"));
     assertEquals(args.at(-1), "src/main.ts");
 
     const probeArgs = [
@@ -93,7 +95,7 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
       unrelatedReadPath,
       unrelatedWritePath,
     ];
-    const probe = await new Deno.Command(Deno.execPath(), {
+    const probe = await new Deno.Command("node", {
       args: probeArgs,
       cwd: serverRoot,
       clearEnv: true,
@@ -119,19 +121,19 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
     assertEquals(await Deno.readTextFile(capture.rootPath), "");
     assertEquals(await Deno.readTextFile(capture.unrelatedPath), "absent");
     const reads = absentArgs.filter((argument) =>
-      argument.startsWith("--allow-read=")
+      argument.startsWith("--allow-fs-read=")
     );
     const writes = absentArgs.filter((argument) =>
-      argument.startsWith("--allow-write=")
+      argument.startsWith("--allow-fs-write=")
     );
     assertEquals(reads.length, 2, reads.join(" "));
-    assertEquals(reads[0], "--allow-read=src/modules/catalog/bundled-skills");
-    const runFolder = reads[1].slice("--allow-read=".length);
+    assertEquals(reads[0], `--allow-fs-read=${root}`);
+    const runFolder = reads[1].slice("--allow-fs-read=".length);
     assertMatch(
       runFolder,
       /\/bakery-repository-checks-\d+\/run-\d+\.[A-Za-z0-9]+$/,
     );
-    assertEquals(writes, [`--allow-write=${runFolder}`]);
+    assertEquals(writes, [`--allow-fs-write=${runFolder}`]);
     assertEquals(absentArgs.at(-1), "src/main.ts");
   } finally {
     await Deno.remove(fixture, { recursive: true });
@@ -147,14 +149,14 @@ async function assertRejectsNotFound(path: string): Promise<void> {
   }
 }
 
-Deno.test("production launcher rejects unsafe skill roots before Deno", async () => {
+Deno.test("production launcher rejects unsafe skill roots before Node", async () => {
   const fixture = await Deno.makeTempDir({
     prefix: "bakery-skill-launcher-invalid-",
   });
   try {
     const fakeBin = `${fixture}/bin`;
     await Deno.mkdir(fakeBin, { mode: 0o700 });
-    const capture = await writeCaptureDeno(fakeBin);
+    const capture = await writeCaptureNode(fakeBin);
     for (
       const invalid of [
         "relative/root",
