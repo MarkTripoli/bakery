@@ -6,7 +6,7 @@ import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { spawnServerScript } from "./helpers/script-runner.ts";
 
 /**
- * Browser proof of the whole GitHub setup against the real API: a Deno child
+ * Browser proof of the whole GitHub setup against the real API: a Node child
  * (tests/helpers/github-connect-server.child.ts) runs the real Bakery app on
  * a real test database with the in-memory fake GitHub App injected. Bakery's
  * own requests are forwarded to it unchanged, with the seeded Admin's session

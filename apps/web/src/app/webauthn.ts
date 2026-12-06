@@ -7,7 +7,7 @@
  * helpers translate both ways and map the browser's failures onto the three
  * outcomes the screens render: `canceled`, `unsupported` and `failed`.
  *
- * Types are structural on purpose: the helpers run under Deno unit tests,
+ * Types are structural on purpose: the helpers run under Node unit tests,
  * which carry no DOM `PublicKeyCredential` typings.
  */
 

@@ -18,7 +18,7 @@ import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
 /**
  * Browser proof of the repository rules page (`/projects/repositories/$id/rules`)
- * against the real API: a Deno child (tests/helpers/repository-rules-server.child.ts)
+ * against the real API: a Node child (tests/helpers/repository-rules-server.child.ts)
  * runs the real Bakery app on a real test database, and the page's requests are
  * forwarded to it unchanged. Organization rules are published through the real
  * publication endpoint and a repository overrides them through the real profile

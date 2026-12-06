@@ -20,7 +20,7 @@ import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
 /**
  * Browser proof of the organization repository rules page against the real
- * API: a Deno child (tests/helpers/repository-rules-server.child.ts) runs the
+ * API: a Node child (tests/helpers/repository-rules-server.child.ts) runs the
  * real Bakery app on a real test database, and the page's requests are
  * forwarded to it unchanged. Revisions are published through the real
  * publication endpoint, so the page reads exactly what the server stored.

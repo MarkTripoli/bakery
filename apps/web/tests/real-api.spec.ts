@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
  * Real-API smoke: runs only against a running stack whose API sits behind the
  * web origin (see the ephemeral stack workflow in the repository instructions).
  * Everything else in this suite uses deterministic fixtures, so this is the
- * only place the shell, the generated client, the proxy, and the Deno API meet.
+ * only place the shell, the generated client, the proxy, and the API meet.
  *
  * `/` and every other production route are protected (Phase 4), and the root
  * `beforeLoad` redirects every path except `/setup` to `/setup` until the
