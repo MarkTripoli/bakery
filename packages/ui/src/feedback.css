@@ -364,6 +364,7 @@
 }
 
 .ui-tooltip {
+  align-self: flex-start;
   display: inline-flex;
   position: relative;
 }

@@ -49,11 +49,17 @@ export function Command(
   const enabledItems = visibleItems.filter((item) => !item.disabled);
   const active = enabledItems.find((item) => item.id === activeId) ??
     enabledItems[0];
-  const moveActive = (step: 1 | -1) => {
+  const moveActive = (step: 1 | -1, panel: HTMLElement, from: EventTarget) => {
     if (enabledItems.length === 0) return;
     const index = active ? enabledItems.indexOf(active) : 0;
     const next = (index + step + enabledItems.length) % enabledItems.length;
-    setActiveId(enabledItems[next].id);
+    const nextId = enabledItems[next].id;
+    setActiveId(nextId);
+    if (from instanceof HTMLButtonElement) {
+      panel.querySelector<HTMLElement>(
+        `button[data-command-id="${CSS.escape(nextId)}"]`,
+      )?.focus();
+    }
   };
   const resolvedState = focusWithin
     ? "focused"
@@ -91,7 +97,11 @@ export function Command(
       onKeyDown={(event) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
-          moveActive(event.key === "ArrowDown" ? 1 : -1);
+          moveActive(
+            event.key === "ArrowDown" ? 1 : -1,
+            event.currentTarget,
+            event.target,
+          );
         } else if (
           event.key === "Enter" && active &&
           event.target instanceof HTMLInputElement
@@ -128,6 +138,7 @@ export function Command(
               <li>
                 <button
                   data-active={item.id === active?.id || undefined}
+                  data-command-id={item.id}
                   disabled={item.disabled}
                   onClick={() => onRun?.(item.id)}
                   onFocus={() => setActiveId(item.id)}

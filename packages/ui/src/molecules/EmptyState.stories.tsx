@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, EmptyState, IconGlyph, Stack } from "@bakery/ui";
+import { Button, EmptyState, IconGlyph, Spacer, Stack } from "@bakery/ui";
 
 const meta = {
   title: "Bakery/Molecules/EmptyState",
@@ -64,7 +64,9 @@ export const Contract: StoryObj = {
   render: (args, context) => (
     <Stack gap="spacious">
       {BaseContract.render?.(args, context)}
+      <Spacer />
       {CenteredStory.render?.(args, context)}
+      <Spacer />
       {StartAlignedStory.render?.(args, context)}
     </Stack>
   ),

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, Stack, Text, Tooltip } from "@bakery/ui";
+import { Button, Spacer, Stack, Text, Tooltip } from "@bakery/ui";
 
 const meta = {
   title: "Bakery/Molecules/Tooltip",
@@ -17,6 +17,7 @@ export const Contract: StoryObj = {
   render: () => (
     <Stack>
       <Text variant="caption">Hover or focus a button to read its tip.</Text>
+      <Spacer />
       <Tooltip content="Create a new task" variant="label">
         <Button data-semantic-interaction="open" variant="secondary">
           Hover for help
