@@ -26,3 +26,27 @@ Source: CI run 47589296749, push to main at cdc66b4bc, read from each job's log.
 Under Node 24.23.0, on the slice 1 branch: the browser node --test files
 (browser-gates, browser-workflow, browser-ordering) pass 29 of 29, and the unit
 files that carry the Node pin pass.
+
+## Running the Deno.test files under Node
+
+`scripts/node-test/register.mjs` runs the existing `Deno.test` files under
+`node --test` without editing them: a resolve hook reads the import map in
+`deno.json`, and a shim covers the `Deno.*` calls the tests make.
+
+```
+BAKERY_ROOT=$PWD node --experimental-transform-types --no-warnings \
+  --import ./scripts/node-test/register.mjs \
+  --test --test-force-exit --test-concurrency=3 'tests/unit/*_test.ts'
+```
+
+`--test-force-exit` matches `deno test`, which exits when the last test ends and
+ignores timers a test left running.
+
+## Kept dependency: @jsr/std__assert
+
+The tests import `jsr:@std/assert`, and 47 files under `tests/helpers` do too.
+They keep that import unchanged: under Node the resolve hook maps it to the npm
+build of the same package, `@jsr/std__assert`. It is a deliberate, kept
+dependency of the test runner, pinned to an exact version with the integrity
+hash in `pnpm-lock.yaml`, and `.npmrc` points only the `@jsr` scope at
+`https://npm.jsr.io`; every other package still comes from the default registry.

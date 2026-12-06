@@ -5,9 +5,7 @@ import { join } from "node:path";
 const root = process.env.BAKERY_ROOT ?? process.cwd();
 const denoConfig = JSON.parse(readFileSync(join(root, "deno.json"), "utf8"));
 const rootUrl = pathToFileURL(join(root, "/"));
-const jsrHome = process.env.BAKERY_JSR_HOME === undefined
-  ? undefined
-  : pathToFileURL(join(process.env.BAKERY_JSR_HOME, "x.mjs"));
+const jsrParent = pathToFileURL(join(root, "package.json"));
 const entries = Object.entries(denoConfig.imports ?? {});
 const prefixes = entries.filter(([key]) => key.endsWith("/"));
 const exact = new Map(entries);
@@ -31,7 +29,7 @@ function jsrPackage(spec) {
 function lowered(spec) {
   if (spec.startsWith("npm:")) return { spec: npmName(spec) };
   if (spec.startsWith("jsr:")) {
-    return { spec: jsrPackage(spec), parentURL: jsrHome };
+    return { spec: jsrPackage(spec), parentURL: jsrParent };
   }
   return { spec };
 }
