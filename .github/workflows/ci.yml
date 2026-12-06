@@ -221,26 +221,26 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: >-
-          deno run --allow-read scripts/ci/validate-semantic.ts --title
+          deno run --allow-env --allow-read scripts/ci/validate-semantic.ts --title
           "$PR_TITLE" --pull-request-number "$PR_NUMBER"
       - name: Validate pull request commit subjects
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
-        run: deno run --allow-run scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
+        run: deno run --allow-env --allow-run scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
       - name: Validate new migrations are numbered above the base
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
-        run: deno run --allow-run=git scripts/ci/check-migration-order.ts "$BASE_SHA" "$CANDIDATE_SHA"
+        run: deno run --allow-env --allow-run=git scripts/ci/check-migration-order.ts "$BASE_SHA" "$CANDIDATE_SHA"
       - name: Validate pushed commit subjects
         if: github.event_name == 'push'
         env:
           BASE_SHA: ${{ github.event.before }}
           CANDIDATE_SHA: ${{ github.sha }}
-        run: deno run --allow-run scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
+        run: deno run --allow-env --allow-run scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
       - name: "TypeSafe advisory: commit subjects"
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
@@ -2799,7 +2799,7 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with: { deno-version: v2.9.8 }
       - name: Validate documentation XML and metadata
-        run: deno run --allow-read --allow-run=python3 scripts/ci/validate-docs.ts
+        run: deno run --allow-env --allow-read --allow-run=python3 scripts/ci/validate-docs.ts
       - name: Test documentation routing classifier
         run: deno test --allow-read --allow-run --allow-env tests/unit/ci-docs-routing_test.ts
 

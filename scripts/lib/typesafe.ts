@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import process from "node:process";
 export type JsonValue =
   | string
   | number
@@ -163,7 +165,7 @@ export class TypeSafeUnavailable extends Error {
 }
 
 export function readTypeSafeApiKey(): string | null {
-  const value = Deno.env.get(TYPESAFE_API_KEY_ENV);
+  const value = process.env[TYPESAFE_API_KEY_ENV];
   return value && value.trim() ? value : null;
 }
 
@@ -291,12 +293,12 @@ export async function askSystemOne(
 
 export async function publishStepSummary(markdown: string): Promise<void> {
   console.log(markdown);
-  const summaryPath = Deno.env.get("GITHUB_STEP_SUMMARY");
+  const summaryPath = process.env["GITHUB_STEP_SUMMARY"];
   if (summaryPath) {
-    await Deno.writeTextFile(
+    await writeFile(
       summaryPath,
       markdown.endsWith("\n") ? markdown : `${markdown}\n`,
-      { append: true },
+      { flag: "a" },
     );
   }
 }

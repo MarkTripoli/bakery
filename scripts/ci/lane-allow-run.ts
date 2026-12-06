@@ -15,7 +15,7 @@ export type AllowRun =
 
 /** Where the lane runner finds what only it knows. */
 export type AllowRunContext = {
-  /** `Deno.execPath()`: the test process's own Deno binary. */
+  /** `process.execPath`: the test process's own executable. */
   execPath: string;
   /** The path of a fixed launcher under `infra/server-exec`. */
   serverLauncher: (name: string) => string;
