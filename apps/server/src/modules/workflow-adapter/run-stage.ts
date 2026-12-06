@@ -7,7 +7,16 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 
 export type RunStage = "plan" | "implement" | "review";
 
+export type PlanSignoff = "needed" | "approved";
+
+export type ReachedStep = Readonly<{
+  stepKey: string;
+  status: string;
+  decision: string | null;
+}>;
+
 const BUILD_ACTION = "harness.implement";
+const SIGNOFF_ACTION = "human.approval";
 
 const STAGE_OF_ACTION: ReadonlyMap<string, RunStage> = new Map([
   [BUILD_ACTION, "implement"],
@@ -49,24 +58,63 @@ export function runStageOf(
   return "plan";
 }
 
+function skippedSignoffsByChoice(snapshot: unknown): boolean {
+  return (snapshot as { inputs?: { gates?: unknown } } | null)?.inputs
+    ?.gates === "none";
+}
+
+export function planSignoffOf(
+  snapshot: unknown,
+  newestFirst: readonly ReachedStep[],
+): PlanSignoff | undefined {
+  const actions = actionsByStep(snapshot);
+  if (actions === undefined) return undefined;
+  const ordered = [...actions];
+  const build = ordered.findIndex(([, action]) => action === BUILD_ACTION);
+  if (build < 0) return undefined;
+  const reached = newestFirst.map((step) => ({
+    ...step,
+    id: parseStepKey(step.stepKey).qualifiedId,
+  }));
+  const building = reached.some((step) =>
+    step.status !== "skipped" && actions.get(step.id) === BUILD_ACTION
+  );
+  const unreachedApply = !building && !skippedSignoffsByChoice(snapshot);
+  const approved = ordered.slice(0, build)
+    .filter(([, action]) => action === SIGNOFF_ACTION)
+    .flatMap(([id]) => {
+      const latest = reached.find((step) => step.id === id);
+      if (latest === undefined) return unreachedApply ? [false] : [];
+      if (latest.status === "skipped") return [];
+      return [latest.status === "completed" && latest.decision === "approve"];
+    });
+  if (approved.length === 0) return undefined;
+  return approved.every(Boolean) ? "approved" : "needed";
+}
+
 export async function readRunStage(
   transaction: Pick<PgTransactionClient, "query">,
   input: Readonly<{ organizationId: string; runId: string }>,
-): Promise<{ stage?: RunStage }> {
+): Promise<{ stage?: RunStage; planSignoff?: PlanSignoff }> {
   const run = (await transaction.query<{ snapshot: unknown }>(
     `select snapshot from bakery.workflow_runs
       where organization_id = $1 and id = $2`,
     [input.organizationId, input.runId],
   )).rows[0];
-  const reached = await transaction.query<{ stepKey: string }>(
-    `select step_key as "stepKey" from bakery.run_steps
-      where organization_id = $1 and run_id = $2 and status <> 'skipped'
+  const reached = await transaction.query<ReachedStep>(
+    `select step_key as "stepKey", status, output ->> 'decision' as decision
+       from bakery.run_steps
+      where organization_id = $1 and run_id = $2
       order by position desc, id desc`,
     [input.organizationId, input.runId],
   );
   const stage = runStageOf(
     run?.snapshot,
-    reached.rows.map((step) => step.stepKey),
+    reached.rows.flatMap((step) =>
+      step.status === "skipped" ? [] : [step.stepKey]
+    ),
   );
-  return stage === undefined ? {} : { stage };
+  if (stage === undefined) return {};
+  const planSignoff = planSignoffOf(run?.snapshot, reached.rows);
+  return planSignoff === undefined ? { stage } : { stage, planSignoff };
 }

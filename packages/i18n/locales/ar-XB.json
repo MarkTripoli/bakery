@@ -9618,5 +9618,9 @@
   "issues.delivery.stopped.repair_cycles_exhausted": "⟪It used all its fix tries.⟫",
   "issues.delivery.stopped.repair_time_exhausted": "⟪It ran out of time to fix.⟫",
   "issues.delivery.stopped.repair_budget_exhausted": "⟪It reached its cost limit while fixing.⟫",
-  "issues.delivery.stopped.policy_missing": "⟪No review policy is set.⟫"
+  "issues.delivery.stopped.policy_missing": "⟪No review policy is set.⟫",
+  "tasks.conversation.stage.needsApproval": "⟪Needs approval⟫",
+  "tasks.conversation.stage.waitingApproval": "⟪Waiting for approval⟫",
+  "tasks.conversation.stage.waitingAnswer": "⟪Waiting for an answer⟫",
+  "tasks.conversation.stage.approved": "⟪Approved⟫"
 }

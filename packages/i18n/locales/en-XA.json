@@ -9618,5 +9618,9 @@
   "issues.delivery.stopped.repair_cycles_exhausted": "⟦Ïŧ ûšëð àļļ ïŧš ƒïẋ ŧŕïëš. ŧëšŧ çô⟧",
   "issues.delivery.stopped.repair_time_exhausted": "⟦Ïŧ ŕàñ ôûŧ ôƒ ŧïɱë ŧô ƒïẋ. ŧëšŧ çô⟧",
   "issues.delivery.stopped.repair_budget_exhausted": "⟦Ïŧ ŕëàçĥëð ïŧš çôšŧ ļïɱïŧ ŵĥïļë ƒïẋïñĝ. ŧëšŧ çôþÿ ŧ⟧",
-  "issues.delivery.stopped.policy_missing": "⟦Ñô ŕëṽïëŵ þôļïçÿ ïš šëŧ. ŧëšŧ ç⟧"
+  "issues.delivery.stopped.policy_missing": "⟦Ñô ŕëṽïëŵ þôļïçÿ ïš šëŧ. ŧëšŧ ç⟧",
+  "tasks.conversation.stage.needsApproval": "⟦Ñëëðš àþþŕôṽàļ ŧë⟧",
+  "tasks.conversation.stage.waitingApproval": "⟦Ŵàïŧïñĝ ƒôŕ àþþŕôṽàļ ŧëšŧ⟧",
+  "tasks.conversation.stage.waitingAnswer": "⟦Ŵàïŧïñĝ ƒôŕ àñ àñšŵëŕ ŧëšŧŧ⟧",
+  "tasks.conversation.stage.approved": "⟦Àþþŕôṽëð…⟧"
 }
