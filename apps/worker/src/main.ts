@@ -19,9 +19,9 @@ import {
 } from "./client.ts";
 import {
   disabledMonitoring,
-  initializeDenoMonitoring,
+  initializeNodeMonitoring,
   type RuntimeMonitoring,
-} from "@bakery/config/sentry-deno";
+} from "@bakery/config/sentry-node";
 import {
   AGENTS_CHANGED_EXIT_CODE,
   type CodingHarnessConfig,
@@ -747,7 +747,7 @@ if (import.meta.main) {
   let restartForAgentChange = false;
   try {
     const config = readWorkerConfig();
-    monitoring = await initializeDenoMonitoring(
+    monitoring = await initializeNodeMonitoring(
       config.sentry,
       "worker",
       config.serverUrl,

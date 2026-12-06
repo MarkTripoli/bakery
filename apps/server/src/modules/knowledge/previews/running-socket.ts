@@ -1,3 +1,7 @@
+import {
+  type SocketUpgrade,
+  type UpgradeOptions,
+} from "../../../platform/http-serve.ts";
 /**
  * WebSocket through a running preview's own origin, for the app's live reload
  * and its own sockets. The browser's socket ends here; a second socket goes to
@@ -28,8 +32,8 @@ const NOT_FORWARDED_TO_SOCKET = new Set([
 
 export type PreviewSocketUpgrade = (
   request: Request,
-  options: Deno.UpgradeWebSocketOptions,
-) => Deno.WebSocketUpgrade;
+  options: UpgradeOptions,
+) => SocketUpgrade;
 
 export type PreviewSocketOptions = {
   readonly request: Request;
@@ -139,7 +143,7 @@ export async function proxyPreviewSocket(
     return options.unreachable();
   }
 
-  let upgraded: Deno.WebSocketUpgrade;
+  let upgraded: SocketUpgrade;
   try {
     // The browser is told the subprotocol the app chose, never one it guessed.
     upgraded = options.upgradeWebSocket(options.request, {
