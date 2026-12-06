@@ -3,6 +3,7 @@ import type { ActionContext } from "../../packages/contracts/src/action-registry
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { createTaskQueryHandlers } from "../../apps/server/src/modules/work/task-query.ts";
+import { CURRENT_TASK_STATUS } from "../../apps/server/src/modules/work/postgres.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 
 type CapturedQuery = { sql: string; values: readonly unknown[] };
@@ -75,7 +76,7 @@ Deno.test("task list applies bounded filters and preserves tenant keyset paginat
   assert(result.nextCursor !== null);
   const query = queries[0];
   assert(query.sql.includes("organization_id = $1"));
-  assert(query.sql.includes("status = $2"));
+  assert(query.sql.includes(`${CURRENT_TASK_STATUS} = $2`));
   assert(query.sql.includes("repository_id = $3::uuid"));
   assert(query.sql.includes("title ilike '%' || $4 || '%' escape E'\\\\'"));
   assert(
