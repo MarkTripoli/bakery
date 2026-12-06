@@ -1,7 +1,7 @@
 /**
  * M1 (#132) real-journey proof orchestrator.
  *
- *   deno run --allow-all scripts/evidence/prove-m1.ts --out <dir> \
+ *   node scripts/evidence/prove-m1.ts --out <dir> \
  *     [--keep-stack-on-failure]
  *
  * One command boots a fresh per-worktree compose stack under
@@ -80,7 +80,26 @@
  * Plain TypeScript types on purpose: this is evidence tooling, not a contract
  * surface.
  */
+import {
+  type ChildProcess,
+  spawn,
+  type StdioOptions,
+} from "node:child_process";
+import {
+  chmod,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { statSync } from "node:fs";
+import { createServer } from "node:net";
+import { constants as osConstants } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import process from "node:process";
+import type { Readable } from "node:stream";
 import {
   billingFile,
   M1_PROOF_MODEL,
@@ -573,33 +592,67 @@ function fileKind(name: string): "trace" | "media" | "binary" | "text" {
 
 // ---- default services -------------------------------------------------------
 
-function signalTree(child: Deno.ChildProcess, signal: Deno.Signal): void {
+function attempt(action: () => void): void {
   try {
-    Deno.kill(-child.pid, signal);
-  } catch {
-    // The group may already be gone.
-  }
-  try {
-    child.kill(signal);
-  } catch {
-    // The child may already be gone.
+    action();
+  } catch (error) {
+    void error;
   }
 }
 
+function signalTree(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (child.pid !== undefined) {
+    const group = -child.pid;
+    attempt(() => process.kill(group, signal));
+  }
+  attempt(() => child.kill(signal));
+}
+
+function exitOf(child: ChildProcess): Promise<number> {
+  return new Promise((done) => {
+    child.once("error", () => done(127));
+    child.once("close", (code, signal) =>
+      done(
+        code ?? 128 + (signal === null ? 0 : osConstants.signals[signal]),
+      ));
+  });
+}
+
+function readAll(stream: Readable | null): Promise<string> {
+  return new Promise((done, fail) => {
+    if (stream === null) return done("");
+    let text = "";
+    stream.setEncoding("utf8");
+    stream.on("data", (chunk: string) => {
+      text += chunk;
+    });
+    stream.on("end", () => done(text));
+    stream.on("error", fail);
+  });
+}
+
 function createDefaultRunner(): M1Runner {
-  const spawn = (spec: M1CommandSpec): Deno.ChildProcess =>
-    new Deno.Command("setsid", {
-      args: [spec.command, ...spec.args],
+  const spawnInSession = (
+    spec: M1CommandSpec,
+    stdio: StdioOptions,
+  ): ChildProcess =>
+    spawn("setsid", [spec.command, ...spec.args], {
       cwd: spec.cwd,
-      clearEnv: true,
       env: { ...spec.env },
-      stdin: spec.stdin === undefined ? "null" : "piped",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
+      stdio,
+    });
+  const delay = (milliseconds: number) =>
+    new Promise((done) => setTimeout(done, milliseconds));
   return {
     run: async (spec) => {
-      const child = spawn(spec);
+      const child = spawnInSession(spec, [
+        spec.stdin === undefined ? "ignore" : "pipe",
+        "pipe",
+        "pipe",
+      ]);
+      const exit = exitOf(child);
+      const stdout = readAll(child.stdout);
+      const stderr = readAll(child.stderr);
       const stop = () => signalTree(child, "SIGTERM");
       spec.signal?.addEventListener("abort", stop, { once: true });
       const timer = spec.timeoutMs === undefined
@@ -609,44 +662,23 @@ function createDefaultRunner(): M1Runner {
           setTimeout(() => signalTree(child, "SIGKILL"), 10_000);
         }, spec.timeoutMs);
       try {
-        if (spec.stdin !== undefined) {
-          const writer = child.stdin.getWriter();
-          await writer.write(new TextEncoder().encode(spec.stdin));
-          await writer.close();
-        }
-        const result = await child.output();
-        return {
-          code: result.code,
-          stdout: new TextDecoder().decode(result.stdout),
-          stderr: new TextDecoder().decode(result.stderr),
-        };
+        if (spec.stdin !== undefined) child.stdin?.end(spec.stdin);
+        const code = await exit;
+        return { code, stdout: await stdout, stderr: await stderr };
       } finally {
         if (timer !== undefined) clearTimeout(timer);
         spec.signal?.removeEventListener("abort", stop);
       }
     },
     start: (spec) => {
-      const child = new Deno.Command("setsid", {
-        args: [spec.command, ...spec.args],
-        cwd: spec.cwd,
-        clearEnv: true,
-        env: { ...spec.env },
-        stdin: "null",
-        stdout: "null",
-        stderr: "null",
-      }).spawn();
+      const child = spawnInSession(spec, ["ignore", "ignore", "ignore"]);
+      const exit = exitOf(child);
       return Promise.resolve({
         stop: async () => {
           signalTree(child, "SIGTERM");
-          await Promise.race([
-            child.status,
-            new Promise((done) => setTimeout(done, 3_000)),
-          ]);
+          await Promise.race([exit, delay(3_000)]);
           signalTree(child, "SIGKILL");
-          await Promise.race([
-            child.status,
-            new Promise((done) => setTimeout(done, 3_000)),
-          ]);
+          await Promise.race([exit, delay(3_000)]);
         },
       });
     },
@@ -655,73 +687,73 @@ function createDefaultRunner(): M1Runner {
 
 async function walkFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) files.push(...await walkFiles(path));
-    else if (entry.isFile) files.push(path);
+    if (entry.isDirectory()) files.push(...await walkFiles(path));
+    else if (entry.isFile()) files.push(path);
   }
   return files.sort();
 }
 
 function createDefaultFileSystem(): M1FileSystem {
   return {
-    readText: (path) => Deno.readTextFile(path),
-    readBytes: (path) => Deno.readFile(path),
+    readText: (path) => readFile(path, "utf8"),
+    readBytes: (path) => readFile(path),
     exists: async (path) => {
       try {
-        await Deno.stat(path);
+        await stat(path);
         return true;
       } catch (error) {
-        if (error instanceof Deno.errors.NotFound) return false;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
         throw error;
       }
     },
     writeText: async (path, text, mode = 0o644) => {
-      await Deno.mkdir(dirname(path), { recursive: true });
-      await Deno.writeTextFile(path, text, { mode });
-      await Deno.chmod(path, mode);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, text, { mode });
+      await chmod(path, mode);
     },
     makeDirectory: async (path, mode = 0o755) => {
-      await Deno.mkdir(path, { recursive: true, mode });
+      await mkdir(path, { recursive: true, mode });
     },
     listFiles: walkFiles,
-    remove: (path) => Deno.remove(path, { recursive: true }),
+    remove: (path) => rm(path, { recursive: true }),
   };
 }
 
-async function acquireFileLock(
+const LOCK_CONFLICT_EXIT = 75;
+const LOCK_HELD_SCRIPT = "echo locked; exec cat >/dev/null";
+
+function acquireFileLock(
   path: string,
   timeoutMs: number,
 ): Promise<() => Promise<void>> {
-  const file = await Deno.open(path, { create: true, write: true });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new M1ProofError("M1_LOCK_TIMEOUT", path)),
-      timeoutMs,
-    );
+  const seconds = Math.max(1, Math.ceil(timeoutMs / 1000));
+  const holder = spawn("flock", [
+    "--exclusive",
+    "--timeout",
+    String(seconds),
+    "--conflict-exit-code",
+    String(LOCK_CONFLICT_EXIT),
+    path,
+    "sh",
+    "-c",
+    LOCK_HELD_SCRIPT,
+  ], { stdio: ["pipe", "pipe", "ignore"] });
+  const exit = exitOf(holder);
+  return new Promise((done, fail) => {
+    let seen = "";
+    holder.stdout?.setEncoding("utf8");
+    holder.stdout?.on("data", (chunk: string) => {
+      seen += chunk;
+      if (!seen.includes("locked")) return;
+      done(async () => {
+        holder.stdin?.end();
+        await exit;
+      });
+    });
+    void exit.then(() => fail(new M1ProofError("M1_LOCK_TIMEOUT", path)));
   });
-  const locking = file.lock(true);
-  locking.catch(() => {});
-  try {
-    await Promise.race([locking, timeout]);
-  } catch (error) {
-    try {
-      file.close();
-    } catch {
-      // Closing a file with a pending lock may throw; the lock is not held.
-    }
-    throw error;
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-  return async () => {
-    try {
-      await file.unlock();
-    } finally {
-      file.close();
-    }
-  };
 }
 
 async function waitForHttpOk(url: string, timeoutMs: number): Promise<void> {
@@ -742,35 +774,46 @@ async function waitForHttpOk(url: string, timeoutMs: number): Promise<void> {
 }
 
 function defaultServices(): M1Services {
-  const environment = Deno.env.toObject();
+  const environment = Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
   const home = environment.HOME ?? "";
   return {
     runner: createDefaultRunner(),
     fileSystem: createDefaultFileSystem(),
     environment,
-    root: Deno.cwd(),
+    root: process.cwd(),
     now: () => new Date(),
     randomHex: (bytes) =>
       [...crypto.getRandomValues(new Uint8Array(bytes))].map((byte) =>
         byte.toString(16).padStart(2, "0")
       ).join(""),
-    pickPort: () => {
-      const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-      const port = (listener.addr as Deno.NetAddr).port;
-      listener.close();
-      return Promise.resolve(port);
-    },
+    pickPort: () =>
+      new Promise((done, fail) => {
+        const listener = createServer();
+        listener.once("error", fail);
+        listener.listen(0, "127.0.0.1", () => {
+          const { port } = listener.address() as { port: number };
+          listener.close(() => done(port));
+        });
+      }),
     sleep: (milliseconds) =>
       new Promise((done) => setTimeout(done, milliseconds)),
     acquireLock: acquireFileLock,
     waitForHttp: waitForHttpOk,
-    lockPath: verificationLockPath(environment, Deno.uid(), (path) => {
-      try {
-        return Deno.statSync(path).isDirectory;
-      } catch {
-        return false;
-      }
-    }),
+    lockPath: verificationLockPath(
+      environment,
+      process.getuid?.() ?? 0,
+      (path) => {
+        try {
+          return statSync(path).isDirectory();
+        } catch {
+          return false;
+        }
+      },
+    ),
     maxScanBytes: M1_MAX_SCAN_BYTES,
     stateRoot: join(home, ".local", "state", "bakery-proof"),
   };
@@ -1173,7 +1216,7 @@ class M1Orchestrator {
       "sh",
       "-eu",
       "-c",
-      'export BAKERY_APP_DATABASE_URL="postgres://bakery_app:$BAKERY_LOCAL_APP_PASSWORD@postgres:5432/bakery"; exec deno run --allow-env --allow-net apps/server/src/dispatch.ts',
+      'export BAKERY_APP_DATABASE_URL="postgres://bakery_app:$BAKERY_LOCAL_APP_PASSWORD@postgres:5432/bakery"; exec node --permission --allow-fs-read=/workspace --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/server/src/dispatch.ts',
     ], { env: this.stackEnvironment() });
     this.dispatcherContainer = dispatcher.stdout.trim().split("\n").at(-1)
       ?.trim() ?? "";
@@ -2321,14 +2364,14 @@ export async function main(args: readonly string[]): Promise<number> {
   } catch (error) {
     console.error(errorMessage(error));
     console.error(
-      "usage: deno run --allow-all scripts/evidence/prove-m1.ts --out <dir> [--keep-stack-on-failure]",
+      "usage: node scripts/evidence/prove-m1.ts --out <dir> [--keep-stack-on-failure]",
     );
     return 2;
   }
   const controller = new AbortController();
   const onSignal = () => controller.abort();
-  Deno.addSignalListener("SIGINT", onSignal);
-  Deno.addSignalListener("SIGTERM", onSignal);
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
   try {
     const manifest = await runM1Proof({
       ...parsed,
@@ -2344,11 +2387,11 @@ export async function main(args: readonly string[]): Promise<number> {
     console.error(`M1 proof failed: ${errorMessage(error)}`);
     return 1;
   } finally {
-    Deno.removeSignalListener("SIGINT", onSignal);
-    Deno.removeSignalListener("SIGTERM", onSignal);
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
   }
 }
 
 if (import.meta.main) {
-  Deno.exit(await main(Deno.args));
+  process.exit(await main(process.argv.slice(2)));
 }
