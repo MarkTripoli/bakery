@@ -630,9 +630,9 @@
 }
 .ui-description-item__avatar {
   align-items: center;
-  background: var(--bg-subtle); /* auth.css:8 .avatar */
+  background: var(--bg-subtle);
   block-size: 36px; /* auth.css:8 .avatar */
-  border-radius: var(--radius-md); /* auth.css:8 .avatar 6px */
+  border-radius: var(--radius-md);
   color: var(--ink-primary);
   display: flex;
   flex: none;
@@ -717,7 +717,7 @@
   min-inline-size: 190px; /* auth.css:22 .qr-setup>.stack */
 }
 .ui-setup-key {
-  background: var(--bg-subtle); /* auth.css:10 .code */
+  background: var(--bg-subtle);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-sm);
   font: var(--type-setup-key); /* auth.css:22 .setup-key */
@@ -730,7 +730,7 @@
   font: var(--type-otp);
 }
 .ui-backup-code-list {
-  background: var(--bg-subtle); /* auth.css:23 .backup-code-list */
+  background: var(--bg-subtle);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-sm);
   display: grid;

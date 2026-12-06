@@ -55,7 +55,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-button {
   max-inline-size: 100%;
   overflow-wrap: anywhere;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
 }
 .ui-icon-button {
   inline-size: max(var(--size-icon-button), var(--target-min));
@@ -468,7 +468,7 @@ input.ui-one-time-code-input {
   font: var(--text-body);
   min-block-size: max(var(--size-field), var(--target-min));
   inline-size: 100%;
-  padding: var(--space-2) var(--space-2-5);
+  padding: var(--space-1-5) var(--space-2-5);
 }
 @media (max-width: 743px) {
   input.ui-text-input,
@@ -489,7 +489,7 @@ input.ui-one-time-code-input {
   font: var(--text-body);
   inline-size: 100%;
   min-block-size: max(var(--size-field), var(--target-min));
-  padding: var(--space-2) var(--space-2-5);
+  padding: var(--space-1-5) var(--space-2-5);
   resize: vertical;
 }
 .ui-field input:not([type="checkbox"], [type="radio"], [type="hidden"], .ui-text-input, .ui-password-input__field, .ui-one-time-code-input),
@@ -502,7 +502,7 @@ input.ui-one-time-code-input {
   font: var(--text-body);
   inline-size: 100%;
   min-block-size: max(var(--size-field), var(--target-min));
-  padding: var(--space-2) var(--space-2-5);
+  padding: var(--space-1-5) var(--space-2-5);
 }
 input.ui-text-input::placeholder,
 textarea.ui-text-input::placeholder,
@@ -513,7 +513,8 @@ input.ui-one-time-code-input::placeholder {
 }
 .ui-text-input[aria-invalid="true"],
 .ui-password-input[data-state="invalid"] .ui-password-input__field,
-.ui-one-time-code-input[aria-invalid="true"] {
+.ui-one-time-code-input[aria-invalid="true"],
+.ui-field[data-state="invalid"] :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
   border-color: var(--status-red);
 }
 /* auth.css:21 .otp-input: the six-digit authenticator field is a wider,
