@@ -32,7 +32,14 @@ async function composeArgs(
       stdout: "piped",
       stderr: "piped",
     }).output();
-    assertEquals(output.code, 0, new TextDecoder().decode(output.stderr));
+    const stderr = new TextDecoder().decode(output.stderr);
+    assertEquals(output.code, 0, stderr);
+    assertEquals(
+      stderr.includes(
+        `sudo apparmor_parser -r ${repository}/infra/exec-boundary/apparmor/bakery-server`,
+      ),
+      restriction?.trim() === "1",
+    );
     const [uid, gid, ...args] = new TextDecoder().decode(output.stdout).trim()
       .split("\n");
     return { args, uid, gid };
