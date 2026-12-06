@@ -3,7 +3,6 @@ secrets:
   worker_enrollment_token:
     environment: BAKERY_WORKER_ENROLLMENT_TOKEN
 
-
 services:
   s3-fixture:
     profiles: ["s3-fixture"]
@@ -169,14 +168,28 @@ services:
       retries: 30
 
   migrate:
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
     working_dir: /workspace
     command:
-      - deno
-      - run
-      - --allow-env
-      - --allow-net
-      - --allow-read=apps/server/src/platform/migrations,apps/server/src/modules/auth/migrations,apps/server/src/modules/work/migrations,apps/server/src/modules/projects/migrations,apps/server/src/modules/agents/migrations,apps/server/src/modules/repository-rules/migrations,apps/server/src/modules/artifact-kinds/migrations,apps/server/src/modules/integrations/migrations,apps/server/src/modules/delivery/migrations,apps/server/src/modules/mcp/migrations,apps/server/src/modules/knowledge/migrations,apps/server/src/modules/catalog/migrations
+      - node
+      - --permission
+      - --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+      - --allow-fs-read=.
+      - --allow-fs-read=apps/server/src/platform/migrations
+      - --allow-fs-read=apps/server/src/modules/auth/migrations
+      - --allow-fs-read=apps/server/src/modules/work/migrations
+      - --allow-fs-read=apps/server/src/modules/projects/migrations
+      - --allow-fs-read=apps/server/src/modules/agents/migrations
+      - --allow-fs-read=apps/server/src/modules/repository-rules/migrations
+      - --allow-fs-read=apps/server/src/modules/artifact-kinds/migrations
+      - --allow-fs-read=apps/server/src/modules/integrations/migrations
+      - --allow-fs-read=apps/server/src/modules/delivery/migrations
+      - --allow-fs-read=apps/server/src/modules/mcp/migrations
+      - --allow-fs-read=apps/server/src/modules/knowledge/migrations
+      - --allow-fs-read=apps/server/src/modules/catalog/migrations
       - apps/server/src/tasks.ts
       - migrate
     environment:
