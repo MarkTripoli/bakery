@@ -23,8 +23,10 @@ export type CronErrorCode =
 
 export class CronError extends Error {
   override readonly name = "CronError";
-  constructor(readonly code: CronErrorCode, message: string) {
+  readonly code: CronErrorCode;
+  constructor(code: CronErrorCode, message: string) {
     super(message);
+    this.code = code;
   }
 }
 

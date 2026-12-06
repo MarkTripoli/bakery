@@ -48,8 +48,10 @@ const TEST_ENDPOINT_HOSTS: readonly string[] = [
 ];
 
 export class BackupDestinationInvalid extends Error {
-  constructor(readonly field: "endpoint" | "bucket" | "region" | "prefix") {
+  readonly field: "endpoint" | "bucket" | "region" | "prefix";
+  constructor(field: "endpoint" | "bucket" | "region" | "prefix") {
     super("BACKUP_DESTINATION_INVALID");
+    this.field = field;
   }
 }
 

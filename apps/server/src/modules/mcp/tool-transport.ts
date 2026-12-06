@@ -55,13 +55,22 @@ export const MCP_TOOL_CALL_FAILURES = [
 export type McpToolCallFailure = typeof MCP_TOOL_CALL_FAILURES[number];
 
 export class McpToolCallError extends Error {
+  readonly reason: McpToolCallFailure;
+  readonly providerMessage: string | null;
+  readonly providerCostUsd: number | null;
+  readonly beforeSend: boolean;
   constructor(
-    readonly reason: McpToolCallFailure,
-    readonly providerMessage: string | null = null,
-    readonly providerCostUsd: number | null = null,
-    readonly beforeSend = false,
+    reason: McpToolCallFailure,
+    providerMessage: string | null = null,
+    providerCostUsd: number | null = null,
+    beforeSend = false,
   ) {
     super(reason);
+    this.reason = reason;
+    this.providerMessage = providerMessage;
+    this.providerCostUsd = providerCostUsd;
+    this.beforeSend = beforeSend;
+
     this.name = "McpToolCallError";
   }
 }

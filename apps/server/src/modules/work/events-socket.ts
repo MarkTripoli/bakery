@@ -477,8 +477,11 @@ type ConnectionState = SocketConnection & {
 };
 
 class ScopeRevokedError extends Error {
-  constructor(readonly clock: ClockRow) {
+  readonly clock: ClockRow;
+  constructor(clock: ClockRow) {
     super("EVENTS_SOCKET_SCOPE_REVOKED");
+    this.clock = clock;
+
     this.name = "ScopeRevokedError";
   }
 }

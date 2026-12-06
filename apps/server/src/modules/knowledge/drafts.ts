@@ -65,8 +65,10 @@ export type DraftCandidateFailureKind =
 export class DraftCandidateError extends Error {
   override readonly name = "DraftCandidateError";
 
-  constructor(readonly kind: DraftCandidateFailureKind, message: string) {
+  readonly kind: DraftCandidateFailureKind;
+  constructor(kind: DraftCandidateFailureKind, message: string) {
     super(message);
+    this.kind = kind;
   }
 }
 

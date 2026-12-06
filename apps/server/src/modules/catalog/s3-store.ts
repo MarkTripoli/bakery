@@ -29,10 +29,15 @@ export function mapSkillS3Error(error: unknown): SkillFileStoreError {
 }
 
 export class S3SkillObjectStore implements SkillObjectStore {
+  private readonly client: S3Client;
+  private readonly bucket: string;
   constructor(
-    private readonly client: S3Client,
-    private readonly bucket: string,
-  ) {}
+    client: S3Client,
+    bucket: string,
+  ) {
+    this.client = client;
+    this.bucket = bucket;
+  }
 
   async putIfAbsent(
     key: string,

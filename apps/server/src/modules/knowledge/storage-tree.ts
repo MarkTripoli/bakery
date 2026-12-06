@@ -49,8 +49,11 @@ const MAX_NAME_LENGTH = 255;
 
 /** Thrown for a name or path the tree refuses. Never echoes the input. */
 export class StorageNameError extends Error {
-  constructor(readonly reason: string) {
+  readonly reason: string;
+  constructor(reason: string) {
     super(`STORAGE_NAME_REFUSED:${reason}`);
+    this.reason = reason;
+
     this.name = "StorageNameError";
   }
 }

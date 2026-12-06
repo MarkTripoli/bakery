@@ -495,8 +495,9 @@ async function assertPromotable(
  * value, while an exception cannot.
  */
 export class MemoryPromotionRefused extends StandardError {
+  readonly refusal: string;
   constructor(
-    readonly refusal: string,
+    refusal: string,
     detail: string,
   ) {
     super({
@@ -504,6 +505,7 @@ export class MemoryPromotionRefused extends StandardError {
       detail,
       params: { reason: refusal },
     });
+    this.refusal = refusal;
   }
 }
 
