@@ -1,6 +1,4 @@
-import { once } from "node:events";
 import process from "node:process";
-import { createInterface } from "node:readline/promises";
 import { bakeryDataMigrations } from "./data-migrations.ts";
 import { parseSettingsCommand } from "./modules/auth/application/settings-command.ts";
 import {
@@ -28,6 +26,7 @@ import {
   UpdatePauseRefusal,
 } from "./platform/update-task.ts";
 import { AuthErrorCode } from "./modules/auth/domain/errors.ts";
+import { terminalPrompts } from "./terminal-prompts.ts";
 import {
   authEnvironmentNames,
   readAuthTaskEnvironment,
@@ -78,85 +77,6 @@ function readAuthTaskConfig(databaseConfig: DatabaseConfig) {
     process.exit(78);
   }
   return config.auth;
-}
-
-async function readPrompt(label: string): Promise<string> {
-  const lines = createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-  try {
-    const value = await Promise.race([
-      lines.question(`${label} `),
-      once(lines, "close").then(() => null),
-    ]);
-    if (value === null) throw new Error(AuthErrorCode.BootstrapCancelled);
-    return value;
-  } finally {
-    lines.close();
-  }
-}
-
-async function writeTerminal(value: string): Promise<void> {
-  await new Promise<void>((resolve) => {
-    process.stdout.write(value, () => resolve());
-  });
-}
-
-let pendingInput: number[] = [];
-
-function nextInputChunk(): Promise<Uint8Array | null> {
-  return new Promise((resolve) => {
-    const finish = (chunk: Uint8Array | null) => {
-      process.stdin.off("data", onData);
-      process.stdin.off("end", onEnd);
-      process.stdin.pause();
-      resolve(chunk);
-    };
-    const onData = (chunk: Uint8Array) => finish(chunk);
-    const onEnd = () => finish(null);
-    process.stdin.on("data", onData);
-    process.stdin.once("end", onEnd);
-    process.stdin.resume();
-  });
-}
-
-async function readInputByte(): Promise<number | null> {
-  if (pendingInput.length === 0) {
-    const chunk = await nextInputChunk();
-    if (chunk === null) return null;
-    pendingInput = [...chunk];
-  }
-  return pendingInput.shift() ?? null;
-}
-
-async function readHidden(label: string): Promise<string> {
-  await writeTerminal(label);
-  const bytes: number[] = [];
-  let raw = false;
-  try {
-    process.stdin.setRawMode(true);
-    raw = true;
-    while (true) {
-      const byte = await readInputByte();
-      if (byte === null || byte === 3 || byte === 4) {
-        throw new Error(AuthErrorCode.BootstrapCancelled);
-      }
-      if (byte === 10 || byte === 13) {
-        return new TextDecoder().decode(new Uint8Array(bytes));
-      }
-      if (byte === 8 || byte === 127) {
-        let start = bytes.length - 1;
-        while (start > 0 && (bytes[start] & 0xc0) === 0x80) start--;
-        if (start >= 0) bytes.splice(start);
-      } else if (byte >= 32) {
-        bytes.push(byte);
-      }
-    }
-  } finally {
-    if (raw) process.stdin.setRawMode(false);
-    await writeTerminal("\n");
-  }
 }
 
 function bootstrapErrorCode(error: unknown): string {
@@ -385,10 +305,11 @@ try {
     );
   }
   if (task === "createsuperuser") {
-    const email = await readPrompt("Email:");
-    const displayName = await readPrompt("Display name:");
-    const password = await readHidden("Password: ");
-    const confirmation = await readHidden("Password (again): ");
+    const prompts = terminalPrompts(process.stdin, process.stdout);
+    const email = await prompts.prompt("Email:");
+    const displayName = await prompts.prompt("Display name:");
+    const password = await prompts.hidden("Password: ");
+    const confirmation = await prompts.hidden("Password (again): ");
     if (password !== confirmation) {
       throw new Error(AuthErrorCode.BootstrapPasswordMismatch);
     }
