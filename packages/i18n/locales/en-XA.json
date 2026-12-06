@@ -9681,5 +9681,11 @@
   "library.seatMemory.moreFailed": "⟦Ṁôŕë ëñŧŕïëš çôûļð ñôŧ ƀë ļôàðëð. Ŧŕÿ Šĥôŵ ɱôŕë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.run.memory.some": "⟦Ĝïṽëñ {given, number} ôƒ {total, number} {link}, ñëŵëšŧ ƒïŕšŧ. Ôļðëŕ ôñëš ðïðñ'ŧ ƒïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "tasks.run.memory.all": "⟦{total, plural, one {Given the # {link}.} other {Given all # {link}.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.run.memory.link": "⟦{total, plural, one {memory entry} other {memory entries}} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "tasks.run.memory.link": "⟦{total, plural, one {memory entry} other {memory entries}} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.stepReason.memoryNotApproved": "⟦Ñôƀôðÿ àþþŕôṽëð ŧĥïš ôûŧþûŧ, šô ïŧ ŵàšñ'ŧ šàṽëð ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.stepReason.memoryNotCurrent": "⟦Ŧĥïš ôûŧþûŧ ŵàš ŕëþļàçëð ôŕ ŵïŧĥðŕàŵñ, šô ïŧ ŵàšñ'ŧ šàṽëð ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.run.stepReason.memoryNotText": "⟦Ôñļÿ ŧëẋŧ çàñ ƀë šàṽëð ŧô ɱëɱôŕÿ, àñð ŧĥïš ôûŧþûŧ ïšñ'ŧ ŧëẋŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.run.stepReason.memoryExpired": "⟦Ŧĥïš ôûŧþûŧ ĥàš ëẋþïŕëð, šô ïŧ ŵàšñ'ŧ šàṽëð ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.run.stepReason.memoryBlank": "⟦Ŧĥïš ôûŧþûŧ ïš ëɱþŧÿ, šô ñôŧĥïñĝ ŵàš šàṽëð ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.run.stepReason.memoryTooLarge": "⟦Ŧĥïš ôûŧþûŧ ïš ŧôô ļàŕĝë ŧô šàṽë ŧô ɱëɱôŕÿ. ŧëšŧ çôþÿ ŧëš⟧"
 }

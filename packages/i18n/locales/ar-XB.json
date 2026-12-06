@@ -9681,5 +9681,11 @@
   "library.seatMemory.moreFailed": "⟪More entries could not be loaded. Try Show more again.⟫",
   "tasks.run.memory.some": "⟪Given {given, number} of {total, number} {link}, newest first. Older ones didn't fit.⟫",
   "tasks.run.memory.all": "⟪{total, plural, one {Given the # {link}.} other {Given all # {link}.}}⟫",
-  "tasks.run.memory.link": "⟪{total, plural, one {memory entry} other {memory entries}}⟫"
+  "tasks.run.memory.link": "⟪{total, plural, one {memory entry} other {memory entries}}⟫",
+  "tasks.run.stepReason.memoryNotApproved": "⟪Nobody approved this output, so it wasn't saved to memory.⟫",
+  "tasks.run.stepReason.memoryNotCurrent": "⟪This output was replaced or withdrawn, so it wasn't saved to memory.⟫",
+  "tasks.run.stepReason.memoryNotText": "⟪Only text can be saved to memory, and this output isn't text.⟫",
+  "tasks.run.stepReason.memoryExpired": "⟪This output has expired, so it wasn't saved to memory.⟫",
+  "tasks.run.stepReason.memoryBlank": "⟪This output is empty, so nothing was saved to memory.⟫",
+  "tasks.run.stepReason.memoryTooLarge": "⟪This output is too large to save to memory.⟫"
 }
