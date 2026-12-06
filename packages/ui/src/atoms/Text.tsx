@@ -25,6 +25,7 @@ export type TextProps =
       | "captionInk"
       | "positive"
       | "error"
+      | "warning"
       | "field-preview"
       | "responsive-hint";
   };

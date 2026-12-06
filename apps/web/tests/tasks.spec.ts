@@ -482,6 +482,32 @@ test("the panel opens on the first row shown, not the first task returned", asyn
   ).toHaveText((await first.locator(".ui-task-queue__title").textContent())!);
 });
 
+test("the Work header counts only the tasks still open", async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 743,
+    "a phone shows the total on the All work tab instead",
+  );
+  await stillQueue(
+    page,
+    [
+      ["waiting_input", false],
+      ["queued", false],
+      ["draft", false],
+      ["completed", false],
+      ["failed", false],
+      ["canceled", false],
+      ["failed", true],
+    ].map(([status, stopped], index) => ({
+      ...stillTasks[index],
+      status,
+      stopped,
+    })),
+  );
+  await expect(page.getByRole("link", { name: stillTasks[6].title }))
+    .toBeVisible();
+  await expect(page.getByText("3 open tasks", { exact: true })).toBeVisible();
+});
+
 test("the Work list says each thing once and has no empty tabs", async ({ page }) => {
   await stillQueue(page, stillTasks);
   await expect(page.getByRole("link", { name: stillTasks[0].title }))
