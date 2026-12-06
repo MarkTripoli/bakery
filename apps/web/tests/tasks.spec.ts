@@ -2369,7 +2369,11 @@ test("a step that ran past its time limit says so, and its row keeps only its ba
   await expect(notice).toContainText(
     "Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.",
   );
-  await expect(page.getByText("Stopped the run")).toHaveCount(0);
+  const stepRow = timeline(page).getByRole("listitem").filter({
+    hasText: "Build",
+  });
+  await expect(stepRow).toHaveCount(1);
+  await expect(stepRow).not.toContainText("Stopped the run");
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeEnabled();
   await still(page, "step-time-stop");
