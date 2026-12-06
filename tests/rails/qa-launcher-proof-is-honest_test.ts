@@ -214,7 +214,7 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
   // sandbox. The probe had never described anything end to end. This runs the
   // real worker with the flags the launcher derives from a real frame, on a real
   // file, and requires a description.
-  const { workerPermission } = await import(
+  const { workerArguments, workerPermission } = await import(
     new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url).href
   );
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-worker-" });
@@ -222,22 +222,24 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
   await Deno.writeTextFile(file, "probe-fixture-bytes\n");
   const frame = JSON.stringify({ path: file, sizeBytes: 20 });
   const permission = workerPermission(frame, dir);
-  assertEquals(permission, `--allow-read=${file}`);
+  assertEquals(permission, `--allow-fs-read=${file}`);
+  const repositoryRoot = new URL("../../", import.meta.url).pathname.replace(
+    /\/$/,
+    "",
+  );
   const worker = new URL(
     "../../apps/server/src/modules/knowledge/probe-worker.ts",
     import.meta.url,
   ).pathname;
-  const run = async (args: string[]) => {
-    const child = new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--cached-only",
-        "--no-prompt",
-        "--deny-import",
-        "--frozen",
-        ...args,
-        worker,
-      ],
+  const run = async (grant: string) => {
+    const [node, ...args] = workerArguments({
+      node: "node",
+      repositoryRoot,
+      permission: grant,
+      worker,
+    });
+    const child = new Deno.Command(node, {
+      args,
       stdin: "piped",
       stdout: "piped",
     }).spawn();
@@ -248,11 +250,11 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
     await child.status;
     return out;
   };
-  const described = await run([permission]);
+  const described = await run(permission);
   assertEquals(described.includes('"status":"described"'), true, described);
   assertEquals(described.includes('"byteLength":20'), true, described);
   // And without it, the defect QA found: the same worker cannot read the file.
-  const refused = await run([]);
+  const refused = await run(`--allow-fs-read=${repositoryRoot}`);
   assertEquals(refused.includes('"code":"unreadable"'), true, refused);
   await Deno.remove(dir, { recursive: true });
 });
