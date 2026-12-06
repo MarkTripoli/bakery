@@ -24,7 +24,6 @@
     "build": "deno check src/env.ts"
   },
   "dependencies": {
-    "@sentry/core": "11.20.0",
     "@sentry/node": "10.78.0",
     "zod": "4.6.7"
   }
