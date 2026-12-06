@@ -31,11 +31,8 @@ import {
   type RunWait,
 } from "./human-approval.ts";
 import { PersonSeatStepInputSchema } from "./person-seat.ts";
-import {
-  ENDED_RUN_STATUS_LIST,
-  type EndedRun,
-  endTaskWithRun,
-} from "./run-end.ts";
+import { ENDED_RUN_STATUS_LIST } from "./ended-runs.ts";
+import { type EndedRun, endTaskWithRun } from "./run-end.ts";
 
 /**
  * The writers behind the `human.approval` step.

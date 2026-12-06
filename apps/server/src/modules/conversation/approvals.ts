@@ -48,7 +48,7 @@ import {
   effectiveApprovalPolicy,
   REVIEW_STAGE,
 } from "../work/stage-policy.ts";
-import { ENDED_RUN_STATUS_LIST } from "../work/run-end.ts";
+import { ENDED_RUN_STATUS_LIST } from "../work/ended-runs.ts";
 import {
   DEFAULT_QUESTION_TTL_SECONDS,
   queueAgentRequest,
