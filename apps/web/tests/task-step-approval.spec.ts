@@ -65,6 +65,7 @@ const stepRow = (stepId: string, stepKey: string, status: string) => ({
   runId,
   stepKey,
   iteration: 1,
+  seatMemory: null,
   status,
   input: {},
   output: null,

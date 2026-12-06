@@ -73,10 +73,25 @@ const RUN_STEP_HANDOFF_MANIFEST_COLUMN =
   "order by manifest.created_at desc, manifest.id desc limit 1) " +
   "as handoff_manifest";
 
+const RUN_STEP_SEAT_MEMORY_COLUMN = "(select json_build_object(" +
+  "'given', jsonb_array_length(run_steps.dispatch -> 'seatMemory' -> 'entries'), " +
+  "'leftOut', (run_steps.dispatch -> 'seatMemory' ->> 'omitted')::int, " +
+  "'workflowId', version.workflow_id, " +
+  "'seatKey', run_steps.dispatch -> 'seatMemory' ->> 'seat') " +
+  "from bakery.workflow_runs run " +
+  "join bakery.workflow_versions version " +
+  "on version.organization_id = run.organization_id " +
+  "and version.id = run.workflow_version_id " +
+  "where run.organization_id = run_steps.organization_id " +
+  "and run.id = run_steps.run_id " +
+  "and jsonb_typeof(run_steps.dispatch -> 'seatMemory' -> 'entries') = 'array' " +
+  "and jsonb_typeof(run_steps.dispatch -> 'seatMemory' -> 'seat') = 'string') " +
+  "as seat_memory";
+
 export const RUN_STEP_COLUMNS =
   "id, run_id, step_key, position, iteration, status, input, output, error, " +
   "started_at, finished_at, created_at, updated_at, version, " +
-  RUN_STEP_HANDOFF_MANIFEST_COLUMN;
+  RUN_STEP_HANDOFF_MANIFEST_COLUMN + ", " + RUN_STEP_SEAT_MEMORY_COLUMN;
 
 type CursorQuery = z.output<typeof contractSchemas.CursorQuery>;
 type RunOutput = z.output<typeof contractSchemas.Run>;
@@ -135,6 +150,12 @@ export type RunStepRow = {
   updated_at: Date | string;
   version: number;
   handoff_manifest: { id: string; status: string; savedAt: string } | null;
+  seat_memory?: {
+    given: number;
+    leftOut: number | null;
+    workflowId: string;
+    seatKey: string;
+  } | null;
 };
 
 type KeysetRunRow = RunRow & { cursor_created_at: string };
@@ -261,6 +282,19 @@ export function toRunStep(row: RunStepRow): RunStepOutput {
     updatedAt: toIso(row.updated_at),
     version: Number(row.version),
     handoffManifest: toStepHandoffManifest(row.handoff_manifest),
+    seatMemory: toStepSeatMemory(row.seat_memory),
+  };
+}
+
+function toStepSeatMemory(
+  value: RunStepRow["seat_memory"],
+): RunStepOutput["seatMemory"] {
+  if (value === null || value === undefined) return null;
+  return {
+    given: Number(value.given),
+    leftOut: Number(value.leftOut ?? 0),
+    workflowId: value.workflowId,
+    seatKey: value.seatKey,
   };
 }
 

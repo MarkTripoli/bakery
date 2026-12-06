@@ -2828,12 +2828,30 @@ function projection(
     !record(definition) || !Array.isArray(definition.fields) ||
     !record(definition.fieldTypes)
   ) throw new Error(`malformed projection: ${name}`);
-  const shape: Record<string, Schema> = {};
   assertDefinitionBoundsUsed(
     definition,
     name,
     definition.fields.filter(text),
   );
+  return described(
+    objectBounded(
+      strictObject(projectionShape(name, definition, source)),
+      definition,
+      name,
+    ),
+    schemaDescription(definition.description, name, "safe projection"),
+  );
+}
+
+function projectionShape(
+  name: string,
+  definition: JsonObject,
+  source: JsonObject,
+): Record<string, Schema> {
+  if (
+    !Array.isArray(definition.fields) || !record(definition.fieldTypes)
+  ) throw new Error(`malformed projection: ${name}`);
+  const shape: Record<string, Schema> = {};
   for (const field of definition.fields) {
     if (!text(field) || denied.has(field)) {
       throw new Error(
@@ -2879,10 +2897,7 @@ function projection(
     }
     shape[field] = schema;
   }
-  return described(
-    objectBounded(strictObject(shape), definition, name),
-    schemaDescription(definition.description, name, "safe projection"),
-  );
+  return shape;
 }
 
 function pageSchema(
@@ -2894,7 +2909,14 @@ function pageSchema(
   if (!text(definition.pageOf)) throw new Error(`malformed page: ${name}`);
   const item = definition.pageOf;
   const envelope = record(source.pageEnvelope) ? source.pageEnvelope : {};
-  assertDefinitionBoundsUsed(definition, name, ["items", "nextCursor"]);
+  const pageFields = Array.isArray(definition.fields)
+    ? definition.fields.filter(text)
+    : [];
+  assertDefinitionBoundsUsed(definition, name, [
+    "items",
+    "nextCursor",
+    ...pageFields,
+  ]);
   assertDefinitionBoundsUsed(
     envelope,
     "pageEnvelope",
@@ -2933,6 +2955,9 @@ function pageSchema(
       child = optionalSchema(child, `${name}.${fieldName} may be omitted.`);
     }
     shape[fieldName] = child;
+  }
+  if (pageFields.length) {
+    Object.assign(shape, projectionShape(name, definition, source));
   }
   return described(strictObject(shape), `Cursor page of ${item}.`);
 }

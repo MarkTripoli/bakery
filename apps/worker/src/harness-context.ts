@@ -118,6 +118,7 @@ export async function prepareHarnessContext(options: {
         outputs: [],
         facts: slice.facts?.facts ?? [],
         factsOmitted: slice.facts?.omitted ?? 0,
+        seatMemory: slice.seatMemory ?? null,
         contextDir,
         outputDir: options.workDir,
       },

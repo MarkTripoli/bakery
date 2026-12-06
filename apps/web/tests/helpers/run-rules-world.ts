@@ -85,6 +85,7 @@ const step = (id: string, stepKey: string, n: number) => ({
   runId: RUN_ID,
   stepKey,
   iteration: 1,
+  seatMemory: null,
   status: "completed",
   input: {},
   output: null,

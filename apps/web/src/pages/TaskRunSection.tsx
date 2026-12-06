@@ -34,6 +34,7 @@ import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
 import { TaskRunRevision } from "./TaskRunRevision.tsx";
 import { StepReviewLines } from "./TaskRunStepReview.tsx";
+import { SeatMemoryLine } from "./SeatMemoryLine.tsx";
 import { TaskRunOutput } from "./TaskRunOutput.tsx";
 import { TaskRunControls } from "./TaskRunControls.tsx";
 import {
@@ -914,6 +915,20 @@ export function TaskRunSection(
       ),
     };
   };
+  const withSeatMemory = (row: DescribedRow): DescribedRow => {
+    const memory = steps.data?.items.find((item) => item.id === row.id)
+      ?.seatMemory;
+    if (!memory || memory.given + memory.leftOut === 0) return row;
+    return {
+      ...row,
+      description: (
+        <UI.Stack gap="tight">
+          <SeatMemoryLine memory={memory} />
+          <span>{row.description}</span>
+        </UI.Stack>
+      ),
+    };
+  };
   const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -982,8 +997,10 @@ export function TaskRunSection(
               saidAbove: saidUnderHeading,
               stopSaysNothing: timeStop !== null,
             },
-          ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
-            .map(withTurnBadge),
+          ).map(withPhaseTitle).map(withReview).map(withSeatMemory).map(
+            withGiven,
+          )
+            .map(withSteered).map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),

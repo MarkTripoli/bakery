@@ -105,6 +105,7 @@ import {
   type LogicalInvocationKey,
 } from "./invocation-contract.ts";
 import { chooseStepFacts } from "../knowledge/step-facts.ts";
+import { chooseSeatMemory, seatOfStepKey } from "../knowledge/seat-memory.ts";
 import { type AuthoritativeState, decideResume } from "./resume-decision.ts";
 import {
   recordNotesDelivered,
@@ -2978,6 +2979,43 @@ export function createBakeryPostgresWorkflowRepository(options: {
                 row.runId,
                 row.runStepId,
                 JSON.stringify(stepFacts),
+              ],
+            );
+          }
+        }
+        const seat = planDispatch === undefined
+          ? null
+          : seatOfStepKey(row.runSnapshot, row.stepKey);
+        if (seat !== null) {
+          const workflow = await transaction.query<
+            { workflowId: string; starterPrincipalId: string }
+          >(
+            `select version.workflow_id as "workflowId",
+                    run.requested_by as "starterPrincipalId"
+               from bakery.workflow_runs run
+               join bakery.workflow_versions version
+                 on version.organization_id = run.organization_id
+                and version.id = run.workflow_version_id
+              where run.organization_id = $1 and run.id = $2`,
+            [row.organizationId, row.runId],
+          );
+          const scope = workflow.rows[0];
+          if (scope !== undefined) {
+            const seatMemory = await chooseSeatMemory(transaction, {
+              organizationId: row.organizationId,
+              workflowId: scope.workflowId,
+              seat,
+              starterPrincipalId: scope.starterPrincipalId,
+            });
+            await transaction.query(
+              `update bakery.run_steps
+                  set dispatch = dispatch || jsonb_build_object('seatMemory', $4::jsonb)
+                where organization_id = $1 and run_id = $2 and id = $3`,
+              [
+                row.organizationId,
+                row.runId,
+                row.runStepId,
+                JSON.stringify(seatMemory),
               ],
             );
           }

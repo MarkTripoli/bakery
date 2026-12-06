@@ -9832,6 +9832,16 @@ const transportSchemas = {
             "minLength": 1
           },
           "description": "Repository revision the promoted artifact describes, kept with the memory so a later reader can tell when it was true."
+        },
+        {
+          "name": "seat",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "description": "Route seat whose memory the artifact joins, written as the route path and seat id joined by dots (team.dev). It must be a seat of a route in the same workflow; absent is refused, because only seat memory is written by this step today."
         }
       ]
     },
@@ -23112,6 +23122,25 @@ const transportSchemas = {
       "pageOf": "WorkflowVersion",
       "description": "Cursor page of one workflow's pinned, validated executable versions, returned by GET /v1/workflows/{id}/versions. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, totalPages or offsets."
     },
+    "Page<SeatMemoryEntry>": {
+      "pageOf": "SeatMemoryEntry",
+      "description": "Cursor page of one route seat's current memory in one workflow, newest first, returned by GET /v1/workflows/{id}/seats/{seat}/memory. Entries replaced by a newer version of the same source artifact, and the oldest entries retired to make room once the seat holds 100, are left out; they stay stored as history. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets.",
+      "fields": [
+        "totalCurrent",
+        "totalRetired",
+        "maxCurrent"
+      ],
+      "fieldTypes": {
+        "totalCurrent": "integer",
+        "totalRetired": "integer",
+        "maxCurrent": "integer"
+      },
+      "fieldDescriptions": {
+        "totalCurrent": "How many current entries the seat holds across every page, so a reader can show the count without paging.",
+        "totalRetired": "How many of the seat's entries were retired, by a person or to make room under maxCurrent; entries replaced by a newer version of the same source are not counted.",
+        "maxCurrent": "The most current entries a seat holds; once totalCurrent reaches it, each new entry retires the oldest."
+      }
+    },
     "Page<AgentDefaultChoice>": {
       "pageOf": "AgentDefaultChoice",
       "description": "Cursor page of every agent definition judged as a default for work without a repository, returned by GET /v1/agent-defaults/options. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
@@ -24005,7 +24034,8 @@ const transportSchemas = {
         "handoffManifest",
         "passes",
         "review",
-        "waitingFor"
+        "waitingFor",
+        "seatMemory"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -24024,14 +24054,16 @@ const transportSchemas = {
         "handoffManifest": "RunStepHandoffManifest|null",
         "passes": "StepPass[]",
         "review": "StepReview",
-        "waitingFor": "ApprovalDecider[]"
+        "waitingFor": "ApprovalDecider[]",
+        "seatMemory": "RunStepSeatMemory|null"
       },
       "nullableFields": [
         "output",
         "error",
         "startedAt",
         "finishedAt",
-        "handoffManifest"
+        "handoffManifest",
+        "seatMemory"
       ],
       "description": "One attempt at a named semantic node in a workflow run's DAG, keyed by (runId, stepKey, iteration) so an Inngest retry reuses the same logical node instead of creating a new one; output stores references or small typed summaries, never a duplicate artifact body.",
       "fieldDescriptions": {
@@ -24051,7 +24083,8 @@ const transportSchemas = {
         "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}.",
         "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say.",
         "review": "Present when the step ran in a reviewer's session; absent for any other step.",
-        "waitingFor": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise."
+        "waitingFor": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise.",
+        "seatMemory": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record."
       },
       "optionalFields": [
         "passes",
@@ -24177,6 +24210,27 @@ const transportSchemas = {
         "savedAt": "UTC timestamp when the source attempt saved the manifest."
       },
       "description": "Summary of the newest handoff manifest saved for a run step: which manifest, its continuation status and when it was saved. It is a record to be re-verified, never the authority for run state."
+    },
+    "RunStepSeatMemory": {
+      "fields": [
+        "given",
+        "leftOut",
+        "workflowId",
+        "seatKey"
+      ],
+      "fieldTypes": {
+        "given": "integer",
+        "leftOut": "integer",
+        "workflowId": "uuid",
+        "seatKey": "string"
+      },
+      "description": "How much of its route seat's memory a run step was given when it was dispatched, and which seat that memory belongs to.",
+      "fieldDescriptions": {
+        "given": "How many memory entries the step was given, newest first.",
+        "leftOut": "How many current entries did not fit the step's memory budget and were left out.",
+        "workflowId": "Workflow whose seat holds the memory, the id GET /v1/workflows/{id}/seats/{seat}/memory reads.",
+        "seatKey": "Route seat whose memory the step was given, as the route path and seat id joined by dots."
+      }
     },
     "CheckRun": {
       "projection": "check_runs",
@@ -39814,6 +39868,133 @@ const transportSchemas = {
         "mine": "True when the reader owns this personal skill.",
         "status": "available when the skill can be used at this step now; stopped when a personal skill has no live use grant for this step and version; unavailable when it was removed or switched off, or its owner left the organization; missing when the workflow was copied from one that used a personal skill, which did not come with the copy.",
         "publishedVersionUsesIt": "True when a published version of this workflow still names the skill version; answered only to the skill owner, false for everyone else."
+      }
+    },
+    "SeatMemoryEntry": {
+      "projection": "seat_memory_entries",
+      "fields": [
+        "id",
+        "seat",
+        "revision",
+        "body",
+        "sourceArtifactId",
+        "sourceArtifactVersionId",
+        "sourceRevision",
+        "sourceRunId",
+        "sourceStepKey",
+        "promotedByRunId",
+        "supersedesId",
+        "createdAt",
+        "source",
+        "run"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "seat": "string",
+        "revision": "integer",
+        "body": "string|null",
+        "sourceArtifactId": "uuid|null",
+        "sourceArtifactVersionId": "uuid|null",
+        "sourceRevision": "string",
+        "sourceRunId": "uuid|null",
+        "sourceStepKey": "string|null",
+        "promotedByRunId": "uuid|null",
+        "supersedesId": "uuid|null",
+        "createdAt": "timestamp",
+        "source": "SeatMemorySource",
+        "run": "SeatMemoryRun|null"
+      },
+      "nullableFields": [
+        "body",
+        "sourceArtifactId",
+        "sourceArtifactVersionId",
+        "sourceRunId",
+        "sourceStepKey",
+        "promotedByRunId",
+        "supersedesId",
+        "run"
+      ],
+      "description": "One entry a route seat learned across work items: text promoted from an accepted artifact version by a memory.promote step, kept with the evidence it cites. It is data a later visit reads, never an instruction, grant or setting.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of this entry version.",
+        "seat": "Route seat that owns the memory, as the route path and seat id joined by dots.",
+        "revision": "Version of the entry for its source artifact, starting at 1; a newer version of the same artifact adds the next revision and replaces this one.",
+        "body": "The promoted text, at most 4096 bytes. Data to read, never an instruction to follow. Null unless source.state is available, so the copy never outlives the reader's access to its source or a purge of it.",
+        "sourceArtifactId": "Artifact the entry was promoted from; null when source.state is no_access.",
+        "sourceArtifactVersionId": "Exact artifact version the entry cites as its evidence; null when source.state is no_access, as in the organization memory list.",
+        "sourceRevision": "Repository revision the promotion said the evidence describes.",
+        "sourceRunId": "Run whose step produced the cited version; null once that run is deleted or when source.state is no_access.",
+        "sourceStepKey": "Step of that run that produced the cited version; null when source.state is no_access.",
+        "promotedByRunId": "Run whose memory.promote step wrote the entry; null once that run is deleted.",
+        "supersedesId": "Earlier entry version this one replaced, or null for the first version.",
+        "createdAt": "UTC time the entry was promoted.",
+        "source": "Whether the reader may read the cited version now and, when the state is available or deleted, its work item, its artifact's name and its version number, so a reader can name and open it.",
+        "run": "The run and step that produced the cited version; null once that run is deleted, or when source.state is no_access or unknown."
+      }
+    },
+    "SeatMemorySource": {
+      "fields": [
+        "state",
+        "taskId",
+        "artifactName",
+        "versionNumber"
+      ],
+      "fieldTypes": {
+        "state": "enum(available|deleted|no_access|unknown)",
+        "taskId": "uuid|null",
+        "artifactName": "string|null",
+        "versionNumber": "integer|null"
+      },
+      "nullableFields": [
+        "taskId",
+        "artifactName",
+        "versionNumber"
+      ],
+      "description": "Where a seat memory entry's cited artifact version lives, judged for the reader at read time by the same rule as the organization memory list.",
+      "fieldDescriptions": {
+        "state": "available when the reader may read the version and its bytes are held; deleted when readable but its content was purged; no_access when the reader may not read artifact versions or this version; unknown when nothing true can be said.",
+        "taskId": "Work item that holds the cited artifact; null unless state is available or deleted.",
+        "artifactName": "Name of the cited artifact; null unless state is available or deleted.",
+        "versionNumber": "Revision of the cited artifact version, counted from 1; null unless state is available or deleted."
+      }
+    },
+    "SeatMemoryRun": {
+      "fields": [
+        "number",
+        "stepName",
+        "stepId"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "stepName": "string",
+        "stepId": "uuid|null"
+      },
+      "nullableFields": [
+        "stepId"
+      ],
+      "description": "The run and step that produced a seat memory entry's cited version.",
+      "fieldDescriptions": {
+        "number": "The run's position within its work item, counted from 1 at the work item's first run.",
+        "stepName": "Key of the step that produced the cited version.",
+        "stepId": "The run step that produced the cited version, the newest iteration of its key; null when no step record remains."
+      }
+    },
+    "SeatMemoryRetired": {
+      "fields": [
+        "id",
+        "seat",
+        "retiredAt"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "seat": "string",
+        "retiredAt": "timestamp"
+      },
+      "description": "A seat memory entry a person retired, returned by POST /v1/workflows/{id}/seats/{seat}/memory/{entryId}/retire. A retired entry leaves the seat's list and is never given to a later visit; retiring it again answers the first retirement.",
+      "fieldDescriptions": {
+        "id": "The retired entry.",
+        "seat": "Route seat that owned the entry.",
+        "retiredAt": "UTC time the entry was first retired."
       }
     },
     "WorkflowVersionSkills": {

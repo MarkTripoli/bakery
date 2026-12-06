@@ -24,6 +24,7 @@ import type {
   ContextDocument,
   ContextFactEntry,
   ContextInputEntry,
+  ContextSeatMemory,
   LazyContextInputEntry,
 } from "./context-document.ts";
 import {
@@ -158,6 +159,7 @@ export type ContextDocumentFacts = {
   readonly outputs: readonly string[];
   readonly facts?: readonly ContextFactEntry[];
   readonly factsOmitted?: number;
+  readonly seatMemory?: ContextSeatMemory | null;
   readonly contextDir: string;
   readonly outputDir: string;
 };
@@ -291,6 +293,7 @@ export async function seedContext(
     ...(lazyEntries.length > 0 ? { lazyInputs: lazyEntries } : {}),
     facts: facts.facts ?? [],
     factsOmitted: facts.factsOmitted ?? 0,
+    seatMemory: facts.seatMemory ?? null,
     contextDir: facts.contextDir,
     outputDir: facts.outputDir,
   };

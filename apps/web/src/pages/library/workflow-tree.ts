@@ -131,7 +131,9 @@ const record = (value: unknown): Record<string, unknown> =>
 
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 
-function withKind(node: Record<string, unknown>): Record<string, unknown> {
+export function withKind(
+  node: Record<string, unknown>,
+): Record<string, unknown> {
   if (text(node.kind) !== "" || typeof node.uses === "string") return node;
   if (node.branch !== undefined) {
     const branch = record(node.branch);
