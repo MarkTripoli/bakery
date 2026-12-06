@@ -191,10 +191,10 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assertEquals(serverBuild?.target, "tooling");
   const serverDockerfile = await Deno.readTextFile("apps/server/Dockerfile");
   assert(
-    /^FROM denoland\/deno:2\.9\.8@sha256:[0-9a-f]{64} AS tooling$/m.test(
+    /^FROM node:24\.[0-9.]+-[a-z]+-slim@sha256:[0-9a-f]{64} AS tooling$/m.test(
       serverDockerfile,
     ),
-    "the server tooling image must use a digest-pinned Deno base",
+    "the server tooling image must use a digest-pinned Node 24 base",
   );
   for (const name of ["postgres", "redis", "inngest", "server"]) {
     assert(services[name].healthcheck, `${name} must have a health check`);
@@ -332,4 +332,6 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assert(inngestCommand.includes("URI-safe"));
   const serverCommand = (services.server.command ?? []).join(" ");
   assert(serverCommand.includes("URI-safe"));
+  assert(serverCommand.includes("exec bash scripts/run-main.sh"));
+  assert(!serverCommand.includes("deno"));
 });

@@ -200,32 +200,66 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
   );
 });
 
-Deno.test("server image bakes the Deno cache and requires the release marker", async () => {
+Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, and requires the release marker", async () => {
   const dockerfile = await read("apps/server/Dockerfile");
-  assertMatch(dockerfile, /^ENV DENO_DIR=\/deno-dir$/m);
+  assertMatch(
+    dockerfile,
+    /^FROM node:24\.[0-9.]+-[a-z]+-slim@sha256:[0-9a-f]{64} AS tooling$/m,
+  );
+  assert(
+    !/deno/i.test(
+      withoutComments(dockerfile).replaceAll("/home/deno", "").replace(
+        "! command -v deno",
+        "",
+      ),
+    ),
+  );
+  for (
+    const tool of [
+      "bubblewrap",
+      "libc-bin",
+      "coreutils",
+      "util-linux",
+      "procps",
+      "git",
+      "tini",
+      "bash",
+    ]
+  ) {
+    assert(
+      dockerfile.includes(`    ${tool} \\`) ||
+        dockerfile.includes(`    ${tool};`),
+      tool,
+    );
+  }
+  for (
+    const path of [
+      "/usr/local/bin/node",
+      "/usr/bin/bwrap",
+      "/usr/bin/ldd",
+      "/usr/bin/env",
+      "/usr/bin/readlink",
+      "/usr/bin/mktemp",
+    ]
+  ) {
+    assert(dockerfile.includes(`test -x ${path}`), path);
+  }
+  assert(
+    dockerfile.includes("! command -v deno"),
+    "the image must not ship Deno",
+  );
   assert(dockerfile.includes("test -s /workspace/.bakery-release-sha"));
   assert(
     dockerfile.includes("--ignore-scripts"),
     "install must not run prepare",
   );
   assert(dockerfile.includes("--frozen-lockfile"));
-  for (
-    const entrypoint of [
-      "apps/server/src/main.ts",
-      "apps/server/src/dispatch.ts",
-      "apps/server/src/tasks.ts",
-      "apps/server/scripts/run-dispatch.ts",
-      "apps/server/scripts/bootstrap-database.ts",
-    ]
-  ) {
-    assert(
-      dockerfile.includes(entrypoint),
-      `deno cache must cover ${entrypoint}`,
-    );
+  for (const stage of dockerfile.split(/^FROM /m).slice(1)) {
+    if (stage.includes(" AS build")) continue;
+    const users = [...stage.matchAll(/^USER (\S+)$/gm)].map((m) => m[1]);
+    assertEquals(users.at(-1), "1000:1000", "image stages must drop root");
   }
   const runtime = dockerfile.split("AS runtime")[1];
-  assert(/^USER deno$/m.test(runtime), "runtime stage must drop root");
-  // The Deno base ENTRYPOINT would leave the full container environment in PID 1.
   assertMatch(runtime, /^ENTRYPOINT \[\]$/m);
   const entrypoint = withoutComments(
     await read("infra/railway/server-entrypoint.sh"),
@@ -243,7 +277,7 @@ Deno.test("server image bakes the Deno cache and requires the release marker", a
   );
   assertMatch(
     runMain,
-    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" node --permission --allow-child-process/,
+    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" "\$boundary" "\$\{boundary_arguments\[@\]\}" -- \\\n\s+"\$node_binary" --permission --allow-child-process/,
   );
   assert(
     !runMain.includes("  BAKERY_RUN_MAIN_INIT\n"),

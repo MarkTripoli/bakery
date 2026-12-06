@@ -84,15 +84,14 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
   );
 });
 
-Deno.test("the container grants the server exactly the draft and git launchers and stat, and nothing else to run", async () => {
+Deno.test("the container starts the server through run-main.sh and grants nothing to run on its own", async () => {
   const compose = await read("infra/compose.yaml");
-  const grants = [...compose.matchAll(/--allow-run=([^\s"]+)/g)].map((m) =>
-    m[1]
+  assert(
+    compose.includes(
+      "          cd apps/server\n          exec bash scripts/run-main.sh\n",
+    ),
   );
-  assertEquals(grants, [
-    `${DRAFT_WORKER_LAUNCHER},/workspace/infra/server-exec/git.mjs,/usr/bin/stat`,
-  ]);
-  assert(!/--allow-run(?!=)/.test(compose), "an unscoped --allow-run");
+  assert(!/--allow-run/.test(compose), "a Deno run grant");
   assert(!/--allow-all|\s-A\s/.test(compose), "--allow-all");
 });
 
@@ -134,7 +133,7 @@ Deno.test("the launcher refuses to start the worker without the boundary", async
   }
 });
 
-Deno.test("the server container runs under the draft worker's seccomp profile and adds no capabilities", async () => {
+Deno.test("the server container runs as uid 1000 under the exec boundary's seccomp profile with every capability dropped", async () => {
   const compose = await read("infra/compose.yaml");
   const start = compose.indexOf("\n  server:\n");
   assert(start >= 0, "no server service");
@@ -143,11 +142,16 @@ Deno.test("the server container runs under the draft worker's seccomp profile an
   const server = next < 0 ? rest : rest.slice(0, next + 1);
   assert(
     server.includes(
-      "    security_opt:\n      - seccomp=./draft-worker/seccomp.json\n",
+      '    user: "1000:1000"\n    cap_drop: ["ALL"]\n    security_opt:\n      - seccomp=./exec-boundary/seccomp.json\n      - no-new-privileges:true\n      - systempaths=unconfined\n',
     ),
-    "the server service does not use the draft worker seccomp profile",
+    "the server service does not run under the exec boundary profile",
   );
-  assert(!/cap_add|privileged|unconfined/.test(server), "added privilege");
+  assert(!/cap_add|privileged|apparmor/.test(server), "added privilege");
+  assertEquals(server.match(/unconfined/g), ["unconfined"]);
+  const boundaryProfile = JSON.parse(
+    await read("infra/exec-boundary/seccomp.json"),
+  ) as { defaultAction: string };
+  assertEquals(boundaryProfile.defaultAction, "SCMP_ACT_ERRNO");
   const profile = JSON.parse(await read("infra/draft-worker/seccomp.json")) as {
     defaultAction: string;
     syscalls: {
