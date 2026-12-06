@@ -1315,7 +1315,89 @@ export async function publishHarnessPatch(
     );
   }
   artifacts.push(artifact);
+  const bundle = await publishHarnessBundle(options, headSha);
+  if ("status" in bundle) return bundle;
+  if (bundle.artifact !== null) artifacts.push(bundle.artifact);
   return { headSha, artifacts };
+}
+
+export const HARNESS_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
+
+const HARNESS_BUNDLE_REF = "refs/bakery/candidate";
+
+export function harnessBundleFits(
+  size: number,
+  limit: number = MAX_ARTIFACT_BYTES,
+): boolean {
+  return Number.isSafeInteger(size) && size >= 0 && size <= limit;
+}
+
+async function renderHarnessBundle(
+  repository: string,
+  baseSha: string,
+  headSha: string,
+  prefix: string,
+): Promise<Uint8Array> {
+  const file = await Deno.makeTempFile({ prefix: "bakery-bundle-" });
+  try {
+    await requireHarnessGit(
+      repository,
+      ["update-ref", HARNESS_BUNDLE_REF, headSha],
+      prefix,
+    );
+    try {
+      await requireHarnessGit(
+        repository,
+        ["bundle", "create", file, HARNESS_BUNDLE_REF, `^${baseSha}`],
+        prefix,
+      );
+    } finally {
+      await runHarnessGit(repository, ["update-ref", "-d", HARNESS_BUNDLE_REF]);
+    }
+    return await Deno.readFile(file);
+  } finally {
+    await Deno.remove(file).catch(() => undefined);
+  }
+}
+
+async function publishHarnessBundle(
+  options: HarnessPatchPublicationOptions,
+  headSha: string,
+): Promise<{ readonly artifact: ArtifactRef | null } | ExecutionOutcome> {
+  const prefix = options.gitFailurePrefix ?? "HARNESS";
+  const bytes = await renderHarnessBundle(
+    options.repository,
+    options.baseSha,
+    headSha,
+    prefix,
+  );
+  if (!harnessBundleFits(bytes.byteLength)) return { artifact: null };
+  let artifact: ArtifactRef;
+  try {
+    artifact = await options.publish({
+      idempotencyKey:
+        `bundle:${options.assignment.jobId}:${options.assignment.fence}`,
+      artifactType: "other",
+      mediaType: HARNESS_BUNDLE_MEDIA_TYPE,
+      name: `${options.artifactName}.bundle`,
+      bytes,
+      subjectHeadSha: headSha,
+      subjectBaseSha: options.baseSha,
+      metadata: { source: options.source, immutable: true },
+    }, options.signal);
+  } catch (error) {
+    return publishFailureOutcome(error, options.signal);
+  }
+  if (artifact.sha256 !== await sha256Hex(bytes)) {
+    return harnessFault(
+      options.digestMismatchCode,
+      "The published bundle digest differs from the rendered bytes.",
+      500,
+      false,
+      options.faultTitle,
+    );
+  }
+  return { artifact };
 }
 
 /** Worker action name of a bounded repair run. */

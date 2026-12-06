@@ -29,6 +29,7 @@ import { presetCopy } from "./task-composer-labels.ts";
 import {
   currentRequest,
   noteView,
+  overtakenByDelivery,
   PROGRESS_TONE,
   progressNext,
   progressReason,
@@ -41,8 +42,11 @@ import {
   stopsBeforeStart,
   waitsOnAnswer,
   workFinished,
+  type WorkProgress,
   type WorkStartedBy,
 } from "./issues/work-model.ts";
+import { DeliveryLine } from "./issues/DeliveryLine.tsx";
+import type { IssueDeliveryView } from "./issues/delivery-line.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Focus the element with this test id once the screen has settled: where each exit of the Stop work question lands. */
@@ -59,6 +63,34 @@ function byKey(by: WorkStartedBy): string {
   if (by.kind === "member" && by.name !== null) return "named";
   if (by.kind === "memberAdopted" && by.name !== null) return "namedAdopted";
   return by.kind;
+}
+
+function ProgressBadge(
+  { asking, overtaken, progress }: {
+    readonly asking: boolean;
+    readonly overtaken: "stopped" | "deliveryPaused" | null;
+    readonly progress: WorkProgress;
+  },
+) {
+  const { translate } = useI18n();
+  if (asking) {
+    return (
+      <UI.Badge tone="warning">
+        {translate("issues.work.progress.needsAnswer")}
+      </UI.Badge>
+    );
+  }
+  return overtaken === null
+    ? (
+      <UI.Badge tone={PROGRESS_TONE[progress]}>
+        {translate(`issues.work.progress.${progress}`)}
+      </UI.Badge>
+    )
+    : (
+      <UI.Badge tone="warning">
+        {translate(`issues.status.${overtaken}`)}
+      </UI.Badge>
+    );
 }
 
 /** "12 minutes ago", or "just now" inside the first minute. */
@@ -361,8 +393,17 @@ function NoteLine(
  * pull requests and Bakery's note on GitHub. Not shown until there is some work.
  */
 export function IssueWork(
-  { cardReasons, issueId, issueNumber, issueUrl, canWrite, reasonSentence }: {
+  {
+    cardReasons,
+    delivery,
+    issueId,
+    issueNumber,
+    issueUrl,
+    canWrite,
+    reasonSentence,
+  }: {
     readonly issueId: string;
+    readonly delivery: IssueDeliveryView | null;
     /** The issue's number, for the question Stop work asks. */
     readonly issueNumber: number | null;
     readonly issueUrl: string;
@@ -576,6 +617,7 @@ export function IssueWork(
       <UI.Heading level="section">
         {translate("issues.work.title" as never)}
       </UI.Heading>
+      {delivery === null ? null : <DeliveryLine delivery={delivery} />}
       {own !== undefined && questions.isError
         ? (
           <UI.InlineNotice
@@ -618,17 +660,11 @@ export function IssueWork(
                   </UI.Badge>
                 )
                 : (
-                  <UI.Badge
-                    tone={waitsOnAnswer(request.progress, asking)
-                      ? "warning"
-                      : PROGRESS_TONE[request.progress]}
-                  >
-                    {translate(
-                      (waitsOnAnswer(request.progress, asking)
-                        ? "issues.work.progress.needsAnswer"
-                        : `issues.work.progress.${request.progress}`) as never,
-                    )}
-                  </UI.Badge>
+                  <ProgressBadge
+                    asking={waitsOnAnswer(request.progress, asking)}
+                    overtaken={overtakenByDelivery(request, delivery)}
+                    progress={request.progress}
+                  />
                 )}
               {reason !== null && !stopping && !cardReasons.includes(reason)
                 ? <UI.Text>{reasonSentence(reason)}</UI.Text>

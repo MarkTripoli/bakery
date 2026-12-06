@@ -73,10 +73,51 @@ const RUN_STEP_HANDOFF_MANIFEST_COLUMN =
   "order by manifest.created_at desc, manifest.id desc limit 1) " +
   "as handoff_manifest";
 
+const RUN_STEP_SEAT_MEMORY_COLUMN = "(select json_build_object(" +
+  "'given', jsonb_array_length(run_steps.dispatch -> 'seatMemory' -> 'entries'), " +
+  "'leftOut', (run_steps.dispatch -> 'seatMemory' ->> 'omitted')::int, " +
+  "'workflowId', version.workflow_id, " +
+  "'seatKey', run_steps.dispatch -> 'seatMemory' ->> 'seat') " +
+  "from bakery.workflow_runs run " +
+  "join bakery.workflow_versions version " +
+  "on version.organization_id = run.organization_id " +
+  "and version.id = run.workflow_version_id " +
+  "where run.organization_id = run_steps.organization_id " +
+  "and run.id = run_steps.run_id " +
+  "and jsonb_typeof(run_steps.dispatch -> 'seatMemory' -> 'entries') = 'array' " +
+  "and jsonb_typeof(run_steps.dispatch -> 'seatMemory' -> 'seat') = 'string') " +
+  "as seat_memory";
+
+const RUN_STEP_CHILD_RUN_COLUMN = "(select json_build_object(" +
+  "'id', child.id, " +
+  "'number', (select count(*) from bakery.workflow_runs sibling " +
+  "where sibling.organization_id = child.organization_id " +
+  "and sibling.task_id = child.task_id " +
+  "and (sibling.created_at, sibling.id) <= (child.created_at, child.id)), " +
+  "'status', child.status, " +
+  "'workflowName', definition.name, " +
+  "'versionNumber', version.revision, " +
+  "'spentUsd', (select coalesce(sum(account.reserved_usd + account.settled_usd), 0) " +
+  "from bakery.budget_accounts account " +
+  "where account.organization_id = child.organization_id " +
+  "and account.scope = 'run' and account.run_id = child.id)::text) " +
+  "from bakery.workflow_runs child " +
+  "join bakery.workflow_versions version " +
+  "on version.organization_id = child.organization_id " +
+  "and version.id = child.workflow_version_id " +
+  "join bakery.workflow_definitions definition " +
+  "on definition.organization_id = version.organization_id " +
+  "and definition.id = version.workflow_id " +
+  "where child.organization_id = run_steps.organization_id " +
+  "and child.parent_step_id = run_steps.id " +
+  "order by child.created_at desc, child.id desc limit 1) " +
+  "as child_run";
+
 export const RUN_STEP_COLUMNS =
   "id, run_id, step_key, position, iteration, status, input, output, error, " +
   "started_at, finished_at, created_at, updated_at, version, " +
-  RUN_STEP_HANDOFF_MANIFEST_COLUMN;
+  RUN_STEP_HANDOFF_MANIFEST_COLUMN + ", " + RUN_STEP_SEAT_MEMORY_COLUMN +
+  ", " + RUN_STEP_CHILD_RUN_COLUMN;
 
 type CursorQuery = z.output<typeof contractSchemas.CursorQuery>;
 type RunOutput = z.output<typeof contractSchemas.Run>;
@@ -135,7 +176,76 @@ export type RunStepRow = {
   updated_at: Date | string;
   version: number;
   handoff_manifest: { id: string; status: string; savedAt: string } | null;
+  seat_memory?: {
+    given: number;
+    leftOut: number | null;
+    workflowId: string;
+    seatKey: string;
+  } | null;
+  child_run?: ChildRunRow | null;
 };
+
+export type ChildRunRow = {
+  id: string;
+  number: number | string;
+  status: string;
+  workflowName: string;
+  versionNumber: number | string;
+  spentUsd: string;
+};
+
+export type ParentRunRow = { id: string; number: number | string };
+
+export function toParentRun(
+  value: ParentRunRow | null | undefined,
+): RunOutput["parentRun"] {
+  if (value === null || value === undefined) return null;
+  return { id: value.id, number: Number(value.number) };
+}
+
+async function readParentRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<ParentRunRow | null> {
+  const found = await transaction.query<ParentRunRow>(
+    `select parent.id,
+            (select count(*) from bakery.workflow_runs sibling
+              where sibling.organization_id = parent.organization_id
+                and sibling.task_id = parent.task_id
+                and (sibling.created_at, sibling.id)
+                  <= (parent.created_at, parent.id))::int as number
+       from bakery.workflow_runs child
+       join bakery.run_steps step
+         on step.organization_id = child.organization_id
+        and step.id = child.parent_step_id
+       join bakery.workflow_runs parent
+         on parent.organization_id = step.organization_id
+        and parent.id = step.run_id
+      where child.organization_id = $1 and child.id = $2`,
+    [organizationId, runId],
+  );
+  return found.rows[0] ?? null;
+}
+
+export function toStepChildRun(
+  value: ChildRunRow | null | undefined,
+): RunStepOutput["childRun"] {
+  if (value === null || value === undefined) return null;
+  return {
+    id: value.id,
+    number: Number(value.number),
+    status: value.status as RunOutput["status"],
+    workflowName: value.workflowName,
+    versionNumber: Number(value.versionNumber),
+    spentUsd: formatUsd(value.spentUsd),
+  };
+}
+
+function formatUsd(value: string): string {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount.toFixed(6) : "0.000000";
+}
 
 type KeysetRunRow = RunRow & { cursor_created_at: string };
 type KeysetRunStepRow = RunStepRow;
@@ -261,6 +371,20 @@ export function toRunStep(row: RunStepRow): RunStepOutput {
     updatedAt: toIso(row.updated_at),
     version: Number(row.version),
     handoffManifest: toStepHandoffManifest(row.handoff_manifest),
+    seatMemory: toStepSeatMemory(row.seat_memory),
+    childRun: toStepChildRun(row.child_run),
+  };
+}
+
+function toStepSeatMemory(
+  value: RunStepRow["seat_memory"],
+): RunStepOutput["seatMemory"] {
+  if (value === null || value === undefined) return null;
+  return {
+    given: Number(value.given),
+    leftOut: Number(value.leftOut ?? 0),
+    workflowId: value.workflowId,
+    seatKey: value.seatKey,
   };
 }
 
@@ -489,6 +613,9 @@ export function createRunQueryHandlers(secret: string) {
         workflowStop: run.status === "canceled"
           ? await readWorkflowStop(transaction, organizationId, run.id)
           : null,
+        parentRun: toParentRun(
+          await readParentRun(transaction, organizationId, run.id),
+        ),
         ...await readCurrentPhase(transaction, {
           organizationId,
           runId: run.id,

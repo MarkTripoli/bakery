@@ -5,6 +5,7 @@ import {
   reviewStopSentence,
   SINGLE_PHASE_STOP_SENTENCE,
   UNBUILT_PHASE_STOP_SENTENCE,
+  UNVERIFIED_STOP_SENTENCE,
 } from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -20,30 +21,23 @@ export const DELIVER_TEMPLATE_IDS = Object.freeze(
 );
 export type DeliverTemplateId = typeof DELIVER_TEMPLATE_IDS[number];
 
+export const FIX_LOOP_MAX_TRIES = 7;
+export const FIX_LOOP_ALLOWED_TRIES = 3;
+
 export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
   {
-    construct: "repeat.allow soft cap raised by a limit decision",
-    design: "A8",
-    stand_in: "repeat.max is the one bound",
-  },
-  {
-    construct: "active-time limit that leaves human waits out",
-    design: "A9",
-    stand_in:
-      "the template declares a four day worst case; each step carries its own timeout",
-  },
-  {
-    construct: "a pull-request step",
-    design: "G4",
-    stand_in:
-      "the template ends at a verified, reviewed candidate with outcome done",
-  },
-  {
     construct: "call of a shared workflow",
     design: "G14",
-    stand_in: "the shared build and finish steps are inlined into each variant",
+    stand_in:
+      "the build and finish steps are built once in code and inlined into each variant at publish; a test pins them identical",
+  },
+  {
+    construct: "skills on a step",
+    design: "G13",
+    stand_in:
+      "each step carries its instructions inline, because a step's skills are per-organization version ids that a code-owned digest cannot hold",
   },
 ]);
 
@@ -64,6 +58,7 @@ export const DELIVER_OUTPUT_KINDS = Object.freeze(
     review: "bakery-review-record",
     fix_report: "bakery-repair-receipt",
     verification: "bakery-verification",
+    pr_description: "bakery-pr-description",
   } as const,
 );
 type DeliverOutput = keyof typeof DELIVER_OUTPUT_KINDS;
@@ -511,7 +506,8 @@ function buildPhase(planStep: string): Json[] {
       name: "Fix the review findings",
       needs: Object.freeze(["review_the_phase"]),
       repeat: Object.freeze({
-        max: 3,
+        max: FIX_LOOP_MAX_TRIES,
+        allow: FIX_LOOP_ALLOWED_TRIES,
         seed: Object.freeze({
           currentCandidate: candidate(
             built,
@@ -587,6 +583,30 @@ function unbuiltPhaseStop(): Json {
   });
 }
 
+function unverifiedStop(): Json {
+  return Object.freeze({
+    id: "verification_result",
+    needs: Object.freeze(["verification"]),
+    branch: Object.freeze({
+      when: '$step.verification.outputs.verification.facts.status == "changes"',
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_failed_verification",
+          name: "Check the result passed",
+          description:
+            "Stops the run before the pull request when the final check asks for changes.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason: UNVERIFIED_STOP_SENTENCE,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
 function tail(planStep: string, afterSignoff: string): Json[] {
   return [
     Object.freeze({
@@ -611,9 +631,64 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       "reviewer",
       CANDIDATE_CHECKOUT,
     ),
+    unverifiedStop(),
+    writer(
+      "pr_description",
+      ["verification_result"],
+      "Write the description of the pull request for this change: what it does and why, how it was checked (from the verification), and what the reviewer should look at first. Use the repository's own pull request template if it has one. Start with the answer in plain words and keep it short.",
+      [
+        ["brief", BRIEF_REF],
+        ["plan", artifactOf(planStep)],
+        ["verification", artifactOf("verification")],
+      ],
+      "pr_description",
+      { maxTurns: 30, timeout: "30m", maxCostUsd: 3 },
+      "writer",
+      CANDIDATE_CHECKOUT,
+    ),
+    Object.freeze({
+      id: "push_run_branch",
+      name: "Push the branch",
+      description:
+        "Puts the run's commits on GitHub as a branch of their own, so a pull request can be opened from it.",
+      needs: Object.freeze(["pr_description"]),
+      uses: "delivery.push_run_branch",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        headSha: "$delivery.headSha",
+      }),
+      effectKey: Object.freeze(["push", "$task.id", "$delivery.headSha"]),
+    }),
+    Object.freeze({
+      id: "open_pull_request",
+      name: "Open the pull request",
+      description:
+        "Opens a pull request from the pushed branch, titled and described from the task.",
+      needs: Object.freeze(["push_run_branch"]),
+      uses: "delivery.open_pull_request",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        headBranch: "$step.push_run_branch.branch",
+        headSha: "$delivery.headSha",
+        evidence: Object.freeze([
+          Object.freeze({
+            artifactId: `${artifactOf("verification")}.artifactId`,
+            versionId: `${artifactOf("verification")}.versionId`,
+            sha256: `${artifactOf("verification")}.sha256`,
+          }),
+        ]),
+        evidenceFacts: Object.freeze(["status=approve"]),
+        description: Object.freeze({
+          artifactId: `${artifactOf("pr_description")}.artifactId`,
+          versionId: `${artifactOf("pr_description")}.versionId`,
+          sha256: `${artifactOf("pr_description")}.sha256`,
+        }),
+      }),
+      effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
+    }),
     Object.freeze({
       id: "done",
-      needs: Object.freeze(["verification"]),
+      needs: Object.freeze(["open_pull_request"]),
       uses: "workflow.stop",
       with: Object.freeze({ outcome: "done" }),
     }),
@@ -624,13 +699,13 @@ export const DELIVER_TEMPLATE_DESCRIPTIONS: Readonly<
   Record<DeliverTemplateId, string>
 > = Object.freeze({
   "deliver-oneshot":
-    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, and verify the result.",
+    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-lean":
-    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-full":
-    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-prd":
-    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
 });
 
 const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object
@@ -670,6 +745,10 @@ const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object
     tdd: [
       "Write the technical design",
       "Writes how the change will be built, from the approved requirements.",
+    ],
+    pr_description: [
+      "Write the pull request description",
+      "Describes the change for the person who reviews the pull request: what it does, why, and how it was checked.",
     ],
     verification: [
       "Verify the build",
@@ -750,7 +829,7 @@ export function deliverTemplateDefinition(
     kind: "workflow" as const,
     name: id,
     description: DELIVER_TEMPLATE_DESCRIPTIONS[id],
-    limits: Object.freeze({ wallClock: "4d" }),
+    limits: Object.freeze({ wallClock: "7d" }),
     inputs: Object.freeze({
       repositoryId: Object.freeze({ type: "uuid", required: true }),
       brief: Object.freeze({ type: "TaskBrief", required: true }),

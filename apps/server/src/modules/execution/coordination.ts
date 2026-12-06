@@ -20,6 +20,8 @@ import { sweepExecutionRetention as persistSweepExecutionRetention } from "@bake
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
 import { withdrawRunSignOffs } from "../work/run-end.ts";
+import { wakeParentOfEndedChild } from "../work/child-run-wake.ts";
+import { cancelOpenChildRuns } from "../work/child-run-cancel.ts";
 import {
   type PgTransactionClient,
   withPgTransaction,
@@ -416,9 +418,18 @@ async function cancelRunLifecycle(
     organizationId: input.organizationId,
     runId: lifecycle.runId,
   });
+  await wakeParentOfEndedChild(transaction, {
+    organizationId: input.organizationId,
+    runId: lifecycle.runId,
+  });
+  await cancelOpenChildRuns(transaction, {
+    organizationId: input.organizationId,
+    runId: lifecycle.runId,
+    traceId: input.traceId,
+  });
 }
 
-const LIVE_ATTEMPT_STATUSES_SQL = "('leased', 'running', 'canceling')";
+export const LIVE_ATTEMPT_STATUSES_SQL = "('leased', 'running', 'canceling')";
 
 /**
  * Cancels the jobs of a run that no worker holds (queued: never claimed, or

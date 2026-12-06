@@ -363,7 +363,7 @@ Deno.test("a loop's numbers are written into its own repeat node and undone (#41
     max: 4,
     allow: 3,
   });
-  const written = definitionOf(spec, START, state.loops) as {
+  const written = definitionOf(spec, START, state.edits) as {
     steps: Record<string, unknown>[];
   };
   assertEquals(written.steps[1].min, 2);
@@ -378,7 +378,7 @@ Deno.test("a loop's numbers are written into its own repeat node and undone (#41
     steps: [],
   });
   const undone = editorReducer(state, { kind: "undo" });
-  assertEquals(undone.loops, []);
+  assertEquals(undone.edits, []);
   const cleared = apply(state, {
     kind: "loop",
     path: ["steps", 1],
@@ -386,7 +386,7 @@ Deno.test("a loop's numbers are written into its own repeat node and undone (#41
     max: 5,
     allow: null,
   });
-  const clearedSpec = definitionOf(spec, START, cleared.loops) as {
+  const clearedSpec = definitionOf(spec, START, cleared.edits) as {
     steps: Record<string, unknown>[];
   };
   assertEquals(clearedSpec.steps[1].max, 5);

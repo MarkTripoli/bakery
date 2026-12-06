@@ -13,6 +13,11 @@ import { tmpdir } from "node:os";
 import { isNotFound } from "@bakery/config/process";
 import { join } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
+import { LARGE_INPUT_TOOL_NAME, offersLargeInputRead } from "./large-inputs.ts";
+import {
+  TOOL_GATEWAY_SERVER_NAME,
+  type ToolGatewayFactory,
+} from "./tool-gateway.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   executeRpiFreeform,
@@ -173,6 +178,7 @@ export type CodexHarnessOptions = {
    */
   readonly authSourceDir: string;
   readonly accountHomeFor?: AccountHomeFor;
+  readonly toolGateway?: ToolGatewayFactory;
   /**
    * Fixed harness repository. With `stateDir`, a durable restore marker lets a
    * restarted worker recover an interrupted run and report a dirty clone.
@@ -592,6 +598,10 @@ async function executeCodexFreeform(
   if (signal.aborted) return provenCanceledOutcome();
 
   const dirs = await codexAttemptDirectory(options, assignment);
+  const gateway = options.toolGateway
+    ? await options.toolGateway(assignment, signal).catch(() => null)
+    : null;
+  const readsByRange = gateway !== null && offersLargeInputRead(gateway);
   try {
     const workDir = workspace ?? join(dirs.root, "work");
     if (workspace === undefined) {
@@ -604,6 +614,7 @@ async function executeCodexFreeform(
         "Answer the prompt below; the step's inputs are the files listed here.",
       workDir,
       readAttemptContext: options.readAttemptContext,
+      readsLargeInputsOnDemand: readsByRange,
     });
     if (!context.ok) {
       return codexHarnessFault(
@@ -624,6 +635,7 @@ async function executeCodexFreeform(
       ...codexChildEnvironment(dirs, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
       ...credentials.environment,
+      ...(readsByRange ? { [LARGE_INPUT_TOKEN_VARIABLE]: gateway.token } : {}),
     };
     const codexExecutable = options.codexExecutable ?? "codex";
     const versionProbe = await probeHarnessVersion(
@@ -708,6 +720,7 @@ async function executeCodexFreeform(
           workDir,
           "--skip-git-repo-check",
           ...(workspace === undefined ? [] : CODEX_NO_PROJECT_DOCS),
+          ...(readsByRange ? largeInputReadArgs(gateway.url) : []),
           "--sandbox",
           "read-only",
           "--json",
@@ -774,8 +787,25 @@ async function executeCodexFreeform(
       },
     });
   } finally {
+    await gateway?.close();
     await rm(dirs.root, { recursive: true }).catch(() => undefined);
   }
+}
+
+const LARGE_INPUT_TOKEN_VARIABLE = "BAKERY_TOOL_GATEWAY_TOKEN";
+
+function largeInputReadArgs(url: string): string[] {
+  const server = `mcp_servers.${TOOL_GATEWAY_SERVER_NAME}`;
+  return [
+    "--config",
+    `${server}.url=${JSON.stringify(url)}`,
+    "--config",
+    `${server}.bearer_token_env_var=${
+      JSON.stringify(LARGE_INPUT_TOKEN_VARIABLE)
+    }`,
+    "--config",
+    `${server}.enabled_tools=${JSON.stringify([LARGE_INPUT_TOOL_NAME])}`,
+  ];
 }
 
 const CODEX_MODEL_KEY_VARIABLES: ModelKeyVariables = {

@@ -884,8 +884,44 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "93e1eac1afb402fa770c1d02f7789d6444b53430",
+    "8f98b5e1846edf6d01661d235e6c1f486725aede",
   ];
+  const pullRequestStepOn9a0cBase = "9a0c8a1941be8ae2de419a76cfc2dbf11a783617";
+  const pullRequestStepOn9a0cDigest =
+    "sha256:0444774676f22db6bb24d4cc95a62aca8cee1d01311e80957dc756740e966c2e";
+  const loopClockOnB0d8Base = "b0d8fdfd71f503ab422750709a7f84696ac456ca";
+  const loopClockOnB0d8Digest =
+    "sha256:57306bbcee7318b9ee910dd148e38204d92b1d6c20b5b804daa3ae857e3f6f43";
+  const seatMemoryOnC4beBase = "c4be6c65fd5cb3b6133ee827e27c3f2d8361a7f7";
+  const seatMemoryOnC4beDigest =
+    "sha256:a74300a2d37703e31390731f6d48c3a7cb0d7a3c54d3e2dc2f9daa0d8004699f";
+  const seatMemoryOn5db1Base = "5db1a5d15a66cb8689e4726ddda28d0919b67253";
+  const seatMemoryOn5db1Digest =
+    "sha256:fc2452047737c8b8fa581d2488c711f5119a6dbf6bcc9a62b3d358123979b8f3";
+  const seatMemoryOn866cBase = "866c6f6358ed6bf5b64279328cd4f6b4a6e5c8c6";
+  const seatMemoryOn866cDigest =
+    "sha256:3837bfbca403bfa35fd5d6c284b3a6ddf4e517c5edd4c58f45343c0a8b92db83";
+  const seatMemoryOn956eBase = "956e4e01868ba8d33d362d515c3c6980ef992c6e";
+  const seatMemoryOn956eDigest =
+    "sha256:3c1caf712b879f3c635f00f16c8e3e92382dcae6cbc796fc9add2962810afa96";
+  const seatMemoryOn74f0Base = "74f0566fa0cae010d40714ea6bb5f23fe3df98df";
+  const seatMemoryOn74f0Digest =
+    "sha256:9b477e38027cdf0fa875070b14a438a029ff9d3c40de94d215dabe0948ff665a";
+  const seatMemoryOn4f1aBase = "4f1ada9184ad2356d029ac4c3fdee5f1ea1eae68";
+  const seatMemoryOn4f1aDigest =
+    "sha256:cd5610df66f67fa52bbcab290cb5f9801489bc9bdd0495faee3fb78a8c22b654";
+  const seatMemoryOn5578Base = "5578277523fcce0bff6b5d53115ee68d8aa56f55";
+  const seatMemoryOn5578Digest =
+    "sha256:35c289144c067da405bd8cfe3d713781bfbfbdff11f3b551632ef65bcbe4b78d";
+  const seatMemoryOnMainBase = "9b61120abd97438d096b2e02e10343f6d6fec7e4";
+  const seatMemoryOnMainDigest =
+    "sha256:35c289144c067da405bd8cfe3d713781bfbfbdff11f3b551632ef65bcbe4b78d";
+  const maySaveBase = "93e1eac1afb402fa770c1d02f7789d6444b53430";
+  const maySaveDigest =
+    "sha256:b624ff7364e70a4927e583090fa7ba09ac7e364cb5e892d9ff34dd1f53803e5a";
+  const seatMemoryBase = "0c6eacb88669979c31d51ffafecc4feebe12a140";
+  const seatMemoryDigest =
+    "sha256:5c56178995a7cb1d24a819598c6a2bc2b9940051175e10879ebdf9761dba1008";
   const writtenReviseBase = "323016afb25960581c1cd3d5814d057050361984";
   const writtenReviseDigest =
     "sha256:c3792da320d1cbc63b27510f945c99d1a59c714bfdc9e7762e9a7ff4cfb1ddd8";
@@ -1040,7 +1076,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:b624ff7364e70a4927e583090fa7ba09ac7e364cb5e892d9ff34dd1f53803e5a";
+    "sha256:d722b53560bb5b479724d123e0cdabdc0d177cc5c90539b437a58493e00c79f6";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1488,6 +1524,18 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    pullRequestStepOn9a0c,
+    loopClockOnB0d8,
+    seatMemoryOnC4be,
+    seatMemoryOn5db1,
+    seatMemoryOn866c,
+    seatMemoryOn956e,
+    seatMemoryOn74f0,
+    seatMemoryOn4f1a,
+    seatMemoryOn5578,
+    seatMemoryOnMain,
+    maySave,
+    seatMemory,
     writtenRevise,
     stuckSeat,
     textContent,
@@ -1544,6 +1592,18 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      pullRequestStepOn9a0c,
+      loopClockOnB0d8,
+      seatMemoryOnC4be,
+      seatMemoryOn5db1,
+      seatMemoryOn866c,
+      seatMemoryOn956e,
+      seatMemoryOn74f0,
+      seatMemoryOn4f1a,
+      seatMemoryOn5578,
+      seatMemoryOnMain,
+      maySave,
+      seatMemory,
       writtenRevise,
       stuckSeat,
       textContent,
@@ -1603,6 +1663,18 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[pullRequestStepOn9a0cBase], pullRequestStepOn9a0cDigest],
+      [[loopClockOnB0d8Base], loopClockOnB0d8Digest],
+      [[seatMemoryOnC4beBase], seatMemoryOnC4beDigest],
+      [[seatMemoryOn5db1Base], seatMemoryOn5db1Digest],
+      [[seatMemoryOn866cBase], seatMemoryOn866cDigest],
+      [[seatMemoryOn956eBase], seatMemoryOn956eDigest],
+      [[seatMemoryOn74f0Base], seatMemoryOn74f0Digest],
+      [[seatMemoryOn4f1aBase], seatMemoryOn4f1aDigest],
+      [[seatMemoryOn5578Base], seatMemoryOn5578Digest],
+      [[seatMemoryOnMainBase], seatMemoryOnMainDigest],
+      [[maySaveBase], maySaveDigest],
+      [[seatMemoryBase], seatMemoryDigest],
       [[writtenReviseBase], writtenReviseDigest],
       [[stuckSeatBase], stuckSeatDigest],
       [[textContentBase], textContentDigest],

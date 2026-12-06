@@ -1,0 +1,63 @@
+import type { Translator } from "./format.ts";
+import type { MessageKey } from "./keys.ts";
+
+const KNOWN_STEPS = {
+  brief: "tasks.timeline.step.brief",
+  implement: "tasks.timeline.step.implement",
+  "plan_size.stop_before_building": "tasks.timeline.step.onePhaseCheck",
+  "outline_review_verdict.stop_on_outline_review":
+    "tasks.timeline.step.outlineReviewCheck",
+  "plan_review_verdict.stop_on_plan_review":
+    "tasks.timeline.step.planReviewCheck",
+  "build_result.stop_on_a_failed_phase": "tasks.timeline.step.everyPhaseCheck",
+} as const satisfies Record<string, MessageKey>;
+
+const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
+
+const SIGN_OFF_STEPS = {
+  "plan_signoff.approve": "plan",
+  "outline_signoff.approve": "outline",
+  "design_signoff.approve": "design",
+  "prd_signoff.approve": "requirements",
+  "tdd_signoff.approve": "technicalDesign",
+} as const;
+
+export type SignOff = (typeof SIGN_OFF_STEPS)[keyof typeof SIGN_OFF_STEPS];
+
+export function stepName(stepKey: string | null): string {
+  if (stepKey === null) return "step";
+  const words = stepKey.replace(/[._-]+/g, " ").trim().toLowerCase();
+  return words === "" ? "step" : words;
+}
+
+export function capitalized(text: string): string {
+  return text.length === 0 ? text : text[0]!.toUpperCase() + text.slice(1);
+}
+
+export function loopedStep(
+  stepKey: string,
+): { leaf: string; pass: number } | null {
+  const match = LOOPED_STEP_KEY.exec(stepKey);
+  return match === null ? null : { pass: Number(match[1]), leaf: match[2]! };
+}
+
+export function signOffOf(stepKey: string): SignOff | undefined {
+  const leaf = loopedStep(stepKey)?.leaf ?? stepKey;
+  return SIGN_OFF_STEPS[leaf as keyof typeof SIGN_OFF_STEPS];
+}
+
+export function unplacedStepTitle(t: Translator, stepKey: string): string {
+  const signOff = signOffOf(stepKey);
+  if (signOff !== undefined) return t(`tasks.signOff.title.${signOff}`);
+  const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
+  return known ? t(known) : capitalized(stepName(stepKey));
+}
+
+export function timelineStepName(t: Translator, stepKey: string): string {
+  const looped = loopedStep(stepKey);
+  if (looped === null) return unplacedStepTitle(t, stepKey);
+  const title = unplacedStepTitle(t, looped.leaf);
+  return looped.pass === 0
+    ? title
+    : t("tasks.run.step.numbered", { step: title, number: looped.pass });
+}

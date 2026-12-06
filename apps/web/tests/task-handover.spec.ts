@@ -197,6 +197,7 @@ type World = {
   givenFailures?: number;
   earlierPass?: boolean;
   asked?: string[];
+  seatMemory?: Readonly<{ given: number; leftOut: number }>;
 };
 
 function world(over: Partial<World> = {}): World {
@@ -220,6 +221,7 @@ function secondStep() {
     runId,
     stepKey: "review",
     iteration: 1,
+    seatMemory: null,
     status: "running",
     input: {},
     output: null,
@@ -273,6 +275,11 @@ async function open(page: Page, w: World) {
           createdAt: "2026-01-01T00:00:02.000Z",
           updatedAt: "2026-01-01T00:00:03.000Z",
           version: 1,
+          seatMemory: w.seatMemory === undefined ? null : {
+            ...w.seatMemory,
+            workflowId: uuid(10),
+            seatKey: "team.writer",
+          },
           handoffManifest: w.stepHasManifest
             ? {
               id: manifestId,
@@ -1287,6 +1294,57 @@ const givenFolder = {
     ...Array.from({ length: 23 }, (_, index) => folderFile(index + 3)),
   ],
 };
+
+const seatMemoryLine = (page: Page) => page.locator("[data-seat-memory-line]");
+
+test.describe("how much seat memory a step got", () => {
+  for (
+    const row of [
+      {
+        name: "some entries left out",
+        seatMemory: { given: 12, leftOut: 25 },
+        line:
+          "Given 12 of 37 memory entries, newest first. Older ones didn't fit.",
+        link: "memory entries",
+        still: "step-memory-some",
+      },
+      {
+        name: "every entry given",
+        seatMemory: { given: 5, leftOut: 0 },
+        line: "Given all 5 memory entries.",
+        link: "memory entries",
+        still: "step-memory-all",
+      },
+      {
+        name: "the only entry given",
+        seatMemory: { given: 1, leftOut: 0 },
+        line: "Given the 1 memory entry.",
+        link: "memory entry",
+        still: "step-memory-one",
+      },
+    ]
+  ) {
+    test(`a step with ${row.name} says so and links to the seat`, async ({ page }) => {
+      await open(page, world({ seatMemory: row.seatMemory }));
+      await expect(seatMemoryLine(page)).toHaveText(row.line);
+      await expect(seatMemoryLine(page).getByRole("link", { name: row.link }))
+        .toHaveAttribute(
+          "href",
+          `/library/workflows/${uuid(10)}?seat=team.writer`,
+        );
+      const linkBox = await seatMemoryLine(page).getByRole("link")
+        .boundingBox();
+      expect(linkBox?.height).toBeLessThan(28);
+      await still(page, row.still, false);
+    });
+  }
+
+  test("a step with no memory shows no line", async ({ page }) => {
+    await open(page, world());
+    await expect(page.getByRole("list", { name: "Run steps" })).toBeVisible();
+    await expect(seatMemoryLine(page)).toHaveCount(0);
+  });
+});
 
 const givenButton = (page: Page) =>
   page.getByRole("button", { name: "What it was given: Implement" });

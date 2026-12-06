@@ -9,6 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
@@ -27,12 +28,13 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
-import { formatDate, formatList } from "@bakery/i18n";
+import { formatDate, formatList, stepName } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
 import { TaskRunRevision } from "./TaskRunRevision.tsx";
 import { StepReviewLines } from "./TaskRunStepReview.tsx";
+import { SeatMemoryLine } from "./SeatMemoryLine.tsx";
 import { TaskRunOutput } from "./TaskRunOutput.tsx";
 import { TaskRunControls } from "./TaskRunControls.tsx";
 import {
@@ -76,7 +78,7 @@ import {
   usePaneOpen,
   useRecutSlow,
 } from "./task-media/recut-limit.ts";
-import { runOutcome, stepName } from "./task-step-approval/model.ts";
+import { runOutcome } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { publishRowKey, publishStepId } from "./task-targets/choice.ts";
 import { TargetResult } from "./task-targets/TargetResult.tsx";
@@ -84,6 +86,12 @@ import {
   useTargetChoice,
   useTargetSave,
 } from "./task-targets/use-target-choice.ts";
+import {
+  ChildRunPart,
+  ChildStoppedLine,
+  ParentRunLine,
+} from "./ChildRunPart.tsx";
+import { childStepTitle, childStopped } from "./child-run.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
 import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
@@ -404,6 +412,9 @@ export function TaskRunSection(
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
     : null;
+  const timeStop = stop === null || stop.fromDecision
+    ? null
+    : timeStopParts(stop.reason);
   const lapsed = lapsedSignOff(run.data?.status, stepApproval.steps);
   const outcomePerson = outcome === null
     ? null
@@ -770,9 +781,17 @@ export function TaskRunSection(
           }))
           : undefined;
         saidUnderHeading = ended.kind === "reason" ? line : undefined;
+        const stoppedChild = current.status === "failed"
+          ? (steps.data?.items ?? []).find((step) =>
+            step.status === "failed" && step.childRun != null &&
+            childStopped(step.childRun)
+          )?.childRun
+          : undefined;
         return (
           <UI.Stack gap="compact">
-            {line === undefined
+            {stoppedChild != null
+              ? <ChildStoppedLine child={stoppedChild} />
+              : line === undefined
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
             {offersNewRun ? restartOffer : null}
@@ -910,6 +929,35 @@ export function TaskRunSection(
       ),
     };
   };
+  const withSeatMemory = (row: DescribedRow): DescribedRow => {
+    const memory = steps.data?.items.find((item) => item.id === row.id)
+      ?.seatMemory;
+    if (!memory || memory.given + memory.leftOut === 0) return row;
+    return {
+      ...row,
+      description: (
+        <UI.Stack gap="tight">
+          <SeatMemoryLine memory={memory} />
+          <span>{row.description}</span>
+        </UI.Stack>
+      ),
+    };
+  };
+  const withChildRun = (row: DescribedRow): DescribedRow => {
+    const child = steps.data?.items.find((item) => item.id === row.id)
+      ?.childRun;
+    if (child === undefined || child === null) return row;
+    return {
+      ...row,
+      title: childStepTitle(t, row.title, child),
+      description: (
+        <UI.Stack gap="tight">
+          <ChildRunPart child={child} parentRunId={runId} />
+          <span>{row.description}</span>
+        </UI.Stack>
+      ),
+    };
+  };
   const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -973,9 +1021,15 @@ export function TaskRunSection(
             formatRowTime,
             stop?.stepId,
             lapsed?.id,
-            { fixesSetup, saidAbove: saidUnderHeading },
-          ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
-            .map(withTurnBadge),
+            {
+              fixesSetup,
+              saidAbove: saidUnderHeading,
+              stopSaysNothing: timeStop !== null,
+            },
+          ).map(withPhaseTitle).map(withReview).map(withSeatMemory).map(
+            withChildRun,
+          ).map(withGiven)
+            .map(withSteered).map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
@@ -1069,11 +1123,21 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {validRun && run.data?.parentRun != null
+            ? <ParentRunLine parent={run.data.parentRun} />
+            : null}
           {runLine}
           {stop === null || stop.fromDecision ? null : (
             <UI.Stack gap="compact">
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
-                <UI.Text>{stop.reason}</UI.Text>
+                {timeStop === null
+                  ? <UI.Text>{stop.reason}</UI.Text>
+                  : (
+                    <UI.Stack gap="compact">
+                      <UI.Text variant="strong">{timeStop.title}</UI.Text>
+                      <UI.Text>{timeStop.body}</UI.Text>
+                    </UI.Stack>
+                  )}
               </UI.InlineNotice>
               {restartOffer}
             </UI.Stack>

@@ -187,7 +187,17 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     baseBranch: nonEmpty({ maxLength: 250 }),
     title: nonEmpty({ maxLength: 256 }),
     body: str({ maxLength: 65536 }),
-  }, ["headBranch", "title"]),
+  }, ["headBranch"]),
+  PushRunBranchInput: obj({
+    repositoryId: uuid(),
+    branch: nonEmpty({ maxLength: 250 }),
+    headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+  }, ["branch", "headSha"]),
+  PushRunBranchOutput: obj({
+    repositoryId: uuid(),
+    branch: nonEmpty({ maxLength: 250 }),
+    headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+  }),
   PullRequest: obj({
     id: uuid(),
     providerNumber: int({ minimum: 1 }),
@@ -336,6 +346,17 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     asked: int(),
     respondedBy: uuid(),
   }, ["outcome", "asked"]),
+  WorkflowChildRunInput: obj({
+    version: uuid(),
+    with: jsonValue(),
+  }, ["version", "with"]),
+  WorkflowChildRunOutput: obj({
+    handoff: obj({
+      to: str({ maxLength: 64 }),
+      summary: str({ maxLength: 1200 }),
+    }, ["to", "summary"]),
+    outputs: jsonValue(),
+  }, ["handoff", "outputs"]),
 });
 
 /** Check names of the design set (doc 06 specimen `checks` lists). */

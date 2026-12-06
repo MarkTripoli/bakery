@@ -91,6 +91,8 @@ for (
           0: "The fix and the review disagree.",
           1: "The plan needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.",
           2: null,
+          3: "The run ran out of working time. It had 4 days, not counting time spent waiting for a person. Start a new run to carry on.",
+          4: "A step ran past its time limit. Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.",
         },
         unavailable: [2],
       });
@@ -103,6 +105,18 @@ for (
       );
       await expect(page.locator(inboxRowSelector(1))).not.toContainText(
         "Read the review",
+      );
+      await expect(page.locator(inboxRowSelector(3))).toContainText(
+        "Your task stopped: The run ran out of working time.",
+      );
+      await expect(page.locator(inboxRowSelector(3))).not.toContainText(
+        "not counting time",
+      );
+      await expect(page.locator(inboxRowSelector(4))).toContainText(
+        "Your task stopped: A step ran past its time limit.",
+      );
+      await expect(page.locator(inboxRowSelector(4))).not.toContainText(
+        "Read the step",
       );
       const unreachable = page.locator(inboxRowSelector(2));
       await expect(unreachable).toContainText("Your task stopped");

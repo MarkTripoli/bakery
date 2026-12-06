@@ -20,6 +20,10 @@ import {
 } from "../../platform/cursor.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import {
+  createSeatMemoryListHandler,
+  retireSeatMemoryEntry,
+} from "../knowledge/seat-memory.ts";
 import { reconcilePersonalSkillUse } from "../catalog/skill-use-grants.ts";
 import {
   readWorkflowVersionSkills,
@@ -48,7 +52,7 @@ import {
 } from "./validation.ts";
 import { createPackageHandlers, type PackageDependencies } from "./packages.ts";
 import { assertWorkflowSatisfiesRepositoryRules } from "./rule-guard.ts";
-import { loadCalledWorkflows } from "./called-workflows.ts";
+import { loadCalledWorkflows, ownCalledVersions } from "./called-workflows.ts";
 import { readStarts } from "./start-read.ts";
 import { attributeAction } from "../auth/application/action-attribution.ts";
 import {
@@ -1419,6 +1423,7 @@ export async function publishWorkflowVersion(
   const report = await validateWorkflowDefinitionStatic(
     draft.definition,
     calls,
+    await ownCalledVersions(transaction, organizationId, workflowId, calls),
   );
   const bindingErrors: readonly WorkflowValidationIssue[] = report.valid
     ? (await validateWorkflowBindings(
@@ -1872,6 +1877,8 @@ export function createWorkflowsHandlers(
     listVersions: createWorkflowVersionsListHandler(secret),
     getVersion: getWorkflowVersion,
     getVersionSkills: readWorkflowVersionSkills,
+    listSeatMemory: createSeatMemoryListHandler(secret),
+    retireSeatMemory: retireSeatMemoryEntry,
     createVersion: createWorkflowVersion,
     updateVersion: updateWorkflowVersion,
     publishVersion: publishWorkflowVersion,

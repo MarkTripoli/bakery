@@ -534,12 +534,15 @@ const runtimeSet = [
   "coordination.split",
   "delivery.deploy",
   "delivery.health",
+  "delivery.open_pull_request",
   "delivery.prepare",
+  "delivery.push_run_branch",
   "evaluation.check",
   "evaluation.score",
   "harness.implement",
   "harness.repair",
   "human.approval",
+  "memory.promote",
   "people.tag",
   "quality.check",
   "review.independent",
@@ -549,6 +552,7 @@ const runtimeSet = [
   "secret.identity.read",
   "task.brief",
   "tool.call",
+  "workflow.child_run",
   "workflow.noop",
   "workflow.stop",
 ];
@@ -590,6 +594,7 @@ Deno.test("worker-dispatched declarations pin outputSchema to the registry and t
       name === "workflow.stop" || name === "human.approval" ||
       name === "tool.call" || name === "coordination.split" ||
       name === "people.tag" || name === "artifact.publish" ||
+      name === "memory.promote" || name === "workflow.child_run" ||
       name.startsWith("delivery.")
     ) continue;
     const metadata = WORKFLOW_ACTION_METADATA[name as "quality.check"];

@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { formatDate, formatNumber } from "@bakery/i18n";
+import { formatDate, formatNumber, unplacedStepTitle } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import type { StorageFolderItem } from "../api/client.ts";
@@ -38,7 +38,6 @@ import {
   sizeParts,
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
-import { unplacedStepTitle } from "./task-timeline.ts";
 import { durationText } from "./media-format.ts";
 import { chooseFiles } from "./files/choose-files.ts";
 import { DropArea } from "./files/DropArea.tsx";

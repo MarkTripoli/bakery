@@ -7,6 +7,12 @@ import {
 } from "@std/assert";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import {
+  LARGE_INPUT_TOKEN,
+  LARGE_INPUT_URL,
+  largeInputFixture,
+} from "../helpers/large-input-fixture.ts";
+import type { ToolGatewayFactory } from "../../apps/worker/src/tool-gateway.ts";
+import {
   ADD_FILE_BESIDE_INPUTS,
   pinnedBrief,
 } from "../helpers/harness-context-fixture.ts";
@@ -949,9 +955,17 @@ async function freeformRun(
         ReturnType<typeof pinnedBrief>
       >["readAttemptContext"];
     },
-  extra: { assignment?: Record<string, unknown>; checkout?: boolean } = {},
+  extra: {
+    assignment?: Record<string, unknown>;
+    checkout?: boolean;
+    toolGateway?: ToolGatewayFactory;
+    largeInput?: Awaited<ReturnType<typeof largeInputFixture>>;
+  } = {},
 ) {
   const scratch = await prepareScratchRepository("bakery-pi-freeform-");
+  const envPath = `${scratch.dir}/pi-env.txt`;
+  const contextPath = `${scratch.dir}/pi-context.txt`;
+  const extensionPath = `${scratch.dir}/pi-extension.txt`;
   const argsPath = `${scratch.dir}/pi-args.txt`;
   const promptPath = `${scratch.dir}/pi-prompt.txt`;
   const executable = `${scratch.dir}/fake-pi`;
@@ -961,11 +975,16 @@ async function freeformRun(
 set -eu
 if [ "\${1:-}" = "--version" ]; then printf '%s\\n' 'pi 0.8.0-fake'; exit 0; fi
 printf '%s\\n' "$@" > '${argsPath}'
-session_dir=""
+session_dir=""; extension=""
 while [ "$#" -gt 0 ]; do
-  if [ "$1" = "--session-dir" ]; then session_dir="$2"; shift 2; else shift; fi
+  if [ "$1" = "--session-dir" ]; then session_dir="$2"; shift 2;
+  elif [ "$1" = "--extension" ]; then extension="$2"; shift 2;
+  else shift; fi
 done
 mkdir -p "$session_dir"
+printf '%s %s\\n' "\${BAKERY_TOOL_GATEWAY_URL:-}" "\${BAKERY_TOOL_GATEWAY_TOKEN:-}" > '${envPath}'
+ls "$(dirname "$session_dir")/context" > '${contextPath}' 2>/dev/null || true
+if [ -n "$extension" ]; then cp "$extension" '${extensionPath}'; fi
 printf '%s\\n' '{"type":"session","id":"${SESSION_ID}"}' > "$session_dir/session.jsonl"
 while IFS= read -r line; do
   id=$(printf '%s' "$line" | sed -n 's/.*"id":"\\([^"]*\\)".*/\\1/p')
@@ -999,6 +1018,7 @@ done
     ...extra.assignment,
   } as unknown as JobAssignment;
   const outcome = await createPiHarnessExecutor({
+    ...(extra.toolGateway ? { toolGateway: extra.toolGateway } : {}),
     publishFor: () => async (request) => {
       published.push(request.bytes);
       return {
@@ -1013,9 +1033,11 @@ done
     piAgentSourceDir: syntheticAuthSource("auth.json"),
     capabilities: ["stream"],
     timeLimitMs,
-    readAttemptContext: brief?.readAttemptContext,
+    readAttemptContext: extra.largeInput?.readAttemptContext ??
+      brief?.readAttemptContext,
   }).execute(
-    brief === undefined ? value : brief.withContext(value),
+    extra.largeInput?.withContext(value) ??
+      (brief === undefined ? value : brief.withContext(value)),
     new AbortController().signal,
   );
   const read = async (path: string) =>
@@ -1026,6 +1048,9 @@ done
     published: published.map((bytes) => new TextDecoder().decode(bytes)),
     args: await read(argsPath),
     prompt: await read(promptPath),
+    gatewayEnvironment: (await read(envPath)).trim(),
+    contextListing: await read(contextPath),
+    extension: await read(extensionPath),
   };
 }
 
@@ -1082,6 +1107,69 @@ Deno.test({
     );
     assertEquals(freeformResult(run.outcome).status, "completed");
     assertStringIncludes(run.args, "--no-context-files\n--no-approve\n");
+  },
+});
+
+Deno.test({
+  name:
+    "Pi freeform reads a large input by range through an extension, and writes it whole without a gateway",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const body = [turn("ok"), settled].join("\n");
+    const onDemandFixture = await largeInputFixture();
+    const onDemand = await freeformRun(body, {}, 5_000, undefined, {
+      largeInput: onDemandFixture,
+      toolGateway: onDemandFixture.toolGateway,
+    });
+    assertEquals(freeformResult(onDemand.outcome).status, "completed");
+    assertStringIncludes(onDemand.prompt, "## Large inputs, read by range");
+    assertStringIncludes(onDemand.prompt, "bakery_input_read");
+    assertStringIncludes(onDemand.prompt, onDemandFixture.versionId);
+    assertFalse(
+      onDemand.contextListing.includes("dataset.txt"),
+      "the large input is not written into the session",
+    );
+    assertEquals(onDemandFixture.ranges, []);
+    assertStringIncludes(onDemand.args, "--extension\n");
+    assertStringIncludes(onDemand.args, "--tools\nread,bakery_input_read\n");
+    assertEquals(
+      onDemand.gatewayEnvironment,
+      `${LARGE_INPUT_URL} ${LARGE_INPUT_TOKEN}`,
+    );
+    assertStringIncludes(onDemand.extension, "bakery_input_read");
+    assertStringIncludes(onDemand.extension, "tools/call");
+
+    const wholeFixture = await largeInputFixture();
+    const whole = await freeformRun(body, {}, 5_000, undefined, {
+      largeInput: wholeFixture,
+    });
+    assertEquals(freeformResult(whole.outcome).status, "completed");
+    assertFalse(whole.prompt.includes("## Large inputs, read by range"));
+    assert(whole.contextListing.includes("dataset.txt"));
+    assertEquals(wholeFixture.ranges.map((range) => range.offset), [0]);
+    assertFalse(whole.args.includes("--extension"));
+    assertStringIncludes(whole.args, "--tools\nread\n");
+    assertEquals(whole.gatewayEnvironment, "");
+    assertEquals(whole.extension, "");
+  },
+});
+
+Deno.test({
+  name:
+    "Pi freeform with no tools still offers the ranged read when the session can read inputs",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const fixture = await largeInputFixture();
+    const run = await freeformRun(
+      [turn("ok"), settled].join("\n"),
+      { allowedTools: [] },
+      5_000,
+      undefined,
+      { largeInput: fixture, toolGateway: fixture.toolGateway },
+    );
+    assertEquals(freeformResult(run.outcome).status, "completed");
+    assertStringIncludes(run.args, "--tools\nbakery_input_read\n");
+    assertFalse(run.args.includes("--no-tools"));
   },
 });
 

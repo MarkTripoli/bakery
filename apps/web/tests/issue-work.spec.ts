@@ -37,6 +37,20 @@ const ONE_REPOSITORY: WorkSeed = {
   }],
 };
 
+const FINISHED: WorkSeed = {
+  ...ONE_REPOSITORY,
+  progress: "completed",
+  targets: [{ ...ONE_REPOSITORY.targets[0]!, status: "completed" }],
+};
+
+const MERGED: WorkSeed = {
+  ...FINISHED,
+  targets: [{
+    ...FINISHED.targets[0]!,
+    pulls: [{ number: 214, status: "merged" }],
+  }],
+};
+
 const TWO_REPOSITORIES: WorkSeed = {
   issue: 201,
   progress: "active",
@@ -152,6 +166,138 @@ for (
         .toHaveCount(0);
       await page.mouse.move(700, 700);
       await still(page, "issue-work-already-working");
+    });
+
+    test("the work opens with where it is, linking to its task (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          request: requestOf(MERGED),
+          delivery: {
+            taskId: uuid(8300),
+            state: "merged",
+            mergedBranch: "main",
+            pullRequestId: uuid(8900 + 214),
+            pullRequestNumber: 214,
+          },
+        }],
+        work: MERGED,
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      const line = section(page).getByTestId("issue-delivery-line");
+      await expect(line).toHaveText("Merged into main");
+      await expect(line.getByRole("link")).toHaveCount(1);
+      await expect(
+        section(page).getByRole("link", {
+          name: "Open pull request #214 on GitHub",
+        }),
+      ).toHaveCount(1);
+      const heading = await section(page).getByRole("heading", {
+        name: "Bakery's work",
+      }).boundingBox();
+      const words = await line.boundingBox();
+      const progress = await page.getByTestId("issue-work-progress")
+        .boundingBox();
+      expect(words!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height);
+      expect(progress!.y).toBeGreaterThanOrEqual(words!.y + words!.height);
+      await page.mouse.move(700, 700);
+      await still(page, "issue-work-delivery-line");
+      await line.getByRole("link", { name: "Merged into main" }).click();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${uuid(8300)}$`));
+    });
+
+    test("finished work says so once, with its pull request row (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          request: requestOf(FINISHED),
+          delivery: {
+            state: "finished",
+            pullRequestId: uuid(8900 + 214),
+            pullRequestNumber: 214,
+          },
+        }],
+        work: FINISHED,
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await expect(
+        section(page).getByRole("link", {
+          name: "Open pull request #214 on GitHub",
+        }),
+      ).toHaveCount(1);
+      await expect(section(page).getByText("Done", { exact: true }))
+        .toHaveCount(1);
+      await expect(section(page).getByTestId("issue-delivery-line"))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "issue-work-delivery-finished");
+    });
+
+    test("stopped work reads Stopped, with the reason alone (#429)", async ({ page }) => {
+      const work: WorkSeed = { ...ONE_REPOSITORY, run: {} };
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          request: requestOf(work),
+          delivery: {
+            runId: uuid(8900),
+            state: "stopped",
+            stopReason: "dispute_upheld",
+          },
+        }],
+        work,
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await expect(section(page).getByTestId("issue-delivery-line")).toHaveText(
+        "The fix and the review disagree about a blocking finding.",
+      );
+      await expect(
+        page.getByTestId("issue-work-progress").getByText("Stopped", {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText("Working", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("In progress", { exact: true }))
+        .toHaveCount(0);
+      await expect(page.getByText("Bakery is working on this."))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "issue-work-delivery-stopped");
+    });
+
+    test("a closed issue keeps Closed when its last attempt stopped (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          state: "closed",
+          request: { disposition: "canceled" },
+          delivery: {
+            runId: uuid(8900),
+            state: "stopped",
+            stopReason: "dispute_upheld",
+          },
+        }],
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await expect(page.getByText(/acme\/web · Closed/)).toBeVisible();
+      await expect(page.getByText("Stopped", { exact: true })).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "issue-work-closed-stopped");
+    });
+
+    test("work with no run yet says it is starting, with nothing to open (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          request: requestOf(ONE_REPOSITORY),
+          delivery: { runId: null, state: "starting" },
+        }],
+        work: ONE_REPOSITORY,
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      const line = section(page).getByTestId("issue-delivery-line");
+      await expect(line).toHaveText("Starting");
+      await expect(line.getByRole("link")).toHaveCount(0);
     });
 
     test("two repositories: a line each with its state and pull requests", async ({ page }) => {

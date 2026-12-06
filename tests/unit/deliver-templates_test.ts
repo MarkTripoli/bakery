@@ -4,6 +4,8 @@ import {
   DELIVER_TEMPLATE_IDS,
   deliverTemplateDefinition,
   type DeliverTemplateId,
+  FIX_LOOP_ALLOWED_TRIES,
+  FIX_LOOP_MAX_TRIES,
 } from "../../packages/contracts/src/deliver-templates.ts";
 import {
   artifactKindDefinitionDefects,
@@ -13,7 +15,10 @@ import {
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import { FROM_DECISION_STOP_OUTCOME } from "../../packages/contracts/src/human-approval.ts";
-import { isDeliverStopSentence } from "../../packages/contracts/src/review-evidence.ts";
+import {
+  isDeliverStopSentence,
+  UNVERIFIED_STOP_SENTENCE,
+} from "../../packages/contracts/src/review-evidence.ts";
 import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/video-factory-template.ts";
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -82,6 +87,8 @@ Deno.test("the template audit: only public primitives, no private engine path (#
     "quality.check",
     "review.independent",
     "workflow.stop",
+    "delivery.push_run_branch",
+    "delivery.open_pull_request",
   ]);
   for (const id of DELIVER_TEMPLATE_IDS) {
     const definition = deliverTemplateDefinition(id);
@@ -90,7 +97,7 @@ Deno.test("the template audit: only public primitives, no private engine path (#
       assert(!action.startsWith("rpi."), `${id} uses a registry-only action`);
     }
     const keys = keysOf(definition);
-    for (const unknown of ["call", "artifactKinds", "checkpoint", "allow"]) {
+    for (const unknown of ["call", "artifactKinds", "checkpoint"]) {
       assert(!keys.has(unknown), `${id} uses ${unknown}`);
     }
   }
@@ -332,6 +339,271 @@ Deno.test("each phase review reads the brief and plan, and a rereview also reads
       ],
       id,
     );
+  }
+});
+
+Deno.test("every Deliver template pushes its run branch and opens the pull request after verification, then ends (#429 G4)", () => {
+  const tailOf = (id: DeliverTemplateId) => {
+    const steps = (deliverTemplateDefinition(id) as unknown as {
+      steps: Record<string, unknown>[];
+    }).steps;
+    return steps.slice(-6);
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const [verification, verdict, describe, push, open, done] = tailOf(id);
+    assertEquals(verification.id, "verification", id);
+    assertEquals(verdict.id, "verification_result", id);
+    assertEquals(verdict.needs, ["verification"], id);
+    assertEquals(
+      (verdict.branch as { when: string }).when,
+      '$step.verification.outputs.verification.facts.status == "changes"',
+      id,
+    );
+    assertEquals(
+      (verdict.branch as { then: { with: unknown }[] }).then[0].with,
+      { outcome: "needs_human", reason: UNVERIFIED_STOP_SENTENCE },
+      id,
+    );
+    assert(isDeliverStopSentence(UNVERIFIED_STOP_SENTENCE), id);
+    assertEquals(describe.id, "pr_description", id);
+    assertEquals(describe.uses, "agent.freeform", id);
+    assertEquals(describe.role, "writer", id);
+    assertEquals(describe.needs, ["verification_result"], id);
+    assertEquals(describe.outputs, [
+      { name: "pr_description", kind: "bakery-pr-description" },
+    ], id);
+    assertEquals(push.uses, "delivery.push_run_branch", id);
+    assertEquals(push.needs, ["pr_description"], id);
+    assertEquals(push.with, {
+      repositoryId: "$input.repositoryId",
+      headSha: "$delivery.headSha",
+    }, id);
+    assertEquals(open.uses, "delivery.open_pull_request", id);
+    assertEquals(open.needs, ["push_run_branch"], id);
+    assertEquals(open.with, {
+      repositoryId: "$input.repositoryId",
+      headBranch: "$step.push_run_branch.branch",
+      headSha: "$delivery.headSha",
+      evidence: [{
+        artifactId: "$step.verification.outputs.verification.artifactId",
+        versionId: "$step.verification.outputs.verification.versionId",
+        sha256: "$step.verification.outputs.verification.sha256",
+      }],
+      evidenceFacts: ["status=approve"],
+      description: {
+        artifactId: "$step.pr_description.outputs.pr_description.artifactId",
+        versionId: "$step.pr_description.outputs.pr_description.versionId",
+        sha256: "$step.pr_description.outputs.pr_description.sha256",
+      },
+    }, id);
+    for (const step of [push, open]) {
+      assertEquals(
+        (step.effectKey as string[]).slice(1),
+        ["$task.id", "$delivery.headSha"],
+        `${id}: ${step.id} is keyed to the task and the head`,
+      );
+    }
+    assertEquals(done.needs, ["open_pull_request"], id);
+  }
+});
+
+const withFixLoopMax = (id: DeliverTemplateId, max: number): unknown => {
+  const document = JSON.parse(JSON.stringify(deliverTemplateDefinition(id)));
+  const setMax = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(setMax);
+    else if (value !== null && typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      const repeat = record.repeat as Record<string, unknown> | undefined;
+      if (repeat !== undefined && repeat.allow !== undefined) repeat.max = max;
+      Object.values(record).forEach(setMax);
+    }
+  };
+  setMax(document);
+  return document;
+};
+
+Deno.test("the fix loop allows three tries, raises to seven by a limit decision, and an eighth cannot fit the seven day clock (#429)", async () => {
+  assertEquals(FIX_LOOP_ALLOWED_TRIES, 3);
+  assertEquals(FIX_LOOP_MAX_TRIES, 7);
+  const withFixLoop = DELIVER_TEMPLATE_IDS.filter((id) =>
+    JSON.stringify(deliverTemplateDefinition(id)).includes('"allow"')
+  );
+  assert(withFixLoop.length > 0);
+  for (const id of withFixLoop) {
+    const fitted = await compile(withFixLoopMax(id, FIX_LOOP_MAX_TRIES));
+    assert(fitted.ok, id);
+    const { result } = await compileWorkflowDocumentDetailed(
+      withFixLoopMax(id, FIX_LOOP_MAX_TRIES + 1),
+      { catalog: defaultWorkflowCompilerCatalog() },
+    );
+    assert(!result.ok, `${id} compiles with an eighth try`);
+    assertEquals(
+      result.diagnostics.map((diagnostic) => diagnostic.code),
+      ["expansion_wall_clock_exceeded"],
+      id,
+    );
+  }
+});
+
+const SHARED_STEP_IDS = [
+  "phases",
+  "build_result",
+  "verification",
+  "verification_result",
+  "push_run_branch",
+  "open_pull_request",
+  "done",
+] as const;
+
+function sharedStepsOf(id: DeliverTemplateId): string {
+  const steps = deliverTemplateDefinition(id).steps as readonly Record<
+    string,
+    unknown
+  >[];
+  const phases = steps.find((step) => step.id === "phases") as {
+    forEach: { items: string };
+  };
+  const [, plan, output] = /^\$step\.([a-z_]+)\.outputs\.([a-z_]+)\./.exec(
+    phases.forEach.items,
+  )!;
+  const shared = SHARED_STEP_IDS.map((stepId) => {
+    const step = steps.find((candidate) => candidate.id === stepId);
+    assert(step !== undefined, `${id} has no ${stepId} step`);
+    return stepId === "phases" ? { ...step, needs: [] } : step;
+  });
+  return JSON.stringify(shared).replaceAll(
+    `$step.${plan}.outputs.${output}`,
+    "$step.PLAN.outputs.PLAN",
+  );
+}
+
+Deno.test("the four templates share the same build and finish steps, so none can drift from the others (#429, G14)", () => {
+  const [first, ...others] = DELIVER_TEMPLATE_IDS;
+  const expected = sharedStepsOf(first);
+  assert(expected.includes("$step.PLAN.outputs.PLAN"));
+  for (const id of others) assertEquals(sharedStepsOf(id), expected, id);
+});
+
+const VARIANT_CHAINS: Readonly<
+  Record<DeliverTemplateId, {
+    readonly chain: readonly string[];
+    readonly planStep: string;
+    readonly signoff: string;
+    readonly approves: string;
+  }>
+> = {
+  "deliver-oneshot": {
+    chain: [
+      "brief",
+      "plan",
+      "plan_size",
+      "plan_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "plan",
+    signoff: "plan_signoff",
+    approves: "Approve the plan before the build starts.",
+  },
+  "deliver-lean": {
+    chain: [
+      "brief",
+      "questions",
+      "research",
+      "outline",
+      "outline_review",
+      "outline_review_verdict",
+      "outline_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "outline",
+    signoff: "outline_signoff",
+    approves: "Approve the outline before the build starts.",
+  },
+  "deliver-full": {
+    chain: [
+      "brief",
+      "questions",
+      "research",
+      "design",
+      "design_signoff",
+      "outline",
+      "plan",
+      "plan_review",
+      "plan_review_verdict",
+      "plan_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "plan",
+    signoff: "plan_signoff",
+    approves: "Approve the plan before the build starts.",
+  },
+  "deliver-prd": {
+    chain: [
+      "brief",
+      "research",
+      "prd",
+      "prd_signoff",
+      "tdd",
+      "tdd_signoff",
+      "plan",
+      "plan_review",
+      "plan_review_verdict",
+      "plan_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "plan",
+    signoff: "plan_signoff",
+    approves: "Approve the plan before the build starts.",
+  },
+};
+
+Deno.test("each variant runs one chain of steps, each needing the one before it, and builds from the document its own sign-off approves (#429)", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const expected = VARIANT_CHAINS[id];
+    const steps = deliverTemplateDefinition(id).steps as readonly Record<
+      string,
+      unknown
+    >[];
+    const ids = steps.map((step) => step.id as string);
+    assertEquals(ids.slice(0, expected.chain.length), [...expected.chain], id);
+    assertEquals(
+      ids.slice(expected.chain.length),
+      [
+        "verification",
+        "verification_result",
+        "pr_description",
+        "push_run_branch",
+        "open_pull_request",
+        "done",
+      ],
+      id,
+    );
+    steps.forEach((step, index) => {
+      assertEquals(
+        step.needs ?? [],
+        index === 0 ? [] : [ids[index - 1]],
+        `${id}: ${step.id}`,
+      );
+    });
+    const phases = steps.find((step) => step.id === "phases") as {
+      needs: string[];
+      forEach: { items: string };
+    };
+    assertEquals(phases.needs, [expected.signoff], id);
+    assert(
+      phases.forEach.items.startsWith(
+        `$step.${expected.planStep}.outputs.`,
+      ),
+      `${id}: phases read ${phases.forEach.items}`,
+    );
+    const signoff = steps.find((step) => step.id === expected.signoff) as {
+      branch: { then: { with: { prompt: string } }[] };
+    };
+    assertEquals(signoff.branch.then[0].with.prompt, expected.approves, id);
   }
 });
 

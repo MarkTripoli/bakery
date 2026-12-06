@@ -922,6 +922,7 @@ type Approval = Readonly<{
   name: string | null;
   standing: ApproverStanding;
   actor: OrganizationActor | null;
+  decidedAtEpoch: number;
 }>;
 
 async function approvalOf(
@@ -937,9 +938,11 @@ async function approvalOf(
       display_name: string | null;
       enabled: boolean;
       membership_status: string | null;
+      decided_at_epoch: number | string;
     }
   >(
     `select decision.decided_by, decision.kind,
+            extract(epoch from decision.decided_at)::float8 as decided_at_epoch,
             decision.detail ->> 'actorKind' as actor_kind,
             principal.display_name,
             coalesce(principal.disabled_at is null, false) as enabled,
@@ -965,7 +968,10 @@ async function approvalOf(
     status: decision.membership_status,
   });
   const name = decision.display_name?.trim() || null;
-  if (standing === "inactive") return { name, standing, actor: null };
+  const decidedAtEpoch = Number(decision.decided_at_epoch);
+  if (standing === "inactive") {
+    return { name, standing, actor: null, decidedAtEpoch };
+  }
   const actor = await orNothing(async () => {
     const actor = await resolveOrganizationActor(
       transaction,
@@ -975,7 +981,18 @@ async function approvalOf(
     authorize(actor, "artifactVersion:write");
     return actor;
   });
-  return { name, standing, actor };
+  return { name, standing, actor, decidedAtEpoch };
+}
+
+export async function approvedByPersonSince(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+  sinceEpoch: number,
+): Promise<boolean> {
+  const approval = await approvalOf(transaction, organizationId, runId);
+  return approval?.standing === "active" &&
+    approval.decidedAtEpoch >= sinceEpoch;
 }
 
 async function approverOf(

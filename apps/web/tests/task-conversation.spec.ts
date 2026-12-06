@@ -3040,6 +3040,7 @@ const stepFixture = {
   runId,
   stepKey: "publish",
   iteration: 1,
+  seatMemory: null,
   status: "completed",
   input: {},
   output: null,
@@ -7023,6 +7024,21 @@ test.describe("a written content task", () => {
         "tag",
         "TAG_REFUSED",
         "Bakery couldn't tag anyone for this step.",
+      ],
+      [
+        "pullRequestGate",
+        "PUBLICATION_GATE_REFUSED",
+        "The final check doesn't approve these commits, so no pull request was opened.",
+      ],
+      [
+        "pullRequestDescription",
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        "Bakery couldn't use the pull request description, so no pull request was opened.",
+      ],
+      [
+        "pullRequestBody",
+        "PULL_REQUEST_BODY_MISMATCH",
+        "The pull request was opened, but its description on GitHub doesn't match what Bakery wrote, so the run didn't count it as delivered.",
       ],
       [
         "inputs",

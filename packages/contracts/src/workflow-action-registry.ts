@@ -13,7 +13,8 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "coordination.split",
     "delivery.candidate_evidence",
     "delivery.prepare",
-    "delivery.openPullRequest",
+    "delivery.open_pull_request",
+    "delivery.push_run_branch",
     "delivery.merge",
     "delivery.deploy",
     "delivery.health",
@@ -21,6 +22,7 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "workflow.noop",
     "workflow.stop",
     "human.approval",
+    "workflow.child_run",
     "people.tag",
     "artifact.publish",
     "memory.promote",
@@ -215,9 +217,21 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       },
       effectPolicy: "external_prepare",
     }),
-    "delivery.openPullRequest": metadata({
+    "delivery.open_pull_request": metadata({
       input: "OpenPullRequestInput",
       output: "PullRequest",
+      capabilities: ["delivery"],
+      cancel: "cooperative",
+      retry: {
+        maxAttempts: 1,
+        backoff: "0s",
+        faults: ["DEPENDENCY_UNAVAILABLE"],
+      },
+      effectPolicy: "external_effect_keyed",
+    }),
+    "delivery.push_run_branch": metadata({
+      input: "PushRunBranchInput",
+      output: "PushRunBranchOutput",
       capabilities: ["delivery"],
       cancel: "cooperative",
       retry: {
@@ -294,6 +308,14 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
     "human.approval": metadata({
       input: "HumanApprovalInput",
       output: "HumanApprovalOutput",
+      capabilities: [],
+      cancel: "cooperative",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "none",
+    }),
+    "workflow.child_run": metadata({
+      input: "WorkflowChildRunInput",
+      output: "WorkflowChildRunOutput",
       capabilities: [],
       cancel: "cooperative",
       retry: { maxAttempts: 1, backoff: "0s", faults: [] },

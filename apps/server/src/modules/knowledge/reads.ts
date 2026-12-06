@@ -428,6 +428,16 @@ export async function readBlobBytes(
   return bytes;
 }
 
+export async function readStoredVersionBytes(
+  store: OrganizationBlobStore | undefined,
+  organizationId: string,
+  stored: StoredVersion & { content: Buffer | null; blob_id: string | null },
+): Promise<Uint8Array> {
+  return stored.blob_id === null
+    ? await readInlineBytes(stored)
+    : await readBlobBytes(store, organizationId, stored);
+}
+
 async function readingStored<T>(
   store: OrganizationBlobStore,
   organizationId: string,

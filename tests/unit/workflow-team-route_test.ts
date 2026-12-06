@@ -102,7 +102,6 @@ Deno.test("only a team with a seat that is neither an agent session nor a person
   for (
     const other of [
       { id: "lead", uses: "task.brief", handsTo: [] },
-      { id: "lead", call: { workflow: "release-check" }, handsTo: [] },
     ]
   ) {
     assertEquals(
@@ -111,6 +110,17 @@ Deno.test("only a team with a seat that is neither an agent session nor a person
       JSON.stringify(other),
     );
   }
+});
+
+Deno.test("a seat filled by a workflow does not stop a team from starting", () => {
+  const agent = { id: "writer", uses: "agent.freeform", handsTo: ["done"] };
+  const workflow = { id: "lead", call: { workflow: "version-1" }, handsTo: [] };
+  assertEquals(
+    holdsSeatRunsCannotStart(
+      routeOf({ ...authored, seats: [agent, workflow] }),
+    ),
+    false,
+  );
 });
 
 Deno.test("without an escalation the entry seat decides, and without any seat to ask only the limit shows", () => {
@@ -155,11 +165,33 @@ Deno.test("a seat that calls a workflow is filled by that workflow", () => {
   assertEquals(filledBy(route.seats[0], say), "Workflow: Drafting");
 });
 
+Deno.test("a seat filled by a workflow names the workflow and its version", () => {
+  const route = routeOf({
+    ...authored,
+    seats: [{ id: "writer", call: { workflow: "v-1" }, handsTo: ["done"] }],
+  });
+  assertEquals(
+    filledBy(
+      route.seats[0],
+      say,
+      undefined,
+      (id) => id === "v-1" ? { name: "Drafting", revision: 3 } : undefined,
+    ),
+    "Workflow: Drafting, version 3",
+  );
+});
+
 Deno.test("the side panel lists seats, exits and limits", () => {
   const route = routeOf(authored);
   assertEquals(teamSeatRows(route, say, "en", () => "Ada"), [
     {
       id: "writer",
+      seed: {
+        kind: "agent",
+        agentVersionId: "av-1",
+        role: "",
+        call: null,
+      },
       seat: "Writer",
       filledBy: "Agent: Ada",
       handsTo: "Reviewer",
@@ -170,6 +202,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
     },
     {
       id: "reviewer",
+      seed: { kind: "agent", agentVersionId: null, role: "", call: null },
       seat: "Reviewer",
       filledBy: "Agent: Reviewer",
       handsTo: "Writer, done",
@@ -180,6 +213,12 @@ Deno.test("the side panel lists seats, exits and limits", () => {
     },
     {
       id: "lead",
+      seed: {
+        kind: "person",
+        agentVersionId: null,
+        role: "Editor",
+        call: null,
+      },
       seat: "Lead",
       filledBy: "Person: Editor",
       handsTo: "dropped",
@@ -190,6 +229,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
     },
     {
       id: "spare",
+      seed: { kind: "agent", agentVersionId: null, role: "Helper", call: null },
       seat: "Spare",
       filledBy: "Step: Write the task brief",
       handsTo: "Doesn't hand on",

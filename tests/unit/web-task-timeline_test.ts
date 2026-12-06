@@ -427,9 +427,18 @@ function serverStepFailureCodes(): string[] {
     source(`${modules}/work/files-workspaces.ts`),
     /\b(workspace_folder_[a-z_]+):/g,
   ).map((code) => code.toUpperCase());
+  const seatMemory = source(`${modules}/knowledge/seat-memory.ts`);
+  const promotionRefusals = captured(
+    seatMemory.slice(
+      seatMemory.indexOf("export type SeatPromotionRefusalCode"),
+      seatMemory.indexOf(";", seatMemory.indexOf("SeatPromotionRefusalCode")),
+    ),
+    /"(MEMORY_[A-Z_]+)"/g,
+  );
   return [
     ...new Set([
       ...returned,
+      ...promotionRefusals,
       ...captured(store, /"([A-Z]+(?:_[A-Z0-9]+)+):[A-Z]/g),
       ...captured(store, /code: "((?:PLAN_)?(?:BUDGET|BILLING)_[A-Z_]+)"/g),
       ...captured(
@@ -508,9 +517,30 @@ Deno.test("every step failure the server words itself has a Bakery sentence (#10
       "REVIEW_INPUT_FORBIDDEN",
       "BUDGET_POLICY_INVALID",
       "WORKSPACE_FOLDER_TRASHED",
+      "MEMORY_SEAT_UNKNOWN",
+      "MEMORY_SOURCE_NOT_APPROVED_BY_PERSON",
+      "MEMORY_SOURCE_BLANK",
     ]
   ) assertEquals([expected, codes.includes(expected)], [expected, true]);
   assertEquals(unworded(codes), ["TOOL_CALL_FILE_PROBE_REFUSED"]);
+  assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PUBLICATION_GATE_REFUSED", message: "recorded" },
+    }),
+    "tasks.run.stepReason.publicationRefused",
+  );
+  assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PULL_REQUEST_DESCRIPTION_REFUSED", message: "recorded" },
+    }),
+    "tasks.run.stepReason.pullRequestDescriptionRefused",
+  );
+  assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PULL_REQUEST_BODY_MISMATCH", message: "recorded" },
+    }),
+    "tasks.run.stepReason.pullRequestBodyMismatch",
+  );
   assertEquals(
     runFileCheckLine([
       step("d", {

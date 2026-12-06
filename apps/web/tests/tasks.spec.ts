@@ -148,6 +148,7 @@ const step = {
   runId,
   stepKey: "publish",
   iteration: 1,
+  seatMemory: null,
   status: "completed",
   input: {},
   output: null,
@@ -1070,20 +1071,21 @@ test.describe("tasks organization restore", () => {
       .toBeVisible();
   });
 
-  test("a forbidden lookup says so, offers another organization and no Try again", async ({ page }) => {
+  test("a forbidden lookup says the account is turned off, offers Sign out and no Try again", async ({ page }) => {
     await page.route(
       "**/v1/organizations",
       (route) => route.fulfill(organizationsProblem(403, "AUTH_FORBIDDEN")),
     );
     await page.goto("/tasks");
     await expect(page.getByRole("heading", {
-      name: "You do not have access to this organization",
+      name: "Your account is turned off",
     })).toBeVisible();
-    await expect(page.getByRole("button", {
-      name: "Choose another organization",
-    })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out", exact: true }))
+      .toBeVisible();
     await expect(page.getByRole("button", { name: "Try again", exact: true }))
       .toHaveCount(0);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await still(page, "account-off");
     await expect(page.locator('[data-ui-component="taskInbox"]'))
       .toHaveCount(0);
   });
@@ -2308,6 +2310,75 @@ test("a run stopped because a phase did not finish building says so and names th
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeEnabled();
   await still(page, "phase-failed-stop");
+});
+
+test("a run that ran out of working time says so in a title and names the limit (#429)", async ({ page, isMobile }) => {
+  await page.setViewportSize(
+    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  const reason =
+    "The run ran out of working time. It had 4 days, not counting time spent waiting for a person. Start a new run to carry on.";
+  const stopping = stepOf("implement", "completed", {
+    stepKey: "build_result.build",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    finishedAt: "2026-01-01T00:00:05.000Z",
+  });
+  await quietTaskReads(page);
+  await mockSession(page, {
+    runStatus: "canceled",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stopping],
+    workflowStop: { stepId: stopping.id, reason },
+    stage: "implement",
+  });
+  await page.goto(`/tasks/${id}`);
+  const notice = page.locator('[data-ui-region="run-stopped"]');
+  await expect(notice.getByText("The run ran out of working time", {
+    exact: true,
+  })).toBeVisible();
+  await expect(notice).toContainText(
+    "It had 4 days, not counting time spent waiting for a person. Start a new run to carry on.",
+  );
+  await expect(page.getByText("Stopped", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeEnabled();
+  await still(page, "working-time-stop");
+});
+
+test("a step that ran past its time limit says so, and its row keeps only its badge (#429)", async ({ page, isMobile }) => {
+  await page.setViewportSize(
+    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  const reason =
+    "A step ran past its time limit. Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.";
+  const stopping = stepOf("implement", "running", {
+    stepKey: "build_result.build",
+    createdAt: "2026-01-01T00:00:04.000Z",
+  });
+  await quietTaskReads(page);
+  await mockSession(page, {
+    runStatus: "canceled",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stopping],
+    workflowStop: { stepId: stopping.id, reason },
+    stage: "implement",
+  });
+  await page.goto(`/tasks/${id}`);
+  const notice = page.locator('[data-ui-region="run-stopped"]');
+  await expect(notice.getByText("A step ran past its time limit", {
+    exact: true,
+  })).toBeVisible();
+  await expect(notice).toContainText(
+    "Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.",
+  );
+  const stepRow = timeline(page).getByRole("listitem").filter({
+    hasText: "Build",
+  });
+  await expect(stepRow).toHaveCount(1);
+  await expect(stepRow).not.toContainText("Stopped the run");
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeEnabled();
+  await still(page, "step-time-stop");
 });
 
 for (

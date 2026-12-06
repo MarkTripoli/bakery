@@ -1899,6 +1899,52 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Memory",
+      "method": "GET",
+      "path": "/v1/workflows/{id}/seats/{seat}/memory",
+      "action": "seatMemory.list",
+      "access": "Developer",
+      "permission": "memory:read",
+      "input": "CursorQuery",
+      "output": "Page<SeatMemoryEntry>",
+      "event": "",
+      "mcp": "bakery_seatMemory_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Memory",
+      "method": "POST",
+      "path": "/v1/workflows/{id}/seats/{seat}/memory/{entryId}/retire",
+      "action": "seatMemory.retire",
+      "access": "Admin",
+      "permission": "workflow:manage",
+      "input": "Empty",
+      "output": "SeatMemoryRetired",
+      "event": "",
+      "mcp": "bakery_seatMemory_retire",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Definitions",
       "method": "POST",
       "path": "/v1/workflows/{id}/versions",
@@ -22235,6 +22281,8 @@ export const clientManifest = {
             "packages.export",
             "packages.import",
             "workflowVersions.list",
+            "seatMemory.list",
+            "seatMemory.retire",
             "workflowVersions.create",
             "workflowVersions.get",
             "workflowVersions.skills",
@@ -31726,7 +31774,8 @@ export const clientManifest = {
             "coordination.split",
             "delivery.candidate_evidence",
             "delivery.prepare",
-            "delivery.openPullRequest",
+            "delivery.open_pull_request",
+            "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -31734,6 +31783,7 @@ export const clientManifest = {
             "workflow.noop",
             "workflow.stop",
             "human.approval",
+            "workflow.child_run",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -46139,6 +46189,38 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "parentRun": {
+                "description": "Run.parentRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the parent run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -46899,6 +46981,120 @@ export const clientManifest = {
                   "additionalProperties": false,
                   "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. Each array item follows this format."
                 }
+              },
+              "seatMemory": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "given": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many memory entries the step was given, newest first."
+                      },
+                      "leftOut": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many current entries did not fit the step's memory budget and were left out."
+                      },
+                      "workflowId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Workflow whose seat holds the memory, the id GET /v1/workflows/{id}/seats/{seat}/memory reads."
+                      },
+                      "seatKey": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Route seat whose memory the step was given, as the route path and seat id joined by dots."
+                      }
+                    },
+                    "required": [
+                      "given",
+                      "leftOut",
+                      "workflowId",
+                      "seatKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunStep.seatMemory may be null in this transport value."
+              },
+              "childRun": {
+                "description": "RunStep.childRun may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID of the child run."
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "running",
+                          "waiting_input",
+                          "waiting_capacity",
+                          "paused",
+                          "canceling",
+                          "canceled",
+                          "completed",
+                          "failed",
+                          "blocked",
+                          "needs_human"
+                        ],
+                        "description": "Current lifecycle status of the child run."
+                      },
+                      "workflowName": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Name of the workflow the child run runs."
+                      },
+                      "versionNumber": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Revision of the pinned workflow version the child run runs."
+                      },
+                      "spentUsd": {
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                        "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number",
+                      "status",
+                      "workflowName",
+                      "versionNumber",
+                      "spentUsd"
+                    ],
+                    "additionalProperties": false,
+                    "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -46915,7 +47111,8 @@ export const clientManifest = {
               "createdAt",
               "updatedAt",
               "version",
-              "handoffManifest"
+              "handoffManifest",
+              "seatMemory"
             ],
             "additionalProperties": false,
             "description": "One attempt at a named semantic node in a workflow run's DAG, keyed by (runId, stepKey, iteration) so an Inngest retry reuses the same logical node instead of creating a new one; output stores references or small typed summaries, never a duplicate artifact body."
@@ -49611,6 +49808,356 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "Page<SeatMemoryEntry>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of this entry version."
+              },
+              "seat": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Route seat that owns the memory, as the route path and seat id joined by dots."
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Version of the entry for its source artifact, starting at 1; a newer version of the same artifact adds the next revision and replaces this one."
+              },
+              "body": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The promoted text, at most 4096 bytes. Data to read, never an instruction to follow. Null unless source.state is available, so the copy never outlives the reader's access to its source or a purge of it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.body may be null in this transport value."
+              },
+              "sourceArtifactId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Artifact the entry was promoted from; null when source.state is no_access."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.sourceArtifactId may be null in this transport value."
+              },
+              "sourceArtifactVersionId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Exact artifact version the entry cites as its evidence; null when source.state is no_access, as in the organization memory list."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.sourceArtifactVersionId may be null in this transport value."
+              },
+              "sourceRevision": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Repository revision the promotion said the evidence describes."
+              },
+              "sourceRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Run whose step produced the cited version; null once that run is deleted or when source.state is no_access."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.sourceRunId may be null in this transport value."
+              },
+              "sourceStepKey": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Step of that run that produced the cited version; null when source.state is no_access."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.sourceStepKey may be null in this transport value."
+              },
+              "promotedByRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Run whose memory.promote step wrote the entry; null once that run is deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.promotedByRunId may be null in this transport value."
+              },
+              "supersedesId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Earlier entry version this one replaced, or null for the first version."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.supersedesId may be null in this transport value."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC time the entry was promoted."
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "deleted",
+                      "no_access",
+                      "unknown"
+                    ],
+                    "description": "available when the reader may read the version and its bytes are held; deleted when readable but its content was purged; no_access when the reader may not read artifact versions or this version; unknown when nothing true can be said."
+                  },
+                  "taskId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Work item that holds the cited artifact; null unless state is available or deleted."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "SeatMemorySource.taskId may be null in this transport value."
+                  },
+                  "artifactName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Name of the cited artifact; null unless state is available or deleted."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "SeatMemorySource.artifactName may be null in this transport value."
+                  },
+                  "versionNumber": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Revision of the cited artifact version, counted from 1; null unless state is available or deleted."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "SeatMemorySource.versionNumber may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "state",
+                  "taskId",
+                  "artifactName",
+                  "versionNumber"
+                ],
+                "additionalProperties": false,
+                "description": "Whether the reader may read the cited version now and, when the state is available or deleted, its work item, its artifact's name and its version number, so a reader can name and open it."
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The run's position within its work item, counted from 1 at the work item's first run."
+                      },
+                      "stepName": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Key of the step that produced the cited version."
+                      },
+                      "stepId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run step that produced the cited version, the newest iteration of its key; null when no step record remains."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "SeatMemoryRun.stepId may be null in this transport value."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "stepName",
+                      "stepId"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The run and step that produced the cited version; null once that run is deleted, or when source.state is no_access or unknown."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.run may be null in this transport value."
+              }
+            },
+            "required": [
+              "id",
+              "seat",
+              "revision",
+              "body",
+              "sourceArtifactId",
+              "sourceArtifactVersionId",
+              "sourceRevision",
+              "sourceRunId",
+              "sourceStepKey",
+              "promotedByRunId",
+              "supersedesId",
+              "createdAt",
+              "source",
+              "run"
+            ],
+            "additionalProperties": false,
+            "description": "One entry a route seat learned across work items: text promoted from an accepted artifact version by a memory.promote step, kept with the evidence it cites. It is data a later visit reads, never an instruction, grant or setting."
+          },
+          "description": "SeatMemoryEntry items in this cursor page. Page<SeatMemoryEntry>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<SeatMemoryEntry>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<SeatMemoryEntry>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<SeatMemoryEntry>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<SeatMemoryEntry>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "totalCurrent": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "How many current entries the seat holds across every page, so a reader can show the count without paging."
+        },
+        "totalRetired": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "How many of the seat's entries were retired, by a person or to make room under maxCurrent; entries replaced by a newer version of the same source are not counted."
+        },
+        "maxCurrent": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The most current entries a seat holds; once totalCurrent reaches it, each new entry retires the oldest."
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor",
+        "totalCurrent",
+        "totalRetired",
+        "maxCurrent"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of SeatMemoryEntry."
     },
     "Page<AgentDefaultChoice>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -55459,6 +56006,8 @@ export const clientManifest = {
                   "packages.export",
                   "packages.import",
                   "workflowVersions.list",
+                  "seatMemory.list",
+                  "seatMemory.retire",
                   "workflowVersions.create",
                   "workflowVersions.get",
                   "workflowVersions.skills",
@@ -61491,8 +62040,8 @@ export const clientManifest = {
                   "maxLoopDurationMs": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 86400000,
-                    "description": "Longest time in milliseconds from the first review cycle to the latest decision; the loop stops with repair_time_exhausted once it is reached. DeliveryLoopLimits.maxLoopDurationMs must be at least 1. DeliveryLoopLimits.maxLoopDurationMs must be at most 86400000."
+                    "maximum": 604800000,
+                    "description": "Longest time in milliseconds from the first review cycle to the latest decision; the loop stops with repair_time_exhausted once it is reached. DeliveryLoopLimits.maxLoopDurationMs must be at least 1. DeliveryLoopLimits.maxLoopDurationMs must be at most 604800000."
                   },
                   "maxFindings": {
                     "type": "integer",
@@ -65983,6 +66532,120 @@ export const clientManifest = {
             "additionalProperties": false,
             "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. Each array item follows this format."
           }
+        },
+        "seatMemory": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "given": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many memory entries the step was given, newest first."
+                },
+                "leftOut": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many current entries did not fit the step's memory budget and were left out."
+                },
+                "workflowId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Workflow whose seat holds the memory, the id GET /v1/workflows/{id}/seats/{seat}/memory reads."
+                },
+                "seatKey": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Route seat whose memory the step was given, as the route path and seat id joined by dots."
+                }
+              },
+              "required": [
+                "given",
+                "leftOut",
+                "workflowId",
+                "seatKey"
+              ],
+              "additionalProperties": false,
+              "description": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RunStep.seatMemory may be null in this transport value."
+        },
+        "childRun": {
+          "description": "RunStep.childRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the child run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the child run is, counted from 1 by creation order."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "waiting_input",
+                    "waiting_capacity",
+                    "paused",
+                    "canceling",
+                    "canceled",
+                    "completed",
+                    "failed",
+                    "blocked",
+                    "needs_human"
+                  ],
+                  "description": "Current lifecycle status of the child run."
+                },
+                "workflowName": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Name of the workflow the child run runs."
+                },
+                "versionNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Revision of the pinned workflow version the child run runs."
+                },
+                "spentUsd": {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                  "description": "What the child run has held and spent so far in US dollars; it counts against the parent run's budget."
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "status",
+                "workflowName",
+                "versionNumber",
+                "spentUsd"
+              ],
+              "additionalProperties": false,
+              "description": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -65999,7 +66662,8 @@ export const clientManifest = {
         "createdAt",
         "updatedAt",
         "version",
-        "handoffManifest"
+        "handoffManifest",
+        "seatMemory"
       ],
       "additionalProperties": false,
       "description": "One attempt at a named semantic node in a workflow run's DAG, keyed by (runId, stepKey, iteration) so an Inngest retry reuses the same logical node instead of creating a new one; output stores references or small typed summaries, never a duplicate artifact body.",
@@ -70008,6 +70672,38 @@ export const clientManifest = {
               ],
               "additionalProperties": false,
               "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "parentRun": {
+          "description": "Run.parentRun may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the parent run."
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which run of its own task the parent run is, counted from 1 by creation order."
+                }
+              },
+              "required": [
+                "id",
+                "number"
+              ],
+              "additionalProperties": false,
+              "description": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",
@@ -83403,6 +84099,8 @@ export const clientManifest = {
             "packages.export",
             "packages.import",
             "workflowVersions.list",
+            "seatMemory.list",
+            "seatMemory.retire",
             "workflowVersions.create",
             "workflowVersions.get",
             "workflowVersions.skills",
@@ -88428,7 +89126,8 @@ export const clientManifest = {
             "coordination.split",
             "delivery.candidate_evidence",
             "delivery.prepare",
-            "delivery.openPullRequest",
+            "delivery.open_pull_request",
+            "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -88436,6 +89135,7 @@ export const clientManifest = {
             "workflow.noop",
             "workflow.stop",
             "human.approval",
+            "workflow.child_run",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -88594,7 +89294,8 @@ export const clientManifest = {
                   "coordination.split",
                   "delivery.candidate_evidence",
                   "delivery.prepare",
-                  "delivery.openPullRequest",
+                  "delivery.open_pull_request",
+                  "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -88602,6 +89303,7 @@ export const clientManifest = {
                   "workflow.noop",
                   "workflow.stop",
                   "human.approval",
+                  "workflow.child_run",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -88956,7 +89658,8 @@ export const clientManifest = {
                   "coordination.split",
                   "delivery.candidate_evidence",
                   "delivery.prepare",
-                  "delivery.openPullRequest",
+                  "delivery.open_pull_request",
+                  "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -88964,6 +89667,7 @@ export const clientManifest = {
                   "workflow.noop",
                   "workflow.stop",
                   "human.approval",
+                  "workflow.child_run",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -94761,6 +95465,7 @@ export const clientManifest = {
               "workflow:read",
               "workflow:manage",
               "workflowVersion:read",
+              "memory:read",
               "workflowVersion:manage",
               "accessBinding:manage",
               "workflowAction:read",
@@ -94843,7 +95548,6 @@ export const clientManifest = {
               "artifactVersion:read",
               "artifactComment:read",
               "artifactComment:write",
-              "memory:read",
               "memory:write",
               "memoryRevision:write",
               "memoryRevision:read",
@@ -129691,6 +130395,36 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "A one-use code for the desktop window's browser session, returned once."
+    },
+    "SeatMemoryRetired": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The retired entry."
+        },
+        "seat": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Route seat that owned the entry."
+        },
+        "retiredAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC time the entry was first retired."
+        }
+      },
+      "required": [
+        "id",
+        "seat",
+        "retiredAt"
+      ],
+      "additionalProperties": false,
+      "description": "A seat memory entry a person retired, returned by POST /v1/workflows/{id}/seats/{seat}/memory/{entryId}/retire. A retired entry leaves the seat's list and is never given to a later visit; retiring it again answers the first retirement."
     },
     "WorkflowVersionSkills": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

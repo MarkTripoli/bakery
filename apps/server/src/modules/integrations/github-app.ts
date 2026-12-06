@@ -733,6 +733,7 @@ function hasForbiddenRefCharacter(name: string): boolean {
 
 export function isGitBranchName(name: string): boolean {
   if (name.length === 0 || name.length > 250 || name === "@") return false;
+  if (name.startsWith("-")) return false;
   if (hasForbiddenRefCharacter(name)) return false;
   if (name.includes("..") || name.includes("@{") || name.includes("//")) {
     return false;
@@ -1603,6 +1604,7 @@ export type GitHubAppClient = {
       base: string;
       title: string;
       body: string;
+      draft?: boolean;
     },
     signal: AbortSignal,
   ): Promise<GitHubOpenOutcome>;
@@ -2510,6 +2512,7 @@ export function createFetchGitHubAppClient(
               base: request.base,
               title: request.title,
               body: request.body,
+              ...(request.draft === true ? { draft: true } : {}),
             },
             maxBytes: MAX_SINGLE_READ_BYTES,
           },

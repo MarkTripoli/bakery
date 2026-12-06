@@ -61,6 +61,14 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowVersionPath>,
   ) => Promise<z.output<typeof contractSchemas.WorkflowVersionSkills>>;
+  listSeatMemory: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) => Promise<z.output<typeof contractSchemas["Page<SeatMemoryEntry>"]>>;
+  retireSeatMemory: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.Empty>,
+  ) => Promise<z.output<typeof contractSchemas.SeatMemoryRetired>>;
   createVersion: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowVersionCreate>,
@@ -254,6 +262,25 @@ export function createWorkflowsActionRegistry(
     output: contractSchemas.WorkflowVersionSkills,
     policy: queryPolicy,
     handler: handlers.getVersionSkills,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.SeatMemoryList,
+    method: HttpMethod.Get,
+    path: "/v1/workflows/:id/seats/:seat/memory",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<SeatMemoryEntry>"],
+    policy: queryPolicy,
+    handler: handlers.listSeatMemory,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.SeatMemoryRetire,
+    method: HttpMethod.Post,
+    path: "/v1/workflows/:id/seats/:seat/memory/:entryId/retire",
+    input: contractSchemas.Empty,
+    output: contractSchemas.SeatMemoryRetired,
+    policy: commandPolicy,
+    successStatus: 200,
+    handler: handlers.retireSeatMemory,
   });
   registry.register({
     name: WorkflowImplementedAction.WorkflowVersionsCreate,

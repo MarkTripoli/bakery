@@ -1709,7 +1709,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   }).execute(await assignment(), new AbortController().signal);
   if (expected === null) {
     assertEquals(outcome.status, "completed");
-    assertEquals(publicationCount.count, 1);
+    assertEquals(publicationCount.count, 2);
     return;
   }
   assertEquals(outcome.status, "failed");

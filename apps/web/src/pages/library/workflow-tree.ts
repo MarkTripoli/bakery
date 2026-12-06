@@ -81,6 +81,7 @@ export type TreeSeat = {
   readonly handsTo: readonly string[];
   readonly capacity?: number;
   readonly workflow?: string;
+  readonly call?: Readonly<Record<string, unknown>>;
 };
 
 export type TreeGate = {
@@ -95,6 +96,7 @@ export type TreeCounterLimit = {
 };
 
 export type TreeRoute = {
+  readonly path: readonly (string | number)[];
   readonly name: string | null;
   readonly entry: string;
   readonly escalation: string | null;
@@ -131,7 +133,9 @@ const record = (value: unknown): Record<string, unknown> =>
 
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 
-function withKind(node: Record<string, unknown>): Record<string, unknown> {
+export function withKind(
+  node: Record<string, unknown>,
+): Record<string, unknown> {
   if (text(node.kind) !== "" || typeof node.uses === "string") return node;
   if (node.branch !== undefined) {
     const branch = record(node.branch);
@@ -216,6 +220,7 @@ const SINGLE_STOP_CHECKS: readonly RegExp[] = [
   /^\$step\.[a-z_]+\.fix\.currentCandidate\.decision != "proceed"$/,
   /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/,
   /^\$input\.gates == "none" && \$step\.[a-z_]+\.outputs\.review\.facts\.status == "changes"$/,
+  /^\$step\.verification\.outputs\.verification\.facts\.status == "changes"$/,
 ];
 
 function singleCheckStop(
@@ -563,7 +568,7 @@ function drawNode(
     }];
   }
   if (kind === "route") {
-    const route = routeOf(node);
+    const route = routeOf(node, path);
     return [{
       kind: "group",
       id: anonymousId(counter, "group"),
@@ -616,7 +621,10 @@ function fixOfEachPhase(node: TreeNode): TreeNode {
     : node;
 }
 
-function routeOf(node: Record<string, unknown>): TreeRoute {
+function routeOf(
+  node: Record<string, unknown>,
+  path: readonly (string | number)[],
+): TreeRoute {
   const routeId = text(node.id);
   const names = (value: unknown): readonly string[] =>
     Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
@@ -644,7 +652,9 @@ function routeOf(node: Record<string, unknown>): TreeRoute {
         ...(wholeOrNull(seat.capacity) === null
           ? {}
           : { capacity: wholeOrNull(seat.capacity)! }),
-        ...(body.call === undefined ? {} : { workflow }),
+        ...(body.call === undefined
+          ? {}
+          : { workflow, call: record(body.call) }),
       }];
     },
   );
@@ -652,6 +662,7 @@ function routeOf(node: Record<string, unknown>): TreeRoute {
   const escalation = text(node.escalation);
   const name = text(node.name);
   return {
+    path,
     name: name === "" ? null : name,
     entry,
     escalation: escalation !== ""

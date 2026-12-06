@@ -112,6 +112,7 @@ export function planActionAgentBindings(
 const SEAT_ACTIONS: ReadonlySet<string> = new Set([
   "agent.freeform",
   "human.approval",
+  "workflow.child_run",
 ]);
 
 export function planHoldsUnsupportedNodes(

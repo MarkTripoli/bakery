@@ -127,6 +127,7 @@ export {
   parseStepKey,
   routeExits,
   routeSeatCapacities,
+  routeSeatIds,
   routeTeamLimits,
   WorkflowStepKeyError,
 } from "./plan.ts";
