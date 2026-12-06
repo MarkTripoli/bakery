@@ -6,6 +6,8 @@ import {
   defaultInputs,
   fillSeat,
   fixedValueOf,
+  isSeatCode,
+  publishIssuesOf,
   readSeatCall,
   routePathOf,
   seatProblemOf,
@@ -326,4 +328,31 @@ Deno.test("the same seat edit twice leaves one undo step", () => {
     fill,
   });
   assertEquals(twice, once);
+});
+
+Deno.test("a publish refusal names its issues by path and code", () => {
+  const failure = {
+    kind: "problem",
+    problem: {
+      issues: [
+        { path: "/steps/0/route/seats/1/call/workflow", message: "x" },
+        { path: "/steps/0/route/seats/2/call/with/a~1b", message: "y" },
+      ],
+      issueCodes: ["route_seat_runs_itself", "call_input_missing"],
+    },
+  };
+  assertEquals(publishIssuesOf(failure), [
+    {
+      code: "route_seat_runs_itself",
+      path: "steps/0/route/seats/1/call/workflow",
+    },
+    { code: "call_input_missing", path: "steps/0/route/seats/2/call/with/a/b" },
+  ]);
+  assertEquals(publishIssuesOf({ kind: "network" }), []);
+  assertEquals(
+    publishIssuesOf({ problem: { issues: [{ path: "/a" }], issueCodes: [] } }),
+    [],
+  );
+  assertEquals(isSeatCode("call_child_invalid"), true);
+  assertEquals(isSeatCode("step_id_duplicate"), false);
 });

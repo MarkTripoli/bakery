@@ -281,3 +281,31 @@ export function seatProblemsAt(
   }
   return byId;
 }
+
+export type PublishIssue = { readonly code: string; readonly path: string };
+
+function unescapedPointer(pointer: string): string {
+  return pointer
+    .split("/")
+    .filter((part) => part !== "")
+    .map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"))
+    .join("/");
+}
+
+export function publishIssuesOf(failure: unknown): readonly PublishIssue[] {
+  const problem = record(record(failure).problem);
+  const issues = Array.isArray(problem.issues) ? problem.issues : [];
+  const codes = Array.isArray(problem.issueCodes) ? problem.issueCodes : [];
+  if (issues.length === 0 || issues.length !== codes.length) return [];
+  return issues.flatMap((issue, at): PublishIssue[] => {
+    const path = record(issue).path;
+    const code = codes[at];
+    return typeof path === "string" && typeof code === "string"
+      ? [{ code, path: unescapedPointer(path) }]
+      : [];
+  });
+}
+
+export function isSeatCode(code: string): boolean {
+  return code.startsWith("call_") || code === "route_seat_runs_itself";
+}

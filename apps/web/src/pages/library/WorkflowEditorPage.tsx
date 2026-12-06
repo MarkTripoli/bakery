@@ -48,7 +48,9 @@ import {
 import { useBakeryApi } from "../../api/context.tsx";
 import { useSeatCatalog } from "./seat-catalog.ts";
 import {
+  isSeatCode,
   type PlacedSeatProblem,
+  publishIssuesOf,
   type SeatFill,
   seatProblemsAt,
   seatProblemsOf,
@@ -701,6 +703,17 @@ export function WorkflowEditorPage(
       return { versionId, revision };
     },
     onError: (error) => {
+      const refused = publishIssuesOf(error).filter((issue) =>
+        isSeatCode(issue.code)
+      );
+      if (refused.length > 0 && draft !== null) {
+        const held = definitionOf(
+          record(draft.normalizedSpec),
+          steps,
+          editor.edits,
+        );
+        setChecker((now) => ({ ...now, seats: seatProblemsOf(refused, held) }));
+      }
       if (error instanceof ActivationFailed) {
         setPublishedOnly(error.versionId);
         setNotice(null);
@@ -717,6 +730,14 @@ export function WorkflowEditorPage(
       setNotice({ kind: "published", versionId, revision, used: alsoUse });
     },
   });
+
+  const seatRefusals = [
+    ...new Set(
+      publishIssuesOf(publish.error).map((issue) => issue.code).filter(
+        isSeatCode,
+      ),
+    ),
+  ];
 
   const activateNamed = useMutation({
     mutationKey: ["workflowVersions.activate"],
@@ -2707,6 +2728,9 @@ export function WorkflowEditorPage(
                               version: String(publish.error.revision),
                             },
                           )
+                          : seatRefusals.length > 0
+                          ? seatRefusals.map((code) => problemSentence(code))
+                            .join(" ")
                           : translate(
                             isConflictFailure(publish.error)
                               ? "library.editor.publish.stale"
