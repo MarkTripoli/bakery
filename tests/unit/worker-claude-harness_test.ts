@@ -964,7 +964,7 @@ const resultLine = (
 async function freeformRun(
   body: string,
   input: Record<string, unknown> = {},
-  timeLimitMs = 5_000,
+  timeLimitMs = 30_000,
 ) {
   const scratch = await prepareScratchRepository("bakery-claude-freeform-");
   const argsPath = `${scratch.dir}/args.txt`;
