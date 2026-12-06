@@ -9,7 +9,7 @@
 # ---- build: Vite production bundle (same pinned Node/pnpm recipe as the server)
 FROM denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS build
 
-ARG NODE_VERSION=22.22.0
+ARG NODE_VERSION=24.23.0
 
 USER root
 COPY .devcontainer/install-pnpm.sh /tmp/install-pnpm.sh
@@ -24,8 +24,8 @@ RUN set -eu; \
     git=1:2.47.3-0+deb13u1; \
   rm -rf /var/lib/apt/lists/*; \
   case "$(dpkg --print-architecture)" in \
-    amd64) node_arch=x64; node_sha=c33c39ed9c80deddde77c960d00119918b9e352426fd604ba41638d6526a4744 ;; \
-    arm64) node_arch=arm64; node_sha=25ba95dfb96871fa2ef977f11f95ea90818c8fa15c0f2110771db08d4ba423be ;; \
+    amd64) node_arch=x64; node_sha=87245483164e626bcc267117435d5642609c53df37a26cc51d9545cc9956b49a ;; \
+    arm64) node_arch=arm64; node_sha=bf65da170e4379961830989f2ae8e56cc537797ff836568da955ea66a267a7fd ;; \
     *) echo "Unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
   esac; \
   download() { \

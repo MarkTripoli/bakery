@@ -40,7 +40,7 @@ concurrency:
 
 env:
   PNPM_VERSION: 12.23.0
-  NODE_VERSION: 22.22.0
+  NODE_VERSION: 24.23.0
   CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
   RUN_ID: ${{ github.run_id }}

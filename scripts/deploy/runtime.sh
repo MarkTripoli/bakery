@@ -269,10 +269,13 @@ JS
     # and the address policy it shares with the server are the same bytes.
     [[ "$(id -u)" == 0 ]] || exit 77
     [[ -L "$root/background" ]] || exit 0
-    export HOME=/root DENO_DIR=/var/lib/bakery/backup-runner/deno
+    command -v node > /dev/null || { echo "backup runner needs node" >&2; exit 69; }
+    [[ "$(node -p 'process.versions.node.split(".")[0]' 2> /dev/null)" -ge 24 ]] 2> /dev/null || { echo "backup runner needs node 24 or newer" >&2; exit 69; }
+    export HOME=/root
     install -d -m 0700 /var/lib/bakery/backup-runner
-    cd "$root/background/apps/server"
-    exec deno run --no-prompt --allow-env --allow-net --allow-read=/var/lib/bakery/backups,/var/lib/bakery/wal-spool,/etc/bakery/backup.env --allow-write=/var/lib/bakery/backups,/var/lib/bakery/wal-spool --allow-sys=osRelease "--allow-run=$root/deploy/backup.sh,age" ../../scripts/deploy/backup-runner.ts
+    release=$(readlink -f "$root/background")
+    cd "$release/apps/server"
+    exec node --permission --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "--allow-fs-read=$release/scripts/deploy/backup-runner.ts" "--allow-fs-read=$release/scripts/deploy/backup-runner" "--allow-fs-read=$release/apps/server" "--allow-fs-read=$release/node_modules" --allow-fs-read=/var/lib/bakery/backups --allow-fs-read=/var/lib/bakery/wal-spool --allow-fs-read=/etc/bakery/backup.env --allow-fs-write=/var/lib/bakery/backups --allow-fs-write=/var/lib/bakery/wal-spool --allow-child-process ../../scripts/deploy/backup-runner.ts
     ;;
   *) echo UNKNOWN_DEPLOY_ACTION >&2; exit 64 ;;
 esac

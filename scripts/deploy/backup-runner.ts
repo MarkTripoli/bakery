@@ -1,3 +1,7 @@
+import { Buffer } from "node:buffer";
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { readRunnerConfig } from "./backup-runner/config.ts";
 import type { Cutoff } from "../../apps/server/src/modules/backups/cutoff-rules.ts";
 import {
@@ -35,6 +39,7 @@ import type { HostResolver } from "../../apps/server/src/modules/backups/dns.ts"
 import { connect } from "./backup-runner/offsite.ts";
 import {
   earliestBaseBackup,
+  isNotFound,
   listSpool,
   shipWal,
   WAL_SPOOL,
@@ -45,7 +50,7 @@ import {
 const BACKUP_ENV = "/etc/bakery/backup.env";
 
 async function backupRecipient(path: string): Promise<string> {
-  const text = await Deno.readTextFile(path);
+  const text = await readFile(path, "utf8");
   const match = /^BAKERY_BACKUP_RECIPIENT=["']?([^"'\n]+)["']?\s*$/m.exec(text);
   if (!match) throw new Error("BAKERY_BACKUP_RECIPIENT is not set");
   return match[1];
@@ -57,14 +62,19 @@ async function ageEncrypt(
   recipient: string,
   signal?: AbortSignal,
 ): Promise<Uint8Array> {
-  const output = await new Deno.Command("age", {
-    args: ["--encrypt", "--recipient", recipient, path],
-    stdout: "piped",
-    stderr: "piped",
+  const child = spawn("age", ["--encrypt", "--recipient", recipient, path], {
+    stdio: ["ignore", "pipe", "pipe"],
     signal,
-  }).output();
-  if (!output.success) throw new Error("age could not encrypt a WAL file");
-  return output.stdout;
+  });
+  const chunks: Uint8Array[] = [];
+  child.stdout.on("data", (chunk: Uint8Array) => chunks.push(chunk));
+  child.stderr.resume();
+  const code = await new Promise<number | null>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", resolve);
+  });
+  if (code !== 0) throw new Error("age could not encrypt a WAL file");
+  return new Uint8Array(Buffer.concat(chunks));
 }
 
 /**
@@ -212,7 +222,7 @@ export async function runRunner(options: RunnerOptions): Promise<number> {
     try {
       if ((await listSpool(spool)).length === 0) return false;
     } catch (error) {
-      if (error instanceof Deno.errors.NotFound) return false;
+      if (isNotFound(error)) return false;
       throw error;
     }
     try {
@@ -285,5 +295,5 @@ export async function runRunner(options: RunnerOptions): Promise<number> {
 }
 
 if (import.meta.main) {
-  Deno.exit(await runRunner({ env: Deno.env.toObject() }));
+  process.exit(await runRunner({ env: process.env }));
 }
