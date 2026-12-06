@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import process from "node:process";
-import { serve } from "../../apps/server/src/platform/http-serve.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { registerOAuthClient } from "../../apps/server/src/modules/auth/oauth-clients.ts";
 import { serve } from "../../apps/server/src/platform/http-serve.ts";
