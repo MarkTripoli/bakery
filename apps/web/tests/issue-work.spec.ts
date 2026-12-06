@@ -43,6 +43,14 @@ const FINISHED: WorkSeed = {
   targets: [{ ...ONE_REPOSITORY.targets[0]!, status: "completed" }],
 };
 
+const MERGED: WorkSeed = {
+  ...FINISHED,
+  targets: [{
+    ...FINISHED.targets[0]!,
+    pulls: [{ number: 214, status: "merged" }],
+  }],
+};
+
 const TWO_REPOSITORIES: WorkSeed = {
   issue: 201,
   progress: "active",
@@ -164,7 +172,7 @@ for (
       await issuesFixture(page, {
         open: [{
           ...ISSUE,
-          request: requestOf(FINISHED),
+          request: requestOf(MERGED),
           delivery: {
             taskId: uuid(8300),
             state: "merged",
@@ -173,7 +181,7 @@ for (
             pullRequestNumber: 214,
           },
         }],
-        work: FINISHED,
+        work: MERGED,
       });
       await page.goto(`/issues/${uuid(ISSUE.number)}`);
       const line = section(page).getByTestId("issue-delivery-line");
