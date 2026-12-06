@@ -6568,13 +6568,9 @@
   "tasks.composer.presetNoneHint": "⟪No run starts. You can message the agent on the task page and start a run there.⟫",
   "tasks.composer.setupNoWorkflow": "⟪You can still create the task without a run: choose No workflow.⟫",
   "tasks.preset.deliverOneshot.title": "⟪Deliver: small change⟫",
-  "tasks.preset.deliverOneshot.description": "⟪Plan the change as one phase, then build, check and review it, fixing it a limited number of times, and verify the result.⟫",
   "tasks.preset.deliverLean.title": "⟪Deliver: outlined change⟫",
-  "tasks.preset.deliverLean.description": "⟪Research and outline the change, then build, check and review it, fixing it a limited number of times, and verify the result.⟫",
   "tasks.preset.deliverFull.title": "⟪Deliver: designed change⟫",
-  "tasks.preset.deliverFull.description": "⟪Research, design and plan the change, then build, check and review it, fixing it a limited number of times, and verify the result.⟫",
   "tasks.preset.deliverPrd.title": "⟪Deliver: from requirements⟫",
-  "tasks.preset.deliverPrd.description": "⟪Write requirements, a technical design and a plan, then build, check and review the change, fixing it a limited number of times, and verify the result.⟫",
   "tasks.startRun.empty": "⟪This task has no run yet. Choose a workflow to start one.⟫",
   "tasks.startRun.choose": "⟪Choose a workflow⟫",
   "tasks.startRun.chooseFirst": "⟪Choose a workflow first.⟫",
@@ -9724,5 +9720,9 @@
   "tasks.run.stepReason.pushBranchExists": "⟪This branch already exists on GitHub with other commits, so nothing was pushed.⟫",
   "tasks.run.stepReason.pushNotAllowed": "⟪The GitHub connection can't push to this repository, so nothing was pushed.⟫",
   "shell.startup.accountOff.title": "⟪Your account is turned off⟫",
-  "shell.startup.accountOff.body": "⟪You can't use Bakery with this account right now. Ask your organization's admin to turn it back on.⟫"
+  "shell.startup.accountOff.body": "⟪You can't use Bakery with this account right now. Ask your organization's admin to turn it back on.⟫",
+  "tasks.preset.deliverOneshot.description": "⟪Plan the change as one phase, then build, check and review it, fixing it a limited number of times, then verify the result and open a pull request.⟫",
+  "tasks.preset.deliverLean.description": "⟪Research and outline the change, then build, check and review it, fixing it a limited number of times, then verify the result and open a pull request.⟫",
+  "tasks.preset.deliverFull.description": "⟪Research, design and plan the change, then build, check and review it, fixing it a limited number of times, then verify the result and open a pull request.⟫",
+  "tasks.preset.deliverPrd.description": "⟪Write requirements, a technical design and a plan, then build, check and review the change, fixing it a limited number of times, then verify the result and open a pull request.⟫"
 }

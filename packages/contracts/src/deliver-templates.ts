@@ -5,6 +5,7 @@ import {
   reviewStopSentence,
   SINGLE_PHASE_STOP_SENTENCE,
   UNBUILT_PHASE_STOP_SENTENCE,
+  UNVERIFIED_STOP_SENTENCE,
 } from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -580,6 +581,30 @@ function unbuiltPhaseStop(): Json {
   });
 }
 
+function unverifiedStop(): Json {
+  return Object.freeze({
+    id: "verification_result",
+    needs: Object.freeze(["verification"]),
+    branch: Object.freeze({
+      when: '$step.verification.outputs.verification.facts.status == "changes"',
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_failed_verification",
+          name: "Check the verification passed",
+          description:
+            "Stops the run before the pull request when the final check asks for changes.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason: UNVERIFIED_STOP_SENTENCE,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
 function tail(planStep: string, afterSignoff: string): Json[] {
   return [
     Object.freeze({
@@ -604,12 +629,13 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       "reviewer",
       CANDIDATE_CHECKOUT,
     ),
+    unverifiedStop(),
     Object.freeze({
       id: "push_run_branch",
       name: "Push the branch",
       description:
         "Puts the run's commits on GitHub as a branch of their own, so a pull request can be opened from it.",
-      needs: Object.freeze(["verification"]),
+      needs: Object.freeze(["verification_result"]),
       uses: "delivery.push_run_branch",
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
@@ -643,13 +669,13 @@ export const DELIVER_TEMPLATE_DESCRIPTIONS: Readonly<
   Record<DeliverTemplateId, string>
 > = Object.freeze({
   "deliver-oneshot":
-    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, and verify the result.",
+    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-lean":
-    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-full":
-    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-prd":
-    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
 });
 
 const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object

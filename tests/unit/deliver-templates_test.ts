@@ -15,7 +15,10 @@ import {
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import { FROM_DECISION_STOP_OUTCOME } from "../../packages/contracts/src/human-approval.ts";
-import { isDeliverStopSentence } from "../../packages/contracts/src/review-evidence.ts";
+import {
+  isDeliverStopSentence,
+  UNVERIFIED_STOP_SENTENCE,
+} from "../../packages/contracts/src/review-evidence.ts";
 import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/video-factory-template.ts";
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -344,13 +347,26 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
     const steps = (deliverTemplateDefinition(id) as unknown as {
       steps: Record<string, unknown>[];
     }).steps;
-    return steps.slice(-4);
+    return steps.slice(-5);
   };
   for (const id of DELIVER_TEMPLATE_IDS) {
-    const [verification, push, open, done] = tailOf(id);
+    const [verification, verdict, push, open, done] = tailOf(id);
     assertEquals(verification.id, "verification", id);
+    assertEquals(verdict.id, "verification_result", id);
+    assertEquals(verdict.needs, ["verification"], id);
+    assertEquals(
+      (verdict.branch as { when: string }).when,
+      '$step.verification.outputs.verification.facts.status == "changes"',
+      id,
+    );
+    assertEquals(
+      (verdict.branch as { then: { with: unknown }[] }).then[0].with,
+      { outcome: "needs_human", reason: UNVERIFIED_STOP_SENTENCE },
+      id,
+    );
+    assert(isDeliverStopSentence(UNVERIFIED_STOP_SENTENCE), id);
     assertEquals(push.uses, "delivery.push_run_branch", id);
-    assertEquals(push.needs, ["verification"], id);
+    assertEquals(push.needs, ["verification_result"], id);
     assertEquals(push.with, {
       repositoryId: "$input.repositoryId",
       headSha: "$delivery.headSha",
