@@ -774,12 +774,6 @@ export async function reserveWorkflowAction(
     options.organizationId,
     options.runId,
   );
-  await assertRunTreeBudget(
-    transaction,
-    options.organizationId,
-    options.runId,
-    amount,
-  );
   const period = await installationPeriod(transaction);
   const installation = await account(transaction, {
     scope: "installation",
@@ -847,6 +841,12 @@ export async function reserveWorkflowAction(
       providerCallIntentId: current.providerCallIntentId,
     };
   }
+  await assertRunTreeBudget(
+    transaction,
+    options.organizationId,
+    options.runId,
+    amount,
+  );
   if (planBudget) {
     await assertPlanBudget(
       transaction,
