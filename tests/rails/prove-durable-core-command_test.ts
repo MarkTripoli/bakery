@@ -17,6 +17,8 @@ import {
   selectCheckoutLockDirectory,
 } from "../../scripts/prove-durable-core.ts";
 
+const DURABLE_CORE_CHILD_ENV = "BAKERY_ISSUE_43_DURABLE_CORE_CHILD";
+const IS_DURABLE_CORE_CHILD = Deno.env.get(DURABLE_CORE_CHILD_ENV) === "1";
 const DURABLE_CORE_TEMP_DIRECTORY = Deno.env.get("TMPDIR") ??
   Deno.env.get("TMP") ??
   Deno.env.get("TEMP") ??
@@ -26,7 +28,7 @@ function registerDurableCoreTest(
   name: string,
   test: () => void | Promise<void>,
 ): void {
-  Deno.test(name, test);
+  if (IS_DURABLE_CORE_CHILD) Deno.test(name, test);
 }
 
 const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname;
@@ -36,6 +38,34 @@ const NODE_FLAGS = [
   "--import",
   new URL("../../scripts/node-test/register.mjs", import.meta.url).href,
 ];
+
+function spawnDurableCoreChild(): Deno.ChildProcess {
+  return new Deno.Command("node", {
+    args: [
+      ...NODE_FLAGS,
+      "--test",
+      "--test-force-exit",
+      new URL(import.meta.url).pathname,
+    ],
+    env: {
+      ...Deno.env.toObject(),
+      BAKERY_ROOT: REPOSITORY_ROOT,
+      TMPDIR: DURABLE_CORE_TEMP_DIRECTORY,
+      [DURABLE_CORE_CHILD_ENV]: "1",
+    },
+    stdout: "inherit",
+    stderr: "inherit",
+  }).spawn();
+}
+
+if (!IS_DURABLE_CORE_CHILD) {
+  Deno.test("durable-core Rails behavior runs in an isolated child", async () => {
+    const status = await spawnDurableCoreChild().status;
+    if (!status.success) {
+      throw new Error(`durable-core child exited with code ${status.code}`);
+    }
+  });
+}
 
 registerDurableCoreTest(
   "durable-core checkout lock directory is per user",

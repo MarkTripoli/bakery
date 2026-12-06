@@ -126,7 +126,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     !stackRunner.includes('"INNGEST_URL"'),
     "worker allowlist must not include Inngest credentials",
   );
-  assert(stackRunner.includes('args: ["-0", String(parentPid)]'));
+  assert(stackRunner.includes("process.kill(parentPid, 0)"));
   const workerPackage = JSON.parse(await read("apps/worker/package.json"));
   assert(workerPackage.scripts.start.includes("env -i"));
   assert(workerPackage.scripts.start.includes(
