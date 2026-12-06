@@ -145,6 +145,7 @@ Deno.test("route bounds multipart overflow and rejects ignored parts without sta
             controller.close();
           },
         }),
+        ...{ duplex: "half" },
       }),
     );
     assertEquals(streamResponse.status, 413);
