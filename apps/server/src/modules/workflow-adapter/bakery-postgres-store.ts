@@ -1141,14 +1141,6 @@ async function stopWhenStepRanOut(
     const reason = stepTimeStopReason(planned.id, planned.timeoutMs);
     const traceId = originalTraceId(context);
     await requireEngineOwner(transaction, context.runId, owner);
-    await cancelStepAttempts(transaction, {
-      organizationId: context.organizationId,
-      runId: context.runId,
-      stepId: running.stepId,
-      attemptIds: running.attemptIds,
-      reason,
-      traceId,
-    });
     await settleRunToolCallCosts(transaction, {
       organizationId: context.organizationId,
       runId: context.runId,
@@ -1165,6 +1157,14 @@ async function stopWhenStepRanOut(
       applicationId: context.applicationId,
       repositoryId: context.repositoryId,
       conversationId: context.conversationId,
+    });
+    await cancelStepAttempts(transaction, {
+      organizationId: context.organizationId,
+      runId: context.runId,
+      stepId: running.stepId,
+      attemptIds: running.attemptIds,
+      reason,
+      traceId,
     });
     return true;
   }
