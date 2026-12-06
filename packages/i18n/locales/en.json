@@ -1070,6 +1070,8 @@
   "tasks.run.stepReason.pushBaseMissing": "GitHub doesn't have the commit this run started from, so nothing was pushed.",
   "tasks.run.stepReason.pushBranchExists": "This branch already exists on GitHub with other commits, so nothing was pushed.",
   "tasks.run.stepReason.publicationRefused": "The final check doesn't approve these commits, so no pull request was opened.",
+  "tasks.run.stepReason.pullRequestDescriptionRefused": "Bakery couldn't use the pull request description, so no pull request was opened.",
+  "tasks.run.stepReason.pullRequestBodyMismatch": "The pull request was opened, but its description on GitHub doesn't match what Bakery wrote, so the run didn't count it as delivered.",
   "tasks.run.stepReason.pushNotAllowed": "The GitHub connection can't push to this repository, so nothing was pushed.",
   "tasks.run.stepReason.memoryNotApproved": "Nobody approved this output, so it wasn't saved to memory.",
   "tasks.run.stepReason.memoryNotCurrent": "This output was replaced or withdrawn, so it wasn't saved to memory.",

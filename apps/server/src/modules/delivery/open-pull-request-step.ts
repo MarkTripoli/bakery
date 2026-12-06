@@ -8,6 +8,7 @@ import type {
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
 import { referenceOf } from "../work/artifact-publish-step.ts";
+import { readPullRequestDescription } from "./pull-request-description.ts";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 
@@ -79,6 +80,29 @@ async function runOpen(
       return failed("PUBLICATION_GATE_REFUSED", refusals.join(", "));
     }
   }
+  const descriptionRef = referenceOf(parsed.data.description);
+  if (descriptionRef !== null && parsed.data.body !== undefined) {
+    return failed(
+      "PULL_REQUEST_DESCRIPTION_REFUSED",
+      "description_and_body_both_given",
+    );
+  }
+  let body = parsed.data.body;
+  if (descriptionRef !== null) {
+    const description = await withPgTransaction(
+      database,
+      async (transaction) =>
+        await readPullRequestDescription(transaction, {
+          organizationId: request.organizationId,
+          taskId: request.taskId,
+          reference: descriptionRef,
+        }),
+    );
+    if (description.kind === "refused") {
+      return failed("PULL_REQUEST_DESCRIPTION_REFUSED", description.reason);
+    }
+    body = description.text;
+  }
   try {
     const pullRequest = await openPullRequestForRun(database, dependencies, {
       organizationId: request.organizationId,
@@ -91,13 +115,21 @@ async function runOpen(
         ? {}
         : { baseBranch: parsed.data.baseBranch }),
       ...(parsed.data.title === undefined ? {} : { title: parsed.data.title }),
-      ...(parsed.data.body === undefined ? {} : { body: parsed.data.body }),
+      ...(body === undefined ? {} : { body }),
+      ...(parsed.data.draft === true ? { draft: true } : {}),
+      ...(descriptionRef === null ? {} : { readBack: true }),
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
   } catch (error) {
     if (!(error instanceof StandardError)) throw error;
     if (RETRYABLE.has(error.code)) return { kind: "pending" };
-    return failed(error.code, refusalReason(error));
+    const reason = refusalReason(error);
+    return failed(
+      reason === "pull_request_body_mismatch"
+        ? "PULL_REQUEST_BODY_MISMATCH"
+        : error.code,
+      reason,
+    );
   }
 }
 

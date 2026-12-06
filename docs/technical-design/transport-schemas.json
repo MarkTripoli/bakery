@@ -9664,6 +9664,18 @@
             "maxItems": 8
           },
           "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases."
+        },
+        {
+          "name": "description",
+          "type": "ArtifactRef",
+          "required": false,
+          "description": "Markdown document of this task to use as the pull request description, instead of body. Bakery reads it back from GitHub after opening and refuses the step if GitHub's text differs from the document."
+        },
+        {
+          "name": "draft",
+          "type": "boolean",
+          "required": false,
+          "description": "Opens the pull request as a draft when true; omitted or false, it opens ready for review. A pull request already open from the branch keeps its state."
         }
       ]
     },
