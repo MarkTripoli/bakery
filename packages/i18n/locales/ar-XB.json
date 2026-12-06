@@ -9724,5 +9724,6 @@
   "tasks.preset.deliverOneshot.description": "⟪Plan the change as one phase, then build, check and review it, fixing it a limited number of times, then verify the result and open a pull request.⟫",
   "tasks.preset.deliverLean.description": "⟪Research and outline the change, then build, check and review it, fixing it a limited number of times, then verify the result and open a pull request.⟫",
   "tasks.preset.deliverFull.description": "⟪Research, design and plan the change, then build, check and review it, fixing it a limited number of times, then verify the result and open a pull request.⟫",
-  "tasks.preset.deliverPrd.description": "⟪Write requirements, a technical design and a plan, then build, check and review the change, fixing it a limited number of times, then verify the result and open a pull request.⟫"
+  "tasks.preset.deliverPrd.description": "⟪Write requirements, a technical design and a plan, then build, check and review the change, fixing it a limited number of times, then verify the result and open a pull request.⟫",
+  "tasks.run.stepReason.publicationRefused": "⟪The final check doesn't approve these commits, so no pull request was opened.⟫"
 }
