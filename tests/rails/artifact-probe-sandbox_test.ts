@@ -146,13 +146,17 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
     launcher.workerArguments({
       node: "/opt/node/bin/node",
       repositoryRoot: "/checkout",
-      permission: "--allow-fs-read=/blob",
+      permission: ["--allow-fs-read=/blob"],
       worker: "/w.ts",
     }),
     [
       "/opt/node/bin/node",
       "--permission",
-      "--allow-fs-read=/checkout",
+      "--allow-fs-read=/checkout/apps/server/src/modules/knowledge",
+      "--allow-fs-read=/checkout/apps/server/node_modules",
+      "--allow-fs-read=/checkout/packages/contracts",
+      "--allow-fs-read=/checkout/node_modules/.pnpm",
+      "--allow-fs-read=/checkout/docs/technical-design/api-catalog.json",
       "--allow-fs-read=/blob",
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "/w.ts",
@@ -165,15 +169,16 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
   });
   assertEquals(
     launcher.workerPermission('{"selfTest":"network"}', "/checkout"),
-    "--allow-fs-read=/checkout",
+    [],
+    "the network question is answered by the unit, so the worker gets no grant",
   );
   assertEquals(
     launcher.workerPermission('{"selfTest":"filesystem"}', "/checkout"),
-    "--allow-fs-write=/checkout/.bakery-probe-filesystem-self-test",
+    ["--allow-fs-write=/checkout/.bakery-probe-filesystem-self-test"],
   );
   assertEquals(
     launcher.workerPermission('{"path":"/blob","sizeBytes":3}', "/checkout"),
-    "--allow-fs-read=/blob",
+    ["--allow-fs-read=/blob"],
   );
   for (
     const frame of [
@@ -197,8 +202,8 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
   );
   assertEquals(
     source.split("\n").filter((line) => line.includes("--allow-")).length,
-    4,
-    "the code read plus one permission per question: read a path, no network, write the canary",
+    3,
+    "the module reads plus one permission per question: read a path, write the canary",
   );
   assert(!source.includes("--allow-net"), "the unit owns the network");
   assert(!source.includes("--allow-child-process"));
