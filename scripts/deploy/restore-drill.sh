@@ -8,10 +8,6 @@ set -euo pipefail
 #
 #   sudo bash /opt/bakery/deploy/restore-drill.sh <set> <age identity> [--no-report]
 #
-# Exit 0: passed and reported. 1: the drill failed (and was reported). 3: the
-# drill ran but its result could not be reported. 64: bad arguments. 70: the
-# host lacks Node or the release checkout. 77: not root.
-#
 # BAKERY_BACKUP_SANDBOX is for tests only (it roots the paths and skips the root
 # check); it is refused unless BAKERY_ENV=test, before anything is touched. The
 # systemd units and operators never set it.
@@ -38,8 +34,6 @@ report=${3:-}
 [[ -z "$report" || "$report" == --no-report ]] || exit 64
 umask 077
 
-# A fresh disaster-recovery host may have neither Node nor a release checkout.
-# Say so and exit 70 rather than die with 127 from a missing command.
 drill="$root/background/scripts/deploy/restore-drill.ts"
 missing=""
 command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"

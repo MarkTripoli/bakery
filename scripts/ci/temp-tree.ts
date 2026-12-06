@@ -32,24 +32,6 @@ function isRealDirectory(path: string): boolean {
   }
 }
 
-/**
- * Removes a temp tree even when a test left a directory it made unreadable or
- * unwritable (the readiness tests lock one on purpose, and `rm -rf` and a plain
- * recursive `rmSync` both stop at it). Every directory below `path` is made
- * accessible before it is listed, then the tree is removed. A path that is
- * already gone is not an error. A symlink, at the top or below, is removed as
- * the link it is and never followed: nothing it points at is changed or
- * listed. Synchronous, so it can run in an `unload` handler.
- *
- * Accepted, not closed (#268): between the `lstat` that proves a directory real
- * and the `chmod` that opens it, something running as the same user could
- * swap it for a link (a deliberate flipper hit it in 0.016% of calls). Closing
- * it takes an opened handle (`fchmod` on a directory opened with
- * `O_NOFOLLOW`) and then listing through that handle, which Deno does not
- * offer; a half-closed window would read as safe and not be. The process that
- * can swap a path under a lane root already holds the write access this
- * function uses, so no privilege boundary rests on it.
- */
 export function removeTreeSync(path: string): void {
   const open = (directory: string) => {
     if (!isRealDirectory(directory)) return;

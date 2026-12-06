@@ -30,14 +30,6 @@ set -euo pipefail
 #   7. the api only, then the proxy. The rest stays stopped until an
 #      installation administrator re-enables the installation.
 #
-# Exit 0: restored and held. 64: bad arguments. 65: confirmation missing or not
-# the set's name. 66: the set has no base backup. 68: the target is not a UTC
-# instant or is before the set finished. 67: the pre-restore backup was not
-# taken. 71: the drill of this set did not pass. 69: the archived WAL does not reach the target (the old data is back;
-# the installation stays stopped). 72: Postgres stopped or never finished the
-# replay for another reason (the old data is back; services stay stopped). 70: the host lacks Node or the release
-# checkout. 77: not root. 1: failed after the stores were touched.
-#
 # BAKERY_BACKUP_SANDBOX: tests only, refused unless BAKERY_ENV=test.
 if [[ -n "${BAKERY_BACKUP_SANDBOX:-}" ]]; then
   if [[ "${BAKERY_ENV:-}" != test ]]; then

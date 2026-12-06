@@ -25,9 +25,6 @@ umask 077
 # declared state store is in it and every file matches what was recorded. A set
 # from before manifests has none, so it fails closed unless --allow-legacy says
 # the operator knows it is an old set (its old checks below still run).
-# A fresh disaster-recovery host may have neither Node nor a release checkout.
-# Say so and exit 70 (the documented "not a verified set" code) rather than die
-# with 127 from a missing command.
 verifier="$root/background/scripts/deploy/backup-manifest.ts"
 missing=""
 command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"

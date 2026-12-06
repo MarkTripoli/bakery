@@ -23,12 +23,6 @@ set -euo pipefail
 #      put the proxy back. Dispatch, the worker and Inngest stay stopped until an
 #      installation administrator re-enables the installation (slice E3).
 #
-# Exit 0: restored and held. 64: bad arguments. 65: confirmation missing or not
-# the set's name. 66: the drill of this set did not pass. 67: the pre-restore
-# backup was not taken. 70: the host lacks Node or the release checkout. 77: not
-# root. 1: the restore failed after the stores were touched; the message names
-# the pre-restore backup, and the installation stays stopped.
-#
 # BAKERY_BACKUP_SANDBOX is for tests only (it roots the paths and skips the root
 # check); it is refused unless BAKERY_ENV=test, before anything is touched. The
 # systemd units and operators never set it.

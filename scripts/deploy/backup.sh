@@ -161,11 +161,6 @@ fi
 # 70 here, so it never becomes a backup and never updates `latest`.
 manifest=("$root/background/scripts/deploy/backup-manifest.ts")
 
-# Never stop taking backups: when Node or the release checkout is missing, the
-# dumps are already encrypted and in the set, so the set is kept (under its
-# normal name, not deleted) with a marker saying it is incomplete and why, and
-# the script exits 70. It never becomes `latest`, restore-check.sh and the
-# verifier refuse it, and the runner reports `incomplete_set`.
 keep_incomplete_set() {
   local cause=manifest_builder_missing
   local detail="node or $root/background/scripts/deploy/backup-manifest.ts is not available, so the set has no manifest and is not a complete backup. Install or enable a release so $root/background exists, then take another backup."

@@ -6,7 +6,6 @@
 # Build variables: the Sentry ARG block before the Vite build; without them the
 # bundle is uninstrumented.
 
-# ---- build: Vite production bundle on Node ---------------------------------
 FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS build
 
 USER root
@@ -37,14 +36,6 @@ ARG VITE_SENTRY_ENABLED=""
 ARG VITE_SENTRY_ENVIRONMENT=""
 ARG VITE_SENTRY_DSN=""
 ARG VITE_SENTRY_TRACES_SAMPLE_RATE=""
-# Source-map upload. Reporting and upload are separate decisions: an
-# instrumented build must declare SENTRY_UPLOAD_SOURCEMAPS true/1 or false/0,
-# and the empty default below makes an instrumented build with no declaration
-# fail at SENTRY_BUILD_UPLOAD_DECISION_REQUIRED rather than quietly ship
-# minified frames. With it false the deployment reports browser failures
-# without the organization auth token (#353, #523); the target below is then
-# unused. The auth token is a build secret mounted for the build step only
-# (--secret id=SENTRY_AUTH_TOKEN), so it is in no layer and not in the history.
 ARG SENTRY_UPLOAD_SOURCEMAPS=""
 ARG SENTRY_ORG=""
 ARG SENTRY_PROJECT=""

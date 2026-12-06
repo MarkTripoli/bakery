@@ -1,12 +1,3 @@
-/**
- * Build-time names the web build reads while Vite runs. None of them reaches a
- * browser bundle or a runtime process: `SENTRY_AUTH_TOKEN` is a secret and the
- * other three only describe the upload. The three are `ARG` declarations in
- * `apps/web/Dockerfile`; the token is a build secret mounted for the build
- * step. The rail in `tests/rails/railway-deploy-assets_test.ts` ties the two
- * lists together so a new build variable cannot go undeclared and silently
- * absent.
- */
 export const SENTRY_WEB_BUILD_ENVIRONMENT_NAMES = [
   "SENTRY_UPLOAD_SOURCEMAPS",
   "SENTRY_ORG",

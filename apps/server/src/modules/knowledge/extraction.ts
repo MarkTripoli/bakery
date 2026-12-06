@@ -343,8 +343,6 @@ export async function extractArtifactVersion(
     maxBytes > MAX_EXTRACTION_BYTES
   ) rejectExtraction();
 
-  // Authorize and read the metadata first: this is the query that decides the
-  // caller may see the version, and it is all a cache hit needs.
   const identity = await readArtifactVersionIdentity(
     transaction,
     organizationId,
@@ -362,16 +360,7 @@ export async function extractArtifactVersion(
   }
   if (startByte > identitySize) rejectExtraction();
 
-  // A bounded extract is a pure function of version, digest, range and
-  // extractor, so it can be served without re-reading content - but only to
-  // the scope that produced it, and only while the citation still verifies.
   const scope = extractScope(work);
-  // The cache stores one row per 64 KiB chunk, so a request is looked up under
-  // its chunk rather than under the exact offset it named. Without this the
-  // row count would be a function of how many offsets a reader asks for.
-  // Only a request that names the chunk itself can be answered from it: any
-  // other window starts inside the row's text, and returning the row would
-  // label chunk text with the window the caller asked for.
   const storage = cachedExtractWindow(startByte);
   const servesChunk = startByte === storage.startByte &&
     maxBytes === storage.maxBytes;
@@ -466,11 +455,6 @@ export async function extractArtifactVersion(
     startByte,
     ...extracted,
   };
-  // Only the chunk-aligned request is cached, and it is cached as what it is:
-  // the chunk's own text with the chunk's own range. Any other window is
-  // answered from the bytes just read and writes nothing, so the row count
-  // stays one per chunk and no row ever holds text that does not start where
-  // its citation says it does.
   if (servesChunk) {
     await storeCachedExtract(transaction, {
       organizationId,
@@ -485,8 +469,6 @@ export async function extractArtifactVersion(
         mediaType: result.mediaType,
         location: {
           startByte,
-          // Where the text really ends: code-point alignment can end it before
-          // the chunk does, and a hit must report what a cold read reports.
           endByteExclusive: extracted.endByteExclusive,
         },
         extractorVersion: CONTEXT_EXTRACTOR_VERSION,

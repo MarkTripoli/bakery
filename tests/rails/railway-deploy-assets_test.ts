@@ -423,9 +423,6 @@ Deno.test("the web image declares every browser telemetry build argument and shi
       ...SENTRY_WEB_ENVIRONMENT_NAMES.filter((n) =>
         n !== "VITE_SENTRY_RELEASE"
       ),
-      // Upload declaration and target: the same rail, because an
-      // undeclared SENTRY_UPLOAD_SOURCEMAPS reaches the build as absent and
-      // an instrumented build with no declaration fails rather than guessing.
       ...SENTRY_WEB_BUILD_ENVIRONMENT_NAMES.filter((n) =>
         n !== "SENTRY_AUTH_TOKEN"
       ),

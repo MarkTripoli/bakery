@@ -52,10 +52,6 @@ function normalise(path: string): string {
   return path.replace(/^(\.\/)+/, "");
 }
 
-/** True when `path` falls under an exclude entry. An entry ending in
- *  `/` matches that directory and everything below it; any other entry
- *  matches the exact path or a directory of that name. Entries are literal:
- *  `*` is not expanded. */
 export function isExcluded(path: string, excludes: Iterable<string>): boolean {
   const target = normalise(path);
   for (const raw of excludes) {

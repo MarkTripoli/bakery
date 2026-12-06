@@ -15,11 +15,9 @@ export type AllowRun =
 
 /** Where the lane runner finds what only it knows. */
 export type AllowRunContext = {
-  /** `process.execPath`: the test process's own executable. */
   execPath: string;
   /** The path of a fixed launcher under `infra/server-exec`. */
   serverLauncher: (name: string) => string;
-  /** The worker's start script and the exec-boundary launcher it runs under. */
   workerLaunchers: readonly string[];
   /** Whether the owner opted in to a real harness CLI (provider lane only). */
   providerRealCli: boolean;
