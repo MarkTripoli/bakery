@@ -7,6 +7,7 @@ import {
 } from "../../apps/server/src/modules/delivery/delivery-steps.ts";
 import { createLocalDeliveryTargets } from "../../apps/server/src/modules/delivery/local-delivery-targets.ts";
 import { withReviewedRun } from "../helpers/review-repair/loop-world.ts";
+import { insertMergedPullRequest } from "../helpers/merged-pull-request.ts";
 
 /**
  * #43 end to end, over the real composition and no stand-in for the target:
@@ -107,23 +108,17 @@ Deno.test("a release serves the exact revision, an unhealthy one is rolled back,
       };
       let pullNumber = 500;
       const merge = async (commit: string) => {
-        await database.query(
-          `insert into bakery.pull_requests (
-             id,organization_id,task_id,repository_id,provider_number,url,head_sha,
-             base_sha,status,merged_sha,run_id,version
-           ) values (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,'merged',$8,$9,1)`,
-          [
-            organizationId,
-            world.taskId,
-            repositoryId,
-            ++pullNumber,
-            `https://github.com/acme/widgets/pull/${pullNumber}`,
-            SHA(pullNumber),
-            SHA(1),
-            commit,
-            world.runId,
-          ],
-        );
+        await insertMergedPullRequest(database, {
+          organizationId,
+          taskId: world.taskId,
+          repositoryId,
+          runId: world.runId,
+          providerNumber: ++pullNumber,
+          headSha: SHA(pullNumber),
+          baseSha: SHA(1),
+          mergedSha: commit,
+          requestedById: principal,
+        });
       };
       const done = (
         result: { kind: string; output?: unknown; code?: string },

@@ -11,6 +11,7 @@ import {
 } from "../../apps/server/src/platform/database.ts";
 import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { authRequest, authTestOrigin, sessionCookie } from "../helpers/auth.ts";
+import { READ_AND_OPERATE_TOOLS } from "../helpers/mcp-tools.ts";
 import {
   callTool,
   connectClient,
@@ -106,51 +107,10 @@ Deno.test(
             clientId,
             resource,
           }));
-          assertEquals(await listTools(driver, accessToken), [
-            "bakery_applications_get",
-            "bakery_applications_list",
-            "bakery_artifactComments_create",
-            "bakery_artifactComments_list",
-            "bakery_artifactComments_listAcrossVersions",
-            "bakery_artifactComments_update",
-            "bakery_artifactStorage_get",
-            "bakery_artifactVersions_content",
-            "bakery_artifactVersions_extract",
-            "bakery_artifactVersions_import",
-            "bakery_artifactVersions_list",
-            "bakery_artifacts_get",
-            "bakery_artifacts_list",
-            "bakery_conversationTurns_cancel",
-            "bakery_conversationTurns_get",
-            "bakery_conversationTurns_list",
-            "bakery_conversationTurns_retry",
-            "bakery_conversations_create",
-            "bakery_conversations_get",
-            "bakery_conversations_list",
-            "bakery_conversations_update",
-            "bakery_messages_create",
-            "bakery_messages_list",
-            "bakery_questions_answer",
-            "bakery_questions_get",
-            "bakery_questions_list",
-            "bakery_repositories_get",
-            "bakery_repositories_list",
-            "bakery_repositoryRulePreviews_createForRepository",
-            "bakery_repositoryRules_getEffective",
-            "bakery_runSteps_list",
-            "bakery_runs_create",
-            "bakery_runs_get",
-            "bakery_runs_list",
-            "bakery_taskDependencies_create",
-            "bakery_taskDependencies_delete",
-            "bakery_tasks_create",
-            "bakery_tasks_get",
-            "bakery_tasks_list",
-            "bakery_tasks_update",
-            "bakery_usage_list",
-            "organization_get",
-            "whoami",
-          ]);
+          assertEquals(
+            await listTools(driver, accessToken),
+            READ_AND_OPERATE_TOOLS,
+          );
           const who = await callTool(driver, accessToken, "whoami");
           assertEquals(who.status, 200);
           const body = await who.json() as McpResult;

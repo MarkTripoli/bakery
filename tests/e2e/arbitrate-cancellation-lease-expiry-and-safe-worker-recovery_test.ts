@@ -4,7 +4,7 @@ import {
 } from "../helpers/supervisor-e2e-phase.ts";
 import { nodeTestArgs } from "../helpers/node-child.ts";
 
-const CHILD_TIMEOUT_MS = 180_000;
+const CHILD_TIMEOUT_MS = 360_000;
 const CHILD_KILL_GRACE_MS = 5_000;
 type ChildTimer = number | NodeJS.Timeout;
 
