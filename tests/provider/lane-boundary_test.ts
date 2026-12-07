@@ -1,8 +1,16 @@
-import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertRejects,
+  assertThrows,
+} from "@std/assert";
+import { execFileSync, execSync, spawn, spawnSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { lookup } from "node:dns/promises";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
+import { Worker } from "node:worker_threads";
 
 const queryRun = (command: string) =>
   Deno.permissions.querySync({ name: "run", command }).state;
@@ -76,6 +84,31 @@ Deno.test({
     } finally {
       socket.close();
     }
+  },
+});
+
+Deno.test({
+  name: "provider lane refuses a worker built from a string",
+  ignore: realCliOptIn,
+  fn: () => {
+    assertThrows(
+      () => new Worker("process.exit(0)", { eval: true }),
+      Error,
+      REFUSED,
+    );
+  },
+});
+
+Deno.test({
+  name: "provider lane refuses node child processes outside its run grant",
+  ignore: realCliOptIn,
+  fn: () => {
+    const refused = 'Requires run access to "';
+    assertThrows(() => spawn("/usr/bin/true"), Error, refused);
+    assertThrows(() => spawnSync("/usr/bin/true", []), Error, refused);
+    assertThrows(() => execFileSync("/usr/bin/true"), Error, refused);
+    assertThrows(() => execSync("true"), Error, refused);
+    execFileSync("/usr/bin/setsid", ["--version"]);
   },
 });
 

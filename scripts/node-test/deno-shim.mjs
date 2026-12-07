@@ -19,6 +19,8 @@ import { Writable } from "node:stream";
 import { join } from "node:path";
 import { arch, platform } from "node:os";
 import net from "node:net";
+import workerThreads from "node:worker_threads";
+import childProcess from "node:child_process";
 import dgram from "node:dgram";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
@@ -87,6 +89,39 @@ refuseWithoutNetGrant(
   /^(bind|connect|send)$/,
   throwNow,
 );
+const spawnProcess = childProcess.ChildProcess.prototype.spawn;
+childProcess.ChildProcess.prototype.spawn = function (options) {
+  assertMayRun(options.file);
+  return Reflect.apply(spawnProcess, this, [options]);
+};
+const shellOf = (options) =>
+  typeof options?.shell === "string" ? options.shell : "/bin/sh";
+const executableOf = (file, args, options) => {
+  const chosen = Array.isArray(args) ? options : args;
+  return chosen?.shell ? shellOf(chosen) : file;
+};
+function refuseUngrantedSync(method, commandOf) {
+  const original = childProcess[method];
+  childProcess[method] = (...args) => {
+    assertMayRun(commandOf(...args));
+    return original(...args);
+  };
+}
+refuseUngrantedSync("spawnSync", executableOf);
+refuseUngrantedSync("execFileSync", executableOf);
+refuseUngrantedSync("execSync", (_command, options) => shellOf(options));
+workerThreads.Worker = class extends workerThreads.Worker {
+  constructor(source, options) {
+    if (options?.eval) {
+      const refusal = netRefusal();
+      if (refusal !== undefined) throw new NotCapable(refusal);
+      if (permissionState({ name: "run" }) !== "granted") {
+        throw new NotCapable("Requires run access, run again with --allow-run");
+      }
+    }
+    super(source, options);
+  }
+};
 syncBuiltinESMExports();
 
 const signalProcess = process.kill.bind(process);
