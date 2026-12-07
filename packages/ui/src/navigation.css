@@ -1811,13 +1811,15 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content[data-variant="form"] {
   max-inline-size: var(--layout-form);
 }
-/* Paper keeps 44px controls on these pages regardless of pointer type
-   (auth.css:8 .btn/.text-link min-height:44px). Buttons take their width
-   from the flex column they sit in (`.btn.full` in a column, `.two-actions>*`
-   in a row), so no blanket inline-size here. */
-.ui-settings-content .ui-button,
-.ui-settings-content .ui-link {
+.ui-settings-content:where(:not([data-variant="wide"])) .ui-button,
+.ui-settings-content:where(:not([data-variant="wide"])) .ui-link {
   min-block-size: var(--target-coarse);
+}
+@media (max-width: 743px) {
+  .ui-settings-content:where([data-variant="wide"]) .ui-button,
+  .ui-settings-content:where([data-variant="wide"]) .ui-link {
+    min-block-size: var(--target-coarse);
+  }
 }
 .ui-settings-content .ui-link {
   font: inherit; /* auth.css:8 .text-link */
