@@ -1751,6 +1751,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.sidePanel.contract.desktop-light-fine",
+      "catalogId": "ui.sidePanel",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-sidepanel--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.paneSection.contract.desktop-light-fine",
       "catalogId": "ui.paneSection",
       "requiredCaseId": "contract",

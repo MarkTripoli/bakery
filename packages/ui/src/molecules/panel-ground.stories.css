@@ -8,3 +8,10 @@
   gap: var(--panel-gap);
   padding: var(--space-6);
 }
+.ui-story-panes {
+  align-items: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panel-gap);
+  min-block-size: calc(var(--space-12) * 5);
+}
