@@ -9788,5 +9788,6 @@
   "auth.signIn.passwordDivider": "⟪or with your password⟫",
   "auth.signIn.passkeyUnsupported": "⟪This browser can’t use a passkey. Sign in with your password instead.⟫",
   "auth.signIn.passkeyFailed": "⟪That passkey didn’t sign you in. Try again or use your password.⟫",
-  "auth.invitation.signInTitle": "⟪Sign in to join {organization}⟫"
+  "auth.invitation.signInTitle": "⟪Sign in to join {organization}⟫",
+  "auth.invitation.joined": "⟪You joined {organization}.⟫"
 }

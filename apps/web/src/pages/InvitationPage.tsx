@@ -254,7 +254,7 @@ export function InvitationPage() {
   } as const;
 
   if (outcome === "accepted") {
-    return <InvitationScreen {...actions} {...subject} state="accepted" />;
+    return <InvitationScreen {...actions} {...subject} state="joined" />;
   }
 
   if (wrongAccount) {

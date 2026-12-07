@@ -1,5 +1,4 @@
 import * as UI from "@bakery/ui";
-import { SIGN_IN_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useAuthEntryProps } from "./auth-brand.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
@@ -17,6 +16,7 @@ export type SetupScreenProps = {
   readonly onContinue: () => void;
   /** `unavailable` only: probe the installation status again. */
   readonly onRetry: () => void;
+  readonly onBackToSignIn: () => void;
 };
 
 /**
@@ -25,7 +25,9 @@ export type SetupScreenProps = {
  * offers the single primary action; both end with the "Back to sign in"
  * link.
  */
-export function SetupScreen({ onContinue, onRetry, state }: SetupScreenProps) {
+export function SetupScreen(
+  { onBackToSignIn, onContinue, onRetry, state }: SetupScreenProps,
+) {
   const { translate } = useI18n();
   const entry = useAuthEntryProps();
 
@@ -59,9 +61,9 @@ export function SetupScreen({ onContinue, onRetry, state }: SetupScreenProps) {
           <UI.Button onClick={onRetry}>
             {translate("auth.signIn.tryAgain")}
           </UI.Button>
-          <UI.Link href={SIGN_IN_PATH}>
+          <UI.Button onClick={onBackToSignIn} variant="secondary">
             {translate("auth.setup.backToSignIn")}
-          </UI.Link>
+          </UI.Button>
         </UI.Stack>
       </UI.AuthEntry>
     );
@@ -90,9 +92,9 @@ export function SetupScreen({ onContinue, onRetry, state }: SetupScreenProps) {
             {translate("auth.setup.instructionsNotice")}
           </UI.InlineNotice>
         )}
-      <UI.Link href={SIGN_IN_PATH}>
+      <UI.Button onClick={onBackToSignIn} variant="secondary">
         {translate("auth.setup.backToSignIn")}
-      </UI.Link>
+      </UI.Button>
     </UI.AuthEntry>
   );
 }

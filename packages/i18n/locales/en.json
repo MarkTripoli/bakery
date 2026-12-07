@@ -475,6 +475,7 @@
   "auth.invitation.wrongAccountDescription": "You’re signed in with a different account. Switch accounts to use this invitation.",
   "auth.invitation.revokedTitle": "This invitation is no longer available",
   "auth.invitation.revokedDescription": "Ask the organization Admin to confirm your access.",
+  "auth.invitation.joined": "You joined {organization}.",
   "auth.invitation.alreadyAcceptedDescription": "This invitation has already been accepted.",
   "auth.invitation.openOrganization": "Open {organization}",
   "auth.invitation.declinedDescription": "You have not joined {organization}. An Admin can send another invitation if needed.",

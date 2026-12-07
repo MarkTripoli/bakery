@@ -9788,5 +9788,6 @@
   "auth.signIn.passwordDivider": "⟦ôŕ ŵïŧĥ ÿôûŕ þàššŵôŕð ŧëšŧŧ⟧",
   "auth.signIn.passkeyUnsupported": "⟦Ŧĥïš ƀŕôŵšëŕ çàñ’ŧ ûšë à þàššķëÿ. Šïĝñ ïñ ŵïŧĥ ÿôûŕ þàššŵôŕð ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "auth.signIn.passkeyFailed": "⟦Ŧĥàŧ þàššķëÿ ðïðñ’ŧ šïĝñ ÿôû ïñ. Ŧŕÿ àĝàïñ ôŕ ûšë ÿôûŕ þàššŵôŕð. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "auth.invitation.signInTitle": "⟦Šïĝñ ïñ ŧô ĵôïñ {organization} ŧëšŧ çôþ⟧"
+  "auth.invitation.signInTitle": "⟦Šïĝñ ïñ ŧô ĵôïñ {organization} ŧëšŧ çôþ⟧",
+  "auth.invitation.joined": "⟦Ÿôû ĵôïñëð {organization}. ŧëšŧ çô⟧"
 }

@@ -104,6 +104,7 @@ const APP_ROUTE_STATES = new Set([
   "action",
   "authenticated",
   "auth-required",
+  "joined",
   "blocked",
   "busy",
   "cache-scope",

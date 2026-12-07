@@ -12,6 +12,7 @@ export type InvitationScreenState =
   | "authenticated"
   | "wrong-account"
   | "accepted"
+  | "joined"
   | "declined"
   | "revoked";
 
@@ -40,7 +41,8 @@ export type InvitationScreenProps =
         | "default"
         | "authenticated"
         | "wrong-account"
-        | "accepted";
+        | "accepted"
+        | "joined";
     } & InvitationSubject)
     | { readonly state: "declined"; readonly organizationName: string }
     | { readonly state: "revoked" }
@@ -90,6 +92,30 @@ export function InvitationScreen(props: InvitationScreenProps) {
     pendingAction = null,
     state,
   } = props;
+
+  if (state === "joined") {
+    return (
+      <UI.AuthEntry {...entry}>
+        <UI.AuthHeading
+          data-testid="invitation-joined"
+          description={translate("auth.invitation.roleSummary", {
+            role: props.role,
+          })}
+          title={translate("auth.invitation.joined", {
+            organization: organizationName,
+          })}
+        />
+        <UI.Button
+          data-testid="invitation-open-organization"
+          onClick={onOpenOrganization}
+        >
+          {translate("auth.invitation.openOrganization", {
+            organization: organizationName,
+          })}
+        </UI.Button>
+      </UI.AuthEntry>
+    );
+  }
 
   if (state === "wrong-account" || state === "accepted") {
     return (
@@ -159,39 +185,41 @@ export function InvitationScreen(props: InvitationScreenProps) {
           </UI.Button>
         )
         : (
-          <>
-            <UI.Button
-              data-testid="invitation-create-account"
-              onClick={onCreateAccount}
-            >
-              {translate("auth.invitation.createYourAccount")}
-            </UI.Button>
-            <UI.Link
-              href={signInHref}
-              onClick={(event) => {
-                event.preventDefault();
-                onSignIn();
-              }}
-            >
-              {translate("auth.invitation.alreadyHaveAccount")}
-            </UI.Link>
-          </>
+          <UI.Button
+            data-testid="invitation-create-account"
+            onClick={onCreateAccount}
+          >
+            {translate("auth.invitation.createYourAccount")}
+          </UI.Button>
         )}
-      <UI.Link
-        aria-disabled={busy || undefined}
-        data-testid="invitation-decline"
-        href="#"
-        onClick={(event) => {
-          event.preventDefault();
-          if (!busy) onDecline();
-        }}
-      >
-        {translate(
-          pendingAction === "decline"
-            ? "auth.common.pendingAction"
-            : "auth.invitation.decline",
+      <UI.Stack gap="standard">
+        {state === "authenticated" ? null : (
+          <UI.Link
+            href={signInHref}
+            onClick={(event) => {
+              event.preventDefault();
+              onSignIn();
+            }}
+          >
+            {translate("auth.invitation.alreadyHaveAccount")}
+          </UI.Link>
         )}
-      </UI.Link>
+        <UI.Link
+          aria-disabled={busy || undefined}
+          data-testid="invitation-decline"
+          href="#"
+          onClick={(event) => {
+            event.preventDefault();
+            if (!busy) onDecline();
+          }}
+        >
+          {translate(
+            pendingAction === "decline"
+              ? "auth.common.pendingAction"
+              : "auth.invitation.decline",
+          )}
+        </UI.Link>
+      </UI.Stack>
     </UI.AuthEntry>
   );
 }

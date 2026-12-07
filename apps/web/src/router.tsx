@@ -1395,6 +1395,7 @@ export const routeCoverage = [
     states: [
       "accepted",
       "authenticated",
+      "joined",
       "blocked",
       "canceled",
       "conflict",

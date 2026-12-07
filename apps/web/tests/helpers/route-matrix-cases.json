@@ -680,6 +680,10 @@
     "path": "/__fixtures__/auth/invite-accepted"
   },
   {
+    "id": "fixture-auth:invite-joined",
+    "path": "/__fixtures__/auth/invite-joined"
+  },
+  {
     "id": "fixture-auth:invite-declined",
     "path": "/__fixtures__/auth/invite-declined"
   },

@@ -774,7 +774,7 @@ test.describe("auth journey", () => {
       await inviteePage.getByTestId("invitation-accept").click();
       // Paper `invite/accepted`: the page stays put and offers the
       // organization; opening it is the deliberate next step.
-      await expect(inviteePage.getByTestId("invitation-accepted"))
+      await expect(inviteePage.getByTestId("invitation-joined"))
         .toBeVisible();
       await expect(
         inviteePage.getByRole("heading", {
