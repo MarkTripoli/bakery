@@ -972,7 +972,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     const badge = checks(page).getByText("1 rule has no working check");
     const warning = await page.evaluate(() => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--color-status-warning)";
+      probe.style.color = "var(--status-amber)";
       document.body.append(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();
@@ -1192,7 +1192,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     );
     const error = await page.evaluate(() => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--color-destructive)";
+      probe.style.color = "var(--status-red)";
       document.body.append(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();

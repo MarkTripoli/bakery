@@ -49,7 +49,9 @@ const mockupDark = mockupBlock('[data-theme="dark"] {');
 
 const deviations: Record<string, { light?: string; dark?: string }> = {
   "--ink-muted": { light: "#646872", dark: "#8D929E" },
-  "--status-green": { light: "#137A46" },
+  "--status-green": { light: "#117040" },
+  "--status-amber": { light: "#9E4806" },
+  "--status-red": { light: "#A93216" },
   "--bg-success-soft": { light: "rgba(19, 122, 70, 0.06)" },
 };
 
@@ -186,6 +188,40 @@ test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes
           `${status} on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
         );
       }
+    }
+  }
+});
+
+function tinted(tint: string, surface: string): string {
+  const [r, g, b, alpha] = tint.match(/[\d.]+/g)!.map(Number);
+  const under = parseInt(surface.slice(1), 16);
+  const channels = [r, g, b].map((channel, index) =>
+    Math.round(
+      alpha * channel + (1 - alpha) * ((under >> (16 - index * 8)) & 255),
+    )
+  );
+  return `#${
+    channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")
+  }`;
+}
+
+test("a soft status badge keeps 4.5:1 on every light surface", () => {
+  for (
+    const [ink, soft] of [
+      ["--status-green", "--bg-success-soft"],
+      ["--status-amber", "--bg-amber-soft"],
+      ["--status-red", "--bg-danger-soft"],
+    ]
+  ) {
+    for (const surface of allSurfaces) {
+      const ratio = contrast(
+        value(ink, "light"),
+        tinted(value(soft, "light"), value(surface, "light")),
+      );
+      assert(
+        ratio >= 4.5,
+        `${ink} on ${soft} over ${surface} is ${ratio.toFixed(2)}`,
+      );
     }
   }
 });

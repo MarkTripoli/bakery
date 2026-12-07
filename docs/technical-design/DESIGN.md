@@ -262,14 +262,15 @@ Variables are generated into `theme.css`; the light value is the default and
 | `--border-input`                                            | #81858F                   | #6E7480                       | Text fields, selects, checkboxes: 3:1 edge |
 | `--accent`, `--accent-hover`                                | #005CFF, #004AD4          | #3B82F6, #2563EB              | Links, focus ring                          |
 | `--accent-fill`, `--accent-ink`                             | #005CFF, #FFFFFF          | #2563EB, #FFFFFF              | Primary button fill and its text           |
-| `--status-green`                                            | #137A46                   | #34D399                       | Dot or icon                                |
-| `--status-amber`, `--status-red`                            | #B45309, #B93819          | #FBBF24, #F87171              | Dot or icon                                |
+| `--status-green`                                            | #117040                   | #34D399                       | Dot or icon                                |
+| `--status-amber`, `--status-red`                            | #9E4806, #A93216          | #FBBF24, #F87171              | Dot or icon                                |
 | `--cmd-*` (bg, border, selected, ink, muted, shortcut, key) | as the mockup             | as the mockup                 | Command menu                               |
 
-Two values differ from the mockup because they fell below the contrast floor on
-the surfaces they sit on: `--ink-muted` (mockup #70747E light, #7C818D dark) and
-`--status-green` (mockup #16874D light). `--border-input` and `--accent-fill`
-are new.
+Four values differ from the mockup because they fell below the contrast floor on
+the surfaces they sit on: `--ink-muted` (mockup #70747E light, #7C818D dark),
+and in light `--status-green`, `--status-amber` and `--status-red` (mockup
+#16874D, #B45309, #B93819), which must also read on their own soft badge.
+`--border-input` and `--accent-fill` are new.
 
 ### Type
 
