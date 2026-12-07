@@ -461,7 +461,9 @@ the same set reads the same ones. A missing object, one with another size or
 hash, or a bucket it cannot reach fails `references` with a message that names
 the object by its digest (or the plugin and version) and what to do. The drill
 host needs outbound HTTPS to `*.r2.cloudflarestorage.com`; `restore-drill.sh`
-allows only that host besides the reporting API.
+limits the TCP connections opened by the drill's node process to that host
+and the reporting API host
+(`scripts/deploy/net-fence.mjs`).
 
 When the drill names an object missing from the bucket because the installation
 switched to R2 before its files moved (a switch made by hand, or with the tool
@@ -473,8 +475,8 @@ credentials; without them the copy fails with `SKILL_FILE_CREDENTIAL_INVALID`),
 run:
 
 ```sh
-deno run -A scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem
-deno run -A scripts/storage/skill-objects.ts verify r2 copied.json
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/storage/skill-objects.ts verify r2 copied.json
 ```
 
 `--from` names the source instead of the active backend. The copy uses the same
