@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { before, test } from "node:test";
 import { resolve as resolveName } from "node:dns/promises";
 import { inspect } from "node:util";
 import {
@@ -24,6 +24,7 @@ import childProcess from "node:child_process";
 import dgram from "node:dgram";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
+import { pathToFileURL } from "node:url";
 import { isLocalIpc, netRefusal, permissionState } from "./lane-grants.mjs";
 import { resolveOnPath, spawnRefusal } from "./spawn-allow.mjs";
 
@@ -469,8 +470,19 @@ function context(t) {
   };
 }
 
+let holdsUntilLoaded = false;
+function holdRunUntilModuleLoads() {
+  if (holdsUntilLoaded || process.argv[1] === undefined) return;
+  holdsUntilLoaded = true;
+  const entry = pathToFileURL(fs.realpathSync(process.argv[1])).href;
+  before(async () => {
+    await import(entry);
+  });
+}
+
 function denoTest(a, b, c) {
   const definition = normalizedTest(a, b, c);
+  holdRunUntilModuleLoads();
   test(definition.name, {
     skip: definition.ignore === true,
     only: definition.only === true,
