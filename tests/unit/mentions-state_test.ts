@@ -146,7 +146,6 @@ Deno.test("a refusal names the mentions by place and code, and other failures na
       ],
     },
   };
-  // deno-lint-ignore no-explicit-any
   const refusals = refusalsOf(failure as any);
   assertEquals(refusals, [
     { index: 1, code: "share_forbidden" },

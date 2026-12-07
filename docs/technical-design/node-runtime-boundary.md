@@ -39,6 +39,9 @@ starting a process, reading the environment, network access and module loading.
 Checks that asserted Deno's own permission error now assert Node's
 `ERR_ACCESS_DENIED` or the operating system refusal.
 
+## Launcher scripts
+
+The fixed launchers in `infra/server-exec` pin the runtime by reading the parent's executable. They now accept the Node binary that runs the server instead of the Deno binary, and pass Node's permission flags instead of Deno's.
 ## Draft import worker
 
 The draft import worker turns untrusted collaboration bytes into a draft. It

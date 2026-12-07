@@ -417,7 +417,10 @@ services:
 
   worker:
     profiles: ["worker"]
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
+    build:
+      context: ..
+      dockerfile: apps/worker/Dockerfile
+    pull_policy: build
     working_dir: /workspace
     command:
       - sh
@@ -445,8 +448,10 @@ services:
           test -f "$$root/cgroup.events"
           test -f "$$root/cgroup.procs"
           test -f "$$root/cgroup.kill"
+          chown -R 1000:1000 "$$root" /var/lib/bakery-worker
+          chown 1000:1000 /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/cgroup.subtree_control
           cd apps/worker
-          exec bash scripts/run-worker.sh
+          exec setpriv --reuid=1000 --regid=1000 --clear-groups bash scripts/run-worker.sh
     environment:
       BAKERY_ENV: ${BAKERY_ENV:-development}
       BAKERY_VERSION: ${BAKERY_VERSION:-0.0.0-dev}
@@ -469,9 +474,9 @@ services:
       - ../packages/config:/workspace/packages/config:ro
       - ../packages/contracts:/workspace/packages/contracts:ro
       - ../docs/technical-design/api-catalog.json:/workspace/docs/technical-design/api-catalog.json:ro
-      - ../deno.json:/workspace/deno.json:ro
-      - ../deno.lock:/workspace/deno.lock:ro
-      - ../node_modules/zod:/workspace/node_modules/zod:ro
+      - ../packages/cli:/workspace/packages/cli:ro
+      - ../infra/exec-boundary:/workspace/infra/exec-boundary:ro
+      - ../node_modules:/workspace/node_modules:ro
       - worker-state:/var/lib/bakery-worker
     networks:
       - app
@@ -479,8 +484,11 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev
     cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "SETUID", "SETGID"]
     security_opt:
       - no-new-privileges:true
+      - seccomp=./exec-boundary/seccomp.json
+      - systempaths=unconfined
     depends_on:
       server:
         condition: service_healthy

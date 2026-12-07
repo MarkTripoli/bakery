@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   relatedIssue,
   splitMessages,
@@ -155,14 +156,14 @@ export async function checkLive(
 }
 
 if (import.meta.main) {
-  const [command, kind, rawId] = Deno.args;
+  const [command, kind, rawId] = process.argv.slice(2);
   const api = githubRequest(
-    Deno.env.get("GITHUB_REPOSITORY") ?? "",
-    Deno.env.get("GITHUB_TOKEN") ?? Deno.env.get("GH_TOKEN") ?? "",
+    process.env["GITHUB_REPOSITORY"] ?? "",
+    process.env["GITHUB_TOKEN"] ?? process.env["GH_TOKEN"] ?? "",
   );
   if (
     command !== "check" || (kind !== "issue" && kind !== "pr") ||
-    Deno.args.length !== 3
+    process.argv.length !== 5
   ) {
     throw new Error("Usage: github.ts check issue|pr <number>");
   }
@@ -183,5 +184,5 @@ if (import.meta.main) {
     null,
     2,
   ));
-  if (!result.ok) Deno.exit(1);
+  if (!result.ok) process.exit(1);
 }

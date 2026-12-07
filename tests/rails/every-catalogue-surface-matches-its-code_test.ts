@@ -125,7 +125,7 @@ Deno.test("every worker action's declared schemas can be found", async () => {
           source.startsWith("docs/")
         ? [source]
         : [`docs/technical-design/${source}`];
-      let text = "";
+      let text;
       try {
         text = await Deno.readTextFile(new URL(candidates[0], root));
       } catch {

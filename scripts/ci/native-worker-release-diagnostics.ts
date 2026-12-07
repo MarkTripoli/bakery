@@ -1,7 +1,9 @@
 // Native smoke owns the attempt ID. Never serialize registration values or errors.
+import { readFile } from "node:fs/promises";
+
 export async function readReleasePresence(path: string, attemptId: string) {
   try {
-    const state: unknown = JSON.parse(await Deno.readTextFile(path));
+    const state: unknown = JSON.parse(await readFile(path, "utf8"));
     if (!state || typeof state !== "object" || Array.isArray(state)) {
       return { state: "unreadable" as const };
     }

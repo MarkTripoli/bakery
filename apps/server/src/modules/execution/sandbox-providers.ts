@@ -77,7 +77,6 @@ type SandboxProviderList = z.output<
 type ListInput = z.output<typeof contractSchemas.SandboxProviderListQuery>;
 type CreateInput = z.output<typeof contractSchemas.SandboxProviderCreate>;
 type UpdateInput = z.output<typeof contractSchemas.SandboxProviderUpdate>;
-type TestInput = z.output<typeof contractSchemas.SandboxProviderTest>;
 type TestResult = z.output<typeof contractSchemas.SandboxProviderTestResult>;
 
 export const SANDBOX_PROVIDER_TEST_TIMEOUT_MS = 60_000;

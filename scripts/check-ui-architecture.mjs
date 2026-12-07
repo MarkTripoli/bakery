@@ -634,8 +634,8 @@ export function discoverUiIdentities(
   const appRouteArrays = [];
   const appRouteDefinitions = [];
   const appRoutes = [];
-  let routeReferenceEntries = null;
-  let guardrailCounts = new Map();
+  let routeReferenceEntries;
+  let guardrailCounts;
   const catalog = readJsonIfPresent(join(root, CATALOG_PATH));
   const catalogEntries = catalog?.entries ?? [];
   const catalogCompositions = catalog?.compositions ?? [];

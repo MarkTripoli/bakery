@@ -562,7 +562,7 @@ export function registerExecutionEnvironmentContract(
 
   test("a program that can't start fails with a named error or a non-zero exit, never as empty success", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
-    let events: ExecutionCommandEvent[] = [];
+    let events: ExecutionCommandEvent[];
     try {
       events = await collectCommand(port, environmentId, {
         argv: ["bakery-missing-program"],

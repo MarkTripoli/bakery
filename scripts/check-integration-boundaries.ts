@@ -29,8 +29,8 @@
  *   node scripts/check-integration-boundaries.ts --write-baseline
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import process from "node:process";
 import { extname, join, relative, resolve } from "node:path";
+import process from "node:process";
 
 export const BOUNDARY_LEDGER_PATH =
   "docs/technical-design/integration-baselines/boundaries.json";

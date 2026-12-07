@@ -98,8 +98,10 @@ is the source of truth; no handwritten duplicate types. Generation boundary:
 
 ## Local validation
 
-Deno is the only formatter and linter; do not add ESLint, Prettier or
-lint-staged. Before declaring a change complete: `pnpm fmt`, `pnpm lint`,
+dprint is the only formatter and ESLint (`packages/lint`) the only linter; do
+not add Prettier or lint-staged. Lint rules and their exceptions live in
+`packages/lint/eslint.config.mjs`; inline disable comments are rejected by
+`pnpm lint:suppressions`. Before declaring a change complete: `pnpm fmt`, `pnpm lint`,
 `pnpm typecheck`, then the narrowest relevant test lane (`pnpm test:unit`,
 `pnpm test:rails`, ...). `pnpm hooks:install` enables the versioned
 `.githooks/`: `pre-commit` runs the lint and suppression guard on staged files

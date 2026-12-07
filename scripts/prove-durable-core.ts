@@ -654,7 +654,7 @@ async function bootstrapWorkspaceDependencies(
       boundedRedacted(output.join("\n")),
       0o600,
     );
-    throw new Error("DURABLE_CORE_PNPM_UNAVAILABLE");
+    throw new Error("DURABLE_CORE_PNPM_UNAVAILABLE", { cause: error });
   }
   output.push(dependencyCommandOutput("pnpm --version", version));
   if (!version.success) {
@@ -695,7 +695,9 @@ async function bootstrapWorkspaceDependencies(
       boundedRedacted(output.join("\n")),
       0o600,
     );
-    throw new Error("DURABLE_CORE_DEPENDENCY_BOOTSTRAP_FAILED");
+    throw new Error("DURABLE_CORE_DEPENDENCY_BOOTSTRAP_FAILED", {
+      cause: error,
+    });
   }
   output.push(
     dependencyCommandOutput(
@@ -1269,6 +1271,7 @@ async function readBoundaryProof(
   } catch (error) {
     throw new Error(
       `DURABLE_CORE_PROOF_JSON_INVALID:${path}:${errorText(error)}`,
+      { cause: error },
     );
   }
   assertDurableCoreBoundaryProof(candidate, { revision });

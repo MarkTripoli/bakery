@@ -2146,7 +2146,7 @@ async function executePiFreeform(
     }
     const extensionFile = join(config.root, PI_LARGE_INPUT_EXTENSION_FILE);
     if (readsByRange) {
-      await Deno.writeTextFile(extensionFile, piLargeInputExtension(), {
+      await writeFile(extensionFile, piLargeInputExtension(), {
         mode: 0o600,
       });
     }

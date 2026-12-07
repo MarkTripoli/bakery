@@ -432,7 +432,6 @@ Deno.test("public supervisor run recovers durable interrupt and lost result ACK"
       const recoveredInterruptedStores = await newStores(stateDir);
       const recoveredExecutions = { count: 0 };
       let recoveredHeartbeats = 0;
-      let recoveredClaims = 0;
       let recoveredEmptyClaims = 0;
       const recoveredClient = clientFor(fixture, async (input, init) => {
         const response = await fixture.app.fetch(new Request(input, init));
@@ -441,7 +440,6 @@ Deno.test("public supervisor run recovers durable interrupt and lost result ACK"
           recoveredHeartbeats++;
         }
         if (path.endsWith("/claims")) {
-          recoveredClaims++;
           if (response.status === 204) recoveredEmptyClaims++;
         }
         return response;
@@ -606,7 +604,6 @@ Deno.test("real stack restarts recover one continuation and reject terminal clai
     const terminalStores = await newStores(stateDir);
     const terminalExecutions = { count: 0 };
     let terminalHeartbeats = 0;
-    let terminalClaims = 0;
     let terminalEmptyClaims = 0;
     const terminalClient = new WorkerApiClient({
       baseUrl: stack.serverUrl,
@@ -617,7 +614,6 @@ Deno.test("real stack restarts recover one continuation and reject terminal clai
           terminalHeartbeats++;
         }
         if (path.endsWith("/claims")) {
-          terminalClaims++;
           if (response.status === 204) terminalEmptyClaims++;
         }
         return response;

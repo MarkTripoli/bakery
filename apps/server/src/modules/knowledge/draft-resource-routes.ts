@@ -424,7 +424,9 @@ export function createDraftResourceRoutes(
         // checkpoint in the isolated worker, then the publish runs again.
         const projection = stage.projection;
         if (!projection) {
-          throw new Error("DRAFT_PROJECTION_PREPARATION_MISSING");
+          throw new Error("DRAFT_PROJECTION_PREPARATION_MISSING", {
+            cause: error,
+          });
         }
         try {
           stage.projectionPositions = await isolation.anchors(

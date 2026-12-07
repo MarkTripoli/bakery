@@ -97,6 +97,10 @@ const permissions = lane === "native" ? ["--allow-all"] : [
   ...allowRunFlags(lane, {
     execPath: Deno.execPath(),
     serverLauncher,
+    workerLaunchers: [
+      new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,
+      new URL("../infra/exec-boundary/launch.sh", import.meta.url).pathname,
+    ],
     typescriptCompiler: installedTypescriptCompiler(),
     providerRealCli:
       (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "").trim().length > 0,
@@ -302,18 +306,22 @@ const laneAllowRun = allowRunFlag === undefined
   ? "(all)"
   : allowRunFlag.slice("--allow-run=".length);
 
-const command = new Deno.Command(Deno.execPath(), {
-  args: [
+const nativeFiles = paths.map((path) =>
+  path === root ? `${root}/**/*_test.ts` : path
+);
+const [program, programArguments] = lane === "native"
+  ? ["node", ["scripts/node-test/run.mjs", "--concurrency=1", ...nativeFiles]]
+  : [Deno.execPath(), [
     "test",
     "--preload",
     "tests/helpers/temp-cleanup-preload.ts",
     ...permissions,
-    // The load lane measures retained heap after a forced collection, so it
-    // exposes V8's gc(); no other lane gets it.
     ...(requestedLane === "load" ? ["--v8-flags=--expose-gc"] : []),
     ...parallel,
     ...paths,
-  ],
+  ]];
+const command = new Deno.Command(program, {
+  args: programArguments,
   ...(isolatedEnv !== undefined
     // The isolated lanes (#246) run with exactly this environment, plus the
     // two diagnostics of #229 that tell the test process which PATH and

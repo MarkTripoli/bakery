@@ -15,10 +15,10 @@ export type AllowRun =
 
 /** Where the lane runner finds what only it knows. */
 export type AllowRunContext = {
-  /** `Deno.execPath()`: the test process's own Deno binary. */
   execPath: string;
   /** The path of a fixed launcher under `infra/server-exec`. */
   serverLauncher: (name: string) => string;
+  workerLaunchers: readonly string[];
   /** Whether the owner opted in to a real harness CLI (provider lane only). */
   providerRealCli: boolean;
   typescriptCompiler: string;
@@ -76,6 +76,7 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
         serverLauncher("draft-systemd.mjs"),
         serverLauncher("dispatch.sh"),
         context.typescriptCompiler,
+        ...context.workerLaunchers,
         // For the type-level probes: a few guarantees are about what the
         // compiler REJECTS, and the only honest way to assert that is to
         // compile a snippet.

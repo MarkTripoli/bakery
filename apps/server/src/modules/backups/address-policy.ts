@@ -125,7 +125,7 @@ export function parseIPv6(text: string): bigint | null {
     return null;
   }
   let head = text;
-  let v4Tail: number | null = null;
+  let v4Tail: number | null;
   const lastColon = text.lastIndexOf(":");
   if (lastColon === -1) return null;
   const tail = text.slice(lastColon + 1);

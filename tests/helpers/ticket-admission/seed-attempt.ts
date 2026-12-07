@@ -50,7 +50,7 @@ export async function seedAttempt(
     600_000,
   );
   assertExists(owner, "the run is not open to an engine owner");
-  let engineJobId: string | null = null;
+  let engineJobId: string | null;
   try {
     const next = await engine.findNext(runId, owner);
     assertExists(next, "the plan asks for no first step");

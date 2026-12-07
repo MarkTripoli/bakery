@@ -3,7 +3,9 @@
    `--color-canvas`; Paper `--color-accent` is `--color-selection-surface`. */
 
 .bakery-visually-hidden,
-.bakery-application-rail--compact .bakery-application-rail__link[data-icon-only="true"] .bakery-application-rail__label,
+.bakery-application-rail--compact
+  .bakery-application-rail__link[data-icon-only="true"]
+  .bakery-application-rail__label,
 .bakery-application-rail--compact .bakery-application-rail__hint,
 .bakery-sidebar--compact .bakery-sidebar__product,
 .bakery-page-header--tabsOnly .ui-heading,
@@ -660,7 +662,8 @@ a.bakery-application-rail__link:hover {
   padding: var(--space-4) calc(var(--space-4) + var(--space-3))
     var(--space-1-5);
 }
-.bakery-section-navigation__group:first-child > .bakery-section-navigation__heading {
+.bakery-section-navigation__group:first-child
+  > .bakery-section-navigation__heading {
   padding-block-start: var(--space-8);
 }
 .bakery-section-navigation__group > .bakery-section-navigation__list {
@@ -748,13 +751,18 @@ a.bakery-application-rail__link:hover {
 }
 
 [data-theme="dark"] .bakery-app-shell[data-appearance="installation"],
-[data-theme="dark"] .bakery-app-shell[data-appearance="installation"] .bakery-section-navigation,
-[data-theme="dark"] .bakery-app-shell[data-appearance="installation"] .bakery-app-shell__header {
+[data-theme="dark"]
+  .bakery-app-shell[data-appearance="installation"]
+  .bakery-section-navigation,
+[data-theme="dark"]
+  .bakery-app-shell[data-appearance="installation"]
+  .bakery-app-shell__header {
   background: var(--bg-panel);
 }
 
 .bakery-app-shell[data-appearance="installation"] .bakery-sidebar,
-.bakery-app-shell[data-appearance="installation"] .bakery-application-rail__list {
+.bakery-app-shell[data-appearance="installation"]
+  .bakery-application-rail__list {
   gap: var(--space-0);
 }
 
@@ -766,13 +774,15 @@ a.bakery-application-rail__link:hover {
   padding-inline: var(--space-8);
 }
 
-.bakery-app-shell[data-appearance="installation"] .bakery-section-navigation__heading {
+.bakery-app-shell[data-appearance="installation"]
+  .bakery-section-navigation__heading {
   padding: var(--space-8) calc(var(--space-6) + var(--space-1)) var(--space-3);
   color: var(--ink-secondary);
   font: var(--text-small-medium);
 }
 
-.bakery-app-shell[data-appearance="installation"] .bakery-section-navigation__list {
+.bakery-app-shell[data-appearance="installation"]
+  .bakery-section-navigation__list {
   padding-block-start: var(--space-0);
 }
 
@@ -784,12 +794,14 @@ a.bakery-application-rail__link:hover {
   padding-block: var(--space-0);
 }
 
-.bakery-app-shell[data-appearance="installation"] .bakery-application-rail__link {
+.bakery-app-shell[data-appearance="installation"]
+  .bakery-application-rail__link {
   min-block-size: var(--target-coarse);
 }
 
 @media (max-width: 743px) {
-  .bakery-app-shell[data-appearance="installation"].bakery-app-shell--sheet .bakery-app-shell__header {
+  .bakery-app-shell[data-appearance="installation"].bakery-app-shell--sheet
+    .bakery-app-shell__header {
     min-block-size: calc(var(--target-coarse) + var(--space-3));
     padding-block: var(--space-0);
     padding-inline: max(var(--space-3), env(safe-area-inset-left))
@@ -804,23 +816,32 @@ a.bakery-application-rail__link:hover {
     gap: var(--space-2);
     font: var(--text-list);
   }
-  .bakery-app-shell[data-appearance="installation"] .bakery-top-bar__leading .ui-icon-button {
+  .bakery-app-shell[data-appearance="installation"]
+    .bakery-top-bar__leading
+    .ui-icon-button {
     block-size: var(--target-coarse);
     inline-size: var(--target-coarse);
   }
-  .bakery-app-shell[data-appearance="installation"] .bakery-top-bar__leading .ui-icon path {
+  .bakery-app-shell[data-appearance="installation"]
+    .bakery-top-bar__leading
+    .ui-icon
+    path {
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-width: var(--icon-stroke-compact);
   }
-  .bakery-app-shell[data-appearance="installation"] .bakery-section-navigation__summary {
+  .bakery-app-shell[data-appearance="installation"]
+    .bakery-section-navigation__summary {
     box-sizing: border-box;
     display: flex;
     align-items: center;
     min-block-size: var(--target-coarse);
     padding: var(--space-2-5) var(--space-4);
   }
-  .bakery-app-shell[data-appearance="installation"] .bakery-top-bar__title .ui-logo-mark img {
+  .bakery-app-shell[data-appearance="installation"]
+    .bakery-top-bar__title
+    .ui-logo-mark
+    img {
     block-size: 28px;
     inline-size: 28px;
   }
@@ -840,8 +861,12 @@ a.bakery-application-rail__link:hover {
 }
 
 [data-theme="dark"] .bakery-app-shell[data-appearance="organization"],
-[data-theme="dark"] .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation,
-[data-theme="dark"] .bakery-app-shell[data-appearance="organization"] .bakery-app-shell__header {
+[data-theme="dark"]
+  .bakery-app-shell[data-appearance="organization"]
+  .bakery-section-navigation,
+[data-theme="dark"]
+  .bakery-app-shell[data-appearance="organization"]
+  .bakery-app-shell__header {
   background: var(--bg-panel);
 }
 
@@ -853,13 +878,15 @@ a.bakery-application-rail__link:hover {
   padding-inline: var(--space-8);
 }
 
-.bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__heading {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-section-navigation__heading {
   padding: var(--space-8) calc(var(--space-6) + var(--space-1)) var(--space-3);
   color: var(--ink-secondary);
   font: var(--text-small-medium);
 }
 
-.bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__list {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-section-navigation__list {
   padding-block-start: var(--space-0);
 }
 
@@ -870,7 +897,8 @@ a.bakery-application-rail__link:hover {
 /* Paper's organization section navigation (access and single sign-on frames):
    36px rows with 8px block padding, 4px radius, 14/20 labels and a medium
    selected label. */
-.bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__link {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-section-navigation__link {
   box-sizing: border-box;
   padding-block: var(--space-2);
   border-radius: var(--radius-sm);
@@ -878,34 +906,45 @@ a.bakery-application-rail__link:hover {
   font-family: system-ui, sans-serif;
 }
 
-.bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__link[aria-current="page"] {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-section-navigation__link[aria-current="page"] {
   font: var(--text-list);
   font-family: system-ui, sans-serif;
 }
 
 /* Top bar account: the role in 13/20 muted, then a 32px initials circle on the
    border tone, 8px apart. */
-.bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .ui-inline {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-top-bar__actions
+  .ui-inline {
   gap: var(--space-2);
 }
 
-.bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .ui-text {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-top-bar__actions
+  .ui-text {
   font: var(--text-small);
 }
 
-.bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .ui-popover__trigger {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-top-bar__actions
+  .ui-popover__trigger {
   min-block-size: var(--size-avatar-medium);
   min-inline-size: var(--size-avatar-medium);
   padding: var(--space-0);
 }
 
-.bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .bakery-user-menu__trigger {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-top-bar__actions
+  .bakery-user-menu__trigger {
   min-block-size: var(--size-avatar-medium);
   min-inline-size: var(--size-avatar-medium);
   padding: var(--space-0);
 }
 
-.bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .ui-avatar {
+.bakery-app-shell[data-appearance="organization"]
+  .bakery-top-bar__actions
+  .ui-avatar {
   background: var(--border-hairline);
   block-size: var(--size-avatar-medium);
   inline-size: var(--size-avatar-medium);
@@ -915,7 +954,8 @@ a.bakery-application-rail__link:hover {
 }
 
 @media (max-width: 743px) {
-  .bakery-app-shell[data-appearance="organization"].bakery-app-shell--sheet .bakery-app-shell__header {
+  .bakery-app-shell[data-appearance="organization"].bakery-app-shell--sheet
+    .bakery-app-shell__header {
     min-block-size: calc(var(--target-coarse) + var(--space-3));
     padding-block: var(--space-0);
     padding-inline: max(var(--space-3), env(safe-area-inset-left))
@@ -930,23 +970,32 @@ a.bakery-application-rail__link:hover {
     gap: var(--space-2);
     font: var(--text-list);
   }
-  .bakery-app-shell[data-appearance="organization"] .bakery-top-bar__leading .ui-icon-button {
+  .bakery-app-shell[data-appearance="organization"]
+    .bakery-top-bar__leading
+    .ui-icon-button {
     block-size: var(--target-coarse);
     inline-size: var(--target-coarse);
   }
-  .bakery-app-shell[data-appearance="organization"] .bakery-top-bar__leading .ui-icon path {
+  .bakery-app-shell[data-appearance="organization"]
+    .bakery-top-bar__leading
+    .ui-icon
+    path {
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-width: var(--icon-stroke-compact);
   }
-  .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__summary {
+  .bakery-app-shell[data-appearance="organization"]
+    .bakery-section-navigation__summary {
     box-sizing: border-box;
     display: flex;
     align-items: center;
     min-block-size: var(--target-coarse);
     padding: var(--space-2-5) var(--space-4);
   }
-  .bakery-app-shell[data-appearance="organization"] .bakery-top-bar__title .ui-logo-mark img {
+  .bakery-app-shell[data-appearance="organization"]
+    .bakery-top-bar__title
+    .ui-logo-mark
+    img {
     block-size: 28px;
     inline-size: 28px;
   }
@@ -1109,7 +1158,8 @@ a.bakery-application-rail__link:hover {
   position: sticky;
 }
 
-.bakery-app-shell--rail[data-inspector-size="wide"] .bakery-app-shell__inspector {
+.bakery-app-shell--rail[data-inspector-size="wide"]
+  .bakery-app-shell__inspector {
   flex-basis: var(--layout-session-pane);
 }
 
@@ -1195,7 +1245,9 @@ a.bakery-application-rail__link:hover {
   .bakery-section-navigation__mobile .bakery-section-navigation__list {
     padding: var(--space-2) var(--space-4) var(--space-4);
   }
-  .bakery-section-navigation__mobile .bakery-section-navigation__group:first-child > .bakery-section-navigation__heading {
+  .bakery-section-navigation__mobile
+    .bakery-section-navigation__group:first-child
+    > .bakery-section-navigation__heading {
     padding-block-start: var(--space-2);
   }
   .bakery-section-navigation__narrow-index .bakery-section-navigation__list {
@@ -1398,7 +1450,9 @@ a.bakery-application-rail__link:hover {
   max-inline-size: 100%;
   font: var(--type-brand-small); /* auth.css:10 .small-brand 18px/600 */
   gap: var(--space-2-5); /* auth.css:10 .small-brand gap 10px */
-  inset-block-start: var(--space-6); /* auth.css:10 .context-layout>.small-brand top 24px */
+  inset-block-start: var(
+    --space-6
+  ); /* auth.css:10 .context-layout>.small-brand top 24px */
   inset-inline-start: var(--space-8); /* auth.css:10 inset-inline-start 32px */
   position: absolute;
 }
@@ -1483,7 +1537,9 @@ a.bakery-application-rail__link:hover {
     inline-size: var(--size-logo-auth-tablet-inline);
   }
   .ui-auth-entry--brand .ui-auth-entry__tagline {
-    font: var(--type-heading-hero-compact); /* auth.css:12 .brand-content h2 26/34 */
+    font: var(
+      --type-heading-hero-compact
+    ); /* auth.css:12 .brand-content h2 26/34 */
   }
   .ui-auth-entry__form-pane {
     padding-inline: var(--space-8); /* auth.css:12 .form-pane 32px */
@@ -1548,7 +1604,9 @@ a.bakery-application-rail__link:hover {
   }
   .ui-auth-entry--context .ui-auth-entry__content {
     padding: var(--space-0);
-    padding-block-start: var(--space-6); /* auth.css:13 .context-box .form-content 24px */
+    padding-block-start: var(
+      --space-6
+    ); /* auth.css:13 .context-box .form-content 24px */
   }
   .ui-auth-entry__context-summary > .ui-icon {
     block-size: 28px; /* auth.css:13 .context-summary>.icon */
@@ -1591,7 +1649,9 @@ a.bakery-application-rail__link:hover {
   background: transparent;
   border: var(--border-none);
   border-radius: var(--radius-none);
-  font: var(--type-auth-label); /* auth.css:8 .field>label 14/500 on the root's 1.5 line */
+  font: var(
+    --type-auth-label
+  ); /* auth.css:8 .field>label 14/500 on the root's 1.5 line */
   gap: var(--space-2); /* auth.css:8 .field 8px */
   max-inline-size: none;
   padding: var(--space-0);
@@ -1608,7 +1668,9 @@ a.bakery-application-rail__link:hover {
   padding-block: var(--space-3); /* auth.css:10 .consent-scopes .item 12px */
 }
 .ui-auth-entry--context .ui-capability-list__icon {
-  inline-size: var(--size-consent-scope-icon); /* auth.css:10 .consent-scopes .item>.icon */
+  inline-size: var(
+    --size-consent-scope-icon
+  ); /* auth.css:10 .consent-scopes .item>.icon */
   margin-block-start: 2px;
 }
 .ui-auth-entry--context .ui-capability-list__body {
@@ -1621,7 +1683,10 @@ a.bakery-application-rail__link:hover {
 /* V-0 `reauth` invalid (auth.js `reauth`): the error lives in the notice above
    the form; the mock leaves the password box on its neutral border. The input
    keeps `aria-invalid`, so assistive technology still hears the failure. */
-.ui-auth-entry form[data-form="reauth"] .ui-password-input[data-state="invalid"] .ui-password-input__field {
+.ui-auth-entry
+  form[data-form="reauth"]
+  .ui-password-input[data-state="invalid"]
+  .ui-password-input__field {
   border-color: var(--border-input);
 }
 
@@ -1638,7 +1703,9 @@ a.bakery-application-rail__link:hover {
   text-wrap: balance; /* auth.css:8 h1 */
 }
 .ui-auth-heading__description {
-  max-inline-size: var(--layout-measure-prose); /* auth.css:8 p{max-width:68ch} */
+  max-inline-size: var(
+    --layout-measure-prose
+  ); /* auth.css:8 p{max-width:68ch} */
   color: var(--ink-secondary);
   font: var(--type-auth-lead); /* auth.css:9 .form-heading p 16px/1.5 */
   margin: var(--space-0);
@@ -1789,7 +1856,8 @@ a.bakery-application-rail__link:hover {
     grid-template-areas:
       "form aside"
       "actions aside";
-    grid-template-columns: minmax(0, var(--layout-message))
+    grid-template-columns:
+      minmax(0, var(--layout-message))
       var(--layout-form-summary);
     /* The aside spans both rows: spare height goes under the buttons, not between them and the form. */
     grid-template-rows: auto 1fr;
@@ -1813,10 +1881,11 @@ a.bakery-application-rail__link:hover {
     grid-template-areas:
       "aside form"
       "aside actions";
-    grid-template-columns: var(--layout-form-summary) minmax(
-      0,
-      var(--layout-message)
-    );
+    grid-template-columns:
+      var(--layout-form-summary) minmax(
+        0,
+        var(--layout-message)
+      );
   }
   .ui-form-with-summary[data-aside="start"][data-actions="absent"] {
     grid-template-areas: "aside form";
@@ -1829,7 +1898,9 @@ a.bakery-application-rail__link:hover {
 }
 @media (max-width: 1279px) {
   /* One column: the summary ends where the buttons' own rule begins, so its last row draws none. */
-  .ui-form-with-summary:not([data-actions="absent"]) .ui-form-with-summary__aside .ui-description-item:last-child {
+  .ui-form-with-summary:not([data-actions="absent"])
+    .ui-form-with-summary__aside
+    .ui-description-item:last-child {
     border-block-end: var(--border-none);
   }
 }
@@ -1843,7 +1914,9 @@ a.bakery-application-rail__link:hover {
 @media (max-width: 743px) {
   .ui-settings-content {
     gap: var(--space-6); /* auth.css:13 .settings-content 24px */
-    padding-block: var(--space-2); /* auth.css:13 .settings-content 24px 16px over the shell's 16px gutter */
+    padding-block: var(
+      --space-2
+    ); /* auth.css:13 .settings-content 24px 16px over the shell's 16px gutter */
   }
   .ui-settings-content .ui-description-item {
     gap: var(--space-3); /* auth.css:13 .settings-content .item 12px */
@@ -1852,17 +1925,26 @@ a.bakery-application-rail__link:hover {
     gap: var(--space-6); /* auth.css:13 .form-content 24px */
   }
   .ui-settings-content .ui-description-item__action:has(.ui-inline) {
-    max-inline-size: var(--layout-item-action); /* auth.css:13 .settings-content .item-action */
+    max-inline-size: var(
+      --layout-item-action
+    ); /* auth.css:13 .settings-content .item-action */
   }
   .ui-settings-content .ui-description-item__action .ui-inline {
     flex-wrap: wrap;
     justify-content: flex-end; /* auth.css:8 .row in the right-aligned item action */
-    row-gap: var(--space-2); /* wrapped items (a badge over its button) must not touch */
+    row-gap: var(
+      --space-2
+    ); /* wrapped items (a badge over its button) must not touch */
   }
-  .ui-settings-content .ui-description-item[data-action-placement="below"] .ui-description-item__action:has(.ui-inline) {
+  .ui-settings-content
+    .ui-description-item[data-action-placement="below"]
+    .ui-description-item__action:has(.ui-inline) {
     max-inline-size: none; /* the action has its own line under the text */
   }
-  .ui-settings-content .ui-description-item[data-action-placement="below"] .ui-description-item__action .ui-inline {
+  .ui-settings-content
+    .ui-description-item[data-action-placement="below"]
+    .ui-description-item__action
+    .ui-inline {
     justify-content: flex-start;
   }
 }
@@ -1880,56 +1962,83 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content > .ui-auth-heading .ui-auth-heading__description {
   font: var(--text-body);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  form {
   max-inline-size: var(--layout-content);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field > label,
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__heading > label {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field
+  > label,
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__heading
+  > label {
   font: var(--text-list);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__hint,
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__error,
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__note {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__hint,
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__error,
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__note {
   font: var(--text-small);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-text--body,
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-text--muted {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-text--body,
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-text--muted {
   font: var(--text-body);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-button,
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-link {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-button,
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-link {
   min-block-size: 0;
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field--inline {
   column-gap: var(--space-6);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline[data-has-hint] {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field--inline[data-has-hint] {
   align-items: start;
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline[data-has-hint] .ui-field__heading {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field--inline[data-has-hint]
+  .ui-field__heading {
   padding-block-start: var(--space-3);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form .ui-avatar {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  form .ui-avatar {
   background: var(--bg-panel);
   color: var(--ink-primary);
   font: var(--type-field);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-identity {
   gap: var(--space-4);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity > span:last-child {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-identity
+  > span:last-child {
   gap: var(--space-1);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity__name {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-identity__name {
   font: var(--text-title);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity__detail {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-identity__detail {
   font: var(--text-small);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body > .ui-inline > .ui-button {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__body
+  > .ui-inline
+  > .ui-button {
   margin-inline-start: auto;
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form > .ui-stack > .ui-inline:last-child {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  form > .ui-stack
+  > .ui-inline:last-child {
   justify-content: flex-end;
 }
 /* The O-0 content column sits 4px higher and 1px further left than the shell's
@@ -1938,27 +2047,37 @@ a.bakery-application-rail__link:hover {
   margin-block-start: -4px;
   margin-inline-start: -1px;
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-button {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-button {
   font: var(--text-small-medium);
   padding-inline: var(--space-3-5);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body > .ui-inline:not(.ui-inline--split) {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__body
+  > .ui-inline:not(.ui-inline--split) {
   gap: var(--space-2-5);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body .ui-badge {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__body
+  .ui-badge {
   background: transparent;
   padding: var(--space-0);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form > .ui-stack > .ui-inline:last-child {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  form > .ui-stack
+  > .ui-inline:last-child {
   padding-block-start: var(--space-1);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__body {
   gap: var(--space-2);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__heading {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-field__heading {
   gap: var(--space-0);
 }
-.ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-button--primary {
+.ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+  .ui-button--primary {
   border-width: 0;
   padding-inline: var(--space-3-5);
 }
@@ -1967,45 +2086,70 @@ a.bakery-application-rail__link:hover {
     margin-block-start: var(--space-0);
     margin-inline-start: var(--space-0);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body > .ui-inline:not(.ui-inline--split) {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field__body
+    > .ui-inline:not(.ui-inline--split) {
     gap: var(--space-2);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form > .ui-stack > .ui-inline:last-child {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    form > .ui-stack
+    > .ui-inline:last-child {
     justify-content: stretch;
     padding-block-start: var(--space-0);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field--inline {
     row-gap: var(--space-2);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline[data-has-hint] .ui-field__heading {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field--inline[data-has-hint]
+    .ui-field__heading {
     padding-block-start: var(--space-0);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__heading {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field__heading {
     display: flex;
     gap: var(--space-1);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__note {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field__note {
     color: var(--ink-primary);
     font: var(--text-list);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__note::before {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field__note::before {
     content: "·";
     margin-inline-end: var(--space-0-5);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline:has(> .ui-field__body > .ui-inline--split) .ui-field__heading,
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline:has(> .ui-field__body > .ui-inline--split) .ui-field__heading > label,
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline:has(> .ui-field__body > .ui-inline--split) .ui-field__note {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field--inline:has(> .ui-field__body > .ui-inline--split)
+    .ui-field__heading,
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field--inline:has(> .ui-field__body > .ui-inline--split)
+    .ui-field__heading
+    > label,
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field--inline:has(> .ui-field__body > .ui-inline--split)
+    .ui-field__note {
     color: var(--ink-secondary);
     font: var(--text-small);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-identity {
     gap: var(--space-3);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-button {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-button {
     min-block-size: var(--target-coarse);
   }
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body > .ui-inline > .ui-button,
-  .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form > .ui-stack > .ui-inline:last-child .ui-button {
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    .ui-field__body
+    > .ui-inline
+    > .ui-button,
+  .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
+    form > .ui-stack
+    > .ui-inline:last-child
+    .ui-button {
     inline-size: 100%;
   }
 }
@@ -2024,7 +2168,9 @@ a.bakery-application-rail__link:hover {
   flex-direction: column;
   padding-block-start: var(--space-6);
 }
-.ui-settings-content[data-variant="preferences"] .ui-settings-section > .ui-heading--section {
+.ui-settings-content[data-variant="preferences"]
+  .ui-settings-section
+  > .ui-heading--section {
   font: var(--text-title);
   letter-spacing: var(--tracking-normal);
   margin-block-end: var(--space-1);
@@ -2044,17 +2190,24 @@ a.bakery-application-rail__link:hover {
   margin-block-start: var(--space-5);
   padding-block-end: calc(var(--space-6) + var(--space-1));
 }
-.ui-settings-content[data-variant="preferences"] .ui-inline[role="status"] .ui-badge {
+.ui-settings-content[data-variant="preferences"]
+  .ui-inline[role="status"]
+  .ui-badge {
   background: transparent;
   color: inherit;
   font: var(--text-small-medium);
   padding: var(--space-0);
 }
-.ui-settings-content[data-variant="preferences"] .ui-settings-section .ui-inline:not([role]) {
+.ui-settings-content[data-variant="preferences"]
+  .ui-settings-section
+  .ui-inline:not([role]) {
   gap: var(--space-2-5);
   margin-block-start: var(--space-6);
 }
-.ui-settings-content[data-variant="preferences"] .ui-settings-section .ui-inline:not([role]) + .ui-text--hint {
+.ui-settings-content[data-variant="preferences"]
+  .ui-settings-section
+  .ui-inline:not([role])
+  + .ui-text--hint {
   margin-block-start: var(--space-8);
 }
 .ui-settings-content[data-variant="preferences"] form {
@@ -2074,8 +2227,13 @@ a.bakery-application-rail__link:hover {
   padding: var(--space-0);
   position: relative;
 }
-.ui-settings-content[data-variant="preferences"] form > .ui-stack > .ui-combobox:first-child,
-.ui-settings-content[data-variant="preferences"] form > .ui-stack > .ui-inline + .ui-combobox {
+.ui-settings-content[data-variant="preferences"]
+  form > .ui-stack
+  > .ui-combobox:first-child,
+.ui-settings-content[data-variant="preferences"]
+  form > .ui-stack
+  > .ui-inline
+  + .ui-combobox {
   margin-block-start: var(--space-0);
 }
 .ui-settings-content[data-variant="preferences"] .ui-combobox select {
@@ -2095,7 +2253,9 @@ a.bakery-application-rail__link:hover {
   pointer-events: none;
   position: absolute;
 }
-.ui-settings-content[data-variant="preferences"] form > .ui-stack > .ui-inline:last-child {
+.ui-settings-content[data-variant="preferences"]
+  form > .ui-stack
+  > .ui-inline:last-child {
   gap: var(--space-3);
   margin-block-start: var(--space-8);
 }
@@ -2108,10 +2268,14 @@ a.bakery-application-rail__link:hover {
     margin-inline-start: var(--space-0);
     padding-block: var(--space-3) var(--space-2);
   }
-  .ui-settings-content[data-variant="preferences"] form > .ui-stack > .ui-inline:last-child {
+  .ui-settings-content[data-variant="preferences"]
+    form > .ui-stack
+    > .ui-inline:last-child {
     margin-block-start: var(--space-6);
   }
-  .ui-settings-content[data-variant="preferences"] .ui-settings-section:has(> form) > .ui-heading--section {
+  .ui-settings-content[data-variant="preferences"]
+    .ui-settings-section:has(> form)
+    > .ui-heading--section {
     margin-block-end: var(--space-0);
   }
 }
@@ -2126,7 +2290,9 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content[data-variant="access"] .ui-settings-section > * {
   grid-column: 1 / -1;
 }
-.ui-settings-content[data-variant="access"] .ui-settings-section > .ui-heading--section {
+.ui-settings-content[data-variant="access"]
+  .ui-settings-section
+  > .ui-heading--section {
   font: var(--text-title);
   grid-column: 1;
   letter-spacing: var(--tracking-normal);
@@ -2146,7 +2312,9 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content[data-variant="access"] .ui-access-card__title {
   font: var(--text-list);
 }
-.ui-settings-content[data-variant="access"] > .ui-access-card .ui-access-card__title {
+.ui-settings-content[data-variant="access"]
+  > .ui-access-card
+  .ui-access-card__title {
   font: var(--text-title);
 }
 .ui-settings-content[data-variant="access"] .ui-access-card .ui-badge {
@@ -2173,7 +2341,9 @@ a.bakery-application-rail__link:hover {
     min-block-size: 0;
     position: relative;
   }
-  .ui-settings-content[data-variant="access"] > .ui-settings-section .ui-link::before {
+  .ui-settings-content[data-variant="access"]
+    > .ui-settings-section
+    .ui-link::before {
     content: "";
     inset-block: calc((1lh - var(--target-coarse)) / 2);
     inset-inline: 0;
@@ -2185,7 +2355,10 @@ a.bakery-application-rail__link:hover {
   block-size: var(--space-10);
   inline-size: var(--space-10);
 }
-.ui-settings-content[data-variant="access"] .ui-access-card .ui-inline .ui-badge {
+.ui-settings-content[data-variant="access"]
+  .ui-access-card
+  .ui-inline
+  .ui-badge {
   background: var(--bg-panel);
   border-radius: var(--radius-sm);
   font: var(--text-small);
@@ -2244,7 +2417,9 @@ a.bakery-application-rail__link:hover {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-4);
   }
-  .ui-settings-content[data-variant="access"] .ui-settings-section > .ui-heading--section,
+  .ui-settings-content[data-variant="access"]
+    .ui-settings-section
+    > .ui-heading--section,
   .ui-settings-content[data-variant="access"] .ui-settings-section > .ui-link {
     grid-column: 1;
     grid-row: auto;
@@ -2259,14 +2434,20 @@ a.bakery-application-rail__link:hover {
   gap: var(--space-3);
   padding-block: var(--space-1) var(--space-6);
 }
-.ui-settings-content[data-variant="preferences"] > .ui-identity .ui-identity__name {
+.ui-settings-content[data-variant="preferences"]
+  > .ui-identity
+  .ui-identity__name {
   font: var(--text-title);
 }
-.ui-settings-content[data-variant="preferences"] > .ui-identity .ui-identity__detail {
+.ui-settings-content[data-variant="preferences"]
+  > .ui-identity
+  .ui-identity__detail {
   color: var(--ink-secondary);
   font: var(--text-body);
 }
-.ui-settings-content[data-variant="preferences"] > .ui-identity > span:last-child {
+.ui-settings-content[data-variant="preferences"]
+  > .ui-identity
+  > span:last-child {
   gap: var(--space-1);
 }
 .ui-settings-content[data-variant="preferences"] .ui-settings-index-row {
@@ -2275,21 +2456,26 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content[data-variant="preferences"] .ui-settings-index-row__title {
   font: var(--text-list);
 }
-.ui-settings-content[data-variant="preferences"] .ui-settings-index-row__description {
+.ui-settings-content[data-variant="preferences"]
+  .ui-settings-index-row__description {
   font: var(--text-small);
 }
 .ui-settings-content[data-variant="preferences"] > .ui-button {
   margin-block-start: var(--space-6);
 }
-.ui-settings-content[data-variant="preferences"] .ui-settings-section > .ui-heading--section:has(+ .ui-settings-index-row) {
+.ui-settings-content[data-variant="preferences"]
+  .ui-settings-section
+  > .ui-heading--section:has(+ .ui-settings-index-row) {
   margin-block-end: var(--space-2);
 }
 
-.bakery-app-shell--rail[data-inspector-size="medium"] .bakery-app-shell__inspector {
+.bakery-app-shell--rail[data-inspector-size="medium"]
+  .bakery-app-shell__inspector {
   flex-basis: calc(var(--layout-inspector) + var(--space-16) + var(--space-4));
 }
 
-.bakery-app-shell--rail[data-inspector-size="medium"] .bakery-app-shell__inspector {
+.bakery-app-shell--rail[data-inspector-size="medium"]
+  .bakery-app-shell__inspector {
   box-sizing: border-box;
 }
 
@@ -2321,13 +2507,18 @@ a.bakery-application-rail__link:hover {
 }
 
 /* p-18-0 frames: quiet rail glyphs, 14px account name, subtle initials disc. */
-.bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"]) .bakery-application-rail__link:not([aria-current="page"]) .ui-icon {
+.bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"])
+  .bakery-application-rail__link:not([aria-current="page"])
+  .ui-icon {
   color: var(--ink-secondary);
 }
-.bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"]) .bakery-user-menu__name {
+.bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"])
+  .bakery-user-menu__name {
   font: var(--text-body);
 }
-.bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"]) .bakery-user-menu .ui-avatar {
+.bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"])
+  .bakery-user-menu
+  .ui-avatar {
   background: var(--bg-subtle);
 }
 
@@ -2516,16 +2707,23 @@ a.bakery-application-rail__link:hover {
     display: flex;
     gap: var(--space-2);
   }
-  .bakery-page-header--list .bakery-page-header__actions[data-layout="row"] > * {
+  .bakery-page-header--list
+    .bakery-page-header__actions[data-layout="row"]
+    > * {
     flex: 1 1 0;
     min-inline-size: 0;
   }
-  .bakery-page-header--list .bakery-page-header__actions[data-layout="row"] > .ui-popover > .ui-popover__trigger {
+  .bakery-page-header--list
+    .bakery-page-header__actions[data-layout="row"]
+    > .ui-popover
+    > .ui-popover__trigger {
     inline-size: 100%;
     min-block-size: var(--target-coarse);
   }
 }
-.bakery-inspector-panel--sections .bakery-inspector-panel__header > :first-child {
+.bakery-inspector-panel--sections
+  .bakery-inspector-panel__header
+  > :first-child {
   flex: 1 1 auto;
   margin: var(--space-0);
 }

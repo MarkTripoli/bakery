@@ -58,11 +58,7 @@ case "$action" in
     BAKERY_WORKER_STATE_DIR=$(mktemp -d /var/lib/bakery/worker/.probe-XXXXXXXX)
     trap 'rm -rf "$BAKERY_WORKER_STATE_DIR"' EXIT
     cd "$root/releases/$sha/apps/worker"
-    mapfile -t grants < <(deno run --allow-env scripts/worker-permissions.ts)
-    [[ ${#grants[@]} == 5 ]] || exit 78
-    deno run --no-prompt --preload=src/cgroup-permission-preload.ts --allow-env \
-      "--allow-read=${grants[0]}" "--allow-write=${grants[1]}" "--allow-net=${grants[2]}" \
-      "--allow-run=${grants[3]}" "--allow-sys=${grants[4]}" ../../scripts/deploy/probe-native.mjs worker
+    exec bash scripts/run-worker.sh --probe
     ;;
 esac
 

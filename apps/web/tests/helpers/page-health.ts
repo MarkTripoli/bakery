@@ -62,7 +62,6 @@ async function snapshot(page: Page, events: PageHealthEvents) {
  * blank or stuck page. The afterEach never throws and waits at most 2 s.
  */
 export function registerPageHealth(
-  // deno-lint-ignore no-explicit-any
   test: TestType<any, any>,
 ): void {
   const events = new WeakMap<Page, PageHealthEvents>();

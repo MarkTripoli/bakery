@@ -239,7 +239,6 @@ async function readBoundedBody(request: Request): Promise<Uint8Array> {
     return body;
   } catch (cause) {
     if (!cancelled) {
-      cancelled = true;
       await reader.cancel(cause).catch(() => undefined);
     }
     if (request.signal.aborted) {

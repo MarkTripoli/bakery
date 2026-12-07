@@ -179,7 +179,7 @@ Deno.test("every workflow document shipped outside tests compiles and declares a
     try {
       await compiles(decoded.value);
     } catch (error) {
-      throw new Error(`${rel}: ${(error as Error).message}`);
+      throw new Error(`${rel}: ${(error as Error).message}`, { cause: error });
     }
   }
 });

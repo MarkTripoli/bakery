@@ -524,9 +524,7 @@ for (
           start: "presetSetup",
           contentFactoryReasons: ["default_writer_agent_unset"],
         });
-        let reads = 0;
         await page.route("**/v1/workflow-presets*", (route) => {
-          reads += 1;
           if (seen.starts.length > 0) return route.fallback();
           return route.fulfill({
             json: {

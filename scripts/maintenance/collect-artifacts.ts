@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   readArtifactStorageConfig,
   readDatabaseConfig,
@@ -21,8 +22,8 @@ if (import.meta.main) {
     // this script owns all of them because it is the maintenance entry point,
     // not because they share bytes. Blobs joined last: nothing collected them,
     // which is what made a dead blob row pin a plugin bundle's object forever.
-    const command = Deno.args[0];
-    const env = Deno.env.toObject();
+    const command = process.argv[2];
+    const env = process.env as Record<string, string>;
     const database = openPgDatabase(
       readDatabaseConfig(env, "owner").url,
       1,

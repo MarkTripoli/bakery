@@ -39,7 +39,6 @@
   );
   // Code the policy must never run.
   // The probe calls eval and the Function constructor on purpose: the policy must refuse them.
-  // deno-lint-ignore no-eval
   results.push(await attempt("eval", () => eval("1 + 1")));
   results.push(
     await attempt("function-constructor", () => new Function("return 1")()),

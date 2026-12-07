@@ -15,6 +15,7 @@ import {
   type NativeActionDefinition,
   NativeExecutorError,
 } from "../../apps/worker/src/executor.ts";
+import { nodeFixtureArguments } from "../helpers/native-fixture-runtime.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { outcomeResult } from "../../apps/worker/src/supervisor-support.ts";
 import type {
@@ -161,7 +162,7 @@ function descriptorInspectionAction(
   return {
     action: "harness.implement",
     executable: Deno.execPath(),
-    args: ["eval", script],
+    args: nodeFixtureArguments(script),
   };
 }
 
@@ -247,7 +248,7 @@ function detachedDescendantAction(): NativeActionDefinition {
   return {
     action: "harness.implement",
     executable: Deno.execPath(),
-    args: ["eval", script],
+    args: nodeFixtureArguments(script),
   };
 }
 
@@ -332,7 +333,7 @@ nativeTest(
         actions: [{
           action: "harness.implement",
           executable,
-          args: ["eval", script],
+          args: nodeFixtureArguments(script),
         }],
         terminationGraceMs: 600,
         probeIntervalMs: 10,
@@ -399,7 +400,7 @@ nativeTest(
         actions: [{
           action: "harness.implement",
           executable: Deno.execPath(),
-          args: ["eval", script],
+          args: nodeFixtureArguments(script),
         }],
         terminationGraceMs: 600,
         probeIntervalMs: 10,
@@ -447,10 +448,7 @@ nativeTest(
       const before = await readProcFdTargets();
       parentFile = await Deno.open(parentFilePath, { read: true });
       controlProcess = new Deno.Command(Deno.execPath(), {
-        args: [
-          "eval",
-          "const { promise } = Promise.withResolvers(); await promise;",
-        ],
+        args: ["-e", "setInterval(() => {}, 1000);"],
         stdin: "piped",
         stdout: "null",
         stderr: "null",
@@ -481,11 +479,9 @@ nativeTest(
       );
       assertEquals(parentDescriptorTargets.includes(parentFilePath), true);
       assertEquals(
-        parentDescriptorTargets.some((target) => target.startsWith("pipe:[")),
-        true,
-      );
-      assertEquals(
-        parentDescriptorTargets.some((target) => target.startsWith("socket:[")),
+        parentDescriptorTargets.filter((target) =>
+          target.startsWith("socket:[")
+        ).length >= 2,
         true,
       );
 
@@ -689,7 +685,7 @@ nativeTest(
         actions: [{
           action: "quality.check",
           executable: Deno.execPath(),
-          args: ["eval", script],
+          args: nodeFixtureArguments(script),
         }],
         terminationGraceMs: 600,
         probeIntervalMs: 10,
@@ -781,7 +777,7 @@ nativeTest(
       prefix: "bakery-native-cgroup-",
     });
     const unrelated = new Deno.Command(Deno.execPath(), {
-      args: ["eval", "setInterval(() => {}, 1000);"],
+      args: ["-e", "setInterval(() => {}, 1000);"],
       stdout: "null",
       stderr: "null",
     }).spawn();
@@ -1201,7 +1197,9 @@ Deno.test({
         actions: [{
           action: "harness.implement",
           executable: Deno.execPath(),
-          args: ["eval", "await Deno.stdout.write(new Uint8Array([114]))"],
+          args: nodeFixtureArguments(
+            "await Deno.stdout.write(new Uint8Array([114]))",
+          ),
         }],
       });
       await executor.execute(localAssignment(), new AbortController().signal, {
@@ -1229,7 +1227,7 @@ Deno.test("native action definitions reject remote-shaped command values", () =>
         actions: [{
           action: "harness.implement",
           executable: "deno",
-          args: ["eval", "Deno.exit(0)"],
+          args: nodeFixtureArguments("Deno.exit(0)"),
         }],
       }),
     NativeExecutorError,
@@ -1302,10 +1300,9 @@ nativeTest(
         actions: [{
           action: "harness.implement",
           executable: Deno.execPath(),
-          args: [
-            "eval",
+          args: nodeFixtureArguments(
             'while (true) { await Deno.stdout.write(new TextEncoder().encode("safe native-\\x1b[31msynthetic-secret\\n")); await new Promise(r => setTimeout(r, 2)); }',
-          ],
+          ),
         }],
       });
       execution = executor.execute(assignment, controller.signal, capture);

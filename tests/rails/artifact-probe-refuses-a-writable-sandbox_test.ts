@@ -33,16 +33,16 @@ function fresh(): void {
 
 Deno.test("a writable sandbox refuses before a file is named", async () => {
   fresh();
-  let probed = false;
   const launcher = await writeStub(dir, "writable", {
     selfTest: SEALED,
     filesystem: WRITABLE,
     probe: `printf 'probed' >> '${dir}/probe-ran'; printf '%s' '${PNG_FRAME}'`,
   });
   const result = await probeArtifactBytes(input, { launcherPath: launcher });
-  probed = await Deno.readTextFile(`${dir}/probe-ran`).then(() => true).catch(
-    () => false,
-  );
+  const probed = await Deno.readTextFile(`${dir}/probe-ran`).then(() => true)
+    .catch(
+      () => false,
+    );
   assertEquals(result.status, "refused");
   assertEquals(
     result.status === "refused" && result.code,

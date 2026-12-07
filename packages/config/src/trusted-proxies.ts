@@ -40,7 +40,7 @@ function parseHextet(text: string): bigint | undefined {
 function parseIpv6Value(input: string): bigint | undefined {
   let text = input.toLowerCase();
   if (text.length === 0 || text.length > 45) return undefined;
-  let tail: bigint[] = [];
+  let tail: bigint[];
   const lastColon = text.lastIndexOf(":");
   if (lastColon === -1) return undefined;
   const lastPart = text.slice(lastColon + 1);

@@ -1,26 +1,3 @@
-/**
- * The fixed coding tasks of the M1 journey and the checks on the
- * patches they produce. No Playwright import and no side effect, so Deno (the
- * unit tests `tests/unit/m1-task_test.ts` and friends) and Node (the journey
- * spec) both import it.
- *
- * Every funded run gets its own task over its own functions: the main run
- * (`main`, the plan-first task of P4 to P7) documents one function, and the
- * fault, cancel and queued runs (P8, P9) each document three different
- * functions in three different files. Each task asks the real executor for an
- * accurate one-paragraph doc comment per function and nothing else, so a run is
- * long enough for a mid-run kill or cancel to land inside it, a clone that
- * still holds an earlier run's commit cannot make a later run a no-op, and the
- * patch check is the same for every run: comment lines only, no removals,
- * exactly the named files, each comment directly above its function.
- *
- * The functions were chosen by searching the repository for small exported
- * functions with no doc comment directly above them (4 to 14 lines, in files
- * that are neither generated nor tests), one function per file, no function in
- * two runs. `tests/unit/m1-task_test.ts` re-reads each file and fails when a
- * function gains a comment, loses its export or moves.
- */
-
 /** Repository-relative path of the one file the change may touch. */
 export const M1_TASK_FILE = "packages/ui/src/atoms/theme.ts";
 

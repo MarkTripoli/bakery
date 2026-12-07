@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "files": [
+    "mod.ts",
+    "testing.ts"
+  ]
+}

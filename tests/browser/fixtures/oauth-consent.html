@@ -31,8 +31,14 @@
       if (typeof body.url === "string") return location.assign(body.url);
       status.textContent = `Consent failed (${response.status}).`;
     }
-    document.querySelector("#allow").addEventListener("click", () => decide(true));
-    document.querySelector("#deny").addEventListener("click", () => decide(false));
+    document.querySelector("#allow").addEventListener(
+      "click",
+      () => decide(true),
+    );
+    document.querySelector("#deny").addEventListener(
+      "click",
+      () => decide(false),
+    );
     </script>
   </body>
 </html>

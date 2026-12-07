@@ -711,7 +711,9 @@ export async function resultRoute(
           details: { code: error.code },
         });
         if (inserted !== 1) {
-          throw new Error("INSPECTION_DENIAL_AUDIT_INSERT_FAILED");
+          throw new Error("INSPECTION_DENIAL_AUDIT_INSERT_FAILED", {
+            cause: error,
+          });
         }
         return { denied: error };
       }

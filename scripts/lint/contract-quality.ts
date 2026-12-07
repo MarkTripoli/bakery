@@ -1,5 +1,24 @@
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 
+type RuleContext = {
+  readonly filename: string;
+  report(descriptor: {
+    readonly node: unknown;
+    readonly message: string;
+    readonly hint: string;
+  }): void;
+};
+
+type LintVisitor = Record<string, (node: unknown) => void>;
+
+type LintPlugin = {
+  readonly name: string;
+  readonly rules: Record<
+    string,
+    { create(context: RuleContext): LintVisitor }
+  >;
+};
+
 type AstNode = {
   type: string;
   parent?: AstNode;
@@ -335,10 +354,10 @@ function schemaPath(node: AstNode): string {
 }
 
 function descriptionRule(
-  context: Deno.lint.RuleContext,
-): Deno.lint.LintVisitor {
+  context: RuleContext,
+): LintVisitor {
   return {
-    CallExpression(node) {
+    CallExpression(node: unknown) {
       const candidate = asAstNode(node);
       if (
         !candidate ||
@@ -355,7 +374,7 @@ function descriptionRule(
         return;
       }
       context.report({
-        node: expression as unknown as Deno.lint.Node,
+        node: expression,
         message:
           "Zod schemas must end with .describe(...), .meta({ description }), or described(...).",
         hint:
@@ -417,10 +436,10 @@ function importSource(node: AstNode): string | undefined {
 }
 
 function importBoundaryRule(
-  context: Deno.lint.RuleContext,
-): Deno.lint.LintVisitor {
+  context: RuleContext,
+): LintVisitor {
   if (!isClientRoot(context.filename)) return {};
-  const check = (node: Deno.lint.Node) => {
+  const check = (node: unknown) => {
     const candidate = asAstNode(node);
     if (!candidate) return;
     const source = importSource(candidate);
@@ -439,7 +458,7 @@ function importBoundaryRule(
   };
 }
 
-const plugin: Deno.lint.Plugin = {
+const plugin: LintPlugin = {
   name: "bakery-contracts",
   rules: {
     "described-zod-schema": { create: descriptionRule },

@@ -494,6 +494,14 @@ Deno.test("tokenized dialog width accepts multiline CSS and rejects raw substitu
     validateCss("fixture.css", source.replaceAll("\n    ", " "), variables),
     [],
   );
+  assertEquals(
+    validateCss(
+      "fixture.css",
+      ".dialog {\n  inline-size: min(\n    calc(var(--layout-dialog) - var(--space-10)),\n    calc(100dvi - var(--space-8))\n  );\n}",
+      variables,
+    ),
+    [],
+  );
   for (
     const replacement of [
       value.replace("var(--space-10)", "40px"),

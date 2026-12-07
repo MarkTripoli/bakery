@@ -11,10 +11,6 @@ import {
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
 
-type Fixture = Parameters<typeof startPresetRun>[0] & {
-  pgDatabase: Parameters<typeof seedPresetRepository>[0];
-  organizationId: string;
-};
 type RunBody = { id: string; status: string; workflowVersionId: string };
 type Problem = { code: string; status: number; reason?: string };
 
