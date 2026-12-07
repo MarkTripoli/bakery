@@ -8,7 +8,13 @@
   color: var(--ink-primary);
 }
 .ui-integration-app-registration__heading {
+  container: ui-app-registration-heading / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+@container ui-app-registration-heading (max-width: 200px) {
+  .ui-integration-app-registration__heading .ui-heading {
+    font: var(--type-heading-subsection);
+  }
 }
