@@ -51,6 +51,8 @@ import {
 } from "../app/auth-required.tsx";
 import { ORGANIZATION_STORAGE_PATH } from "../app/auth-paths.ts";
 import { isEditing } from "../app/focus.ts";
+import { useSidebarCollapsed } from "./sidebar-collapsed.ts";
+import { searchShortcutHint, useShellShortcuts } from "./shell-shortcuts.ts";
 import { useThemePreference } from "../app/server-presentation.tsx";
 import { useSession } from "../app/session-context.tsx";
 import {
@@ -418,11 +420,20 @@ function ShellSidebar(
     fixture,
     fixtureProfile,
     fixturePerson,
+    onCollapseToggle,
     onNavigate,
+    onNewTask,
+    onSearch,
+    onThemeToggle,
     organizationResolving,
     selectedId,
     variant,
   }: {
+    /** Present only where the sidebar can collapse; its state is the variant. */
+    readonly onCollapseToggle?: () => void;
+    readonly onNewTask: () => void;
+    readonly onSearch: () => void;
+    readonly onThemeToggle: () => void;
     /** The organization lookup is still running, so the rail has no name to show yet. */
     readonly organizationResolving: boolean;
     readonly currentPath: string;
@@ -461,23 +472,66 @@ function ShellSidebar(
     ? fixtureProfile?.person ?? SHELL_FIXTURE_IDENTITY.person
     : fixturePerson ?? sessionIdentity?.displayName;
   const compact = variant === "compact";
+  const { resolvedTheme } = UI.useTheme();
+  const themeButton = (
+    <UI.IconButton
+      label={translate(
+        resolvedTheme === "dark"
+          ? "shell.navigation.themeUseLight"
+          : "shell.navigation.themeUseDark",
+      )}
+      onClick={onThemeToggle}
+      variant="compact"
+    >
+      <UI.IconGlyph name="settings-sun" size="small" />
+    </UI.IconButton>
+  );
+  const userMenu = person
+    ? (
+      <UI.UserMenu
+        items={account.items}
+        label={person}
+        name={person}
+        onSelect={account.onSelect}
+        variant={compact ? "compact" : "full"}
+      />
+    )
+    : undefined;
   return (
     <UI.SidebarNav
-      footer={person
+      collapse={onCollapseToggle
         ? (
-          <UI.UserMenu
-            items={account.items}
-            label={person}
-            name={person}
-            onSelect={account.onSelect}
-            variant={compact ? "compact" : "full"}
-          />
+          <UI.IconButton
+            label={translate(
+              compact
+                ? "shell.navigation.expandSidebar"
+                : "shell.navigation.collapseSidebar",
+            )}
+            onClick={onCollapseToggle}
+            variant="compact"
+          >
+            <UI.IconGlyph
+              name={compact ? "chevron-right" : "chevron-left"}
+              size="small"
+            />
+          </UI.IconButton>
         )
         : undefined}
-      homeHref="/"
-      homeLabel={translate("shell.navigation.home", {
-        product: translate("shell.navigation.productName"),
-      })}
+      footer={userMenu
+        ? compact
+          ? (
+            <UI.Stack gap="compact">
+              {userMenu}
+              {themeButton}
+            </UI.Stack>
+          )
+          : (
+            <UI.Inline gap="compact">
+              {userMenu}
+              {themeButton}
+            </UI.Inline>
+          )
+        : undefined}
       navigation={
         <UI.ApplicationRail
           currentPath={currentPath}
@@ -491,8 +545,12 @@ function ShellSidebar(
       note={fixture
         ? fixtureProfile ? fixtureProfile.note : SHELL_FIXTURE_IDENTITY.note
         : undefined}
+      newTask={{
+        hint: "C",
+        label: translate("tasks.queue.newTask"),
+        onSelect: onNewTask,
+      }}
       onNavigate={onNavigate}
-      productName={translate("shell.navigation.productName")}
       recent={fixture && fixtureProfile?.recent !== false
         ? {
           label: translate("shell.navigation.recentSessions"),
@@ -502,6 +560,11 @@ function ShellSidebar(
           })),
         }
         : undefined}
+      search={{
+        hint: searchShortcutHint(),
+        label: translate("shell.navigation.search"),
+        onSelect: onSearch,
+      }}
       variant={variant}
       workspace={person
         ? (
@@ -513,6 +576,7 @@ function ShellSidebar(
             )}
             label={translate("shell.navigation.switchOrganization")}
             onSelect={account.onSelect}
+            product={translate("shell.navigation.productName")}
             variant={compact ? "compact" : "full"}
             workspace={fixture
               ? fixtureProfile?.workspace ?? SHELL_FIXTURE_IDENTITY.workspace
@@ -591,6 +655,11 @@ function ShellFrame() {
   });
   const status = useRouterState({ select: (state) => state.status });
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+  const { resolvedTheme } = UI.useTheme();
+  const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
   const fixture = isWorkFixturePath(pathname) || ssoFixture;
   // Installation pages need no organization: they restore the scope quietly
@@ -635,6 +704,28 @@ function ShellFrame() {
     event.preventDefault();
     void navigate({ to: item.href });
   };
+
+  const openNewTask = () => {
+    setNavigationOpen(false);
+    setCommandOpen(false);
+    void navigate({ to: "/tasks/new" });
+  };
+  const openCommand = () => {
+    setNavigationOpen(false);
+    setCommandOpen(true);
+  };
+  const closeCommand = () => {
+    setCommandOpen(false);
+    setCommandQuery("");
+  };
+  const toggleTheme = () =>
+    void chooseTheme(resolvedTheme === "dark" ? "light" : "dark");
+  useShellShortcuts({
+    enabled: !isAuthEntryPath(pathname),
+    onNewTask: openNewTask,
+    onSearch: openCommand,
+    onToggleTheme: toggleTheme,
+  });
 
   // A route change from outside the drawer (history, deep link) closes it.
   useEffect(() => setNavigationOpen(false), [pathname]);
@@ -697,7 +788,7 @@ function ShellFrame() {
     : "rail";
   const sidebarVariant = viewport === "phone"
     ? "drawer"
-    : viewport === "tablet"
+    : viewport === "tablet" || sidebarCollapsed
     ? "compact"
     : "labelled";
   const fixtureSettings = pathname === "/__fixtures__/settings" ||
@@ -747,6 +838,33 @@ function ShellFrame() {
       : item
   );
 
+  const enabledDestinations = primaryDestinations.filter((item) =>
+    !item.disabled
+  );
+  const commandItems: UI.CommandItem[] = [
+    {
+      id: "new-task",
+      group: translate("shell.navigation.commandActions"),
+      label: translate("tasks.queue.newTask"),
+      shortcut: "C",
+    },
+    ...enabledDestinations.map((item) => ({
+      id: `go:${item.id}`,
+      group: translate("shell.navigation.commandGoTo"),
+      label: item.label,
+      searchText: String(item.label),
+    })),
+  ];
+  const runCommand = (id: string) => {
+    closeCommand();
+    if (id === "new-task") {
+      void navigate({ to: "/tasks/new" });
+      return;
+    }
+    const target = enabledDestinations.find((item) => `go:${item.id}` === id);
+    if (target) void navigate({ to: target.href });
+  };
+
   // Phone tabs belong to top-level destinations only; focused flows such as
   // Settings and its sub-steps keep the full height for their own actions.
   const topLevel = !isNorthwindFixturePath(pathname) &&
@@ -762,8 +880,22 @@ function ShellFrame() {
       bottomNavigation={topLevel
         ? (
           <UI.BottomNav
+            actions={[
+              {
+                id: "new-task",
+                icon: <UI.IconGlyph name="plus" />,
+                label: translate("shell.navigation.newShort"),
+                onSelect: openNewTask,
+              },
+              {
+                id: "search",
+                icon: <UI.IconGlyph name="search" />,
+                label: translate("shell.navigation.search"),
+                onSelect: openCommand,
+              },
+            ]}
             currentPath={navigationPath}
-            items={destinations}
+            items={destinations.filter((item) => !item.disabled).slice(0, 2)}
             label={translate("shell.navigation.tabs")}
             more={{
               expanded: navigationOpen,
@@ -852,7 +984,13 @@ function ShellFrame() {
             ? { ...NORTHWIND_FIXTURE_PROFILE, recent: false }
             : undefined}
           fixturePerson={artifactFixturePerson(pathname)}
+          onCollapseToggle={viewport === "desktop"
+            ? toggleSidebarCollapsed
+            : undefined}
           onNavigate={shellNavigate}
+          onNewTask={openNewTask}
+          onSearch={openCommand}
+          onThemeToggle={toggleTheme}
           organizationResolving={needsOrganization &&
             scope.organizationId === null && !restore.failure}
           selectedId={selectedId}
@@ -957,6 +1095,22 @@ function ShellFrame() {
         </StartupGate>
       </div>
       <OrganizationSwitchGuard onAsk={() => setNavigationOpen(false)} />
+      {commandOpen
+        ? (
+          <UI.Command
+            emptyMessage={translate("shell.navigation.commandEmpty", {
+              query: commandQuery,
+            })}
+            inputLabel={translate("shell.navigation.commandLabel")}
+            items={commandItems}
+            onClose={closeCommand}
+            onQueryChange={setCommandQuery}
+            onRun={runCommand}
+            overlay
+            query={commandQuery}
+          />
+        )
+        : null}
     </UI.AppShell>
   );
 }

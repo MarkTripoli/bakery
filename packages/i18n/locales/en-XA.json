@@ -9786,5 +9786,13 @@
   "tasks.run.retry.busy": "⟦Ŧŕÿïñĝ àĝàïñ… ŧë⟧",
   "tasks.run.retry.forStep": "⟦{label}: {step} ŧëš⟧",
   "tasks.run.retry.refused": "⟦Ɓàķëŕÿ çàñ'ŧ ŧŕÿ ŧĥïš šŧëþ àĝàïñ. Šŧàŕŧ à ñëŵ ŕûñ ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "tasks.run.retry.worked": "⟦{step} ŵôŕķëð ŧĥïš ŧïɱë. ŧëšŧ ç⟧"
+  "tasks.run.retry.worked": "⟦{step} ŵôŕķëð ŧĥïš ŧïɱë. ŧëšŧ ç⟧",
+  "shell.navigation.collapseSidebar": "⟦Çôļļàþšë šïðëƀàŕ ŧëš⟧",
+  "shell.navigation.commandActions": "⟦Àçŧïôñš…⟧",
+  "shell.navigation.commandEmpty": "⟦Ñôŧĥïñĝ ɱàŧçĥëš \"{query}\". ŧëšŧ çô⟧",
+  "shell.navigation.commandGoTo": "⟦Ĝô ŧô⟧",
+  "shell.navigation.commandLabel": "⟦Šëàŕçĥ çôɱɱàñðš ôŕ šçŕëëñš… ŧëšŧ çô⟧",
+  "shell.navigation.expandSidebar": "⟦Ëẋþàñð šïðëƀàŕ ŧë⟧",
+  "shell.navigation.newShort": "⟦Ñëŵ⟧",
+  "shell.navigation.search": "⟦Šëàŕçĥ…⟧"
 }
