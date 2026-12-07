@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
@@ -169,7 +170,7 @@ Deno.test("every plugin audit operation declared by an auth plugin is in the aud
     if (!entry.isDirectory) continue;
     const file = new URL(`${entry.name}/operations.ts`, root);
     if (await Deno.stat(file).then(() => true, () => false)) {
-      files.push(await Deno.readTextFile(file));
+      files.push(await readFile(file, "utf8"));
     }
   }
   assert(files.length > 0, "no plugin operations.ts found");

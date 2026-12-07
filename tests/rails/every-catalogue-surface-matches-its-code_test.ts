@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 /**
@@ -44,7 +45,7 @@ async function transport(): Promise<{
   >;
 }> {
   return JSON.parse(
-    await Deno.readTextFile(new URL(transportSchemaPath, root)),
+    await readFile(new URL(transportSchemaPath, root), "utf8"),
   );
 }
 
@@ -63,8 +64,9 @@ Deno.test("every worker event the server accepts is in the schema", async () => 
   // The server refuses an event whose type it does not recognise, so a type
   // accepted in code and absent from the schema is a worker told by its own
   // documentation that a working event is invalid.
-  const shared = await Deno.readTextFile(
+  const shared = await readFile(
     new URL("apps/server/src/modules/execution/shared.ts", root),
+    "utf8",
   );
   const accepted = objectLiteralKeys(shared, "WORKER_EVENT_TYPES");
   assert(accepted.length > 0, "WORKER_EVENT_TYPES was not found");
@@ -79,8 +81,9 @@ Deno.test("every worker event the server accepts is in the schema", async () => 
 Deno.test("every standard fault the server can raise is in the schema", async () => {
   // A fault code is what a caller switches on. One raised in code and absent
   // from the schema is a client told its own handler is impossible.
-  const faults = await Deno.readTextFile(
+  const faults = await readFile(
     new URL("packages/contracts/src/faults.ts", root),
+    "utf8",
   );
   const start = faults.indexOf("export const FAULTS");
   const close = faults.indexOf("\n} as const;", start);
@@ -127,7 +130,7 @@ Deno.test("every worker action's declared schemas can be found", async () => {
         : [`docs/technical-design/${source}`];
       let text;
       try {
-        text = await Deno.readTextFile(new URL(candidates[0], root));
+        text = await readFile(new URL(candidates[0], root), "utf8");
       } catch {
         unresolved.push(
           `${action} ${kind} ${name}: source ${source} unreadable`,

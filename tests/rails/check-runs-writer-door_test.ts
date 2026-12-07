@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { extname, join, relative } from "node:path";
 
@@ -123,7 +124,7 @@ Deno.test("only the finalizer and the metadata recorder write check_runs", async
       violations.push(
         ...checkRunsWriteViolations(
           repositoryPath,
-          await Deno.readTextFile(path),
+          await readFile(path, "utf8"),
         ),
       );
     }
@@ -134,7 +135,7 @@ Deno.test("only the finalizer and the metadata recorder write check_runs", async
 
 Deno.test("each allowed writer still inserts into check_runs", async () => {
   for (const path of writerFiles) {
-    const source = await Deno.readTextFile(join(root, path));
+    const source = await readFile(join(root, path), "utf8");
     assert(
       checkRunsWriteViolations(path, source).length > 0,
       `${path} no longer writes check_runs; remove it from the allowed list`,

@@ -1,3 +1,11 @@
+import {
+  chmod,
+  mkdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import process from "node:process";
 import { redactDurableCoreText } from "../../tests/e2e/helpers/durable-core/evidence.ts";
@@ -19,10 +27,10 @@ import {
 } from "../../scripts/prove-durable-core.ts";
 
 const DURABLE_CORE_CHILD_ENV = "BAKERY_ISSUE_43_DURABLE_CORE_CHILD";
-const IS_DURABLE_CORE_CHILD = Deno.env.get(DURABLE_CORE_CHILD_ENV) === "1";
-const DURABLE_CORE_TEMP_DIRECTORY = Deno.env.get("TMPDIR") ??
-  Deno.env.get("TMP") ??
-  Deno.env.get("TEMP") ??
+const IS_DURABLE_CORE_CHILD = process.env[DURABLE_CORE_CHILD_ENV] === "1";
+const DURABLE_CORE_TEMP_DIRECTORY = process.env.TMPDIR ??
+  process.env.TMP ??
+  process.env.TEMP ??
   "/tmp";
 
 function registerDurableCoreTest(
@@ -123,8 +131,8 @@ registerDurableCoreTest(
     const root = await Deno.makeTempDir({ dir: DURABLE_CORE_TEMP_DIRECTORY });
     try {
       const open = `${root}/open`;
-      await Deno.mkdir(open, { mode: 0o755 });
-      await Deno.chmod(open, 0o770);
+      await mkdir(open, { mode: 0o755 });
+      await chmod(open, 0o770);
       await assertRejects(
         () => ensureCheckoutLockDirectory(open),
         Error,
@@ -136,7 +144,7 @@ registerDurableCoreTest(
       await ensureCheckoutLockDirectory(fresh);
       assertEquals((await Deno.stat(fresh)).mode! & 0o777, 0o700);
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -531,7 +539,7 @@ function outputCases(
 }
 async function readFixturePnpmVersion(root: string): Promise<string> {
   const packageJson = JSON.parse(
-    await Deno.readTextFile(`${root}/package.json`),
+    await readFile(`${root}/package.json`, "utf8"),
   ) as { readonly packageManager?: unknown };
   assert(
     typeof packageJson.packageManager === "string" &&
@@ -733,10 +741,10 @@ function fakeRunner(
           await Deno.lstat(`${commandOptions.cwd}/node_modules`);
           alreadyExists = true;
         } catch (error) {
-          if (!(error instanceof Deno.errors.NotFound)) throw error;
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         }
         assert(!alreadyExists);
-        await Deno.mkdir(`${commandOptions.cwd}/node_modules`);
+        await mkdir(`${commandOptions.cwd}/node_modules`);
       }
       const success = !options.failDependencyBootstrap;
       return {
@@ -898,7 +906,7 @@ async function stopLockSmokeChild(
   try {
     child.kill("SIGKILL");
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   return await child.status;
 }
@@ -936,9 +944,9 @@ async function runExternalCommand(
 
 async function removeProbePath(path: string): Promise<void> {
   try {
-    await Deno.remove(path);
+    await rm(path);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
 }
 
@@ -966,7 +974,7 @@ async function assertScopedRecoveryTempDirectory(
     'if (!denied) throw new Error("DURABLE_CORE_RECOVERY_WRITE_SCOPE_BYPASSED");',
   ].join("\n");
   try {
-    await Deno.writeTextFile(probePath, code);
+    await writeFile(probePath, code);
     const result = await runExternalCommand(
       process.execPath,
       [
@@ -1000,10 +1008,10 @@ async function createIsolatedCheckoutFixture(
     { cwd: root },
   );
   if (!result.success) {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
     throw new Error(`git init failed: ${result.stderr}`);
   }
-  await Deno.writeTextFile(
+  await writeFile(
     `${root}/package.json`,
     `${
       JSON.stringify({
@@ -1024,7 +1032,7 @@ async function runDurableCoreProofInFixture(
   try {
     return await runDurableCoreProof({ ...options, root });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 }
 
@@ -1066,13 +1074,13 @@ registerDurableCoreTest(
     const releaseFirstLane = Promise.withResolvers<void>();
     const eventsByRoot = new Map<string, string[]>();
     try {
-      await Deno.mkdir(sourceDirectory, { recursive: true });
+      await mkdir(sourceDirectory, { recursive: true });
       for (const path of files) {
         const fullPath = `${sourceDirectory}/${path}`;
-        await Deno.mkdir(fullPath.slice(0, fullPath.lastIndexOf("/")), {
+        await mkdir(fullPath.slice(0, fullPath.lastIndexOf("/")), {
           recursive: true,
         });
-        await Deno.writeTextFile(
+        await writeFile(
           fullPath,
           path === "package.json"
             ? `${
@@ -1109,16 +1117,16 @@ registerDurableCoreTest(
         );
         assert(result.success, result.stderr);
       }
-      const commonGitDirectory = await Deno.realPath(`${sourceDirectory}/.git`);
+      const commonGitDirectory = await realpath(`${sourceDirectory}/.git`);
       for (const root of [firstRoot, secondRoot]) {
-        await Deno.chmod(`${root}/.git`, 0o600);
-        await Deno.chmod(`${root}/docs`, 0o700);
-        await Deno.chmod(
+        await chmod(`${root}/.git`, 0o600);
+        await chmod(`${root}/docs`, 0o700);
+        await chmod(
           `${root}/docs/technical-design/api-catalog.json`,
           0o600,
         );
       }
-      await Deno.chmod(commonGitDirectory, 0o700);
+      await chmod(commonGitDirectory, 0o700);
       const aclBefore = await snapshotActualAcl(commonGitDirectory);
 
       const runner = async (
@@ -1232,11 +1240,11 @@ registerDurableCoreTest(
           await releaseFirstLane.promise;
         }
         if (lane === "recovery") {
-          await Deno.writeTextFile(
+          await writeFile(
             `${commandOptions.env.BAKERY_DURABLE_CORE_PROOF_DIR}/worker-boundary.json`,
             JSON.stringify(boundary("worker", UUIDS.workerRun)),
           );
-          await Deno.writeTextFile(
+          await writeFile(
             `${commandOptions.env.BAKERY_DURABLE_CORE_PROOF_DIR}/engine-boundary.json`,
             JSON.stringify(boundary("engine", UUIDS.engineRun)),
           );
@@ -1316,7 +1324,7 @@ registerDurableCoreTest(
           (proof): proof is Promise<unknown> => proof !== undefined,
         ),
       );
-      await Deno.remove(fixtureDirectory, { recursive: true });
+      await rm(fixtureDirectory, { recursive: true });
     }
   },
 );
@@ -1359,9 +1367,9 @@ registerDurableCoreTest(
     } finally {
       await stopLockSmokeChild(contender);
       await stopLockSmokeChild(holder);
-      await Deno.remove(holderProofDirectory, { recursive: true });
-      await Deno.remove(contenderProofDirectory, { recursive: true });
-      await Deno.remove(root, { recursive: true });
+      await rm(holderProofDirectory, { recursive: true });
+      await rm(contenderProofDirectory, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -1601,7 +1609,7 @@ registerDurableCoreTest(
         runner,
       });
     } finally {
-      await Deno.remove(proofDirectory, { recursive: true });
+      await rm(proofDirectory, { recursive: true });
     }
     assert(recoveryEnvironmentChecked);
   },

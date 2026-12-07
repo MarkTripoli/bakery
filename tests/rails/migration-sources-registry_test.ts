@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import {
@@ -6,7 +7,7 @@ import {
 
 const root = new URL("../..", import.meta.url).pathname;
 const SERVER_PACKAGE = JSON.parse(
-  await Deno.readTextFile(`${root}apps/server/package.json`),
+  await readFile(`${root}apps/server/package.json`, "utf8"),
 ) as { scripts: Record<string, string> };
 
 /** Every `**\/migrations/**\/*.sql` file in the tree, as a repo-relative path. */
@@ -164,7 +165,7 @@ Deno.test("the compose migrate service can read every registered source", async 
   // --allow-read list, a third copy of the fact this rail exists to hold
   // together. It drifted: a module landed on main and the stack could no longer
   // migrate at all, which is a failure nobody sees until they bring one up.
-  const compose = await Deno.readTextFile(`${root}infra/compose.yaml`);
+  const compose = await readFile(`${root}infra/compose.yaml`, "utf8");
   const migrate = /\n\s{2}migrate:\n([\s\S]*?)\n\s{2}[a-z-]+:\n/.exec(compose);
   assert(migrate, "infra/compose.yaml has no migrate service");
   const flags = readGrants(migrate[1]!)
@@ -215,7 +216,7 @@ Deno.test("a provider package contains no data-changing statement", async () => 
   ) {
     if (!entry.isDirectory || !entry.name.startsWith("integration-")) continue;
     for await (const file of filesUnder(join(root, "packages", entry.name))) {
-      const text = await Deno.readTextFile(file);
+      const text = await readFile(file, "utf8");
       assert(
         !statement.test(text),
         `${file} contains a data-changing statement; providers never write SQL`,

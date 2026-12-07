@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { assert, assertEquals } from "@std/assert";
 import { ARTIFACT_PROBE_UNIT_PROPERTIES } from "../../apps/server/src/modules/knowledge/probe.ts";
 
@@ -182,7 +184,7 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
       frame,
     );
   }
-  const source = await Deno.readTextFile(LAUNCHER);
+  const source = await readFile(LAUNCHER, "utf8");
   assert(
     !/--allow-all|\s-A\s|eval|shell\s*:|execSync|execFile/.test(source),
     "no blanket permission",
@@ -209,8 +211,8 @@ Deno.test("the launcher refuses a spool it cannot honestly grant", async () => {
   };
   assertEquals(await run("--spool-dir=/tmp/spool"), 64, "under /tmp");
   assertEquals(await run("--spool-dir=/var/tmp/spool"), 64, "under /var/tmp");
-  assertEquals(await run(`--spool-dir=${Deno.env.get("HOME")}/spool`), 64);
-  assertEquals(await run(`--spool-dir=${Deno.cwd()}/absent`), 64, "absent");
+  assertEquals(await run(`--spool-dir=${process.env.HOME}/spool`), 64);
+  assertEquals(await run(`--spool-dir=${process.cwd()}/absent`), 64, "absent");
   assertEquals(await run("--spool-dir=relative/spool"), 64);
   assertEquals(await run("--allow-all"), 64);
   assertEquals(

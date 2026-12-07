@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { extname, join, posix, relative } from "node:path";
 
@@ -215,7 +216,7 @@ Deno.test("only the review store writes the review and decision tables", async (
     violations.push(
       ...reviewTableWriteViolations(
         repositoryPath,
-        await Deno.readTextFile(path),
+        await readFile(path, "utf8"),
       ),
     );
   }
@@ -232,7 +233,7 @@ Deno.test("only the delivery module imports the review store", async () => {
     violations.push(
       ...reviewStoreImportViolations(
         repositoryPath,
-        await Deno.readTextFile(path),
+        await readFile(path, "utf8"),
       ),
     );
   }
@@ -245,8 +246,9 @@ Deno.test("the module index keeps the store writers private to the delivery modu
   // them, so a re-export of a writer there would let any caller reach it by the
   // module path. The writers stay out of the index: only `finalize-review.ts`
   // imports them, from `review-store.ts`, with values the finalizer derived.
-  const index = await Deno.readTextFile(
+  const index = await readFile(
     join(root, "apps/server/src/modules/delivery/index.ts"),
+    "utf8",
   );
   for (
     const writer of [
@@ -259,7 +261,7 @@ Deno.test("the module index keeps the store writers private to the delivery modu
 
 Deno.test("the allowed writer still inserts into each guarded table", async () => {
   for (const path of writerFiles) {
-    const source = await Deno.readTextFile(join(root, path));
+    const source = await readFile(join(root, path), "utf8");
     for (const name of guardedTables) {
       assert(
         reviewTableWriteViolations(path, source, [name]).length > 0,
@@ -458,7 +460,7 @@ Deno.test("the import detector still sees the finalizer import the store", async
   // The scan above is only worth its pass if the detector reads the real
   // import: the allowed caller must still be found, at the store's own path.
   const path = "apps/server/src/modules/delivery/finalize-review.ts";
-  const source = await Deno.readTextFile(join(root, path));
+  const source = await readFile(join(root, path), "utf8");
   assert(
     reviewStoreImportViolations(path, source).length > 0,
     `${path} no longer imports ${storeFile}; update the rail`,

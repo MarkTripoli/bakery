@@ -13,6 +13,7 @@
  * the session credential in its list at each of its publication sites.
  */
 
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { secretNeedleVariants } from "../../apps/worker/src/native-output.ts";
@@ -41,7 +42,7 @@ Deno.test("a secret in the list is found inside a line of output", () => {
 
 Deno.test("every harness redacts the session credential at every publication site", async () => {
   for (const harness of HARNESSES) {
-    const source = await Deno.readTextFile(join(SOURCE_DIR, harness));
+    const source = await readFile(join(SOURCE_DIR, harness), "utf8");
     const sites = source.match(/assignment\.leaseToken,/g) ?? [];
     const credentials = source.match(
       /assignment\.sessionCredential === undefined/g,
@@ -56,8 +57,9 @@ Deno.test("every harness redacts the session credential at every publication sit
 });
 
 Deno.test("the credential is written as a file and never put in a child environment", async () => {
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     join(SOURCE_DIR, "session-credential-file.ts"),
+    "utf8",
   );
   // The environment the child receives names the file, and the file's path is
   // derived from the attempt. A value in the environment would be readable from
