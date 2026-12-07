@@ -6,7 +6,7 @@ import {
 import { spawn, spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { constants as osConstants } from "node:os";
+import { availableParallelism, constants as osConstants } from "node:os";
 import { dirname } from "node:path";
 import process from "node:process";
 import { allowRunFlags } from "./ci/lane-allow-run.ts";
@@ -154,11 +154,6 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ? ["--allow-net"]
     : []),
 ];
-// Focused unit tests are pure and file-independent, so the lane runs them
-// across workers: the same 1049 assertions, ~2.4x faster, which the pull
-// request gate needs. Lanes that share a database (contract), own a resource
-// (rails, e2e) or drive a real stack stay sequential.
-const parallel = lane === "unit" ? ["--parallel"] : [];
 
 // Test temp dirs (#242). On the rig host /tmp is RAM-backed, and suites that
 // leaked `bakery-*` dirs filled it. Every lane preloads a wrapper that removes
@@ -303,20 +298,28 @@ const laneAllowRun = lane === "native"
   ? "(all)"
   : allowRunFlag.slice("--allow-run=".length);
 
-const NODE_RUNNER_LANES = ["native", "security", "provider", "contract"];
-const NET_GUARDED_LANES = ["provider"];
+const NODE_RUNNER_LANES = [
+  "native",
+  "security",
+  "provider",
+  "contract",
+  "unit",
+];
+const NET_GUARDED_LANES = ["provider", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
     !permissions.some((flag) => flag.startsWith("--allow-net"))
   ? "(none)"
   : "(all)";
 const STACK_TEST_TIMEOUT_MS = 600_000;
+const TEMP_CLEANUP_PRELOAD = "tests/helpers/temp-cleanup-preload.ts";
 const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
 );
 const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
   ? ["node", [
     "scripts/node-test/run.mjs",
-    "--concurrency=1",
+    `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
+    `--preload=${TEMP_CLEANUP_PRELOAD}`,
     ...(lane === "security"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
       : []),
@@ -325,10 +328,9 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
   : [denoBinary(), [
     "test",
     "--preload",
-    "tests/helpers/temp-cleanup-preload.ts",
+    TEMP_CLEANUP_PRELOAD,
     ...permissions,
     ...(requestedLane === "load" ? ["--v8-flags=--expose-gc"] : []),
-    ...parallel,
     ...paths,
   ]];
 const startupPath = process.env.PATH ?? "";

@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { glob } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, relative, resolve as resolvePath } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveDockerHost } from "./docker-host.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,6 +29,10 @@ function textOption(name) {
 }
 
 const stopFile = textOption("stop-file");
+const preload = textOption("preload");
+const preloadImport = preload === undefined
+  ? []
+  : ["--import", pathToFileURL(resolvePath(workingDirectory, preload)).href];
 const afterRed = textOption("after-red");
 const showProgress = process.argv.includes("--progress");
 const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
@@ -52,6 +56,7 @@ function runFile(file) {
         "--no-warnings",
         "--import",
         registerUrl,
+        ...preloadImport,
         "--test",
         "--test-force-exit",
         `--test-timeout=${testTimeoutMs}`,
