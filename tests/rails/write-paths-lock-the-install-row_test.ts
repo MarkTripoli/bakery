@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 /**
  * The write paths in the plugin-install store must read the install row with a
@@ -50,7 +51,7 @@ export function takesTheRowLock(body: string): boolean {
     .test(body);
 }
 
-Deno.test("records of the install row: every write path takes the lock", async () => {
+test("records of the install row: every write path takes the lock", async () => {
   const source = await readFile(store, "utf8");
   for (const name of WRITE_PATHS) {
     assertEquals(
@@ -61,7 +62,7 @@ Deno.test("records of the install row: every write path takes the lock", async (
   }
 });
 
-Deno.test("records of the install row: read paths do not take the lock", async () => {
+test("records of the install row: read paths do not take the lock", async () => {
   const source = await readFile(store, "utf8");
   for (const name of READ_PATHS) {
     assertEquals(
@@ -72,7 +73,7 @@ Deno.test("records of the install row: read paths do not take the lock", async (
   }
 });
 
-Deno.test("records of the install row: the detector sees a removed lock", () => {
+test("records of the install row: the detector sees a removed lock", () => {
   // The rail is only worth its place if it fails when the lock goes away, so
   // the detector is exercised on both shapes rather than trusted.
   assertEquals(

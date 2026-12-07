@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   COMPUTE_PROVIDERS,
   USAGE_RECORD_KINDS,
@@ -9,15 +10,15 @@ import {
 // contract and nothing serves it. Adding the first provider is an owner
 // decision, so this rail fails until someone changes it on purpose.
 
-Deno.test("the compute family has no provider in v1", () => {
+test("the compute family has no provider in v1", () => {
   assertEquals(COMPUTE_PROVIDERS.length, 0);
 });
 
-Deno.test("the usage ledger names a compute kind beside model usage", () => {
+test("the usage ledger names a compute kind beside model usage", () => {
   assertEquals([...USAGE_RECORD_KINDS], ["model", "compute"]);
 });
 
-Deno.test("the model path names its kind and the ledger migration states no rule", async () => {
+test("the model path names its kind and the ledger migration states no rule", async () => {
   const root = new URL("../../apps/server/src/modules/work/", import.meta.url);
   const sql = await readFile(
     new URL("migrations/bakery/0351_usage_records_kind.sql", root),

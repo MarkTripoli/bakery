@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { FIXED_CODING_PRESET } from "../../packages/contracts/src/workflow-presets.ts";
 import { WORKFLOW_COMPILER_VERSION } from "../../packages/contracts/src/workflow-compiler/mod.ts";
@@ -36,7 +37,7 @@ function withSteps(steps: unknown, extra: Record<string, unknown> = {}) {
   return { kind: "fixed", steps, ...extra };
 }
 
-Deno.test("a valid step agentVersionId selector is accepted", async () => {
+test("a valid step agentVersionId selector is accepted", async () => {
   const report = await validateWorkflowDefinitionStatic(
     withSteps([{ id: "ab", uses: "workflow.noop", agentVersionId: agentId }]),
   );
@@ -44,7 +45,7 @@ Deno.test("a valid step agentVersionId selector is accepted", async () => {
   assertEquals(report.errors, []);
 });
 
-Deno.test("valid minimal spec carries digest, graph and registry identity", async () => {
+test("valid minimal spec carries digest, graph and registry identity", async () => {
   const report = await validateWorkflowDefinitionStatic(minimal);
   assert(report.valid);
   assertEquals(report.errors, []);
@@ -65,7 +66,7 @@ Deno.test("valid minimal spec carries digest, graph and registry identity", asyn
   assert(contractSchemas.ValidationReport.safeParse(report).success);
 });
 
-Deno.test("invalid spec omits all enrichment", async () => {
+test("invalid spec omits all enrichment", async () => {
   const report = await validateWorkflowDefinitionStatic({ kind: "fixed" });
   assertFalse(report.valid);
   assertEquals(report.normalizedDigest, null);
@@ -224,7 +225,7 @@ const cases: [string, unknown, string, string][] = [
 ];
 
 for (const [name, definition, path, code] of cases) {
-  Deno.test(`error ${code}: ${name}`, async () => {
+  test(`error ${code}: ${name}`, async () => {
     const report = await validateWorkflowDefinitionStatic(definition);
     assertFalse(report.valid);
     assert(
@@ -234,7 +235,7 @@ for (const [name, definition, path, code] of cases) {
   });
 }
 
-Deno.test("non-array requires on executable action yields exactly one issue", async () => {
+test("non-array requires on executable action yields exactly one issue", async () => {
   const report = await validateWorkflowDefinitionStatic(
     withSteps([{ id: "impl", uses: "harness.implement", requires: "git" }]),
   );
@@ -246,7 +247,7 @@ Deno.test("non-array requires on executable action yields exactly one issue", as
   );
 });
 
-Deno.test("workflow.noop is executable, so it draws no action_not_executable warning", async () => {
+test("workflow.noop is executable, so it draws no action_not_executable warning", async () => {
   const report = await validateWorkflowDefinitionStatic(
     withSteps([{ id: "ab", uses: "workflow.noop" }]),
   );
@@ -257,14 +258,14 @@ Deno.test("workflow.noop is executable, so it draws no action_not_executable war
   assertEquals(report.warnings.map((w) => [w.path, w.code]), []);
 });
 
-Deno.test("model action without a binding warns model_agent_unbound", async () => {
+test("model action without a binding warns model_agent_unbound", async () => {
   const report = await validateWorkflowDefinitionStatic(
     withSteps([{ id: "plan", uses: "rpi.plan" }]),
   );
   assert(report.warnings.some((w) => w.code === "model_agent_unbound"));
 });
 
-Deno.test("report never echoes submitted values", async () => {
+test("report never echoes submitted values", async () => {
   const sentinel = "SENTINEL-VALUE-xyz";
   const report = await validateWorkflowDefinitionStatic({
     kind: sentinel,
@@ -281,7 +282,7 @@ Deno.test("report never echoes submitted values", async () => {
   assertFalse(JSON.stringify(bad).includes(sentinel));
 });
 
-Deno.test("parity: statically valid fixtures pass the admission extractor", async () => {
+test("parity: statically valid fixtures pass the admission extractor", async () => {
   // The preset is a compiled plan, so it is deliberately not one of these:
   // the extractor refuses plans, which its own case asserts.
   const fixtures = [
@@ -305,13 +306,13 @@ Deno.test("parity: statically valid fixtures pass the admission extractor", asyn
   );
 });
 
-Deno.test("jsonPointerToSegments converts pointers to segment arrays", () => {
+test("jsonPointerToSegments converts pointers to segment arrays", () => {
   assertEquals(jsonPointerToSegments(""), []);
   assertEquals(jsonPointerToSegments("/steps/3/uses"), ["steps", 3, "uses"]);
   assertEquals(jsonPointerToSegments("/agents/a~1b~0c"), ["agents", "a/b~c"]);
 });
 
-Deno.test("requires values admission rejects are step_requires_invalid", async () => {
+test("requires values admission rejects are step_requires_invalid", async () => {
   for (const requires of [["bogus"], ["git", "git"]]) {
     const report = await validateWorkflowDefinitionStatic(
       withSteps([{ id: "impl", uses: "harness.implement", requires }]),
@@ -356,7 +357,7 @@ async function bindingTransaction(
   } as unknown as PgTransactionClient;
 }
 
-Deno.test("binding policy denial is reported at the agent and at the failing step requires", async () => {
+test("binding policy denial is reported at the agent and at the failing step requires", async () => {
   const transaction = await bindingTransaction([
     "git",
     "shell",
@@ -388,7 +389,7 @@ Deno.test("binding policy denial is reported at the agent and at the failing ste
   );
 });
 
-Deno.test("binding policy that admits every step reports nothing", async () => {
+test("binding policy that admits every step reports nothing", async () => {
   const transaction = await bindingTransaction([
     "git",
     "shell",
@@ -411,7 +412,7 @@ Deno.test("binding policy that admits every step reports nothing", async () => {
   assertEquals(issues, []);
 });
 
-Deno.test("each failing step of one action reports its own policy code", async () => {
+test("each failing step of one action reports its own policy code", async () => {
   // quality.check needs no model; the agent allows its registry set only and
   // has no billing. Step 0 adds a denied capability, step 1 adds model.
   const transaction = await bindingTransaction(["git", "shell", "browser"], {
@@ -448,14 +449,14 @@ const compilerDoc = {
   steps: [{ id: "first", uses: "workflow.noop", with: {} }],
 };
 
-Deno.test("validate report carries compiler version and semantic digest for a compilable workflow", async () => {
+test("validate report carries compiler version and semantic digest for a compilable workflow", async () => {
   const report = await validateWorkflowDefinitionStatic(compilerDoc);
   assertEquals(report.compilerDiagnostics, []);
   assertEquals(report.compilerVersion, WORKFLOW_COMPILER_VERSION);
   assert(/^[0-9a-f]{64}$/.test(report.semanticDigest ?? ""));
 });
 
-Deno.test("validate report returns stable pointer diagnostics for an invalid workflow", async () => {
+test("validate report returns stable pointer diagnostics for an invalid workflow", async () => {
   const bad = {
     ...compilerDoc,
     steps: [
@@ -472,7 +473,7 @@ Deno.test("validate report returns stable pointer diagnostics for an invalid wor
   assertEquals(again.compilerDiagnostics, report.compilerDiagnostics);
 });
 
-Deno.test("semantic digest ignores JSON vs YAML formatting and key order", async () => {
+test("semantic digest ignores JSON vs YAML formatting and key order", async () => {
   const yamlText = [
     "name: noop-flow",
     "description: Single no-op step.",
@@ -492,7 +493,7 @@ Deno.test("semantic digest ignores JSON vs YAML formatting and key order", async
   assertEquals(fromYaml.semanticDigest, fromJson.semanticDigest);
 });
 
-Deno.test("an execution-affecting edit changes the semantic digest", async () => {
+test("an execution-affecting edit changes the semantic digest", async () => {
   const base = await validateWorkflowDefinitionStatic(compilerDoc);
   const edited = await validateWorkflowDefinitionStatic({
     ...compilerDoc,
@@ -502,7 +503,7 @@ Deno.test("an execution-affecting edit changes the semantic digest", async () =>
   assert(edited.semanticDigest !== base.semanticDigest);
 });
 
-Deno.test("a secret reference is rejected without echoing its value", async () => {
+test("a secret reference is rejected without echoing its value", async () => {
   const secret = "$secret.sk_live_TOPSECRETVALUE";
   const report = await validateWorkflowDefinitionStatic({
     ...compilerDoc,
@@ -590,7 +591,7 @@ const NESTED_CONTAINERS: [string, unknown][] = [
 ];
 
 for (const [kind, node] of NESTED_CONTAINERS) {
-  Deno.test(`a ${kind} node the compiler accepts is not rejected by the flat validator`, async () => {
+  test(`a ${kind} node the compiler accepts is not rejected by the flat validator`, async () => {
     const definition = compilerGrammar([node]);
     const report = await validateWorkflowDefinitionStatic(definition);
     assertEquals(report.compilerDiagnostics, []);
@@ -607,7 +608,7 @@ for (const [kind, node] of NESTED_CONTAINERS) {
   });
 }
 
-Deno.test("lanes that name no workspace need no repository (#438)", async () => {
+test("lanes that name no workspace need no repository (#438)", async () => {
   const report = await validateWorkflowDefinitionStatic(compilerGrammar([{
     id: "fan",
     parallel: {
@@ -624,7 +625,7 @@ Deno.test("lanes that name no workspace need no repository (#438)", async () => 
   assertEquals(report.requiresRepository, false);
 });
 
-Deno.test("a flat compiler-grammar list still validates unchanged", async () => {
+test("a flat compiler-grammar list still validates unchanged", async () => {
   const report = await validateWorkflowDefinitionStatic(
     compilerGrammar([noopNode("one"), noopNode("two")]),
   );
@@ -632,7 +633,7 @@ Deno.test("a flat compiler-grammar list still validates unchanged", async () => 
   assertEquals(report.errors, []);
 });
 
-Deno.test("a definition the compiler rejects is invalid and its diagnostics are errors", async () => {
+test("a definition the compiler rejects is invalid and its diagnostics are errors", async () => {
   const secret = "$secret.sk_live_TOPSECRETVALUE";
   const report = await validateWorkflowDefinitionStatic(
     compilerGrammar([{ ...noopNode("first"), with: { token: secret } }]),
@@ -652,7 +653,7 @@ Deno.test("a definition the compiler rejects is invalid and its diagnostics are 
   assertFalse(JSON.stringify(report).includes("TOPSECRETVALUE"));
 });
 
-Deno.test("a catalog diagnostic on an action's input blocks a compiler-grammar document", async () => {
+test("a catalog diagnostic on an action's input blocks a compiler-grammar document", async () => {
   // delivery.merge needs repositoryId and candidate; an empty `with` is refused
   // by the action's input schema, and that verdict stands as an error.
   const report = await validateWorkflowDefinitionStatic(
@@ -675,7 +676,7 @@ Deno.test("a catalog diagnostic on an action's input blocks a compiler-grammar d
   assertEquals(report.semanticDigest, null);
 });
 
-Deno.test("a nested step the compiler rejects blocks validation at its authored path", async () => {
+test("a nested step the compiler rejects blocks validation at its authored path", async () => {
   const report = await validateWorkflowDefinitionStatic(compilerGrammar([{
     id: "choose",
     branch: {
@@ -692,7 +693,7 @@ Deno.test("a nested step the compiler rejects blocks validation at its authored 
   );
 });
 
-Deno.test("a legacy document without apiVersion keeps the flat verdict", async () => {
+test("a legacy document without apiVersion keeps the flat verdict", async () => {
   for (const spec of [FIXED_CODING_PRESET.spec, minimal]) {
     const report = await validateWorkflowDefinitionStatic(spec);
     assert(report.valid, JSON.stringify(report.errors));
@@ -700,7 +701,7 @@ Deno.test("a legacy document without apiVersion keeps the flat verdict", async (
   }
 });
 
-Deno.test("nested steps warn at their own authored paths", async () => {
+test("nested steps warn at their own authored paths", async () => {
   const report = await validateWorkflowDefinitionStatic(compilerGrammar([{
     id: "choose",
     branch: {
@@ -730,7 +731,7 @@ const NESTED_MODEL_FLOW = compilerGrammar([{
   },
 }], { agents: { "agent.freeform": agentId } });
 
-Deno.test("agent binding is validated for steps nested in containers", async () => {
+test("agent binding is validated for steps nested in containers", async () => {
   // The agent allows no model capability. A binding check that only reads the
   // top-level steps would skip this document and let it publish.
   const transaction = await bindingTransaction(["git"]);
@@ -754,7 +755,7 @@ Deno.test("agent binding is validated for steps nested in containers", async () 
   );
 });
 
-Deno.test("nested steps report their binding under the qualified step id", async () => {
+test("nested steps report their binding under the qualified step id", async () => {
   const transaction = await bindingTransaction(["model"]);
   const { errors, bindings } = await validateWorkflowBindings(
     transaction,
@@ -773,7 +774,7 @@ Deno.test("nested steps report their binding under the qualified step id", async
 
 // --- #16 AC6: the pin a published version stores.
 
-Deno.test("a compiled version is pinned with the compiler version and digest it returned", async () => {
+test("a compiled version is pinned with the compiler version and digest it returned", async () => {
   const report = await validateWorkflowDefinitionStatic(
     compilerGrammar([noopNode("first")]),
   );
@@ -784,7 +785,7 @@ Deno.test("a compiled version is pinned with the compiler version and digest it 
   });
 });
 
-Deno.test("a nested compiled version is pinned too", async () => {
+test("a nested compiled version is pinned too", async () => {
   const report = await validateWorkflowDefinitionStatic(
     compilerGrammar([NESTED_CONTAINERS[2][1]]),
   );
@@ -792,7 +793,7 @@ Deno.test("a nested compiled version is pinned too", async () => {
   assert(/^[0-9a-f]{64}$/.test(compilerPinOf(report)?.semanticDigest ?? ""));
 });
 
-Deno.test("a version the compiler did not accept carries no pin, not half of one", async () => {
+test("a version the compiler did not accept carries no pin, not half of one", async () => {
   // A legacy flat document: the compiler reports its version but no digest.
   const legacy = await validateWorkflowDefinitionStatic(minimal);
   assert(legacy.valid);
@@ -801,7 +802,7 @@ Deno.test("a version the compiler did not accept carries no pin, not half of one
   assertEquals(compilerPinOf(legacy), null);
 });
 
-Deno.test("a workflow seat is refused when its version is not on offer or would run the workflow itself", async () => {
+test("a workflow seat is refused when its version is not on offer or would run the workflow itself", async () => {
   const child = "11111111-1111-4111-8111-111111111111";
   const childSpec = {
     apiVersion: "bakery.dev/v1",

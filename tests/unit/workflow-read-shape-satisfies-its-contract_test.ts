@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { toWorkflowDefinition } from "../../apps/server/src/modules/workflows/postgres.ts";
 
@@ -29,7 +30,7 @@ const row = {
   origin_turn_id: null,
 };
 
-Deno.test("an authored definition's read shape satisfies the Workflow contract", () => {
+test("an authored definition's read shape satisfies the Workflow contract", () => {
   const shape = toWorkflowDefinition(row);
   assertEquals(shape.origin, {
     kind: "authored",
@@ -43,7 +44,7 @@ Deno.test("an authored definition's read shape satisfies the Workflow contract",
   assertEquals(parsed.success, true, JSON.stringify(parsed.error?.issues));
 });
 
-Deno.test("a catalog definition's read shape carries its key and revision and satisfies the contract", () => {
+test("a catalog definition's read shape carries its key and revision and satisfies the contract", () => {
   const shape = toWorkflowDefinition({
     ...row,
     slug: "preset:fixed-coding",
@@ -63,7 +64,7 @@ Deno.test("a catalog definition's read shape carries its key and revision and sa
   assertEquals(parsed.success, true, JSON.stringify(parsed.error?.issues));
 });
 
-Deno.test("a copy's read shape names its source and satisfies the contract", () => {
+test("a copy's read shape names its source and satisfies the contract", () => {
   const shape = toWorkflowDefinition({
     ...row,
     origin_kind: "copy",
@@ -83,7 +84,7 @@ Deno.test("a copy's read shape names its source and satisfies the contract", () 
   assertEquals(parsed.success, true, JSON.stringify(parsed.error?.issues));
 });
 
-Deno.test("an unlisted coordinator definition's read shape satisfies the contract", () => {
+test("an unlisted coordinator definition's read shape satisfies the contract", () => {
   const shape = toWorkflowDefinition({
     ...row,
     origin_kind: "coordinator",
@@ -96,7 +97,7 @@ Deno.test("an unlisted coordinator definition's read shape satisfies the contrac
   assertEquals(parsed.success, true, JSON.stringify(parsed.error?.issues));
 });
 
-Deno.test("a read shape without its origin is refused by the contract", () => {
+test("a read shape without its origin is refused by the contract", () => {
   const { origin: _origin, ...withoutOrigin } = toWorkflowDefinition(row);
   assertEquals(
     contractSchemas.Workflow.safeParse(withoutOrigin).success,

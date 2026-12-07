@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import {
   ActionAccess,
   type ActionAccess as ActionAccessValue,
@@ -45,7 +46,7 @@ const requiredSensitiveViewerExclusions = [
   "worker:read",
 ] as const satisfies readonly CatalogPermissionKey[];
 
-Deno.test("permission keys cover every principal catalog action", () => {
+test("permission keys cover every principal catalog action", () => {
   const catalogPermissions = new Set<CatalogPermissionKey>();
   const minimums = new Map<CatalogPermissionKey, Set<string>>();
 
@@ -81,7 +82,7 @@ Deno.test("permission keys cover every principal catalog action", () => {
   }
 });
 
-Deno.test("role permission sets match current minimums and exclude sensitive reads", () => {
+test("role permission sets match current minimums and exclude sensitive reads", () => {
   const byMinimum = new Map<string, Set<CatalogPermissionKey>>();
   for (const action of catalogActions) {
     if (action.permission === null) continue;

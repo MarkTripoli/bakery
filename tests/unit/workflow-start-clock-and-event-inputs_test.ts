@@ -1,4 +1,5 @@
-import { assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertFalse } from "../helpers/assert.ts";
 import { WorkflowStartsSchema } from "@bakery/contracts/workflow-starts";
 import {
   latestDueTick,
@@ -12,7 +13,7 @@ const hourly = {
   timezone: "UTC",
 };
 
-Deno.test("a schedule start is due at its latest tick inside the window", () => {
+test("a schedule start is due at its latest tick inside the window", () => {
   assertEquals(
     latestDueTick(hourly, new Date("2026-11-25T10:02:30Z")),
     new Date("2026-11-25T10:00:00Z"),
@@ -23,14 +24,14 @@ Deno.test("a schedule start is due at its latest tick inside the window", () => 
   );
 });
 
-Deno.test("a tick older than the window is not due, so an outage never fires a backlog", () => {
+test("a tick older than the window is not due, so an outage never fires a backlog", () => {
   const late = new Date(
     new Date("2026-11-25T10:00:00Z").getTime() + START_CLOCK_WINDOW_MS + 1,
   );
   assertEquals(latestDueTick(hourly, late), null);
 });
 
-Deno.test("a schedule is read in its own zone", () => {
+test("a schedule is read in its own zone", () => {
   const nineInBerlin = {
     kind: "schedule" as const,
     cron: "0 9 * * *",
@@ -46,7 +47,7 @@ Deno.test("a schedule is read in its own zone", () => {
   );
 });
 
-Deno.test("an event start takes the inputs it names from the event, over its static ones", () => {
+test("an event start takes the inputs it names from the event, over its static ones", () => {
   const [start] = WorkflowStartsSchema.parse([{
     id: "on-pr",
     inputs: { repositoryId: "static", instructions: "Fix it." },
@@ -63,7 +64,7 @@ Deno.test("an event start takes the inputs it names from the event, over its sta
   });
 });
 
-Deno.test("a start without event inputs keeps its static inputs", () => {
+test("a start without event inputs keeps its static inputs", () => {
   const [start] = WorkflowStartsSchema.parse([{
     id: "clock",
     inputs: { repositoryId: "static" },
@@ -72,7 +73,7 @@ Deno.test("a start without event inputs keeps its static inputs", () => {
   assertEquals(startRunInputs(start, "ignored"), { repositoryId: "static" });
 });
 
-Deno.test("an event input names only a value the event supplies, and a schedule has none", () => {
+test("an event input names only a value the event supplies, and a schedule has none", () => {
   assertFalse(
     WorkflowStartsSchema.safeParse([{
       id: "on-pr",

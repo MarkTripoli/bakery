@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   conflictingWriters,
   effectiveWorkspaceAccess,
@@ -15,7 +16,7 @@ const entry = (path: string, seed: string) => ({
   sha256: seed.repeat(64).slice(0, 64),
 });
 
-Deno.test("a workspace declaration names an alias and an access, nothing else (#438)", () => {
+test("a workspace declaration names an alias and an access, nothing else (#438)", () => {
   assert(
     WorkspaceDeclarationSchema.safeParse({ name: "footage", access: "write" })
       .success,
@@ -31,7 +32,7 @@ Deno.test("a workspace declaration names an alias and an access, nothing else (#
   ) assert(!WorkspaceDeclarationSchema.safeParse(bad).success, String(bad));
 });
 
-Deno.test("a files revision is the digest of its manifest and ignores entry order (#438)", async () => {
+test("a files revision is the digest of its manifest and ignores entry order (#438)", async () => {
   const a = entry("cuts/a.mov", "a");
   const b = entry("notes/b.md", "b");
   const forward = await filesWorkspaceRevision({ entries: [a, b] });
@@ -46,7 +47,7 @@ Deno.test("a files revision is the digest of its manifest and ignores entry orde
   );
 });
 
-Deno.test("a manifest refuses unsafe or repeated paths (#438)", () => {
+test("a manifest refuses unsafe or repeated paths (#438)", () => {
   for (
     const path of ["/abs", "a//b", "../up", "a/./b", "a\u0001b", "", "a/"]
   ) {
@@ -70,7 +71,7 @@ Deno.test("a manifest refuses unsafe or repeated paths (#438)", () => {
   }
 });
 
-Deno.test("a manifest refuses two paths that differ only in letter case (#438)", () => {
+test("a manifest refuses two paths that differ only in letter case (#438)", () => {
   assert(
     !FilesManifestSchema.safeParse({
       entries: [entry("Docs/A.txt", "a"), entry("docs/a.txt", "b")],
@@ -83,7 +84,7 @@ Deno.test("a manifest refuses two paths that differ only in letter case (#438)",
   );
 });
 
-Deno.test("a capture must start at the head, change it, and come from a writer (#438)", () => {
+test("a capture must start at the head, change it, and come from a writer (#438)", () => {
   assert(
     WorkspaceCaptureSchema.safeParse({
       workspace: "footage",
@@ -109,13 +110,13 @@ Deno.test("a capture must start at the head, change it, and come from a writer (
   );
 });
 
-Deno.test("a reviewer always gets a read-only mount (#438)", () => {
+test("a reviewer always gets a read-only mount (#438)", () => {
   assertEquals(effectiveWorkspaceAccess("reviewer", "write"), "read");
   assertEquals(effectiveWorkspaceAccess("writer", "write"), "write");
   assertEquals(effectiveWorkspaceAccess("agent", "read"), "read");
 });
 
-Deno.test("two concurrent writers of one workspace conflict, readers and other workspaces do not (#438)", () => {
+test("two concurrent writers of one workspace conflict, readers and other workspaces do not (#438)", () => {
   const use = (step: string, name: string, access: "read" | "write") => ({
     step,
     workspace: { name, access },
