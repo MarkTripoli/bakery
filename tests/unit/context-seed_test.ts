@@ -7,7 +7,7 @@
  */
 
 import { Buffer } from "node:buffer";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   filesWorkspaceRevision,
   WORKSPACE_REVISION_PREFIX,
@@ -26,6 +26,8 @@ import type { WorkerContextInput } from "../../apps/worker/src/client.ts";
 import { readFile, rm, stat } from "node:fs/promises";
 import { readdirSync } from "node:fs";
 import { isNotFound } from "@bakery/config/process";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const encoder = new TextEncoder();
 
@@ -59,10 +61,10 @@ function facts(contextDir: string): ContextDocumentFacts {
 }
 
 async function scratch(): Promise<string> {
-  return await Deno.makeTempDir({ prefix: "context-seed-" });
+  return await makeTempDir({ prefix: "context-seed-" });
 }
 
-Deno.test("an assignment's pins become the files a step reads", async () => {
+test("an assignment's pins become the files a step reads", async () => {
   const dir = await scratch();
   try {
     const brief = await pin("brief", "brief", "the brief");
@@ -96,7 +98,7 @@ Deno.test("an assignment's pins become the files a step reads", async () => {
   }
 });
 
-Deno.test("bytes that do not match the pin refuse the whole seeding", async () => {
+test("bytes that do not match the pin refuse the whole seeding", async () => {
   const dir = await scratch();
   try {
     const brief = await pin("brief", "brief", "the brief");
@@ -118,7 +120,7 @@ Deno.test("bytes that do not match the pin refuse the whole seeding", async () =
   }
 });
 
-Deno.test("a step with no inputs still gets an index", async () => {
+test("a step with no inputs still gets an index", async () => {
   const dir = await scratch();
   try {
     const result = await seedContext(facts(dir), undefined, () => {
@@ -134,7 +136,7 @@ Deno.test("a step with no inputs still gets an index", async () => {
   }
 });
 
-Deno.test("the index describes the same bytes that were written", async () => {
+test("the index describes the same bytes that were written", async () => {
   // The point of holding the digest in the index is that a reader can check the
   // file it finds. So the entry's digest is the pin's, not a re-hash of what was
   // written - otherwise a corrupted write would be described as correct.
@@ -160,7 +162,7 @@ Deno.test("the index describes the same bytes that were written", async () => {
   }
 });
 
-Deno.test("a markdown pin is indexed with its kind and headings", async () => {
+test("a markdown pin is indexed with its kind and headings", async () => {
   const dir = await scratch();
   try {
     const text = "# The brief\n\n## Acceptance\n";
@@ -188,7 +190,7 @@ Deno.test("a markdown pin is indexed with its kind and headings", async () => {
   }
 });
 
-Deno.test("a fault says which input and what disagreed", () => {
+test("a fault says which input and what disagreed", () => {
   // An operator reading this needs to know whether the pin or the write is
   // wrong, so both digests appear rather than just the word mismatch.
   assertEquals(
@@ -219,7 +221,7 @@ Deno.test("a fault says which input and what disagreed", () => {
   );
 });
 
-Deno.test("the served list is keyed by digest, the only value both sides share", async () => {
+test("the served list is keyed by digest, the only value both sides share", async () => {
   // The served items carry an artifact version id and the assignment's pins do
   // not, so a version key would have nothing on the pin side to look up. Digest
   // is the shared value, and it is also the value that decides whether the bytes
@@ -248,7 +250,7 @@ Deno.test("the served list is keyed by digest, the only value both sides share",
   assertEquals(new TextDecoder().decode(bytes), text);
 });
 
-Deno.test("a pin the route did not serve is an error, not empty bytes", async () => {
+test("a pin the route did not serve is an error, not empty bytes", async () => {
   // Empty bytes would surface as a digest mismatch and blame the write, when
   // the actual disagreement is between the assignment and the server.
   const fetch = await fetcherForAttempt(() => Promise.resolve([]));
@@ -268,7 +270,7 @@ Deno.test("a pin the route did not serve is an error, not empty bytes", async ()
   assert(message.includes("brief"));
 });
 
-Deno.test("a served input's bytes survive the round trip through base64", async () => {
+test("a served input's bytes survive the round trip through base64", async () => {
   // Bytes that are not valid UTF-8 must come back unchanged; a text-oriented
   // decode would silently corrupt them.
   const binary = new Uint8Array([0, 255, 128, 7, 200]);
@@ -295,7 +297,7 @@ Deno.test("a served input's bytes survive the round trip through base64", async 
   assertEquals([...bytes], [...binary]);
 });
 
-Deno.test("a lazy pin is listed in the context but its bytes are never fetched or written", async () => {
+test("a lazy pin is listed in the context but its bytes are never fetched or written", async () => {
   const dir = await scratch();
   try {
     const brief = await pin("brief", "brief", "the brief");
@@ -349,7 +351,7 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
   }
 });
 
-Deno.test("a large item served without bytes or a range reader is refused", async () => {
+test("a large item served without bytes or a range reader is refused", async () => {
   const fetch = await fetcherForAttempt(() =>
     Promise.resolve(servedBytes({
       inputs: [{
@@ -378,7 +380,7 @@ Deno.test("a large item served without bytes or a range reader is refused", asyn
   );
 });
 
-Deno.test("a large item served without bytes is read whole by range", async () => {
+test("a large item served without bytes is read whole by range", async () => {
   const whole = new Uint8Array(20 * 1024 * 1024 + 7).map((_, i) => i % 251);
   const digest = await sha256Hex(whole);
   const asked: [number, number][] = [];
@@ -427,7 +429,7 @@ Deno.test("a large item served without bytes is read whole by range", async () =
   ]]);
 });
 
-Deno.test("a step that cannot read on demand gets a large pin written whole", async () => {
+test("a step that cannot read on demand gets a large pin written whole", async () => {
   const dir = await scratch();
   try {
     const big: Pin = {
@@ -451,7 +453,7 @@ Deno.test("a step that cannot read on demand gets a large pin written whole", as
   }
 });
 
-Deno.test("large pins past what a step can be handed fail before they are fetched", async () => {
+test("large pins past what a step can be handed fail before they are fetched", async () => {
   const dir = await scratch();
   try {
     const fetched: string[] = [];
@@ -483,7 +485,7 @@ Deno.test("large pins past what a step can be handed fail before they are fetche
   }
 });
 
-Deno.test("a large file inside a folder is listed by range and still counts in the folder's manifest", async () => {
+test("a large file inside a folder is listed by range and still counts in the folder's manifest", async () => {
   const dir = await scratch();
   try {
     const small = await sha256Hex(encoder.encode("small"));
@@ -540,7 +542,7 @@ Deno.test("a large file inside a folder is listed by range and still counts in t
   }
 });
 
-Deno.test("each file of a folder shows its own kind in the index (#446)", async () => {
+test("each file of a folder shows its own kind in the index (#446)", async () => {
   const dir = await scratch();
   try {
     const sha = await sha256Hex(encoder.encode("small"));

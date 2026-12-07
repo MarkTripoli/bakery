@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { COORDINATOR_TURN_ACTION } from "../../packages/contracts/src/coordinator-turn.ts";
 import { CLAUDE_HARNESS_SUPPORTED_ACTIONS } from "../../apps/worker/src/claude-harness.ts";
 import { CODEX_HARNESS_SUPPORTED_ACTIONS } from "../../apps/worker/src/codex-harness.ts";
@@ -16,6 +16,8 @@ import {
   EVALUATION_CHECK_ACTION,
   EVALUATION_SCORE_ACTION,
 } from "../../apps/worker/src/evaluation-executor.ts";
+import { test } from "node:test";
+import { readdir } from "node:fs/promises";
 
 /**
  * The worker action table is what a worker may be asked to run. An action that
@@ -49,7 +51,7 @@ const INLINE_ACTIONS = [
   "task.brief",
 ];
 
-Deno.test("every worker action in the table is implemented or pinned as not yet", async () => {
+test("every worker action in the table is implemented or pinned as not yet", async () => {
   const spec = JSON.parse(
     await readFile(
       new URL("docs/technical-design/transport-schemas.json", root),
@@ -87,10 +89,14 @@ Deno.test("every worker action in the table is implemented or pinned as not yet"
   }
 });
 
-Deno.test("an action the rail takes on trust by name is still named in the worker", async () => {
+test("an action the rail takes on trust by name is still named in the worker", async () => {
   let text = "";
-  for await (const entry of Deno.readDir(new URL("apps/worker/src/", root))) {
-    if (entry.isFile && entry.name.endsWith(".ts")) {
+  for (
+    const entry of await readdir(new URL("apps/worker/src/", root), {
+      withFileTypes: true,
+    })
+  ) {
+    if (entry.isFile() && entry.name.endsWith(".ts")) {
       text += await readFile(
         new URL(`apps/worker/src/${entry.name}`, root),
         "utf8",
@@ -105,7 +111,7 @@ Deno.test("an action the rail takes on trust by name is still named in the worke
   }
 });
 
-Deno.test("agent.freeform is advertised by all three coding harnesses", async () => {
+test("agent.freeform is advertised by all three coding harnesses", async () => {
   // The supported-action constants list the edit actions; freeform is added by
   // each executor, so read the executors' source rather than the constants.
   for (const file of ["claude-harness", "codex-harness", "pi-harness"]) {
@@ -120,7 +126,7 @@ Deno.test("agent.freeform is advertised by all three coding harnesses", async ()
   }
 });
 
-Deno.test("rpi.design and rpi.plan are advertised by all three coding harnesses", async () => {
+test("rpi.design and rpi.plan are advertised by all three coding harnesses", async () => {
   // Each executor adds them to its supported actions beside freeform.
   for (const file of ["claude-harness", "codex-harness", "pi-harness"]) {
     const text = await readFile(
@@ -134,7 +140,7 @@ Deno.test("rpi.design and rpi.plan are advertised by all three coding harnesses"
   }
 });
 
-Deno.test("every coding harness is given its design tool", async () => {
+test("every coding harness is given its design tool", async () => {
   // rpi.design is advertised by all three harnesses; without this wiring it is
   // advertised and always refused. Pi and Codex take it from the worker's
   // enrolled `paper` capability; the Claude harness reaches it as a capability

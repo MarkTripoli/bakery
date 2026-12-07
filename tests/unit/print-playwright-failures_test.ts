@@ -1,4 +1,8 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   MAX_FAILED_TESTS,
@@ -11,6 +15,8 @@ import {
 import { rm, mkdir, writeFile, symlink, chmod } from "node:fs/promises";
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 // Candidate CI is artifact-free, so a red Playwright job prints the page
 // snapshot of each failed test into its log. These tests pin what is printed,
@@ -19,7 +25,7 @@ import { spawnSync } from "node:child_process";
 async function withResults(
   run: (root: string) => Promise<void>,
 ): Promise<void> {
-  const root = await Deno.makeTempDir({ prefix: "pw-results-" });
+  const root = await makeTempDir({ prefix: "pw-results-" });
   try {
     await run(root);
   } finally {
@@ -44,7 +50,7 @@ async function failedTest(
 const commandLines = (text: string) =>
   text.split("\n").filter((line) => /^(::|##\[)/.test(line));
 
-Deno.test("only failed tests are printed, each with its snapshot and the files beside it", async () => {
+test("only failed tests are printed, each with its snapshot and the files beside it", async () => {
   await withResults(async (root) => {
     await failedTest(root, "b-failed", "- heading 'Not found'", {
       "trace.zip": "x".repeat(4096),
@@ -65,7 +71,7 @@ Deno.test("only failed tests are printed, each with its snapshot and the files b
   });
 });
 
-Deno.test("a snapshot larger than the per-file limit is cut and says how much was left out", async () => {
+test("a snapshot larger than the per-file limit is cut and says how much was left out", async () => {
   await withResults(async (root) => {
     await failedTest(root, "big", "Q".repeat(PER_FILE_BYTES + 5000));
     const text = render(root);
@@ -74,7 +80,7 @@ Deno.test("a snapshot larger than the per-file limit is cut and says how much wa
   });
 });
 
-Deno.test("the total printed is bounded and the tests left out are counted", async () => {
+test("the total printed is bounded and the tests left out are counted", async () => {
   await withResults(async (root) => {
     const count = MAX_FAILED_TESTS + 5;
     for (let index = 0; index < count; index += 1) {
@@ -99,7 +105,7 @@ Deno.test("the total printed is bounded and the tests left out are counted", asy
   });
 });
 
-Deno.test("the number of tests printed is bounded even when every snapshot is small", async () => {
+test("the number of tests printed is bounded even when every snapshot is small", async () => {
   await withResults(async (root) => {
     const count = MAX_FAILED_TESTS + 3;
     for (let index = 0; index < count; index += 1) {
@@ -111,7 +117,7 @@ Deno.test("the number of tests printed is bounded even when every snapshot is sm
   });
 });
 
-Deno.test("page content cannot act as a runner command, and control characters are removed", async () => {
+test("page content cannot act as a runner command, and control characters are removed", async () => {
   await withResults(async (root) => {
     await failedTest(
       root,
@@ -141,7 +147,7 @@ Deno.test("page content cannot act as a runner command, and control characters a
   });
 });
 
-Deno.test("a name from the filesystem cannot break out of its log line", async () => {
+test("a name from the filesystem cannot break out of its log line", async () => {
   await withResults(async (root) => {
     await failedTest(root, "a\n::error::boom", "snapshot");
     const text = render(root);
@@ -150,9 +156,9 @@ Deno.test("a name from the filesystem cannot break out of its log line", async (
   });
 });
 
-Deno.test("a symlinked snapshot or directory is never read", async () => {
+test("a symlinked snapshot or directory is never read", async () => {
   await withResults(async (root) => {
-    const outside = await Deno.makeTempDir({ prefix: "pw-outside-" });
+    const outside = await makeTempDir({ prefix: "pw-outside-" });
     try {
       await writeFile(join(outside, "secret.txt"), "TOP-SECRET-VALUE");
       await mkdir(join(outside, "other"));
@@ -175,7 +181,7 @@ Deno.test("a symlinked snapshot or directory is never read", async () => {
   });
 });
 
-Deno.test("a missing or empty results directory is reported, not an error", async () => {
+test("a missing or empty results directory is reported, not an error", async () => {
   assertStringIncludes(
     render("/nonexistent/playwright-results"),
     "No Playwright results directory",
@@ -186,7 +192,7 @@ Deno.test("a missing or empty results directory is reported, not an error", asyn
   });
 });
 
-Deno.test("the command line prints the diagnostics and exits 0, whatever the directory", async () => {
+test("the command line prints the diagnostics and exits 0, whatever the directory", async () => {
   const script =
     new URL("../../scripts/ci/print-playwright-failures.mjs", import.meta.url)
       .pathname;
@@ -202,7 +208,7 @@ Deno.test("the command line prints the diagnostics and exits 0, whatever the dir
   });
 });
 
-Deno.test("C1 controls and the Unicode line and paragraph separators never reach the log (#294)", async () => {
+test("C1 controls and the Unicode line and paragraph separators never reach the log (#294)", async () => {
   await withResults(async (root) => {
     await failedTest(
       root,
@@ -232,7 +238,7 @@ Deno.test("C1 controls and the Unicode line and paragraph separators never reach
   });
 });
 
-Deno.test("a directory with thousands of files cannot make the header or the output exceed its bound (#294)", async () => {
+test("a directory with thousands of files cannot make the header or the output exceed its bound (#294)", async () => {
   await withResults(async (root) => {
     const count = 3000;
     await mkdir(join(root, "flood"));
@@ -260,7 +266,7 @@ Deno.test("a directory with thousands of files cannot make the header or the out
   });
 });
 
-Deno.test("an internal error is reported and the command line still exits 0 (#294)", async () => {
+test("an internal error is reported and the command line still exits 0 (#294)", async () => {
   const script =
     new URL("../../scripts/ci/print-playwright-failures.mjs", import.meta.url)
       .pathname;
@@ -307,7 +313,7 @@ async function failedTestWithLongNames(
   await failedTest(root, name, snapshot, extra);
 }
 
-Deno.test("a header of twenty long file names is cut to the header limit (#294)", async () => {
+test("a header of twenty long file names is cut to the header limit (#294)", async () => {
   await withResults(async (root) => {
     await failedTestWithLongNames(root, "long", "x");
     const text = render(root);
@@ -321,7 +327,7 @@ Deno.test("a header of twenty long file names is cut to the header limit (#294)"
   });
 });
 
-Deno.test("the headers count toward the total, so they can decide whether the next test prints (#294)", async () => {
+test("the headers count toward the total, so they can decide whether the next test prints (#294)", async () => {
   await withResults(async (root) => {
     // Snapshots of 16,000 bytes: twelve of them are 192,000, under the total,
     // so on snapshot bytes alone a thirteenth test would still print. With the

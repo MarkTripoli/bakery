@@ -1,14 +1,16 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { entriesOf, removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { prefixesOf } from "../../scripts/ci/test-temp-root.ts";
 import { mkdir, writeFile, chmod, symlink, stat } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 // #242: the helper that removes what tests leave behind has to cope with what
 // they leave behind on purpose, and must never reach outside the tree it is given.
 
 async function scratch(run: (dir: string) => Promise<void>) {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-temp-tree-test-" });
+  const dir = await makeTempDir({ prefix: "bakery-temp-tree-test-" });
   try {
     await run(dir);
   } finally {
@@ -16,7 +18,7 @@ async function scratch(run: (dir: string) => Promise<void>) {
   }
 }
 
-Deno.test("a tree with a locked directory inside it is removed", async () => {
+test("a tree with a locked directory inside it is removed", async () => {
   await scratch(async (dir) => {
     const tree = join(dir, "tree");
     await mkdir(join(tree, "a", "locked", "deeper"), { recursive: true });
@@ -29,7 +31,7 @@ Deno.test("a tree with a locked directory inside it is removed", async () => {
   });
 });
 
-Deno.test("a path that is already gone is not an error, and a single file is removed", async () => {
+test("a path that is already gone is not an error, and a single file is removed", async () => {
   await scratch(async (dir) => {
     removeTreeSync(join(dir, "never-existed"));
     const file = join(dir, "file");
@@ -39,7 +41,7 @@ Deno.test("a path that is already gone is not an error, and a single file is rem
   });
 });
 
-Deno.test("a symlink in the tree is removed as a link, and what it points at is left alone", async () => {
+test("a symlink in the tree is removed as a link, and what it points at is left alone", async () => {
   await scratch(async (dir) => {
     const outside = join(dir, "outside");
     await mkdir(outside);
@@ -60,7 +62,7 @@ Deno.test("a symlink in the tree is removed as a link, and what it points at is 
   });
 });
 
-Deno.test("leaked entries are grouped by their name without the random suffix, most common first, and capped", () => {
+test("leaked entries are grouped by their name without the random suffix, most common first, and capped", () => {
   const names = [
     ...Array.from(
       { length: 5 },
@@ -85,7 +87,7 @@ Deno.test("leaked entries are grouped by their name without the random suffix, m
 
 const modeOf = async (path: string) => (await stat(path)).mode! & 0o777;
 
-Deno.test("a temp path that is itself a symlink to a directory is removed as a link: its target keeps its contents and its modes", async () => {
+test("a temp path that is itself a symlink to a directory is removed as a link: its target keeps its contents and its modes", async () => {
   await scratch(async (dir) => {
     const target = join(dir, "target");
     const inner = join(target, "inner");
@@ -107,7 +109,7 @@ Deno.test("a temp path that is itself a symlink to a directory is removed as a l
   });
 });
 
-Deno.test("a temp path that is a symlink to a file is removed as a link, and the file keeps its mode", async () => {
+test("a temp path that is a symlink to a file is removed as a link, and the file keeps its mode", async () => {
   await scratch(async (dir) => {
     const file = join(dir, "file");
     await writeFile(file, "keep");
@@ -120,7 +122,7 @@ Deno.test("a temp path that is a symlink to a file is removed as a link, and the
   });
 });
 
-Deno.test("a dangling symlink as the temp path is removed without error", async () => {
+test("a dangling symlink as the temp path is removed without error", async () => {
   await scratch(async (dir) => {
     const link = join(dir, "link");
     await symlink(join(dir, "nowhere"), link);
@@ -129,7 +131,7 @@ Deno.test("a dangling symlink as the temp path is removed without error", async 
   });
 });
 
-Deno.test("nothing is reported inside a symlink, only inside the directory it was made as", async () => {
+test("nothing is reported inside a symlink, only inside the directory it was made as", async () => {
   await scratch(async (dir) => {
     const target = join(dir, "target");
     await mkdir(target);
