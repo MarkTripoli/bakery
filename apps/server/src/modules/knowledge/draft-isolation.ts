@@ -28,6 +28,7 @@ const READY = encoder.encode("READY\n");
 /** The range `RuntimeMaxSec` may take, as infra/server-exec/draft-systemd.sh enforces. */
 const SYSTEMD_BACKSTOP_MIN_SECONDS = 1;
 const SYSTEMD_BACKSTOP_MAX_SECONDS = 30;
+const LAUNCHER_HOST_UNAVAILABLE = 69;
 
 const WORKER_OUTPUT_LIMIT = DRAFT_LIMITS.stateBytes + DRAFT_LIMITS.bodyBytes +
   DRAFT_LIMITS.updateBytes + DRAFT_LIMITS.replacementBytes +
@@ -1068,8 +1069,9 @@ async function systemctl(
   executable: string,
   args: readonly string[],
 ): Promise<CommandOutput> {
+  let output: CommandOutput;
   try {
-    return await fixedLauncherCommand(executable, {
+    output = await fixedLauncherCommand(executable, {
       args: executable === SERVER_DRAFT_SYSTEMD_LAUNCHER
         ? systemdLauncherArgs(["--user", ...args])
         : ["--user", ...args],
@@ -1082,6 +1084,10 @@ async function systemctl(
     }
     throw error;
   }
+  if (output.code === LAUNCHER_HOST_UNAVAILABLE) {
+    throw hostIsolationUnavailable();
+  }
+  return output;
 }
 
 async function terminateProcess(child: SpawnedChild): Promise<void> {
