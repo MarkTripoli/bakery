@@ -211,6 +211,22 @@ test("a conditional token keeps its theme shape and a known condition", async ()
     Error,
     "Unknown token condition",
   );
+  for (const unsafe of ["red;", "red}", "red{", "red/*"]) {
+    await assertRejects(
+      () =>
+        validateManifest({
+          ...valid,
+          roles: [{
+            ...role,
+            conditions: {
+              reducedTransparency: { light: unsafe, dark: "#111" },
+            },
+          }],
+        }),
+      Error,
+      "Unsafe",
+    );
+  }
 });
 
 test("phone and reduced transparency values are generated after the themes", () => {
@@ -260,6 +276,16 @@ test("every see-through glass surface turns solid under reduced transparency", a
     for (const theme of ["light", "dark"] as const) {
       assert(/^#[0-9a-f]{6}$/i.test(solid[theme]!), `${name} ${theme}`);
     }
+  }
+  const blurs = manifest.roles.filter((r) =>
+    r.cssVariable.startsWith("--frost")
+  );
+  assert(blurs.length > 0, "no blur tokens");
+  for (const blur of blurs) {
+    assert(
+      blur.conditions?.reducedTransparency?.value === "none",
+      `${blur.cssVariable} keeps its blur under reduced transparency`,
+    );
   }
 });
 
