@@ -4,10 +4,14 @@ import {
   outcomeFor,
   type PluginJobDeps,
 } from "../../apps/worker/src/plugin-job-executor.ts";
-import type {
-  ContainmentRuntime,
-  PluginJobSpec,
-  RunningPluginJob,
+import {
+  type ContainmentRuntime,
+  DEFAULT_PLUGIN_JOB_LIMITS,
+  memoryResultSink,
+  PluginCodeRejected,
+  type PluginJobSpec,
+  runPluginJob,
+  type RunningPluginJob,
 } from "../../apps/worker/src/plugin-job-runtime.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { rm } from "node:fs/promises";
@@ -403,3 +407,29 @@ Deno.test("context the server attaches beside the input is ignored; a missing fi
       assertEquals(faultOf(outcome as never), "VALIDATION_FAILED");
     }
   }));
+
+Deno.test("code the runtime refuses ends as code_rejected with its reason", async () => {
+  const end = await runPluginJob({
+    runtime: {
+      name: "refusing",
+      probe: () => Promise.resolve({ supported: true, runtime: "refusing" }),
+      start: () =>
+        Promise.reject(
+          new PluginCodeRejected("TYPESCRIPT_STRIP_FAILED:main.ts"),
+        ),
+    },
+    spec: {
+      name: "refused",
+      codeDir: "/unused",
+      command: ["node"],
+      limits: DEFAULT_PLUGIN_JOB_LIMITS,
+    },
+    relay: () => Promise.resolve({ ok: true, result: null }),
+    identity: "refused",
+    sink: memoryResultSink(),
+  });
+  assertEquals(end, {
+    kind: "code_rejected",
+    reason: "TYPESCRIPT_STRIP_FAILED:main.ts",
+  });
+});
