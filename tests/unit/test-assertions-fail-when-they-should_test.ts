@@ -19,6 +19,16 @@ const boom = () => {
   throw new TypeError("boom happened");
 };
 
+class Sealed {
+  readonly #value: number;
+  constructor(value: number) {
+    this.#value = value;
+  }
+  get value(): number {
+    return this.#value;
+  }
+}
+
 test("every assertion passes on a true claim", async () => {
   assert(1);
   assertExists(0);
@@ -27,6 +37,12 @@ test("every assertion passes on a true claim", async () => {
   assertFalse(0);
   assertEquals({ a: [1] }, { a: [1] });
   assertNotEquals({ a: 1 }, { a: 2 });
+  assertEquals(new URLSearchParams("a=1"), new URLSearchParams("a=1"));
+  assertEquals(new Headers({ a: "1" }), new Headers({ a: "1" }));
+  assertEquals(new Sealed(1), new Sealed(1));
+  const response = new Response(null);
+  assertEquals({ response }, { response });
+  assertNotEquals(new URLSearchParams("a=1"), new URLSearchParams("a=2"));
   assertStrictEquals("a", "a");
   assertMatch("abc", /b/);
   assertStringIncludes("abc", "bc");
@@ -50,6 +66,25 @@ test("every assertion fails on a false claim", async () => {
     () => assertEquals<object>({ a: undefined }, {}),
     () => assertEquals(new URL("http://a/"), new URL("http://b/")),
     () => assertNotEquals({ a: 1 }, { a: 1 }),
+    () => assertEquals(new URLSearchParams("a=1"), new URLSearchParams("a=2")),
+    () =>
+      assertEquals(
+        { in: [new URLSearchParams("a=1")] },
+        { in: [new URLSearchParams("a=2")] },
+      ),
+    () => assertEquals(new Headers({ a: "1" }), new Headers()),
+    () =>
+      assertEquals(
+        new Map([["k", new Headers({ a: "1" })]]),
+        new Map([["k", new Headers({ a: "2" })]]),
+      ),
+    () =>
+      assertEquals(
+        new Response(null, { status: 200 }),
+        new Response(null, { status: 404 }),
+      ),
+    () => assertEquals(new Request("http://a/"), new Request("http://b/")),
+    () => assertEquals(new Sealed(1), new Sealed(2)),
     () => assertStrictEquals({}, {}),
     () => assertMatch("abc", /z/),
     () => assertStringIncludes("abc", "z"),

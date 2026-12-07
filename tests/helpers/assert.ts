@@ -1,6 +1,57 @@
 import nodeAssert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 
 type ErrorClass<E extends Error> = abstract new(...args: never[]) => E;
+
+const EQUAL_ONLY_AS_ITSELF = [Request, Response, ReadableStream];
+
+function getterNames(value: object): string[] {
+  const names: string[] = [];
+  for (
+    let prototype = Object.getPrototypeOf(value);
+    prototype !== null && prototype !== Object.prototype;
+    prototype = Object.getPrototypeOf(prototype)
+  ) {
+    const descriptors = Object.getOwnPropertyDescriptors(prototype);
+    for (const [name, descriptor] of Object.entries(descriptors)) {
+      if (descriptor.get !== undefined) names.push(name);
+    }
+  }
+  return names;
+}
+
+function hidesADifference(
+  actual: unknown,
+  expected: unknown,
+  seen = new Set<object>(),
+): boolean {
+  if (
+    Object.is(actual, expected) || typeof actual !== "object" ||
+    typeof expected !== "object" || actual === null || expected === null ||
+    seen.has(actual) || ArrayBuffer.isView(actual)
+  ) {
+    return false;
+  }
+  seen.add(actual);
+  if (EQUAL_ONLY_AS_ITSELF.some((type) => actual instanceof type)) return true;
+  const differs = (left: unknown, right: unknown) =>
+    !isDeepStrictEqual(left, right) || hidesADifference(left, right, seen);
+  if (
+    actual instanceof URLSearchParams || actual instanceof Headers ||
+    actual instanceof FormData
+  ) {
+    return differs([...actual], [...expected as typeof actual]);
+  }
+  if (actual instanceof Map) {
+    const other = expected as Map<unknown, unknown>;
+    return [...actual].some(([key, value]) =>
+      other.has(key) && differs(value, other.get(key))
+    );
+  }
+  return [...Object.keys(actual), ...getterNames(actual)].some((key) =>
+    differs(Reflect.get(actual, key), Reflect.get(expected, key))
+  );
+}
 
 export function assertExists<T>(
   actual: T,
@@ -54,6 +105,10 @@ export function assertEquals<T>(
   message?: string,
 ): void {
   nodeAssert.deepStrictEqual(actual, expected, message);
+  nodeAssert.ok(
+    !hidesADifference(actual, expected),
+    message ?? "Values differ in state node:assert does not compare",
+  );
 }
 
 export function assertNotEquals<T>(
@@ -61,7 +116,11 @@ export function assertNotEquals<T>(
   expected: T,
   message?: string,
 ): void {
-  nodeAssert.notDeepStrictEqual(actual, expected, message);
+  nodeAssert.ok(
+    !isDeepStrictEqual(actual, expected) ||
+      hidesADifference(actual, expected),
+    message ?? "Expected the values to differ",
+  );
 }
 
 export function assertStrictEquals<T>(
