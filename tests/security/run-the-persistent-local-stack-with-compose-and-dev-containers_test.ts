@@ -341,7 +341,7 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assert(
     dockerfile.includes("apt-get install --no-install-recommends --yes \\"),
   );
-  assert(dockerfile.includes("ca-certificates=20250419"));
+  assert(dockerfile.includes("ca-certificates=20250419+deb13u1"));
   const redisHealthcheck = JSON.stringify(services.redis.healthcheck);
   assert(redisHealthcheck.includes('"CMD-SHELL"'));
   assert(redisHealthcheck.includes("$$BAKERY_LOCAL_REDIS_PASSWORD"));

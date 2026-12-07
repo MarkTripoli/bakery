@@ -4,7 +4,7 @@ USER root
 COPY install-pnpm.sh /tmp/install-pnpm.sh
 RUN apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes \
-    ca-certificates=20250419 \
+    ca-certificates=20250419+deb13u1 \
     git=1:2.47.3-0+deb13u1 \
   && sh /tmp/install-pnpm.sh /usr/local \
   && rm -f /tmp/install-pnpm.sh \
