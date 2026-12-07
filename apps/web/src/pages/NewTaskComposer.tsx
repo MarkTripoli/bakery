@@ -1018,19 +1018,22 @@ export function NewTaskComposer(
       </UI.Stack>
       {targeting || view !== "ready" ? null : (
         <>
-          <SavedWorkflows
-            onUse={(id) => change("presetId", id)}
-            selectedId={values.presetId}
-            workflows={offered.map((item) => {
-              const copy = presetCopy(t, item.id);
-              return {
-                id: item.id,
-                title: copy.title,
-                description: copy.description,
-                disabled: noRepository && !isRepositoryFreePreset(item.id),
-              };
-            })}
-          />
+          {planning ? null : (
+            <SavedWorkflows
+              locked={phase === "submitting" || phase === "unknown"}
+              onUse={(id) => change("presetId", id)}
+              selectedId={values.presetId}
+              workflows={offered.map((item) => {
+                const copy = presetCopy(t, item.id);
+                return {
+                  id: item.id,
+                  title: copy.title,
+                  description: copy.description,
+                  disabled: noRepository && !isRepositoryFreePreset(item.id),
+                };
+              })}
+            />
+          )}
           <RecentTasks />
         </>
       )}

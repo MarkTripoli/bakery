@@ -861,6 +861,115 @@ test("Use on a saved workflow picks it in the form", async ({ page }) => {
   await expect(field.preset(page)).toHaveValue("fixed-coding");
 });
 
+for (const trigger of ["the New task control", "the C key"] as const) {
+  test(`on the confirmation, ${trigger} opens an empty form`, async ({ page, isMobile }) => {
+    test.skip(isMobile && trigger === "the C key", "no keyboard on a phone");
+    await mockComposer(page);
+    await page.goto("/tasks/new");
+    await fill(page);
+    await field.start(page).click();
+    await expect(page.getByRole("heading", { name: "Task queued" }))
+      .toBeVisible();
+    if (trigger === "the C key") await page.keyboard.press("c");
+    else {
+      await page.getByRole("button", { name: /^New( task)?\b/ })
+        .or(page.getByRole("link", { name: /^New( task)?\b/ }))
+        .first().click();
+    }
+    await expect(field.title(page)).toHaveValue("");
+    await expect(field.description(page)).toHaveValue("");
+    await expect(page.getByText("is queued.")).toHaveCount(0);
+  });
+}
+
+test("the confirmation keeps All tasks beside its heading on desktop", async ({ page, isMobile }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.start(page).click();
+  await expect(page.getByRole("heading", { name: "Task queued" }))
+    .toBeVisible();
+  await expect(page.getByRole("link", { name: "All tasks", exact: true }))
+    .toHaveCount(isMobile ? 0 : 1);
+});
+
+test("Use is disabled while a submission is unconfirmed", async ({ page }) => {
+  await mockComposer(page, { runReply: (route) => route.abort("failed") });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.start(page).click();
+  await expect(field.retry(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use Fixed coding" }))
+    .toBeDisabled();
+});
+
+test("Saved workflows leave while Plan first is on and return after", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  const use = page.getByRole("button", { name: "Use Fixed coding" });
+  const planFirst = page.locator('input[name="planFirst"]');
+  await expect(use).toBeVisible();
+  await planFirst.check();
+  await expect(page.getByRole("heading", { name: "Saved workflows" }))
+    .toHaveCount(0);
+  await planFirst.uncheck();
+  await expect(use).toBeVisible();
+});
+
+test("Recent tasks says when there is nothing yet", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await expect(page.getByRole("heading", { name: "Recent tasks" }))
+    .toBeVisible();
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
+});
+
+test("Recent tasks that did not load offers Try again", async ({ page }) => {
+  await mockComposer(page);
+  let working = false;
+  await page.route(
+    "**/v1/tasks?*",
+    (route) =>
+      working
+        ? route.fulfill({ json: { items: [task], nextCursor: null } })
+        : route.fulfill({ status: 500, json: {} }),
+  );
+  await page.goto("/tasks/new");
+  const failure = page.getByRole("alert").filter({
+    hasText: "This didn't load.",
+  });
+  await expect(failure).toContainText(
+    "The server did not answer. Nothing was changed.",
+  );
+  working = true;
+  await failure.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+});
+
+test("Recent tasks is left out when the person may not read tasks", async ({ page }) => {
+  await mockComposer(page);
+  await page.route(
+    "**/v1/tasks?*",
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "Forbidden",
+          status: 403,
+          code: "forbidden",
+        },
+      }),
+  );
+  const refused = page.waitForResponse((response) => response.status() === 403);
+  await page.goto("/tasks/new");
+  await refused;
+  await expect(field.title(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent tasks" }))
+    .toHaveCount(0);
+});
+
 test("Recent tasks lists the latest tasks and each opens its task", async ({ page }) => {
   await mockComposer(page);
   await page.route(
@@ -1176,8 +1285,10 @@ for (const locale of ["en-XA", "ar-XB"]) {
       locale === "ar-XB" ? "rtl" : "ltr",
     );
     await expect(page.getByRole("form")).toBeVisible();
-    await page.getByRole("combobox").nth(1).selectOption(repositoryId);
-    await page.getByRole("combobox").first().selectOption("fixed-coding");
+    await page.locator(`select:has(option[value="${repositoryId}"])`)
+      .selectOption(repositoryId);
+    await page.locator('select:has(option[value="fixed-coding"])')
+      .selectOption("fixed-coding");
     await expect(page.getByRole("listitem")).toHaveCount(2);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(

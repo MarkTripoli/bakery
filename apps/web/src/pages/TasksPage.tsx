@@ -11,6 +11,7 @@ import {
   createLink,
   useLocation,
   useNavigate,
+  useRouterState,
   useSearch,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -102,6 +103,16 @@ import {
   OfflineRead,
 } from "../shell/offline-read.tsx";
 
+type QueuedTask = Readonly<
+  { scopeKey: string; taskId: string; title: string }
+>;
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    queuedTask?: QueuedTask;
+  }
+}
+
 /** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
   {
@@ -131,43 +142,50 @@ export function TasksPage(
   const { translate: t } = useI18n();
   const phone = useShellViewport() === "phone";
   const scopeKey = `${scope.sessionGeneration}:${scope.organizationId}`;
-  const [round, setRound] = useState(0);
-  const [queued, setQueued] = useState<
-    Readonly<{ taskId: string; title: string }> | null
-  >(null);
-  useEffect(() => {
-    if (!composing) setQueued(null);
-  }, [composing]);
+  const navigate = useNavigate();
+  const held = useRouterState({
+    select: (state) => state.location.state.queuedTask,
+  });
+  const queued = held?.scopeKey === scopeKey ? held : null;
   const draft = useMemo(
     (): { current: ComposerDraft | null } => ({ current: null }),
-    [scopeKey, composing, target?.versionId, round],
+    [scopeKey, composing, target?.versionId],
   );
   useEffect(() => () => draft.current?.uploads.close(), [draft]);
-  if (composing && queued !== null) {
-    return (
-      <NewTaskQueued
-        task={queued}
-        onAnother={() => {
-          setQueued(null);
-          setRound((count) => count + 1);
-        }}
-      />
-    );
-  }
+  const showComposer = (queuedTask?: QueuedTask) =>
+    void navigate({
+      to: ".",
+      search: true,
+      replace: true,
+      state: { queuedTask },
+    });
   if (composing) {
-    return (
-      <NewTaskComposer
-        key={`${scopeKey}:${target?.versionId}:${round}`}
-        draft={draft}
-        onQueued={setQueued}
-        target={target}
-        actions={phone ? undefined : (
-          <RouterLink to="/tasks" variant="quiet">
-            {t("tasks.composer.allTasks")}
-          </RouterLink>
-        )}
-      />
+    const actions = phone ? undefined : (
+      <RouterLink to="/tasks" variant="quiet">
+        {t("tasks.composer.allTasks")}
+      </RouterLink>
     );
+    return queued !== null
+      ? (
+        <NewTaskQueued
+          actions={actions}
+          task={queued}
+          onAnother={() => showComposer()}
+        />
+      )
+      : (
+        <NewTaskComposer
+          key={`${scopeKey}:${target?.versionId}`}
+          draft={draft}
+          onQueued={(task) => {
+            draft.current?.uploads.close();
+            draft.current = null;
+            showComposer({ ...task, scopeKey });
+          }}
+          target={target}
+          actions={actions}
+        />
+      );
   }
   return taskId === undefined
     ? <Inbox key={scopeKey} scopeRestore={scopeRestore} />

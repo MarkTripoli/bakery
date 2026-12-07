@@ -9809,5 +9809,8 @@
   "tasks.composer.repositoryMissing": "⟪Choose a repository.⟫",
   "tasks.composer.queued": "⟪{title} is queued. It starts when a machine is free.⟫",
   "tasks.composer.openTask": "⟪Open task⟫",
-  "tasks.composer.startAnother": "⟪Start another⟫"
+  "tasks.composer.startAnother": "⟪Start another⟫",
+  "tasks.composer.recent.failed": "⟪This didn't load.⟫",
+  "tasks.composer.recent.failedDetail": "⟪The server did not answer. Nothing was changed.⟫",
+  "tasks.composer.queuedHeading": "⟪Task queued⟫"
 }

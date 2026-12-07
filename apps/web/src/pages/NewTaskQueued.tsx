@@ -1,10 +1,12 @@
 import * as UI from "@bakery/ui";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { ShellSlot } from "../shell/shell-slots.tsx";
 
 export function NewTaskQueued(
-  { onAnother, task }: {
+  { actions, onAnother, task }: {
+    actions?: ReactNode;
     onAnother: () => void;
     task: Readonly<{ taskId: string; title: string }>;
   },
@@ -17,6 +19,10 @@ export function NewTaskQueued(
   return (
     <UI.SettingsContent variant="form">
       <UI.Stack gap="standard">
+        {actions === undefined
+          ? null
+          : <ShellSlot name="actions">{actions}</ShellSlot>}
+        <UI.Heading>{t("tasks.composer.queuedHeading")}</UI.Heading>
         <UI.InlineNotice tone="success">
           {t("tasks.composer.queued", { title: task.title })}
         </UI.InlineNotice>

@@ -9809,5 +9809,8 @@
   "tasks.composer.repositoryMissing": "⟦Çĥôôšë à ŕëþôšïŧôŕÿ. ŧëšŧ⟧",
   "tasks.composer.queued": "⟦{title} ïš ǫûëûëð. Ïŧ šŧàŕŧš ŵĥëñ à ɱàçĥïñë ïš ƒŕëë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.composer.openTask": "⟦Ôþëñ ŧàšķ ŧ⟧",
-  "tasks.composer.startAnother": "⟦Šŧàŕŧ àñôŧĥëŕ ŧë⟧"
+  "tasks.composer.startAnother": "⟦Šŧàŕŧ àñôŧĥëŕ ŧë⟧",
+  "tasks.composer.recent.failed": "⟦Ŧĥïš ðïðñ'ŧ ļôàð. ŧëš⟧",
+  "tasks.composer.recent.failedDetail": "⟦Ŧĥë šëŕṽëŕ ðïð ñôŧ àñšŵëŕ. Ñôŧĥïñĝ ŵàš çĥàñĝëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.composer.queuedHeading": "⟦Ŧàšķ ǫûëûëð ŧ⟧"
 }
