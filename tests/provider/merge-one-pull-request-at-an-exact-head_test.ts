@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { GitHubReadFailure } from "../../apps/server/src/modules/integrations/github-transport.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { createFetchGitHubAppClient } from "../../apps/server/src/modules/integrations/github-app.ts";
@@ -37,7 +38,7 @@ function scripted(respond: (request: Request) => Promise<Response>) {
   };
 }
 
-Deno.test("a merge sends the expected head as GitHub's own precondition", async () => {
+test("a merge sends the expected head as GitHub's own precondition", async () => {
   const github = scripted(() =>
     Promise.resolve(Response.json({
       merged: true,
@@ -57,7 +58,7 @@ Deno.test("a merge sends the expected head as GitHub's own precondition", async 
   assertEquals(github.seen[0].body, { sha: HEAD, merge_method: "squash" });
 });
 
-Deno.test("GitHub's refusal answers are refusals, not failures to retry", async () => {
+test("GitHub's refusal answers are refusals, not failures to retry", async () => {
   for (
     const [status, label] of [
       [405, "not mergeable"],
@@ -76,14 +77,14 @@ Deno.test("GitHub's refusal answers are refusals, not failures to retry", async 
   }
 });
 
-Deno.test("a merge GitHub answers 200 on without merging is still a refusal", async () => {
+test("a merge GitHub answers 200 on without merging is still a refusal", async () => {
   const github = scripted(() =>
     Promise.resolve(Response.json({ merged: false, sha: HEAD }))
   );
   assertEquals(await github.merge(), { kind: "refused", status: 200 });
 });
 
-Deno.test("a 200 whose body cannot be read is unknown, never a refusal", async () => {
+test("a 200 whose body cannot be read is unknown, never a refusal", async () => {
   // The status says GitHub took the request; the body is our only proof of
   // whether it merged. Unreadable, that proof is missing, so the caller must
   // reconcile rather than treat it as a refusal and send a second request.
@@ -94,7 +95,7 @@ Deno.test("a 200 whose body cannot be read is unknown, never a refusal", async (
   assertEquals(github.seen.length, 1);
 });
 
-Deno.test("a lost answer is unknown, never a silent failure and never a retry", async () => {
+test("a lost answer is unknown, never a silent failure and never a retry", async () => {
   // A dropped connection: the request may have arrived, so nothing here says
   // the merge did not happen.
   const dropped = scripted(() => Promise.reject(new TypeError("network down")));
@@ -131,7 +132,7 @@ Deno.test("a lost answer is unknown, never a silent failure and never a retry", 
   assertEquals(sent, 1);
 });
 
-Deno.test("a merge GitHub reports without a merge commit never invents one", async () => {
+test("a merge GitHub reports without a merge commit never invents one", async () => {
   const github = scripted(() =>
     Promise.resolve(Response.json({ merged: true, message: "merged" }))
   );
@@ -140,7 +141,7 @@ Deno.test("a merge GitHub reports without a merge commit never invents one", asy
   assertEquals(await github.merge(), { kind: "merged", mergedSha: null });
 });
 
-Deno.test("every other status a merge can see is classified, never a raw error", async () => {
+test("every other status a merge can see is classified, never a raw error", async () => {
   // 404: the pull request is gone, and nothing merged.
   const gone = scripted(() =>
     Promise.resolve(Response.json({ message: "Not Found" }, { status: 404 }))
@@ -176,7 +177,7 @@ Deno.test("every other status a merge can see is classified, never a raw error",
   }
 });
 
-Deno.test("a refused credential is a failure, not an unknown outcome", async () => {
+test("a refused credential is a failure, not an unknown outcome", async () => {
   const github = scripted(() =>
     Promise.resolve(Response.json({ message: "Bad credentials" }, {
       status: 401,
@@ -186,7 +187,7 @@ Deno.test("a refused credential is a failure, not an unknown outcome", async () 
   assertEquals(error.kind, "rejected");
 });
 
-Deno.test("an unsafe head or method is refused before any request", async () => {
+test("an unsafe head or method is refused before any request", async () => {
   const github = scripted(() =>
     Promise.resolve(Response.json({ merged: true }))
   );

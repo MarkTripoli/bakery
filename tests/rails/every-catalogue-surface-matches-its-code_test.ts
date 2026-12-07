@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 /**
  * Rails that compare each hand-maintained catalogue surface against the code
@@ -60,7 +61,7 @@ function objectLiteralKeys(text: string, name: string): string[] {
     .map((match) => match[1]);
 }
 
-Deno.test("every worker event the server accepts is in the schema", async () => {
+test("every worker event the server accepts is in the schema", async () => {
   // The server refuses an event whose type it does not recognise, so a type
   // accepted in code and absent from the schema is a worker told by its own
   // documentation that a working event is invalid.
@@ -78,7 +79,7 @@ Deno.test("every worker event the server accepts is in the schema", async () => 
   );
 });
 
-Deno.test("every standard fault the server can raise is in the schema", async () => {
+test("every standard fault the server can raise is in the schema", async () => {
   // A fault code is what a caller switches on. One raised in code and absent
   // from the schema is a client told its own handler is impossible.
   const faults = await readFile(
@@ -101,7 +102,7 @@ Deno.test("every standard fault the server can raise is in the schema", async ()
   );
 });
 
-Deno.test("every worker action's declared schemas can be found", async () => {
+test("every worker action's declared schemas can be found", async () => {
   // A worker action names the schemas it takes and returns, and where those
   // schemas live. Both halves are promises a caller navigates by: a schema name
   // nothing defines, or a `schemaSource` that does not contain the schema it is

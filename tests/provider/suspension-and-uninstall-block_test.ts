@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createGitHubAppJwt,
@@ -29,7 +30,7 @@ function installation() {
   return { github, app, installed };
 }
 
-Deno.test("readInstallationState reads active, suspended and deleted installations with App authority", async () => {
+test("readInstallationState reads active, suspended and deleted installations with App authority", async () => {
   const { github, app, installed } = installation();
   const read = async () =>
     await github.client.readInstallationState({
@@ -50,7 +51,7 @@ Deno.test("readInstallationState reads active, suspended and deleted installatio
   assertEquals(github.installationReads().length, 3);
 });
 
-Deno.test("readInstallationState treats a provider failure or a rejected JWT as unavailable, never as deleted", async () => {
+test("readInstallationState treats a provider failure or a rejected JWT as unavailable, never as deleted", async () => {
   const { github, app, installed } = installation();
   github.failures.installationReads.add(installed.id);
   const failed = await assertRejects(async () =>
@@ -72,7 +73,7 @@ Deno.test("readInstallationState treats a provider failure or a rejected JWT as 
   assertEquals(rejected.code, "DEPENDENCY_UNAVAILABLE");
 });
 
-Deno.test("the installation state machine moves only along GitHub's observation and keeps revoked terminal", () => {
+test("the installation state machine moves only along GitHub's observation and keeps revoked terminal", () => {
   const observed: ObservedInstallation[] = ["active", "suspended", "deleted"];
   const table = Object.fromEntries(
     Object.values(InstallationStatus).map((status) => [
@@ -88,7 +89,7 @@ Deno.test("the installation state machine moves only along GitHub's observation 
   });
 });
 
-Deno.test("fan-out changes a connection's status only on revoke and never re-enables a disabled one", () => {
+test("fan-out changes a connection's status only on revoke and never re-enables a disabled one", () => {
   for (const status of ["pending", "enabled", "disabled"]) {
     const connection = { status, health: "healthy" };
     assertEquals(connectionFanOut(connection, "suspended"), {
@@ -109,7 +110,7 @@ Deno.test("fan-out changes a connection's status only on revoke and never re-ena
   }
 });
 
-Deno.test("mintDiscoveryToken asks for an unnarrowed metadata-read token and revokeInstallationToken revokes it", async () => {
+test("mintDiscoveryToken asks for an unnarrowed metadata-read token and revokeInstallationToken revokes it", async () => {
   const { github, app, installed } = installation();
   const minted = await github.client.mintDiscoveryToken({
     jwt: await createGitHubAppJwt(app.id, fakeAppKey.pem),
@@ -137,7 +138,7 @@ Deno.test("mintDiscoveryToken asks for an unnarrowed metadata-read token and rev
   await github.client.revokeInstallationToken(minted.token);
 });
 
-Deno.test("mintDiscoveryToken is refused for a suspended or deleted installation", async () => {
+test("mintDiscoveryToken is refused for a suspended or deleted installation", async () => {
   const { github, app, installed } = installation();
   const jwt = await createGitHubAppJwt(app.id, fakeAppKey.pem);
   github.setInstallationState(installed.id, "suspended");
@@ -158,7 +159,7 @@ Deno.test("mintDiscoveryToken is refused for a suspended or deleted installation
   );
 });
 
-Deno.test("a repository listing rate limited midway fails that page, never answers it empty", async () => {
+test("a repository listing rate limited midway fails that page, never answers it empty", async () => {
   const { github, app, installed } = installation();
   github.repositoryListing.pageSize = 1;
   github.failures.listingFailsAt.set(installed.id, { page: 2, status: 429 });

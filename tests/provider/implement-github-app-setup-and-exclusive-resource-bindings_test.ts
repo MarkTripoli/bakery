@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   buildGitHubAppManifest,
@@ -26,7 +27,7 @@ import {
 
 const signal = () => new AbortController().signal;
 
-Deno.test("manifest conversion posts the code to the pinned GitHub endpoint without credentials", async () => {
+test("manifest conversion posts the code to the pinned GitHub endpoint without credentials", async () => {
   const github = createFakeGitHubApp();
   const { code, app } = github.issueCode();
   const converted = await github.client.convertManifest(code, signal());
@@ -59,7 +60,7 @@ Deno.test("manifest conversion posts the code to the pinned GitHub endpoint with
   );
 });
 
-Deno.test("a manifest code converts only once", async () => {
+test("a manifest code converts only once", async () => {
   const github = createFakeGitHubApp();
   const { code } = github.issueCode();
   await github.client.convertManifest(code, signal());
@@ -71,7 +72,7 @@ Deno.test("a manifest code converts only once", async () => {
   assertEquals(github.conversionCalls().length, 2);
 });
 
-Deno.test("provider failures map to DEPENDENCY_UNAVAILABLE without echoing the body", async () => {
+test("provider failures map to DEPENDENCY_UNAVAILABLE without echoing the body", async () => {
   const leaked = "provider-body-secret-value";
   const cases: Array<[string, () => Response]> = [
     ["404", () => Response.json({ message: leaked }, { status: 404 })],
@@ -114,7 +115,7 @@ Deno.test("provider failures map to DEPENDENCY_UNAVAILABLE without echoing the b
   }
 });
 
-Deno.test("an aborted request never reaches GitHub's response", async () => {
+test("an aborted request never reaches GitHub's response", async () => {
   const controller = new AbortController();
   controller.abort();
   const client = createFetchGitHubAppClient((_input, init) => {
@@ -128,7 +129,7 @@ Deno.test("an aborted request never reaches GitHub's response", async () => {
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
 });
 
-Deno.test("unsafe codes are refused before any request so they cannot select another endpoint", async () => {
+test("unsafe codes are refused before any request so they cannot select another endpoint", async () => {
   const github = createFakeGitHubApp();
   for (
     const code of [
@@ -153,7 +154,7 @@ Deno.test("unsafe codes are refused before any request so they cannot select ano
   assertEquals(github.calls.length, 0);
 });
 
-Deno.test("the manifest derives every URL from the public base URL and turns the webhook on for the five repository events", () => {
+test("the manifest derives every URL from the public base URL and turns the webhook on for the five repository events", () => {
   const manifest = buildGitHubAppManifest("https://bakery.example.test");
   assertEquals(manifest, {
     name: "Bakery",
@@ -194,7 +195,7 @@ Deno.test("the manifest derives every URL from the public base URL and turns the
   assertEquals("workflows" in custom.default_permissions, false);
 });
 
-Deno.test("registration URLs target the personal or organization manifest page with the state", () => {
+test("registration URLs target the personal or organization manifest page with the state", () => {
   assertEquals(
     gitHubAppRegistrationUrl("abc_-123"),
     "https://github.com/settings/apps/new?state=abc_-123",
@@ -222,7 +223,7 @@ const authorization = {
   codeChallenge: "B".repeat(43),
 };
 
-Deno.test("the authorization URL targets GitHub's authorize endpoint with exactly five parameters", () => {
+test("the authorization URL targets GitHub's authorize endpoint with exactly five parameters", () => {
   const url = gitHubAuthorizationUrl(authorization);
   const parsed = new URL(url);
   assertEquals(`${parsed.origin}${parsed.pathname}`, GITHUB_AUTHORIZE_URL);
@@ -240,7 +241,7 @@ Deno.test("the authorization URL targets GitHub's authorize endpoint with exactl
   );
 });
 
-Deno.test("the allowlist refuses any other host, path, client, redirect, method or parameter", () => {
+test("the allowlist refuses any other host, path, client, redirect, method or parameter", () => {
   const good = new URL(gitHubAuthorizationUrl(authorization));
   const variants: ((url: URL) => void)[] = [
     (url) => url.host = "github.com.evil.test",
@@ -267,7 +268,7 @@ Deno.test("the allowlist refuses any other host, path, client, redirect, method 
   assert(!isAllowlistedGitHubAuthorizationUrl("not a url", authorization));
 });
 
-Deno.test("the PKCE challenge is the RFC 7636 S256 transform", async () => {
+test("the PKCE challenge is the RFC 7636 S256 transform", async () => {
   // RFC 7636 Appendix B.
   assertEquals(
     await pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
@@ -308,7 +309,7 @@ async function authorizedUser(installationCount = 1) {
   return { github, app, installations, exchange };
 }
 
-Deno.test("the code exchange posts the client secret, code, PKCE verifier and fixed redirect to GitHub's token endpoint", async () => {
+test("the code exchange posts the client secret, code, PKCE verifier and fixed redirect to GitHub's token endpoint", async () => {
   const { github, app, exchange } = await authorizedUser();
   const result = await github.client.exchangeCode(exchange, signal());
   assertEquals(github.calls.length, 1);
@@ -328,7 +329,7 @@ Deno.test("the code exchange posts the client secret, code, PKCE verifier and fi
   assertEquals(app.clientId, exchange.clientId);
 });
 
-Deno.test("a wrong PKCE verifier is refused and the code stays spent", async () => {
+test("a wrong PKCE verifier is refused and the code stays spent", async () => {
   const { github, exchange } = await authorizedUser();
   const wrong = await assertRejects(
     () =>
@@ -347,7 +348,7 @@ Deno.test("a wrong PKCE verifier is refused and the code stays spent", async () 
   assertEquals(github.issuedTokens, []);
 });
 
-Deno.test("a lost exchange response spends the code and surfaces no token", async () => {
+test("a lost exchange response spends the code and surfaces no token", async () => {
   const { github, exchange } = await authorizedUser();
   github.failures.exchange = "lost";
   const lost = await assertRejects(
@@ -363,7 +364,7 @@ Deno.test("a lost exchange response spends the code and surfaces no token", asyn
   assertEquals(github.oauthCalls().length, 2);
 });
 
-Deno.test("the installation listing sends the user token and reports rel=next until the last page", async () => {
+test("the installation listing sends the user token and reports rel=next until the last page", async () => {
   const { github, installations, exchange } = await authorizedUser(5);
   github.listing.pageSize = 2;
   const { accessToken } = await github.client.exchangeCode(exchange, signal());
@@ -406,7 +407,7 @@ Deno.test("the installation listing sends the user token and reports rel=next un
   });
 });
 
-Deno.test("the listing never follows a provider-supplied next URL", async () => {
+test("the listing never follows a provider-supplied next URL", async () => {
   const urls: string[] = [];
   const client = createFetchGitHubAppClient((input, init) => {
     urls.push(new Request(input, init).url);
@@ -429,7 +430,7 @@ Deno.test("the listing never follows a provider-supplied next URL", async () => 
   assertEquals(urls.length, 1);
 });
 
-Deno.test("getInstallation sends a verifiable RS256 App JWT whose issuer is the App id", async () => {
+test("getInstallation sends a verifiable RS256 App JWT whose issuer is the App id", async () => {
   const { github, app, installations } = await authorizedUser();
   for (const privateKeyPem of [fakeAppKey.pem, fakeAppKey.pkcs8Pem]) {
     github.calls.length = 0;
@@ -462,7 +463,7 @@ Deno.test("getInstallation sends a verifiable RS256 App JWT whose issuer is the 
   });
 });
 
-Deno.test("getInstallation refuses another App's installation, a bad key and a suspended flag is reported", async () => {
+test("getInstallation refuses another App's installation, a bad key and a suspended flag is reported", async () => {
   const { github, app, installations } = await authorizedUser();
   const other = github.addInstallation({ ...app, id: app.id + 1 });
   const foreign = await assertRejects(
@@ -496,7 +497,7 @@ Deno.test("getInstallation refuses another App's installation, a bad key and a s
   assertEquals(suspended.suspended, true);
 });
 
-Deno.test("unsafe codes and installation ids are refused before any request", async () => {
+test("unsafe codes and installation ids are refused before any request", async () => {
   const { github, exchange } = await authorizedUser();
   for (const code of ["", "../x", "a/b", "a?b", "a".repeat(513)]) {
     const error = await assertRejects(
@@ -525,7 +526,7 @@ Deno.test("unsafe codes and installation ids are refused before any request", as
   assertEquals(github.calls.length, 0);
 });
 
-Deno.test("provider failures with a user token never echo the token or the body", async () => {
+test("provider failures with a user token never echo the token or the body", async () => {
   const token = "ghu_secret_token_value";
   const client = createFetchGitHubAppClient(() =>
     Promise.resolve(
@@ -542,7 +543,7 @@ Deno.test("provider failures with a user token never echo the token or the body"
   assert(!String(error.cause ?? "").includes(token));
 });
 
-Deno.test("repository listing pages every result with the user token and reports only the user's admin grant", async () => {
+test("repository listing pages every result with the user token and reports only the user's admin grant", async () => {
   const { github, app, installations, exchange } = await authorizedUser();
   const [installation] = installations;
   installation.repositories = fakeRepositories(7, [
@@ -612,7 +613,7 @@ Deno.test("repository listing pages every result with the user token and reports
   assertEquals(hidden.code, "DEPENDENCY_UNAVAILABLE");
 });
 
-Deno.test("repository listing accepts a full page of real-sized repository objects", async () => {
+test("repository listing accepts a full page of real-sized repository objects", async () => {
   const filler = "x".repeat(6_000);
   const client = createFetchGitHubAppClient(() =>
     Promise.resolve(Response.json({
@@ -641,7 +642,7 @@ Deno.test("repository listing accepts a full page of real-sized repository objec
   );
 });
 
-Deno.test("repository listing refuses unsafe names, bad pages and provider next URLs", async () => {
+test("repository listing refuses unsafe names, bad pages and provider next URLs", async () => {
   const urls: string[] = [];
   let fullName = "bakery-org/ok.repo_1";
   const client = createFetchGitHubAppClient((input, init) => {
@@ -714,7 +715,7 @@ Deno.test("repository listing refuses unsafe names, bad pages and provider next 
   assertEquals(urls, [], "a bad installation id or page is never sent");
 });
 
-Deno.test("GET /app sends a bearer RS256 App JWT GitHub verifies against the App's key", async () => {
+test("GET /app sends a bearer RS256 App JWT GitHub verifies against the App's key", async () => {
   const github = createFakeGitHubApp();
   const app = await github.createExistingApp();
   for (const pem of [app.pkcs1Pem, app.pkcs8Pem]) {
@@ -749,7 +750,7 @@ Deno.test("GET /app sends a bearer RS256 App JWT GitHub verifies against the App
   }
 });
 
-Deno.test("GET /app refusals are rejected; other failures are DEPENDENCY_UNAVAILABLE without the body", async () => {
+test("GET /app refusals are rejected; other failures are DEPENDENCY_UNAVAILABLE without the body", async () => {
   const leaked = "provider-body-secret-value";
   const app = await createFakeGitHubApp().createExistingApp();
   const jwt = await signGitHubAppJwt(
@@ -800,7 +801,7 @@ Deno.test("GET /app refusals are rejected; other failures are DEPENDENCY_UNAVAIL
   }
 });
 
-Deno.test("a malformed private key is refused without echoing it", async () => {
+test("a malformed private key is refused without echoing it", async () => {
   const github = createFakeGitHubApp();
   const app = await github.createExistingApp();
   const body = app.pkcs1Pem.split("\n")[1];
@@ -824,7 +825,7 @@ Deno.test("a malformed private key is refused without echoing it", async () => {
   assertEquals(github.calls.length, 0);
 });
 
-Deno.test("getInstallation reports the account id a reconnect compares, stable across a same-account reinstall", async () => {
+test("getInstallation reports the account id a reconnect compares, stable across a same-account reinstall", async () => {
   const { github, app, installations } = await authorizedUser();
   const original = installations[0];
   const reinstalled = github.addInstallation(app, {
@@ -853,7 +854,7 @@ Deno.test("getInstallation reports the account id a reconnect compares, stable a
   assert(third.account.id !== first.account.id);
 });
 
-Deno.test("isRepositoryCovered reads the installation, then asks for a metadata-only token narrowed to the one repository id", async () => {
+test("isRepositoryCovered reads the installation, then asks for a metadata-only token narrowed to the one repository id", async () => {
   const { github, app, installations } = await authorizedUser();
   const [installation] = installations;
   installation.repositories = fakeRepositories(3, ["admin"]);
@@ -898,7 +899,7 @@ Deno.test("isRepositoryCovered reads the installation, then asks for a metadata-
   }]);
 });
 
-Deno.test("isRepositoryCovered is false for a removed, suspended, foreign or uncovering installation", async () => {
+test("isRepositoryCovered is false for a removed, suspended, foreign or uncovering installation", async () => {
   const { github, app, installations } = await authorizedUser();
   const [installation] = installations;
   installation.repositories = fakeRepositories(2, ["admin"]);
@@ -944,7 +945,7 @@ Deno.test("isRepositoryCovered is false for a removed, suspended, foreign or unc
   assertEquals(github.revokedTokens.length, 1);
 });
 
-Deno.test("isRepositoryCovered answers concurrent checks of one installation repository alike, so Bakery alone decides who selects it", async () => {
+test("isRepositoryCovered answers concurrent checks of one installation repository alike, so Bakery alone decides who selects it", async () => {
   const { github, app, installations } = await authorizedUser();
   const [installation] = installations;
   installation.repositories = fakeRepositories(1, ["admin"]);
@@ -978,7 +979,7 @@ Deno.test("isRepositoryCovered answers concurrent checks of one installation rep
   assertEquals(new Set(github.revokedTokens), new Set(tokens));
 });
 
-Deno.test("isRepositoryCovered maps provider failures to DEPENDENCY_UNAVAILABLE and refuses unsafe ids before any request", async () => {
+test("isRepositoryCovered maps provider failures to DEPENDENCY_UNAVAILABLE and refuses unsafe ids before any request", async () => {
   const { github, app, installations } = await authorizedUser();
   const [installation] = installations;
   installation.repositories = fakeRepositories(1, ["admin"]);

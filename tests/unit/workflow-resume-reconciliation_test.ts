@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { runFixedWorkflow } from "../../apps/server/src/modules/workflow-adapter/fixed-workflow.ts";
 import {
   type AdmissionRecord,
@@ -31,7 +32,7 @@ function state(overrides: Partial<TestState> = {}): TestState {
   };
 }
 
-Deno.test("reconciliation observes completion before registering a wait", async () => {
+test("reconciliation observes completion before registering a wait", async () => {
   let waits = 0;
   const outcome = await runFixedWorkflow(
     { logical: key },
@@ -53,7 +54,7 @@ Deno.test("reconciliation observes completion before registering a wait", async 
   assertEquals(waits, 0);
 });
 
-Deno.test("reconciliation rereads after a wakeup before returning completion", async () => {
+test("reconciliation rereads after a wakeup before returning completion", async () => {
   let reads = 0;
   let current: TestState | undefined;
   let waits = 0;
@@ -84,7 +85,7 @@ Deno.test("reconciliation rereads after a wakeup before returning completion", a
   assertEquals({ reads, waits }, { reads: 3, waits: 1 });
 });
 
-Deno.test("a timed-out wait remains waiting and does not consume a logical step", async () => {
+test("a timed-out wait remains waiting and does not consume a logical step", async () => {
   let reads = 0;
   let current: TestState | undefined;
   let waits = 0;
@@ -112,7 +113,7 @@ Deno.test("a timed-out wait remains waiting and does not consume a logical step"
   assertEquals({ reads, waits }, { reads: 3, waits: 1 });
 });
 
-Deno.test("resume decisions bound terminal attempts but ignore live leases", () => {
+test("resume decisions bound terminal attempts but ignore live leases", () => {
   assertEquals(
     decideResume(key, state({ attempts: 3, maxAttempts: 3 })).kind,
     "stalled",
@@ -133,7 +134,7 @@ Deno.test("resume decisions bound terminal attempts but ignore live leases", () 
   );
 });
 
-Deno.test("reconciliation preserves durable failure, retry, stall, and conflict decisions", async () => {
+test("reconciliation preserves durable failure, retry, stall, and conflict decisions", async () => {
   const future = new Date(Date.now() + 60_000);
   const cases = [
     {
