@@ -77,15 +77,19 @@
   background: var(--bg-hover);
 }
 .ui-command-overlay {
-  align-items: start;
   background: var(--color-overlay-backdrop);
   box-sizing: border-box;
-  display: flex;
+  display: grid;
+  grid-template-rows: 1fr 4fr;
   inset: var(--space-0);
-  justify-content: center;
-  padding: calc(100dvb / 5) var(--space-4) var(--space-4);
+  justify-items: center;
+  padding: var(--space-0) var(--space-4) var(--space-4);
   position: fixed;
   z-index: var(--layer-popover);
+}
+.ui-command-overlay > .ui-command {
+  align-self: start;
+  grid-row: 2;
 }
 .ui-command {
   background: var(--cmd-bg);
