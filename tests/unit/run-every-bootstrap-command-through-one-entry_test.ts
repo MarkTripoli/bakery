@@ -559,7 +559,7 @@ Deno.test("setup without a release needs the worker installed already; pair take
     assertFalse(shortcut.text().includes(SECRET));
     assertEquals(shortcut.calls, []);
     assertEquals(
-      await readdir(root).then((names) => names),
+      await readdir(root),
       [],
     );
   } finally {
