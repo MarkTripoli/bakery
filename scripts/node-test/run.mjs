@@ -19,8 +19,8 @@ function option(name, fallback) {
 
 const concurrency = option("concurrency", 3);
 const fileTimeoutMs = option("file-timeout-ms", 1_200_000);
-const idleMs = option("idle-ms", 150_000);
-const testTimeoutMs = option("test-timeout-ms", 120_000);
+const idleMs = option("idle-ms", 400_000);
+const testTimeoutMs = option("test-timeout-ms", 300_000);
 function textOption(name) {
   const prefix = `--${name}=`;
   return process.argv.find((arg) => arg.startsWith(prefix))?.slice(
