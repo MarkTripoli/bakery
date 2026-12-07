@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 
 const workerRoot = new URL("../../apps/worker/", import.meta.url).pathname;
@@ -98,3 +98,22 @@ for (const [name, paths] of Object.entries(classes)) {
     }
   });
 }
+
+Deno.test("the worker boundary shows the worker a fixed host name, not the host's", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "bakery-hostname-"));
+  try {
+    const argv = plan(scratch);
+    const separator = argv.indexOf("--");
+    const [launcher, ...flags] = argv.slice(0, separator);
+    const run = spawnSync(
+      launcher!,
+      [...flags, "--", "/usr/bin/cat", "/proc/sys/kernel/hostname"],
+      { env: {}, encoding: "utf8" },
+    );
+    assertEquals(run.status, 0, run.stderr);
+    assertEquals(run.stdout.trim(), "bakery-worker");
+    assertNotEquals(run.stdout.trim(), hostname());
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

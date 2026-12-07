@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
+import { rm } from "node:fs/promises";
 import { MAX_TERMINATION_EVIDENCE } from "../../apps/worker/src/control-state.ts";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import { EventSpool } from "../../apps/worker/src/spool.ts";
@@ -162,7 +163,9 @@ Deno.test("recovery releases stale journals and preserves held replay-safe work"
     assertEquals(spool.hasReplaySafeRecord(canceledAttemptId), false);
     assertEquals(recovered.releaseMarkers?.[canceledAttemptId], undefined);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true, force: true }).catch(() =>
+      undefined
+    );
   }
 });
 
@@ -458,7 +461,9 @@ Deno.test("explicit unreconciled heartbeat rejects a running attempt", async () 
     );
     assertEquals(resultCalls, 0);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true, force: true }).catch(() =>
+      undefined
+    );
   }
 });
 Deno.test(
@@ -555,7 +560,9 @@ Deno.test(
         undefined,
       );
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -630,7 +637,9 @@ Deno.test(
       });
       assertEquals(executeCalls, 0);
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -714,7 +723,9 @@ Deno.test(
         false,
       );
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -842,7 +853,9 @@ Deno.test(
         restarted.supervisor.requestStop("TEST_CLEANUP");
         await restartedRun?.catch(() => undefined);
       }
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -917,7 +930,9 @@ Deno.test(
     } finally {
       first.supervisor.requestStop("TEST_CLEANUP");
       await run?.catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1073,7 +1088,9 @@ Deno.test(
         restarted.supervisor.requestStop("TEST_CLEANUP");
         await restartedRun?.catch(() => undefined);
       }
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1255,7 +1272,9 @@ Deno.test(
         restarted.supervisor.requestStop("TEST_CLEANUP");
         await restartedRun?.catch(() => undefined);
       }
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1432,7 +1451,9 @@ Deno.test(
       assertEquals(reopenedExecuteCalls, 0);
     } finally {
       for (const release of releaseExecutions) release();
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1584,7 +1605,9 @@ Deno.test(
       assertEquals(restarted.fatalReason, null);
       assertEquals(restartExecutions, 1);
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1647,7 +1670,9 @@ Deno.test(
       await run;
     } finally {
       supervisor.requestStop("TEST_CLEANUP");
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1699,7 +1724,9 @@ Deno.test(
       );
     } finally {
       supervisor.requestStop("TEST_CLEANUP");
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );

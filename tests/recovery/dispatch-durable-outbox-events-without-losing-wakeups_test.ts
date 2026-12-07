@@ -1,4 +1,5 @@
 import { assertEquals, assertThrows } from "@std/assert";
+import process from "node:process";
 import {
   reserveProcessLoopbackPort,
   retryOnPortCollision,
@@ -8,6 +9,7 @@ import {
   openOutboxTestFixture,
   type OutboxTestFixture,
 } from "../helpers/outbox-fixture.ts";
+import { commandOutput } from "./child-process.ts";
 
 const secrets = {
   appPassword: "bakery-issue32-recovery-app",
@@ -96,15 +98,12 @@ async function runDocker(
   env: Record<string, string>,
   allowFailure = false,
 ): Promise<string> {
-  const result = await new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  const output = `${new TextDecoder().decode(result.stdout)}${
-    new TextDecoder().decode(result.stderr)
+  const result = await commandOutput("docker", args, {
+    cwd: process.cwd(),
+    env: { ...process.env, ...env },
+  });
+  const output = `${result.stdout.toString("utf8")}${
+    result.stderr.toString("utf8")
   }`;
   if (!allowFailure && !result.success) {
     throw new Error(`docker ${args.join(" ")} failed:\n${output}`);
@@ -117,15 +116,12 @@ async function runDockerCommand(
   env: Record<string, string>,
   allowFailure = false,
 ): Promise<string> {
-  const result = await new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  const output = `${new TextDecoder().decode(result.stdout)}${
-    new TextDecoder().decode(result.stderr)
+  const result = await commandOutput("docker", args, {
+    cwd: process.cwd(),
+    env: { ...process.env, ...env },
+  });
+  const output = `${result.stdout.toString("utf8")}${
+    result.stderr.toString("utf8")
   }`;
   if (!allowFailure && !result.success) {
     throw new Error(`docker ${args.join(" ")} failed:\n${output}`);
@@ -135,7 +131,7 @@ async function runDockerCommand(
 
 function recoveryEnvironment(): Record<string, string> {
   return {
-    ...Deno.env.toObject(),
+    ...process.env,
     BAKERY_ENV: "development",
     BAKERY_INNGEST_EVENT_KEY: secrets.eventKey,
     BAKERY_INNGEST_SIGNING_KEY: secrets.signingKey,
@@ -585,8 +581,9 @@ console.error(JSON.stringify(summary));
 if (summary.claimed !== 1) throw new Error("RECOVERY_ROW_NOT_CLAIMED");
 await database.end();
 `;
-  const result = await new Deno.Command("docker", {
-    args: [
+  const result = await commandOutput(
+    "docker",
+    [
       ...compose,
       "run",
       "--rm",
@@ -605,15 +602,12 @@ await database.end();
       "eval",
       script,
     ],
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+    { cwd: process.cwd(), env: { ...process.env, ...env } },
+  );
   return {
     code: result.code,
-    output: `${new TextDecoder().decode(result.stdout)}${
-      new TextDecoder().decode(result.stderr)
+    output: `${result.stdout.toString("utf8")}${
+      result.stderr.toString("utf8")
     }`,
   };
 }

@@ -11,6 +11,7 @@ import {
   waitForStepAdmission,
   waitForTerminal,
 } from "../helpers/real-inngest-workflow.ts";
+import { commandOutput } from "./child-process.ts";
 
 async function waitForSuccessor(
   stack: RealInngestStack,
@@ -31,8 +32,9 @@ async function waitForSuccessor(
 Deno.test("pending handoff survives engine restart through cron without a competing request", async () => {
   const stack = createRealInngestStack();
   const query = async (database: "bakery" | "inngest", sql: string) => {
-    const result = await new Deno.Command("docker", {
-      args: [
+    const result = await commandOutput(
+      "docker",
+      [
         "exec",
         `${stack.project}-postgres-1`,
         "psql",
@@ -46,11 +48,9 @@ Deno.test("pending handoff survives engine restart through cron without a compet
         "-c",
         sql,
       ],
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    );
     if (!result.success) throw new Error("RECOVERY_OBSERVATION_QUERY_FAILED");
-    return new TextDecoder().decode(result.stdout).trim();
+    return result.stdout.toString("utf8").trim();
   };
   try {
     await stack.start();

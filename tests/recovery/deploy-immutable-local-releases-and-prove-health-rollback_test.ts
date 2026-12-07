@@ -1,4 +1,5 @@
 import { assertEquals } from "@std/assert";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createLocalReleaseTarget,
@@ -26,7 +27,7 @@ async function digestOf(bytes: Uint8Array): Promise<string> {
 async function world(overrides: Partial<LocalReleaseTargetOptions> = {}) {
   const parent = await Deno.makeTempDir({ prefix: "bakery-target-parent-" });
   const root = join(parent, "target");
-  await Deno.mkdir(root);
+  await mkdir(root);
   const target: ReleaseAdapter = createLocalReleaseTarget({
     root,
     environment: "staging",
@@ -36,7 +37,7 @@ async function world(overrides: Partial<LocalReleaseTargetOptions> = {}) {
     },
     probe: async () => {
       const pointer = JSON.parse(
-        await Deno.readTextFile(join(root, "current.json")),
+        await readFile(join(root, "current.json"), "utf8"),
       );
       return { version: pointer.commitSha, state: "ok" };
     },
@@ -45,7 +46,9 @@ async function world(overrides: Partial<LocalReleaseTargetOptions> = {}) {
   });
   const listParent = async () => {
     const names: string[] = [];
-    for await (const entry of Deno.readDir(parent)) names.push(entry.name);
+    for (const entry of await readdir(parent, { withFileTypes: true })) {
+      names.push(entry.name);
+    }
     return names.sort();
   };
   return { parent, root, target, listParent };
@@ -63,7 +66,7 @@ const prepared = (target: ReleaseAdapter, headSha: string) =>
 
 const pointerPath = (root: string) => join(root, "current.json");
 const readJson = async (path: string) =>
-  JSON.parse(await Deno.readTextFile(path));
+  JSON.parse(await readFile(path, "utf8"));
 
 Deno.test("a crash after the journal and before the switch reads back as failed, not unknown (#43 AC2)", async () => {
   const w = await world();
@@ -79,11 +82,11 @@ Deno.test("a crash after the journal and before the switch reads back as failed,
     // The crash: journal and record exist, the pointer never moved.
     const recordPath = join(w.root, "deployments", `${live.deploymentId}.json`);
     const record = await readJson(recordPath);
-    await Deno.writeTextFile(
+    await writeFile(
       recordPath,
       JSON.stringify({ ...record, switched: false }),
     );
-    await Deno.writeTextFile(pointerPath(w.root), JSON.stringify(before));
+    await writeFile(pointerPath(w.root), JSON.stringify(before));
     const read = await w.target.status({ effectKey: "second" });
     assertEquals(read.status, "failed");
     assertEquals(
@@ -92,7 +95,7 @@ Deno.test("a crash after the journal and before the switch reads back as failed,
       "the environment still serves the first release",
     );
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });
 
@@ -107,7 +110,7 @@ Deno.test("a crash after the switch and before the record reads back as applied 
     const recordPath = join(w.root, "deployments", `${live.deploymentId}.json`);
     const record = await readJson(recordPath);
     // The record was not updated after the pointer switched.
-    await Deno.writeTextFile(
+    await writeFile(
       recordPath,
       JSON.stringify({ ...record, switched: false }),
     );
@@ -115,7 +118,7 @@ Deno.test("a crash after the switch and before the record reads back as applied 
     assertEquals(read.status, "deploying");
     assertEquals(read.observedCommitSha, SHA_A);
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });
 
@@ -129,7 +132,7 @@ Deno.test("a key the target never saw reads back as failed with nothing recorded
       status: "failed",
     });
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });
 
@@ -151,7 +154,7 @@ Deno.test("a rollback cut before the switch reads back failed, after it reads ba
     assertEquals((await readJson(pointerPath(w.root))).commitSha, SHA_A);
 
     // Repeating the same key answers from the journal and moves nothing.
-    await Deno.writeTextFile(
+    await writeFile(
       pointerPath(w.root),
       JSON.stringify({
         releaseId: second.releaseId,
@@ -173,7 +176,7 @@ Deno.test("a rollback cut before the switch reads back failed, after it reads ba
     // The crash cut before the switch: journal there, the environment still on B.
     const recordPath = join(w.root, "deployments", `${live.deploymentId}.json`);
     const record = await readJson(recordPath);
-    await Deno.writeTextFile(
+    await writeFile(
       recordPath,
       JSON.stringify({ ...record, status: "rolling_back" }),
     );
@@ -183,7 +186,7 @@ Deno.test("a rollback cut before the switch reads back failed, after it reads ba
     );
 
     // The crash cut after the switch: the environment is back on A.
-    await Deno.writeTextFile(
+    await writeFile(
       pointerPath(w.root),
       JSON.stringify(record.previous),
     );
@@ -192,7 +195,7 @@ Deno.test("a rollback cut before the switch reads back failed, after it reads ba
       "rolled_back",
     );
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });
 
@@ -213,7 +216,7 @@ Deno.test("a rollback cut after the switch answers the same by status and by its
     // The crash: the pointer is back on the first release, the record write was lost.
     const recordPath = join(w.root, "deployments", `${live.deploymentId}.json`);
     const record = await readJson(recordPath);
-    await Deno.writeTextFile(
+    await writeFile(
       recordPath,
       JSON.stringify({ ...record, status: "rolling_back" }),
     );
@@ -226,6 +229,6 @@ Deno.test("a rollback cut after the switch answers the same by status and by its
     assertEquals(byKey.status, "rolled_back");
     assertEquals(byKey.restoredCommitSha, SHA_A);
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });
