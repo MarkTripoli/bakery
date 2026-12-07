@@ -18,6 +18,8 @@ import {
 } from "../../apps/server/src/modules/secrets/installation-secrets.ts";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
 import { holdRow, raceClaim } from "../helpers/lock-race.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 
 const encoder = new TextEncoder();
 type Fixture = Awaited<ReturnType<typeof openInstallationFixture>>;
@@ -244,9 +246,9 @@ async function authorityCounts(
 }
 
 Deno.test("Slack coordinator admission requires live human action authority", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-slack-auth-" });
+  const directory = await makeTempDir({ prefix: "bakery-slack-auth-" });
   const keyFile = `${directory}/key`;
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const fixture = await openInstallationFixture(true, {
@@ -544,7 +546,7 @@ Deno.test("Slack coordinator admission requires live human action authority", as
       }
       await fixture.finish();
     } finally {
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   }
 });
@@ -608,9 +610,9 @@ async function raceAdmission<C, O>(
 }
 
 Deno.test("Slack intake serializes identity revocation and principal disable", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-slack-race-" });
+  const directory = await makeTempDir({ prefix: "bakery-slack-race-" });
   const keyFile = `${directory}/key`;
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const fixture = await openInstallationFixture(true, {
@@ -816,7 +818,7 @@ Deno.test("Slack intake serializes identity revocation and principal disable", a
       }
       await fixture.finish();
     } finally {
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   }
 });

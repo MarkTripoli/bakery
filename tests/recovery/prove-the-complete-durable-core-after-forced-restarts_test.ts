@@ -1,5 +1,7 @@
-import { DF_EXECUTABLE } from "../../apps/worker/src/machine-checks.ts";
 import { assert, assertEquals } from "@std/assert";
+import { type ChildProcess, spawn } from "node:child_process";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
 import {
   createDurableArtifactClients,
   type DurableWorkerEvent,
@@ -52,6 +54,8 @@ import {
   workerCredential,
   workerFixtureCapabilities,
 } from "../helpers/worker-execution.ts";
+import { childStatus } from "./child-process.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 function now(): string {
   return new Date().toISOString();
@@ -210,7 +214,7 @@ async function createRealWorkerScenario(
   if (typeof enrollment.enrollmentToken !== "string") {
     throw new Error("DURABLE_CORE_WORKER_ENROLLMENT_TOKEN_MISSING");
   }
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-durable-core-worker-",
   });
   return {
@@ -228,51 +232,48 @@ async function createRealWorkerScenario(
     effectKey: `durable-core-${job.jobId}`,
   };
 }
-
-function spawnRealWorker(scenario: RealWorkerScenario): Deno.ChildProcess {
-  return new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      // The worker imports bare workspace specifiers mapped only by the root config.
-      "--config=deno.json",
-      "--allow-env",
-      "--allow-read",
-      "--allow-write",
-      "--allow-net",
-      "--allow-sys=uid",
-      `--allow-run=${DF_EXECUTABLE}`,
+function spawnRealWorker(scenario: RealWorkerScenario): ChildProcess {
+  return spawn(
+    process.execPath,
+    [
+      "--experimental-transform-types",
+      "--no-warnings",
+      "--import",
+      "./scripts/node-test/register.mjs",
       "tests/helpers/durable-core/worker-action.child.ts",
     ],
-    cwd: Deno.cwd(),
-    env: {
-      ...Deno.env.toObject(),
-      BAKERY_DURABLE_CORE_SERVER_URL: scenario.serverUrl,
-      BAKERY_DURABLE_CORE_RUN_STEP_ID: scenario.job.runStepId,
-      BAKERY_DURABLE_CORE_SESSION_ID: scenario.job.sessionId,
-      BAKERY_DURABLE_CORE_ENROLLMENT_TOKEN: scenario.enrollmentToken,
-      BAKERY_DURABLE_CORE_WORKER_CREDENTIAL: scenario.workerCredential,
-      BAKERY_DURABLE_CORE_WORKER_NAME: scenario.workerName,
-      BAKERY_DURABLE_CORE_STATE_DIR: scenario.stateDir,
-      BAKERY_DURABLE_CORE_MARKER_PATH: scenario.markerPath,
-      BAKERY_DURABLE_CORE_RELEASE_PATH: scenario.releasePath,
-      BAKERY_DURABLE_CORE_REPLACEMENT_RELEASE_PATH:
-        scenario.replacementReleasePath,
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        BAKERY_DURABLE_CORE_SERVER_URL: scenario.serverUrl,
+        BAKERY_DURABLE_CORE_RUN_STEP_ID: scenario.job.runStepId,
+        BAKERY_DURABLE_CORE_SESSION_ID: scenario.job.sessionId,
+        BAKERY_DURABLE_CORE_ENROLLMENT_TOKEN: scenario.enrollmentToken,
+        BAKERY_DURABLE_CORE_WORKER_CREDENTIAL: scenario.workerCredential,
+        BAKERY_DURABLE_CORE_WORKER_NAME: scenario.workerName,
+        BAKERY_DURABLE_CORE_STATE_DIR: scenario.stateDir,
+        BAKERY_DURABLE_CORE_MARKER_PATH: scenario.markerPath,
+        BAKERY_DURABLE_CORE_RELEASE_PATH: scenario.releasePath,
+        BAKERY_DURABLE_CORE_REPLACEMENT_RELEASE_PATH:
+          scenario.replacementReleasePath,
+      },
+      stdio: "inherit",
     },
-    stdout: "inherit",
-    stderr: "inherit",
-  }).spawn();
+  );
 }
 
 async function stopRealWorker(
-  child: Deno.ChildProcess,
-  signal: Deno.Signal,
+  child: ChildProcess,
+  signal: NodeJS.Signals,
 ): Promise<void> {
+  const exited = childStatus(child);
   try {
     child.kill(signal);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
   }
-  await child.status;
+  await exited;
 }
 
 async function waitForWorkerMarker(
@@ -287,7 +288,7 @@ async function waitForWorkerMarker(
   throw new Error(`DURABLE_CORE_WORKER_MARKER_TIMEOUT:${path}`);
 }
 async function writeWorkerRelease(path: string): Promise<void> {
-  await Deno.writeTextFile(path, "release\n", { createNew: true, mode: 0o600 });
+  await writeFile(path, "release\n", { flag: "wx", mode: 0o600 });
 }
 
 async function readSpoolObservation(
@@ -305,9 +306,9 @@ async function readSpoolObservation(
   });
   let raw: string;
   try {
-    raw = await Deno.readTextFile(path);
+    raw = await readFile(path, "utf8");
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error("DURABLE_CORE_SPOOL_FILE_MISSING", { cause: error });
     }
     throw error;
@@ -815,7 +816,7 @@ async function waitForTerminalRows(
 async function removeScenarioState(
   scenario: RealWorkerScenario,
 ): Promise<void> {
-  await Deno.remove(scenario.stateDir, { recursive: true }).catch(() =>
+  await rm(scenario.stateDir, { recursive: true, force: true }).catch(() =>
     undefined
   );
 }
@@ -898,8 +899,8 @@ Deno.test(
   async () => {
     const stack = await upDurableCoreStack("durable-core-worker-boundary");
     let scenario: RealWorkerScenario | undefined;
-    let firstChild: Deno.ChildProcess | undefined;
-    let secondChild: Deno.ChildProcess | undefined;
+    let firstChild: ChildProcess | undefined;
+    let secondChild: ChildProcess | undefined;
     let firstStopped = false;
     try {
       scenario = await createRealWorkerScenario(stack);
@@ -1024,11 +1025,14 @@ Deno.test(
       } as const;
       await writeDurableCoreBoundaryProof(proof);
     } finally {
-      if (secondChild) await stopRealWorker(secondChild, "SIGTERM");
-      if (firstChild && !firstStopped) {
-        await stopRealWorker(firstChild, "SIGKILL");
+      try {
+        if (secondChild) await stopRealWorker(secondChild, "SIGTERM");
+        if (firstChild && !firstStopped) {
+          await stopRealWorker(firstChild, "SIGKILL");
+        }
+      } finally {
+        await stack.down();
       }
-      await stack.down();
       if (scenario) await removeScenarioState(scenario);
     }
   },
@@ -1042,7 +1046,7 @@ Deno.test(
       jobCompletionTimeout: "10s",
     });
     let scenario: RealWorkerScenario | undefined;
-    let child: Deno.ChildProcess | undefined;
+    let child: ChildProcess | undefined;
     try {
       scenario = await createRealWorkerScenario(stack);
       child = spawnRealWorker(scenario);
@@ -1619,7 +1623,7 @@ Deno.test(
       } as const;
       const boundaryPath = await writeDurableCoreBoundaryProof(proof);
       if (boundaryPath !== undefined) {
-        const persisted = JSON.parse(await Deno.readTextFile(boundaryPath));
+        const persisted = JSON.parse(await readFile(boundaryPath, "utf8"));
         assertEquals(
           parseDurableCoreBoundaryProof(persisted, {
             revision: proof.revision,
@@ -1629,8 +1633,11 @@ Deno.test(
         );
       }
     } finally {
-      if (child) await stopRealWorker(child, "SIGTERM");
-      await stack.down();
+      try {
+        if (child) await stopRealWorker(child, "SIGTERM");
+      } finally {
+        await stack.down();
+      }
       if (scenario) await removeScenarioState(scenario);
     }
   },

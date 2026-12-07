@@ -303,6 +303,7 @@ const NODE_RUNNER_LANES = [
   "unit",
   "rails",
   "connected",
+  "recovery",
   "integration",
 ];
 const NET_GUARDED_LANES = ["provider", "rails", "unit"];
@@ -325,7 +326,8 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     ...(lane === "integration"
       ? ["--progress", `--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`]
       : []),
-    ...(lane === "security" || lane === "integration"
+    ...(lane === "recovery" ? ["--progress"] : []),
+    ...(lane === "security" || lane === "recovery" || lane === "integration"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
       : []),
     ...(requestedLane === "load" ? ["--expose-gc"] : []),

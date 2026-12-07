@@ -56,7 +56,7 @@ IFS=, read -r -a read_paths <<<"${worker_grants[0]}"
 IFS=, read -r -a write_paths <<<"${worker_grants[1]}"
 mkdir -p -- "${write_paths[0]}"
 
-common=(--ro-root --proc --cwd "${worker_directory}")
+common=(--ro-root --proc --hostname bakery-worker --cwd "${worker_directory}")
 for directory in "${hidden_directories[@]}"; do
   common+=(--hide "${directory}")
 done

@@ -12,6 +12,9 @@ import {
   type PluginJobLimits,
   runPluginJob,
 } from "../../apps/worker/src/plugin-job-runtime.ts";
+import { runStripStep } from "../../apps/worker/src/plugin-job-typescript.ts";
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 /**
  * Plugin jobs under bubblewrap (#29, B14.02, slice B). Bubblewrap needs
@@ -331,5 +334,245 @@ bwrapTest(
     } finally {
       await Deno.remove(codeDir, { recursive: true });
     }
+  },
+);
+
+async function runEntry(
+  files: Record<string, string>,
+  entry: string,
+): Promise<{ code: number | null; lines: string[] }> {
+  const codeDir = await Deno.makeTempDir();
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      const folder = name.split("/").slice(0, -1).join("/");
+      if (folder) await Deno.mkdir(`${codeDir}/${folder}`, { recursive: true });
+      await Deno.writeTextFile(`${codeDir}/${name}`, text);
+    }
+    const job = await createBwrapRuntime({ env: ENV }).start({
+      name: "typescript-job",
+      codeDir,
+      command: jobCommand({}, entry, MOUNT),
+      limits: DEFAULT_PLUGIN_JOB_LIMITS,
+    });
+    const lines = await Array.fromAsync(job.lines);
+    const { code } = await job.exited;
+    await job.kill();
+    return { code, lines };
+  } finally {
+    await Deno.remove(codeDir, { recursive: true });
+  }
+}
+
+const goodTypeScript = {
+  "main.ts":
+    'import { greet } from "./greet.ts";\nconsole.log(greet("job"));\n',
+  "greet.ts":
+    "export function greet(name: string): string {\n  return `ran ${name}`;\n}\n",
+};
+
+bwrapTest(
+  "the default job command runs a TypeScript module entry and its TypeScript import",
+  async () => {
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+  },
+);
+
+bwrapTest(
+  "the default job command runs a CommonJS TypeScript entry",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.cts":
+          'const { twice } = require("./twice.cts");\nconsole.log(twice(21));\n',
+        "twice.cts":
+          "module.exports = { twice: (value: number): number => value * 2 };\n",
+      }, "main.cts"),
+      { code: 0, lines: ["42"] },
+    );
+  },
+);
+
+bwrapTest(
+  "a TypeScript entry that cannot be read as TypeScript fails to start and is never run as written",
+  async () => {
+    const codeDir = await Deno.makeTempDir();
+    try {
+      await Deno.writeTextFile(
+        `${codeDir}/main.ts`,
+        'const value: = ;\nconsole.log("ran as written");\n',
+      );
+      const error = await createBwrapRuntime({ env: ENV }).start({
+        name: "unreadable-typescript",
+        codeDir,
+        command: jobCommand({}, "main.ts", MOUNT),
+        limits: DEFAULT_PLUGIN_JOB_LIMITS,
+      }).then(() => null, (reason: Error) => reason);
+      assert(error !== null);
+      assertStringIncludes(error.message, "TYPESCRIPT_STRIP_FAILED");
+      assertStringIncludes(error.message, "main.ts");
+    } finally {
+      await Deno.remove(codeDir, { recursive: true });
+    }
+  },
+);
+
+bwrapTest(
+  "a TypeScript job runs after another job's TypeScript file was deeply nested",
+  async () => {
+    const nested = `const value: number = ${"(".repeat(2000)}1${
+      ")".repeat(2000)
+    };\nconsole.log(value);\n`;
+    await runEntry({ "main.ts": nested }, "main.ts").catch(() => null);
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+    await runEntry({ "main.ts": nested }, "main.ts").catch(() => null);
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+  },
+);
+
+bwrapTest(
+  "a JavaScript job runs as before beside declaration files and TypeScript it only reads as data",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.js":
+          'const fs = require("node:fs");\nconsole.log(fs.readFileSync(__dirname + "/template.ts", "utf8").trim());\n',
+        "index.d.ts": "declare const value: number;\nexport = value;\n",
+        "template.ts": "export const greeting: string = 'hi';",
+      }, "main.js"),
+      { code: 0, lines: ["export const greeting: string = 'hi';"] },
+    );
+  },
+);
+
+bwrapTest(
+  "a TypeScript job whose stripped file name is already taken is refused by name",
+  async () => {
+    const error = await runEntry({
+      "main.ts": "console.log(1 as number);\n",
+      "main.ts.js": "console.log(2);\n",
+    }, "main.ts").then(() => null, (reason: Error) => reason);
+    assert(error !== null);
+    assertStringIncludes(error.message, "TYPESCRIPT_STRIP_NAME_TAKEN");
+  },
+);
+
+bwrapTest("the strip step is killed when it outlives its budget", async () => {
+  const started = Date.now();
+  const result = await runStripStep("/usr/bin/sleep", ["5"], 100);
+  assertEquals(result.timedOut, true);
+  assertEquals(Date.now() - started < 4000, true);
+});
+
+bwrapTest("a JavaScript entry that imports TypeScript runs it", async () => {
+  assertEquals(
+    await runEntry({
+      "main.mjs": 'import { a } from "./h.ts";\nconsole.log(a);\n',
+      "h.ts": "export const a: number = 7;\n",
+    }, "main.mjs"),
+    { code: 0, lines: ["7"] },
+  );
+});
+
+bwrapTest(
+  "a TypeScript job runs beside TypeScript files it never loads that cannot be stripped",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.ts":
+          'import { a } from "./dist.js";\nconsole.log(a as string);\n',
+        "dist.js": "export const a = 'dist';\n",
+        "source.ts": "export enum E { A }\n",
+        "unused.ts": "export enum F { B }\n",
+      }, "main.ts"),
+      { code: 0, lines: ["dist"] },
+    );
+  },
+);
+
+bwrapTest(
+  "a job that loads a TypeScript file that cannot be stripped fails, naming that file",
+  async () => {
+    const ended = await runEntry({
+      "main.ts":
+        'try {\n  await import("./bad.ts");\n  console.log("ran");\n} catch (error) {\n  console.log((error as Error).message);\n}\n',
+      "bad.ts": "export enum E { A }\n",
+    }, "main.ts");
+    assertEquals(ended.lines.includes("ran"), false);
+    assertEquals(
+      ended.lines.some((line) =>
+        /^TYPESCRIPT_STRIP_FAILED:.*bad\.ts$/.test(line)
+      ),
+      true,
+      ended.lines.join("\n"),
+    );
+  },
+);
+
+bwrapTest(
+  "a file that crashes the stripper refuses the job by name",
+  async () => {
+    const nested = `const a = ${"(".repeat(2000)}1${")".repeat(2000)};\n`;
+    const error = await runEntry(
+      { "a.ts": nested, "main.ts": "console.log(1 as number);\n" },
+      "main.ts",
+    ).then(() => null, (reason: Error) => reason);
+    assertStringIncludes(error?.message ?? "", "TYPESCRIPT_STRIP_FAILED:a.ts");
+  },
+);
+
+bwrapTest(
+  "unused invalid syntax and a very long name are skipped",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.ts": "console.log(1 as number);\n",
+        "broken.ts": "const = ;\n",
+        [`${"n".repeat(250)}.ts`]: "export const a = 1;\n",
+      }, "main.ts"),
+      { code: 0, lines: ["1"] },
+    );
+  },
+);
+
+bwrapTest("TypeScript in subfolders is stripped and imported", async () => {
+  assertEquals(
+    await runEntry({
+      "main.ts": 'import { a } from "./lib/deep/a.ts";\nconsole.log(a);\n',
+      "lib/deep/a.ts":
+        'import { b } from "../b.mts";\nexport const a: string = b + "!";\n',
+      "lib/b.mts": 'export const b: string = "nested";\n',
+    }, "main.ts"),
+    { code: 0, lines: ["nested!"] },
+  );
+});
+
+bwrapTest(
+  "the stripped copy is removed after a job ends and after a refused one",
+  async () => {
+    const copies = () =>
+      new Set(
+        readdirSync(tmpdir()).filter((name) =>
+          name.startsWith("bakery-plugin-ts-")
+        ),
+      );
+    const before = copies();
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+    await runEntry({ "main.ts": "export enum E { A }\n" }, "main.ts").then(
+      () => assert(false, "the unstrippable entry started"),
+      () => undefined,
+    );
+    assertEquals([...copies()].filter((name) => !before.has(name)), []);
   },
 );

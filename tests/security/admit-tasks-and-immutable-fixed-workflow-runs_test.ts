@@ -13,9 +13,10 @@ import {
   openAuthFixture,
   signSessionCookie,
 } from "../helpers/auth.ts";
+import process from "node:process";
 
 const { adminDatabaseUrl } = readTestDatabaseConfig(
-  Deno.env.toObject(),
+  { ...process.env },
   { requireAdmin: true },
 );
 const now = new Date();

@@ -19,6 +19,10 @@ import {
   type WebSocketHandshakeFailure,
   type WsClient,
 } from "../helpers/ws-client.ts";
+import {
+  serve,
+  upgradeWebSocket as upgradeNodeSocket,
+} from "../../apps/server/src/platform/http-serve.ts";
 
 function reader(
   fixture: Pick<WorkerFixture, "app" | "adminCookie" | "config">,
@@ -61,7 +65,7 @@ async function openBackpressuredSocket(
       pollIntervalMs: 25,
     },
     upgradeWebSocket(request, options) {
-      const upgraded = Deno.upgradeWebSocket(request, options);
+      const upgraded = upgradeNodeSocket(request, options);
       const send = upgraded.socket.send.bind(upgraded.socket);
       Object.defineProperties(upgraded.socket, {
         bufferedAmount: { configurable: true, get: () => buffered },
@@ -83,13 +87,7 @@ async function openBackpressuredSocket(
     principalType: "human",
     displayName: "Output Reader",
   } as const;
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => resolvePort = resolve);
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => {
+  const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const url = new URL(request.url);
     return handler({
       req: {
@@ -100,7 +98,7 @@ async function openBackpressuredSocket(
       get: (name) => name === "principal" ? principal : undefined,
     });
   });
-  const url = new URL(`ws://127.0.0.1:${await listening}/v1/events`);
+  const url = new URL(`ws://127.0.0.1:${server.port}/v1/events`);
   url.searchParams.set("organizationId", fixture.organizationId);
   const socket = connected(
     await connectWebSocket(url, {

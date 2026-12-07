@@ -14,6 +14,9 @@ import {
 } from "../helpers/harness.ts";
 
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { execFileSync } from "node:child_process";
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
   sanitizeOps: false,
@@ -52,7 +55,7 @@ async function fakePi(
   const envPath = `${dir}/child-env.txt`;
   const authPath = `${dir}/child-auth.txt`;
   const commandPath = `${dir}/commands.txt`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 set -eu
@@ -116,7 +119,7 @@ while IFS= read -r line; do
 done
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return { executable, envPath, authPath, commandPath };
 }
 
@@ -186,7 +189,7 @@ function executorFor(
 async function waitForFileText(path: string, text: string): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
-      if ((await Deno.readTextFile(path)).includes(text)) return;
+      if ((await readFile(path, "utf8")).includes(text)) return;
     } catch {
       // The fake may not have created the log yet.
     }
@@ -204,12 +207,12 @@ Deno.test({
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-pi-security-");
     const source = `${scratch.dir}/operator-pi-agent`;
-    await Deno.mkdir(source, { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(`${source}/auth.json`, AUTH_BYTES);
+    await mkdir(source, { recursive: true, mode: 0o700 });
+    await writeFile(`${source}/auth.json`, AUTH_BYTES);
     const fake = await fakePi(scratch.dir, {});
     const stateDir = `${scratch.dir}/worker-state`;
-    await Deno.mkdir(`${stateDir}/pi-harness/stale`, { recursive: true });
-    await Deno.writeTextFile(`${stateDir}/pi-harness/stale/old-secret`, SECRET);
+    await mkdir(`${stateDir}/pi-harness/stale`, { recursive: true });
+    await writeFile(`${stateDir}/pi-harness/stale/old-secret`, SECRET);
     const value = await assignment(scratch.dir);
 
     const outcome = await executorFor(
@@ -220,8 +223,8 @@ Deno.test({
     ).execute(value, new AbortController().signal);
 
     assertEquals(outcome.status, "completed");
-    assertEquals(await Deno.readTextFile(fake.authPath), AUTH_BYTES);
-    const childEnv = await Deno.readTextFile(fake.envPath);
+    assertEquals(await readFile(fake.authPath, "utf8"), AUTH_BYTES);
+    const childEnv = await readFile(fake.envPath, "utf8");
     assert(!childEnv.includes(SECRET));
     assert(childEnv.includes("PI_CODING_AGENT_DIR="));
     // The child never inherits the operator HOME (#418).
@@ -230,9 +233,9 @@ Deno.test({
         `HOME=${stateDir}/pi-harness/${value.attemptId}/home\n`,
       ),
     );
-    await assertRejects(() => Deno.stat(`${stateDir}/pi-harness/stale`));
+    await assertRejects(() => stat(`${stateDir}/pi-harness/stale`));
     await assertRejects(() =>
-      Deno.stat(`${stateDir}/pi-harness/${value.attemptId}`)
+      stat(`${stateDir}/pi-harness/${value.attemptId}`)
     );
   },
 });
@@ -243,13 +246,10 @@ Deno.test({
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-pi-auth-nodir-");
     const fake = await fakePi(scratch.dir, {});
-    const before = new TextDecoder().decode(
-      (await new Deno.Command("git", {
-        args: ["rev-parse", "HEAD"],
-        cwd: scratch.dir,
-        stdout: "piped",
-      }).output()).stdout,
-    );
+    const before = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: scratch.dir,
+      encoding: "utf8",
+    });
     const outcome = await executorFor(
       scratch.dir,
       fake.executable,
@@ -264,15 +264,12 @@ Deno.test({
     assertEquals(fault.status, 503);
     assertEquals(fault.retryable, false);
     // The child never launched: it would have written its env dump.
-    await assertRejects(() => Deno.stat(fake.envPath));
+    await assertRejects(() => stat(fake.envPath));
     assertEquals(
-      new TextDecoder().decode(
-        (await new Deno.Command("git", {
-          args: ["rev-parse", "HEAD"],
-          cwd: scratch.dir,
-          stdout: "piped",
-        }).output()).stdout,
-      ),
+      execFileSync("git", ["rev-parse", "HEAD"], {
+        cwd: scratch.dir,
+        encoding: "utf8",
+      }),
       before,
     );
   },
@@ -284,7 +281,7 @@ Deno.test({
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-pi-auth-missing-");
     const source = `${scratch.dir}/operator-pi-agent`;
-    await Deno.mkdir(source, { recursive: true, mode: 0o700 });
+    await mkdir(source, { recursive: true, mode: 0o700 });
     const fake = await fakePi(scratch.dir, {});
     const outcome = await executorFor(
       scratch.dir,
@@ -313,8 +310,8 @@ Deno.test({
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-pi-timeout-");
     const source = `${scratch.dir}/operator-pi-agent`;
-    await Deno.mkdir(source, { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
+    await mkdir(source, { recursive: true, mode: 0o700 });
+    await writeFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
     const fake = await fakePi(scratch.dir, { hang: true });
     const outcome = await executorFor(
       scratch.dir,
@@ -334,7 +331,7 @@ Deno.test({
       (outcomeResult(outcome).fault as Record<string, unknown>).retryable,
       true,
     );
-    const commands = await Deno.readTextFile(fake.commandPath);
+    const commands = await readFile(fake.commandPath, "utf8");
     const clearQueue = commands.indexOf('"type":"clear_queue"');
     const abort = commands.indexOf('"type":"abort"');
     assert(clearQueue >= 0 && abort > clearQueue);
@@ -348,8 +345,8 @@ Deno.test({
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-pi-cancel-race-");
     const source = `${scratch.dir}/operator-pi-agent`;
-    await Deno.mkdir(source, { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
+    await mkdir(source, { recursive: true, mode: 0o700 });
+    await writeFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
     const fake = await fakePi(scratch.dir, { hang: true });
     let control: PiHarnessControl | undefined;
     const executor = executorFor(
@@ -376,7 +373,7 @@ Deno.test({
     );
     const outcome = await execution;
     assertEquals(outcome.status, "canceled");
-    const commands = await Deno.readTextFile(fake.commandPath);
+    const commands = await readFile(fake.commandPath, "utf8");
     const clearQueue = commands.indexOf('"type":"clear_queue"');
     const abort = commands.indexOf('"type":"abort"');
     assert(clearQueue >= 0 && abort > clearQueue);
@@ -388,8 +385,8 @@ Deno.test({
 Deno.test("Pi rejects traversal attempt identifiers before spawning a child", async () => {
   const scratch = await prepareScratchRepository("bakery-pi-attempt-");
   const source = `${scratch.dir}/operator-pi-agent`;
-  await Deno.mkdir(source, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
+  await mkdir(source, { recursive: true, mode: 0o700 });
+  await writeFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
   const fake = await fakePi(scratch.dir, {});
   const executor = executorFor(
     scratch.dir,
@@ -423,9 +420,9 @@ Deno.test({
   fn: async () => {
     const access = `pi-SYNTHETIC-access-${crypto.randomUUID()}`;
     const refresh = `pi-SYNTHETIC-refresh-${crypto.randomUUID()}`;
-    const source = await Deno.makeTempDir({ prefix: "bakery-pi-oauth-src-" });
+    const source = await makeTempDir({ prefix: "bakery-pi-oauth-src-" });
     try {
-      await Deno.writeTextFile(
+      await writeFile(
         `${source}/auth.json`,
         JSON.stringify({ anthropic: { type: "oauth", access, refresh } }),
       );
@@ -473,7 +470,7 @@ Deno.test({
           assert(!stored.includes(access) && !stored.includes(refresh));
           assert(stored.includes("[REDACTED]"));
         } finally {
-          await Deno.remove(fixture.directory, { recursive: true });
+          await rm(fixture.directory, { recursive: true });
         }
       }
       // Patch: a token written into the patch is never published.
@@ -507,7 +504,7 @@ Deno.test({
         assertEquals(publications.count, 0);
       }
     } finally {
-      await Deno.remove(source, { recursive: true });
+      await rm(source, { recursive: true });
     }
   },
 });

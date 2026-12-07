@@ -68,9 +68,10 @@ import { createSuperuser } from "../../apps/server/src/modules/auth/createsuperu
 import { createReadyAuthProvider } from "../../apps/server/src/modules/auth/adapters/better-auth.ts";
 import { createPostgresAuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
 import { authRequest, sessionCookie } from "../helpers/auth.ts";
+import process from "node:process";
 
 const { databaseUrl, appDatabaseUrl, adminDatabaseUrl } =
-  readTestDatabaseConfig(Deno.env.toObject(), { requireAdmin: true });
+  readTestDatabaseConfig({ ...process.env }, { requireAdmin: true });
 
 const profileConfig = {
   schemaVersion: 1 as const,

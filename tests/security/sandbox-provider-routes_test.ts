@@ -10,6 +10,8 @@ import {
   type InstallationFixture,
   openInstallationFixture,
 } from "../helpers/installation-settings.ts";
+import { makeTempFile } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 
 const providersPath = "/v1/installation/sandbox-providers";
 const testsPath = "/v1/installation/sandbox-provider-tests";
@@ -40,8 +42,8 @@ async function withSandboxRoutes(
   createDelayMs = 0,
   now?: () => Date,
 ): Promise<void> {
-  const keyFile = await Deno.makeTempFile({ prefix: "bakery-sandbox-key-" });
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
+  const keyFile = await makeTempFile({ prefix: "bakery-sandbox-key-" });
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const fixture = await openInstallationFixture(true, {
     sandboxes: slowToStart(
       {
@@ -59,7 +61,7 @@ async function withSandboxRoutes(
   } finally {
     await deleteProviders(fixture);
     await fixture.finish();
-    await Deno.remove(keyFile);
+    await rm(keyFile);
   }
 }
 

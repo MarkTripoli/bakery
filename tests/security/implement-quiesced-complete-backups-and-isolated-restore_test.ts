@@ -37,6 +37,7 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { readFile, writeFile } from "node:fs/promises";
 
 /**
  * #49 [B15.03] acceptance, the authorization and credential boundaries of
@@ -262,7 +263,7 @@ Deno.test("the secrets key is never in a backup set: the set holds its id and fi
       [...raw].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
     ];
     for (const entry of await entries(set)) {
-      const bytes = await Deno.readTextFile(join(set, entry));
+      const bytes = await readFile(join(set, entry), "utf8");
       for (const needle of needles) {
         assert(!bytes.includes(needle), `${entry} holds the secrets key`);
       }
@@ -271,7 +272,7 @@ Deno.test("the secrets key is never in a backup set: the set holds its id and fi
       assert(!done.stdout.includes(needle) && !done.stderr.includes(needle));
     }
     const manifest = JSON.parse(
-      await Deno.readTextFile(join(set, "manifest.json")),
+      await readFile(join(set, "manifest.json"), "utf8"),
     ) as Manifest;
     const identity = manifest.stores.find((store) =>
       store.id === "secrets-key-identity"
@@ -285,7 +286,7 @@ Deno.test("the secrets key is never in a backup set: the set holds its id and fi
       true,
     );
     const other = join(box.dir, "other.key");
-    await Deno.writeTextFile(other, "a key from another installation");
+    await writeFile(other, "a key from another installation");
     const wrong = await verifyBackupDirectory(set, { keyFile: other });
     assertEquals(wrong.complete, false);
     assert(wrong.problems.length > 0);

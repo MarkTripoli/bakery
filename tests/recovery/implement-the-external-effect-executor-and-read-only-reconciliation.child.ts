@@ -1,3 +1,4 @@
+import process from "node:process";
 import { z } from "zod";
 import {
   closePgDatabase,
@@ -28,7 +29,7 @@ const ConfigSchema = z.strictObject({
   snapshot: z.unknown().describe("Authority snapshot the parent's rig serves."),
 }).describe("Child process configuration written by the recovery test.");
 
-const config = ConfigSchema.parse(JSON.parse(Deno.env.get("EFFECT_CHILD")!));
+const config = ConfigSchema.parse(JSON.parse(process.env["EFFECT_CHILD"]!));
 const database = openPgDatabase(config.databaseUrl);
 const port = {
   load: () => Promise.resolve(config.snapshot as AuthoritySnapshot),

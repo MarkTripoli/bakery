@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   ensureCoherent,
@@ -141,7 +142,7 @@ const BROKEN: Broken[] = [
     code: "key_mismatch",
     breakIt: async (f) => {
       const other = join(f.dir, "other.key");
-      await Deno.writeTextFile(other, "another installation's key");
+      await writeFile(other, "another installation's key");
       return { keyFile: other };
     },
   },
@@ -150,7 +151,7 @@ const BROKEN: Broken[] = [
     check: "checksums",
     code: "set_incomplete",
     breakIt: async (f) => {
-      await Deno.remove(join(f.set, "inngest.dump.age"));
+      await rm(join(f.set, "inngest.dump.age"));
       return {};
     },
   },
@@ -172,7 +173,7 @@ const BROKEN: Broken[] = [
     check: "manifest",
     code: "set_incomplete",
     breakIt: async (f) => {
-      await Deno.writeTextFile(
+      await writeFile(
         join(f.set, INCOMPLETE_FILE),
         JSON.stringify({
           format: 1,
@@ -239,7 +240,7 @@ Deno.test("a failed store capture leaves no set at all, and a set backup.sh coul
   });
   await withSandbox({}, async (box) => {
     // The manifest builder is missing: the dumps are kept as an incomplete set.
-    await Deno.remove(join(box.bin, "node"));
+    await rm(join(box.bin, "node"));
     const tools = await toolsWithoutNode(box.dir);
     const unfinished = await box.run({ PATH: `${box.bin}:${tools}` });
     assertEquals(unfinished.code, 70, unfinished.stderr);
@@ -256,7 +257,7 @@ Deno.test("a failed store capture leaves no set at all, and a set backup.sh coul
       return Promise.resolve({ code: 0, stdout: "", stderr: "" });
     };
     const scratchRoot = join(box.dir, "scratch");
-    await Deno.mkdir(scratchRoot);
+    await mkdir(scratchRoot);
     const outcome = await runDrill({
       directory: set,
       identityFile: join(box.dir, "identity.txt"),

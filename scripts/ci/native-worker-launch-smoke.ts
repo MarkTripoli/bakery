@@ -7,6 +7,11 @@ import {
   type CgroupLease,
   provisionDelegatedCgroupV2,
 } from "../lib/cgroup-v2.ts";
+import {
+  HostProfileMissing,
+  isHostProfileMissing,
+  reportSkip,
+} from "./native-worker-host-profile.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
 const workerPath = `${
@@ -666,6 +671,9 @@ try {
       ]);
       if (result !== undefined) {
         const [stdout, stderr] = await output;
+        if (isHostProfileMissing(result.status.code, `${stdout}\n${stderr}`)) {
+          throw new HostProfileMissing();
+        }
         throw new Error(
           `NATIVE_PRODUCTION_WORKER_EXITED_EARLY:${result.status.code}\n${stdout}\n${stderr}`,
         );
@@ -817,6 +825,9 @@ try {
   console.log("native child and descendant cleanup confirmed");
   console.log("NATIVE_WORKER_CGROUP_SMOKE_PASSED");
   smokePassed = true;
+} catch (error) {
+  if (!(error instanceof HostProfileMissing)) throw error;
+  reportSkip(error.message);
 } finally {
   const cleanupErrors: unknown[] = [];
   const attemptCleanup = async (cleanup: () => Promise<void>) => {

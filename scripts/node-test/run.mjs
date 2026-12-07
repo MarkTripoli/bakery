@@ -196,6 +196,9 @@ async function worker() {
       if (line.includes("# SKIP")) {
         process.stdout.write(`skipped in ${result.file}: ${line.trim()}\n`);
       }
+      if (line.trimStart().startsWith("::warning ")) {
+        process.stdout.write(`${line.trimStart()}\n`);
+      }
     }
     if (result.hung !== undefined) {
       hungFiles.push(result.file);
