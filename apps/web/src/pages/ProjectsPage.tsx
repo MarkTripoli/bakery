@@ -221,7 +221,7 @@ export function ProjectsPage() {
   const newApplicationButton = canManage
     ? (
       <UI.Button
-        variant="secondary"
+        variant="quiet"
         disabled={offline}
         onClick={() => open({ kind: "application", application: null })}
       >
@@ -245,14 +245,7 @@ export function ProjectsPage() {
         />
       </ShellSlot>
       {!phone && canManage && !empty
-        ? (
-          <ShellSlot name="actions">
-            <UI.Inline gap="compact">
-              {newApplicationButton}
-              {addButton}
-            </UI.Inline>
-          </ShellSlot>
-        )
+        ? <ShellSlot name="actions">{addButton}</ShellSlot>
         : null}
       <UI.SettingsContent data-testid="projects-page" variant="wide">
         <UI.PageHeader
@@ -260,14 +253,7 @@ export function ProjectsPage() {
           flush
           title={translate("projects.list.title" as never)}
           subtitle={translate("projects.list.description" as never)}
-          actions={phone && canManage && !empty
-            ? (
-              <UI.Stack gap="compact">
-                {addButton}
-                {newApplicationButton}
-              </UI.Stack>
-            )
-            : null}
+          actions={phone && canManage && !empty ? addButton : null}
         />
         {offline && !loading
           ? (
@@ -533,6 +519,7 @@ export function ProjectsPage() {
                   </UI.Button>
                 )
                 : null}
+              {canManage && !empty ? newApplicationButton : null}
               {hasArchived(applicationItems, repositoryItems)
                 ? (
                   <UI.Button

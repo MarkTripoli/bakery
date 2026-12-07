@@ -491,7 +491,7 @@ export function RepositoryPage(
                     !connectionWorks)
                   ? (
                     <UI.Button
-                      variant="text"
+                      variant="quiet"
                       onClick={() =>
                         void navigate({
                           to: "/settings/organization/integrations",
@@ -538,7 +538,7 @@ export function RepositoryPage(
                   ? phone ? undefined : choose
                   : (
                     <UI.Button
-                      variant="text"
+                      variant="quiet"
                       disabled={profiles.state !== "ready" || archived}
                       onClick={openSheet}
                     >

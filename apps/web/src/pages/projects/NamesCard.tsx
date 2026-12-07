@@ -103,7 +103,7 @@ export function NamesCard(
         ? (
           <UI.InlineNotice tone="error" role="alert">
             {translate("projects.repository.names.error" as never)}{" "}
-            <UI.Button variant="text" onClick={() => void query.refetch()}>
+            <UI.Button variant="quiet" onClick={() => void query.refetch()}>
               {translate("projects.repository.names.retry" as never)}
             </UI.Button>
           </UI.InlineNotice>

@@ -23,9 +23,9 @@ function Badge(
   const badge = repositoryBadge(repository);
   if (badge === null) return null;
   return (
-    <UI.Badge tone="neutral">
+    <UI.StatusLabel status={badge === "archived" ? "disabled" : "degraded"}>
       {translate(`projects.list.badge.${badge}` as never)}
-    </UI.Badge>
+    </UI.StatusLabel>
   );
 }
 
@@ -41,7 +41,7 @@ function RowAction(
   const name = repositoryName(repository);
   return (
     <UI.Button
-      variant={setUp ? "primary" : "secondary"}
+      variant="secondary"
       aria-label={translate(
         (setUp
           ? "projects.list.row.setUpNamed"
@@ -123,6 +123,7 @@ export function ProjectRows(
           header: translate("projects.list.column.repository" as never),
           cell: (row) => (
             <UI.CellStack
+              mono
               title={repositoryName(row)}
               detail={line(row, translate)}
             />

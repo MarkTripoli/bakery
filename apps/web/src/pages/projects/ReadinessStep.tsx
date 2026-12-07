@@ -470,7 +470,7 @@ export function ReadinessStep(
     summary = translate("projects.repository.check.unreadable" as never);
     quiet = (
       <UI.Button
-        variant="text"
+        variant="quiet"
         onClick={info.refetch}
       >
         {translate("projects.repository.check.retry" as never)}

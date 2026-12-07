@@ -110,6 +110,7 @@ for (
       await expect(page.getByText("acme/legacy")).toHaveCount(0);
       await page.mouse.move(700, 700);
       await shot(page, "projects-list");
+      await still(page, "projects-list");
     });
 
     test("a row's button opens that repository's page", async ({ page }) => {
@@ -163,6 +164,7 @@ for (
         .toBeVisible();
       await page.mouse.move(700, 700);
       await shot(page, "projects-empty");
+      await still(page, "projects-empty");
     });
 
     test("without a GitHub connection the empty list says to connect GitHub first", async ({ page }) => {
@@ -170,6 +172,28 @@ for (
       await expect(page.getByText("Connect GitHub first")).toBeVisible();
       await expect(page.getByRole("button", { name: "Open Integrations" }))
         .toBeVisible();
+      await still(page, "projects-connect-first");
+    });
+
+    test("while the list loads, rows are held and nothing says it is empty", async ({ page }) => {
+      await projectsFixture(page, WORLD);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        (url) => url.pathname === "/v1/repositories",
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.goto("/projects");
+      await expect(page.getByText("Loading projects.")).toBeAttached();
+      await expect(page.getByText("No repositories yet")).toHaveCount(0);
+      await still(page, "projects-loading");
+      release();
+      await expect(section(page, "Payments")).toContainText("acme/ledger");
     });
 
     test("Add repository with no GitHub connection says to connect GitHub first", async ({ page }) => {
@@ -192,6 +216,33 @@ for (
       await expect(page).toHaveURL("/settings/organization/integrations");
     });
 
+    test("Add repository is the one primary action and New application waits after the list", async ({ page }) => {
+      await open(page);
+      await expect(page.getByRole("button", { name: "Add repository" }))
+        .toHaveCount(1);
+      const last = await page.locator("[data-application-id]").last()
+        .boundingBox();
+      const newApplication = await page.getByRole("button", {
+        name: "New application",
+      }).boundingBox();
+      expect(newApplication!.y).toBeGreaterThan(last!.y + last!.height - 1);
+    });
+
+    test("a repository's name is set in the code face and its status is a status label", async ({ page }) => {
+      await open(page);
+      const ledger = section(page, "Payments").locator(
+        "[data-repository-id]",
+      ).first();
+      const name = ledger.getByText("acme/ledger").first();
+      await expect(name).toBeVisible();
+      const family = await name.evaluate((node) =>
+        getComputedStyle(node).fontFamily
+      );
+      expect(family).toMatch(/mono|code|courier/i);
+      await expect(ledger.locator('[data-ui-component="statusLabel"]'))
+        .toContainText("Not set up");
+    });
+
     test("a member reads the list and cannot add or change anything", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" });
       await expect(section(page, "Payments")).toBeVisible();
@@ -201,6 +252,7 @@ for (
         .toHaveCount(0);
       await expect(page.getByRole("button", { name: /^More actions for/ }))
         .toHaveCount(0);
+      await still(page, "projects-member");
     });
 
     test("Add repository offers what the connection lists, shows what is already added and keeps it off the list", async ({ page }) => {

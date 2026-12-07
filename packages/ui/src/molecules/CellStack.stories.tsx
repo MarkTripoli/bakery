@@ -15,7 +15,7 @@ export const Contract: StoryObj = {
         icon={<IconGlyph name="applications" size="medium" />}
         title="Northwind storefront"
       />
-      <CellStack title="northwind/payments" />
+      <CellStack mono title="northwind/payments" />
     </>
   ),
 };

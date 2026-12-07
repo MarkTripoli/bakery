@@ -149,7 +149,7 @@ export function NamesSheet(
                     {isActive(binding)
                       ? (
                         <UI.Button
-                          variant="text"
+                          variant="quiet"
                           disabled={disabled}
                           aria-label={translate(
                             "projects.repository.names.row.edit" as never,
@@ -164,7 +164,7 @@ export function NamesSheet(
                       )
                       : null}
                     <UI.Button
-                      variant="text"
+                      variant="quiet"
                       disabled={disabled}
                       aria-label={translate(
                         (isActive(binding)

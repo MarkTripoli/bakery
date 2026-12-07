@@ -2128,6 +2128,9 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+.ui-cell-stack--mono .ui-cell-stack__title {
+  font-family: var(--font-code);
+}
 .ui-cell-stack__title {
   color: var(--ink-primary);
   font: var(--text-list);

@@ -70,7 +70,7 @@ export function SupportDetails(
   return (
     <UI.Stack gap="compact" data-testid="support-details">
       <UI.Button
-        variant="text"
+        variant="quiet"
         aria-expanded={open}
         aria-controls={`${id}-details`}
         onClick={() => setOpen(!open)}

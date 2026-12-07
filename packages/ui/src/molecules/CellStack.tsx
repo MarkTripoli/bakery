@@ -9,16 +9,19 @@ export type CellStackProps =
     detail?: ReactNode;
     /** Leading glyph before the lines. */
     icon?: ReactNode;
+    mono?: boolean;
     title: ReactNode;
   };
 
 /** The first cell of a list row: optional glyph, title and one muted line. */
 export function CellStack(
-  { detail, icon, title, ...props }: CellStackProps,
+  { detail, icon, mono = false, title, ...props }: CellStackProps,
 ) {
   return (
     <span
-      className="ui-cell-stack"
+      className={["ui-cell-stack", mono ? "ui-cell-stack--mono" : ""].filter(
+        Boolean,
+      ).join(" ")}
       {...props}
       data-state="default"
       data-ui-component="cellStack"

@@ -295,7 +295,7 @@ export function WorkingSettingsSheet(
             : (
               <>
                 <UI.Button
-                  variant="text"
+                  variant="quiet"
                   aria-expanded={advanced}
                   aria-controls={`${id}-advanced`}
                   onClick={() => setAdvanced(!advanced)}
