@@ -132,9 +132,10 @@ export function LineChart(
               ? (
                 <text
                   className="ui-line-chart__band-label"
+                  dominantBaseline="middle"
                   textAnchor="middle"
                   x={band.left + band.width / 2}
-                  y={PAD.top + 16}
+                  y={PAD.top + plotHeight / 2}
                 >
                   {band.gap.label}
                 </text>
