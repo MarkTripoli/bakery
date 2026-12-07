@@ -1,13 +1,16 @@
 import { Command } from "@bakery/config/process";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PluginJobLimits } from "./plugin-job-runtime.ts";
+import {
+  PluginCodeRejected,
+  type PluginJobLimits,
+} from "./plugin-job-runtime.ts";
 
 export const TYPESCRIPT_SOURCE_MOUNT = "/tmp/bakery-typescript-source";
 export const TYPESCRIPT_HOOK_MOUNT = "/tmp/bakery-typescript-hook";
 const HOOK_FILE = "load-stripped.mjs";
-const TYPESCRIPT_FILE = /\.(?:c|m)?ts$/;
+const TYPESCRIPT_ENTRY = /\.(?:c|m)?ts$/;
 
 export const STRIP_LIMITS: PluginJobLimits = {
   cpus: 1,
@@ -35,10 +38,11 @@ async function copyTree(from, to) {
   for (const entry of await readdir(from, { withFileTypes: true })) {
     const input = join(from, entry.name);
     const output = join(to, entry.name);
-    const typed = /\\.(c|m)?ts$/.exec(entry.name);
+    const typed = /\\.d\\.(c|m)?ts$/.test(entry.name) ? null : /\\.(c|m)?ts$/.exec(entry.name);
     if (entry.isDirectory()) await copyTree(input, output);
     else if (!entry.isFile()) continue;
     else if (typed) {
+      await copyFile(input, output);
       const stripped = output + suffix[(typed[1] ?? "") + "ts"];
       if (await lstat(join(from, entry.name + suffix[(typed[1] ?? "") + "ts"])).then(() => true, () => false)) {
         fail("TYPESCRIPT_STRIP_NAME_TAKEN", stripped);
@@ -61,22 +65,20 @@ import { registerHooks } from "node:module";
 const suffix = { ts: ".js", mts: ".mjs", cts: ".cjs" };
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    const typed = /\\.(c|m)?ts$/.exec(specifier);
-    if (!typed) return nextResolve(specifier, context);
-    return nextResolve(specifier + suffix[(typed[1] ?? "") + "ts"], context);
+    const resolved = nextResolve(specifier, context);
+    if (/\\.d\\.(c|m)?ts$/.test(resolved.url)) return resolved;
+    const typed = /\\.(c|m)?ts$/.exec(resolved.url);
+    if (!typed) return resolved;
+    return {
+      url: resolved.url + suffix[(typed[1] ?? "") + "ts"],
+      shortCircuit: true,
+    };
   },
 });
 `;
 
-export async function holdsTypeScript(directory: string): Promise<boolean> {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      if (await holdsTypeScript(join(directory, entry.name))) return true;
-    } else if (entry.isFile() && TYPESCRIPT_FILE.test(entry.name)) {
-      return true;
-    }
-  }
-  return false;
+export function runsTypeScriptEntry(command: readonly string[]): boolean {
+  return command[0] === "node" && TYPESCRIPT_ENTRY.test(command.at(-1) ?? "");
 }
 
 export function withStrippedLoader(
@@ -109,16 +111,22 @@ export type StrippedCode = Readonly<{
   remove(): Promise<void>;
 }>;
 
+export type StripResult = Readonly<{
+  code: number | null;
+  stderr: string;
+  timedOut: boolean;
+}>;
+
 export type StripRunner = (
   args: readonly string[],
   timeoutMs: number,
-) => Promise<{ code: number | null; stderr: string }>;
+) => Promise<StripResult>;
 
 export async function runStripStep(
   bin: string,
   args: readonly string[],
   timeoutMs: number,
-): Promise<{ code: number | null; stderr: string }> {
+): Promise<StripResult> {
   const child = new Command(bin, {
     args: [...args],
     clearEnv: true,
@@ -127,7 +135,9 @@ export async function runStripStep(
     stdout: "null",
     stderr: "piped",
   }).spawn();
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     try {
       child.kill("SIGKILL");
     } catch {
@@ -139,6 +149,7 @@ export async function runStripStep(
     return {
       code: out.code,
       stderr: new TextDecoder().decode(out.stderr).slice(0, 2000),
+      timedOut,
     };
   } finally {
     clearTimeout(timer);
@@ -180,11 +191,15 @@ export async function stripTypeScriptInBoundary(
       TYPESCRIPT_SOURCE_MOUNT,
       options.codeMount,
     ], STRIP_LIMITS.timeoutMs);
+    if (result.timedOut) {
+      throw new PluginCodeRejected(
+        `TYPESCRIPT_STRIP_TIMEOUT: stripping types took longer than ${STRIP_LIMITS.timeoutMs} ms`,
+      );
+    }
     if (result.code !== 0) {
-      throw new Error(
-        `TYPESCRIPT_STRIP_FAILED:${
-          result.code ?? "killed"
-        }:${result.stderr.trim()}`,
+      throw new PluginCodeRejected(
+        result.stderr.trim().split("\n").at(-1) ||
+          `TYPESCRIPT_STRIP_FAILED: the strip step exited ${result.code}`,
       );
     }
     return { codeDir, hookDir, remove };

@@ -41,6 +41,8 @@ export type ContainmentProbe =
 /** Where a runtime that names no mount puts the job's code. */
 export const DEFAULT_CODE_MOUNT = "/code";
 
+export class PluginCodeRejected extends Error {}
+
 /** What the host hands a runtime to start one job. */
 export type PluginJobSpec = Readonly<{
   /** Names the container or process so a stuck one can be found and removed. */
@@ -99,6 +101,7 @@ export type PluginJobEnd =
   }>
   | Readonly<{ kind: "aborted" }>
   | Readonly<{ kind: "start_failed" }>
+  | Readonly<{ kind: "code_rejected"; reason: string }>
   | Readonly<{ kind: "unsupported"; reason: string }>
   | Readonly<{ kind: "timeout" }>
   | Readonly<{ kind: "output_limit" }>
@@ -155,8 +158,10 @@ export async function runPluginJob(
   let job: RunningPluginJob;
   try {
     job = await input.runtime.start(input.spec);
-  } catch {
-    // The runtime removed anything it half-made before throwing.
+  } catch (error) {
+    if (error instanceof PluginCodeRejected) {
+      return { kind: "code_rejected", reason: error.message };
+    }
     return { kind: "start_failed" };
   }
   const { limits } = input.spec;

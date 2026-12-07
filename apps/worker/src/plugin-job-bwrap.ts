@@ -14,8 +14,8 @@ import type {
   RunningPluginJob,
 } from "./plugin-job-runtime.ts";
 import {
-  holdsTypeScript,
   runStripStep,
+  runsTypeScriptEntry,
   STRIP_LIMITS,
   type StripRunner,
   stripTypeScriptInBoundary,
@@ -259,8 +259,7 @@ export function createBwrapRuntime(
     },
 
     async start(spec: PluginJobSpec): Promise<RunningPluginJob> {
-      const stripped = spec.command[0] === "node" &&
-          await holdsTypeScript(spec.codeDir)
+      const stripped = runsTypeScriptEntry(spec.command)
         ? await stripTypeScriptInBoundary({
           codeDir: spec.codeDir,
           codeMount: BWRAP_CODE_MOUNT,

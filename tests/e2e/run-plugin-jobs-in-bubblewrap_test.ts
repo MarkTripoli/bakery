@@ -12,6 +12,7 @@ import {
   type PluginJobLimits,
   runPluginJob,
 } from "../../apps/worker/src/plugin-job-runtime.ts";
+import { runStripStep } from "../../apps/worker/src/plugin-job-typescript.ts";
 
 /**
  * Plugin jobs under bubblewrap (#29, B14.02, slice B). Bubblewrap needs
@@ -432,3 +433,37 @@ bwrapTest(
     });
   },
 );
+
+bwrapTest(
+  "a JavaScript job runs as before beside declaration files and TypeScript it only reads as data",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.js":
+          'const fs = require("node:fs");\nconsole.log(fs.readFileSync(__dirname + "/template.ts", "utf8").trim());\n',
+        "index.d.ts": "declare const value: number;\nexport = value;\n",
+        "template.ts": "export const greeting: string = 'hi';",
+      }, "main.js"),
+      { code: 0, lines: ["export const greeting: string = 'hi';"] },
+    );
+  },
+);
+
+bwrapTest(
+  "a TypeScript job whose stripped file name is already taken is refused by name",
+  async () => {
+    const error = await runEntry({
+      "main.ts": "console.log(1 as number);\n",
+      "main.ts.js": "console.log(2);\n",
+    }, "main.ts").then(() => null, (reason: Error) => reason);
+    assert(error !== null);
+    assertStringIncludes(error.message, "TYPESCRIPT_STRIP_NAME_TAKEN");
+  },
+);
+
+bwrapTest("the strip step is killed when it outlives its budget", async () => {
+  const started = Date.now();
+  const result = await runStripStep("/usr/bin/sleep", ["5"], 100);
+  assertEquals(result.timedOut, true);
+  assertEquals(Date.now() - started < 4000, true);
+});

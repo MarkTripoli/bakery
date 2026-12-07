@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import {
   executePluginJob,
   outcomeFor,
@@ -192,6 +192,19 @@ Deno.test("each way a job can end is a distinct, truthful outcome", () => {
     "DEPENDENCY_UNAVAILABLE",
   );
   assertEquals(code({ kind: "start_failed" }), "DEPENDENCY_UNAVAILABLE");
+  assertEquals(
+    code({ kind: "code_rejected", reason: "TYPESCRIPT_STRIP_FAILED:main.ts" }),
+    "UNPROCESSABLE",
+  );
+  assertStringIncludes(
+    JSON.stringify(
+      outcomeFor({
+        kind: "code_rejected",
+        reason: "TYPESCRIPT_STRIP_FAILED:main.ts",
+      }),
+    ),
+    "TYPESCRIPT_STRIP_FAILED:main.ts",
+  );
   assertEquals(code({ kind: "output_limit" }), "UNPROCESSABLE");
   assertEquals(
     code({ kind: "protocol_violation", detail: "d" }),
