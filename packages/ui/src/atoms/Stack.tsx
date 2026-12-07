@@ -18,7 +18,6 @@ export type StackProps =
      * that belong to the line above sit under it and wrap there too.
      */
     inset?: "indent";
-    /** `card` sets the stack on a bordered, rounded surface of its own. */
     surface?: "card";
     /**
      * The underlying `div`. `HTMLAttributes` carries no `ref`, and React 19
