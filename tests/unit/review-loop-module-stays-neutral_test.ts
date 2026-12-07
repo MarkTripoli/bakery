@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { REPOSITORY_RULE_MODES } from "../../packages/contracts/src/repository-rules.ts";
@@ -40,7 +41,7 @@ function specifiers(text: string): string[] {
   return found;
 }
 
-Deno.test("the review loop module imports neither the delivery pack nor integrations", () => {
+test("the review loop module imports neither the delivery pack nor integrations", () => {
   const files = sourceFiles();
   assert(files.length > 0, "the review loop module has no source files");
   for (const file of files) {
@@ -77,7 +78,7 @@ Deno.test("the review loop module imports neither the delivery pack nor integrat
   }
 });
 
-Deno.test("the review loop module exports what chapter 25 says it owns, and nothing git-shaped", () => {
+test("the review loop module exports what chapter 25 says it owns, and nothing git-shaped", () => {
   assertEquals(Object.keys(reviewLoop).sort(), [
     "DECISION_REVIEW_STATUSES",
     "FINDINGS_SUB_REASONS",
@@ -112,7 +113,7 @@ Deno.test("the review loop module exports what chapter 25 says it owns, and noth
   }
 });
 
-Deno.test("the pack no longer holds the moved files, so delivery imports the module one way", () => {
+test("the pack no longer holds the moved files, so delivery imports the module one way", () => {
   for (
     const gone of [
       "repair-loop.ts",
@@ -129,6 +130,6 @@ Deno.test("the pack no longer holds the moved files, so delivery imports the mod
   }
 });
 
-Deno.test("the loop reads the same enforcement modes a repository rule has", () => {
+test("the loop reads the same enforcement modes a repository rule has", () => {
   assertEquals([...reviewLoop.REQUIREMENT_MODES], [...REPOSITORY_RULE_MODES]);
 });

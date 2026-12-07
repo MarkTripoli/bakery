@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { createHmac } from "node:crypto";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   SLACK_OIDC_ISSUER,
   type SlackIdentityExpectation,
@@ -134,7 +135,7 @@ async function reasonOf(
   return result.reason;
 }
 
-Deno.test("a valid token yields the workspace and the stable Slack user, and nothing from the token itself", async () => {
+test("a valid token yields the workspace and the stable Slack user, and nothing from the token itself", async () => {
   const result = await verify(await sign(validClaims()));
   assert(result.ok);
   assertEquals(result.identity, {
@@ -147,7 +148,7 @@ Deno.test("a valid token yields the workspace and the stable Slack user, and not
   assertEquals(Object.keys(result).sort(), ["identity", "ok"]);
 });
 
-Deno.test("an enterprise id is kept when the installation has the same one, and a mismatch either way is refused", async () => {
+test("an enterprise id is kept when the installation has the same one, and a mismatch either way is refused", async () => {
   const withEnterprise = {
     ...validClaims(),
     "https://slack.com/enterprise_id": "E0ENT1",
@@ -180,7 +181,7 @@ Deno.test("an enterprise id is kept when the installation has the same one, and 
   );
 });
 
-Deno.test("each claim that must match is refused when it does not, with its own reason", async () => {
+test("each claim that must match is refused when it does not, with its own reason", async () => {
   const cases: Array<[string, Record<string, unknown>, string]> = [
     ["wrong issuer", { iss: "https://evil.example" }, "wrong_issuer"],
     [
@@ -248,7 +249,7 @@ Deno.test("each claim that must match is refused when it does not, with its own 
   }
 });
 
-Deno.test("the subject has to be a Slack user id; a handle, an email or a name proves nothing", async () => {
+test("the subject has to be a Slack user id; a handle, an email or a name proves nothing", async () => {
   for (
     const sub of [
       "alice",
@@ -297,7 +298,7 @@ Deno.test("the subject has to be a Slack user id; a handle, an email or a name p
   assert((await verify(await sign(bare))).ok);
 });
 
-Deno.test("time: a token is valid inside its window with a small allowance, and not outside it", async () => {
+test("time: a token is valid inside its window with a small allowance, and not outside it", async () => {
   const at = (claims: Record<string, unknown>, now = NOW) =>
     sign({ ...validClaims(), ...claims }).then((t) => verify(t, {}, keys, now));
   // Expiry: inside, on the edge, within the skew allowance, then past it.
@@ -352,7 +353,7 @@ Deno.test("time: a token is valid inside its window with a small allowance, and 
   }
 });
 
-Deno.test("an algorithm other than RS256 is refused, including none and the key-confusion attack", async () => {
+test("an algorithm other than RS256 is refused, including none and the key-confusion attack", async () => {
   const claims = validClaims();
   const forge = (header: Record<string, unknown>, signature: string) =>
     `${segment(header)}.${segment(claims)}.${signature}`;
@@ -418,7 +419,7 @@ Deno.test("an algorithm other than RS256 is refused, including none and the key-
   );
 });
 
-Deno.test("header members that would make a verifier fetch or trust its own key are refused", async () => {
+test("header members that would make a verifier fetch or trust its own key are refused", async () => {
   for (
     const extra of [
       { jku: "https://evil.example/keys.json" },
@@ -444,7 +445,7 @@ Deno.test("header members that would make a verifier fetch or trust its own key 
   );
 });
 
-Deno.test("only a key Slack published for this kid can verify, and only a strong RSA signing key", async () => {
+test("only a key Slack published for this kid can verify, and only a strong RSA signing key", async () => {
   const token = await sign(validClaims());
   assertEquals((await verify(token, {}, [])).ok, false);
   // The signature is by another key under the same kid.
@@ -486,7 +487,7 @@ Deno.test("only a key Slack published for this kid can verify, and only a strong
   assertEquals((await verify(weak, {}, [keyOf(small)])).ok, false);
 });
 
-Deno.test("any change to the token, in any character, makes it fail", async () => {
+test("any change to the token, in any character, makes it fail", async () => {
   const token = await sign(validClaims());
   const base64 =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -507,7 +508,7 @@ Deno.test("any change to the token, in any character, makes it fail", async () =
   assert(checked > 600, `only ${checked} positions checked`);
 });
 
-Deno.test("claims cannot be swapped under a signature made for other claims", async () => {
+test("claims cannot be swapped under a signature made for other claims", async () => {
   const good = await sign(validClaims());
   const other_ = await sign({
     ...validClaims(),
@@ -525,7 +526,7 @@ Deno.test("claims cannot be swapped under a signature made for other claims", as
   );
 });
 
-Deno.test("the encoding is strict: padding, standard base64, whitespace, a short or long signature and extra segments are all refused", async () => {
+test("the encoding is strict: padding, standard base64, whitespace, a short or long signature and extra segments are all refused", async () => {
   // A run of > guarantees the payload's base64url has "-" in it, which the
   // standard alphabet spells "+"; without one the swap below would change nothing.
   const token = await sign({ ...validClaims(), pad: ">".repeat(15) });
@@ -584,7 +585,7 @@ Deno.test("the encoding is strict: padding, standard base64, whitespace, a short
   );
 });
 
-Deno.test("structurally hostile tokens are refused, not thrown", async () => {
+test("structurally hostile tokens are refused, not thrown", async () => {
   const header = segment({ alg: "RS256", typ: "JWT", kid: KID });
   const hostile: unknown[] = [
     undefined,
@@ -661,7 +662,7 @@ Deno.test("structurally hostile tokens are refused, not thrown", async () => {
   }
 });
 
-Deno.test("a refusal is a reason code and never echoes the token, the nonce or the user", async () => {
+test("a refusal is a reason code and never echoes the token, the nonce or the user", async () => {
   const secrets = [
     expectation.nonce,
     "U0USER123",
@@ -687,7 +688,7 @@ Deno.test("a refusal is a reason code and never echoes the token, the nonce or t
   }
 });
 
-Deno.test("the nonce comparison does not depend on where the strings differ", async () => {
+test("the nonce comparison does not depend on where the strings differ", async () => {
   // Not a timing measurement, which would be flaky; this pins the property the
   // implementation relies on: strings of different length never compare equal
   // and equal-length strings are compared in full.
@@ -715,7 +716,7 @@ Deno.test("the nonce comparison does not depend on where the strings differ", as
   );
 });
 
-Deno.test("verification touches no network and no secret: it needs only the token, the expectation and the keys", async () => {
+test("verification touches no network and no secret: it needs only the token, the expectation and the keys", async () => {
   // The function takes the key set as data. If it fetched a key set itself, a
   // call with an empty set would still succeed, which this asserts it does not.
   const token = await sign(validClaims());
@@ -723,7 +724,7 @@ Deno.test("verification touches no network and no secret: it needs only the toke
   assert((await verify(token, {}, keys)).ok);
 });
 
-Deno.test("an even or tiny public exponent is refused as a key, and the usual 65537 is accepted", async () => {
+test("an even or tiny public exponent is refused as a key, and the usual 65537 is accepted", async () => {
   const token = await sign(validClaims());
   // The same modulus with exponents that make a signature trivial to forge:
   // 65536 is even (three bytes, so it passes a length check alone), 1 and 0 are
@@ -744,7 +745,7 @@ Deno.test("an even or tiny public exponent is refused as a key, and the usual 65
   assertEquals(main.jwk.e, "AQAB");
 });
 
-Deno.test("a token over the length limit is refused even when it is otherwise perfect", async () => {
+test("a token over the length limit is refused even when it is otherwise perfect", async () => {
   const small_ = await sign({ ...validClaims(), pad: "x".repeat(2000) });
   assert(
     (await verify(small_)).ok,
@@ -760,7 +761,7 @@ Deno.test("a token over the length limit is refused even when it is otherwise pe
   assertEquals(result.reason, "malformed");
 });
 
-Deno.test("an expectation that binds nothing is refused even when the token matches it exactly", async () => {
+test("an expectation that binds nothing is refused even when the token matches it exactly", async () => {
   // Each of these would "match" a token built to agree with it, so only the
   // expectation check itself can refuse them.
   const cases: Array<

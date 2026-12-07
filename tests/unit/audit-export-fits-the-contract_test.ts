@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AUDIT_EXPORT_MAX_BYTES,
   AUDIT_EXPORT_MAX_ROWS,
@@ -52,7 +53,7 @@ function exportOf(rows: AuditRow[]) {
   );
 }
 
-Deno.test("an export of 1,000 audit events over 30 days fits the AuditExport contract", async () => {
+test("an export of 1,000 audit events over 30 days fits the AuditExport contract", async () => {
   const exported = await exportOf(auditRows(1_000));
   const parsed = contractSchemas.AuditExport.safeParse(exported);
   assertEquals(parsed.success, true);
@@ -60,7 +61,7 @@ Deno.test("an export of 1,000 audit events over 30 days fits the AuditExport con
   assertEquals(exported.truncated, false);
 });
 
-Deno.test("an export over the row limit is cut, flagged and still fits the contract", async () => {
+test("an export over the row limit is cut, flagged and still fits the contract", async () => {
   const exported = await exportOf(auditRows(AUDIT_EXPORT_MAX_ROWS + 1));
   const parsed = contractSchemas.AuditExport.safeParse(exported);
   assertEquals(parsed.success, true);
@@ -68,7 +69,7 @@ Deno.test("an export over the row limit is cut, flagged and still fits the contr
   assertEquals(exported.truncated, true);
 });
 
-Deno.test("an export over the byte limit is cut, flagged and still fits the contract", async () => {
+test("an export over the byte limit is cut, flagged and still fits the contract", async () => {
   const exported = await exportOf(
     auditRows(AUDIT_EXPORT_MAX_ROWS, { note: "x".repeat(1_000) }),
   );
@@ -82,7 +83,7 @@ Deno.test("an export over the byte limit is cut, flagged and still fits the cont
   );
 });
 
-Deno.test("the contract refuses content one character past the shared byte limit", () => {
+test("the contract refuses content one character past the shared byte limit", () => {
   const base = {
     filename: "audit-events.jsonl",
     contentType: "application/x-ndjson",

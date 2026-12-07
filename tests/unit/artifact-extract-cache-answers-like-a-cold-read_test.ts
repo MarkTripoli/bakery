@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import { extractArtifactVersion } from "../../apps/server/src/modules/knowledge/extraction.ts";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 
 /**
  * #14 AC2, from qa3's probe on the closed #634: a cache hit must answer exactly
@@ -133,7 +134,7 @@ const REQUESTS: Array<[number, number]> = [
 ];
 
 for (const [startByte, maxBytes] of REQUESTS) {
-  Deno.test(
+  test(
     `a repeated extract of start=${startByte} max=${maxBytes} answers exactly what the first one did`,
     async () => {
       const { transaction } = database();
@@ -158,7 +159,7 @@ for (const [startByte, maxBytes] of REQUESTS) {
   );
 }
 
-Deno.test("only the chunk-aligned full window is written to the cache", async () => {
+test("only the chunk-aligned full window is written to the cache", async () => {
   const { transaction, rows } = database();
   const context = {
     params: { id: VERSION },
@@ -191,7 +192,7 @@ for (
     [0, 10],
   ] as Array<[number, number]>
 ) {
-  Deno.test(
+  test(
     `after the chunk is cached, start=${startByte} max=${maxBytes} still answers like a cold read`,
     async () => {
       const authority = {

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withoutHandoverNotes } from "../../apps/server/src/modules/work/run-query.ts";
 
 const step = (
@@ -11,7 +12,7 @@ const step = (
     output,
   }) as unknown as Parameters<typeof withoutHandoverNotes>[0];
 
-Deno.test("a hidden handover note is removed only where a note is stored (#446)", () => {
+test("a hidden handover note is removed only where a note is stored (#446)", () => {
   const shown = withoutHandoverNotes(step(
     { route: { fromSeat: "writer", fromSummary: "ok" }, verdict: "ok" },
     {
@@ -28,7 +29,7 @@ Deno.test("a hidden handover note is removed only where a note is stored (#446)"
   });
 });
 
-Deno.test("a step with no handover note reads as stored (#446)", () => {
+test("a step with no handover note reads as stored (#446)", () => {
   const stored = step({ route: "review", note: "ok" }, null);
   assertEquals(withoutHandoverNotes(stored), stored);
 });

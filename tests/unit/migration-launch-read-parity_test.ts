@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { normalize } from "node:path/posix";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { BAKERY_MIGRATION_SOURCES } from "../../apps/server/src/migration-sources.ts";
 import { readFile } from "node:fs/promises";
 
@@ -105,7 +106,7 @@ function expectedEntries(roots: string[], prefix: string): string[] {
   return roots.map((root) => `${prefix}${root}`);
 }
 
-Deno.test("every launch path may read every registered migration root", async () => {
+test("every launch path may read every registered migration root", async () => {
   const roots = registeredRoots();
   assert(roots.length > 0, "BAKERY_MIGRATION_SOURCES is empty");
   const subject = roots.join(", ");
@@ -144,7 +145,7 @@ Deno.test("every launch path may read every registered migration root", async ()
   );
 });
 
-Deno.test("neither migrate launch may read the whole repository", async () => {
+test("neither migrate launch may read the whole repository", async () => {
   const pkg = JSON.parse(await readFile(PACKAGE_JSON, "utf8"));
   const fromPackage = allowReadEntries(pkg.scripts.migrate).map((entry) =>
     normalize(`apps/server/${entry}`)

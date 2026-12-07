@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   defineIntegration,
   IntegrationActivationError,
@@ -40,7 +46,7 @@ import {
   snapshotFor,
 } from "../helpers/mock-provider-gate.ts";
 
-Deno.test("a provider package's gate actions are registered under its own gate id", () => {
+test("a provider package's gate actions are registered under its own gate id", () => {
   assertEquals(serverProviderDefects(provider), []);
   const registry = activate();
   const read = registry.findAction(GATE_ID, READ.id, READ.version);
@@ -50,7 +56,7 @@ Deno.test("a provider package's gate actions are registered under its own gate i
   assertEquals(registry.getProviderByIntegrationId(GATE_ID)?.slug, "mockchat");
 });
 
-Deno.test("gate actions for another provider, or another profile, are a provider defect", () => {
+test("gate actions for another provider, or another profile, are a provider defect", () => {
   const foreign = defineServerProvider(manifest, {
     ...provider.impl,
     gate: defineIntegration(gateSource("bakery.other"), handlers),
@@ -71,7 +77,7 @@ Deno.test("gate actions for another provider, or another profile, are a provider
   );
 });
 
-Deno.test("gate actions with no provider package, or a plain definition on a provider's id, stop activation", () => {
+test("gate actions with no provider package, or a plain definition on a provider's id, stop activation", () => {
   const unowned = assertThrows(
     () =>
       activateDeployedIntegrations([], undefined, [], [gate], {
@@ -96,7 +102,7 @@ Deno.test("gate actions with no provider package, or a plain definition on a pro
   );
 });
 
-Deno.test("a provider-tier read goes through the gate with the token the provider mints", async () => {
+test("a provider-tier read goes through the gate with the token the provider mints", async () => {
   const registry = activate();
   const ids = {
     organizationId: crypto.randomUUID(),
@@ -167,7 +173,7 @@ const credentialRequest = (
   ...overrides,
 });
 
-Deno.test("the provider credential port refuses offline runs, missing secrets, other placements and unknown profiles", async () => {
+test("the provider credential port refuses offline runs, missing secrets, other placements and unknown profiles", async () => {
   const stored = encodeSecretSlots({ access_token: "xoxb-2" });
   const port = createProviderCredentialPort({
     providers: { providers: [provider] },
@@ -220,7 +226,7 @@ Deno.test("the provider credential port refuses offline runs, missing secrets, o
   );
 });
 
-Deno.test("a profile a provider's gate serves mints through that provider; any other keeps installation tokens", async () => {
+test("a profile a provider's gate serves mints through that provider; any other keeps installation tokens", async () => {
   const seen: string[] = [];
   const route = routeCredentialsByProfile(
     {
@@ -240,7 +246,7 @@ Deno.test("a profile a provider's gate serves mints through that provider; any o
   assertEquals(seen, ["installation", "provider"]);
 });
 
-Deno.test("stored secret slots round-trip as bytes, and only the slots a strategy names are opened", () => {
+test("stored secret slots round-trip as bytes, and only the slots a strategy names are opened", () => {
   const stored = encodeSecretSlots({ access_token: "tök", refresh_token: "r" });
   const opened = decodeSecretSlots(stored, ["access_token"]);
   assertEquals(Object.keys(opened), ["access_token"]);
@@ -248,7 +254,7 @@ Deno.test("stored secret slots round-trip as bytes, and only the slots a strateg
   assertThrows(() => encodeSecretSlots({ "Bad Slot": "x" }));
 });
 
-Deno.test("two provider gates on one profile, or a definition on a gate's profile, stop activation", () => {
+test("two provider gates on one profile, or a definition on a gate's profile, stop activation", () => {
   const twin = defineIntegration(
     { ...gateSource(), id: "bakery.mockchat2" },
     handlers,
@@ -290,7 +296,7 @@ Deno.test("two provider gates on one profile, or a definition on a gate's profil
   );
 });
 
-Deno.test("a slot store that fails is a dependency failure, not a missing credential", async () => {
+test("a slot store that fails is a dependency failure, not a missing credential", async () => {
   const cause = new Error("connection refused");
   const port = createProviderCredentialPort({
     providers: { providers: [provider] },
@@ -306,7 +312,7 @@ Deno.test("a slot store that fails is a dependency failure, not a missing creden
   assertEquals(error.cause, cause);
 });
 
-Deno.test("a read with no grant is refused before any secret is read or request sent", async () => {
+test("a read with no grant is refused before any secret is read or request sent", async () => {
   const registry = activate();
   const ids = {
     organizationId: crypto.randomUUID(),

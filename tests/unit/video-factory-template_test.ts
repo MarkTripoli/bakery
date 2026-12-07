@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   VIDEO_FACTORY_DEFINITION,
   VIDEO_FACTORY_MAX_RECUTS,
@@ -36,7 +37,7 @@ const stepsOf = (steps: readonly Step[]): Step[] =>
 
 const allSteps = stepsOf(VIDEO_FACTORY_DEFINITION.steps as readonly Step[]);
 
-Deno.test("the video factory preset's digest is the digest of its definition (#442)", async () => {
+test("the video factory preset's digest is the digest of its definition (#442)", async () => {
   const preset = workflowPresetById("video-factory");
   assert(preset);
   assertEquals(
@@ -45,7 +46,7 @@ Deno.test("the video factory preset's digest is the digest of its definition (#4
   );
 });
 
-Deno.test("the video factory compiles and needs no repository (#442)", async () => {
+test("the video factory compiles and needs no repository (#442)", async () => {
   const { result } = await compileWorkflowDocumentDetailed(
     VIDEO_FACTORY_DEFINITION,
     { catalog: defaultWorkflowCompilerCatalog() },
@@ -57,7 +58,7 @@ Deno.test("the video factory compiles and needs no repository (#442)", async () 
   );
 });
 
-Deno.test("every video factory step after the brief has a name and a description, and each but the stop has one stage (#442)", () => {
+test("every video factory step after the brief has a name and a description, and each but the stop has one stage (#442)", () => {
   for (
     const step of allSteps.filter((step) =>
       !["brief", "unapproved"].includes(step.id)
@@ -71,7 +72,7 @@ Deno.test("every video factory step after the brief has a name and a description
   }
 });
 
-Deno.test("every media call carries its own cost cap and the worst case is known before the run (#442)", async () => {
+test("every media call carries its own cost cap and the worst case is known before the run (#442)", async () => {
   const { result } = await compileWorkflowDocumentDetailed(
     VIDEO_FACTORY_DEFINITION,
     { catalog: defaultWorkflowCompilerCatalog() },
@@ -95,7 +96,7 @@ Deno.test("every media call carries its own cost cap and the worst case is known
   );
 });
 
-Deno.test("each re-cut's editor reads the approver's latest note and the cut it was given (#442)", async () => {
+test("each re-cut's editor reads the approver's latest note and the cut it was given (#442)", async () => {
   const recut = (VIDEO_FACTORY_DEFINITION.steps as readonly Readonly<{
     id: string;
     repeat?: {

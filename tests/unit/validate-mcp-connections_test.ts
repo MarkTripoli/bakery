@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
@@ -79,7 +80,7 @@ async function refusedWith(
   }
 }
 
-Deno.test("only an Admin may register an organization connection; a developer may register a personal one", async () => {
+test("only an Admin may register an organization connection; a developer may register a personal one", async () => {
   const create = createMcpConnectionCreator(dependencies);
   for (const scope of [undefined, "organization" as const]) {
     const { context, recorded } = stand({ role: "developer" });
@@ -99,7 +100,7 @@ Deno.test("only an Admin may register an organization connection; a developer ma
   assertEquals(recorded.length, 1);
 });
 
-Deno.test("a connection to a remote server carries no worker host, no integration connection and no tools yet", async () => {
+test("a connection to a remote server carries no worker host, no integration connection and no tools yet", async () => {
   const create = createMcpConnectionCreator(dependencies);
   const cases: [string, Record<string, unknown>, string][] = [
     [
@@ -124,7 +125,7 @@ Deno.test("a connection to a remote server carries no worker host, no integratio
   }
 });
 
-Deno.test("an agent's connection is a personal draft: no secret, no organization scope, before anything is written", async () => {
+test("an agent's connection is a personal draft: no secret, no organization scope, before anything is written", async () => {
   const create = createMcpConnectionCreator(dependencies);
   const cases: [string, Record<string, unknown>, string][] = [
     [
@@ -149,7 +150,7 @@ Deno.test("an agent's connection is a personal draft: no secret, no organization
   }
 });
 
-Deno.test("an update needs its version, names something to change, and never sets degraded", async () => {
+test("an update needs its version, names something to change, and never sets degraded", async () => {
   const update = createMcpConnectionUpdater(dependencies);
   {
     const { context, recorded } = stand({
@@ -182,7 +183,7 @@ Deno.test("an update needs its version, names something to change, and never set
   }
 });
 
-Deno.test("a config schema is enforced when it can be, and refused when it cannot", () => {
+test("a config schema is enforced when it can be, and refused when it cannot", () => {
   const schema = compileConfigSchema({
     type: "object",
     properties: {
@@ -245,7 +246,7 @@ function placementStand(
   return { context, statements };
 }
 
-Deno.test("a local stdio connection is placed on one host of the organization that meets the server's needs (#441)", async () => {
+test("a local stdio connection is placed on one host of the organization that meets the server's needs (#441)", async () => {
   const create = createMcpConnectionCreator(dependencies);
   const HOST = "55555555-5555-4555-8555-555555555555";
   const stdio = { transport: "stdio", required_capabilities: ["mcp-files"] };
@@ -304,7 +305,7 @@ Deno.test("a local stdio connection is placed on one host of the organization th
   assertEquals(insert?.values.at(-1), HOST);
 });
 
-Deno.test("a stdio connection needing the tool gateway is placed on a host that has since installed Claude Code (#1136)", async () => {
+test("a stdio connection needing the tool gateway is placed on a host that has since installed Claude Code (#1136)", async () => {
   const create = createMcpConnectionCreator(dependencies);
   const HOST = "55555555-5555-4555-8555-555555555555";
   const gateway = {

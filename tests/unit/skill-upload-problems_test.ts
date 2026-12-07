@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   SkillUploadInvalid,
   skillUploadIssues,
@@ -63,7 +64,7 @@ async function upload(
   };
 }
 
-Deno.test("an upload with several broken files reports each one by position, in plain words", async () => {
+test("an upload with several broken files reports each one by position, in plain words", async () => {
   const input = await upload([
     { path: "SKILL.md", meant: "# Skill", sent: "# Skill" },
     { path: "notes.md", meant: "the notes", sent: "the notez" },
@@ -88,7 +89,7 @@ Deno.test("an upload with several broken files reports each one by position, in 
   }
 });
 
-Deno.test("a manifest or request problem names the field, not a file", async () => {
+test("a manifest or request problem names the field, not a file", async () => {
   const noLicense = await upload(
     [{ path: "SKILL.md", meant: "# Skill", sent: "# Skill" }],
     null,

@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+} from "../helpers/assert.ts";
 import {
   createSkillSourceAdapterForTest,
   type GitCommandInvocation,
@@ -38,7 +43,7 @@ function sourceResponse(
   };
 }
 
-Deno.test("strong-ETag HTTP proof uses exact request policy and shared validation", async () => {
+test("strong-ETag HTTP proof uses exact request policy and shared validation", async () => {
   const fixture = await createRemoteSkillFixture();
   const archive = await createRemoteSkillArchive(fixture);
   const requests: Array<{ url: string; init: Record<string, unknown> }> = [];
@@ -85,7 +90,7 @@ Deno.test("strong-ETag HTTP proof uses exact request policy and shared validatio
   assertEquals(init.referrerPolicy, "no-referrer");
 });
 
-Deno.test("Git proof fixes argv and environment then retries the persisted commit", async () => {
+test("Git proof fixes argv and environment then retries the persisted commit", async () => {
   const fixture = await createRemoteSkillFixture();
   const invocations: GitCommandInvocation[] = [];
   let resolvedCommit = commit;
@@ -213,7 +218,7 @@ Deno.test("Git proof fixes argv and environment then retries the persisted commi
   );
 });
 
-Deno.test("same HTTP ETag with mutated bytes changes the source proof", async () => {
+test("same HTTP ETag with mutated bytes changes the source proof", async () => {
   const firstFixture = await createRemoteSkillFixture();
   const secondFixture = await createRemoteSkillFixture([
     {
@@ -243,7 +248,7 @@ Deno.test("same HTTP ETag with mutated bytes changes the source proof", async ()
   assertNotEquals(mutated.sourceProofDigest, first.sourceProofDigest);
 });
 
-Deno.test("Run projection preserves workflow compatibility and import null owners", () => {
+test("Run projection preserves workflow compatibility and import null owners", () => {
   const common = {
     id: "00000000-0000-4000-8000-000000000001",
     repository_profile_id: null,
@@ -284,7 +289,7 @@ Deno.test("Run projection preserves workflow compatibility and import null owner
   assertEquals(legacy.skillSourceId, null);
 });
 
-Deno.test("import checkpoints reject changed upstream and reservation pins", () => {
+test("import checkpoints reject changed upstream and reservation pins", () => {
   assertEquals(
     SkillImportSourceProofPersistenceSchema.parse({
       resolvedRevision: "a".repeat(40),
@@ -312,7 +317,7 @@ Deno.test("import checkpoints reject changed upstream and reservation pins", () 
   );
 });
 
-Deno.test("source proof and manifest digest bind different material", async () => {
+test("source proof and manifest digest bind different material", async () => {
   const fixture = await createRemoteSkillFixture([
     {
       path: "SKILL.md",

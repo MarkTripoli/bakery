@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import { loadActiveWorkflowVersionId } from "../../apps/server/src/modules/work/run-command.ts";
@@ -29,7 +30,7 @@ async function reasonOf(row: Parameters<typeof transactionReturning>[0]) {
   return (error as StandardError).params?.reason;
 }
 
-Deno.test("a catalog definition is refused at run admission, whatever its slug", async () => {
+test("a catalog definition is refused at run admission, whatever its slug", async () => {
   assertEquals(
     await reasonOf({
       origin_kind: "catalog",
@@ -40,7 +41,7 @@ Deno.test("a catalog definition is refused at run admission, whatever its slug",
   );
 });
 
-Deno.test("an authored or copied definition is not locked, even under a preset: slug", async () => {
+test("an authored or copied definition is not locked, even under a preset: slug", async () => {
   // The lock does not fire for these, so the next check - no active version -
   // is the one that answers. The slug is deliberately not in the row: it is no
   // longer read.

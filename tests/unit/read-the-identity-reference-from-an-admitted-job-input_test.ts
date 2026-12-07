@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { identityRefFromEffectiveInput } from "../../packages/persistence/src/repository-admission.ts";
 
 // A step note left before the step started is appended to the job's input at
@@ -8,14 +9,14 @@ import { identityRefFromEffectiveInput } from "../../packages/persistence/src/re
 const identityRef = "11111111-1111-4111-8111-111111111111";
 const repositoryProfile = { repositoryId: "frozen context the server adds" };
 
-Deno.test("the identity reference is read from an input the server added its context to", () => {
+test("the identity reference is read from an input the server added its context to", () => {
   assertEquals(
     identityRefFromEffectiveInput({ identityRef, repositoryProfile }),
     identityRef,
   );
 });
 
-Deno.test("step notes appended at admission do not hide the identity reference", () => {
+test("step notes appended at admission do not hide the identity reference", () => {
   assertEquals(
     identityRefFromEffectiveInput({
       identityRef,
@@ -26,7 +27,7 @@ Deno.test("step notes appended at admission do not hide the identity reference",
   );
 });
 
-Deno.test("a workflow-owned extra field or a missing reference still yields none", () => {
+test("a workflow-owned extra field or a missing reference still yields none", () => {
   assertEquals(
     identityRefFromEffectiveInput({ identityRef, repositoryProfile, extra: 1 }),
     null,

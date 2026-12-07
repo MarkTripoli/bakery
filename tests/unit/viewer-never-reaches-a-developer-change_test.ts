@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import type { ActionDefinition } from "../../packages/contracts/src/action-registry.ts";
 import {
   type ActionAccess,
@@ -60,7 +61,7 @@ const developerChangesOnViewerKeys = catalogActions.filter((catalog) =>
     OrganizationRole.Developer
 );
 
-Deno.test("a viewer is refused every Developer action that changes something", () => {
+test("a viewer is refused every Developer action that changes something", () => {
   assert(developerChangesOnViewerKeys.length > 0);
   for (const catalog of developerChangesOnViewerKeys) {
     const action = definition(catalog);
@@ -74,7 +75,7 @@ Deno.test("a viewer is refused every Developer action that changes something", (
   }
 });
 
-Deno.test("a viewer keeps the Developer reads the role was given", () => {
+test("a viewer keeps the Developer reads the role was given", () => {
   const read = catalogActions.find((catalog) =>
     catalog.action === "workflows.get"
   );
@@ -85,7 +86,7 @@ Deno.test("a viewer keeps the Developer reads the role was given", () => {
   );
 });
 
-Deno.test("an exact grant still lets a viewer run that one action", () => {
+test("an exact grant still lets a viewer run that one action", () => {
   const validate = catalogActions.find((catalog) =>
     catalog.action === "workflows.validate"
   );

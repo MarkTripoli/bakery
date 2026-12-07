@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   ensureCoherent,
@@ -47,7 +48,7 @@ import { writeFile, rm } from "node:fs/promises";
 const removed = (calls: string[]) =>
   calls.filter((call) => call.startsWith("docker rm --force --volumes"));
 
-Deno.test("a complete set passes all nine checks, with its age and restore time measured", async () => {
+test("a complete set passes all nine checks, with its age and restore time measured", async () => {
   await withFixture({}, async (f) => {
     const times = [
       new Date("2026-11-21T04:00:00.000Z"),
@@ -83,7 +84,7 @@ Deno.test("a complete set passes all nine checks, with its age and restore time 
   });
 });
 
-Deno.test("the redis check streams the snapshot into a container with no network and the pinned image", async () => {
+test("the redis check streams the snapshot into a container with no network and the pinned image", async () => {
   await withFixture({}, async (f) => {
     await f.run();
     const check = f.calls.find((call) => call.includes("redis-check-rdb"))!;
@@ -93,7 +94,7 @@ Deno.test("the redis check streams the snapshot into a container with no network
   });
 });
 
-Deno.test("a set that declares itself incomplete fails the manifest check before anything is started", async () => {
+test("a set that declares itself incomplete fails the manifest check before anything is started", async () => {
   await withFixture({}, async (f) => {
     // What backup.sh leaves beside a set it could not finish.
     await writeFile(
@@ -120,7 +121,7 @@ Deno.test("a set that declares itself incomplete fails the manifest check before
   });
 });
 
-Deno.test("a store file missing from the set fails the checksums check before anything is started", async () => {
+test("a store file missing from the set fails the checksums check before anything is started", async () => {
   await withFixture({}, async (f) => {
     await rm(join(f.set, "redis.rdb.age"));
     const result = await f.run();
@@ -135,7 +136,7 @@ Deno.test("a store file missing from the set fails the checksums check before an
   });
 });
 
-Deno.test("a file that no longer matches its hash fails the checksums check", async () => {
+test("a file that no longer matches its hash fails the checksums check", async () => {
   await withFixture({}, async (f) => {
     await writeFile(join(f.set, "redis.rdb.age"), "tampered");
     const result = await f.run();
@@ -145,7 +146,7 @@ Deno.test("a file that no longer matches its hash fails the checksums check", as
   });
 });
 
-Deno.test("no key file, or the wrong one, fails the key check and nothing is restored", async () => {
+test("no key file, or the wrong one, fails the key check and nothing is restored", async () => {
   await withFixture({}, async (f) => {
     const missing = await f.run({ keyFile: null });
     assertEquals(missing.checksFailed, ["key"]);
@@ -164,7 +165,7 @@ Deno.test("no key file, or the wrong one, fails the key check and nothing is res
   });
 });
 
-Deno.test("a dump that will not restore fails the postgres check and the container is removed", async () => {
+test("a dump that will not restore fails the postgres check and the container is removed", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({ script: { "pg_restore": bad(1) } });
     assertEquals(result.outcome, "failed");
@@ -175,7 +176,7 @@ Deno.test("a dump that will not restore fails the postgres check and the contain
   });
 });
 
-Deno.test("a database that restores to no tables fails the postgres check", async () => {
+test("a database that restores to no tables fails the postgres check", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({
       script: { "information_schema.tables": ok("0") },
@@ -184,7 +185,7 @@ Deno.test("a database that restores to no tables fails the postgres check", asyn
   });
 });
 
-Deno.test("an unreadable redis snapshot fails the redis check", async () => {
+test("an unreadable redis snapshot fails the redis check", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({ script: { "redis-check-rdb": bad(1) } });
     assertEquals(result.checksFailed, ["redis"]);
@@ -197,7 +198,7 @@ Deno.test("an unreadable redis snapshot fails the redis check", async () => {
   });
 });
 
-Deno.test("a files archive with a path outside itself is refused and never extracted", async () => {
+test("a files archive with a path outside itself is refused and never extracted", async () => {
   await withFixture({}, async (f) => {
     for (const name of ["../evil", "/etc/passwd", "skills/../../x"]) {
       assertEquals(safeMemberName(name), false, name);
@@ -210,7 +211,7 @@ Deno.test("a files archive with a path outside itself is refused and never extra
   });
 });
 
-Deno.test("a references list that disagrees with the manifest's counts fails the references check", async () => {
+test("a references list that disagrees with the manifest's counts fails the references check", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({
       script: {
@@ -229,7 +230,7 @@ Deno.test("a references list that disagrees with the manifest's counts fails the
   });
 });
 
-Deno.test("a skill file the database refers to but the set lacks fails the references check", async () => {
+test("a skill file the database refers to but the set lacks fails the references check", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({ script: { "skip-skill-file": ok() } });
     assertEquals(result.checksFailed, ["references"]);
@@ -237,7 +238,7 @@ Deno.test("a skill file the database refers to but the set lacks fails the refer
   });
 });
 
-Deno.test("a stored file the database refers to that the set lacks, or holds with other bytes, fails the references check", async () => {
+test("a stored file the database refers to that the set lacks, or holds with other bytes, fails the references check", async () => {
   await withFixture({}, async (f) => {
     const missing = await f.run({ script: { "skip-blob": ok() } });
     assertEquals(missing.checksFailed, ["references"]);
@@ -248,7 +249,7 @@ Deno.test("a stored file the database refers to that the set lacks, or holds wit
   });
 });
 
-Deno.test("a restored draft whose snapshot and retained update load to its stored text passes the references check", async () => {
+test("a restored draft whose snapshot and retained update load to its stored text passes the references check", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run();
     assertEquals(result.outcome, "passed", JSON.stringify(result));
@@ -256,7 +257,7 @@ Deno.test("a restored draft whose snapshot and retained update load to its store
   });
 });
 
-Deno.test("a restored draft whose snapshot does not decode fails the references check, naming the draft", async () => {
+test("a restored draft whose snapshot does not decode fails the references check, naming the draft", async () => {
   await withFixture({}, async (f) => {
     const draft = await storedDraft();
     const result = await f.run({
@@ -274,7 +275,7 @@ Deno.test("a restored draft whose snapshot does not decode fails the references 
   });
 });
 
-Deno.test("a restored draft whose stored text or retained update disagrees with its snapshot fails the references check", async () => {
+test("a restored draft whose stored text or retained update disagrees with its snapshot fails the references check", async () => {
   await withFixture({}, async (f) => {
     const draft = await storedDraft();
     const text = await f.run({
@@ -299,7 +300,7 @@ Deno.test("a restored draft whose stored text or retained update disagrees with 
   });
 });
 
-Deno.test("a restored draft whose compaction point is missing or behind its edits fails the references check", async () => {
+test("a restored draft whose compaction point is missing or behind its edits fails the references check", async () => {
   await withFixture({}, async (f) => {
     const missing = await f.run({
       script: {
@@ -331,7 +332,7 @@ Deno.test("a restored draft whose compaction point is missing or behind its edit
   });
 });
 
-Deno.test("a plugin bundle the database refers to that the set lacks, or holds with other bytes, fails the references check", async () => {
+test("a plugin bundle the database refers to that the set lacks, or holds with other bytes, fails the references check", async () => {
   await withFixture({}, async (f) => {
     const missing = await f.run({ script: { "skip-bundle": ok() } });
     assertEquals(missing.checksFailed, ["references"]);
@@ -345,7 +346,7 @@ Deno.test("a plugin bundle the database refers to that the set lacks, or holds w
   });
 });
 
-Deno.test("on a remote store the drill opens the saved credentials and reads back every object the database refers to", async () => {
+test("on a remote store the drill opens the saved credentials and reads back every object the database refers to", async () => {
   await withFixture({ storageBackend: "r2" }, async (f) => {
     const result = await f.run();
     assertEquals(result.outcome, "passed", JSON.stringify(result));
@@ -354,7 +355,7 @@ Deno.test("on a remote store the drill opens the saved credentials and reads bac
   });
 });
 
-Deno.test("a remote object that is missing or holds other bytes fails the references check, naming the object and the fix", async () => {
+test("a remote object that is missing or holds other bytes fails the references check, naming the object and the fix", async () => {
   await withFixture({ storageBackend: "r2" }, async (f) => {
     const skill = await f.run({ script: { "skip-skill-file": ok() } });
     assertEquals(skill.checksFailed, ["references"]);
@@ -395,7 +396,7 @@ Deno.test("a remote object that is missing or holds other bytes fails the refere
   });
 });
 
-Deno.test("a remote store that cannot be reached or opened fails the references check instead of passing", async () => {
+test("a remote store that cannot be reached or opened fails the references check instead of passing", async () => {
   await withFixture({ storageBackend: "r2" }, async (f) => {
     const down = await f.run({ script: { "remote-down": ok() } });
     assertEquals(down.checksFailed, ["references"]);
@@ -409,7 +410,7 @@ Deno.test("a remote store that cannot be reached or opened fails the references 
   });
 });
 
-Deno.test("past the read limit the drill reads a fixed sample chosen by key, the same one every time", () => {
+test("past the read limit the drill reads a fixed sample chosen by key, the same one every time", () => {
   const objects = Array.from({ length: 1500 }, (_, index) => ({
     shape: "blob" as const,
     objectKey:
@@ -431,7 +432,7 @@ Deno.test("past the read limit the drill reads a fixed sample chosen by key, the
   );
 });
 
-Deno.test("a backup newer than the release fails the migrations check, naming the first unknown one", async () => {
+test("a backup newer than the release fails the migrations check, naming the first unknown one", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({
       script: {
@@ -447,7 +448,7 @@ Deno.test("a backup newer than the release fails the migrations check, naming th
   });
 });
 
-Deno.test("a restored database whose effects differ from the recorded census fails the cutoff check", async () => {
+test("a restored database whose effects differ from the recorded census fails the cutoff check", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({
       script: {
@@ -461,7 +462,7 @@ Deno.test("a restored database whose effects differ from the recorded census fai
   });
 });
 
-Deno.test("a restored cutoff record with another digest, or none, fails the cutoff check", async () => {
+test("a restored cutoff record with another digest, or none, fails the cutoff check", async () => {
   await withFixture({}, async (f) => {
     const other = await f.run({
       script: { "backup_cutoffs": ok("f".repeat(64)) },
@@ -472,7 +473,7 @@ Deno.test("a restored cutoff record with another digest, or none, fails the cuto
   });
 });
 
-Deno.test("a set no runner took has only a host-clock cutoff and fails the cutoff check last", async () => {
+test("a set no runner took has only a host-clock cutoff and fails the cutoff check last", async () => {
   await withFixture({ cutoff: "none" }, async (f) => {
     const result = await f.run();
     assertEquals(result.outcome, "failed");
@@ -486,7 +487,7 @@ Deno.test("a set no runner took has only a host-clock cutoff and fails the cutof
   });
 });
 
-Deno.test("whatever stops the drill, the isolated stores and the scratch directory are removed", async () => {
+test("whatever stops the drill, the isolated stores and the scratch directory are removed", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run({
       script: {
@@ -506,7 +507,7 @@ Deno.test("whatever stops the drill, the isolated stores and the scratch directo
   });
 });
 
-Deno.test("the images come from the release's compose file, and a compose file that pins none stops the drill", async () => {
+test("the images come from the release's compose file, and a compose file that pins none stops the drill", async () => {
   assertEquals(
     imageOf(`  postgres:\n    image: ${POSTGRES}\n`, "postgres"),
     POSTGRES,
@@ -526,7 +527,7 @@ Deno.test("the images come from the release's compose file, and a compose file t
   });
 });
 
-Deno.test("the release's migrations are the platform's and each module's bakery ones, not another owner's", async () => {
+test("the release's migrations are the platform's and each module's bakery ones, not another owner's", async () => {
   await withFixture({}, async (f) => {
     const { releaseMigrations } = await import(
       "../../scripts/deploy/backup-runner/drill.ts"
@@ -544,7 +545,7 @@ Deno.test("the release's migrations are the platform's and each module's bakery 
   });
 });
 
-Deno.test("an unexpected error after postgres passed is reported against the check that was running, coherently", async () => {
+test("an unexpected error after postgres passed is reported against the check that was running, coherently", async () => {
   await withFixture({}, async (f) => {
     // The release has no server tree, so reading its migrations throws.
     await rm(join(f.release, "apps"), { recursive: true });
@@ -565,7 +566,7 @@ Deno.test("an unexpected error after postgres passed is reported against the che
   });
 });
 
-Deno.test("a report that contradicts itself is turned into a coherent failure, never thrown", () => {
+test("a report that contradicts itself is turned into a coherent failure, never thrown", () => {
   const incoherent = {
     backupName: "set-1",
     startedAt: "2026-11-21T04:00:00.000Z",
@@ -597,7 +598,7 @@ Deno.test("a report that contradicts itself is turned into a coherent failure, n
   assertEquals(ensureCoherent(fine), fine);
 });
 
-Deno.test("every database call goes over loopback, never the unix socket the init server answers on", async () => {
+test("every database call goes over loopback, never the unix socket the init server answers on", async () => {
   await withFixture({}, async (f) => {
     await f.run();
     const databaseCalls = f.calls.filter((call) =>
@@ -611,7 +612,7 @@ Deno.test("every database call goes over loopback, never the unix socket the ini
   });
 });
 
-Deno.test("the cutoff time reaches psql as a variable on stdin, never inside the SQL text", async () => {
+test("the cutoff time reaches psql as a variable on stdin, never inside the SQL text", async () => {
   await withFixture({}, async (f) => {
     const result = await f.run();
     assertEquals(result.outcome, "passed", JSON.stringify(result));
@@ -624,7 +625,7 @@ Deno.test("the cutoff time reaches psql as a variable on stdin, never inside the
   });
 });
 
-Deno.test("a remote bundle problem with the longest plugin name and version still fits the drill report", () => {
+test("a remote bundle problem with the longest plugin name and version still fits the drill report", () => {
   const object = pluginBundleRemoteObject({
     package: "p".repeat(200),
     version: "1".repeat(200),

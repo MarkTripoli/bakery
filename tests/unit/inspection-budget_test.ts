@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   encodedByteLength,
   INSPECTION_DERIVED_CHECK_ALLOWANCE,
@@ -31,7 +32,7 @@ import {
   maxFillerChars,
 } from "../helpers/repository-rule-entries.ts";
 
-Deno.test("the reserved schema bounds are the schema's own", () => {
+test("the reserved schema bounds are the schema's own", () => {
   const check = (id: number) => ({
     id: `c${id}`,
     template: "unsupported.v1",
@@ -77,7 +78,7 @@ Deno.test("the reserved schema bounds are the schema's own", () => {
   );
 });
 
-Deno.test("boundary arithmetic of the publish bound", () => {
+test("boundary arithmetic of the publish bound", () => {
   const ceiling = maxPublishableConfigBytes();
   assert(profileConfigFitsInspectionBudget(ceiling));
   assert(!profileConfigFitsInspectionBudget(ceiling + 1));
@@ -142,7 +143,7 @@ async function envelope(manifests: number) {
   };
 }
 
-Deno.test("a config at the ceiling onboards with the allowance of maximal derived checks", async () => {
+test("a config at the ceiling onboards with the allowance of maximal derived checks", async () => {
   const ceiling = maxPublishableConfigBytes();
   const rules = ballastRules(maxFillerChars(ceiling));
   const config = RepositoryProfileConfigSchema.parse({

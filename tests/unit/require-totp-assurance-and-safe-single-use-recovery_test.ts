@@ -1,10 +1,11 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   resolveSessionAssurance,
   SessionAssurance,
 } from "../../apps/server/src/modules/auth/domain/assurance.ts";
 
-Deno.test("resolveSessionAssurance truth table", () => {
+test("resolveSessionAssurance truth table", () => {
   const cases: readonly {
     name: string;
     twoFactorEnabled: boolean;

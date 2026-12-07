@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { githubIntegration } from "../../apps/server/src/modules/catalog/integration-providers/github.ts";
 
 /**
@@ -59,7 +60,7 @@ const reconcileCtx = (
   provider: p,
 });
 
-Deno.test("a created issue carries the effect marker and answers its number and id", async () => {
+test("a created issue carries the effect marker and answers its number and id", async () => {
   const p = provider(() => issue(7, "x"));
   const result = await create.execute(
     { effect: { id: EFFECT }, provider: p },
@@ -76,7 +77,7 @@ Deno.test("a created issue carries the effect marker and answers its number and 
   }]);
 });
 
-Deno.test("an issue with no labels sends none", async () => {
+test("an issue with no labels sends none", async () => {
   const p = provider(() => issue(8, "x"));
   await create.execute({ effect: { id: EFFECT }, provider: p }, {
     title: "T",
@@ -85,7 +86,7 @@ Deno.test("an issue with no labels sends none", async () => {
   assertEquals("labels" in p.calls[0].input, false);
 });
 
-Deno.test("the creation input refuses a reserved marker, an empty title and more than 20 labels", () => {
+test("the creation input refuses a reserved marker, an empty title and more than 20 labels", () => {
   const ok = { title: "T", body: "B" };
   assert(create.input.safeParse(ok).success);
   assertEquals(
@@ -103,7 +104,7 @@ Deno.test("the creation input refuses a reserved marker, an empty title and more
   );
 });
 
-Deno.test("a lost creation is confirmed when exactly one issue by the bot carries the marker", async () => {
+test("a lost creation is confirmed when exactly one issue by the bot carries the marker", async () => {
   const p = listing([[
     issue(12, "other"),
     issue(11, `Details\n\n${MARKER}`),
@@ -118,7 +119,7 @@ Deno.test("a lost creation is confirmed when exactly one issue by the bot carrie
   assertEquals(p.calls[0].input.state, "all");
 });
 
-Deno.test("a lost creation stays uncertain when nothing proves it never happened", async () => {
+test("a lost creation stays uncertain when nothing proves it never happened", async () => {
   const uncertain = { status: "uncertain" };
   // No issue carries the marker: absence alone never authorizes another POST.
   assertEquals(
@@ -168,7 +169,7 @@ Deno.test("a lost creation stays uncertain when nothing proves it never happened
   );
 });
 
-Deno.test("a truncated listing never proves a creation absent or present twice", async () => {
+test("a truncated listing never proves a creation absent or present twice", async () => {
   const full = Array.from({ length: 100 }, (_, i) => issue(i + 100, "x"));
   const p = listing(Array.from({ length: 20 }, () => full));
   assertEquals(await create.reconcile(reconcileCtx(p)), {
@@ -177,7 +178,7 @@ Deno.test("a truncated listing never proves a creation absent or present twice",
   assertEquals(p.calls.length, 20, "it stops at the scan limit");
 });
 
-Deno.test("adding labels names only the labels to add and answers the labels now on the issue", async () => {
+test("adding labels names only the labels to add and answers the labels now on the issue", async () => {
   const p = provider(() => [{ name: "mine" }, { name: "bakery:owned" }]);
   const result = await add.execute({ provider: p }, {
     issueNumber: 5,
@@ -195,7 +196,7 @@ Deno.test("adding labels names only the labels to add and answers the labels now
   );
 });
 
-Deno.test("removing a label asks for that one label and keeps the others", async () => {
+test("removing a label asks for that one label and keeps the others", async () => {
   const p = provider(() => [{ name: "mine" }]);
   assertEquals(
     await remove.execute({ provider: p }, {
@@ -210,7 +211,7 @@ Deno.test("removing a label asks for that one label and keeps the others", async
   }]);
 });
 
-Deno.test("removing a label the issue does not carry is a repeat, not a failure", async () => {
+test("removing a label the issue does not carry is a repeat, not a failure", async () => {
   const p = provider((call) => {
     if (call.id === "github.issue.label.remove") {
       throw new Error("provider request failed");
@@ -223,7 +224,7 @@ Deno.test("removing a label the issue does not carry is a repeat, not a failure"
   );
 });
 
-Deno.test("a refused removal of a label that is still there keeps the refusal", async () => {
+test("a refused removal of a label that is still there keeps the refusal", async () => {
   const p = provider((call) => {
     if (call.id === "github.issue.label.remove") {
       throw new Error("provider request failed");
@@ -237,7 +238,7 @@ Deno.test("a refused removal of a label that is still there keeps the refusal", 
   );
 });
 
-Deno.test("a full page of labels never proves a label absent", async () => {
+test("a full page of labels never proves a label absent", async () => {
   const full = Array.from({ length: 100 }, (_, i) => ({ name: `l${i}` }));
   const p = provider((call) => {
     if (call.id === "github.issue.label.remove") {
@@ -264,7 +265,7 @@ function labelReconcileCtx(
   };
 }
 
-Deno.test("a lost label addition is confirmed only when every requested label is on the issue", async () => {
+test("a lost label addition is confirmed only when every requested label is on the issue", async () => {
   const input = { issueNumber: 5, labels: ["bakery:owned", "bakery:review"] };
   assertEquals(
     await add.reconcile(
@@ -290,7 +291,7 @@ Deno.test("a lost label addition is confirmed only when every requested label is
   );
 });
 
-Deno.test("a lost label removal is confirmed only when the label is gone from the issue", async () => {
+test("a lost label removal is confirmed only when the label is gone from the issue", async () => {
   const input = { issueNumber: 5, label: "bakery:owned" };
   assertEquals(await remove.reconcile(labelReconcileCtx(["mine"], input)), {
     status: "confirmed",
@@ -306,7 +307,7 @@ Deno.test("a lost label removal is confirmed only when the label is gone from th
   });
 });
 
-Deno.test("a label name with an unpaired surrogate is refused by every action input, a well-formed astral character is not", () => {
+test("a label name with an unpaired surrogate is refused by every action input, a well-formed astral character is not", () => {
   for (const bad of ["\ud800", "a\udc00b", "x\ud83d"]) {
     const shown = JSON.stringify(bad);
     assertEquals(

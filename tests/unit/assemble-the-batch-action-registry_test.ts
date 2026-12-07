@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authorizeOrganizationAction } from "../../apps/server/src/modules/auth/application/authorize.ts";
 import { createBatchActionRegistry } from "../../apps/server/src/modules/work/batch-routes.ts";
 import { batchImplementedActions } from "../../packages/contracts/src/implemented-actions.ts";
@@ -10,7 +11,7 @@ import { batchImplementedActions } from "../../packages/contracts/src/implemente
  * does not start. Nothing else in the unit lane builds a registry, so this does, with
  * no database: the registry only reads one when an action runs.
  */
-Deno.test("the batch action registry assembles against the catalog", () => {
+test("the batch action registry assembles against the catalog", () => {
   const registry = createBatchActionRegistry({} as never, {
     cursorSecret: "cursor-secret",
     budget: undefined,
@@ -29,7 +30,7 @@ Deno.test("the batch action registry assembles against the catalog", () => {
  * assemble and still deny all callers, so this asks the real check, as an Admin, of
  * every action: none may be refused for want of a guard.
  */
-Deno.test("an Admin is not refused for want of an authorization guard on any batch action", () => {
+test("an Admin is not refused for want of an authorization guard on any batch action", () => {
   const registry = createBatchActionRegistry({} as never, {
     cursorSecret: "cursor-secret",
     budget: undefined,

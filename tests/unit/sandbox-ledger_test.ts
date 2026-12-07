@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createSandboxProviderSettings,
@@ -38,11 +39,11 @@ function candidate(
   };
 }
 
-Deno.test("a sandbox inside its limits keeps running", () => {
+test("a sandbox inside its limits keeps running", () => {
   assertEquals(sandboxStopReason(candidate({}), NOW), null);
 });
 
-Deno.test("a sandbox past its deadline stops for its time limit", () => {
+test("a sandbox past its deadline stops for its time limit", () => {
   assertEquals(
     sandboxStopReason(candidate({ deadlineAt: NOW }), NOW),
     "time_limit",
@@ -56,7 +57,7 @@ Deno.test("a sandbox past its deadline stops for its time limit", () => {
   );
 });
 
-Deno.test("a sandbox at its spend cap stops for its spend cap, even past its deadline", () => {
+test("a sandbox at its spend cap stops for its spend cap, even past its deadline", () => {
   assertEquals(
     sandboxStopReason(candidate({ spendUsdCents: 100 }), NOW),
     "spend_cap",
@@ -70,7 +71,7 @@ Deno.test("a sandbox at its spend cap stops for its spend cap, even past its dea
   );
 });
 
-Deno.test("a decided stop keeps its first reason while the destroy is retried", () => {
+test("a decided stop keeps its first reason while the destroy is retried", () => {
   assertEquals(
     sandboxStopReason(
       candidate({ stopReason: "finished", spendUsdCents: 500 }),
@@ -80,7 +81,7 @@ Deno.test("a decided stop keeps its first reason while the destroy is retried", 
   );
 });
 
-Deno.test("a destroyed sandbox is never chosen again", () => {
+test("a destroyed sandbox is never chosen again", () => {
   assertEquals(
     sandboxStopReason(
       candidate({ state: "destroyed", deadlineAt: new Date(0) }),
@@ -90,7 +91,7 @@ Deno.test("a destroyed sandbox is never chosen again", () => {
   );
 });
 
-Deno.test("the stop message names the provider and the limit it reached", () => {
+test("the stop message names the provider and the limit it reached", () => {
   assertEquals(
     sandboxStopMessage("Local sandbox", "time_limit"),
     "Bakery stopped the Local sandbox sandbox: it reached its time limit.",
@@ -101,7 +102,7 @@ Deno.test("the stop message names the provider and the limit it reached", () => 
   );
 });
 
-Deno.test("an unknown failure still names the provider and a fix", () => {
+test("an unknown failure still names the provider and a fix", () => {
   const failure = executionFailureOf(new Error("boom"), {
     slug: "acme",
     name: "Acme",
@@ -133,7 +134,7 @@ async function closePorts(ports: readonly unknown[]): Promise<void> {
   }
 }
 
-Deno.test("the registry resolver reuses one port per provider and knows no strangers", async () => {
+test("the registry resolver reuses one port per provider and knows no strangers", async () => {
   const resolve = createRegistrySandboxPortResolver("local_development");
   const first = resolve(portRequest());
   const again = resolve(portRequest());
@@ -143,7 +144,7 @@ Deno.test("the registry resolver reuses one port per provider and knows no stran
   assertEquals(resolve(portRequest({ provider: "nowhere" })), undefined);
 });
 
-Deno.test("a saved provider has one port, for its latest saved key", async () => {
+test("a saved provider has one port, for its latest saved key", async () => {
   const resolve = createRegistrySandboxPortResolver("local_development");
   const earlier = portRequest({ credentialStamp: "1", apiKey: "sk-first" });
   const latest = portRequest({ credentialStamp: "2", apiKey: "sk-second" });
@@ -163,7 +164,7 @@ Deno.test("a saved provider has one port, for its latest saved key", async () =>
   await closePorts([before, after, neighbour, rebuilt]);
 });
 
-Deno.test("a deployed server offers, accepts and starts no test-only provider", async () => {
+test("a deployed server offers, accepts and starts no test-only provider", async () => {
   const dependencies = registrySandboxDependencies(undefined);
   assertEquals(dependencies.audience, "deployed");
   assertEquals(sandboxProviderChoices(dependencies.audience), []);
@@ -293,7 +294,7 @@ async function startWith(health: LocalFakeProviderHealth) {
   return { result, created, destroyed, calls: scripted.calls };
 }
 
-Deno.test("a started sandbox is recorded with its provider id and a deadline from the time limit", async () => {
+test("a started sandbox is recorded with its provider id and a deadline from the time limit", async () => {
   const { result, created } = await startWith("ok");
   assert(result.ok);
   assertEquals(result.record.state, "running");
@@ -302,7 +303,7 @@ Deno.test("a started sandbox is recorded with its provider id and a deadline fro
   assertEquals(result.record.spendCapUsdCents, 500);
 });
 
-Deno.test("a provider that is down records start_failed with the provider and the fix, and nothing runs", async () => {
+test("a provider that is down records start_failed with the provider and the fix, and nothing runs", async () => {
   const { result, created, calls } = await startWith("down");
   assert(!result.ok);
   assertEquals(result.failure.code, "provider_unavailable");
@@ -317,7 +318,7 @@ Deno.test("a provider that is down records start_failed with the provider and th
   assert(!calls.some((call) => call.sql.includes("'key_rejected'")));
 });
 
-Deno.test("a rejected key records start_failed and marks the provider key_rejected", async () => {
+test("a rejected key records start_failed and marks the provider key_rejected", async () => {
   const { result, created, calls } = await startWith("credentials_rejected");
   assert(!result.ok);
   assertEquals(result.failure.code, "credentials_rejected");

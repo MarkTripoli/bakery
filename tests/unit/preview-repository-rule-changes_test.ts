@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   classifyRepositoryRuleImpact,
   codePointLength,
@@ -37,7 +38,7 @@ const codes = (header: string, overrides: Partial<HeaderOptions> = {}) =>
     finding,
   ) => finding.code);
 
-Deno.test("conventional header table: valid headers produce no findings", () => {
+test("conventional header table: valid headers produce no findings", () => {
   for (
     const header of [
       "feat: add thing",
@@ -53,7 +54,7 @@ Deno.test("conventional header table: valid headers produce no findings", () => 
   ) assertEquals(codes(header), [], header);
 });
 
-Deno.test("conventional header table: each defect has its own code", () => {
+test("conventional header table: each defect has its own code", () => {
   const table: Array<[string, string[]]> = [
     ["", ["header_empty"]],
     ["   ", ["header_empty"]],
@@ -86,7 +87,7 @@ Deno.test("conventional header table: each defect has its own code", () => {
   }
 });
 
-Deno.test("subject length boundary is inclusive and counts code points", () => {
+test("subject length boundary is inclusive and counts code points", () => {
   for (const max of [20, 72, 200]) {
     assertEquals(
       codes("feat: " + "x".repeat(max), { maxSubjectLength: max }),
@@ -101,7 +102,7 @@ Deno.test("subject length boundary is inclusive and counts code points", () => {
   assertEquals(codePointLength(""), 0);
 });
 
-Deno.test("scope requirement is reported alongside other findings", () => {
+test("scope requirement is reported alongside other findings", () => {
   assertEquals(codes("feat: add", { scope: "required" }), ["scope_required"]);
   assertEquals(codes("feat(core): add", { scope: "required" }), []);
   assertEquals(
@@ -110,7 +111,7 @@ Deno.test("scope requirement is reported alongside other findings", () => {
   );
 });
 
-Deno.test("adversarial input stays linear and bounded", () => {
+test("adversarial input stays linear and bounded", () => {
   const started = performance.now();
   const hostile = [
     "(".repeat(200_000),
@@ -158,7 +159,7 @@ const commitsOn = (extra: Record<string, unknown> = {}, optionsExtra = {}) => ({
   ...extra,
 });
 
-Deno.test("commit rule: range changes only which messages apply", () => {
+test("commit rule: range changes only which messages apply", () => {
   const messages = ["bad message", "feat: fine one", "fix: fine two"];
   const all = evaluateRuleSample(effective([commitsOn()]), {
     commitMessages: messages,
@@ -182,7 +183,7 @@ Deno.test("commit rule: range changes only which messages apply", () => {
   assertEquals(squashBad.status, "fail");
 });
 
-Deno.test("commit rule: only the first line is validated", () => {
+test("commit rule: only the first line is validated", () => {
   const result = evaluateRuleSample(effective([commitsOn()]), {
     commitMessages: [
       "feat: subject\n\nbody that is not a header",
@@ -197,7 +198,7 @@ Deno.test("commit rule: only the first line is validated", () => {
   assertEquals(bad.findings[0].code, "header_empty");
 });
 
-Deno.test("commit rule: merge and revert commits follow the option", () => {
+test("commit rule: merge and revert commits follow the option", () => {
   const merge = 'Merge branch "main" into feature';
   const revert = 'Revert "feat: add thing"';
   const exempt = evaluateRuleSample(effective([commitsOn()]), {
@@ -221,7 +222,7 @@ Deno.test("commit rule: merge and revert commits follow the option", () => {
   assertEquals(validated.evaluated, 2);
 });
 
-Deno.test("rules that cannot be evaluated never report a pass", () => {
+test("rules that cannot be evaluated never report a pass", () => {
   const base = effective([
     commitsOn(),
     { ...titleEntry(), enabled: false },
@@ -257,7 +258,7 @@ Deno.test("rules that cannot be evaluated never report a pass", () => {
   assert(none.every(({ status }) => status !== "pass"));
 });
 
-Deno.test("title rule: same grammar, single line only", () => {
+test("title rule: same grammar, single line only", () => {
   const entries = effective([{ ...titleEntry(30), mode: "require" }]);
   const run = (title: string) =>
     evaluateRuleSample(entries, { pullRequestTitle: title })[1];
@@ -293,7 +294,7 @@ const describe = (
     pullRequestDescription: description,
   })[2];
 
-Deno.test("description rule: required sections need non-template content", () => {
+test("description rule: required sections need non-template content", () => {
   assertEquals(
     describe("## Summary\nAdds the preview.\n\n## Verification\nRan the lane.")
       .status,
@@ -335,7 +336,7 @@ Deno.test("description rule: required sections need non-template content", () =>
   );
 });
 
-Deno.test("description rule: headings are case-insensitive, nested levels belong to the parent, fences hide headings", () => {
+test("description rule: headings are case-insensitive, nested levels belong to the parent, fences hide headings", () => {
   assertEquals(
     describe("## summary\nx\n## VERIFICATION\ny").status,
     "pass",
@@ -365,13 +366,13 @@ Deno.test("description rule: headings are case-insensitive, nested levels belong
   );
 });
 
-Deno.test("description rule: no required sections passes and the sample is capped", () => {
+test("description rule: no required sections passes and the sample is capped", () => {
   assertEquals(describe("anything", []).status, "pass");
   const big = describe("## Summary\n" + "word ".repeat(2_000_000), ["Summary"]);
   assertEquals(big.status, "pass");
 });
 
-Deno.test("findings never echo sample text", () => {
+test("findings never echo sample text", () => {
   const secret = "SECRET-TOKEN-1234";
   const results = evaluateRuleSample(
     effective([
@@ -415,7 +416,7 @@ const overrideOfTitle: RepositoryRuleOverrides = {
   }] as RepositoryRuleOverrides["entries"],
 };
 
-Deno.test("classification: inherited, overridden, newly_locked and their edges", () => {
+test("classification: inherited, overridden, newly_locked and their edges", () => {
   const open = org([commitsEntry(false), titleEntry()]);
   const lockedCommits = org([commitsEntry(true), titleEntry()], 2);
   const lockedTitle = org([commitsEntry(false), {
@@ -478,7 +479,7 @@ Deno.test("classification: inherited, overridden, newly_locked and their edges",
   );
 });
 
-Deno.test("classification: unsupported needs an enabled require rule with no matching command", () => {
+test("classification: unsupported needs an enabled require rule with no matching command", () => {
   const unsupported = (
     entry: unknown,
     commands: string[] = [],
@@ -531,7 +532,7 @@ Deno.test("classification: unsupported needs an enabled require rule with no mat
   assertEquals(unsupported(magic(null, "warn"), ["bound"], stronger), false);
 });
 
-Deno.test("reactivation: a dropped lock names the saved override that wakes up", () => {
+test("reactivation: a dropped lock names the saved override that wakes up", () => {
   const open = org([commitsEntry(false), titleEntry()], 3);
   const locked = org([commitsEntry(true), titleEntry()], 2);
   const result = classifyRepositoryRuleImpact(
@@ -573,7 +574,7 @@ const verification = (body: string) =>
     { pullRequestDescription: body },
   )[2];
 
-Deno.test("description rule: a tick alone is not content, in any case", () => {
+test("description rule: a tick alone is not content, in any case", () => {
   for (const tick of ["- [ ] tests", "- [x] tests", "- [X] tests"]) {
     assertEquals(
       verification(`## Verification\n${tick}`).findings.map(({ code }) => code),
@@ -588,7 +589,7 @@ Deno.test("description rule: a tick alone is not content, in any case", () => {
   }
 });
 
-Deno.test("description rule: any bullet or bare checkbox token is not content", () => {
+test("description rule: any bullet or bare checkbox token is not content", () => {
   for (
     const marker of [
       "* [ ] tests",
@@ -621,7 +622,7 @@ Deno.test("description rule: any bullet or bare checkbox token is not content", 
   assertEquals(verification("## Verification\n2024 run").status, "pass");
 });
 
-Deno.test("description rule: comments hide headings, empty fences are not content, duplicates and setext are defined", () => {
+test("description rule: comments hide headings, empty fences are not content, duplicates and setext are defined", () => {
   const sections = ["Summary"];
   const run = (body: string) => describe(body, sections);
   // A heading inside a comment is not a section.
@@ -647,7 +648,7 @@ Deno.test("description rule: comments hide headings, empty fences are not conten
   );
 });
 
-Deno.test("override summaries: malformed stored shapes count as no overrides", () => {
+test("override summaries: malformed stored shapes count as no overrides", () => {
   const good = { k: "commits.semantic", e: true, m: "warn", b: null };
   assertEquals(parseOverrideSummaries([good]), [
     {
@@ -675,7 +676,7 @@ Deno.test("override summaries: malformed stored shapes count as no overrides", (
   ) assertEquals(parseOverrideSummaries(bad), [], JSON.stringify(bad));
 });
 
-Deno.test("statement timeouts map to a typed timeout, everything else passes through", () => {
+test("statement timeouts map to a typed timeout, everything else passes through", () => {
   const canceled = Object.assign(new Error("canceling statement"), {
     code: "57014",
   });
@@ -692,7 +693,7 @@ Deno.test("statement timeouts map to a typed timeout, everything else passes thr
   assertEquals(mapPreviewDatabaseError("text"), "text");
 });
 
-Deno.test("preview admission is per organization, per principal and per process, and releases", () => {
+test("preview admission is per organization, per principal and per process, and releases", () => {
   const [orgA, orgB, orgC] = [1, 2, 3].map(() => crypto.randomUUID());
   const [p1, p2, p3] = [1, 2, 3].map(() => crypto.randomUUID());
   const refused = (org: string, principal: string) => {
@@ -732,7 +733,7 @@ Deno.test("preview admission is per organization, per principal and per process,
   second();
 });
 
-Deno.test("the write-statement detector flags every write shape and nothing else", () => {
+test("the write-statement detector flags every write shape and nothing else", () => {
   const writes = [
     "update bakery.repositories set name = name",
     "UPDATE bakery.repositories r SET id = r.id WHERE r.id = $1",
@@ -777,7 +778,7 @@ Deno.test("the write-statement detector flags every write shape and nothing else
   for (const sql of reads) assertEquals(writeStatementsOf([sql]), [], sql);
 });
 
-Deno.test("the write-statement detector reads quotes and comments in one pass", () => {
+test("the write-statement detector reads quotes and comments in one pass", () => {
   const flagged = [
     "select '--'; update t set a = 1",
     "select E'a\\'b'; update t set a = 1",
@@ -814,7 +815,7 @@ Deno.test("the write-statement detector reads quotes and comments in one pass", 
   for (const sql of clean) assertEquals(writeStatementsOf([sql]), [], sql);
 });
 
-Deno.test("the write-statement detector pins its identifier guards, unicode tags and extra verbs", () => {
+test("the write-statement detector pins its identifier guards, unicode tags and extra verbs", () => {
   const flagged = [
     // `$` inside an identifier never opens a dollar quote: the write stays visible.
     "select a$x$; update t set a = 1",

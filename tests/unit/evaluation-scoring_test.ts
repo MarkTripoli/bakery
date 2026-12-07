@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   evaluateCheck,
   jsonDeepEqual,
@@ -26,7 +27,7 @@ const schema = {
   },
 };
 
-Deno.test("the subset validator accepts a value that satisfies type, required and properties", () => {
+test("the subset validator accepts a value that satisfies type, required and properties", () => {
   assertEquals(
     validateJsonSchemaSubset(schema, { verdict: "good", score: 0.5, extra: 1 }),
     { ok: true },
@@ -42,7 +43,7 @@ Deno.test("the subset validator accepts a value that satisfies type, required an
   );
 });
 
-Deno.test("the subset validator names each violation by path", () => {
+test("the subset validator names each violation by path", () => {
   const missing = validateJsonSchemaSubset(schema, { verdict: "good" });
   assertEquals(missing, {
     ok: false,
@@ -66,7 +67,7 @@ Deno.test("the subset validator names each violation by path", () => {
   assert(!validateJsonSchemaSubset(schema, null).ok);
 });
 
-Deno.test("integer, null and type lists follow JSON semantics", () => {
+test("integer, null and type lists follow JSON semantics", () => {
   assert(validateJsonSchemaSubset({ type: "integer" }, 3).ok);
   assert(!validateJsonSchemaSubset({ type: "integer" }, 3.5).ok);
   assert(validateJsonSchemaSubset({ type: ["string", "null"] }, null).ok);
@@ -75,7 +76,7 @@ Deno.test("integer, null and type lists follow JSON semantics", () => {
   assert(!validateJsonSchemaSubset(false, 1).ok);
 });
 
-Deno.test("a malformed schema is a defect, never a silent pass", () => {
+test("a malformed schema is a defect, never a silent pass", () => {
   assertEquals(
     jsonSchemaSubsetDefect({ type: "date" }),
     "type must name JSON types",
@@ -92,14 +93,14 @@ Deno.test("a malformed schema is a defect, never a silent pass", () => {
   assertEquals(jsonSchemaSubsetDefect(schema), null);
 });
 
-Deno.test("deep equality ignores key order and compares arrays by position", () => {
+test("deep equality ignores key order and compares arrays by position", () => {
   assert(jsonDeepEqual({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 }));
   assert(!jsonDeepEqual([1, 2], [2, 1]));
   assert(!jsonDeepEqual({ a: 1 }, { a: 1, b: undefined }));
   assert(!jsonDeepEqual(null, {}));
 });
 
-Deno.test("contains passes on the substring and fails with a reason otherwise", () => {
+test("contains passes on the substring and fails with a reason otherwise", () => {
   const check = { kind: "contains" as const, config: { substring: "done" } };
   assertEquals(evaluateCheck(check, bytes("all done.")), {
     state: "passed",
@@ -113,7 +114,7 @@ Deno.test("contains passes on the substring and fails with a reason otherwise", 
   });
 });
 
-Deno.test("equals compares the parsed JSON output with config.expected", () => {
+test("equals compares the parsed JSON output with config.expected", () => {
   const check = {
     kind: "equals" as const,
     config: { expected: { a: [1, 2] } },
@@ -122,7 +123,7 @@ Deno.test("equals compares the parsed JSON output with config.expected", () => {
   assertEquals(evaluateCheck(check, bytes('{"a":[2,1]}')).state, "failed");
 });
 
-Deno.test("json_schema validates the parsed output against config.schema", () => {
+test("json_schema validates the parsed output against config.schema", () => {
   const check = { kind: "json_schema" as const, config: { schema } };
   assertEquals(
     evaluateCheck(check, bytes('{"verdict":"ok","score":1}')).state,
@@ -134,7 +135,7 @@ Deno.test("json_schema validates the parsed output against config.schema", () =>
   assert(failed.reason?.includes("/score is required"));
 });
 
-Deno.test("an unparseable output fails with a reason; an unusable check config is an error", () => {
+test("an unparseable output fails with a reason; an unusable check config is an error", () => {
   const jsonCheck = { kind: "json_schema" as const, config: { schema } };
   assertEquals(evaluateCheck(jsonCheck, bytes("{not json")), {
     state: "failed",

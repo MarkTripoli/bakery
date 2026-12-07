@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import { loadSnapshot } from "../../apps/server/src/modules/catalog/authority-snapshot-postgres.ts";
 import type { ActiveIntegrationRegistry } from "../../apps/server/src/modules/catalog/integration-gate.ts";
@@ -87,7 +88,7 @@ const row = {
   resource_archived: false,
 } as const;
 
-Deno.test("the snapshot names the repository's numeric id on the resource", async () => {
+test("the snapshot names the repository's numeric id on the resource", async () => {
   const { transaction } = transactionAnswering(row);
   const snapshot = await loadSnapshot(transaction, registry, KEY);
 
@@ -97,7 +98,7 @@ Deno.test("the snapshot names the repository's numeric id on the resource", asyn
   assertEquals(snapshot.resource.providerRepositoryId, "900");
 });
 
-Deno.test("the snapshot names the id after the provider, not after a grant", async () => {
+test("the snapshot names the id after the provider, not after a grant", async () => {
   // A grant's `repositoryId` names a Bakery repository record (a uuid) and the
   // provider's number is a different fact. Untracked, there is no Bakery record,
   // so the resource names only the provider's id.
@@ -111,7 +112,7 @@ Deno.test("the snapshot names the id after the provider, not after a grant", asy
   );
 });
 
-Deno.test("a tracked repository names the Bakery record a grant targets", async () => {
+test("a tracked repository names the Bakery record a grant targets", async () => {
   // qa-qa's #640 Low, fixed at its cause: without this the snapshot named no
   // Bakery repository, so an `into_bakery` grant - which names a repository
   // uuid - could never match, and every repository-bound call was refused.
@@ -129,7 +130,7 @@ Deno.test("a tracked repository names the Bakery record a grant targets", async 
   assertEquals(snapshot!.resource.providerRepositoryId, "900");
 });
 
-Deno.test("two Bakery repositories tracking one provider repository name neither", async () => {
+test("two Bakery repositories tracking one provider repository name neither", async () => {
   // The intake treats an ambiguous repository as untracked, and the snapshot
   // must agree: naming one of two would silently grant the wrong repository.
   const { transaction } = transactionAnswering(row, [
@@ -144,7 +145,7 @@ Deno.test("two Bakery repositories tracking one provider repository name neither
   );
 });
 
-Deno.test("the binding keeps the same numeric id as an integer", async () => {
+test("the binding keeps the same numeric id as an integer", async () => {
   const { transaction } = transactionAnswering(row);
   const snapshot = await loadSnapshot(transaction, registry, KEY);
 
@@ -153,7 +154,7 @@ Deno.test("the binding keeps the same numeric id as an integer", async () => {
   assertEquals(snapshot!.resource.binding.repositoryId, 900);
 });
 
-Deno.test("a resource whose numeric id is malformed yields no snapshot at all", async () => {
+test("a resource whose numeric id is malformed yields no snapshot at all", async () => {
   const { transaction } = transactionAnswering({
     ...row,
     resource_external_id: "not-a-number",

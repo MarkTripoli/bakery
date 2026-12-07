@@ -6,7 +6,8 @@
  * thumbnail size in the artifact view, and a fixture blob downloaded from
  * somewhere would not say which byte the reader relied on.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { describeImage } from "../../apps/server/src/modules/knowledge/probe-image.ts";
 import { describeMedia } from "../../apps/server/src/modules/knowledge/probe-media.ts";
 import { describeText } from "../../apps/server/src/modules/knowledge/probe-text.ts";
@@ -49,7 +50,7 @@ const le32 = (value: number) => [
 const ascii = (text: string) =>
   Array.from(text, (character) => character.charCodeAt(0));
 
-Deno.test("a PNG is described by the size in its IHDR chunk", () => {
+test("a PNG is described by the size in its IHDR chunk", () => {
   const png = bytes(
     [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
     be32(13),
@@ -60,7 +61,7 @@ Deno.test("a PNG is described by the size in its IHDR chunk", () => {
   assertEquals(describeImage(png, "image/png"), { width: 1920, height: 1080 });
 });
 
-Deno.test("a PNG whose IHDR is not where it must be is malformed, not 0x0", () => {
+test("a PNG whose IHDR is not where it must be is malformed, not 0x0", () => {
   const truncated = bytes(
     [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
     be32(13),
@@ -76,7 +77,7 @@ Deno.test("a PNG whose IHDR is not where it must be is malformed, not 0x0", () =
   );
 });
 
-Deno.test("a PNG that declares a zero dimension is malformed", () => {
+test("a PNG that declares a zero dimension is malformed", () => {
   const png = bytes(
     [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
     be32(13),
@@ -87,12 +88,12 @@ Deno.test("a PNG that declares a zero dimension is malformed", () => {
   assertEquals(describeImage(png, "image/png"), undefined);
 });
 
-Deno.test("a GIF is described by its logical screen descriptor", () => {
+test("a GIF is described by its logical screen descriptor", () => {
   const gif = bytes(ascii("GIF89a"), le16(320), le16(200), [0, 0, 0]);
   assertEquals(describeImage(gif, "image/gif"), { width: 320, height: 200 });
 });
 
-Deno.test("a BMP is described by its info header, and a negative height is a direction", () => {
+test("a BMP is described by its info header, and a negative height is a direction", () => {
   const bottomUp = bytes(
     ascii("BM"),
     le32(0),
@@ -120,7 +121,7 @@ Deno.test("a BMP is described by its info header, and a negative height is a dir
   assertEquals(describeImage(topDown, "image/bmp"), { width: 64, height: 48 });
 });
 
-Deno.test("a WebP is described from whichever of its three chunk kinds it uses", () => {
+test("a WebP is described from whichever of its three chunk kinds it uses", () => {
   // Lossy: width and height minus one in the VP8 start-code bytes.
   const lossy = bytes(
     ascii("RIFF"),
@@ -173,7 +174,7 @@ Deno.test("a WebP is described from whichever of its three chunk kinds it uses",
   });
 });
 
-Deno.test("a JPEG is described from the frame header, whatever segment comes first", () => {
+test("a JPEG is described from the frame header, whatever segment comes first", () => {
   // SOI, then an APP0 segment the reader must walk past, then SOF0.
   const jpeg = bytes(
     [0xff, 0xd8],
@@ -188,12 +189,12 @@ Deno.test("a JPEG is described from the frame header, whatever segment comes fir
   assertEquals(describeImage(jpeg, "image/jpeg"), { width: 800, height: 600 });
 });
 
-Deno.test("a JPEG with no frame header is malformed", () => {
+test("a JPEG with no frame header is malformed", () => {
   const noFrame = bytes([0xff, 0xd8], [0xff, 0xe0, 0x00, 0x04, 0x00, 0x00]);
   assertEquals(describeImage(noFrame, "image/jpeg"), undefined);
 });
 
-Deno.test("an image this reader cannot size is still an image", () => {
+test("an image this reader cannot size is still an image", () => {
   // AVIF is sniffed as an image and has no dimension reader here.
   assertEquals(
     describeImage(bytes(ascii("....ftypavif....")), "image/avif"),
@@ -201,7 +202,7 @@ Deno.test("an image this reader cannot size is still an image", () => {
   );
 });
 
-Deno.test("an MP4 is described by its mvhd timescale and duration", () => {
+test("an MP4 is described by its mvhd timescale and duration", () => {
   // mvhd body: version+flags, creation, modification, timescale, duration.
   const mvhdBody = bytes(
     [0, 0, 0, 0],
@@ -218,7 +219,7 @@ Deno.test("an MP4 is described by its mvhd timescale and duration", () => {
   assertEquals(describeMedia(file, "video/mp4"), { durationMs: 12345 });
 });
 
-Deno.test("an MP4 with no duration anywhere is a media file of unknown length", () => {
+test("an MP4 with no duration anywhere is a media file of unknown length", () => {
   // A moov whose children carry no mvhd: the file is media, its length is not
   // claimed. The child is padded so the box is well formed.
   // A "free" child box with no mvhd anywhere.
@@ -229,7 +230,7 @@ Deno.test("an MP4 with no duration anywhere is a media file of unknown length", 
   assertEquals(describeMedia(file, "video/mp4"), {});
 });
 
-Deno.test("an MP4 whose mvhd timescale is zero cannot be turned into time", () => {
+test("an MP4 whose mvhd timescale is zero cannot be turned into time", () => {
   const mvhd = bytes(
     ascii("mvhd"),
     [0, 0, 0, 0],
@@ -243,7 +244,7 @@ Deno.test("an MP4 whose mvhd timescale is zero cannot be turned into time", () =
   assertEquals(describeMedia(moov, "video/mp4"), undefined);
 });
 
-Deno.test("a WebM is described by its Info duration and timecode scale", () => {
+test("a WebM is described by its Info duration and timecode scale", () => {
   const element = (id: number[], body: number[]) =>
     bytes(id, [0x80 | body.length], body);
   const timeScale = element([0x2a, 0xd7, 0xb1], [0x0f, 0x42, 0x40]); // 1,000,000
@@ -266,7 +267,7 @@ Deno.test("a WebM is described by its Info duration and timecode scale", () => {
   });
 });
 
-Deno.test("a container this reader does not parse is described without a duration", () => {
+test("a container this reader does not parse is described without a duration", () => {
   assertEquals(
     describeMedia(bytes(ascii("OggS"), new Array(16).fill(0)), "video/ogg"),
     {},
@@ -279,7 +280,7 @@ Deno.test("a container this reader does not parse is described without a duratio
   assertEquals(describeMedia(bytes(ascii("ID")), "audio/mpeg"), undefined);
 });
 
-Deno.test("text is counted whole, and utf8 is a fact rather than a hope", () => {
+test("text is counted whole, and utf8 is a fact rather than a hope", () => {
   assertEquals(describeText(new TextEncoder().encode("one\ntwo\nthree")), {
     lineCount: 3,
     utf8: true,

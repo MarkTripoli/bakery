@@ -4,7 +4,8 @@
  * person > review > agent > queue, and Blocked is unknown (not recorded).
  */
 
-import { assertAlmostEquals, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertAlmostEquals, assertEquals } from "../helpers/assert.ts";
 import {
   cohortSummary,
   leadTimeHours,
@@ -51,20 +52,20 @@ function task(
 const byCategory = (t: TaskTimeline) =>
   Object.fromEntries(waitShares(t).map((s) => [s.category, s.hours]));
 
-Deno.test("union merges overlapping spans and clips to the task's span", () => {
+test("union merges overlapping spans and clips to the task's span", () => {
   assertEquals(
     union([span(1, 3), span(2, 5), span(8, 9), span(-2, 0.5)], t0, t0 + 6 * H),
     [span(0, 0.5), span(1, 5)],
   );
 });
 
-Deno.test("parallel agents do not double count elapsed time", () => {
+test("parallel agents do not double count elapsed time", () => {
   const t = task(10, { agentWorking: [span(1, 5), span(2, 6), span(3, 4)] });
   assertEquals(byCategory(t).agentWorking, 5);
   assertEquals(byCategory(t).unaccounted, 5);
 });
 
-Deno.test("overlaps resolve person, then review, then agent, then queue", () => {
+test("overlaps resolve person, then review, then agent, then queue", () => {
   const t = task(10, {
     queue: [span(0, 2)],
     agentWorking: [span(1, 6)],
@@ -83,14 +84,14 @@ Deno.test("overlaps resolve person, then review, then agent, then queue", () => 
   assertEquals(known, leadTimeHours(t));
 });
 
-Deno.test("an open interval ends at the delivery point, never past it", () => {
+test("an open interval ends at the delivery point, never past it", () => {
   const t = task(4, {
     person: [{ start: t0 + H, end: Number.MAX_SAFE_INTEGER }],
   });
   assertEquals(byCategory(t).person, 3);
 });
 
-Deno.test("Blocked is unknown with a reason, never zero", () => {
+test("Blocked is unknown with a reason, never zero", () => {
   const blocked = waitShares(task(3, {})).find((s) =>
     s.category === "blocked"
   )!;
@@ -101,7 +102,7 @@ Deno.test("Blocked is unknown with a reason, never zero", () => {
   });
 });
 
-Deno.test("median, 9-in-10 and mean are computed on the server", () => {
+test("median, 9-in-10 and mean are computed on the server", () => {
   assertEquals(percentile([], 0.5), null);
   assertEquals(percentile([5], 0.9), 5);
   const values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -125,7 +126,7 @@ Deno.test("median, 9-in-10 and mean are computed on the server", () => {
   assertEquals([empty.median, empty.p90, empty.mean], [null, null, null]);
 });
 
-Deno.test("task lead-time series uses the nearest-rank median in each bucket", () => {
+test("task lead-time series uses the nearest-rank median in each bucket", () => {
   const deliveredAt = new Date(t0 + H);
   const tasks = [1, 2, 100].map((hours) => ({
     ...task(hours, {}),

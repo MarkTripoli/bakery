@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
@@ -108,7 +109,7 @@ const route = (id: string, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-Deno.test("an absent run, and another organization's run, is not found", async () => {
+test("an absent run, and another organization's run, is not found", async () => {
   const { transaction, recorded } = stand({ run: null });
   const error = await assertRejects(
     () => listRouteContinuations(context(transaction), {}),
@@ -120,7 +121,7 @@ Deno.test("an absent run, and another organization's run, is not found", async (
   assertEquals(recorded.length, 1);
 });
 
-Deno.test("a request with no run id is not found", async () => {
+test("a request with no run id is not found", async () => {
   const { transaction } = stand({});
   await assertRejects(
     () => listRouteContinuations(context(transaction, undefined), {}),
@@ -128,7 +129,7 @@ Deno.test("a request with no run id is not found", async () => {
   );
 });
 
-Deno.test("a terminal run has no offers and asks nothing further", async () => {
+test("a terminal run has no offers and asks nothing further", async () => {
   for (const status of ["completed", "failed", "canceled", "blocked"]) {
     const { transaction, recorded } = stand({ run: { status } });
     const result = await listRouteContinuations(context(transaction), {});
@@ -137,7 +138,7 @@ Deno.test("a terminal run has no offers and asks nothing further", async () => {
   }
 });
 
-Deno.test("a run with nothing stalled has no offers and does not list routes", async () => {
+test("a run with nothing stalled has no offers and does not list routes", async () => {
   const { transaction, recorded } = stand({
     run: { status: "running" },
     stalled: [],
@@ -153,7 +154,7 @@ Deno.test("a run with nothing stalled has no offers and does not list routes", a
   );
 });
 
-Deno.test("every statement is a select inside the organization", async () => {
+test("every statement is a select inside the organization", async () => {
   const { transaction, recorded } = stand({
     run: { status: "running" },
     stalled: [stalledRow],
@@ -179,7 +180,7 @@ Deno.test("every statement is a select inside the organization", async () => {
   assert(/not exists[\s\S]*route_continuations/.test(stalledQuery.sql));
 });
 
-Deno.test("an offer names the incident generation and run version a submission must carry", async () => {
+test("an offer names the incident generation and run version a submission must carry", async () => {
   const { transaction } = stand({
     run: { status: "running" },
     stalled: [stalledRow],
@@ -198,7 +199,7 @@ Deno.test("an offer names the incident generation and run version a submission m
   assertEquals(offer.targets[0]!.estimatedIncrementalCost, null);
 });
 
-Deno.test("an offer names what the step waits on, why, since when and the next check", async () => {
+test("an offer names what the step waits on, why, since when and the next check", async () => {
   const { transaction } = stand({
     run: { status: "running" },
     stalled: [stalledRow, {
@@ -227,7 +228,7 @@ Deno.test("an offer names what the step waits on, why, since when and the next c
   assertEquals(unscheduled!.nextCheckAt, null);
 });
 
-Deno.test("the runs read asks once per page which runs wait on a model, by the offers' rule", async () => {
+test("the runs read asks once per page which runs wait on a model, by the offers' rule", async () => {
   const recorded: Statement[] = [];
   const transaction = {
     query: (sql: string, values: readonly unknown[] = []) => {
@@ -253,7 +254,7 @@ Deno.test("the runs read asks once per page which runs wait on a model, by the o
   assert(/r\.status <> all\(\$4::text\[\]\)/.test(sql));
 });
 
-Deno.test("the source route is never a candidate, and every other usable route is listed", async () => {
+test("the source route is never a candidate, and every other usable route is listed", async () => {
   const { transaction } = stand({
     run: { status: "running" },
     stalled: [stalledRow],
@@ -265,7 +266,7 @@ Deno.test("the source route is never a candidate, and every other usable route i
   assertEquals(offer.unavailable, []);
 });
 
-Deno.test("a candidate gives exactly one reason for not being eligible, or none", () => {
+test("a candidate gives exactly one reason for not being eligible, or none", () => {
   const reason = (overrides: Record<string, unknown>) =>
     ineligibleReason(
       route("r", overrides) as Parameters<typeof ineligibleReason>[0],
@@ -296,7 +297,7 @@ const TURNED_OFF = {
   modelName: "claude-x",
 };
 
-Deno.test("only usable routes are targets; the rest are counts per reason, never rows", async () => {
+test("only usable routes are targets; the rest are counts per reason, never rows", async () => {
   const { transaction } = stand({
     run: { status: "running" },
     stalled: [stalledRow],
@@ -350,7 +351,7 @@ Deno.test("only usable routes are targets; the rest are counts per reason, never
   ]);
 });
 
-Deno.test("open routes are named at most up to the cap, and still all counted", async () => {
+test("open routes are named at most up to the cap, and still all counted", async () => {
   const down = Array.from(
     { length: UNAVAILABLE_ROUTE_NAMES_CAP + 5 },
     (_, n) => route(`down-${n}`, { health: "open", model: `m-${n}` }),
@@ -370,7 +371,7 @@ Deno.test("open routes are named at most up to the cap, and still all counted", 
   assertEquals(open.routes![0]!.model, "m-0");
 });
 
-Deno.test("turned off routes are named at most up to the cap, and still all counted", async () => {
+test("turned off routes are named at most up to the cap, and still all counted", async () => {
   const off = Array.from(
     { length: UNAVAILABLE_ROUTE_NAMES_CAP + 2 },
     (_, n) => route(`off-${n}`, { status: "disabled", model: `m-${n}` }),
@@ -394,7 +395,7 @@ Deno.test("turned off routes are named at most up to the cap, and still all coun
   });
 });
 
-Deno.test("a target is priced only with an account and an active price for its pin", async () => {
+test("a target is priced only with an account and an active price for its pin", async () => {
   const { transaction, recorded } = stand({
     run: { status: "running" },
     stalled: [stalledRow],
@@ -432,7 +433,7 @@ Deno.test("a target is priced only with an account and an active price for its p
   }
 });
 
-Deno.test("providers and models carry names a person reads, or their key", async () => {
+test("providers and models carry names a person reads, or their key", async () => {
   const { transaction } = stand({
     run: { status: "running" },
     stalled: [stalledRow],
@@ -454,7 +455,7 @@ Deno.test("providers and models carry names a person reads, or their key", async
   );
 });
 
-Deno.test("the stalled-step query returns one row per step in a fixed order", async () => {
+test("the stalled-step query returns one row per step in a fixed order", async () => {
   const { transaction, recorded } = stand({
     run: { status: "running" },
     stalled: [stalledRow],

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
 import {
   blobObjectKey,
@@ -50,7 +51,7 @@ function recordingStore(): {
   return { store, calls };
 }
 
-Deno.test("every call addresses the organisation's own prefix", async () => {
+test("every call addresses the organisation's own prefix", async () => {
   const { store, calls } = recordingStore();
   const blobs = new ScopedOrganizationBlobStore(store);
 
@@ -71,7 +72,7 @@ Deno.test("every call addresses the organisation's own prefix", async () => {
   }
 });
 
-Deno.test("the same digest under two organisations is two objects", async () => {
+test("the same digest under two organisations is two objects", async () => {
   const { store, calls } = recordingStore();
   const blobs = new ScopedOrganizationBlobStore(store);
 
@@ -86,7 +87,7 @@ Deno.test("the same digest under two organisations is two objects", async () => 
   );
 });
 
-Deno.test("an organisation that would escape its prefix is refused before the store", async () => {
+test("an organisation that would escape its prefix is refused before the store", async () => {
   const { store, calls } = recordingStore();
   const blobs = new ScopedOrganizationBlobStore(store);
 
@@ -100,7 +101,7 @@ Deno.test("an organisation that would escape its prefix is refused before the st
   assertEquals(calls, []);
 });
 
-Deno.test("a malformed digest is refused before the store", async () => {
+test("a malformed digest is refused before the store", async () => {
   const { store, calls } = recordingStore();
   const blobs = new ScopedOrganizationBlobStore(store);
 
@@ -113,7 +114,7 @@ Deno.test("a malformed digest is refused before the store", async () => {
   assertEquals(calls, []);
 });
 
-Deno.test("the blob store offers no way to enumerate across tenants", () => {
+test("the blob store offers no way to enumerate across tenants", () => {
   const { store } = recordingStore();
   const blobs: object = new ScopedOrganizationBlobStore(store);
   // A reconciler needs list(); a request path must not have one. The port

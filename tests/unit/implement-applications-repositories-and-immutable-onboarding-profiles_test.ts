@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { REPOSITORY_INSPECTION_LIMITS } from "@bakery/config";
 import {
   createApiRouter,
@@ -91,7 +92,7 @@ function observedBindingRow(
   };
 }
 
-Deno.test("role resolution reports unavailable for zero candidates", async () => {
+test("role resolution reports unavailable for zero candidates", async () => {
   const { transaction } = fakeTransaction([{ rows: [] }]);
   const resolution = await resolveRepositoryBinding(
     transaction,
@@ -106,7 +107,7 @@ Deno.test("role resolution reports unavailable for zero candidates", async () =>
   });
 });
 
-Deno.test("a bare name matches a binding that also has other names, and prefers one without", async () => {
+test("a bare name matches a binding that also has other names, and prefers one without", async () => {
   const { transaction, calls } = fakeTransaction([{ rows: [] }]);
   await resolveRepositoryBinding(
     transaction,
@@ -120,7 +121,7 @@ Deno.test("a bare name matches a binding that also has other names, and prefers 
   assertEquals(calls[0]?.values, [ORGANIZATION_ID, APPLICATION_ID, "source"]);
 });
 
-Deno.test("a name with an exact other name still matches that other name only", async () => {
+test("a name with an exact other name still matches that other name only", async () => {
   const { transaction, calls } = fakeTransaction([{ rows: [] }]);
   await resolveRepositoryBinding(
     transaction,
@@ -133,7 +134,7 @@ Deno.test("a name with an exact other name still matches that other name only", 
   assertEquals(sql.includes("order by b.id asc"), true);
 });
 
-Deno.test("malformed v2 without a canonical policy and authorized publication cannot execute", async () => {
+test("malformed v2 without a canonical policy and authorized publication cannot execute", async () => {
   const { transaction } = fakeTransaction([{ rows: [observedBindingRow()] }]);
   const resolution = await resolveRepositoryBinding(
     transaction,
@@ -170,7 +171,7 @@ Deno.test("malformed v2 without a canonical policy and authorized publication ca
   assertEquals(error.code, "STATE_CONFLICT");
 });
 
-Deno.test("many candidates return bounded ambiguity with no first/latest fallback", async () => {
+test("many candidates return bounded ambiguity with no first/latest fallback", async () => {
   const rows = Array.from(
     { length: MAX_REPOSITORY_BINDING_CANDIDATES + 8 },
     (_, index) =>
@@ -201,7 +202,7 @@ Deno.test("many candidates return bounded ambiguity with no first/latest fallbac
   );
 });
 
-Deno.test("archived direct repositories are unavailable and foreign references return public not found", async () => {
+test("archived direct repositories are unavailable and foreign references return public not found", async () => {
   const archived = {
     ...observedBindingRow(),
     archived_at: new Date("2026-09-20T00:00:00.000Z"),
@@ -272,7 +273,7 @@ Deno.test("archived direct repositories are unavailable and foreign references r
   assert(!serializedBody.includes(FOREIGN_REPOSITORY_ID));
   assert(!serializedBody.includes("repository_scope_mismatch"));
 });
-Deno.test(
+test(
   "public role resolution returns identity only and rejects malformed selectors before querying",
   async () => {
     const fixture = fakeTransaction([{ rows: [observedBindingRow()] }]);
@@ -340,7 +341,7 @@ Deno.test(
   },
 );
 
-Deno.test("strict-v1 executable reads preserve the legacy profile pin", async () => {
+test("strict-v1 executable reads preserve the legacy profile pin", async () => {
   const { transaction } = fakeTransaction([{
     rows: [{
       ...observedBindingRow(),
@@ -365,7 +366,7 @@ Deno.test("strict-v1 executable reads preserve the legacy profile pin", async ()
   });
 });
 
-Deno.test("repository identity survives missing, invalid, stale and v2 profiles without partial pins", async () => {
+test("repository identity survives missing, invalid, stale and v2 profiles without partial pins", async () => {
   for (
     const changes of [
       { profile_id: null, profile_revision: null, profile_digest: null },
@@ -408,7 +409,7 @@ Deno.test("repository identity survives missing, invalid, stale and v2 profiles 
   }
 });
 
-Deno.test("role list uses an opaque created-at cursor scoped to action, principal, organization, and application", async () => {
+test("role list uses an opaque created-at cursor scoped to action, principal, organization, and application", async () => {
   const secondBindingId = "00000000-0000-4000-8000-000000000014";
   const firstRows = [{
     id: BINDING_ID,
@@ -506,7 +507,7 @@ Deno.test("role list uses an opaque created-at cursor scoped to action, principa
   }
 });
 
-Deno.test("repository onboarding may run past the inspection limit before the router cuts it off", () => {
+test("repository onboarding may run past the inspection limit before the router cuts it off", () => {
   const registry = createProjectsActionRegistry(
     createProjectsHandlers(CURSOR_SECRET),
   );

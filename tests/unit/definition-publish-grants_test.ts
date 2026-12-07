@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import {
@@ -40,7 +41,7 @@ const agent = {
   accessToken: { id: "11111111-1111-4111-8111-111111111111" },
 };
 
-Deno.test("every definition kind names catalog publish operations, and only workflows have drafts", () => {
+test("every definition kind names catalog publish operations, and only workflows have drafts", () => {
   assertEquals(
     [...DEFINITION_KINDS].sort(),
     ["agent", "artifactKind", "skill", "workflow"],
@@ -59,7 +60,7 @@ Deno.test("every definition kind names catalog publish operations, and only work
 });
 
 for (const kind of DEFINITION_KINDS) {
-  Deno.test(`${kind}: a person publishes without a grant lookup`, async () => {
+  test(`${kind}: a person publishes without a grant lookup`, async () => {
     const { transaction, queries } = stubTransaction(0);
     const attribution = await assertMayPublishDefinition(
       transaction,
@@ -75,7 +76,7 @@ for (const kind of DEFINITION_KINDS) {
     assertEquals(queries.length, 0);
   });
 
-  Deno.test(`${kind}: an agent without a grant is refused`, async () => {
+  test(`${kind}: an agent without a grant is refused`, async () => {
     const { transaction, queries } = stubTransaction(0);
     const error: StandardError = await assertRejects(
       () =>
@@ -101,7 +102,7 @@ for (const kind of DEFINITION_KINDS) {
     ]);
   });
 
-  Deno.test(`${kind}: an agent with a grant publishes as an agent`, async () => {
+  test(`${kind}: an agent with a grant publishes as an agent`, async () => {
     const { transaction } = stubTransaction(1);
     const attribution = await assertMayPublishDefinition(
       transaction,

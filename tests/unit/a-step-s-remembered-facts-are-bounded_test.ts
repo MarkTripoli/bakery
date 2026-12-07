@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   boundStepFacts,
   STEP_FACTS_BYTE_BUDGET,
@@ -15,13 +16,13 @@ function fact(n: number, wording = `fact ${n}`): StepFactRow {
   };
 }
 
-Deno.test("every candidate inside both caps is kept whole and nothing is omitted", () => {
+test("every candidate inside both caps is kept whole and nothing is omitted", () => {
   const chosen = boundStepFacts([fact(1), fact(2), fact(3)]);
   assertEquals(chosen.facts.length, 3);
   assertEquals(chosen.omitted, 0);
 });
 
-Deno.test("the count cap keeps the first facts and says exactly how many were left out", () => {
+test("the count cap keeps the first facts and says exactly how many were left out", () => {
   const candidates = Array.from({ length: 20 }, (_, index) => fact(index + 1));
   const chosen = boundStepFacts(candidates, { max: 5 });
   assertEquals(chosen.facts.map((entry) => entry.wording), [
@@ -34,7 +35,7 @@ Deno.test("the count cap keeps the first facts and says exactly how many were le
   assertEquals(chosen.omitted, 15);
 });
 
-Deno.test("the byte cap counts the wording it hands the agent and stops there", () => {
+test("the byte cap counts the wording it hands the agent and stops there", () => {
   const candidates = [
     fact(1, "a".repeat(40)),
     fact(2, "b".repeat(40)),
@@ -45,13 +46,13 @@ Deno.test("the byte cap counts the wording it hands the agent and stops there", 
   assertEquals(chosen.omitted, 1);
 });
 
-Deno.test("a wording larger than the whole budget keeps no fact and omits every one", () => {
+test("a wording larger than the whole budget keeps no fact and omits every one", () => {
   const chosen = boundStepFacts([fact(1, "x".repeat(10_000))]);
   assertEquals(chosen.facts, []);
   assertEquals(chosen.omitted, 1);
 });
 
-Deno.test("the defaults are a count and a byte budget, not an unbounded list", () => {
+test("the defaults are a count and a byte budget, not an unbounded list", () => {
   const candidates = Array.from(
     { length: STEP_FACTS_MAX + 3 },
     (_, index) => fact(index + 1),

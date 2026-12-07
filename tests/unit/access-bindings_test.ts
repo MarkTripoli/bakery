@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import {
   accessScopeClause,
@@ -21,7 +22,7 @@ const appBinding: ResourceBinding = {
   scopeId: "a1",
 };
 
-Deno.test("an application binding covers its repositories and tasks, a repository binding only its own", () => {
+test("an application binding covers its repositories and tasks, a repository binding only its own", () => {
   assert(
     bindingCovers(appBinding, { applicationId: "a1", repositoryId: null }),
   );
@@ -44,7 +45,7 @@ Deno.test("an application binding covers its repositories and tasks, a repositor
   );
 });
 
-Deno.test("a binding grants exactly its role's permissions", () => {
+test("a binding grants exactly its role's permissions", () => {
   assert(bindingAllows(repoBinding, "task:read"));
   assert(!bindingAllows(repoBinding, "task:write"));
   assert(bindingAllows(appBinding, "task:write"));
@@ -54,7 +55,7 @@ Deno.test("a binding grants exactly its role's permissions", () => {
   assert(!bindingAllows(appBinding, "repository:manage"));
 });
 
-Deno.test("list scope collects only bindings whose role holds the permission", () => {
+test("list scope collects only bindings whose role holds the permission", () => {
   assertEquals(accessScopeFor([repoBinding], "task:write"), undefined);
   assertEquals(accessScopeFor([repoBinding, appBinding], "task:write"), {
     applicationIds: ["a1"],
@@ -66,7 +67,7 @@ Deno.test("list scope collects only bindings whose role holds the permission", (
   });
 });
 
-Deno.test("the scope clause numbers its placeholders and drops a null column", () => {
+test("the scope clause numbers its placeholders and drops a null column", () => {
   const scope = { applicationIds: ["a1"], repositoryIds: ["r1", "r2"] };
   assertEquals(
     accessScopeClause(
@@ -86,7 +87,7 @@ Deno.test("the scope clause numbers its placeholders and drops a null column", (
   );
 });
 
-Deno.test("bindable actions are real catalog actions limited to work-resource permissions a developer holds", () => {
+test("bindable actions are real catalog actions limited to work-resource permissions a developer holds", () => {
   const byName = new Map(catalogActions.map((a) => [a.action, a] as const));
   const allowedResources = new Set([
     "application",

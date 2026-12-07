@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   contractSchemas,
@@ -33,13 +34,13 @@ const AGENT_VERSION = "abcdefab-cdef-4abc-8def-abcdefabcdef";
 const registryRunsModel = (action: WorkflowActionName): boolean =>
   WORKFLOW_ACTION_METADATA[action].capabilities.includes("model");
 
-Deno.test("isModelAction answers from the action registry for every registered action", () => {
+test("isModelAction answers from the action registry for every registered action", () => {
   for (const action of WORKFLOW_ACTION_NAMES) {
     assertEquals(isModelAction(action), registryRunsModel(action), action);
   }
 });
 
-Deno.test("the registry-only model actions the old rule threw for are model actions", () => {
+test("the registry-only model actions the old rule threw for are model actions", () => {
   for (const action of ["rpi.research", "rpi.plan", "evaluation.sample"]) {
     assert(
       registryRunsModel(action as WorkflowActionName),
@@ -49,7 +50,7 @@ Deno.test("the registry-only model actions the old rule threw for are model acti
   }
 });
 
-Deno.test("an action without the model capability is not a model action", () => {
+test("an action without the model capability is not a model action", () => {
   assertEquals(isModelAction("workflow.noop"), false);
   assertEquals(isModelAction("delivery.merge"), false);
 });
@@ -65,7 +66,7 @@ const workerActions = (() => {
 const registered = (action: string) =>
   Object.hasOwn(WORKFLOW_ACTION_METADATA, action);
 
-Deno.test("every action a worker runs is classified, never refused (#226)", () => {
+test("every action a worker runs is classified, never refused (#226)", () => {
   assert(workerActions.length >= 11, "the worker action list was not read");
   for (const action of workerActions) {
     const expected = registered(action)
@@ -75,7 +76,7 @@ Deno.test("every action a worker runs is classified, never refused (#226)", () =
   }
 });
 
-Deno.test("actions only a worker runs are classified from the worker table (#226)", () => {
+test("actions only a worker runs are classified from the worker table (#226)", () => {
   const workerOnly = workerActions.filter((action) => !registered(action));
   // Three of the four the first fix broke: a repository profile names
   // mcp.discover. secret.identity.read became a plan action in #400.
@@ -104,7 +105,7 @@ Deno.test("actions only a worker runs are classified from the worker table (#226
   );
 });
 
-Deno.test("where both tables hold an action they agree, so the order of lookup cannot matter (#226)", () => {
+test("where both tables hold an action they agree, so the order of lookup cannot matter (#226)", () => {
   const both = workerActions.filter(registered);
   assert(both.length >= 7, "the overlap was not found");
   for (const action of both) {
@@ -116,7 +117,7 @@ Deno.test("where both tables hold an action they agree, so the order of lookup c
   }
 });
 
-Deno.test("an action neither table holds is refused with a typed error, not guessed to be a non-model action", () => {
+test("an action neither table holds is refused with a typed error, not guessed to be a non-model action", () => {
   // Including names an object inherits: "constructor" is not an action.
   for (
     const name of ["not.an.action", "", "constructor", "toString", "__proto__"]
@@ -132,7 +133,7 @@ Deno.test("an action neither table holds is refused with a typed error, not gues
   }
 });
 
-Deno.test("it agrees with the compiler's rule for which steps may select an agent version", async () => {
+test("it agrees with the compiler's rule for which steps may select an agent version", async () => {
   // The compiler accepts agentVersionId exactly on model actions. Whatever the
   // budget and executor paths decide must be the same decision.
   for (const action of WORKFLOW_ACTION_NAMES) {
@@ -186,7 +187,7 @@ const wireCode = (run: () => unknown): string => {
   return `${error.code}`;
 };
 
-Deno.test("a registered action with no capabilities is a contract defect, not an unknown action (#244)", () => {
+test("a registered action with no capabilities is a contract defect, not an unknown action (#244)", () => {
   // A worker-table-only action: for one the registry publishes, the budget path
   // answers from the registry and never reads this table (asserted separately).
   const entry = workerTable[workerOnlyAction as string] as Record<
@@ -206,7 +207,7 @@ Deno.test("a registered action with no capabilities is a contract defect, not an
   );
 });
 
-Deno.test("a capability that is not a string is the same defect, not an unknown action (#244)", () => {
+test("a capability that is not a string is the same defect, not an unknown action (#244)", () => {
   const entry = workerTable[workerOnlyAction as string] as Record<
     string,
     unknown
@@ -223,7 +224,7 @@ Deno.test("a capability that is not a string is the same defect, not an unknown 
   );
 });
 
-Deno.test("a contract that drifted from the published metadata is its own defect (#244)", () => {
+test("a contract that drifted from the published metadata is its own defect (#244)", () => {
   // Drift needs an action the registry publishes, and it surfaces on the paths
   // that read the worker table (dispatch and admission); the budget path answers
   // from the registry first and never sees this table for a published action.
@@ -256,7 +257,7 @@ Deno.test("a contract that drifted from the published metadata is its own defect
   );
 });
 
-Deno.test("the classification reads a discriminant, so rewording a message changes nothing (#244)", () => {
+test("the classification reads a discriminant, so rewording a message changes nothing (#244)", () => {
   // The two families must answer differently, and each error must carry its own
   // defect. A fix that inspects error.message fails both halves.
   const entry = workerTable[consistentAction] as Record<string, unknown>;
@@ -294,7 +295,7 @@ Deno.test("the classification reads a discriminant, so rewording a message chang
   );
 });
 
-Deno.test("an action nobody registered is still the caller's unknown action (#244)", () => {
+test("an action nobody registered is still the caller's unknown action (#244)", () => {
   const error = assertThrows(
     () => workerActionCapabilities("not.an.action"),
     UnknownWorkerActionError,
@@ -307,7 +308,7 @@ Deno.test("an action nobody registered is still the caller's unknown action (#24
   );
 });
 
-Deno.test("a worker-only control action with no published metadata still classifies (#244)", () => {
+test("a worker-only control action with no published metadata still classifies (#244)", () => {
   assert(workerOnlyAction !== undefined, "no worker-only action in the table");
   // Accepted by design: these carry their own typed transport contracts.
   assertEquals(
@@ -316,7 +317,7 @@ Deno.test("a worker-only control action with no published metadata still classif
   );
 });
 
-Deno.test("dispatch treats a contract defect as the defect, never as 'not dispatchable' (#244)", () => {
+test("dispatch treats a contract defect as the defect, never as 'not dispatchable' (#244)", () => {
   const entry = workerTable[consistentAction] as Record<string, unknown>;
   const { capabilities: _dropped, ...withoutCapabilities } = entry;
   withBrokenWorkerAction(consistentAction, withoutCapabilities, () => {
@@ -330,7 +331,7 @@ Deno.test("dispatch treats a contract defect as the defect, never as 'not dispat
   assertEquals(isDispatchable("not.an.action" as WorkflowActionName), false);
 });
 
-Deno.test("admission reports a contract defect as the defect, not as unavailable (#244)", () => {
+test("admission reports a contract defect as the defect, not as unavailable (#244)", () => {
   // Admission reads the worker table for an action the registry does not
   // publish, so that is where its own mapping is observable.
   const entry = workerTable[workerOnlyAction as string] as Record<
@@ -362,7 +363,7 @@ Deno.test("admission reports a contract defect as the defect, not as unavailable
 // is why the coordination lane could not admit a `workflow.noop` step. The
 // budget.ts precedent applies to capabilities too: where two tables hold an
 // action they must agree, so the order of lookup cannot matter.
-Deno.test("where the runtime and worker tables hold an action they agree on capabilities", () => {
+test("where the runtime and worker tables hold an action they agree on capabilities", () => {
   const both = workflowRuntimeImplementedActions.filter((action) =>
     workerActions.includes(action)
   );
@@ -376,7 +377,7 @@ Deno.test("where the runtime and worker tables hold an action they agree on capa
   }
 });
 
-Deno.test("an action only the runtime implements is admitted from registry capabilities", () => {
+test("an action only the runtime implements is admitted from registry capabilities", () => {
   const runtimeOnly = workflowRuntimeImplementedActions.filter((action) =>
     !workerActions.includes(action)
   );
@@ -399,7 +400,7 @@ Deno.test("an action only the runtime implements is admitted from registry capab
   }
 });
 
-Deno.test("admitting runtime-implemented actions does not admit an unknown action", () => {
+test("admitting runtime-implemented actions does not admit an unknown action", () => {
   // The widening is bounded by the two known tables: a name in neither still
   // gets the typed refusal rather than a silent pass.
   const wireCode = (fn: () => unknown) => {

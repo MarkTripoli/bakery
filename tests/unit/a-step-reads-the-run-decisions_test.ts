@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { compileWorkflowDocument } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import {
@@ -21,12 +22,12 @@ async function diagnose(from: string) {
   return result.ok ? [] : result.diagnostics.map(({ code }) => code);
 }
 
-Deno.test("a step may read the run's decisions and nothing else of the run (#429)", async () => {
+test("a step may read the run's decisions and nothing else of the run (#429)", async () => {
   assertEquals(await diagnose("$run.decisions"), []);
   assertEquals(await diagnose("$run.requestedBy"), ["reference_field_unknown"]);
 });
 
-Deno.test("the decisions the host resolved reach the step that reads them (#429)", async () => {
+test("the decisions the host resolved reach the step that reads them (#429)", async () => {
   const document = await compiled([readingDecisions("$run.decisions")], {});
   const snapshot = { versionId: "00000000-0000-4000-8000-0000000000d1" };
   const next = nextStep(document, {
@@ -37,7 +38,7 @@ Deno.test("the decisions the host resolved reach the step that reads them (#429)
   assertEquals(next.step.inputs, [{ slot: "decisions", value: snapshot }]);
 });
 
-Deno.test("a step that reads the run's decisions never starts without them (#429)", async () => {
+test("a step that reads the run's decisions never starts without them (#429)", async () => {
   const document = await compiled([readingDecisions("$run.decisions")], {});
   const error = assertThrows(
     () => nextStep(document, stateOf({ inputs: {} })),

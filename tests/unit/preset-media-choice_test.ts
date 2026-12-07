@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError, toProblem } from "../../packages/contracts/src/http.ts";
 import { workflowPresetById } from "../../packages/contracts/src/workflow-presets.ts";
 import {
@@ -53,7 +54,7 @@ const toolIssues = videoTools.map((tool) => ({
   code: "media_tool_required",
 }));
 
-Deno.test("a named media connection settles a choice between two that offer the tools", async () => {
+test("a named media connection settles a choice between two that offer the tools", async () => {
   const { transaction, seen } = offering([backup, studio]);
   assertEquals(
     await findMediaConnection(
@@ -67,7 +68,7 @@ Deno.test("a named media connection settles a choice between two that offer the 
   assertEquals(seen[0]![0], organizationId);
 });
 
-Deno.test("a named media connection the organization does not offer with every tool is refused", async () => {
+test("a named media connection the organization does not offer with every tool is refused", async () => {
   const { transaction } = offering([studio]);
   assertEquals(
     await findMediaConnection(
@@ -84,7 +85,7 @@ Deno.test("a named media connection the organization does not offer with every t
   );
 });
 
-Deno.test("an ambiguous media refusal names the required tools and both candidates", async () => {
+test("an ambiguous media refusal names the required tools and both candidates", async () => {
   const problem = await refusalOf([backup, studio]);
   assertEquals(
     [problem.status, problem.code, problem.reason],
@@ -105,7 +106,7 @@ Deno.test("an ambiguous media refusal names the required tools and both candidat
   ]);
 });
 
-Deno.test("a missing media refusal names the required tools", async () => {
+test("a missing media refusal names the required tools", async () => {
   const problem = await refusalOf([]);
   assertEquals(
     [problem.status, problem.code, problem.reason],
@@ -114,7 +115,7 @@ Deno.test("a missing media refusal names the required tools", async () => {
   assertEquals(problem.issues, toolIssues);
 });
 
-Deno.test("the media choice read lists the usable connections by name and counts the short ones", async () => {
+test("the media choice read lists the usable connections by name and counts the short ones", async () => {
   const { transaction, seen } = offering([
     { ...backup, usable: true },
     { id: crypto.randomUUID(), label: "Short", usable: false },
@@ -139,7 +140,7 @@ Deno.test("the media choice read lists the usable connections by name and counts
   ]);
 });
 
-Deno.test("the media choice read names the missing problem when only short connections exist", async () => {
+test("the media choice read names the missing problem when only short connections exist", async () => {
   const { transaction } = offering([
     { id: crypto.randomUUID(), label: "Short", usable: false },
   ]);

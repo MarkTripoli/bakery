@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   isPlanRunSnapshot,
   planDeliveryFrom,
@@ -43,13 +44,13 @@ const snapshot = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-Deno.test("a plan snapshot is recognized by its runtime section, a flat one is not", () => {
+test("a plan snapshot is recognized by its runtime section, a flat one is not", () => {
   assertEquals(isPlanRunSnapshot(snapshot()), true);
   assertEquals(isPlanRunSnapshot({ workflow: {}, stepActions: {} }), false);
   assertEquals(isPlanRunSnapshot(null), false);
 });
 
-Deno.test("the candidate of a plan run is the head of the latest harness step, in dispatch order", () => {
+test("the candidate of a plan run is the head of the latest harness step, in dispatch order", () => {
   const outputs = {
     implement: { headSha: H0 },
     "repair@1.repair_implement": { headSha: H1 },
@@ -71,7 +72,7 @@ Deno.test("the candidate of a plan run is the head of the latest harness step, i
   ]);
 });
 
-Deno.test("the view keeps every other section as frozen and reads outputs from the registry", () => {
+test("the view keeps every other section as frozen and reads outputs from the registry", () => {
   const frozen = snapshot({ reviewLoop: { maxRepairCycles: 2 } });
   const view = planRunView(frozen, steps) as Record<string, unknown>;
   assertEquals(view.reviewLoop, { maxRepairCycles: 2 });
@@ -84,7 +85,7 @@ Deno.test("the view keeps every other section as frozen and reads outputs from t
   );
 });
 
-Deno.test("$delivery is absent until the run has a candidate, then holds what the evidence answers", () => {
+test("$delivery is absent until the run has a candidate, then holds what the evidence answers", () => {
   const view = planRunView(snapshot(), steps);
   assertEquals(planDeliveryFrom(view, {}), undefined);
   assertEquals(planDeliveryFrom(view, { brief: { artifact: {} } }), undefined);
@@ -95,7 +96,7 @@ Deno.test("$delivery is absent until the run has a candidate, then holds what th
   assertEquals(delivery, { headSha: H0, checkIds: ["magic.numbers", "lint"] });
 });
 
-Deno.test("the next cycle reserves the repair and review agents; a step's own agent wins over the fallback", async () => {
+test("the next cycle reserves the repair and review agents; a step's own agent wins over the fallback", async () => {
   const document = await compiled([
     {
       id: "repair",
@@ -138,7 +139,7 @@ Deno.test("the next cycle reserves the repair and review agents; a step's own ag
   );
 });
 
-Deno.test("the next cycle reserves the steps a repeat body runs, not the ones that ran before the loop", async () => {
+test("the next cycle reserves the steps a repeat body runs, not the ones that ran before the loop", async () => {
   // The reviewed shape: implement, a round-0 review, then a repeat whose body
   // repairs twice, checks and reviews. A cycle runs the body, so the top-level
   // review's agent must not stand in for the body's review agent, and both

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   APPLICATION_METRIC_LIMITS,
   createTelemetry,
@@ -86,7 +87,7 @@ function meta(
   return found?.value ?? 0;
 }
 
-Deno.test("an event leaves as a record with redacted attributes, the time and a valid trace", async () => {
+test("an event leaves as a record with redacted attributes, the time and a valid trace", async () => {
   const { telemetry, sent } = make({ now: () => 1_700_000_000_000 });
   telemetry.event(
     "lease.renewed",
@@ -122,7 +123,7 @@ Deno.test("an event leaves as a record with redacted attributes, the time and a 
   assert(!wire.includes("prompt"));
 });
 
-Deno.test("an event name outside the declared list is counted and sends nothing", async () => {
+test("an event name outside the declared list is counted and sends nothing", async () => {
   const { telemetry, sent } = make();
   for (
     const name of ["lease.lost", "", "LEASE.RENEWED", uuid, "x".repeat(10_000)]
@@ -143,7 +144,7 @@ Deno.test("an event name outside the declared list is counted and sends nothing"
   );
 });
 
-Deno.test("a disabled sink costs a counter: nothing is redacted, queued or sent", async () => {
+test("a disabled sink costs a counter: nothing is redacted, queued or sent", async () => {
   let redactions = 0;
   const { telemetry, sent } = make({
     send: undefined,
@@ -170,7 +171,7 @@ Deno.test("a disabled sink costs a counter: nothing is redacted, queued or sent"
   assertEquals(meta(samples, "jobs_total", "done"), 3);
 });
 
-Deno.test("a sink that never answers cannot slow the caller, grow the queue or hide the loss", async () => {
+test("a sink that never answers cannot slow the caller, grow the queue or hide the loss", async () => {
   const { telemetry } = make({
     send: () => new Promise(() => {}),
     exporter: { ...baseExporter, sendTimeoutMs: 60_000 },
@@ -197,7 +198,7 @@ Deno.test("a sink that never answers cannot slow the caller, grow the queue or h
   await telemetry.close(50);
 });
 
-Deno.test("a slow sink does not slow the caller either", async () => {
+test("a slow sink does not slow the caller either", async () => {
   const { telemetry } = make({
     send: () => pause(80),
     exporter: { ...baseExporter, capacity: 50, batchSize: 10 },
@@ -210,7 +211,7 @@ Deno.test("a slow sink does not slow the caller either", async () => {
   await telemetry.close(1000);
 });
 
-Deno.test("a redactor, a clock or an argument that throws is counted and never reaches the caller", async () => {
+test("a redactor, a clock or an argument that throws is counted and never reaches the caller", async () => {
   const boom = () => {
     throw new Error("boom");
   };
@@ -254,7 +255,7 @@ Deno.test("a redactor, a clock or an argument that throws is counted and never r
   );
 });
 
-Deno.test("a clock that is not a usable time is recorded as zero", async () => {
+test("a clock that is not a usable time is recorded as zero", async () => {
   for (
     const bad of [Number.NaN, -5, Number.POSITIVE_INFINITY, "now", 1.5e300]
   ) {
@@ -265,7 +266,7 @@ Deno.test("a clock that is not a usable time is recorded as zero", async () => {
   }
 });
 
-Deno.test("a trace context that is not two well-formed ids is left out, and links are validated and bounded", async () => {
+test("a trace context that is not two well-formed ids is left out, and links are validated and bounded", async () => {
   const { telemetry, sent } = make({
     exporter: { ...baseExporter, capacity: 50 },
   });
@@ -312,7 +313,7 @@ Deno.test("a trace context that is not two well-formed ids is left out, and link
   assert(!JSON.stringify(sent).includes("do not send"));
 });
 
-Deno.test("hostile trace arguments never throw", async () => {
+test("hostile trace arguments never throw", async () => {
   const revoked = Proxy.revocable([], {});
   revoked.revoke();
   const boom = () => {
@@ -336,7 +337,7 @@ Deno.test("hostile trace arguments never throw", async () => {
   await telemetry.close(300);
 });
 
-Deno.test("redacted fields are counted by kind and never echoed", async () => {
+test("redacted fields are counted by kind and never echoed", async () => {
   const { telemetry, sent } = make();
   telemetry.event("job.completed", {
     "bakery.run.id": uuid,
@@ -365,7 +366,7 @@ Deno.test("redacted fields are counted by kind and never echoed", async () => {
   }
 });
 
-Deno.test("an id is an attribute of an event and never a metric label", async () => {
+test("an id is an attribute of an event and never a metric label", async () => {
   const { telemetry, sent } = make();
   telemetry.event("job.completed", { "bakery.run.id": uuid });
   telemetry.metrics.inc("jobs_total", { outcome: uuid, runId: uuid });
@@ -380,7 +381,7 @@ Deno.test("an id is an attribute of an event and never a metric label", async ()
   assertEquals(meta(metricsRecord.samples, "jobs_total", "other"), 1);
 });
 
-Deno.test("flushing metrics offers one record with the application's and the telemetry's own metrics", async () => {
+test("flushing metrics offers one record with the application's and the telemetry's own metrics", async () => {
   const { telemetry, sent } = make({ now: () => 5 });
   telemetry.metrics.inc("jobs_total", { outcome: "failed" }, 4);
   telemetry.event("lease.renewed", {});
@@ -397,7 +398,7 @@ Deno.test("flushing metrics offers one record with the application's and the tel
   assert(names.has(TELEMETRY_META_METRICS.queueDepth));
 });
 
-Deno.test("export loss is a metric: queue, send and shutdown losses are counted by reason", async () => {
+test("export loss is a metric: queue, send and shutdown losses are counted by reason", async () => {
   const { telemetry } = make({
     send: () => Promise.reject(new Error("collector down")),
     exporter: { ...baseExporter, capacity: 3, batchSize: 3, maxAttempts: 1 },
@@ -418,7 +419,7 @@ Deno.test("export loss is a metric: queue, send and shutdown losses are counted 
   assertEquals(meta(samples, TELEMETRY_META_METRICS.lost, "shutdown"), 1);
 });
 
-Deno.test("close flushes what it can and an event after close is counted as dropped", async () => {
+test("close flushes what it can and an event after close is counted as dropped", async () => {
   const { telemetry, sent } = make({
     exporter: { ...baseExporter, intervalMs: 10_000 },
   });
@@ -438,7 +439,7 @@ Deno.test("close flushes what it can and an event after close is counted as drop
   );
 });
 
-Deno.test("what it is made from is validated: event names, the reserved metric prefix and the exporter limits", () => {
+test("what it is made from is validated: event names, the reserved metric prefix and the exporter limits", () => {
   const build = (overrides: Partial<TelemetryOptions>) =>
     createTelemetry({
       send: undefined,
@@ -483,7 +484,7 @@ Deno.test("what it is made from is validated: event names, the reserved metric p
   build({});
 });
 
-Deno.test("no timer is left running by a telemetry that was used and closed", async () => {
+test("no timer is left running by a telemetry that was used and closed", async () => {
   const live = new Set<unknown>();
   const realSet = globalThis.setTimeout;
   const realClear = globalThis.clearTimeout;
@@ -545,7 +546,7 @@ function lostMatchesStats(
   }
 }
 
-Deno.test("the loss metric is exact in the same tick as the drop, with nothing to wait for", async () => {
+test("the loss metric is exact in the same tick as the drop, with nothing to wait for", async () => {
   const { telemetry } = make({
     send: () => new Promise(() => {}),
     exporter: {
@@ -564,7 +565,7 @@ Deno.test("the loss metric is exact in the same tick as the drop, with nothing t
   await telemetry.close(20);
 });
 
-Deno.test("reading the metrics again does not count a loss twice", async () => {
+test("reading the metrics again does not count a loss twice", async () => {
   const { telemetry } = make({
     send: () => new Promise(() => {}),
     exporter: {
@@ -592,7 +593,7 @@ Deno.test("reading the metrics again does not count a loss twice", async () => {
   await telemetry.close(20);
 });
 
-Deno.test("the metrics record that is sent carries the losses counted when it was taken", async () => {
+test("the metrics record that is sent carries the losses counted when it was taken", async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -632,7 +633,7 @@ Deno.test("the metrics record that is sent carries the losses counted when it wa
   );
 });
 
-Deno.test("losses are exact under a seeded random mix of events, reads, flushes and a close", async () => {
+test("losses are exact under a seeded random mix of events, reads, flushes and a close", async () => {
   let seed = 90210;
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -680,7 +681,7 @@ Deno.test("losses are exact under a seeded random mix of events, reads, flushes 
   }
 });
 
-Deno.test("dropping events and reading the metrics schedules no timer: the facade has no loss reporter", async () => {
+test("dropping events and reading the metrics schedules no timer: the facade has no loss reporter", async () => {
   const live = new Set<unknown>();
   const realSet = globalThis.setTimeout;
   const realClear = globalThis.clearTimeout;
@@ -742,7 +743,7 @@ function metaSeries(samples: readonly MetricSample[]): string[] {
     .sort();
 }
 
-Deno.test("the telemetry's own series cannot be written through the public handle", () => {
+test("the telemetry's own series cannot be written through the public handle", () => {
   const { telemetry } = make({ send: undefined });
   telemetry.event("job.completed", {});
   const before = metaSeries(telemetry.metrics.snapshot());
@@ -795,7 +796,7 @@ Deno.test("the telemetry's own series cannot be written through the public handl
   );
 });
 
-Deno.test("an application metric is still written through the same handle", () => {
+test("an application metric is still written through the same handle", () => {
   const { telemetry } = make();
   telemetry.metrics.inc("jobs_total", { outcome: "done" }, 3);
   assertEquals(meta(telemetry.metrics.snapshot(), "jobs_total", "done"), 3);
@@ -806,7 +807,7 @@ Deno.test("an application metric is still written through the same handle", () =
   );
 });
 
-Deno.test("refusals the registry makes are visible in a metric, exactly, and counted once", () => {
+test("refusals the registry makes are visible in a metric, exactly, and counted once", () => {
   const { telemetry } = make();
   const overflow = () =>
     meta(telemetry.metrics.snapshot(), TELEMETRY_META_METRICS.overflow);
@@ -830,7 +831,7 @@ Deno.test("refusals the registry makes are visible in a metric, exactly, and cou
   assertEquals(overflow(), 7, "a gauge write to a counter");
 });
 
-Deno.test("the overflow metric travels in the flushed record as well", async () => {
+test("the overflow metric travels in the flushed record as well", async () => {
   const { telemetry, sent } = make();
   for (let index = 0; index < 4; index += 1) {
     telemetry.metrics.inc("not_a_metric", {});
@@ -869,7 +870,7 @@ function touchWide(telemetry: ReturnType<typeof make>["telemetry"]) {
   }
 }
 
-Deno.test("flooding flushMetrics against a hung sink keeps memory flat however many series there are", async () => {
+test("flooding flushMetrics against a hung sink keeps memory flat however many series there are", async () => {
   const { telemetry } = make({
     send: () => new Promise(() => {}),
     metrics: wideMetrics(),
@@ -899,7 +900,7 @@ Deno.test("flooding flushMetrics against a hung sink keeps memory flat however m
   await telemetry.close(20);
 });
 
-Deno.test("flush records read while nothing has changed share one snapshot, and it cannot be edited", async () => {
+test("flush records read while nothing has changed share one snapshot, and it cannot be edited", async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -938,7 +939,7 @@ Deno.test("flush records read while nothing has changed share one snapshot, and 
   });
 });
 
-Deno.test("a flush record takes its samples when it is read, and reads of one record agree", async () => {
+test("a flush record takes its samples when it is read, and reads of one record agree", async () => {
   const { telemetry, sent } = make({
     exporter: { ...baseExporter, intervalMs: 10_000 },
   });
@@ -958,7 +959,7 @@ Deno.test("a flush record takes its samples when it is read, and reads of one re
   assert(record.samples === record.samples, "and is the same array");
 });
 
-Deno.test("a flush record serializes to JSON with its samples, and keeps the time of the flush", async () => {
+test("a flush record serializes to JSON with its samples, and keeps the time of the flush", async () => {
   let now = 1_700_000_000_000;
   const { telemetry, sent } = make({
     now: () => now,
@@ -980,7 +981,7 @@ Deno.test("a flush record serializes to JSON with its samples, and keeps the tim
   assert(Array.isArray(parsed.samples) && parsed.samples.length > 0);
 });
 
-Deno.test("a sink that records an event or flushes from inside itself is refused, counted, and cannot sustain a loop", async () => {
+test("a sink that records an event or flushes from inside itself is refused, counted, and cannot sustain a loop", async () => {
   let sends = 0;
   // The sink runs later, so it may name the telemetry that is being made.
   const made = make({
@@ -1010,7 +1011,7 @@ Deno.test("a sink that records an event or flushes from inside itself is refused
   );
 });
 
-Deno.test("an event from the application while the sink is busy is not refused", async () => {
+test("an event from the application while the sink is busy is not refused", async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -1038,7 +1039,7 @@ Deno.test("an event from the application while the sink is busy is not refused",
   await telemetry.close(500);
 });
 
-Deno.test("a clock with sub-millisecond precision gives its millisecond, and a clock that is not usable gives 0", async () => {
+test("a clock with sub-millisecond precision gives its millisecond, and a clock that is not usable gives 0", async () => {
   const times: Array<[unknown, number]> = [
     [1_700_000_000_123.456, 1_700_000_000_123],
     [1_700_000_000_123.999, 1_700_000_000_123],
@@ -1063,7 +1064,7 @@ Deno.test("a clock with sub-millisecond precision gives its millisecond, and a c
   }
 });
 
-Deno.test("the room the application has for metrics is the caps less the telemetry's own, exactly", () => {
+test("the room the application has for metrics is the caps less the telemetry's own, exactly", () => {
   assertEquals(
     APPLICATION_METRIC_LIMITS.metrics,
     MAX_METRICS - metaNames.length,
@@ -1121,7 +1122,7 @@ Deno.test("the room the application has for metrics is the caps less the telemet
   assertThrows(() => build(wide), RangeError, "too many series");
 });
 
-Deno.test("an event and a flush after close are refused and counted as shutdown losses, and reach nothing", async () => {
+test("an event and a flush after close are refused and counted as shutdown losses, and reach nothing", async () => {
   const { telemetry, sent } = make();
   await telemetry.close(100);
   telemetry.event("job.completed", {});
@@ -1135,7 +1136,7 @@ Deno.test("an event and a flush after close are refused and counted as shutdown 
   assertEquals(sent.length, 0);
 });
 
-Deno.test("a flush record read later shows what changed since an earlier one was read", async () => {
+test("a flush record read later shows what changed since an earlier one was read", async () => {
   const { telemetry, sent } = make({
     exporter: {
       ...baseExporter,

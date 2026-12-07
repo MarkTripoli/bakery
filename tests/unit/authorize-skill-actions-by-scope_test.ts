@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   ActionAccess,
   OrganizationRole,
@@ -21,7 +22,7 @@ const scopedSkillActions = [
   ["skillVersions.create", ActionAccess.OwnerForPersonalAdminForOrganization],
 ] as const;
 
-Deno.test("a Developer and an Admin pass the role floor of a skill action that depends on its scope", () => {
+test("a Developer and an Admin pass the role floor of a skill action that depends on its scope", () => {
   for (const [name, access] of scopedSkillActions) {
     const action = { name, policy: { access } } as never;
     for (const role of [OrganizationRole.Developer, OrganizationRole.Admin]) {
@@ -30,7 +31,7 @@ Deno.test("a Developer and an Admin pass the role floor of a skill action that d
   }
 });
 
-Deno.test("a Viewer is refused a skill action that depends on its scope before any handler runs", () => {
+test("a Viewer is refused a skill action that depends on its scope before any handler runs", () => {
   for (const [name, access] of scopedSkillActions) {
     const action = { name, policy: { access } } as never;
     const error = assertThrows(() =>

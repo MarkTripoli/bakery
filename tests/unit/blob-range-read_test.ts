@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { readBlobRange } from "../../apps/server/src/modules/knowledge/reads.ts";
 import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
 import {
@@ -45,7 +46,7 @@ function spyStore() {
   return { store, calls };
 }
 
-Deno.test("a range of a large blob reads exactly its bytes and never the whole blob", async () => {
+test("a range of a large blob reads exactly its bytes and never the whole blob", async () => {
   const { store, calls } = spyStore();
   const bytes = await readBlobRange(
     new ScopedOrganizationBlobStore(store),
@@ -65,7 +66,7 @@ Deno.test("a range of a large blob reads exactly its bytes and never the whole b
   }]);
 });
 
-Deno.test("a range longer than the ceiling is refused before the store is asked", async () => {
+test("a range longer than the ceiling is refused before the store is asked", async () => {
   const { store, calls } = spyStore();
   await assertRejects(
     () =>

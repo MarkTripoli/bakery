@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   agentVersionFrom,
   agentVersionSupport,
@@ -9,7 +10,7 @@ import {
   UNREADABLE_AGENT_VERSION,
 } from "@bakery/contracts/coding-agents";
 
-Deno.test("each built-in coding agent has one minimum supported version", () => {
+test("each built-in coding agent has one minimum supported version", () => {
   assertEquals([...CODING_AGENT_KEYS], ["claude_code", "codex", "pi"]);
   assertEquals(MINIMUM_SUPPORTED_AGENT_VERSIONS, {
     claude_code: "2.1.41",
@@ -24,7 +25,7 @@ Deno.test("each built-in coding agent has one minimum supported version", () => 
   });
 });
 
-Deno.test("the version is read out of what each agent prints, and nothing else", () => {
+test("the version is read out of what each agent prints, and nothing else", () => {
   assertEquals(agentVersionFrom("2.1.331 (Claude Code)"), "2.1.331");
   assertEquals(agentVersionFrom("codex-cli 0.160.0"), "0.160.0");
   assertEquals(agentVersionFrom("1.0.0"), "1.0.0");
@@ -34,7 +35,7 @@ Deno.test("the version is read out of what each agent prints, and nothing else",
   assertEquals(agentVersionFrom(""), null);
 });
 
-Deno.test("a version at or above the minimum is supported, anything else is not", () => {
+test("a version at or above the minimum is supported, anything else is not", () => {
   assertEquals(agentVersionSupport("claude_code", "2.1.41"), "supported");
   assertEquals(agentVersionSupport("claude_code", "2.1.331"), "supported");
   assertEquals(agentVersionSupport("claude_code", "3.0.0"), "supported");
@@ -48,7 +49,7 @@ Deno.test("a version at or above the minimum is supported, anything else is not"
   assertEquals(agentVersionSupport("pi", "0.29.12"), "unsupported");
 });
 
-Deno.test("a version that could not be read is never supported", () => {
+test("a version that could not be read is never supported", () => {
   for (const agent of CODING_AGENT_KEYS) {
     assertEquals(
       agentVersionSupport(agent, UNREADABLE_AGENT_VERSION),

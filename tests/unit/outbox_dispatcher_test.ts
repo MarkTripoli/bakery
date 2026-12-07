@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { INNGEST_EVENT_DEFINITIONS } from "../../packages/contracts/src/events.ts";
 import transport from "../../docs/technical-design/transport-schemas.json" with {
   type: "json",
@@ -18,7 +19,7 @@ import {
   outboxId,
 } from "../../apps/server/src/platform/outbox-types.ts";
 
-Deno.test("canonical domain events map only to explicit Inngest names", () => {
+test("canonical domain events map only to explicit Inngest names", () => {
   // Given canonical trigger, unknown, and version-mismatch events
   const cases = [
     ["run.requested", 1, "bakery/run.requested.v1"],
@@ -66,7 +67,7 @@ Deno.test("canonical domain events map only to explicit Inngest names", () => {
   assertEquals(registry, inventory);
 });
 
-Deno.test("outbox retry backoff remains bounded inside Inngest dedupe window", () => {
+test("outbox retry backoff remains bounded inside Inngest dedupe window", () => {
   // Given successive persisted attempt counts
   const attempts = [1, 2, 3, 4, 5];
 
@@ -77,7 +78,7 @@ Deno.test("outbox retry backoff remains bounded inside Inngest dedupe window", (
   assertEquals(delays, [5, 10, 20, 40, 60]);
 });
 
-Deno.test("outbox delivery states accept only coherent field combinations", () => {
+test("outbox delivery states accept only coherent field combinations", () => {
   // Given complete pending, sending, delivered, and failed state records
   const cases = [
     {
@@ -123,7 +124,7 @@ Deno.test("outbox delivery states accept only coherent field combinations", () =
   assertEquals(results, [true, true, true, true]);
 });
 
-Deno.test("outbox delivery states reject contradictory persisted fields", () => {
+test("outbox delivery states reject contradictory persisted fields", () => {
   // Given a delivered row without an engine acknowledgement
   const state = {
     status: OutboxDeliveryStatus.Delivered,
@@ -141,7 +142,7 @@ Deno.test("outbox delivery states reject contradictory persisted fields", () => 
   assertEquals(result.success, false);
 });
 
-Deno.test("outbox identifiers cross boundaries through typed constructors", () => {
+test("outbox identifiers cross boundaries through typed constructors", () => {
   // Given persisted and newly generated outbox identifiers
   const persistedId = "00000000-0000-4000-8000-000000000001";
 
@@ -155,7 +156,7 @@ Deno.test("outbox identifiers cross boundaries through typed constructors", () =
   assertThrows(() => outboxId("not-an-outbox-id"));
 });
 
-Deno.test("outbox mapping rejects malformed input before engine delivery", () => {
+test("outbox mapping rejects malformed input before engine delivery", () => {
   const row = OutboxEventRecordSchema.parse({
     id: "00000000-0000-4000-8000-000000000001",
     deliveryKey: "task:00000000-0000-4000-8000-000000000004:version:1",
@@ -198,7 +199,7 @@ Deno.test("outbox mapping rejects malformed input before engine delivery", () =>
   );
 });
 
-Deno.test("outbox mapping preserves the persisted delivery identity", () => {
+test("outbox mapping preserves the persisted delivery identity", () => {
   // Given a delivery whose persisted key differs from its outbox row identifier
   const deliveryKey = "task:00000000-0000-4000-8000-000000000004:version:1";
   const row = OutboxEventRecordSchema.parse({
@@ -232,7 +233,7 @@ Deno.test("outbox mapping preserves the persisted delivery identity", () => {
   assertEquals(event.name, "bakery/tasks.created.v1");
 });
 
-Deno.test("outbox mapping upgrades persisted legacy task invalidations", () => {
+test("outbox mapping upgrades persisted legacy task invalidations", () => {
   const taskId = "00000000-0000-4000-8000-000000000004";
   const row = OutboxEventRecordSchema.parse({
     id: "00000000-0000-4000-8000-000000000001",

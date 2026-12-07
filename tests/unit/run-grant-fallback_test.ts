@@ -1,4 +1,9 @@
-import { assertEquals, assertRejects, assertStrictEquals } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertStrictEquals,
+} from "../helpers/assert.ts";
 import type { ActionDefinition } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { authorizeWithBindings } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
@@ -31,7 +36,7 @@ function guest(tokenScopes?: string[]): OrganizationActor {
 
 const noTarget = () => Promise.resolve(undefined);
 
-Deno.test("a permission miss is widened by a live run grant", async () => {
+test("a permission miss is widened by a live run grant", async () => {
   const actor = guest();
   let asked = 0;
   const permitted = await authorizeWithBindings(action, actor, noTarget, () => {
@@ -42,7 +47,7 @@ Deno.test("a permission miss is widened by a live run grant", async () => {
   assertEquals(asked, 1);
 });
 
-Deno.test("without a grant the original refusal stands", async () => {
+test("without a grant the original refusal stands", async () => {
   const refused = await assertRejects(
     () =>
       authorizeWithBindings(
@@ -56,7 +61,7 @@ Deno.test("without a grant the original refusal stands", async () => {
   assertEquals((refused as StandardError).code, "RESOURCE_NOT_FOUND");
 });
 
-Deno.test("a denial that is not a permission miss is passed on and no grant is looked up", async () => {
+test("a denial that is not a permission miss is passed on and no grant is looked up", async () => {
   const scopeDenied = new StandardError({ code: "INSUFFICIENT_SCOPE" });
   let asked = 0;
   const actor = {

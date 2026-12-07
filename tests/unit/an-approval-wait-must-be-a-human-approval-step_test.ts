@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 
@@ -14,7 +15,7 @@ const compile = async (step: Record<string, unknown>) => {
     : compiled.result.diagnostics.map((diagnostic) => diagnostic.code);
 };
 
-Deno.test("an explicit human.approval wait is refused and points to the step", async () => {
+test("an explicit human.approval wait is refused and points to the step", async () => {
   for (
     const wait of [
       { event: "human.approval.decided", timeout: "7d" },
@@ -30,7 +31,7 @@ Deno.test("an explicit human.approval wait is refused and points to the step", a
   }
 });
 
-Deno.test("a human.approval step compiles", async () => {
+test("a human.approval step compiles", async () => {
   assertEquals(
     await compile({
       id: "signoff",

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt";
 import {
   applyDraftEditCandidate,
@@ -29,7 +30,7 @@ async function edit(
   });
 }
 
-Deno.test("empty drafts export a real body root that supports the first slice", async () => {
+test("empty drafts export a real body root that supports the first slice", async () => {
   const initial = await createInitialDraftCandidate("");
   const imported = new LoroDoc();
   const status = imported.import(initial.state);
@@ -41,7 +42,7 @@ Deno.test("empty drafts export a real body root that supports the first slice", 
   assertEquals(selected.text, "");
 });
 
-Deno.test("guarded Loro edits preserve disjoint stable ranges from one checkpoint", async () => {
+test("guarded Loro edits preserve disjoint stable ranges from one checkpoint", async () => {
   const initial = await createInitialDraftCandidate("alpha beta gamma");
   const first = await edit(
     initial.state,
@@ -65,7 +66,7 @@ Deno.test("guarded Loro edits preserve disjoint stable ranges from one checkpoin
   assertEquals(second.state.length <= DRAFT_LIMITS.stateBytes, true);
 });
 
-Deno.test("changed and deleted guarded targets fail without a candidate", async () => {
+test("changed and deleted guarded targets fail without a candidate", async () => {
   const initial = await createInitialDraftCandidate("left target right");
   const changed = await edit(
     initial.state,
@@ -94,7 +95,7 @@ Deno.test("changed and deleted guarded targets fail without a candidate", async 
   );
 });
 
-Deno.test("expected digest and UTF-16 surrogate boundaries are enforced", async () => {
+test("expected digest and UTF-16 surrogate boundaries are enforced", async () => {
   const initial = await createInitialDraftCandidate("a😀b");
   await assertRejects(
     () => createDraftSliceCandidate(initial.state, 2, 3),
@@ -122,7 +123,7 @@ Deno.test("expected digest and UTF-16 surrogate boundaries are enforced", async 
   );
 });
 
-Deno.test("malformed, oversized, wrong-root, and pending Loro bytes fail closed", async () => {
+test("malformed, oversized, wrong-root, and pending Loro bytes fail closed", async () => {
   const initial = await createInitialDraftCandidate("body");
   const range = await createDraftSliceCandidate(initial.state, 0, 4);
   const input = {
@@ -179,7 +180,7 @@ Deno.test("malformed, oversized, wrong-root, and pending Loro bytes fail closed"
   );
 });
 
-Deno.test("body, replacement, update, state, and metadata budgets remain fixed", async () => {
+test("body, replacement, update, state, and metadata budgets remain fixed", async () => {
   assertEquals(DRAFT_LIMITS, {
     replacementBytes: 65_536,
     updateBytes: 65_536,
@@ -212,7 +213,7 @@ Deno.test("body, replacement, update, state, and metadata budgets remain fixed",
   );
 });
 
-Deno.test("verifying a guarded target changes nothing and admits only matching anchors", async () => {
+test("verifying a guarded target changes nothing and admits only matching anchors", async () => {
   const initial = await createInitialDraftCandidate("alpha target omega");
   const range = await createDraftSliceCandidate(initial.state, 6, 12);
   assertEquals(range.text, "target");
