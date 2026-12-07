@@ -27,7 +27,6 @@ const REVISION: VerifyBackendRevision = {
   gitSha: "a".repeat(40),
   dirty: false,
   pnpmLockSha256: "b".repeat(64),
-  denoLockSha256: "c".repeat(64),
   images: ["postgres:18-alpine@sha256:" + "d".repeat(64)],
   migrations: { count: 3, checksum: "e".repeat(64) },
 };
@@ -46,9 +45,7 @@ function harness(exitCodes: Partial<Record<string, number>> = {}) {
       args,
       environment,
       runner: (command: readonly string[]) => {
-        const step = command.at(-1) === "typecheck"
-          ? "typecheck"
-          : command.at(-1)!;
+        const step = command.at(-1)!.replace(/^test:/, "");
         ran.push(step);
         clock += 5;
         return Promise.resolve(exitCodes[step] ?? 0);
@@ -63,7 +60,7 @@ function harness(exitCodes: Partial<Record<string, number>> = {}) {
         return Promise.resolve();
       },
       revision: () => Promise.resolve(REVISION),
-      toolchain: () => Promise.resolve({ deno: "2.9.8", node: "v24.1.0" }),
+      toolchain: () => Promise.resolve({ node: "v24.1.0" }),
       fileExists: () => true,
     }),
   };
@@ -137,7 +134,7 @@ Deno.test("verify:backend runs every step in order by default", async () => {
   );
   assertEquals(manifest.outcome, "passed");
   assertEquals(manifest.revision, REVISION);
-  assertEquals(manifest.toolchain, { deno: "2.9.8", node: "v24.1.0" });
+  assertEquals(manifest.toolchain, { node: "v24.1.0" });
   assertEquals(manifest.steps.map((step) => step.step), [
     ...VERIFY_BACKEND_STEPS,
   ]);
@@ -147,10 +144,7 @@ Deno.test("verify:backend runs every step in order by default", async () => {
     ),
   );
   assertEquals(manifest.steps[0]!.command, ["pnpm", "typecheck"]);
-  assertEquals(manifest.steps[1]!.command.slice(-2), [
-    "scripts/run-tests.ts",
-    "rails",
-  ]);
+  assertEquals(manifest.steps[1]!.command, ["pnpm", "test:rails"]);
   assertMatch(
     h.written[0]!.path,
     /^\/repo\/\.scratch\/verify-backend\/aaaaaaaaaaaa-.*\.json$/,
@@ -196,11 +190,11 @@ Deno.test("--lanes narrows the run but keeps the fixed order", async () => {
 
 Deno.test("the manifest schema rejects an image without a digest", () => {
   const parsed = VerifyBackendManifestSchema.safeParse({
-    schema: "bakery.verify-backend/v1",
+    schema: "bakery.verify-backend/v2",
     startedAt: new Date(0).toISOString(),
     outcome: "passed",
     revision: { ...REVISION, images: ["postgres:18-alpine"] },
-    toolchain: { deno: "2.9.8", node: null },
+    toolchain: { node: "v24.1.0" },
     requestedSteps: ["rails"],
     steps: [],
   });
@@ -234,7 +228,6 @@ Deno.test("revision facts come from this checkout", async () => {
     ]
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
   assertEquals(revision.pnpmLockSha256, await sha("pnpm-lock.yaml"));
-  assertEquals(revision.denoLockSha256, await sha("deno.lock"));
   const compose = await Deno.readTextFile(root + "/infra/compose.yaml");
   assertEquals(revision.images, composeImages(compose));
   assert(revision.images.length > 0);
