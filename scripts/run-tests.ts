@@ -306,7 +306,7 @@ const NODE_RUNNER_LANES = [
   "unit",
   "rails",
 ];
-const NET_GUARDED_LANES = ["provider", "unit"];
+const NET_GUARDED_LANES = ["provider", "rails", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
     !permissions.some((flag) => flag.startsWith("--allow-net"))
   ? "(none)"

@@ -57,6 +57,7 @@ async function standInGateway(): Promise<
   );
   const child = new Deno.Command(Deno.execPath(), {
     args: ["run", "--allow-net", "--quiet", script],
+    env: { BAKERY_TEST_ALLOW_NET: "(all)" },
     stdout: "piped",
     stderr: "piped",
   }).spawn();
