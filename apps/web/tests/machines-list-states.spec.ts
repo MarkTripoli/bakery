@@ -226,6 +226,7 @@ test.describe("machines list states", () => {
           geometries.map((g) => `${g.label} ${g.width}x${g.height}`).join(", ")
         }`,
       ).toBe(1);
+      expect(geometries[0]!.height).toBeGreaterThanOrEqual(34);
       await expect(page.getByRole("group", { name: "Show machines" }))
         .toHaveCount(0);
       const list = page.getByRole("table", { name: "Machines" }).or(

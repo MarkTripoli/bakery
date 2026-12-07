@@ -484,6 +484,9 @@ test.describe("workflow editor: what publishing changes", () => {
       expect(dismiss.x).toBeGreaterThanOrEqual(words.x + words.width);
       expect(dismiss.y).toBeLessThan(words.y + words.height);
       expect(use.y).toBeGreaterThanOrEqual(words.y + words.height);
+      await expect(
+        message.getByRole("button", { name: "Use this version" }),
+      ).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     });
   }
 

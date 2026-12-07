@@ -1645,7 +1645,8 @@
   flex: 1 1 0%;
   inline-size: auto;
 }
-.ui-data-table--ruled .ui-link {
+.ui-data-table--ruled
+  .ui-link:where(:not(.ui-link--button, .ui-link--primaryButton)) {
   min-block-size: var(--space-0);
   min-inline-size: var(--space-0);
 }
