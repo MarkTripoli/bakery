@@ -28,7 +28,8 @@ export type PageHeaderProps = {
   description?: ReactNode;
   /** `split` only: right-aligned summary, such as a status and counts. */
   summary?: ReactNode;
-  actionsLayout?: "stack" | "row";
+  actionsLayout?: "stack" | "row" | "inline";
+  phoneTitle?: "hidden";
   aside?: ReactNode;
   /**
    * `list` only: no inline inset, so the title, its line and anything under
@@ -49,6 +50,7 @@ export function PageHeader(
     description,
     flush,
     meta,
+    phoneTitle,
     ruled = true,
     subtitle,
     summary,
@@ -65,6 +67,7 @@ export function PageHeader(
         data-state="default"
         data-aside={variant === "list" && aside ? "true" : undefined}
         data-flush={variant === "list" && flush ? "true" : undefined}
+        data-phone-title={phoneTitle}
         data-ruled={variant === "list" && !ruled ? "false" : undefined}
         data-ui-component="pageHeader"
         data-variant={variant}
