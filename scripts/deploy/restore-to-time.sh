@@ -44,11 +44,18 @@ if [[ ! -f "$set_dir/base.tar.age" ]]; then
   echo "PITR_NO_BASE_BACKUP: $set_name was taken while Restore to any minute was off, so it has no base backup and cannot replay to a minute. Pick a set taken after the switch was turned on. Nothing was changed." >&2
   exit 66
 fi
+missing=""
+command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"
+[[ -d "$root/background" ]] || missing+="${missing:+; }the release checkout $root/background (install or enable a release)"
+if [[ -n "$missing" ]]; then
+  echo "restore-to-time.sh cannot run; missing: $missing. Nothing was changed." >&2
+  exit 70
+fi
+
 if [[ ! "$target" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?Z$ ]]; then
   echo "PITR_TARGET_INVALID: $target is not a UTC instant like 2026-11-21T10:15:00Z. Nothing was changed." >&2
   exit 68
 fi
-# A real calendar instant: the shape alone lets 2026-13-01 or 2026-02-30 through.
 if ! node -e 'const t = process.argv[1]; const at = new Date(t); process.exit(!Number.isNaN(at.getTime()) && at.toISOString().slice(0, 16) === t.slice(0, 16) ? 0 : 1)' "$target"; then
   echo "PITR_TARGET_INVALID: $target is not a real UTC instant like 2026-11-21T10:15:00Z. Nothing was changed." >&2
   exit 68
@@ -57,14 +64,6 @@ finished=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1] + "/ma
 if ! node -e 'process.exit(Date.parse(process.argv[1]) >= Date.parse(process.argv[2]) ? 0 : 1)' "$target" "$finished"; then
   echo "PITR_TARGET_BEFORE_SET: $target is before $set_name finished ($finished). Pick an earlier set. Nothing was changed." >&2
   exit 68
-fi
-
-missing=""
-command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"
-[[ -d "$root/background" ]] || missing+="${missing:+; }the release checkout $root/background (install or enable a release)"
-if [[ -n "$missing" ]]; then
-  echo "restore-to-time.sh cannot run; missing: $missing. Nothing was changed." >&2
-  exit 70
 fi
 
 runtime=$root/deploy/runtime.sh
