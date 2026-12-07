@@ -1,5 +1,13 @@
 import { assertEquals } from "@std/assert";
-import { isHostProfileMissing } from "../../scripts/ci/native-worker-host-profile.ts";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  HOST_PROFILE_SKIP_REASON,
+  isHostProfileMissing,
+  reportSkip,
+  skipReport,
+} from "../../scripts/ci/native-worker-host-profile.ts";
 
 const refusal =
   "EXEC_BOUNDARY_UNAVAILABLE: trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server";
@@ -15,4 +23,23 @@ Deno.test("the native smoke still fails on any other worker exit", () => {
   );
   assertEquals(isHostProfileMissing(1, refusal), false);
   assertEquals(isHostProfileMissing(0, ""), false);
+});
+Deno.test("a skipped smoke raises a warning and writes the job summary, so the green job does not read as tested", () => {
+  assertEquals(
+    skipReport(HOST_PROFILE_SKIP_REASON)[1].startsWith("::warning "),
+    true,
+  );
+  const directory = mkdtempSync(join(tmpdir(), "bakery-smoke-summary-"));
+  try {
+    const summary = join(directory, "summary.md");
+    reportSkip(HOST_PROFILE_SKIP_REASON, summary);
+    assertEquals(
+      readFileSync(summary, "utf8").includes(
+        `Nothing was tested on this runner: ${HOST_PROFILE_SKIP_REASON}`,
+      ),
+      true,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

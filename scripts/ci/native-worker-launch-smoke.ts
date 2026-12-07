@@ -10,6 +10,7 @@ import {
 import {
   HostProfileMissing,
   isHostProfileMissing,
+  reportSkip,
 } from "./native-worker-host-profile.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
@@ -826,7 +827,7 @@ try {
   smokePassed = true;
 } catch (error) {
   if (!(error instanceof HostProfileMissing)) throw error;
-  console.log(`NATIVE_WORKER_SMOKE_SKIPPED: ${error.message}`);
+  reportSkip(error.message);
 } finally {
   const cleanupErrors: unknown[] = [];
   const attemptCleanup = async (cleanup: () => Promise<void>) => {
