@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { workerActionOutputSchema } from "../../packages/contracts/src/contracts.ts";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import {
@@ -65,7 +66,7 @@ const finished = (status: string, artifacts: unknown[] = [ref]) =>
     usage: { inputTokens: 1 },
   }) as unknown as ExecutionOutcome;
 
-Deno.test("only design and plan are RPI actions a harness runs as sessions", () => {
+test("only design and plan are RPI actions a harness runs as sessions", () => {
   assertEquals([...RPI_FREEFORM_ACTIONS], [RPI_DESIGN_ACTION, RPI_PLAN_ACTION]);
   assert(isRpiFreeformAction("rpi.plan"));
   assert(isRpiFreeformAction("rpi.design"));
@@ -74,7 +75,7 @@ Deno.test("only design and plan are RPI actions a harness runs as sessions", () 
   assert(!isRpiFreeformAction("agent.freeform"));
 });
 
-Deno.test("a plan runs as a read-only freeform session on the worker's own bounds, naming the design it plans from", () => {
+test("a plan runs as a read-only freeform session on the worker's own bounds, naming the design it plans from", () => {
   const derived = rpiFreeformAssignment(
     assignment(RPI_PLAN_ACTION, { ...planInput, serverNote: "ignored" }),
     { designToolAvailable: false },
@@ -97,7 +98,7 @@ Deno.test("a plan runs as a read-only freeform session on the worker's own bound
   assertEquals(derived.contextInputs, [PIN]);
 });
 
-Deno.test("notes left for a plan or research step reach the session it becomes", () => {
+test("notes left for a plan or research step reach the session it becomes", () => {
   const stepNotes = ["Mind the dates."];
   const sessions = [
     rpiFreeformAssignment(
@@ -118,7 +119,7 @@ Deno.test("notes left for a plan or research step reach the session it becomes",
   }
 });
 
-Deno.test("an input that is not the registered one is refused before anything runs", () => {
+test("an input that is not the registered one is refused before anything runs", () => {
   for (
     const input of [null, [], {}, { designArtifact: "not-a-uuid" }, {
       researchArtifact: ARTIFACT,
@@ -132,7 +133,7 @@ Deno.test("an input that is not the registered one is refused before anything ru
   }
 });
 
-Deno.test("a design tool the worker does not have is capability_unavailable, never design work", () => {
+test("a design tool the worker does not have is capability_unavailable, never design work", () => {
   const refused = rpiFreeformAssignment(
     assignment(RPI_DESIGN_ACTION, designInput),
     { designToolAvailable: false },
@@ -155,7 +156,7 @@ Deno.test("a design tool the worker does not have is capability_unavailable, nev
   );
 });
 
-Deno.test("a step with nothing pinned is refused: there is nothing to ground it in", () => {
+test("a step with nothing pinned is refused: there is nothing to ground it in", () => {
   for (const action of RPI_FREEFORM_ACTIONS) {
     const refused = rpiFreeformAssignment(
       assignment(
@@ -169,7 +170,7 @@ Deno.test("a step with nothing pinned is refused: there is nothing to ground it 
   }
 });
 
-Deno.test("a session that ended on its own is answered with its one artifact in the registered shape", () => {
+test("a session that ended on its own is answered with its one artifact in the registered shape", () => {
   const outcome = rpiOutcome(RPI_PLAN_ACTION, finished("completed"));
   assertEquals(outcome.status, "completed");
   const result = (outcome as { result: unknown }).result;
@@ -179,7 +180,7 @@ Deno.test("a session that ended on its own is answered with its one artifact in 
   assertEquals((outcome as { usage: unknown }).usage, { inputTokens: 1 });
 });
 
-Deno.test("a session that stopped at a bound fails the step and names the partial artifact it left", () => {
+test("a session that stopped at a bound fails the step and names the partial artifact it left", () => {
   for (const status of ["failed", "timed_out"]) {
     const outcome = rpiOutcome(RPI_PLAN_ACTION, finished(status));
     const f = fault(outcome);
@@ -201,7 +202,7 @@ Deno.test("a session that stopped at a bound fails the step and names the partia
   );
 });
 
-Deno.test("a cancellation stays a cancellation and a harness fault passes through unchanged", () => {
+test("a cancellation stays a cancellation and a harness fault passes through unchanged", () => {
   assertEquals(
     rpiOutcome(RPI_PLAN_ACTION, finished("canceled")).status,
     "canceled",
@@ -210,7 +211,7 @@ Deno.test("a cancellation stays a cancellation and a harness fault passes throug
   assertEquals(rpiOutcome(RPI_PLAN_ACTION, passed), passed);
 });
 
-Deno.test("a refused step never reaches the session runner", async () => {
+test("a refused step never reaches the session runner", async () => {
   let ran = 0;
   const run = (_derived: JobAssignment) => {
     ran++;
@@ -230,7 +231,7 @@ Deno.test("a refused step never reaches the session runner", async () => {
   assertEquals(ran, 1);
 });
 
-Deno.test("a worker has the design tool only when it enrolled the paper capability", () => {
+test("a worker has the design tool only when it enrolled the paper capability", () => {
   assert(designToolAvailableFrom(["model", "paper"]));
   assert(designToolAvailableFrom(["paper"]));
   assertEquals(designToolAvailableFrom(["model"]), false);

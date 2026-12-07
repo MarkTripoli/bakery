@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   buildContextDocument,
   type ContextDocumentSource,
@@ -25,7 +26,7 @@ const source: ContextDocumentSource = {
   outputDir: "/attempt/outputs",
 };
 
-Deno.test("the pin supplies the digest and the size, and nothing else", () => {
+test("the pin supplies the digest and the size, and nothing else", () => {
   const document = buildContextDocument(source);
   assertEquals(document.inputs, [{
     slot: "brief",
@@ -36,7 +37,7 @@ Deno.test("the pin supplies the digest and the size, and nothing else", () => {
   }]);
 });
 
-Deno.test("the builder carries a missing slot through instead of inventing one", () => {
+test("the builder carries a missing slot through instead of inventing one", () => {
   // `slot` is required by the type, so this shape is reachable only from a
   // value the type did not cover - parsed JSON, a queue payload. The builder's
   // job in that case is to carry what it was given, not to make a name up.
@@ -50,7 +51,7 @@ Deno.test("the builder carries a missing slot through instead of inventing one",
   assertEquals(document.inputs[0].slot, undefined);
 });
 
-Deno.test("an unnamed slot is either refused or a known gap, never silently new", () => {
+test("an unnamed slot is either refused or a known gap, never silently new", () => {
   // The refusal lives in dd72c4853 on rig/400-flat-delete-b (#518). Until that
   // merges, this case cannot assert the refusal outright - a permanently red
   // case cannot merge, and its reason would live in prose rather than in the
@@ -83,7 +84,7 @@ Deno.test("an unnamed slot is either refused or a known gap, never silently new"
   );
 });
 
-Deno.test("the builder does not repair a path the renderer would refuse", () => {
+test("the builder does not repair a path the renderer would refuse", () => {
   const document = buildContextDocument({
     ...source,
     inputs: [{ ...source.inputs[0], path: "../outside.md" }],
@@ -93,7 +94,7 @@ Deno.test("the builder does not repair a path the renderer would refuse", () => 
   });
 });
 
-Deno.test("a valid document renders an index that names the pinned bytes", () => {
+test("a valid document renders an index that names the pinned bytes", () => {
   const document = buildContextDocument(source);
   assertEquals(validateContextDocument(document), null);
   const markdown = renderContextDocument(document);
@@ -103,7 +104,7 @@ Deno.test("a valid document renders an index that names the pinned bytes", () =>
   assert(markdown.includes("`brief`"));
 });
 
-Deno.test("every declared input reaches the index, in declared order", () => {
+test("every declared input reaches the index, in declared order", () => {
   const document = buildContextDocument({
     ...source,
     inputs: [

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   EgressEntryInvalidError,
   endpointKey,
@@ -10,7 +11,7 @@ import {
 } from "../../apps/worker/src/egress.ts";
 import { readWorkerLaunchPermissions } from "../../apps/worker/src/config.ts";
 
-Deno.test("an egress entry is a lower-cased host or address with a port, and nothing else", () => {
+test("an egress entry is a lower-cased host or address with a port, and nothing else", () => {
   assertEquals(parseEgressEndpoint("API.Anthropic.com:443"), {
     host: "api.anthropic.com",
     port: 443,
@@ -36,7 +37,7 @@ Deno.test("an egress entry is a lower-cased host or address with a port, and not
   }
 });
 
-Deno.test("an egress list drops blanks and repeats and keeps the order", () => {
+test("an egress list drops blanks and repeats and keeps the order", () => {
   assertEquals(
     parseEgressList(" b.example:443, ,a.example:443,b.example:443").map(
       endpointKey,
@@ -46,7 +47,7 @@ Deno.test("an egress list drops blanks and repeats and keeps the order", () => {
   assertEquals(parseEgressList(undefined), []);
 });
 
-Deno.test("a plan keeps loopback in place, gives each name one address and adds literals to loopback", () => {
+test("a plan keeps loopback in place, gives each name one address and adds literals to loopback", () => {
   const plan = planEgress(parseEgressList(
     "127.0.0.1:8000,localhost:9000,api.example.com:443,api.example.com:8443,other.example.com:443,10.1.2.3:443,[2001:db8::1]:443",
   ));
@@ -74,7 +75,7 @@ Deno.test("a plan keeps loopback in place, gives each name one address and adds 
   assertEquals(parseRouteMap(formatRouteMap(plan)), plan.routes);
 });
 
-Deno.test("harness hosts and the operator list join the worker grants, and the tool gateway listener stays out of egress", () => {
+test("harness hosts and the operator list join the worker grants, and the tool gateway listener stays out of egress", () => {
   const base = {
     BAKERY_ENV: "test",
     BAKERY_SERVER_URL: "http://127.0.0.1:8000",

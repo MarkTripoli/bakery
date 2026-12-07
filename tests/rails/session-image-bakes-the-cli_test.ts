@@ -9,8 +9,9 @@
  * package rather than importing a copy of the answer.
  */
 
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   nativeActionEnvironment,
   SESSION_CLI_PATH,
@@ -22,7 +23,7 @@ async function read(path: string): Promise<string> {
   return await readFile(new URL(path, repository), "utf8");
 }
 
-Deno.test("the baked command lands where the sandbox mounts it", async () => {
+test("the baked command lands where the sandbox mounts it", async () => {
   const script = await read("scripts/build-session-image.sh");
   const installed = /^BINARY=(.+)$/m.exec(script)?.[1]?.trim();
   assertEquals(
@@ -32,7 +33,7 @@ Deno.test("the baked command lands where the sandbox mounts it", async () => {
   );
 });
 
-Deno.test("the image compiles this package's entry point", async () => {
+test("the image compiles this package's entry point", async () => {
   const script = await read("scripts/build-session-image.sh");
   const entry = /^ENTRY=(.+)$/m.exec(script)?.[1]?.trim();
   assertEquals(entry, "packages/cli/src/main.ts");
@@ -42,7 +43,7 @@ Deno.test("the image compiles this package's entry point", async () => {
   assertEquals(packageJson.name, "@bakery/cli");
 });
 
-Deno.test("the image build installs a read-only, root-owned binary", async () => {
+test("the image build installs a read-only, root-owned binary", async () => {
   const script = await read("scripts/build-session-image.sh");
   // `--chmod=0555` on the COPY is what makes it read-only for the session that
   // mounts it: a writable binary is a writable command, and a session could
@@ -58,7 +59,7 @@ Deno.test("the image build installs a read-only, root-owned binary", async () =>
   );
 });
 
-Deno.test("the sandbox binds the command read-only and never a host path", async () => {
+test("the sandbox binds the command read-only and never a host path", async () => {
   const { nativeSandboxArguments } = await import(
     "../../apps/worker/src/executor.ts"
   );
@@ -103,7 +104,7 @@ Deno.test("the sandbox binds the command read-only and never a host path", async
   );
 });
 
-Deno.test("a native action's sandbox has no session, so bakery refuses there", () => {
+test("a native action's sandbox has no session, so bakery refuses there", () => {
   // The command is mounted and on PATH inside an action's sandbox, and that is
   // deliberate: an action that wants it can have it. What an action does not get
   // is a session. Its environment is a closed map with no credential path and no

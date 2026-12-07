@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "./assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { readPlanHost } from "../../apps/server/src/modules/delivery/plan-host.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";

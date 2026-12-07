@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   allowRunFlags,
   allowRunFor,
@@ -50,7 +51,7 @@ const LANES = [
 const grant = (lane: string, providerRealCli = false) =>
   allowRunFor(lane, { ...context, providerRealCli });
 
-Deno.test("each lane's --allow-run is pinned exactly", () => {
+test("each lane's --allow-run is pinned exactly", () => {
   assertEquals(grant("unit"), {
     kind: "list",
     entries: [
@@ -95,7 +96,7 @@ Deno.test("each lane's --allow-run is pinned exactly", () => {
   assertEquals(grant("contract", true), grant("contract"));
 });
 
-Deno.test("every known lane has a decision, and the bare-grant lanes are the ones that run a real stack", () => {
+test("every known lane has a decision, and the bare-grant lanes are the ones that run a real stack", () => {
   for (const lane of LANES) assert(grant(lane) !== undefined, lane);
   assertEquals(
     LANES.filter((lane) => grant(lane).kind === "any").sort(),
@@ -103,7 +104,7 @@ Deno.test("every known lane has a decision, and the bare-grant lanes are the one
   );
 });
 
-Deno.test("no lane's list names a shell, env, deno or systemd-run", () => {
+test("no lane's list names a shell, env, deno or systemd-run", () => {
   for (const lane of LANES) {
     const result = grant(lane);
     if (result.kind !== "list") continue;
@@ -119,13 +120,13 @@ Deno.test("no lane's list names a shell, env, deno or systemd-run", () => {
   }
 });
 
-Deno.test("the refused names include the programs the issue lists", () => {
+test("the refused names include the programs the issue lists", () => {
   for (const name of ["sh", "bash", "env", "deno", "systemd-run"]) {
     assert((REFUSED_BASENAMES as readonly string[]).includes(name), name);
   }
 });
 
-Deno.test("the flag is a bare grant, a pinned list, or none", () => {
+test("the flag is a bare grant, a pinned list, or none", () => {
   const flags = (lane: string) =>
     allowRunFlags(lane, { ...context, providerRealCli: false });
   assertEquals(flags("rails"), ["--allow-run"]);

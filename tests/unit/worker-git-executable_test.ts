@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import {
   mkdir,
   mkdtemp,
@@ -9,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { workerRunExecutables } from "../../apps/worker/src/config.ts";
 import { GIT_EXECUTABLE } from "../../apps/worker/src/git-executable.ts";
 
@@ -362,7 +363,7 @@ export function bareGitFindings(
   return findings;
 }
 
-Deno.test("the git the worker is granted is the absolute path it is told to spawn", () => {
+test("the git the worker is granted is the absolute path it is told to spawn", () => {
   assert(GIT_EXECUTABLE.startsWith("/"), "a path, never a name found on PATH");
   const granted = workerRunExecutables("/usr/bin/deno", "/usr/bin/claude");
   assert(granted.includes(GIT_EXECUTABLE));
@@ -374,7 +375,7 @@ Deno.test("the git the worker is granted is the absolute path it is told to spaw
   );
 });
 
-Deno.test("no worker source names git bare, or repeats the path", async () => {
+test("no worker source names git bare, or repeats the path", async () => {
   const bare: string[] = [];
   const repeatsPath: string[] = [];
   const lostTrack: string[] = [];
@@ -400,7 +401,7 @@ Deno.test("no worker source names git bare, or repeats the path", async () => {
   );
 });
 
-Deno.test("the scan flags a bare git however it is held, spawned or granted", () => {
+test("the scan flags a bare git however it is held, spawned or granted", () => {
   const forbidden: Array<[string, string]> = [
     // Spawned directly or through the shared seam.
     ['new Deno.Command("git", {', "double quotes"],
@@ -447,7 +448,7 @@ Deno.test("the scan flags a bare git however it is held, spawned or granted", ()
   }
 });
 
-Deno.test("the scan lets through what is not a bare git", () => {
+test("the scan lets through what is not a bare git", () => {
   const allowed: Array<[string, string]> = [
     ["new Deno.Command(GIT_EXECUTABLE, {", "the constant"],
     ['new Deno.Command("gitleaks", {', "another program"],
@@ -493,7 +494,7 @@ Deno.test("the scan lets through what is not a bare git", () => {
   }
 });
 
-Deno.test("the scanner reads strings, comments, templates and regular expressions without losing track", () => {
+test("the scanner reads strings, comments, templates and regular expressions without losing track", () => {
   const cases: Array<[string, string[]]> = [
     ['const a = "x"; // "y"\nconst b = \'z\';', ["x", "z"]],
     ['/* "no" */ const a = "yes";', ["yes"]],
@@ -532,7 +533,7 @@ Deno.test("the scanner reads strings, comments, templates and regular expression
   }
 });
 
-Deno.test("the scan reads the whole worker tree and finds nothing in the one file allowed to name git", async () => {
+test("the scan reads the whole worker tree and finds nothing in the one file allowed to name git", async () => {
   // git-executable.ts is the only file that may mention a bare git (in its
   // comments); the scanner must see its code as clean, not skip it by luck.
   const text = await readFile(new URL(constantModule, workerSource), "utf8");
@@ -557,7 +558,7 @@ const terminators: Array<[string, string]> = [
 ];
 const quotes = ['"', "'", "`"];
 
-Deno.test("a bare git written across a line continuation is still a bare git", () => {
+test("a bare git written across a line continuation is still a bare git", () => {
   for (const [name, newline] of terminators) {
     for (const quote of quotes) {
       const split = (value: string) => value.replaceAll("|", `\\${newline}`);
@@ -589,7 +590,7 @@ Deno.test("a bare git written across a line continuation is still a bare git", (
   }
 });
 
-Deno.test("a continuation contributes nothing, and the other single-letter escapes decode to their characters", () => {
+test("a continuation contributes nothing, and the other single-letter escapes decode to their characters", () => {
   const cases: Array<[string, string]> = [
     ['"a\\\nb"', "ab"],
     ['"a\\\r\nb"', "ab"],
@@ -613,7 +614,7 @@ Deno.test("a continuation contributes nothing, and the other single-letter escap
   }
 });
 
-Deno.test("a regular expression after the header of an if, while, for or with is read as one, so what follows is not swallowed", () => {
+test("a regular expression after the header of an if, while, for or with is read as one, so what follows is not swallowed", () => {
   const swallowing: string[] = [
     "while (x) /`/.test(s);",
     "if (a) /`/.test(s);",
@@ -656,7 +657,7 @@ Deno.test("a regular expression after the header of an if, while, for or with is
   }
 });
 
-Deno.test("every kind of JavaScript and TypeScript source is scanned, and nothing else", () => {
+test("every kind of JavaScript and TypeScript source is scanned, and nothing else", () => {
   for (
     const name of [
       "a.ts",
@@ -733,7 +734,7 @@ function spell(value: string, quote: string, random: () => number): string {
   return quote + out + quote;
 }
 
-Deno.test("the scanner reads every literal the way the JavaScript engine does", () => {
+test("the scanner reads every literal the way the JavaScript engine does", () => {
   const random = seeded(20261111);
   let checked = 0;
   for (let round = 0; round < 3000; round += 1) {
@@ -764,7 +765,7 @@ Deno.test("the scanner reads every literal the way the JavaScript engine does", 
   assertEquals(checked, 3000);
 });
 
-Deno.test("every spelling of git the engine reads as git is flagged, in every quote and context", () => {
+test("every spelling of git the engine reads as git is flagged, in every quote and context", () => {
   const random = seeded(7);
   const contexts = [
     (s: string) => `const T = ${s};`,
@@ -789,7 +790,7 @@ Deno.test("every spelling of git the engine reads as git is flagged, in every qu
   assertEquals(flagged, 3000);
 });
 
-Deno.test("the walk reads every kind of source file in nested directories, and a bare git in any of them is found", async () => {
+test("the walk reads every kind of source file in nested directories, and a bare git in any of them is found", async () => {
   const root = await mkdtemp(join(tmpdir(), "git-walk-"));
   try {
     await mkdir(join(root, "nested", "deeper"), { recursive: true });
@@ -842,7 +843,7 @@ const jsxSource = [
   'const ok = "git-ok";',
 ].join("\n");
 
-Deno.test("JSX text does not make the scanner lose track (#153)", () => {
+test("JSX text does not make the scanner lose track (#153)", () => {
   const { literals, balanced } = stringLiterals(jsxSource, { jsx: true });
   assert(balanced, "the scanner lost track inside JSX");
   // Attribute strings and expression literals are code; JSX text is not.
@@ -855,7 +856,7 @@ Deno.test("JSX text does not make the scanner lose track (#153)", () => {
   assertEquals(stringLiterals(jsxSource).balanced, false);
 });
 
-Deno.test("a bare git in JSX code is flagged and the same word in JSX text is not (#153)", () => {
+test("a bare git in JSX code is flagged and the same word in JSX text is not (#153)", () => {
   assertEquals(
     bareGitFindings(jsxSource, { jsx: true }),
     ['a "git" literal'],
@@ -869,13 +870,13 @@ Deno.test("a bare git in JSX code is flagged and the same word in JSX text is no
   ]);
 });
 
-Deno.test("an unclosed JSX element or attribute string is reported as lost track (#153)", () => {
+test("an unclosed JSX element or attribute string is reported as lost track (#153)", () => {
   for (const broken of ["<div>text", '<a title="open', "<a><b></a>;"]) {
     assertEquals(stringLiterals(broken, { jsx: true }).balanced, false, broken);
   }
 });
 
-Deno.test("the walk reads a .tsx file as JSX and leaves .ts files alone (#153)", async () => {
+test("the walk reads a .tsx file as JSX and leaves .ts files alone (#153)", async () => {
   const directory = await mkdtemp(join(tmpdir(), "bakery-jsx-scan-"));
   try {
     await writeFile(join(directory, "view.tsx"), jsxSource);

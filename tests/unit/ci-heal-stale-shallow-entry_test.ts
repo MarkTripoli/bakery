@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -98,7 +99,7 @@ function node(
   });
 }
 
-Deno.test("run as the entry point under node, the script heals a stale entry and exits 0", async () => {
+test("run as the entry point under node, the script heals a stale entry and exits 0", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     await writeFile(shallowFile(repo), `${STALE}\n`);
@@ -116,7 +117,7 @@ Deno.test("run as the entry point under node, the script heals a stale entry and
   });
 });
 
-Deno.test("run as the entry point under node, a real boundary still exits 1 and is kept", async () => {
+test("run as the entry point under node, a real boundary still exits 1 and is kept", async () => {
   await withDir(async (dir) => {
     const origin = await makeRepo(dir);
     const clone = join(dir, "clone");
@@ -129,7 +130,7 @@ Deno.test("run as the entry point under node, a real boundary still exits 1 and 
   });
 });
 
-Deno.test("importing the script has no side effects: nothing runs and nothing is healed", async () => {
+test("importing the script has no side effects: nothing runs and nothing is healed", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     await writeFile(shallowFile(repo), `${STALE}\n`);

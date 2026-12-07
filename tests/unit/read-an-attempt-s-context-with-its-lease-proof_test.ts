@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { Buffer } from "node:buffer";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type AttemptProof,
   WorkerApiClient,
@@ -53,7 +54,7 @@ function client(body: unknown, seen: Array<Record<string, string>>) {
   });
 }
 
-Deno.test("reading an attempt's context presents the lease proof the route asks for", async () => {
+test("reading an attempt's context presents the lease proof the route asks for", async () => {
   const seen: Array<Record<string, string>> = [];
   const read = await client(served, seen).attemptContext(ATTEMPT, proof);
   assertEquals(read.value.inputs, served.inputs);
@@ -72,13 +73,13 @@ Deno.test("reading an attempt's context presents the lease proof the route asks 
   );
 });
 
-Deno.test("a read with no recorded facts serves null rather than an empty list", async () => {
+test("a read with no recorded facts serves null rather than an empty list", async () => {
   const read = await client({ ...served, facts: null }, [])
     .attemptContext(ATTEMPT, proof);
   assertEquals(read.value.facts, null);
 });
 
-Deno.test("a read whose facts are not the declared shape is refused", async () => {
+test("a read whose facts are not the declared shape is refused", async () => {
   const error = await assertRejects(
     () =>
       client({ ...served, facts: { facts: [{ wording: 1 }], omitted: 0 } }, [])
@@ -88,7 +89,7 @@ Deno.test("a read whose facts are not the declared shape is refused", async () =
   assertEquals(error.code, "WORKER_RESPONSE_CONTEXT_INVALID");
 });
 
-Deno.test("a context read refuses a body that is not the declared read", async () => {
+test("a context read refuses a body that is not the declared read", async () => {
   const error = await assertRejects(
     () =>
       client({
@@ -101,7 +102,7 @@ Deno.test("a context read refuses a body that is not the declared read", async (
   assertEquals(error.code, "WORKER_RESPONSE_CONTEXT_INVALID");
 });
 
-Deno.test("a full-size range read fits the client's response bound", async () => {
+test("a full-size range read fits the client's response bound", async () => {
   const length = 8 * 1024 * 1024;
   const seen: Array<Record<string, string>> = [];
   const read = await client({
@@ -128,7 +129,7 @@ Deno.test("a full-size range read fits the client's response bound", async () =>
   );
 });
 
-Deno.test("a context read carries a reader for the ranges of its large inputs", async () => {
+test("a context read carries a reader for the ranges of its large inputs", async () => {
   const seen: Array<Record<string, string>> = [];
   const [large] = served.inputs;
   const { contentBase64: _bytes, ...listed } = large;

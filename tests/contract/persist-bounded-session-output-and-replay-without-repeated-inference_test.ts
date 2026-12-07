@@ -1,10 +1,11 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   assertDescribedSchema,
   contractSchemas,
 } from "../../packages/contracts/src/contracts.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
-Deno.test("generated worker output operations validate public DTOs before network and preserve cancellation", async () => {
+test("generated worker output operations validate public DTOs before network and preserve cancellation", async () => {
   for (
     const name of [
       "WorkerOutputOpen",
@@ -53,7 +54,7 @@ Deno.test("generated worker output operations validate public DTOs before networ
   assertEquals(calls, 0);
 });
 
-Deno.test("production output client rejects a described but foreign binding or wrong sequence handoff", async () => {
+test("production output client rejects a described but foreign binding or wrong sequence handoff", async () => {
   const attemptId = crypto.randomUUID();
   const input = {
     leaseToken: "owned-fixture",
@@ -117,7 +118,7 @@ Deno.test("production output client rejects a described but foreign binding or w
   }
 });
 
-Deno.test("archive projections describe immutable ranges, digests and bounded segments", () => {
+test("archive projections describe immutable ranges, digests and bounded segments", () => {
   assertDescribedSchema(contractSchemas.OutputTranscriptSegment);
   assertDescribedSchema(contractSchemas.OutputStream);
   const segment = {
