@@ -124,7 +124,6 @@ export function TasksPage(
     taskId?: string;
   },
 ) {
-  const { translate: t } = useI18n();
   const scope = useProtectedScope();
   const scopeRestore = useRestoreOrganizationScope();
   const phone = useShellViewport() === "phone";
@@ -142,17 +141,6 @@ export function TasksPage(
         draft={draft}
         layout="sheet"
         target={target}
-        actions={
-          <RouterLink
-            to="/tasks/new"
-            activeProps={{}}
-            inactiveProps={{}}
-            variant="primaryIcon"
-            aria-label={t("tasks.queue.newTask")}
-          >
-            <UI.IconGlyph name="plus" size="large" />
-          </RouterLink>
-        }
       />
     );
   }
@@ -1337,27 +1325,6 @@ export function WorkQueueView(
   return (
     <>
       <ShellFlushMain />
-      {!noAccess && (
-        <ShellSlot name="actions">
-          <UI.Inline gap="compact">
-            <RouterLink
-              to="/tasks/new"
-              activeProps={{}}
-              inactiveProps={{}}
-              variant={layout === "sheet" ? "primaryIcon" : "primaryButton"}
-              aria-label={layout === "sheet"
-                ? t("tasks.queue.newTask")
-                : undefined}
-            >
-              <UI.IconGlyph
-                name="plus"
-                size={layout === "sheet" ? "large" : "medium"}
-              />
-              {layout === "rail" && t("tasks.queue.newTask")}
-            </RouterLink>
-          </UI.Inline>
-        </ShellSlot>
-      )}
       {/* E8-0 has no worker strip on phones; readiness stays a desktop footer. */}
       {statusStrip && layout === "rail" && (
         <ShellSlot name="statusStrip">{statusStrip}</ShellSlot>

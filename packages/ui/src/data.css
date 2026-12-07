@@ -76,10 +76,32 @@
 .ui-menu button:hover:not(:disabled) {
   background: var(--bg-hover);
 }
+.ui-command-overlay {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 1fr 4fr;
+  inset: var(--space-0);
+  justify-items: center;
+  padding: var(--space-0) var(--space-4) var(--space-4);
+  position: fixed;
+  z-index: var(--layer-popover);
+}
+.ui-command-overlay::before {
+  background: var(--color-dark-surface);
+  content: "";
+  inset: var(--space-0);
+  opacity: 0.56;
+  position: absolute;
+}
+.ui-command-overlay > .ui-command {
+  align-self: start;
+  grid-row: 2;
+  position: relative;
+}
 .ui-command {
   background: var(--cmd-bg);
   border: var(--border-default) solid var(--cmd-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-cmd);
   color: var(--cmd-ink);
   inline-size: 100%;
@@ -98,6 +120,12 @@
   font: var(--text-body);
   min-block-size: var(--size-icon-button);
   padding: var(--space-3) var(--space-4);
+}
+.ui-command input:focus-visible {
+  outline-width: var(--border-none);
+}
+.ui-command input::-webkit-search-cancel-button {
+  appearance: none;
 }
 .ui-command input::placeholder {
   color: var(--cmd-muted);
@@ -119,6 +147,7 @@
   display: flex;
   font: var(--text-list);
   justify-content: space-between;
+  min-block-size: calc(var(--space-8) + var(--space-0-5));
   padding-block: var(--space-0);
 }
 .ui-command button:hover:not(:disabled),
@@ -200,12 +229,12 @@
   color: var(--ink-primary);
 }
 .ui-notification-bell {
-  display: inline-block;
+  display: inline-flex;
   position: relative;
 }
 .ui-notification-bell button {
   background: transparent;
-  border: var(--border-default) solid var(--border-input);
+  border: var(--border-none);
   border-radius: var(--radius-circle);
   inline-size: max(var(--size-field), var(--target-min));
   min-block-size: max(var(--size-field), var(--target-min));
