@@ -8,13 +8,15 @@ import {
   spawnHarnessProcess,
 } from "../../apps/worker/src/harness-common.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
+import { readFile, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 const BOUNDED_HEARTBEAT =
   'i=0; while [ $i -lt 300 ]; do date +%s%N >> "$BEAT"; i=$((i+1)); sleep 0.1; done';
 
 async function beatLines(path: string): Promise<number> {
   try {
-    return (await Deno.readTextFile(path)).split("\n").filter(Boolean).length;
+    return (await readFile(path, "utf8")).split("\n").filter(Boolean).length;
   } catch {
     return 0;
   }
@@ -39,13 +41,10 @@ async function assertHeartbeatStopped(beat: string): Promise<void> {
 /** Best-effort cleanup: the script records its group leader pid beside the beat file. */
 async function killLeftoverHeartbeat(beat: string): Promise<void> {
   try {
-    const pgid = (await Deno.readTextFile(`${beat}.pgid`)).trim();
-    await new Deno.Command("/usr/bin/kill", {
-      args: ["-s", "KILL", "--", `-${pgid}`],
-      stdin: "null",
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    const pgid = (await readFile(`${beat}.pgid`, "utf8")).trim();
+    spawnSync("/usr/bin/kill", ["-s", "KILL", "--", `-${pgid}`], {
+      stdio: "ignore",
+    });
   } catch {
     // Already gone or never started.
   }
@@ -101,7 +100,7 @@ Deno.test({
       await assertHeartbeatStopped(beat);
     } finally {
       await killLeftoverHeartbeat(beat);
-      await Deno.remove(dir, { recursive: true });
+      await rm(dir, { recursive: true });
     }
   },
 });
@@ -137,7 +136,7 @@ for (const trigger of ["timeout", "abort"] as const) {
         await assertHeartbeatStopped(beat);
       } finally {
         await killLeftoverHeartbeat(beat);
-        await Deno.remove(dir, { recursive: true });
+        await rm(dir, { recursive: true });
       }
     },
   });
@@ -174,7 +173,7 @@ Deno.test({
       assertEquals(run.teardown.reason, "group-kill-helper-unavailable");
     } finally {
       await killLeftoverHeartbeat(beat);
-      await Deno.remove(dir, { recursive: true });
+      await rm(dir, { recursive: true });
     }
   },
 });

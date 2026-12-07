@@ -10,6 +10,8 @@ import {
   walUnbrokenSince,
 } from "../../scripts/deploy/backup-runner/wal.ts";
 import type { Connection } from "../../scripts/deploy/backup-runner/offsite.ts";
+import { writeFile, utimes, mkdir, rm, readFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 
 const SEG1 = "000000010000000000000041";
 const SEG2 = "000000010000000000000042";
@@ -18,9 +20,9 @@ async function spoolWith(names: string[]): Promise<string> {
   const dir = await Deno.makeTempDir({ prefix: "bakery-wal-spool-" });
   for (const [index, name] of names.entries()) {
     const path = join(dir, name);
-    await Deno.writeTextFile(path, "wal " + name);
+    await writeFile(path, "wal " + name);
     const at = new Date(Date.UTC(2026, 10, 21, 10, index));
-    await Deno.utime(path, at, at);
+    await utimes(path, at, at);
   }
   return dir;
 }
@@ -74,7 +76,9 @@ Deno.test("on, every archived file is shipped oldest first, removed after upload
     earliestBaseBackupAt: "2026-11-20T03:00:00.000Z",
     latestSegment: SEG2,
   }]);
-  const left = [...Deno.readDirSync(spool)].map((e) => e.name);
+  const left = [...readdirSync(spool, { withFileTypes: true })].map((e) =>
+    e.name
+  );
   assertEquals(left, ["stray.tmp"]);
 });
 
@@ -82,7 +86,10 @@ Deno.test("a failed upload keeps that file and every later one for the next pass
   const spool = await spoolWith([SEG1, SEG2]);
   const { connection } = fakeConnection(SEG2);
   await assertRejects(() => shipWal(base({ connection }, spool)));
-  assertEquals([...Deno.readDirSync(spool)].map((e) => e.name), [SEG2]);
+  assertEquals(
+    [...readdirSync(spool, { withFileTypes: true })].map((e) => e.name),
+    [SEG2],
+  );
 });
 
 Deno.test("off, or with no destination, the spool is only pruned and nothing is reported", async () => {
@@ -99,9 +106,12 @@ Deno.test("off, or with no destination, the spool is only pruned and nothing is 
     }, spool));
     assertEquals([outcome.pruned, outcome.shipped, reported], [2, 0, false]);
     // Only the marker that the chain broke here is left.
-    assertEquals([...Deno.readDirSync(spool)].map((e) => e.name), [
-      WAL_UNBROKEN_SINCE_FILE,
-    ]);
+    assertEquals(
+      [...readdirSync(spool, { withFileTypes: true })].map((e) => e.name),
+      [
+        WAL_UNBROKEN_SINCE_FILE,
+      ],
+    );
   }
 });
 
@@ -123,9 +133,9 @@ Deno.test("the earliest base backup is the oldest set that holds one", async () 
       ["20261121T030000Z-00000000-0000-4000-8000-00000000000c", true],
     ] as const
   ) {
-    await Deno.mkdir(join(root, name));
+    await mkdir(join(root, name));
     if (withBase) {
-      await Deno.writeTextFile(join(root, name, BASE_BACKUP_FILE), "x");
+      await writeFile(join(root, name, BASE_BACKUP_FILE), "x");
     }
   }
   assertEquals(
@@ -144,19 +154,19 @@ Deno.test("a segment still being copied (<segment>.tmp) is never shipped or remo
         spool,
         enabled,
         connection,
-        encrypt: (path) => Deno.readFile(path),
+        encrypt: (path) => readFile(path),
         report: () => Promise.resolve(),
         earliestBaseBackupAt: new Date("2026-11-20T03:00:00Z"),
       });
       assertEquals(puts, enabled ? [walKey("prod/", SEG1)] : []);
       assertEquals(outcome.shipped + outcome.pruned, 1);
       assertEquals(
-        [...Deno.readDirSync(spool)].map((e) => e.name)
+        [...readdirSync(spool, { withFileTypes: true })].map((e) => e.name)
           .filter((name) => name !== WAL_UNBROKEN_SINCE_FILE),
         [SEG2 + ".tmp"],
       );
     } finally {
-      await Deno.remove(spool, { recursive: true });
+      await rm(spool, { recursive: true });
     }
   }
 });
@@ -172,7 +182,7 @@ Deno.test("pruning WAL unshipped marks the chain broken; a base backup from befo
       spool,
       enabled: false,
       connection: null,
-      encrypt: (path) => Deno.readFile(path),
+      encrypt: (path) => readFile(path),
       report: () => Promise.resolve(),
       earliestBaseBackupAt: null,
       now: () => brokenAt,
@@ -188,8 +198,8 @@ Deno.test("pruning WAL unshipped marks the chain broken; a base backup from befo
         "20261121T130000Z-00000000-0000-4000-8000-000000000002",
       ]
     ) {
-      await Deno.mkdir(join(root, name));
-      await Deno.writeTextFile(join(root, name, BASE_BACKUP_FILE), "base");
+      await mkdir(join(root, name));
+      await writeFile(join(root, name, BASE_BACKUP_FILE), "base");
     }
     assertEquals(
       (await earliestBaseBackup(root))?.toISOString(),
@@ -205,7 +215,7 @@ Deno.test("pruning WAL unshipped marks the chain broken; a base backup from befo
       spool,
       enabled: false,
       connection: null,
-      encrypt: (path) => Deno.readFile(path),
+      encrypt: (path) => readFile(path),
       report: () => Promise.resolve(),
       earliestBaseBackupAt: null,
       now: () => new Date("2026-11-21T14:00:00.000Z"),
@@ -215,8 +225,8 @@ Deno.test("pruning WAL unshipped marks the chain broken; a base backup from befo
       brokenAt.toISOString(),
     );
   } finally {
-    await Deno.remove(spool, { recursive: true });
-    await Deno.remove(root, { recursive: true });
+    await rm(spool, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -227,7 +237,7 @@ Deno.test("switch on with no destination also breaks the chain", async () => {
       spool,
       enabled: true,
       connection: null,
-      encrypt: (path) => Deno.readFile(path),
+      encrypt: (path) => readFile(path),
       report: () => Promise.resolve(),
       earliestBaseBackupAt: new Date("2026-11-20T03:00:00Z"),
       now: () => new Date("2026-11-21T12:00:00.000Z"),
@@ -237,7 +247,7 @@ Deno.test("switch on with no destination also breaks the chain", async () => {
       "2026-11-21T12:00:00.000Z",
     );
   } finally {
-    await Deno.remove(spool, { recursive: true });
+    await rm(spool, { recursive: true });
   }
 });
 
@@ -246,13 +256,13 @@ Deno.test("the break is recorded before any WAL is removed: a crash in between n
   const root = await Deno.makeTempDir({ prefix: "bakery-wal-root-" });
   try {
     const set = "20261121T030000Z-00000000-0000-4000-8000-00000000000a";
-    await Deno.mkdir(join(root, set));
-    await Deno.writeTextFile(join(root, set, BASE_BACKUP_FILE), "base");
+    await mkdir(join(root, set));
+    await writeFile(join(root, set, BASE_BACKUP_FILE), "base");
     const off = (now: () => Date): WalShipDeps => ({
       spool,
       enabled: false,
       connection: null,
-      encrypt: (path) => Deno.readFile(path),
+      encrypt: (path) => readFile(path),
       report: () => Promise.resolve(),
       earliestBaseBackupAt: null,
       now,
@@ -265,7 +275,10 @@ Deno.test("the break is recorded before any WAL is removed: a crash in between n
     );
     // Nothing was pruned unrecorded: the segment is still there, and the
     // next pass records the break before pruning it.
-    assertEquals([...Deno.readDirSync(spool)].map((e) => e.name), [SEG1]);
+    assertEquals(
+      [...readdirSync(spool, { withFileTypes: true })].map((e) => e.name),
+      [SEG1],
+    );
     await shipWal(off(() => new Date("2026-11-21T12:01:00.000Z")));
     const window = await earliestBaseBackup(
       root,
@@ -273,15 +286,15 @@ Deno.test("the break is recorded before any WAL is removed: a crash in between n
     );
     assertEquals(window, null);
   } finally {
-    await Deno.remove(spool, { recursive: true });
-    await Deno.remove(root, { recursive: true });
+    await rm(spool, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("an unreadable marker counts as a break now, never as unbroken", async () => {
   const spool = await spoolWith([]);
   try {
-    await Deno.writeTextFile(join(spool, WAL_UNBROKEN_SINCE_FILE), "garbage\n");
+    await writeFile(join(spool, WAL_UNBROKEN_SINCE_FILE), "garbage\n");
     const before = Date.now();
     const since = await walUnbrokenSince(spool);
     if (since === null) {
@@ -289,6 +302,6 @@ Deno.test("an unreadable marker counts as a break now, never as unbroken", async
     }
     assertEquals(since.getTime() >= before, true);
   } finally {
-    await Deno.remove(spool, { recursive: true });
+    await rm(spool, { recursive: true });
   }
 });

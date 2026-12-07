@@ -1,9 +1,11 @@
 import { assert, assertEquals } from "@std/assert";
+import { writeFile, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 Deno.test("a test file whose process never exits is reported by name and the run fails", async () => {
   const dir = await Deno.makeTempDir();
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       `${dir}/stalls_test.mjs`,
       [
         'import { test } from "node:test";',
@@ -14,25 +16,20 @@ Deno.test("a test file whose process never exits is reported by name and the run
         "",
       ].join("\n"),
     );
-    await Deno.writeTextFile(
+    await writeFile(
       `${dir}/fine_test.mjs`,
       'import { test } from "node:test";\ntest("passes", () => {});\n',
     );
     const runner = new URL("../../scripts/node-test/run.mjs", import.meta.url)
       .pathname;
-    const result = await new Deno.Command("node", {
-      args: [
-        runner,
-        "--idle-ms=2000",
-        "--concurrency=2",
-        "*_test.mjs",
-      ],
-      cwd: dir,
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    const text = new TextDecoder().decode(result.stdout);
-    assertEquals(result.code, 1, text);
+    const result = spawnSync("node", [
+      runner,
+      "--idle-ms=2000",
+      "--concurrency=2",
+      "*_test.mjs",
+    ], { cwd: dir, encoding: "utf8" });
+    const text = result.stdout;
+    assertEquals(result.status, 1, text);
     assert(text.includes("hung file: stalls_test.mjs"), text);
     assert(
       text.includes(
@@ -42,6 +39,6 @@ Deno.test("a test file whose process never exits is reported by name and the run
     );
     assert(!text.includes("hung file: fine_test.mjs"), text);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });

@@ -8,6 +8,7 @@ import {
   WORKFLOW_PRESET_IDS,
   WORKFLOW_PRESETS,
 } from "../../packages/contracts/src/workflow-presets.ts";
+import { readdir, readFile, writeFile, rm } from "node:fs/promises";
 
 // #396, chapter 25 section 2 (O1, O2, O12): one interpreter decides what runs
 // next, the flat preset executor is frozen, and the engine names no template.
@@ -24,12 +25,12 @@ const PRESETS_MODULE = "packages/contracts/src/workflow-presets.ts";
 type Allowed = Readonly<{ file: string; line: string; issue: string }>;
 
 async function* walk(dir: string): AsyncGenerator<string> {
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (entry.name === "node_modules" || entry.name === "dist") continue;
       yield* walk(path);
-    } else if (entry.isFile) yield path;
+    } else if (entry.isFile()) yield path;
   }
 }
 
@@ -72,7 +73,7 @@ const PRESETS_IMPORT =
 
 /** The preset exports of the contracts presets module, read from its source. */
 async function presetExportNames(): Promise<string[]> {
-  const text = await Deno.readTextFile(join(ROOT, PRESETS_MODULE));
+  const text = await readFile(join(ROOT, PRESETS_MODULE), "utf8");
   const names = [
     ...text.matchAll(/export\s+(?:const|function)\s+([A-Za-z_]\w*)/g),
   ].map((match) => match[1]!);
@@ -88,7 +89,7 @@ async function presetMentions(files: string[], base = ROOT) {
   const identifier = new RegExp(`\\b(?:${names.map(escape).join("|")})\\b`);
   const found: { file: string; line: string }[] = [];
   for (const file of files) {
-    const lines = (await Deno.readTextFile(join(base, file))).split("\n");
+    const lines = (await readFile(join(base, file), "utf8")).split("\n");
     for (const raw of lines) {
       if (isComment(raw)) continue;
       if (
@@ -136,7 +137,7 @@ async function shippedWorkflowDocuments(): Promise<string[]> {
           !rel.includes("/generated/") && !rel.includes("/locales/"),
       )
     ) {
-      const text = await Deno.readTextFile(join(ROOT, rel));
+      const text = await readFile(join(ROOT, rel), "utf8");
       if (/apiVersion["']?\s*:\s*["']?bakery\.dev\//.test(text)) {
         found.push(rel);
       }
@@ -171,7 +172,7 @@ Deno.test("every built-in workflow compiles and declares apiVersion", async () =
 
 Deno.test("every workflow document shipped outside tests compiles and declares apiVersion", async () => {
   for (const rel of await shippedWorkflowDocuments()) {
-    const text = await Deno.readTextFile(join(ROOT, rel));
+    const text = await readFile(join(ROOT, rel), "utf8");
     const decoded = rel.endsWith(".json")
       ? decodeWorkflowJson(text)
       : decodeWorkflowYaml(text);
@@ -302,7 +303,7 @@ Deno.test("ticket admission names no preset beyond the listed ones", async () =>
 Deno.test("the preset scanner finds a slug, an import and a preset name", async () => {
   const dir = await Deno.makeTempDir({ prefix: "kernel-rails-" });
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       join(dir, "probe.ts"),
       [
         'import { x } from "@bakery/contracts/workflow-presets";',
@@ -325,6 +326,6 @@ Deno.test("the preset scanner finds a slug, an import and a preset name", async 
       "fixed-coding",
     ]);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });

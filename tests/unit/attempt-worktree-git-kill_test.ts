@@ -5,6 +5,8 @@ import {
   type GitSpawn,
   runGit,
 } from "../../apps/worker/src/attempt-worktree.ts";
+import { readFile, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 // `git()` stopped a child with SIGTERM alone and then waited for it to exit. A
 // child that traps SIGTERM was never stopped, so the call, and `addWorktree`
@@ -236,13 +238,9 @@ Deno.test("no timer is left running by any way a call can end", async () => {
 });
 
 /** True while the process exists, by `kill -0`. */
-async function alive(pid: string): Promise<boolean> {
-  const { success } = await new Deno.Command("/usr/bin/kill", {
-    args: ["-0", pid],
-    stdout: "null",
-    stderr: "null",
-  }).output();
-  return success;
+function alive(pid: string): boolean {
+  return spawnSync("/usr/bin/kill", ["-0", pid], { stdio: "ignore" }).status ===
+    0;
 }
 
 Deno.test("a real child that traps SIGTERM is killed and the call returns", async () => {
@@ -264,7 +262,7 @@ Deno.test("a real child that traps SIGTERM is killed and the call returns", asyn
     // Stop only once the handler is installed, whatever the host load.
     for (let waited = 0; pid === "" && waited < 10_000; waited += 25) {
       try {
-        pid = (await Deno.readTextFile(`${dir}/pid`)).trim();
+        pid = (await readFile(`${dir}/pid`, "utf8")).trim();
       } catch {
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
@@ -282,8 +280,8 @@ Deno.test("a real child that traps SIGTERM is killed and the call returns", asyn
     assertEquals(await alive(pid), false, "the child must be dead");
   } finally {
     if (pid !== "" && await alive(pid)) {
-      await new Deno.Command("/usr/bin/kill", { args: ["-9", pid] }).output();
+      spawnSync("/usr/bin/kill", ["-9", pid]);
     }
-    await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+    await rm(dir, { recursive: true }).catch(() => undefined);
   }
 });

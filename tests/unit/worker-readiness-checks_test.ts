@@ -53,6 +53,8 @@ import {
   supervisorConfig,
   WorkerApiClient,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { chmod, rm, writeFile, symlink, mkdir } from "node:fs/promises";
+import process from "node:process";
 
 const NO_SANITIZE = { sanitizeResources: false, sanitizeOps: false } as const;
 
@@ -70,14 +72,14 @@ async function withDirectory<T>(
   try {
     return await work(directory);
   } finally {
-    await Deno.chmod(directory, 0o700).catch(() => undefined);
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await chmod(directory, 0o700).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 }
 
 Deno.test("claude auth predicate: regular credentials file is available", () =>
   withDirectory(async (directory) => {
-    await Deno.writeTextFile(`${directory}/.credentials.json`, "{}");
+    await writeFile(`${directory}/.credentials.json`, "{}");
     assert(await claudeAuthSourceAvailable(directory));
   }));
 
@@ -90,24 +92,24 @@ Deno.test("claude auth predicate: missing source is unavailable, not a throw", a
 
 Deno.test("claude auth predicate: symlink and non-file entries are unavailable", () =>
   withDirectory(async (directory) => {
-    await Deno.writeTextFile(`${directory}/real.json`, "{}");
-    await Deno.symlink(
+    await writeFile(`${directory}/real.json`, "{}");
+    await symlink(
       `${directory}/real.json`,
       `${directory}/.credentials.json`,
     );
     assertFalse(await claudeAuthSourceAvailable(directory));
-    await Deno.remove(`${directory}/.credentials.json`);
-    await Deno.mkdir(`${directory}/.credentials.json`);
+    await rm(`${directory}/.credentials.json`);
+    await mkdir(`${directory}/.credentials.json`);
     assertFalse(await claudeAuthSourceAvailable(directory));
   }));
 
 Deno.test("claude auth predicate: an unreadable directory is unavailable, not a throw", () =>
   withDirectory(async (directory) => {
     const inner = `${directory}/locked`;
-    await Deno.mkdir(inner);
-    await Deno.writeTextFile(`${inner}/.credentials.json`, "{}");
-    await Deno.chmod(inner, 0o000);
-    if (Deno.uid() === 0) return; // root bypasses directory modes
+    await mkdir(inner);
+    await writeFile(`${inner}/.credentials.json`, "{}");
+    await chmod(inner, 0o000);
+    if (process.getuid?.() === 0) return;
     assertFalse(await claudeAuthSourceAvailable(inner));
   }));
 
@@ -127,7 +129,7 @@ Deno.test("claude harness reports capability:model from the auth predicate with 
     assertFalse((missing[0].reason ?? "").includes(directory));
     assert(Number.isFinite(Date.parse(missing[0].observedAt)));
 
-    await Deno.writeTextFile(`${directory}/.credentials.json`, "{}");
+    await writeFile(`${directory}/.credentials.json`, "{}");
     const present = await executor.readinessChecks!();
     assertEquals(present[0].status, "pass");
     assertEquals(present[0].reason, undefined);
@@ -492,8 +494,8 @@ Deno.test({
   fn: () =>
     withDirectory(async (directory) => {
       const scratch = await prepareScratchRepository("bakery-readiness-dirty-");
-      await Deno.mkdir(`${scratch.dir}/state`, { recursive: true });
-      await Deno.writeTextFile(`${scratch.dir}/untracked-work.txt`, "kept\n");
+      await mkdir(`${scratch.dir}/state`, { recursive: true });
+      await writeFile(`${scratch.dir}/untracked-work.txt`, "kept\n");
       const codex = createCodexHarnessExecutor({
         publishFor: () => {
           throw new Error("UNUSED");
@@ -539,7 +541,7 @@ async function reviewerClaims(
       resultLine({ structured_output: { findings: [] } }),
     ]);
     if (!options.credentials) {
-      await Deno.remove(`${rig.authDir}/.credentials.json`);
+      await rm(`${rig.authDir}/.credentials.json`);
     }
     const reviewer = createReviewerExecutor({
       inner: recordingInner(),
@@ -632,9 +634,9 @@ Deno.test({
       const bytes = new TextEncoder().encode("bakery worker 1.0");
       const digest = createHash("sha256").update(bytes).digest("hex");
       const source = join(directory, "source", digest);
-      await Deno.mkdir(source, { recursive: true });
-      await Deno.writeFile(join(source, "artifact"), bytes);
-      await Deno.writeTextFile(
+      await mkdir(source, { recursive: true });
+      await writeFile(join(source, "artifact"), bytes);
+      await writeFile(
         join(source, "release.json"),
         JSON.stringify({ version: "1.0.0", stateFormat: 1 }),
       );

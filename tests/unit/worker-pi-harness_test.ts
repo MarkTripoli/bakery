@@ -45,6 +45,15 @@ import type {
   WorkerOutputBinding,
 } from "../../apps/worker/src/types.ts";
 import { readAgentStream } from "../../apps/web/src/pages/session-thread-model.ts";
+import {
+  writeFile,
+  chmod,
+  readFile,
+  stat,
+  readdir,
+  rm,
+} from "node:fs/promises";
+import { isNotFound } from "@bakery/config/process";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -132,7 +141,7 @@ async function fakePi(
   const envPath = `${dir}/pi-env.txt`;
   const promptPath = `${dir}/pi-prompts.txt`;
   const executable = `${dir}/fake-pi`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 set -eu
@@ -227,7 +236,7 @@ while IFS= read -r line; do
 done
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return { executable, argsPath, envPath, promptPath };
 }
 
@@ -339,7 +348,7 @@ Deno.test({
       ],
     );
 
-    const args = await Deno.readTextFile(fake.argsPath);
+    const args = await readFile(fake.argsPath, "utf8");
     assertStringIncludes(args, "--mode\nrpc\n");
     assertStringIncludes(
       args,
@@ -348,13 +357,13 @@ Deno.test({
     assertStringIncludes(args, "--no-context-files\n");
     assertStringIncludes(args, "--tools\nread,edit,write,grep,find,ls\n");
     assertStringIncludes(
-      await Deno.readTextFile(fake.promptPath),
+      await readFile(fake.promptPath, "utf8"),
       "Do not change any file.",
     );
     await assertRejects(() =>
-      Deno.stat(`${stateDir}/pi-harness/${value.attemptId}`)
+      stat(`${stateDir}/pi-harness/${value.attemptId}`)
     );
-    await Deno.stat(
+    await stat(
       `${stateDir}/pi-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}/session.jsonl`,
     );
   },
@@ -599,14 +608,14 @@ Deno.test({
     ) as Record<string, unknown>;
     assertEquals(resumedResult.sessionId, firstAssignment.agentSessionId);
     assertStringIncludes(
-      await Deno.readTextFile(fake.argsPath),
+      await readFile(fake.argsPath, "utf8"),
       `--session\n${stateDir}/pi-harness/${resumedAssignment.attemptId}/session/${SESSION_ID}.jsonl\n`,
     );
 
     const retainedSession = `${stateDir}/pi-harness/sessions/${
       (firstAssignment.input as Record<string, unknown>).repositoryId
     }/${firstAssignment.agentSessionId}/${SESSION_ID}/session.jsonl`;
-    await Deno.writeTextFile(
+    await writeFile(
       retainedSession,
       `{"type":"session","id":"${SESSION_ID}"}\ntampered\n`,
     );
@@ -620,7 +629,7 @@ Deno.test({
     );
     assertEquals(tampered.status, "completed");
     assert(
-      !(await Deno.readTextFile(fake.argsPath)).includes(
+      !(await readFile(fake.argsPath, "utf8")).includes(
         `--session\n${stateDir}/pi-harness/${tamperedAssignment.attemptId}/session/`,
       ),
     );
@@ -673,9 +682,9 @@ Deno.test({
       currentCheckpoints: [checkpoint],
     } as JobAssignment);
     // The CLI is upgraded between the checkpoint and the resume.
-    await Deno.writeTextFile(
+    await writeFile(
       fake.executable,
-      (await Deno.readTextFile(fake.executable)).replace(
+      (await readFile(fake.executable, "utf8")).replace(
         "pi 0.8.0-fake",
         "pi 0.9.0-fake",
       ),
@@ -687,35 +696,35 @@ Deno.test({
     );
     assertEquals(outcome.status, "completed");
     assertFalse(
-      (await Deno.readTextFile(fake.argsPath)).includes("--session\n"),
+      (await readFile(fake.argsPath, "utf8")).includes("--session\n"),
       "a checkpoint from another Pi version must not resume",
     );
     // An older checkpoint sidecar that lacks `harnessVersion` must not resume
     // either, even though the CLI version now matches the one it was written by.
     const sidecars: string[] = [];
     const collect = async (dir: string): Promise<void> => {
-      for await (const entry of Deno.readDir(dir)) {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
         const path = `${dir}/${entry.name}`;
-        if (entry.isDirectory) await collect(path);
+        if (entry.isDirectory()) await collect(path);
         else if (entry.name === ".bakery-checkpoint.json") sidecars.push(path);
       }
     };
     await collect(stateDir);
     assertEquals(sidecars.length, 1);
-    const sidecar = JSON.parse(await Deno.readTextFile(sidecars[0]!)) as Record<
+    const sidecar = JSON.parse(await readFile(sidecars[0]!, "utf8")) as Record<
       string,
       unknown
     >;
     assertEquals(sidecar.harnessVersion, "pi 0.9.0-fake");
     delete sidecar.harnessVersion;
-    await Deno.writeTextFile(sidecars[0]!, JSON.stringify(sidecar));
+    await writeFile(sidecars[0]!, JSON.stringify(sidecar));
     const legacyOutcome = await executor.execute(
       resumeFrom(crypto.randomUUID()),
       new AbortController().signal,
     );
     assertEquals(legacyOutcome.status, "completed");
     assertFalse(
-      (await Deno.readTextFile(fake.argsPath)).includes("--session\n"),
+      (await readFile(fake.argsPath, "utf8")).includes("--session\n"),
       "a checkpoint without harnessVersion must not resume",
     );
   },
@@ -907,7 +916,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-pi-dirty-");
-    await Deno.writeTextFile(`${scratch.dir}/notes.txt`, "edited leftover\n");
+    await writeFile(`${scratch.dir}/notes.txt`, "edited leftover\n");
     const fake = await fakePi(scratch.dir);
     const outcome = await executorFor(
       scratch.dir,
@@ -925,9 +934,9 @@ Deno.test({
     assertEquals(fault.retryable, false);
     let started = true;
     try {
-      await Deno.stat(fake.argsPath);
+      await stat(fake.argsPath);
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
       started = false;
     }
     assertFalse(started);
@@ -969,7 +978,7 @@ async function freeformRun(
   const argsPath = `${scratch.dir}/pi-args.txt`;
   const promptPath = `${scratch.dir}/pi-prompt.txt`;
   const executable = `${scratch.dir}/fake-pi`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 set -eu
@@ -1002,7 +1011,7 @@ ${body}
 done
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   const published: Uint8Array[] = [];
   const value = {
     ...localAssignment(),
@@ -1041,7 +1050,7 @@ done
     new AbortController().signal,
   );
   const read = async (path: string) =>
-    await Deno.readTextFile(path).catch(() => "");
+    await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
     value,
@@ -1349,7 +1358,7 @@ Deno.test({
       new AbortController().signal,
     );
     assertEquals(outcome.status, "completed", JSON.stringify(outcome));
-    const prompt = await Deno.readTextFile(fake.promptPath);
+    const prompt = await readFile(fake.promptPath, "utf8");
     assertStringIncludes(prompt, "Do not change any file.");
     assertStringIncludes(prompt, "brief.md");
     assertStringIncludes(prompt, brief.digest);
@@ -1372,7 +1381,7 @@ Deno.test({
       new AbortController().signal,
     );
     assertEquals(outcome.status, "failed");
-    await assertRejects(() => Deno.stat(fake.promptPath));
+    await assertRejects(() => stat(fake.promptPath));
   },
 });
 
@@ -1472,8 +1481,8 @@ Deno.test({
 
     const scratch = await prepareScratchRepository("bakery-pi-changed-");
     const fake = await fakePi(scratch.dir);
-    const script = await Deno.readTextFile(fake.executable);
-    await Deno.writeTextFile(
+    const script = await readFile(fake.executable, "utf8");
+    await writeFile(
       fake.executable,
       script.replace(
         "env > '",
@@ -1593,7 +1602,7 @@ Deno.test({
       assertEquals(used.kind === "used" && used.tool, "read");
       assertEquals(used.kind === "used" && used.target, "notes.txt");
     } finally {
-      await Deno.remove(spoolDir, { recursive: true });
+      await rm(spoolDir, { recursive: true });
     }
   },
 });

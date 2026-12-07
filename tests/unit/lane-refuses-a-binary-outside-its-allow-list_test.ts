@@ -3,6 +3,7 @@ import {
   parseAllowRun,
   spawnAllowed,
 } from "../../scripts/node-test/spawn-allow.mjs";
+import process from "node:process";
 
 const SEARCH_PATH = "/usr/bin:/bin";
 const GIT_ONLY = { kind: "list", entries: ["git", "/usr/bin/git"] };
@@ -28,8 +29,8 @@ Deno.test("a lane that may run nothing refuses even a listed name", () => {
 });
 
 Deno.test("a lane refuses to spawn a binary outside its list and still runs one on it", () => {
-  const previous = Deno.env.get("BAKERY_TEST_ALLOW_RUN");
-  Deno.env.set("BAKERY_TEST_ALLOW_RUN", "git,/usr/bin/git");
+  const previous = process.env.BAKERY_TEST_ALLOW_RUN;
+  process.env.BAKERY_TEST_ALLOW_RUN = "git,/usr/bin/git";
   try {
     let refusal: unknown;
     try {
@@ -42,7 +43,7 @@ Deno.test("a lane refuses to spawn a binary outside its list and still runs one 
       .outputSync();
     assertEquals(listed.code, 0);
   } finally {
-    if (previous === undefined) Deno.env.delete("BAKERY_TEST_ALLOW_RUN");
-    else Deno.env.set("BAKERY_TEST_ALLOW_RUN", previous);
+    if (previous === undefined) delete process.env.BAKERY_TEST_ALLOW_RUN;
+    else process.env.BAKERY_TEST_ALLOW_RUN = previous;
   }
 });

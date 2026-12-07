@@ -13,6 +13,8 @@ import {
   filesWorkspaceRevision,
   WORKSPACE_REVISION_PREFIX,
 } from "../../packages/contracts/src/workspace-contract.ts";
+import { readFile, rm, stat } from "node:fs/promises";
+import { isNotFound } from "@bakery/config/process";
 
 type Pin = NonNullable<JobAssignment["contextInputs"]>[number];
 
@@ -87,17 +89,17 @@ Deno.test("a folder slot writes every file of its snapshot beneath the slot, sea
   try {
     assert(seeding.ok, JSON.stringify(seeding));
     assertEquals(
-      await Deno.readTextFile(join(contextDir, "docs/deep/more.txt")),
+      await readFile(join(contextDir, "docs/deep/more.txt"), "utf8"),
       "more",
     );
     assertEquals(
-      await Deno.readTextFile(join(contextDir, "docs/notes.txt")),
+      await readFile(join(contextDir, "docs/notes.txt"), "utf8"),
       "notes",
     );
     assertEquals(validateContextDocument(seeding.document), null);
     assertEquals(await verifyContextTree(contextDir, seeding.document), []);
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -116,14 +118,14 @@ Deno.test("a folder whose listed files differ from its pinned manifest writes no
       "context_input_folder_mismatch",
     ]);
     assert(describeSeedingFault(seeding.faults[0]!).includes("manifest"));
-    await Deno.stat(contextDir).then(
+    await stat(contextDir).then(
       () => {
         throw new Error("nothing should have been written");
       },
-      (error) => assert(error instanceof Deno.errors.NotFound),
+      (error) => assert(isNotFound(error)),
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -139,7 +141,7 @@ Deno.test("a folder slot may not name a file outside its own directory", async (
       "context_input_path_unsafe",
     ]);
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

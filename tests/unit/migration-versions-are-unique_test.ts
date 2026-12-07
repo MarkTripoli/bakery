@@ -1,5 +1,8 @@
 import { assert, assertEquals } from "@std/assert";
 import { declaredDataVersion } from "../../scripts/ci/check-migration-order.ts";
+import { readdir, readFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { isNotFound } from "@bakery/config/process";
 
 /**
  * The migration runner sorts every module's migrations together and refuses a
@@ -17,18 +20,20 @@ async function migrationVersions(): Promise<
   { version: string; path: string }[]
 > {
   const found: { version: string; path: string }[] = [];
-  for await (const module of Deno.readDir(MODULES)) {
-    if (!module.isDirectory) continue;
+  for (const module of await readdir(MODULES, { withFileTypes: true })) {
+    if (!module.isDirectory()) continue;
     const bakery = new URL(`${module.name}/migrations/bakery/`, MODULES);
-    let entries: Deno.DirEntry[];
+    let entries: Dirent[];
     try {
       entries = [];
-      for await (const entry of Deno.readDir(bakery)) entries.push(entry);
+      for (const entry of await readdir(bakery, { withFileTypes: true })) {
+        entries.push(entry);
+      }
     } catch {
       continue; // this module keeps no baked migrations
     }
     for (const entry of entries) {
-      if (!entry.isFile || !entry.name.endsWith(".sql")) continue;
+      if (!entry.isFile() || !entry.name.endsWith(".sql")) continue;
       found.push({ version: entry.name, path: `${module.name}/${entry.name}` });
     }
   }
@@ -91,20 +96,22 @@ async function declaredDataVersions(): Promise<
   { version: string; path: string }[]
 > {
   const found: { version: string; path: string }[] = [];
-  for await (const module of Deno.readDir(MODULES)) {
-    if (!module.isDirectory) continue;
+  for (const module of await readdir(MODULES, { withFileTypes: true })) {
+    if (!module.isDirectory()) continue;
     const data = new URL(`${module.name}/migrations/data/`, MODULES);
-    const entries: Deno.DirEntry[] = [];
+    const entries: Dirent[] = [];
     try {
-      for await (const entry of Deno.readDir(data)) entries.push(entry);
+      for (const entry of await readdir(data, { withFileTypes: true })) {
+        entries.push(entry);
+      }
     } catch (error) {
-      if (error instanceof Deno.errors.NotFound) continue;
+      if (isNotFound(error)) continue;
       throw error;
     }
     for (const entry of entries) {
-      if (!entry.isFile || !entry.name.endsWith(".ts")) continue;
+      if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
       const path = `${module.name}/${entry.name}`;
-      const source = await Deno.readTextFile(new URL(entry.name, data));
+      const source = await readFile(new URL(entry.name, data), "utf8");
       found.push({ version: declaredDataVersion(path, source), path });
     }
   }

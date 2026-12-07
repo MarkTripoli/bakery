@@ -48,6 +48,7 @@ import {
 import { confirmedOutcome } from "../../apps/server/src/modules/effects/classify.ts";
 import { assertLeaseTimings } from "../../apps/server/src/modules/effects/executor.ts";
 import { findSchemaDescriptionDefects } from "@bakery/integration-sdk";
+import { readdir, readFile } from "node:fs/promises";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const ACTOR = "00000000-0000-4000-8000-000000000002";
@@ -1006,10 +1007,10 @@ Deno.test("source scan: one write call, reconcile reads only, no forbidden impor
   const stripComments = (text: string) =>
     text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const files: Record<string, string> = {};
-  for await (const entry of Deno.readDir(dir)) {
-    if (!entry.isFile || !entry.name.endsWith(".ts")) continue;
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
     files[entry.name] = stripComments(
-      await Deno.readTextFile(new URL(entry.name, dir)),
+      await readFile(new URL(entry.name, dir), "utf8"),
     );
   }
   const invokes = Object.entries(files).flatMap(([name, text]) =>
@@ -1071,14 +1072,17 @@ Deno.test("source scan: one write call, reconcile reads only, no forbidden impor
   }
   const outside: string[] = [];
   const walk = async (root: URL): Promise<void> => {
-    for await (const entry of Deno.readDir(root)) {
-      const child = new URL(entry.name + (entry.isDirectory ? "/" : ""), root);
-      if (entry.isDirectory) {
+    for (const entry of await readdir(root, { withFileTypes: true })) {
+      const child = new URL(
+        entry.name + (entry.isDirectory() ? "/" : ""),
+        root,
+      );
+      if (entry.isDirectory()) {
         if (entry.name === "node_modules") continue;
         if (child.pathname === dir.pathname) continue;
         await walk(child);
       } else if (entry.name.endsWith(".ts")) {
-        const text = await Deno.readTextFile(child);
+        const text = await readFile(child, "utf8");
         if (/effects\/dispatch(\.ts)?["']/.test(text)) {
           outside.push(child.pathname);
         }

@@ -1,16 +1,22 @@
 import { assert, assertEquals } from "@std/assert";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { text } from "node:stream/consumers";
+import { writeFile, rm } from "node:fs/promises";
 
 const runner = new URL("../../scripts/node-test/run.mjs", import.meta.url)
   .pathname;
 
 async function runIn(dir: string, args: string[]) {
-  const result = await new Deno.Command("node", {
-    args: [runner, ...args, "*_test.mjs"],
+  const child = spawn("node", [runner, ...args, "*_test.mjs"], {
     cwd: dir,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  return { code: result.code, text: new TextDecoder().decode(result.stdout) };
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const [[code], output] = await Promise.all([
+    once(child, "exit"),
+    text(child.stdout),
+  ]);
+  return { code, text: output };
 }
 
 async function withTwoFiles(
@@ -19,20 +25,20 @@ async function withTwoFiles(
   const dir = await Deno.makeTempDir();
   try {
     for (const name of ["a_test.mjs", "b_test.mjs"]) {
-      await Deno.writeTextFile(
+      await writeFile(
         `${dir}/${name}`,
         'import { test } from "node:test";\ntest("passes", () => {});\n',
       );
     }
     await body(dir);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
 Deno.test("a stop file present before a file starts leaves every file unstarted and fails the run", async () => {
   await withTwoFiles(async (dir) => {
-    await Deno.writeTextFile(`${dir}/stop`, "");
+    await writeFile(`${dir}/stop`, "");
     const { code, text } = await runIn(dir, [
       `--stop-file=${dir}/stop`,
       "--concurrency=1",
