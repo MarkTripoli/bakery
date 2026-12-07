@@ -325,9 +325,15 @@ async function accessible(page: Page) {
 }
 
 async function badgeKeepsItsOwnWidth(row: Locator) {
-  const badge = await row.locator("[data-ui-component='badge']").boundingBox();
-  const cell = await row.getByRole("cell").last().boundingBox();
-  expect(badge!.width).toBeLessThan(cell!.width / 2);
+  const spare = await row.locator("[data-ui-component='badge']").evaluate(
+    (badge) => {
+      const content = document.createRange();
+      content.selectNodeContents(badge);
+      return badge.getBoundingClientRect().width -
+        content.getBoundingClientRect().width;
+    },
+  );
+  expect(spare).toBeLessThanOrEqual(32);
 }
 
 for (
