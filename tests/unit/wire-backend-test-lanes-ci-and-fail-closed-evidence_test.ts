@@ -636,7 +636,7 @@ Deno.test("ordinary ci evidence writers propagate workflow SHA locally", async (
   );
   for (
     const match of workflow.matchAll(
-      /- name: Write [\s\S]*?run: deno run [^\n]*write-evidence\.ts[^\n]*/g,
+      /- name: Write [\s\S]*?run: node [^\n]*write-evidence\.ts[^\n]*/g,
     )
   ) {
     assert(match[0].includes("WORKFLOW_SHA: ${{ github.workflow_sha }}"));
@@ -914,9 +914,9 @@ Deno.test("TypeSafe advisory steps can never gate and always run for pull reques
       step,
     );
     assert(step.includes("continue-on-error: true"), step);
-    assert(step.includes("--allow-net=api.typesafe.ai"), step);
-    assert(step.includes('--allow-write="$GITHUB_STEP_SUMMARY"'), step);
-    assert(!/(?:^|\s)-A\b|--allow-all|--allow-write(?:\s|$)/.test(step), step);
+    assert(step.includes("--permission"), step);
+    assert(step.includes('--allow-fs-write="$GITHUB_STEP_SUMMARY"'), step);
+    assert(!/--allow-fs-write(?:\s|=\*|$)/.test(step), step);
   }
   // The secret reaches only the advisory steps.
   assertEquals(
@@ -1962,7 +1962,7 @@ Deno.test("CI handoff preserves policy artifacts and transfers them portably", a
   assertEquals(artifactLanes.map((lane) => lane.lane), ["ui_paper_runtime"]);
   const ciWorkflow = await readWorkflow("ci.yml");
   const uiPaperStep = ciWorkflow.match(
-    /- name: Write ui_paper_runtime evidence[\s\S]*?run: deno run [^\n]*write-evidence\.ts ui_paper_runtime [^\n]*/,
+    /- name: Write ui_paper_runtime evidence[\s\S]*?run: node [^\n]*write-evidence\.ts ui_paper_runtime [^\n]*/,
   );
   assert(uiPaperStep, "ui_paper_runtime evidence step not found");
   const declared = uiPaperStep[0].trim().split(" ").at(-1);

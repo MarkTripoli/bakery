@@ -53,15 +53,15 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - if: steps.maintainer.outputs.allowed == 'true'
-        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          deno-version: v2.9.8
+          node-version-file: .tool-versions
       - name: Validate live issue metadata
         if: steps.maintainer.outputs.allowed == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: deno run --no-config --allow-read=scripts/authoring --allow-env=GITHUB_REPOSITORY,GITHUB_TOKEN --allow-net=api.github.com scripts/authoring/github.ts check issue "$ISSUE_NUMBER"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check issue "$ISSUE_NUMBER"
 
   pull-request:
     if: github.event_name == 'pull_request_target'
@@ -112,9 +112,9 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - if: steps.maintainer.outputs.allowed == 'true'
-        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          deno-version: v2.9.8
+          node-version-file: .tool-versions
       - name: Validate live PR and owning issue metadata
         id: metadata
         if: steps.maintainer.outputs.allowed == 'true'
@@ -126,7 +126,7 @@ jobs:
           result="$RUNNER_TEMP/description-check.json"
           # Only a format error fails this job. A verification line nobody has
           # ticked at the PR head is not an error: it keeps `verification` skipped.
-          deno run --no-config --allow-read=scripts/authoring --allow-env=GITHUB_REPOSITORY,GITHUB_TOKEN --allow-net=api.github.com scripts/authoring/github.ts check pr "$PR_NUMBER" | tee "$result"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check pr "$PR_NUMBER" | tee "$result"
           open=$(jq '.pending | length' "$result")
           echo "open=$open" >> "$GITHUB_OUTPUT"
           {

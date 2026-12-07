@@ -57,15 +57,15 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - if: steps.maintainer.outputs.allowed == 'true'
-        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          deno-version: v2.9.8
+          node-version-file: .tool-versions
       - name: Check the verdict format
         if: steps.maintainer.outputs.allowed == 'true'
         env:
           BODY: ${{ github.event.comment.body || github.event.review.body }}
         run: |
-          if result=$(printf '%s' "$BODY" | deno run --no-config --allow-read=scripts/authoring scripts/authoring/validate.ts review -); then
+          if result=$(printf '%s' "$BODY" | node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts review -); then
             echo "Verdict is short and well formed."
           else
             echo "::error::Verdict is not in the required format."
