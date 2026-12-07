@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   type ShardFile,
   shardFiles,
@@ -20,7 +21,7 @@ const files: ShardFile[] = [
 
 const pathsOf = (shard: readonly string[]): string[] => [...shard].sort();
 
-Deno.test("test shards partition every test file exactly once", () => {
+test("test shards partition every test file exactly once", () => {
   const shards = [0, 1].map((index) => shardFiles(files, index, 2));
   assertEquals(
     pathsOf([...shards[0], ...shards[1]]),
@@ -31,7 +32,7 @@ Deno.test("test shards partition every test file exactly once", () => {
   assertEquals(overlap, [], "no file appears in both shards");
 });
 
-Deno.test("test shards balance the heaviest file away from the rest", () => {
+test("test shards balance the heaviest file away from the rest", () => {
   // Alphabetical parity puts the 40-byte file with the 10-byte one and leaves
   // 50 bytes against 30. Heaviest-first greedy gives 40 against 60 — and the
   // gate's wall clock is its slowest shard, not its total.
@@ -54,7 +55,7 @@ Deno.test("test shards balance the heaviest file away from the rest", () => {
   assertEquals(shards.flat().length, heavy.length);
 });
 
-Deno.test("test shards stay deterministic and cover three shards", () => {
+test("test shards stay deterministic and cover three shards", () => {
   const first = [0, 1, 2].map((index) => shardFiles(files, index, 3));
   const second = [0, 1, 2].map((index) => shardFiles(files, index, 3));
   assertEquals(first, second, "the partition is stable across runs");
@@ -65,13 +66,13 @@ Deno.test("test shards stay deterministic and cover three shards", () => {
   assertEquals(shardFiles(files, 0, 1).length, files.length);
 });
 
-Deno.test("test shard selection fails closed on an unknown shard", () => {
+test("test shard selection fails closed on an unknown shard", () => {
   for (const [index, total] of [[2, 2], [-1, 2], [0, 0], [0, -1], [0.5, 2]]) {
     assertThrows(() => shardFiles(files, index, total), Error, "test shard:");
   }
 });
 
-Deno.test("shard discovery matches Deno's default test file pattern", () => {
+test("shard discovery matches Deno's default test file pattern", () => {
   // A shard that selects fewer files than the lane would silently drops
   // coverage, so the pattern is pinned against Deno's own discovery rule.
   for (
@@ -104,7 +105,7 @@ Deno.test("shard discovery matches Deno's default test file pattern", () => {
   );
 });
 
-Deno.test("the live gate shards the contract and unit lanes", async () => {
+test("the live gate shards the contract and unit lanes", async () => {
   const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   const policy = JSON.parse(
     await readFile("scripts/ci/required-checks.json", "utf8"),

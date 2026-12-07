@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   meteredModelKey,
   ModelKeySchema,
@@ -44,7 +45,7 @@ function serving(
   return () => Promise.resolve({ provider, apiKey: `${provider}-fixture-key` });
 }
 
-Deno.test("each harness gets the key under the variable its CLI reads", async () => {
+test("each harness gets the key under the variable its CLI reads", async () => {
   assertEquals(await meteredModelKey(paidBy("api"), serving("openai"), CODEX), {
     environment: { CODEX_API_KEY: "openai-fixture-key" },
     secrets: ["openai-fixture-key"],
@@ -56,7 +57,7 @@ Deno.test("each harness gets the key under the variable its CLI reads", async ()
   );
 });
 
-Deno.test("a subscription job reads no key", async () => {
+test("a subscription job reads no key", async () => {
   let asked = false;
   const read: ReadModelKey = () => {
     asked = true;
@@ -69,7 +70,7 @@ Deno.test("a subscription job reads no key", async () => {
   assertEquals(asked, false);
 });
 
-Deno.test("a key the harness cannot use, a failed read or no reader fails closed", async () => {
+test("a key the harness cannot use, a failed read or no reader fails closed", async () => {
   await assertRejects(
     () => meteredModelKey(paidBy("api"), serving("anthropic"), CODEX),
     ModelKeyUnavailable,
@@ -89,7 +90,7 @@ Deno.test("a key the harness cannot use, a failed read or no reader fails closed
   );
 });
 
-Deno.test("one attempt reads its key once, so a rotation cannot split the child from its redaction", async () => {
+test("one attempt reads its key once, so a rotation cannot split the child from its redaction", async () => {
   let served = 0;
   const keys = readOncePerAttempt(() => {
     served++;
@@ -108,7 +109,7 @@ Deno.test("one attempt reads its key once, so a rotation cannot split the child 
   );
 });
 
-Deno.test("a failed read is not remembered, so the next try asks again", async () => {
+test("a failed read is not remembered, so the next try asks again", async () => {
   let calls = 0;
   const { read } = readOncePerAttempt(() => {
     calls++;
@@ -128,7 +129,7 @@ Deno.test("a failed read is not remembered, so the next try asks again", async (
   assertEquals(calls, 2);
 });
 
-Deno.test("an independent review paid by API key redacts that key, not the host login", async () => {
+test("an independent review paid by API key redacts that key, not the host login", async () => {
   const inner = {
     supportedActions: [],
     execute: () => Promise.reject(new Error("not delegated")),
@@ -149,7 +150,7 @@ Deno.test("an independent review paid by API key redacts that key, not the host 
   );
 });
 
-Deno.test("a key longer than output capture can redact fails closed with a named reason", async () => {
+test("a key longer than output capture can redact fails closed with a named reason", async () => {
   const long = "k".repeat(5_000);
   assertEquals(
     ModelKeySchema.parse({ provider: "openai", apiKey: long }).apiKey,
@@ -176,7 +177,7 @@ Deno.test("a key longer than output capture can redact fails closed with a named
   );
 });
 
-Deno.test("the longest key the worker accepts opens output capture", async () => {
+test("the longest key the worker accepts opens output capture", async () => {
   const fits = "k".repeat(NATIVE_OUTPUT_LIMITS.credentialSecretBytes);
   const metered = await meteredModelKey(
     paidBy("api"),

@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { Buffer } from "node:buffer";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   largeInputTools,
   type ReadPinnedRange,
@@ -50,7 +51,7 @@ async function read(
   return { isError: result.isError, text };
 }
 
-Deno.test("a step with no large input is offered no read tool", () => {
+test("a step with no large input is offered no read tool", () => {
   assertEquals(
     largeInputTools(
       [{ ...lazyPin(VERSION, 5), lazy: undefined }],
@@ -60,7 +61,7 @@ Deno.test("a step with no large input is offered no read tool", () => {
   );
 });
 
-Deno.test("a large file inside a folder input is readable by its version", async () => {
+test("a large file inside a folder input is readable by its version", async () => {
   const whole = new TextEncoder().encode("inside a folder");
   const [tool] = largeInputTools([{
     entryKind: "folder",
@@ -78,7 +79,7 @@ Deno.test("a large file inside a folder input is readable by its version", async
   );
 });
 
-Deno.test("a slice of text never ends inside a character", async () => {
+test("a slice of text never ends inside a character", async () => {
   const whole = new TextEncoder().encode("abcé and more");
   const first = JSON.parse(
     (await read(whole, { versionId: VERSION, offset: 0, length: 4 })).text,
@@ -90,7 +91,7 @@ Deno.test("a slice of text never ends inside a character", async () => {
   assertEquals(next.text, "é and more");
 });
 
-Deno.test("bytes that are not text are answered in base64", async () => {
+test("bytes that are not text are answered in base64", async () => {
   const whole = new Uint8Array([0, 255, 254, 253, 252, 251]);
   const answer = JSON.parse(
     (await read(whole, { versionId: VERSION, offset: 0 })).text,
@@ -99,7 +100,7 @@ Deno.test("bytes that are not text are answered in base64", async () => {
   assertEquals([...Buffer.from(answer.base64, "base64")], [...whole]);
 });
 
-Deno.test("the tool refuses what the step was not given", async () => {
+test("the tool refuses what the step was not given", async () => {
   const whole = new TextEncoder().encode("short");
   for (
     const args of [
@@ -113,7 +114,7 @@ Deno.test("the tool refuses what the step was not given", async () => {
   }
 });
 
-Deno.test("a slice that would swell as escaped text is answered as base64", async () => {
+test("a slice that would swell as escaped text is answered as base64", async () => {
   for (const byte of [0, 1]) {
     const controls = new Uint8Array(24 * 1024).fill(byte);
     const answered = await read(controls, { versionId: VERSION, offset: 0 });
@@ -124,7 +125,7 @@ Deno.test("a slice that would swell as escaped text is answered as base64", asyn
   }
 });
 
-Deno.test("dense text full of quotes, tabs and line ends stays text", async () => {
+test("dense text full of quotes, tabs and line ends stays text", async () => {
   for (
     const line of [
       "1\t2\t3\r\n",

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,11 +15,11 @@ import {
 const refusal =
   "EXEC_BOUNDARY_UNAVAILABLE: trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server";
 
-Deno.test("the native smoke skips only when the launcher reports the missing host profile", () => {
+test("the native smoke skips only when the launcher reports the missing host profile", () => {
   assertEquals(isHostProfileMissing(70, refusal), true);
 });
 
-Deno.test("the native smoke still fails on any other worker exit", () => {
+test("the native smoke still fails on any other worker exit", () => {
   assertEquals(
     isHostProfileMissing(70, "EXEC_BOUNDARY_UNAVAILABLE: trial run failed"),
     false,
@@ -26,7 +27,7 @@ Deno.test("the native smoke still fails on any other worker exit", () => {
   assertEquals(isHostProfileMissing(1, refusal), false);
   assertEquals(isHostProfileMissing(0, ""), false);
 });
-Deno.test("a skipped smoke raises a warning and writes the job summary, so the green job does not read as tested", () => {
+test("a skipped smoke raises a warning and writes the job summary, so the green job does not read as tested", () => {
   assertEquals(
     skipReport(HOST_PROFILE_SKIP_REASON)[1].startsWith("::warning "),
     true,
@@ -51,7 +52,7 @@ Deno.test("a skipped smoke raises a warning and writes the job summary, so the g
   }
 });
 
-Deno.test("skipped launch tests say the other native tests still ran", () => {
+test("skipped launch tests say the other native tests still ran", () => {
   const warning = skipReport(HOST_PROFILE_SKIP_REASON, LAUNCH_TESTS_SKIPPED)[1];
   assertEquals(
     warning,
@@ -59,12 +60,12 @@ Deno.test("skipped launch tests say the other native tests still ran", () => {
   );
 });
 
-Deno.test("a background check left unawaited by a skip does not crash the smoke", async () => {
+test("a background check left unawaited by a skip does not crash the smoke", async () => {
   failWhenAwaited(Promise.reject(new Error("SETUP_TIMEOUT")));
   await new Promise((resolve) => setTimeout(resolve, 10));
 });
 
-Deno.test("an awaited background check still fails the smoke", async () => {
+test("an awaited background check still fails the smoke", async () => {
   await assertRejects(
     failWhenAwaited(Promise.reject(new Error("SETUP_TIMEOUT"))),
     Error,

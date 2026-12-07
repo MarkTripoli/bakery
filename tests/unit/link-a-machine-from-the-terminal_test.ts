@@ -1,7 +1,8 @@
 // The `link` command (#70) against a fake Bakery and a fake terminal: the
 // design's terminal text verbatim, both paths (a code in the command, and a
 // code an Admin approves), and every case where it stops.
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   mkdir,
   mkdtemp,
@@ -127,7 +128,7 @@ async function harness(options: {
 const HOST = "11111111-1111-4111-8111-111111111111";
 const INSPECT = "/v1/worker/link-code-inspection";
 
-Deno.test("with a code: the summary, one question, then the ticks", async () => {
+test("with a code: the summary, one question, then the ticks", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -183,7 +184,7 @@ Deno.test("with a code: the summary, one question, then the ticks", async () => 
   }
 });
 
-Deno.test("answering n installs nothing and says how long the command works", async () => {
+test("answering n installs nothing and says how long the command works", async () => {
   const h = await harness({
     answer: "n",
     routes: { [INSPECT]: [{ status: 200, body: preview() }] },
@@ -220,7 +221,7 @@ for (
     ],
   ] as const
 ) {
-  Deno.test(`a code that is ${name} stops before anything is installed`, async () => {
+  test(`a code that is ${name} stops before anything is installed`, async () => {
     const h = await harness({ routes: { [INSPECT]: [reply] } });
     try {
       assertEquals(await h.run(), 2);
@@ -232,7 +233,7 @@ for (
   });
 }
 
-Deno.test("an unsupported system stops and names what is supported", async () => {
+test("an unsupported system stops and names what is supported", async () => {
   const h = await harness({
     platform: "darwin",
     arch: "arm64",
@@ -253,7 +254,7 @@ Deno.test("an unsupported system stops and names what is supported", async () =>
   }
 });
 
-Deno.test("with no terminal to answer in, nothing is asked or installed", async () => {
+test("with no terminal to answer in, nothing is asked or installed", async () => {
   const h = await harness({ isTerminal: false, routes: {} });
   try {
     assertEquals(await h.run(), 2);
@@ -264,7 +265,7 @@ Deno.test("with no terminal to answer in, nothing is asked or installed", async 
   }
 });
 
-Deno.test("a computer already linked is not changed", async () => {
+test("a computer already linked is not changed", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -315,7 +316,7 @@ const known = (workerHostId: string): RegisteredHost => ({
   workerHostId,
 });
 
-Deno.test("after a failed service step, running the same command again adds the service", async () => {
+test("after a failed service step, running the same command again adds the service", async () => {
   let failures = 1;
   const h = await harness({
     routes: {
@@ -353,7 +354,7 @@ Deno.test("after a failed service step, running the same command again adds the 
   }
 });
 
-Deno.test("a repair code for this machine re-links it: new pairing and code, the old registration dropped", async () => {
+test("a repair code for this machine re-links it: new pairing and code, the old registration dropped", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -393,7 +394,7 @@ Deno.test("a repair code for this machine re-links it: new pairing and code, the
   }
 });
 
-Deno.test("a linked computer refuses a repair code for any other machine, even one of the same name", async () => {
+test("a linked computer refuses a repair code for any other machine, even one of the same name", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -444,7 +445,7 @@ Deno.test("a linked computer refuses a repair code for any other machine, even o
   }
 });
 
-Deno.test("on a linked computer an expired or mistyped code says so, not that it is linked", async () => {
+test("on a linked computer an expired or mistyped code says so, not that it is linked", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -481,7 +482,7 @@ Deno.test("on a linked computer an expired or mistyped code says so, not that it
   }
 });
 
-Deno.test("rerunning the used command on a linked computer says it is linked", async () => {
+test("rerunning the used command on a linked computer says it is linked", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -517,7 +518,7 @@ Deno.test("rerunning the used command on a linked computer says it is linked", a
   }
 });
 
-Deno.test("a Linux machine running the service passes the repair to the service step", async () => {
+test("a Linux machine running the service passes the repair to the service step", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -555,7 +556,7 @@ Deno.test("a Linux machine running the service passes the repair to the service 
   }
 });
 
-Deno.test("a failed repair keeps this computer's link as it was", async () => {
+test("a failed repair keeps this computer's link as it was", async () => {
   const h = await harness({
     routes: {
       [INSPECT]: [
@@ -608,7 +609,7 @@ Deno.test("a failed repair keeps this computer's link as it was", async () => {
   }
 });
 
-Deno.test("a macOS repair whose agent starts but never connects can be repaired again with the next code", async () => {
+test("a macOS repair whose agent starts but never connects can be repaired again with the next code", async () => {
   const mac = { supportedSystems: [{ os: "macos", architecture: "arm64" }] };
   let bootstraps = 0;
   const first = await harness({
@@ -700,7 +701,7 @@ Deno.test("a macOS repair whose agent starts but never connects can be repaired 
   }
 });
 
-Deno.test("a failed install says what failed, where the log is, and to rerun", async () => {
+test("a failed install says what failed, where the log is, and to rerun", async () => {
   const h = await harness({
     routes: { [INSPECT]: [{ status: 200, body: preview() }] },
     install: () =>
@@ -739,7 +740,7 @@ function created(userCode = CODE) {
   };
 }
 
-Deno.test("with no code: prints the code to approve, waits, then links", async () => {
+test("with no code: prints the code to approve, waits, then links", async () => {
   const h = await harness({
     routes: {
       [CREATE]: [created()],
@@ -785,7 +786,7 @@ Deno.test("with no code: prints the code to approve, waits, then links", async (
   }
 });
 
-Deno.test("with no code: a decline stops, and Enter asks again after expiry", async () => {
+test("with no code: a decline stops, and Enter asks again after expiry", async () => {
   const declined = await harness({
     routes: {
       [CREATE]: [created()],
@@ -826,7 +827,7 @@ Deno.test("with no code: a decline stops, and Enter asks again after expiry", as
   }
 });
 
-Deno.test("link takes no token flag or token environment", () => {
+test("link takes no token flag or token environment", () => {
   for (
     const argv of [["link", "--server", SERVER, "--token", "x"], [
       "link",

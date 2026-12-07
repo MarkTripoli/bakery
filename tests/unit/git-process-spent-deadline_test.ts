@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type GitChild,
   type GitSpawn,
@@ -33,7 +34,7 @@ function alreadyFinished() {
 
 const limits = { killGraceMs: 20, exitWaitMs: 20 };
 
-Deno.test("a deadline of zero or less is already spent, even against a child that has already finished", async () => {
+test("a deadline of zero or less is already spent, even against a child that has already finished", async () => {
   for (const timeoutMs of [0, -1, Number.NEGATIVE_INFINITY]) {
     for (let run = 0; run < 50; run += 1) {
       const { spawn } = alreadyFinished();
@@ -51,13 +52,13 @@ Deno.test("a deadline of zero or less is already spent, even against a child tha
   }
 });
 
-Deno.test("a spent deadline still stops the child it started", async () => {
+test("a spent deadline still stops the child it started", async () => {
   const { spawn, sent } = alreadyFinished();
   await runGitRaw(spawn, "git", "/", [], 0, undefined, limits);
   assertEquals(sent[0], "SIGTERM", "the child is stopped, not left running");
 });
 
-Deno.test("a positive deadline still lets a finished child win, and cancellation still outranks a spent deadline", async () => {
+test("a positive deadline still lets a finished child win, and cancellation still outranks a spent deadline", async () => {
   const { spawn } = alreadyFinished();
   assertEquals(
     await runGit(spawn, "git", "/", [], 60_000, undefined, limits),
@@ -100,7 +101,7 @@ function finishedProcess() {
   return { start, signals };
 }
 
-Deno.test("boundedGit: a deadline of zero or less is spent against a process that has already finished", async () => {
+test("boundedGit: a deadline of zero or less is spent against a process that has already finished", async () => {
   for (const timeoutMs of [0, -1]) {
     for (let run = 0; run < 50; run += 1) {
       const { start, signals } = finishedProcess();
@@ -120,7 +121,7 @@ Deno.test("boundedGit: a deadline of zero or less is spent against a process tha
   }
 });
 
-Deno.test("boundedGit: a positive deadline still lets a finished process complete, and cancellation outranks a spent deadline", async () => {
+test("boundedGit: a positive deadline still lets a finished process complete, and cancellation outranks a spent deadline", async () => {
   const { start } = finishedProcess();
   const done = await boundedGit(
     ".",

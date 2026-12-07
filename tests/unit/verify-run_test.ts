@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { RequiredChecksPolicy } from "../../scripts/ci/evaluate.ts";
 import {
   enumerateChangedPaths,
@@ -57,14 +58,14 @@ const pull = (overrides: Partial<PullSummary> = {}): PullSummary => ({
   ...overrides,
 });
 
-Deno.test("verifyRun accepts a fully successful run", () => {
+test("verifyRun accepts a fully successful run", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [], expected);
   assertEquals(result.failures, []);
   assertEquals(result.laneResults, { rails: "success", ui_paper: "success" });
   assertEquals(result.pull, pull());
 });
 
-Deno.test("verifyRun rejects skipped conditional lanes and required failures", () => {
+test("verifyRun rejects skipped conditional lanes and required failures", () => {
   const skipped = jobs.map((job) =>
     job.name === "ui / paper parity" ? { ...job, conclusion: "skipped" } : job
   );
@@ -92,14 +93,14 @@ Deno.test("verifyRun rejects skipped conditional lanes and required failures", (
   assert(doublyRejected.failures.includes("job ui / paper parity: skipped"));
 });
 
-Deno.test("verifyRun denies a missing job", () => {
+test("verifyRun denies a missing job", () => {
   const withoutPaper = jobs.filter((job) => job.name !== "ui / paper parity");
   const result = verifyRun(policy, run(), withoutPaper, [pull()], [], expected);
   assert(result.failures.includes("job ui / paper parity: missing"));
   assertEquals(result.laneResults.ui_paper, "missing");
 });
 
-Deno.test("verifyRun denies a duplicated job", () => {
+test("verifyRun denies a duplicated job", () => {
   const duplicated = [...jobs, {
     name: "ui / paper parity",
     conclusion: "success",
@@ -134,7 +135,7 @@ const replaceConclusion = (
 ): JobSummary[] =>
   source.map((job) => job.name === name ? { ...job, conclusion } : job);
 
-Deno.test("verifyRun requires post-merge lanes skipped on a pull request", () => {
+test("verifyRun requires post-merge lanes skipped on a pull request", () => {
   const accepted = verifyRun(
     gatePolicy,
     run(),
@@ -147,7 +148,7 @@ Deno.test("verifyRun requires post-merge lanes skipped on a pull request", () =>
   assertEquals(accepted.laneResults, { rails: "success", ui_paper: "skipped" });
 });
 
-Deno.test("verifyRun rejects a post-merge lane that ran on a pull request", () => {
+test("verifyRun rejects a post-merge lane that ran on a pull request", () => {
   for (
     const conclusion of ["success", "failure", "cancelled"] as const
   ) {
@@ -169,7 +170,7 @@ Deno.test("verifyRun rejects a post-merge lane that ran on a pull request", () =
   }
 });
 
-Deno.test("verifyRun rejects a post-merge lane missing from a pull request", () => {
+test("verifyRun rejects a post-merge lane missing from a pull request", () => {
   const result = verifyRun(
     gatePolicy,
     run(),
@@ -182,7 +183,7 @@ Deno.test("verifyRun rejects a post-merge lane missing from a pull request", () 
   assertEquals(result.laneResults.ui_paper, "missing");
 });
 
-Deno.test("verifyRun rejects a duplicated post-merge lane", () => {
+test("verifyRun rejects a duplicated post-merge lane", () => {
   const result = verifyRun(
     gatePolicy,
     run(),
@@ -194,7 +195,7 @@ Deno.test("verifyRun rejects a duplicated post-merge lane", () => {
   assert(result.failures.includes("job ui / paper parity: duplicated"));
 });
 
-Deno.test("verifyRun denies a cancelled job", () => {
+test("verifyRun denies a cancelled job", () => {
   const cancelled = jobs.map((job) =>
     job.name === "fast / backend rails"
       ? { ...job, conclusion: "cancelled" }
@@ -205,7 +206,7 @@ Deno.test("verifyRun denies a cancelled job", () => {
   assertEquals(result.laneResults.rails, "cancelled");
 });
 
-Deno.test("verifyRun denies a cancelled run conclusion", () => {
+test("verifyRun denies a cancelled run conclusion", () => {
   const result = verifyRun(
     policy,
     run({ conclusion: "cancelled" }),
@@ -217,7 +218,7 @@ Deno.test("verifyRun denies a cancelled run conclusion", () => {
   assert(result.failures.includes("run: conclusion cancelled"));
 });
 
-Deno.test("verifyRun denies a null run conclusion", () => {
+test("verifyRun denies a null run conclusion", () => {
   const result = verifyRun(
     policy,
     run({ conclusion: null }),
@@ -229,7 +230,7 @@ Deno.test("verifyRun denies a null run conclusion", () => {
   assert(result.failures.includes("run: conclusion null"));
 });
 
-Deno.test("verifyRun denies a wrong workflow path", () => {
+test("verifyRun denies a wrong workflow path", () => {
   const result = verifyRun(
     policy,
     run({ path: ".github/workflows/other.yml" }),
@@ -241,7 +242,7 @@ Deno.test("verifyRun denies a wrong workflow path", () => {
   assert(result.failures.includes("run: workflow path mismatch"));
 });
 
-Deno.test("verifyRun denies a run that is not a pull_request", () => {
+test("verifyRun denies a run that is not a pull_request", () => {
   const result = verifyRun(
     policy,
     run({ event: "push" }),
@@ -253,7 +254,7 @@ Deno.test("verifyRun denies a run that is not a pull_request", () => {
   assert(result.failures.includes("run: event is not pull_request"));
 });
 
-Deno.test("verifyRun denies a head sha mismatch", () => {
+test("verifyRun denies a head sha mismatch", () => {
   const result = verifyRun(
     policy,
     run({ head_sha: otherSha }),
@@ -265,7 +266,7 @@ Deno.test("verifyRun denies a head sha mismatch", () => {
   assert(result.failures.includes("run: head sha mismatch"));
 });
 
-Deno.test("verifyRun denies an attempt mismatch", () => {
+test("verifyRun denies an attempt mismatch", () => {
   const result = verifyRun(
     policy,
     run({ run_attempt: 2 }),
@@ -277,7 +278,7 @@ Deno.test("verifyRun denies an attempt mismatch", () => {
   assert(result.failures.includes("run: attempt mismatch"));
 });
 
-Deno.test("verifyRun denies a head repository mismatch", () => {
+test("verifyRun denies a head repository mismatch", () => {
   const result = verifyRun(
     policy,
     run({ head_repository: { full_name: "someone-else/bakery" } }),
@@ -291,7 +292,7 @@ Deno.test("verifyRun denies a head repository mismatch", () => {
   );
 });
 
-Deno.test("verifyRun denies zero open pull requests", () => {
+test("verifyRun denies zero open pull requests", () => {
   const result = verifyRun(policy, run(), jobs, [], [], expected);
   assert(
     result.failures.includes(
@@ -301,7 +302,7 @@ Deno.test("verifyRun denies zero open pull requests", () => {
   assertEquals(result.pull, null);
 });
 
-Deno.test("verifyRun denies two open pull requests", () => {
+test("verifyRun denies two open pull requests", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -318,7 +319,7 @@ Deno.test("verifyRun denies two open pull requests", () => {
   assertEquals(result.pull, null);
 });
 
-Deno.test("verifyRun denies a null merge commit sha", () => {
+test("verifyRun denies a null merge commit sha", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -332,7 +333,7 @@ Deno.test("verifyRun denies a null merge commit sha", () => {
   );
 });
 
-Deno.test("verifyRun laneResults maps every lane to its job conclusion", () => {
+test("verifyRun laneResults maps every lane to its job conclusion", () => {
   const mixed = jobs.map((job) =>
     job.name === "ui / paper parity" ? { ...job, conclusion: "failure" } : job
   );
@@ -341,7 +342,7 @@ Deno.test("verifyRun laneResults maps every lane to its job conclusion", () => {
   assert(result.failures.includes("job ui / paper parity: failure"));
 });
 
-Deno.test("verifyRun filters out a closed pull request", () => {
+test("verifyRun filters out a closed pull request", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -358,7 +359,7 @@ Deno.test("verifyRun filters out a closed pull request", () => {
   assertEquals(result.pull, null);
 });
 
-Deno.test("verifyRun filters out a pull request targeting a non-main base", () => {
+test("verifyRun filters out a pull request targeting a non-main base", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -377,7 +378,7 @@ Deno.test("verifyRun filters out a pull request targeting a non-main base", () =
   assertEquals(result.pull, null);
 });
 
-Deno.test("verifyRun filters out a pull request whose head repo is a fork", () => {
+test("verifyRun filters out a pull request whose head repo is a fork", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -396,7 +397,7 @@ Deno.test("verifyRun filters out a pull request whose head repo is a fork", () =
   assertEquals(result.pull, null);
 });
 
-Deno.test("verifyRun denies a missing aggregate job", () => {
+test("verifyRun denies a missing aggregate job", () => {
   const withoutAggregate = jobs.filter((job) => job.name !== aggregateJob);
   const result = verifyRun(
     policy,
@@ -409,7 +410,7 @@ Deno.test("verifyRun denies a missing aggregate job", () => {
   assert(result.failures.includes(`job ${aggregateJob}: missing`));
 });
 
-Deno.test("verifyRun ignores changed paths outside the gate-defining prefixes", () => {
+test("verifyRun ignores changed paths outside the gate-defining prefixes", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -424,7 +425,7 @@ Deno.test("verifyRun ignores changed paths outside the gate-defining prefixes", 
   assert(!result.failures.some((failure) => failure.startsWith("gate:")));
 });
 
-Deno.test("verifyRun denies a candidate diff touching a workflow file", () => {
+test("verifyRun denies a candidate diff touching a workflow file", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -439,7 +440,7 @@ Deno.test("verifyRun denies a candidate diff touching a workflow file", () => {
   );
 });
 
-Deno.test("verifyRun denies a candidate diff touching the policy or capture script", () => {
+test("verifyRun denies a candidate diff touching the policy or capture script", () => {
   const policyEditResult = verifyRun(
     policy,
     run(),
@@ -467,7 +468,7 @@ Deno.test("verifyRun denies a candidate diff touching the policy or capture scri
   );
 });
 
-Deno.test("verifyRun keeps a real job failure as the headline reason ahead of a gate edit", () => {
+test("verifyRun keeps a real job failure as the headline reason ahead of a gate edit", () => {
   const withoutPaper = jobs.filter((job) => job.name !== "ui / paper parity");
   const result = verifyRun(
     policy,
@@ -483,7 +484,7 @@ Deno.test("verifyRun keeps a real job failure as the headline reason ahead of a 
   );
 });
 
-Deno.test("verifyRun denies a base that advanced since the candidate run", () => {
+test("verifyRun denies a base that advanced since the candidate run", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [], {
     ...expected,
     baseAdvanced: true,
@@ -493,7 +494,7 @@ Deno.test("verifyRun denies a base that advanced since the candidate run", () =>
   ]);
 });
 
-Deno.test("verifyRun orders the base-advanced failure after other pr: failures", () => {
+test("verifyRun orders the base-advanced failure after other pr: failures", () => {
   const result = verifyRun(
     policy,
     run(),
@@ -511,7 +512,7 @@ Deno.test("verifyRun orders the base-advanced failure after other pr: failures",
   ]);
 });
 
-Deno.test("verifyRun does not deny an unchanged base", () => {
+test("verifyRun does not deny an unchanged base", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [], {
     ...expected,
     baseAdvanced: false,
@@ -521,7 +522,7 @@ Deno.test("verifyRun does not deny an unchanged base", () => {
   );
 });
 
-Deno.test("verifyRun denies a candidate diff touching scripts/ (superseding scripts/ci/)", () => {
+test("verifyRun denies a candidate diff touching scripts/ (superseding scripts/ci/)", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "scripts/run-tests.ts",
   ], expected);
@@ -530,7 +531,7 @@ Deno.test("verifyRun denies a candidate diff touching scripts/ (superseding scri
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a nested package.json", () => {
+test("verifyRun denies a candidate diff touching a nested package.json", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "apps/web/package.json",
   ], expected);
@@ -539,14 +540,14 @@ Deno.test("verifyRun denies a candidate diff touching a nested package.json", ()
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching deno.json", () => {
+test("verifyRun denies a candidate diff touching deno.json", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "deno.json",
   ], expected);
   assertEquals(result.failures, ["gate: candidate modifies deno.json"]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a nested playwright.config.ts", () => {
+test("verifyRun denies a candidate diff touching a nested playwright.config.ts", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "packages/ui/playwright.config.ts",
   ], expected);
@@ -555,7 +556,7 @@ Deno.test("verifyRun denies a candidate diff touching a nested playwright.config
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a nested tsconfig variant", () => {
+test("verifyRun denies a candidate diff touching a nested tsconfig variant", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "apps/web/tsconfig.json",
   ], expected);
@@ -564,7 +565,7 @@ Deno.test("verifyRun denies a candidate diff touching a nested tsconfig variant"
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a Paper baseline image", () => {
+test("verifyRun denies a candidate diff touching a Paper baseline image", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "docs/technical-design/ui-baselines/paper/ui-section-navigation.png",
   ], expected);
@@ -573,7 +574,7 @@ Deno.test("verifyRun denies a candidate diff touching a Paper baseline image", (
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching paper-baselines.json", () => {
+test("verifyRun denies a candidate diff touching paper-baselines.json", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "docs/technical-design/ui-baselines/paper-baselines.json",
   ], expected);
@@ -582,7 +583,7 @@ Deno.test("verifyRun denies a candidate diff touching paper-baselines.json", () 
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching the route ledger, enterprise baselines or catalog", () => {
+test("verifyRun denies a candidate diff touching the route ledger, enterprise baselines or catalog", () => {
   for (
     const path of [
       "docs/technical-design/ui-baselines/route-references.json",
@@ -596,7 +597,7 @@ Deno.test("verifyRun denies a candidate diff touching the route ledger, enterpri
   }
 });
 
-Deno.test("verifyRun denies a candidate diff touching a non-root deno.json", () => {
+test("verifyRun denies a candidate diff touching a non-root deno.json", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "apps/server/deno.json",
   ], expected);
@@ -605,7 +606,7 @@ Deno.test("verifyRun denies a candidate diff touching a non-root deno.json", () 
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a vite config", () => {
+test("verifyRun denies a candidate diff touching a vite config", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "apps/web/vite.config.ts",
   ], expected);
@@ -614,7 +615,7 @@ Deno.test("verifyRun denies a candidate diff touching a vite config", () => {
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a per-package turbo.json", () => {
+test("verifyRun denies a candidate diff touching a per-package turbo.json", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "packages/ui/turbo.json",
   ], expected);
@@ -623,28 +624,28 @@ Deno.test("verifyRun denies a candidate diff touching a per-package turbo.json",
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching .pnpmfile.cjs", () => {
+test("verifyRun denies a candidate diff touching .pnpmfile.cjs", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     ".pnpmfile.cjs",
   ], expected);
   assertEquals(result.failures, ["gate: candidate modifies .pnpmfile.cjs"]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching .npmrc", () => {
+test("verifyRun denies a candidate diff touching .npmrc", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     ".npmrc",
   ], expected);
   assertEquals(result.failures, ["gate: candidate modifies .npmrc"]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a nested .npmrc", () => {
+test("verifyRun denies a candidate diff touching a nested .npmrc", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "apps/web/.npmrc",
   ], expected);
   assertEquals(result.failures, ["gate: candidate modifies apps/web/.npmrc"]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a nested .pnpmfile.cjs", () => {
+test("verifyRun denies a candidate diff touching a nested .pnpmfile.cjs", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "packages/ui/.pnpmfile.cjs",
   ], expected);
@@ -653,21 +654,21 @@ Deno.test("verifyRun denies a candidate diff touching a nested .pnpmfile.cjs", (
   ]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching .pnpmfile.mjs", () => {
+test("verifyRun denies a candidate diff touching .pnpmfile.mjs", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     ".pnpmfile.mjs",
   ], expected);
   assertEquals(result.failures, ["gate: candidate modifies .pnpmfile.mjs"]);
 });
 
-Deno.test("verifyRun denies a candidate diff touching a bare pnpmfile.cjs", () => {
+test("verifyRun denies a candidate diff touching a bare pnpmfile.cjs", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "pnpmfile.cjs",
   ], expected);
   assertEquals(result.failures, ["gate: candidate modifies pnpmfile.cjs"]);
 });
 
-Deno.test("verifyRun does not gate ordinary UI/app/catalog work", () => {
+test("verifyRun does not gate ordinary UI/app/catalog work", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [
     "apps/web/src/routes/foo.tsx",
     "packages/ui/src/x.css",
@@ -676,7 +677,7 @@ Deno.test("verifyRun does not gate ordinary UI/app/catalog work", () => {
   assertEquals(result.failures, []);
 });
 
-Deno.test("verifyRun denies a rename that moves a gate-defining file out of scripts/ci/", () => {
+test("verifyRun denies a rename that moves a gate-defining file out of scripts/ci/", () => {
   // A `git mv` reports the new path as `filename` and the old path as
   // `previous_filename`; the CLI flattens both into changedPaths before
   // calling verifyRun (see enumerateChangedPaths tests below).
@@ -689,7 +690,7 @@ Deno.test("verifyRun denies a rename that moves a gate-defining file out of scri
   ]);
 });
 
-Deno.test("verifyRun denies a base with no recorded pull_requests entry", () => {
+test("verifyRun denies a base with no recorded pull_requests entry", () => {
   const result = verifyRun(policy, run(), jobs, [pull()], [], {
     ...expected,
     baseUnrecorded: true,
@@ -699,7 +700,7 @@ Deno.test("verifyRun denies a base with no recorded pull_requests entry", () => 
   ]);
 });
 
-Deno.test("verifyRun keeps a real job failure ahead of a base-advanced refusal", () => {
+test("verifyRun keeps a real job failure ahead of a base-advanced refusal", () => {
   const withoutPaper = jobs.filter((job) => job.name !== "ui / paper parity");
   const result = verifyRun(policy, run(), withoutPaper, [pull()], [], {
     ...expected,
@@ -708,7 +709,7 @@ Deno.test("verifyRun keeps a real job failure ahead of a base-advanced refusal",
   assertEquals(result.failures[0], "job ui / paper parity: missing");
 });
 
-Deno.test("verifyRun keeps a real job failure ahead of an unrecorded-base refusal", () => {
+test("verifyRun keeps a real job failure ahead of an unrecorded-base refusal", () => {
   const withoutPaper = jobs.filter((job) => job.name !== "ui / paper parity");
   const result = verifyRun(policy, run(), withoutPaper, [pull()], [], {
     ...expected,
@@ -717,7 +718,7 @@ Deno.test("verifyRun keeps a real job failure ahead of an unrecorded-base refusa
   assertEquals(result.failures[0], "job ui / paper parity: missing");
 });
 
-Deno.test("isBaseDrift treats ahead, diverged, and behind as drift", () => {
+test("isBaseDrift treats ahead, diverged, and behind as drift", () => {
   assertEquals(isBaseDrift("ahead"), true);
   assertEquals(isBaseDrift("diverged"), true);
   assertEquals(isBaseDrift("behind"), true);
@@ -725,19 +726,19 @@ Deno.test("isBaseDrift treats ahead, diverged, and behind as drift", () => {
   assertEquals(isBaseDrift(undefined), false);
 });
 
-Deno.test("isBaseShaDrift compares the run base with live main", () => {
+test("isBaseShaDrift compares the run base with live main", () => {
   assertEquals(isBaseShaDrift(otherSha, headSha), true);
   assertEquals(isBaseShaDrift(otherSha, otherSha), false);
 });
 
-Deno.test("formatVerifierReason preserves every verifier failure", () => {
+test("formatVerifierReason preserves every verifier failure", () => {
   assertEquals(
     formatVerifierReason(["job missing", "pr: base advanced"]),
     "job missing\npr: base advanced\n",
   );
   assertEquals(formatVerifierReason([]), "run accepted\n");
 });
-Deno.test("resolveLiveBaseDrift fails closed on a live ref API failure", async () => {
+test("resolveLiveBaseDrift fails closed on a live ref API failure", async () => {
   const result = await resolveLiveBaseDrift(
     fetchJsonFrom({
       [`/repos/${repository}/git/ref/heads/main`]: {
@@ -757,7 +758,7 @@ Deno.test("resolveLiveBaseDrift fails closed on a live ref API failure", async (
   });
 });
 
-Deno.test("resolveLiveBaseDrift fails closed on a malformed live ref", async () => {
+test("resolveLiveBaseDrift fails closed on a malformed live ref", async () => {
   const result = await resolveLiveBaseDrift(
     fetchJsonFrom({
       [`/repos/${repository}/git/ref/heads/main`]: {
@@ -777,7 +778,7 @@ Deno.test("resolveLiveBaseDrift fails closed on a malformed live ref", async () 
   });
 });
 
-Deno.test("resolveLiveBaseDrift accepts a recorded base equal to live main", async () => {
+test("resolveLiveBaseDrift accepts a recorded base equal to live main", async () => {
   const result = await resolveLiveBaseDrift(
     fetchJsonFrom({
       [`/repos/${repository}/git/ref/heads/main`]: {
@@ -792,7 +793,7 @@ Deno.test("resolveLiveBaseDrift accepts a recorded base equal to live main", asy
   assertEquals(result, { baseAdvanced: false, apiFailures: [] });
 });
 
-Deno.test("resolveLiveBaseDrift refuses a recorded base stale against live main", async () => {
+test("resolveLiveBaseDrift refuses a recorded base stale against live main", async () => {
   const result = await resolveLiveBaseDrift(
     fetchJsonFrom({
       [`/repos/${repository}/git/ref/heads/main`]: {
@@ -824,7 +825,7 @@ const fetchJsonFrom = (
   });
 };
 
-Deno.test("enumerateChangedPaths denies a non-array files body", async () => {
+test("enumerateChangedPaths denies a non-array files body", async () => {
   const result = await enumerateChangedPaths(
     fetchJsonFrom({
       "/repos/o/r/pulls/1": {
@@ -847,7 +848,7 @@ Deno.test("enumerateChangedPaths denies a non-array files body", async () => {
   assertEquals(result.postJobFailures, ["gate: changed file list unavailable"]);
 });
 
-Deno.test("enumerateChangedPaths denies an unreachable pull details fetch", async () => {
+test("enumerateChangedPaths denies an unreachable pull details fetch", async () => {
   const result = await enumerateChangedPaths(
     fetchJsonFrom({
       "/repos/o/r/pulls/1": { ok: false, status: 502, body: null },
@@ -861,7 +862,7 @@ Deno.test("enumerateChangedPaths denies an unreachable pull details fetch", asyn
   assertEquals(result.postJobFailures, ["gate: changed file list unavailable"]);
 });
 
-Deno.test("enumerateChangedPaths denies a PR head that advanced since resolution", async () => {
+test("enumerateChangedPaths denies a PR head that advanced since resolution", async () => {
   const result = await enumerateChangedPaths(
     fetchJsonFrom({
       "/repos/o/r/pulls/1": {
@@ -881,7 +882,7 @@ Deno.test("enumerateChangedPaths denies a PR head that advanced since resolution
   ]);
 });
 
-Deno.test("enumerateChangedPaths denies a malformed pull details body as unavailable, not head-advanced", async () => {
+test("enumerateChangedPaths denies a malformed pull details body as unavailable, not head-advanced", async () => {
   const result = await enumerateChangedPaths(
     fetchJsonFrom({
       "/repos/o/r/pulls/1": {
@@ -901,7 +902,7 @@ Deno.test("enumerateChangedPaths denies a malformed pull details body as unavail
   ]);
 });
 
-Deno.test("enumerateChangedPaths denies an incomplete enumeration", async () => {
+test("enumerateChangedPaths denies an incomplete enumeration", async () => {
   const result = await enumerateChangedPaths(
     fetchJsonFrom({
       "/repos/o/r/pulls/1": {
@@ -927,7 +928,7 @@ Deno.test("enumerateChangedPaths denies an incomplete enumeration", async () => 
   ]);
 });
 
-Deno.test("enumerateChangedPaths follows Link: rel=next and concatenates pages", async () => {
+test("enumerateChangedPaths follows Link: rel=next and concatenates pages", async () => {
   const calls: string[] = [];
   const fetchJson = fetchJsonFrom({
     "/repos/o/r/pulls/1": {
@@ -968,7 +969,7 @@ Deno.test("enumerateChangedPaths follows Link: rel=next and concatenates pages",
   assertEquals(result.postJobFailures, []);
 });
 
-Deno.test("enumerateChangedPaths collects both filename and previous_filename for a rename", async () => {
+test("enumerateChangedPaths collects both filename and previous_filename for a rename", async () => {
   const result = await enumerateChangedPaths(
     fetchJsonFrom({
       "/repos/o/r/pulls/1": {
@@ -998,7 +999,7 @@ Deno.test("enumerateChangedPaths collects both filename and previous_filename fo
   assertEquals(result.postJobFailures, []);
 });
 
-Deno.test("verifyRun keeps a real job failure ahead of an enumeration-failure refusal", () => {
+test("verifyRun keeps a real job failure ahead of an enumeration-failure refusal", () => {
   const withoutPaper = jobs.filter((job) => job.name !== "ui / paper parity");
   const result = verifyRun(policy, run(), withoutPaper, [pull()], [], {
     ...expected,
@@ -1028,7 +1029,7 @@ const workspaceLinkLockPatch = [
   "       better-auth:",
 ].join("\n");
 
-Deno.test("isWorkspaceLinkOnlyPatch admits only workspace:* links between repository packages", () => {
+test("isWorkspaceLinkOnlyPatch admits only workspace:* links between repository packages", () => {
   assert(isWorkspaceLinkOnlyPatch({
     filename: "apps/server/package.json",
     status: "modified",
@@ -1047,7 +1048,7 @@ Deno.test("isWorkspaceLinkOnlyPatch admits only workspace:* links between reposi
   }));
 });
 
-Deno.test("isWorkspaceLinkOnlyPatch fails closed on anything but a workspace link", () => {
+test("isWorkspaceLinkOnlyPatch fails closed on anything but a workspace link", () => {
   const modified = (filename: string, patch: string | undefined) => ({
     filename,
     status: "modified",
@@ -1125,7 +1126,7 @@ Deno.test("isWorkspaceLinkOnlyPatch fails closed on anything but a workspace lin
   );
 });
 
-Deno.test("enumerateChangedPaths leaves a workspace-link-only manifest change ungated", async () => {
+test("enumerateChangedPaths leaves a workspace-link-only manifest change ungated", async () => {
   const result = await enumerateChangedPaths(
     fetchJsonFrom({
       "/repos/o/r/pulls/1": {

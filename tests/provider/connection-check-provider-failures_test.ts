@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createGitHubAppJwt,
@@ -47,7 +48,7 @@ function surface(error: Error): string {
   ].join("\n");
 }
 
-Deno.test("listInstallationRepositories classifies 401, 403 permission loss, 403 rate limit, 429 and a timeout as redacted GitHubReadFailures", async () => {
+test("listInstallationRepositories classifies 401, 403 permission loss, 403 rate limit, 429 and a timeout as redacted GitHubReadFailures", async () => {
   const cases: [FakeFailureScript, string, number | null][] = [
     ["unauthorized", "rejected", null],
     ["forbidden", "forbidden", null],
@@ -78,7 +79,7 @@ Deno.test("listInstallationRepositories classifies 401, 403 permission loss, 403
   }
 });
 
-Deno.test("a revoked installation token reads as rejected, never as an outage", async () => {
+test("a revoked installation token reads as rejected, never as an outage", async () => {
   const { github, token } = await minted();
   github.revokedTokens.push(token);
   const error = await assertRejects(
@@ -88,7 +89,7 @@ Deno.test("a revoked installation token reads as rejected, never as an outage", 
   assertEquals(error.kind, "rejected");
 });
 
-Deno.test("mintInstallationToken reports a 429, a rate-limited 403 and a timeout by kind, and keeps a JWT refusal an outage", async () => {
+test("mintInstallationToken reports a 429, a rate-limited 403 and a timeout by kind, and keeps a JWT refusal an outage", async () => {
   const { github, installed, mint } = await minted();
   github.failures.tokenScripts.set(installed.id, "quota");
   const quota = await assertRejects(() => mint(), GitHubReadFailure);
@@ -116,7 +117,7 @@ Deno.test("mintInstallationToken reports a 429, a rate-limited 403 and a timeout
   assertEquals(refused.code, "DEPENDENCY_UNAVAILABLE");
 });
 
-Deno.test("a caller that goes away is not a provider timeout", async () => {
+test("a caller that goes away is not a provider timeout", async () => {
   const { github, installed, token } = await minted(5_000);
   github.failures.tokenListingScripts.set(installed.id, "hang");
   const controller = new AbortController();
@@ -129,7 +130,7 @@ Deno.test("a caller that goes away is not a provider timeout", async () => {
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
 });
 
-Deno.test("gitHubRetryAfterSeconds reads Retry-After seconds or date, then x-ratelimit-reset, bounded to 1..3600 with a one-minute default", () => {
+test("gitHubRetryAfterSeconds reads Retry-After seconds or date, then x-ratelimit-reset, bounded to 1..3600 with a one-minute default", () => {
   const now = Date.UTC(2026, 9, 28, 12, 0, 0);
   const wait = (headers: Record<string, string>) =>
     gitHubRetryAfterSeconds(new Headers(headers), now);

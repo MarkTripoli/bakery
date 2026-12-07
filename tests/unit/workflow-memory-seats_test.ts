@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { routeSeatIds } from "../../packages/contracts/src/workflow-compiler/plan.ts";
 import type { WorkflowSemanticDocument } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { memorySeatsOf } from "../../apps/web/src/pages/library/memory-seats.ts";
@@ -36,14 +37,14 @@ const nested = {
   ],
 };
 
-Deno.test("seat memory asks for the same seat keys the compiler records", () => {
+test("seat memory asks for the same seat keys the compiler records", () => {
   assertEquals(
     new Set(memorySeatsOf(nested).map((seat) => seat.key)),
     routeSeatIds(nested as unknown as WorkflowSemanticDocument),
   );
 });
 
-Deno.test("seat memory lists the entry seat first under its own name", () => {
+test("seat memory lists the entry seat first under its own name", () => {
   const authored = {
     steps: [{
       id: "team",

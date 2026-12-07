@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   affectedLanes,
   classifyChanges,
@@ -11,7 +16,7 @@ import { readFile } from "node:fs/promises";
 
 const entry = (status: string, ...paths: string[]) => ({ status, paths });
 
-Deno.test("routes an all-documentation diff to the docs lane", () => {
+test("routes an all-documentation diff to the docs lane", () => {
   assertEquals(
     classifyChanges([
       entry("M", "docs/guide.md"),
@@ -21,7 +26,7 @@ Deno.test("routes an all-documentation diff to the docs lane", () => {
   );
 });
 
-Deno.test("routes mixed, executable, workflow, and unknown paths to full CI", () => {
+test("routes mixed, executable, workflow, and unknown paths to full CI", () => {
   for (
     const entries of [
       [entry("M", "docs/guide.md"), entry("M", "apps/web/src/main.tsx")],
@@ -32,7 +37,7 @@ Deno.test("routes mixed, executable, workflow, and unknown paths to full CI", ()
   ) assertEquals(classifyChanges(entries), "full");
 });
 
-Deno.test("renames require both old and new paths to be allowed", () => {
+test("renames require both old and new paths to be allowed", () => {
   assertEquals(
     classifyChanges([entry("R100", "docs/old.md", "docs/new.md")]),
     "docs",
@@ -43,7 +48,7 @@ Deno.test("renames require both old and new paths to be allowed", () => {
   );
 });
 
-Deno.test("a pull request runs the gate and post-merge events run everything", () => {
+test("a pull request runs the gate and post-merge events run everything", () => {
   // The whole point of the split: a pull request gets a bounded answer, the
   // heavy evidence lanes are post-merge only. Docs-only diffs keep their lane
   // on every event, including pull requests.
@@ -57,7 +62,7 @@ Deno.test("a pull request runs the gate and post-merge events run everything", (
   }
 });
 
-Deno.test("an edited pull request routes to metadata only, every other action keeps its route", () => {
+test("an edited pull request routes to metadata only, every other action keeps its route", () => {
   // A title fix must clear without close+reopen; an edit carries no new commit,
   // so only the semantic-metadata lane may run (learnings/ci-retitle-never-reruns.xml).
   assertEquals(
@@ -75,7 +80,7 @@ Deno.test("an edited pull request routes to metadata only, every other action ke
   );
 });
 
-Deno.test("the live aggregate admits docs and keeps full lanes fail-closed", async () => {
+test("the live aggregate admits docs and keeps full lanes fail-closed", async () => {
   const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   assertStringIncludes(workflow, 'if [[ "$ROUTE" == docs ]]; then');
   assertStringIncludes(
@@ -111,7 +116,7 @@ Deno.test("the live aggregate admits docs and keeps full lanes fail-closed", asy
   );
 });
 
-Deno.test("deletes and malformed or empty diffs fail closed", () => {
+test("deletes and malformed or empty diffs fail closed", () => {
   assertEquals(classifyChanges([entry("D", "docs/removed.md")]), "docs");
   assertEquals(classifyNameStatusZ(""), "full");
   assertEquals(classifyNameStatusZ("M\0docs/guide.md\0broken"), "full");
@@ -122,7 +127,7 @@ Deno.test("deletes and malformed or empty diffs fail closed", () => {
 
 // Every rule row must produce the lanes it advertises, so a lane rename in
 // required-checks.json surfaces here instead of silently routing to nothing.
-Deno.test("affectedLanes maps each table row to its heavy lanes", () => {
+test("affectedLanes maps each table row to its heavy lanes", () => {
   assertEquals(
     affectedLanes([
       entry("M", "apps/server/src/modules/agent/migrations/0001_foo.ts"),
@@ -269,7 +274,7 @@ Deno.test("affectedLanes maps each table row to its heavy lanes", () => {
   ]);
 });
 
-Deno.test("the migration subtree wins over the broader apps/server row", () => {
+test("the migration subtree wins over the broader apps/server row", () => {
   assertEquals(
     affectedLanes([
       entry("M", "apps/server/src/modules/agent/migrations/a.ts"),
@@ -287,7 +292,7 @@ Deno.test("the migration subtree wins over the broader apps/server row", () => {
   );
 });
 
-Deno.test("multiple changed files union their lanes", () => {
+test("multiple changed files union their lanes", () => {
   assertEquals(
     affectedLanes([
       entry("M", "packages/i18n/src/en.json"),
@@ -304,7 +309,7 @@ Deno.test("multiple changed files union their lanes", () => {
   );
 });
 
-Deno.test("unknown, infra, fixture, helper, baseline and manifest paths fall back to full", () => {
+test("unknown, infra, fixture, helper, baseline and manifest paths fall back to full", () => {
   for (
     const path of [
       "apps/mobile/src/app.ts",
@@ -331,7 +336,7 @@ Deno.test("unknown, infra, fixture, helper, baseline and manifest paths fall bac
   ) assertEquals(affectedLanes([entry("M", path)]), null, path);
 });
 
-Deno.test("allowed documentation paths ride along without selecting lanes", () => {
+test("allowed documentation paths ride along without selecting lanes", () => {
   assertEquals(
     affectedLanes([
       entry("M", "docs/guide.md"),
@@ -341,7 +346,7 @@ Deno.test("allowed documentation paths ride along without selecting lanes", () =
   );
 });
 
-Deno.test("the worker bootstrap package is classified and selects no heavy lane", () => {
+test("the worker bootstrap package is classified and selects no heavy lane", () => {
   // An unmapped path is unknown and forces the full route; this package's
   // tests are unit tests, which the fast lanes run on every change.
   assertEquals(
@@ -350,7 +355,7 @@ Deno.test("the worker bootstrap package is classified and selects no heavy lane"
   );
 });
 
-Deno.test("the bakery command line package is classified and selects no heavy lane", () => {
+test("the bakery command line package is classified and selects no heavy lane", () => {
   assertEquals(
     affectedLanes([
       entry("A", "packages/cli/src/run.ts"),
@@ -360,7 +365,7 @@ Deno.test("the bakery command line package is classified and selects no heavy la
   );
 });
 
-Deno.test("affected route depends on the event like the other routes", () => {
+test("affected route depends on the event like the other routes", () => {
   assertEquals(routeForEvent("affected", "push"), "affected");
   assertEquals(routeForEvent("affected", "schedule"), "full");
   assertEquals(routeForEvent("affected", "workflow_dispatch"), "full");
@@ -369,7 +374,7 @@ Deno.test("affected route depends on the event like the other routes", () => {
   assertEquals(affectedLanes([]), null);
 });
 
-Deno.test("the workflow routes affected pushes through the lane union", async () => {
+test("the workflow routes affected pushes through the lane union", async () => {
   const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   assertStringIncludes(
     workflow,

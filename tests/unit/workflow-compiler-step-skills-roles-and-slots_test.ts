@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocument } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 
@@ -87,7 +88,7 @@ function actionNode(result: Awaited<ReturnType<typeof compile>>, id: string) {
   return node;
 }
 
-Deno.test("a step carries its skills, role and named slots into the compiled plan", async () => {
+test("a step carries its skills, role and named slots into the compiled plan", async () => {
   const result = await compile([
     brief,
     answer({
@@ -105,7 +106,7 @@ Deno.test("a step carries its skills, role and named slots into the compiled pla
   assertEquals(node.outputs, [{ name: "patch", kind: "patch" }]);
 });
 
-Deno.test("a step without the new fields compiles exactly as before", async () => {
+test("a step without the new fields compiles exactly as before", async () => {
   const result = await compile([brief, implement()]);
   const node = actionNode(result, "implement");
   assertEquals(node.skills, undefined);
@@ -114,7 +115,7 @@ Deno.test("a step without the new fields compiles exactly as before", async () =
   assertEquals(node.outputs, undefined);
 });
 
-Deno.test("the new fields change the digest, so a version never silently changes", async () => {
+test("the new fields change the digest, so a version never silently changes", async () => {
   const plain = await compile([brief, implement()]);
   const withSkills = await compile([brief, implement({ skills: [SKILL_A] })]);
   const withRole = await compile([brief, implement({ role: "implementer" })]);
@@ -124,7 +125,7 @@ Deno.test("the new fields change the digest, so a version never silently changes
   assert(withSkills.digest !== withRole.digest);
 });
 
-Deno.test("a malformed skill version is refused, not dropped", async () => {
+test("a malformed skill version is refused, not dropped", async () => {
   const diagnostics = await diagnose([
     brief,
     implement({ skills: ["not-a-uuid"] }),
@@ -134,7 +135,7 @@ Deno.test("a malformed skill version is refused, not dropped", async () => {
   ]);
 });
 
-Deno.test("a repeated skill version is refused", async () => {
+test("a repeated skill version is refused", async () => {
   const diagnostics = await diagnose([
     brief,
     implement({ skills: [SKILL_A, SKILL_A] }),
@@ -144,7 +145,7 @@ Deno.test("a repeated skill version is refused", async () => {
   ]);
 });
 
-Deno.test("a role that is not a declared name is refused", async () => {
+test("a role that is not a declared name is refused", async () => {
   for (const role of ["Implementer", "a", "../escape", ""]) {
     const diagnostics = await diagnose([brief, implement({ role })]);
     assertEquals(
@@ -155,7 +156,7 @@ Deno.test("a role that is not a declared name is refused", async () => {
   }
 });
 
-Deno.test("a slot name that could escape the context directory is refused", async () => {
+test("a slot name that could escape the context directory is refused", async () => {
   for (const name of ["../escape", "/absolute", "a/b", ""]) {
     const diagnostics = await diagnose([
       brief,
@@ -169,7 +170,7 @@ Deno.test("a slot name that could escape the context directory is refused", asyn
   }
 });
 
-Deno.test("a repeated slot name is refused", async () => {
+test("a repeated slot name is refused", async () => {
   const diagnostics = await diagnose([
     brief,
     implement({ outputs: [{ name: "patch" }, { name: "patch" }] }),
@@ -179,7 +180,7 @@ Deno.test("a repeated slot name is refused", async () => {
   ]);
 });
 
-Deno.test("an unknown slot field is refused rather than ignored", async () => {
+test("an unknown slot field is refused rather than ignored", async () => {
   const diagnostics = await diagnose([
     brief,
     implement({ outputs: [{ name: "patch", path: "/tmp/x" }] }),
@@ -189,7 +190,7 @@ Deno.test("an unknown slot field is refused rather than ignored", async () => {
   ]);
 });
 
-Deno.test("an input slot carrying an output-only key is refused at that key", async () => {
+test("an input slot carrying an output-only key is refused at that key", async () => {
   // The input reader builds {name, from} and nothing else, so a `kind` here
   // would be accepted and silently dropped. It is refused at the key itself,
   // not merely at the entry, so the diagnostic points at what to remove.
@@ -208,7 +209,7 @@ Deno.test("an input slot carrying an output-only key is refused at that key", as
   ]);
 });
 
-Deno.test("an output slot keeps its kind, and an input slot keeps its binding", async () => {
+test("an output slot keeps its kind, and an input slot keeps its binding", async () => {
   // The mirror of the refusal above: the per-reader key sets must not have
   // narrowed the output reader, and the input reader must still build `from`.
   const result = await compile([
@@ -224,7 +225,7 @@ Deno.test("an output slot keeps its kind, and an input slot keeps its binding", 
   assertEquals(node.outputs, [{ name: "patch", kind: "patch" }]);
 });
 
-Deno.test("an output slot on a step that never saves it is refused", async () => {
+test("an output slot on a step that never saves it is refused", async () => {
   const refused = [
     implement({ outputs: [{ name: "patch" }] }),
     answer({ outputs: [{ name: "patch" }, { name: "notes" }] }),
@@ -236,7 +237,7 @@ Deno.test("an output slot on a step that never saves it is refused", async () =>
   }
 });
 
-Deno.test("an input slot must bind a value the compiler can build", async () => {
+test("an input slot must bind a value the compiler can build", async () => {
   const diagnostics = await diagnose([
     brief,
     implement({ inputs: [{ name: "plan" }] }),

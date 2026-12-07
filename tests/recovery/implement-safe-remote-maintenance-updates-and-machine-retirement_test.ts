@@ -2,7 +2,8 @@
 // acknowledgement or a crash around the binary switch never fails or retries
 // an update blindly: the operation reconciles, and only the digest the host
 // reports as installed decides whether it succeeded.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -82,7 +83,7 @@ async function loseAcknowledgement(
   return assignments;
 }
 
-Deno.test("a lost acknowledgement reconciles instead of failing or retrying", () =>
+test("a lost acknowledgement reconciles instead of failing or retrying", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, operation, assignment } = await applyingUpdate(
       fixture,
@@ -113,7 +114,7 @@ Deno.test("a lost acknowledgement reconciles instead of failing or retrying", ()
     );
   }));
 
-Deno.test("a reconciling operation succeeds when the installed digest matches", () =>
+test("a reconciling operation succeeds when the installed digest matches", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, operation, assignment } = await applyingUpdate(
       fixture,
@@ -135,7 +136,7 @@ Deno.test("a reconciling operation succeeds when the installed digest matches", 
     );
   }));
 
-Deno.test("a reconciling operation fails when the installed digest differs", () =>
+test("a reconciling operation fails when the installed digest differs", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, operation, assignment } = await applyingUpdate(
       fixture,
@@ -156,7 +157,7 @@ Deno.test("a reconciling operation fails when the installed digest differs", () 
     assertEquals(body.result.reason, "installed_digest_mismatch");
   }));
 
-Deno.test("a crash before the switch reconciles to failed and reopens claims", () =>
+test("a crash before the switch reconciles to failed and reopens claims", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, operation, assignment } = await applyingUpdate(
       fixture,
@@ -203,7 +204,7 @@ Deno.test("a crash before the switch reconciles to failed and reopens claims", (
 // and the server records the outcome. The switch swaps a symlink, and Deno
 // refuses symlink() under a path-scoped --allow-write, so these run in the
 // recovery lane (unscoped write) rather than the integration lane.
-Deno.test("the worker executor applies an assigned update and the server records success", () =>
+test("the worker executor applies an assigned update and the server records success", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-b2-e2e" });
     const hostId = worker.registration.workerHostId;
@@ -290,7 +291,7 @@ Deno.test("the worker executor applies an assigned update and the server records
     }
   }));
 
-Deno.test("the worker's reported own release can be targeted by an Admin update", () =>
+test("the worker's reported own release can be targeted by an Admin update", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-b2-own" });
     const hostId = worker.registration.workerHostId;

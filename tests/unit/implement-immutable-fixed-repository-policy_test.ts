@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { RepositoryProfileConfigSchema } from "../../packages/contracts/src/repository-profile-config.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import {
@@ -78,7 +79,7 @@ async function assignment(checks: string[]): Promise<JobAssignment> {
   } as unknown as JobAssignment;
 }
 
-Deno.test("fixed policy draft rejects imported checker authority and weakening", () => {
+test("fixed policy draft rejects imported checker authority and weakening", () => {
   const profile = {
     schemaVersion: 1,
     workflow: { kind: "fixed" },
@@ -112,7 +113,7 @@ Deno.test("fixed policy draft rejects imported checker authority and weakening",
   );
 });
 
-Deno.test("worker enforces fixed commands and guide warn require decisions", async () => {
+test("worker enforces fixed commands and guide warn require decisions", async () => {
   await enforceWorkerFixedPolicy(await assignment(["test.required"]));
   for (const checks of [["lint.warn"], ["test.required", "caller.command"]]) {
     await assertRejects(
@@ -123,7 +124,7 @@ Deno.test("worker enforces fixed commands and guide warn require decisions", asy
   }
 });
 
-Deno.test("worker denies missing or unauthorized trusted checker configuration", async () => {
+test("worker denies missing or unauthorized trusted checker configuration", async () => {
   for (const defect of ["missing", "unauthorized"] as const) {
     const value = await assignment(["test.required"]);
     const input = value.input as Record<string, unknown>;

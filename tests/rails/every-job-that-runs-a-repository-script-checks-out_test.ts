@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert } from "@std/assert";
+import { assert } from "../helpers/assert.ts";
 import { parse } from "yaml";
 
 // A job that runs a script out of this repository needs the repository. That
@@ -31,7 +32,7 @@ function isStep(value: unknown): value is Step {
   return typeof value === "object" && value !== null;
 }
 
-Deno.test("every job that runs a repository script checks the repository out", async () => {
+test("every job that runs a repository script checks the repository out", async () => {
   const workflow = parse(await readFile(WORKFLOW, "utf8")) as {
     jobs?: Record<string, Job>;
   };
@@ -102,7 +103,7 @@ Deno.test("every job that runs a repository script checks the repository out", a
 // runs the signal grant the read its first step depends on?
 type JobPermissions = { actions?: unknown };
 
-Deno.test("the job that reads a run's jobs may read actions", async () => {
+test("the job that reads a run's jobs may read actions", async () => {
   const workflow = parse(await readFile(WORKFLOW, "utf8")) as {
     jobs?: Record<string, Job & { permissions?: unknown }>;
   };

@@ -1,4 +1,5 @@
-import { assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertFalse } from "../helpers/assert.ts";
 import { createHmac } from "node:crypto";
 import {
   manifestDefects,
@@ -41,7 +42,7 @@ const signatureMatches = (
   return expected.every((byte, index) => byte === input.signature[index]);
 };
 
-Deno.test("Linear declares label and status as its ticket triggers, and a tickets manifest without label is a defect (#407)", () => {
+test("Linear declares label and status as its ticket triggers, and a tickets manifest without label is a defect (#407)", () => {
   assertEquals(linearProviderManifest.ticketTriggers, ["label", "status"]);
   const { ticketTriggers: _declared, ...undeclared } = linearProviderManifest;
   assertEquals(manifestDefects(undeclared), [
@@ -54,12 +55,12 @@ Deno.test("Linear declares label and status as its ticket triggers, and a ticket
   );
 });
 
-Deno.test("the Linear manifest and implementation pass the SDK's own checks", () => {
+test("the Linear manifest and implementation pass the SDK's own checks", () => {
   assertEquals(manifestDefects(linearProviderManifest), []);
   assertEquals(serverProviderDefects(linearServerProvider), []);
 });
 
-Deno.test("the manifest claims the ticket family and an OAuth2 connect", () => {
+test("the manifest claims the ticket family and an OAuth2 connect", () => {
   // These three are the item's scope, so they are asserted rather than assumed: a
   // later edit that dropped the family would still pass the SDK's checks, because a
   // facts-only provider is legal.
@@ -71,7 +72,7 @@ Deno.test("the manifest claims the ticket family and an OAuth2 connect", () => {
   assertFalse(linearProviderManifest.families.includes("code" as never));
 });
 
-Deno.test("the OAuth2 profile asks for reads and the two writes the port makes", () => {
+test("the OAuth2 profile asks for reads and the two writes the port makes", () => {
   const profile = linearServerProvider.impl.connect;
   assertEquals(profile.authorizeUrl.hostname, "linear.app");
   assertEquals(profile.tokenUrl.hostname, "api.linear.app");
@@ -84,7 +85,7 @@ Deno.test("the OAuth2 profile asks for reads and the two writes the port makes",
   assertFalse(profile.scopes.includes("write"));
 });
 
-Deno.test("every documented state type maps to a distinct rank, in pipeline order", () => {
+test("every documented state type maps to a distinct rank, in pipeline order", () => {
   const ranks = LINEAR_STATE_TYPES.map((type, index) => {
     const status = statusOf({ id: `state-${index}`, name: type, type });
     assertEquals(status?.rank, index);
@@ -93,7 +94,7 @@ Deno.test("every documented state type maps to a distinct rank, in pipeline orde
   assertEquals(new Set(ranks).size, LINEAR_STATE_TYPES.length);
 });
 
-Deno.test("a team's own state name is the label and its type decides the rank", () => {
+test("a team's own state name is the label and its type decides the rank", () => {
   // A team that renamed "In Progress" keeps its word on screen, and the rank comes
   // from `started` so grouping is comparable with a team that kept the default.
   const status = statusOf({
@@ -105,7 +106,7 @@ Deno.test("a team's own state name is the label and its type decides the rank", 
   assertEquals(status?.rank, LINEAR_STATE_TYPES.indexOf("started"));
 });
 
-Deno.test("an undocumented state type has no status rather than a guessed one", () => {
+test("an undocumented state type has no status rather than a guessed one", () => {
   // Folding an unknown type into `unstarted` would report a status nobody chose and
   // fire a trigger on the wrong move.
   assertEquals(
@@ -114,7 +115,7 @@ Deno.test("an undocumented state type has no status rather than a guessed one", 
   );
 });
 
-Deno.test("a trigger fires on the type it names, and not on a move inside one", () => {
+test("a trigger fires on the type it names, and not on a move inside one", () => {
   const started = { id: "a", name: "In Progress", type: "started" };
   const review = { id: "b", name: "In Review", type: "started" };
   const done = { id: "c", name: "Done", type: "completed" };
@@ -149,7 +150,7 @@ Deno.test("a trigger fires on the type it names, and not on a move inside one", 
   );
 });
 
-Deno.test("a new ticket satisfies entered and never left", () => {
+test("a new ticket satisfies entered and never left", () => {
   const backlog = { id: "a", name: "Backlog", type: "backlog" };
   assertEquals(
     statusTriggerFires({ kind: "entered", type: "backlog" }, { to: backlog }),
@@ -161,7 +162,7 @@ Deno.test("a new ticket satisfies entered and never left", () => {
   );
 });
 
-Deno.test("a valid signature verifies and a forged one is refused", () => {
+test("a valid signature verifies and a forged one is refused", () => {
   const payload = body({
     action: "update",
     type: "Issue",
@@ -196,7 +197,7 @@ Deno.test("a valid signature verifies and a forged one is refused", () => {
   assertEquals(forged, { ok: false, reason: "signature" });
 });
 
-Deno.test("an unset secret never verifies, and a rotation list still finds the real one", () => {
+test("an unset secret never verifies, and a rotation list still finds the real one", () => {
   const payload = body({
     action: "update",
     type: "Issue",
@@ -256,7 +257,7 @@ const verifySigned = (payload: Uint8Array, now = new Date()) =>
     signatureMatches,
   });
 
-Deno.test("a signed delivery with no usable timestamp is refused, not let past the window", () => {
+test("a signed delivery with no usable timestamp is refused, not let past the window", () => {
   const base = {
     action: "update",
     type: "Issue",
@@ -278,7 +279,7 @@ Deno.test("a signed delivery with no usable timestamp is refused, not let past t
   );
 });
 
-Deno.test("a routed delivery must name its workspace, at the top level of the body", () => {
+test("a routed delivery must name its workspace, at the top level of the body", () => {
   const base = {
     action: "update",
     webhookTimestamp: Date.now(),
@@ -313,7 +314,7 @@ Deno.test("a routed delivery must name its workspace, at the top level of the bo
   );
 });
 
-Deno.test("no verifier means refusal, never acceptance", () => {
+test("no verifier means refusal, never acceptance", () => {
   // The host supplies the HMAC. A provider that accepted a delivery without one
   // would accept any forgery the moment the wiring was misconfigured.
   const payload = body({ action: "update", type: "Issue", data: {} });
@@ -329,7 +330,7 @@ Deno.test("no verifier means refusal, never acceptance", () => {
   assertEquals(result, { ok: false, reason: "signature" });
 });
 
-Deno.test("an old or future delivery is stale, and the window is the stated one", () => {
+test("an old or future delivery is stale, and the window is the stated one", () => {
   const now = new Date("2026-11-19T12:00:00.000Z");
   const at = (offset: number) =>
     body({
@@ -365,7 +366,7 @@ Deno.test("an old or future delivery is stale, and the window is the stated one"
   });
 });
 
-Deno.test("a signed body this provider cannot read is ignored, not refused", () => {
+test("a signed body this provider cannot read is ignored, not refused", () => {
   // The signature proves who sent it; it does not prove the body is an issue
   // delivery. Refusing here would fail the delivery permanently, and acknowledging
   // it costs nothing because classification ignores it.
@@ -389,7 +390,7 @@ Deno.test("a signed body this provider cannot read is ignored, not refused", () 
   );
 });
 
-Deno.test("an issue delivery routes to a ticket refresh naming the issue", () => {
+test("an issue delivery routes to a ticket refresh naming the issue", () => {
   const delivery = {
     action: "update",
     type: "Issue",
@@ -409,7 +410,7 @@ Deno.test("an issue delivery routes to a ticket refresh naming the issue", () =>
   assertEquals(classified.externalAuthorizationId, "org-1");
 });
 
-Deno.test("a comment delivery routes to the issue it was written on", () => {
+test("a comment delivery routes to the issue it was written on", () => {
   const classified = linearServerProvider.impl.ingress.classify({
     action: "create",
     type: "Comment",
@@ -426,7 +427,7 @@ Deno.test("a comment delivery routes to the issue it was written on", () => {
   });
 });
 
-Deno.test("an event outside the ticket family is ignored", () => {
+test("an event outside the ticket family is ignored", () => {
   for (
     const type of ["Document", "Attachment", "Project", "Cycle"]
   ) {
@@ -442,7 +443,7 @@ Deno.test("an event outside the ticket family is ignored", () => {
   }
 });
 
-Deno.test("a delivery naming no issue is ignored rather than routed", () => {
+test("a delivery naming no issue is ignored rather than routed", () => {
   // Routing to an empty external id would make the host write a projection keyed on
   // the empty string, which is a row nothing can ever reach.
   assertEquals(
@@ -456,7 +457,7 @@ Deno.test("a delivery naming no issue is ignored rather than routed", () => {
   );
 });
 
-Deno.test("isLinearWebhookBody reads type and action, nothing more", () => {
+test("isLinearWebhookBody reads type and action, nothing more", () => {
   assertEquals(isLinearWebhookBody({ type: "Issue", action: "update" }), true);
   assertEquals(isLinearWebhookBody({ type: "Issue" }), false);
   assertEquals(isLinearWebhookBody(null), false);

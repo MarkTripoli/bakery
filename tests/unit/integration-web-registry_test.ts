@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   PROVIDER_IDENTITIES,
 } from "../../apps/server/src/modules/integrations/registry.ts";
@@ -63,7 +64,7 @@ async function* walk(dir: URL): AsyncGenerator<string> {
   }
 }
 
-Deno.test("the web registry names every packaged provider, and nothing else", async () => {
+test("the web registry names every packaged provider, and nothing else", async () => {
   assertEquals(
     [...WEB_PROVIDER_SLUGS].sort(),
     await packagedProviders(),
@@ -71,7 +72,7 @@ Deno.test("the web registry names every packaged provider, and nothing else", as
   );
 });
 
-Deno.test("every web module's slug is a provider this build deploys", () => {
+test("every web module's slug is a provider this build deploys", () => {
   const deployed = new Set<string>(
     PROVIDER_IDENTITIES.map((identity) => identity.slug as string),
   );
@@ -83,7 +84,7 @@ Deno.test("every web module's slug is a provider this build deploys", () => {
   }
 });
 
-Deno.test("each web module's manifest is the one its provider is deployed with", () => {
+test("each web module's manifest is the one its provider is deployed with", () => {
   for (const identity of PROVIDER_IDENTITIES) {
     const module = webProviderFor(identity.slug);
     // GitHub has no package yet, so there is no web module to compare; the test
@@ -98,7 +99,7 @@ Deno.test("each web module's manifest is the one its provider is deployed with",
   }
 });
 
-Deno.test("every web module is well formed for its connect arm", () => {
+test("every web module is well formed for its connect arm", () => {
   for (
     const module of WEB_PROVIDERS as readonly ProviderWebModule<
       ProviderManifest
@@ -112,7 +113,7 @@ Deno.test("every web module is well formed for its connect arm", () => {
   }
 });
 
-Deno.test("a slug this build does not deploy is answered as absent, not thrown", () => {
+test("a slug this build does not deploy is answered as absent, not thrown", () => {
   // A connection row can outlive the provider that wrote it, and the settings page
   // has to render that connection rather than blank out.
   assertEquals(webProviderFor("linear"), WEB_PROVIDERS[0]);
@@ -128,7 +129,7 @@ Deno.test("a slug this build does not deploy is answered as absent, not thrown",
  * hands the host is checked against the catalog in every locale this build ships,
  * and translated with its own arguments to prove the placeholders fill.
  */
-Deno.test("every message a web module returns is a catalog key in every locale", () => {
+test("every message a web module returns is a catalog key in every locale", () => {
   for (const module of WEB_PROVIDERS) {
     const messages = [
       module.describeResource?.({
@@ -192,7 +193,7 @@ Deno.test("every message a web module returns is a catalog key in every locale",
   }
 });
 
-Deno.test("a provider whose connect is off has its reason and label in every locale", () => {
+test("a provider whose connect is off has its reason and label in every locale", () => {
   for (
     const module of WEB_PROVIDERS as readonly ProviderWebModule<
       ProviderManifest

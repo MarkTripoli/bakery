@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { chmodSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
@@ -8,7 +9,7 @@ import {
   makeTempFileSync,
 } from "../../helpers/temp.ts";
 
-Deno.test("every helper call makes something the process can use", async () => {
+test("every helper call makes something the process can use", async () => {
   const locked = await makeTempDir({ prefix: "helper-locked-" });
   writeFileSync(join(locked, "kept"), "");
   chmodSync(locked, 0o000);

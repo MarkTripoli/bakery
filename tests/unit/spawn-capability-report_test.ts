@@ -27,7 +27,7 @@ const baseFacts: SpawnFacts = {
   candidatesAtStart: [{ path: "/usr/bin/git", realPath: "/usr/bin/git" }],
   candidatesNow: [{ path: "/usr/bin/git", realPath: "/usr/bin/git" }],
   permissions: [{ command: "git", state: "granted" }],
-  processInfo: { pid: 4242, cwd: "/work", deno: "2.9.1" },
+  processInfo: { pid: 4242, cwd: "/work", runtime: "node v24.0.0" },
   pathMutations: [],
   droppedPathMutations: 0,
 };
