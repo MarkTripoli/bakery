@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
+import { resolveOnPath } from "../../scripts/node-test/spawn-allow.mjs";
 
 // #229: `NotCapable: Requires run access to "git"` seen twice on the rig host,
 // every rerun passing. Reproduced with a throwaway script on Deno 2.9.1: the
@@ -186,7 +187,10 @@ Deno.test("a program the grant never named is reported too, and the PATH is said
 });
 
 Deno.test("the lane runner hands the test process its startup PATH and its --allow-run grant", async () => {
-  const marker = withLaneTools("/usr/bin:/bin:/bakery-lane-probe-marker");
+  const node = resolveOnPath("node", Deno.env.get("PATH") ?? "") ?? "node";
+  const marker = withLaneTools(
+    `${dirname(node)}:/usr/bin:/bin:/bakery-lane-probe-marker`,
+  );
   const run = await new Deno.Command("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
@@ -206,9 +210,5 @@ Deno.test("the lane runner hands the test process its startup PATH and its --all
   }).output();
   const text = decoder.decode(run.stdout) + decoder.decode(run.stderr);
   assertEquals(run.code, 0, `the lane failed:\n${text.slice(-1500)}`);
-  assertStringIncludes(text, "1 passed");
-  assert(
-    !text.includes("ignored"),
-    "the probe was ignored, so it proved nothing",
-  );
+  assertStringIncludes(text, "tests 1 | pass 1 | fail 0 | skipped 0");
 });

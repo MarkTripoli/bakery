@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { glob } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { constants, tmpdir } from "node:os";
+import { dirname, join, relative, resolve as resolvePath } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveDockerHost } from "./docker-host.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,9 +30,17 @@ function textOption(name) {
 }
 
 const stopFile = textOption("stop-file");
+const preload = textOption("preload");
+const preloadImport = preload === undefined
+  ? []
+  : ["--import", pathToFileURL(resolvePath(workingDirectory, preload)).href];
 const afterRed = textOption("after-red");
 const showProgress = process.argv.includes("--progress");
 const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const ownCompileCache = process.argv.includes("--compile-cache") &&
+    process.env.NODE_COMPILE_CACHE === undefined
+  ? mkdtempSync(join(tmpdir(), "bakery-compile-cache-"))
+  : undefined;
 
 async function expand() {
   const files = [];
@@ -43,15 +52,28 @@ async function expand() {
   return [...new Set(files)].sort();
 }
 
+const runningGroups = new Set();
+
+function signalGroup(pid, signal) {
+  try {
+    process.kill(-pid, signal);
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+}
+
 function runFile(file) {
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
       [
+        "--no-maglev",
+        "--no-concurrent-sparkplug",
         "--experimental-transform-types",
         "--no-warnings",
         "--import",
         registerUrl,
+        ...preloadImport,
         "--test",
         "--test-force-exit",
         `--test-timeout=${testTimeoutMs}`,
@@ -63,6 +85,9 @@ function runFile(file) {
         env: {
           ...process.env,
           ...(dockerHost === undefined ? {} : { DOCKER_HOST: dockerHost }),
+          ...(ownCompileCache === undefined
+            ? {}
+            : { NODE_COMPILE_CACHE: ownCompileCache }),
           BAKERY_ROOT: root,
           NODE_TEST_CONTEXT: undefined,
         },
@@ -73,9 +98,10 @@ function runFile(file) {
     let output = "";
     let hung;
     let idleTimer;
+    runningGroups.add(child.pid);
     const stop = (reason) => {
       hung = reason;
-      process.kill(-child.pid, "SIGKILL");
+      signalGroup(child.pid, "SIGKILL");
     };
     const armIdle = () => {
       clearTimeout(idleTimer);
@@ -96,6 +122,7 @@ function runFile(file) {
       fileTimeoutMs,
     );
     child.on("close", (code) => {
+      runningGroups.delete(child.pid);
       clearTimeout(timer);
       clearTimeout(idleTimer);
       resolve({ file, code, hung, output });
@@ -148,10 +175,19 @@ async function worker() {
     await resets;
     const result = await runFile(file);
     if (showProgress) {
-      process.stdout.write(`done ${file} exit ${result.code}\n`);
+      process.stdout.write(
+        `done ${file} exit ${result.code} tests ${
+          count(result.output, "tests")
+        }\n`,
+      );
     }
     for (const key of Object.keys(totals)) {
       totals[key] += count(result.output, key);
+    }
+    for (const line of result.output.split("\n")) {
+      if (line.includes("# SKIP")) {
+        process.stdout.write(`skipped in ${result.file}: ${line.trim()}\n`);
+      }
     }
     if (result.hung !== undefined) {
       hungFiles.push(result.file);
@@ -168,7 +204,19 @@ async function worker() {
   }
 }
 
+let interruptedBy;
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    interruptedBy ??= signal;
+    notStarted.push(...queue.splice(0));
+    for (const pid of runningGroups) signalGroup(pid, signal);
+  });
+}
+
 await Promise.all(Array.from({ length: concurrency }, worker));
+if (ownCompileCache !== undefined) {
+  rmSync(ownCompileCache, { recursive: true, force: true });
+}
 process.stdout.write(
   `files ${files.length} | tests ${totals.tests} | pass ${totals.pass} | fail ${totals.fail} | skipped ${totals.skipped}\n`,
 );
@@ -184,6 +232,9 @@ for (const file of hungFiles) {
 }
 for (const file of notStarted.sort()) {
   process.stdout.write(`not started: ${file}\n`);
+}
+if (interruptedBy !== undefined) {
+  process.exit(128 + constants.signals[interruptedBy]);
 }
 process.exit(
   files.length > 0 &&

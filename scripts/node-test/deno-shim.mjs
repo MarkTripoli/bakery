@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { before, test } from "node:test";
 import { resolve as resolveName } from "node:dns/promises";
 import { inspect } from "node:util";
 import {
@@ -24,8 +24,9 @@ import childProcess from "node:child_process";
 import dgram from "node:dgram";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
+import { pathToFileURL } from "node:url";
 import { isLocalIpc, netRefusal, permissionState } from "./lane-grants.mjs";
-import { spawnRefusal } from "./spawn-allow.mjs";
+import { resolveOnPath, spawnRefusal } from "./spawn-allow.mjs";
 
 class NotFound extends Error {
   name = "NotFound";
@@ -44,9 +45,31 @@ function refuseSocketsWithoutNetGrant(owner, method) {
   const original = owner[method];
   owner[method] = function (...args) {
     const refusal = isLocalIpc(args) ? undefined : netRefusal();
-    if (refusal !== undefined) throw new NotCapable(refusal);
+    if (refusal !== undefined && !refuseAfterLookup(args, refusal)) {
+      throw new NotCapable(refusal);
+    }
     return Reflect.apply(original, this, args);
   };
+}
+function refuseAfterLookup(args, refusal) {
+  const holder = Array.isArray(args[0]) ? args[0] : args;
+  const options = holder[0];
+  if (
+    typeof options?.lookup !== "function" ||
+    typeof options.host !== "string" || net.isIP(options.host) !== 0
+  ) {
+    return false;
+  }
+  holder[0] = {
+    ...options,
+    lookup: (host, lookupOptions, done) =>
+      options.lookup(
+        host,
+        lookupOptions,
+        (error, ...answer) => done(error ?? new NotCapable(refusal), ...answer),
+      ),
+  };
+  return true;
 }
 refuseSocketsWithoutNetGrant(net.Socket.prototype, "connect");
 refuseSocketsWithoutNetGrant(net.Server.prototype, "listen");
@@ -89,9 +112,20 @@ refuseWithoutNetGrant(
   /^(bind|connect|send)$/,
   throwNow,
 );
+function startsNothing(command, spawnPath) {
+  if (command.startsWith("/")) return !fs.existsSync(command);
+  if (command.includes("/")) return false;
+  return [spawnPath, process.env.PATH].every((searchPath) =>
+    resolveOnPath(command, searchPath ?? "") === undefined
+  );
+}
+function assertMayStart(command, spawnPath) {
+  if (!startsNothing(command, spawnPath)) assertMayRun(command);
+}
 const spawnProcess = childProcess.ChildProcess.prototype.spawn;
 childProcess.ChildProcess.prototype.spawn = function (options) {
-  assertMayRun(options.file);
+  const path = options.envPairs?.find((pair) => pair.startsWith("PATH="));
+  assertMayStart(options.file, path?.slice("PATH=".length));
   return Reflect.apply(spawnProcess, this, [options]);
 };
 const shellOf = (options) =>
@@ -103,7 +137,8 @@ const executableOf = (file, args, options) => {
 function refuseUngrantedSync(method, commandOf) {
   const original = childProcess[method];
   childProcess[method] = (...args) => {
-    assertMayRun(commandOf(...args));
+    const env = args.find((arg) => arg?.env !== undefined)?.env;
+    assertMayStart(commandOf(...args), env?.PATH);
     return original(...args);
   };
 }
@@ -435,8 +470,19 @@ function context(t) {
   };
 }
 
+let holdsUntilLoaded = false;
+function holdRunUntilModuleLoads() {
+  if (holdsUntilLoaded || process.argv[1] === undefined) return;
+  holdsUntilLoaded = true;
+  const entry = pathToFileURL(fs.realpathSync(process.argv[1])).href;
+  before(async () => {
+    await import(entry);
+  });
+}
+
 function denoTest(a, b, c) {
   const definition = normalizedTest(a, b, c);
+  holdRunUntilModuleLoads();
   test(definition.name, {
     skip: definition.ignore === true,
     only: definition.only === true,
@@ -565,12 +611,12 @@ const Deno = {
   ),
   makeTempFile: guarded(async (options) => {
     const path = tempFilePath(options);
-    await fsp.writeFile(path, "", { flag: "wx" });
+    await fsp.writeFile(path, "", { flag: "wx", mode: 0o600 });
     return path;
   }),
   makeTempFileSync: guarded((options) => {
     const path = tempFilePath(options);
-    fs.writeFileSync(path, "", { flag: "wx" });
+    fs.writeFileSync(path, "", { flag: "wx", mode: 0o600 });
     return path;
   }),
   permissions: {
@@ -579,6 +625,17 @@ const Deno = {
       Promise.resolve({ state: permissionState(descriptor) }),
   },
 };
+
+for (
+  const name of [
+    "makeTempDir",
+    "makeTempDirSync",
+    "makeTempFile",
+    "makeTempFileSync",
+  ]
+) {
+  Object.defineProperty(Deno[name], "name", { value: name });
+}
 
 globalThis.Deno = Deno;
 
