@@ -3,52 +3,83 @@ import { isDeepStrictEqual } from "node:util";
 
 type ErrorClass<E extends Error> = abstract new(...args: never[]) => E;
 
-const EQUAL_ONLY_AS_ITSELF = [Request, Response, ReadableStream];
+const EQUAL_ONLY_AS_ITSELF = [
+  Request,
+  Response,
+  ReadableStream,
+  WeakMap,
+  WeakSet,
+  WeakRef,
+];
 
-function getterNames(value: object): string[] {
-  const names: string[] = [];
-  for (
-    let prototype = Object.getPrototypeOf(value);
-    prototype !== null && prototype !== Object.prototype;
-    prototype = Object.getPrototypeOf(prototype)
+function comparedKeys(value: object): PropertyKey[] {
+  const prototype = Object.getPrototypeOf(value);
+  const own = Reflect.ownKeys(value);
+  if (
+    prototype === null || prototype === Object.prototype ||
+    prototype === Array.prototype
   ) {
-    const descriptors = Object.getOwnPropertyDescriptors(prototype);
+    return own.filter((key) =>
+      Object.prototype.propertyIsEnumerable.call(value, key)
+    );
+  }
+  const getters: string[] = [];
+  for (
+    let next = prototype;
+    next !== null && next !== Object.prototype;
+    next = Object.getPrototypeOf(next)
+  ) {
+    const descriptors = Object.getOwnPropertyDescriptors(next);
     for (const [name, descriptor] of Object.entries(descriptors)) {
-      if (descriptor.get !== undefined) names.push(name);
+      if (descriptor.get !== undefined) getters.push(name);
     }
   }
-  return names;
+  return [...own, ...getters];
 }
 
 function hidesADifference(
   actual: unknown,
   expected: unknown,
-  seen = new Set<object>(),
+  path: [object, object][] = [],
 ): boolean {
   if (
     Object.is(actual, expected) || typeof actual !== "object" ||
     typeof expected !== "object" || actual === null || expected === null ||
-    seen.has(actual) || ArrayBuffer.isView(actual)
+    ArrayBuffer.isView(actual) ||
+    path.some(([left, right]) => left === actual && right === expected)
   ) {
     return false;
   }
-  seen.add(actual);
   if (EQUAL_ONLY_AS_ITSELF.some((type) => actual instanceof type)) return true;
+  if (actual instanceof Intl.Locale) {
+    return String(actual) !== String(expected);
+  }
+  const inside: [object, object][] = [...path, [actual, expected]];
   const differs = (left: unknown, right: unknown) =>
-    !isDeepStrictEqual(left, right) || hidesADifference(left, right, seen);
+    !isDeepStrictEqual(left, right) || hidesADifference(left, right, inside);
   if (
     actual instanceof URLSearchParams || actual instanceof Headers ||
     actual instanceof FormData
   ) {
     return differs([...actual], [...expected as typeof actual]);
   }
-  if (actual instanceof Map) {
+  if (actual instanceof Map || actual instanceof Set) {
     const other = expected as Map<unknown, unknown>;
-    return [...actual].some(([key, value]) =>
-      other.has(key) && differs(value, other.get(key))
+    const unmatched = [...other.entries()].filter(([key]) =>
+      typeof key === "object"
     );
+    return [...actual.entries()].some(([key, value]) => {
+      if (typeof key !== "object") {
+        return actual instanceof Map && differs(value, other.get(key));
+      }
+      const found = unmatched.findIndex((entry) =>
+        !differs([key, value], entry)
+      );
+      if (found >= 0) unmatched.splice(found, 1);
+      return found < 0;
+    });
   }
-  return [...Object.keys(actual), ...getterNames(actual)].some((key) =>
+  return comparedKeys(actual).some((key) =>
     differs(Reflect.get(actual, key), Reflect.get(expected, key))
   );
 }
