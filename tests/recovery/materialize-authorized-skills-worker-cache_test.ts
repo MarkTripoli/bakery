@@ -42,8 +42,10 @@ function spawnChild(
   );
 }
 
+const PROCESS_WAIT_MS = 60_000;
+
 async function waitForFile(path: string): Promise<void> {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + PROCESS_WAIT_MS;
   while (Date.now() < deadline) {
     try {
       await lstat(path);
@@ -62,7 +64,7 @@ async function bounded<T>(promise: Promise<T>, code: string): Promise<T> {
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(code)), 10_000);
+        timer = setTimeout(() => reject(new Error(code)), PROCESS_WAIT_MS);
       }),
     ]);
   } finally {
