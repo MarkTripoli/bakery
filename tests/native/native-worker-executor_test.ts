@@ -16,6 +16,8 @@ import {
   NativeExecutorError,
 } from "../../apps/worker/src/executor.ts";
 import { nodeFixtureArguments } from "../helpers/native-fixture-runtime.ts";
+import { denoCheckInspection } from "../helpers/deno-check-inspection.ts";
+import { RepositoryInspectionReportSchema } from "../../packages/contracts/src/repository-inspection.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { outcomeResult } from "../../apps/worker/src/supervisor-support.ts";
 import type {
@@ -731,6 +733,50 @@ nativeTest(
       });
     } finally {
       await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+    }
+  },
+);
+
+nativeTest(
+  "native inspection runs deno.check.v1 in the sandbox on a host that has deno",
+  async () => {
+    const installed = await pathExists("/usr/bin/deno");
+    const directory = await Deno.makeTempDir({
+      prefix: "bakery-native-deno-check-",
+    });
+    try {
+      const assignment = { ...localAssignment(), action: "repository.inspect" };
+      const executor = createNativeExecutor({
+        cgroupRoot: cgroupRoot!,
+        stateDir: directory,
+        loadInspectionSource: async (_assignment, _signal, scratch) => {
+          const sourceDirectory = `${scratch}/source`;
+          await Deno.mkdir(sourceDirectory, { recursive: true });
+          await Deno.writeTextFile(
+            `${sourceDirectory}/good.ts`,
+            "export const n: number = 1;\n",
+          );
+          await Deno.writeTextFile(
+            `${sourceDirectory}/bad.ts`,
+            'export const n: number = "one";\n',
+          );
+          return { ...denoCheckInspection(), sourceDirectory };
+        },
+      });
+      const outcome = await executor.execute(
+        assignment,
+        new AbortController().signal,
+      );
+      assert(outcome.status === "completed", JSON.stringify(outcome));
+      const report = RepositoryInspectionReportSchema.parse(outcome.result);
+      assertEquals(
+        report.checks.map((check) => [check.id, check.status]),
+        installed
+          ? [["good", "passed"], ["bad", "failed"]]
+          : [["good", "missing"], ["bad", "missing"]],
+      );
+    } finally {
+      await Deno.remove(directory, { recursive: true });
     }
   },
 );

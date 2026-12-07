@@ -32,7 +32,10 @@ import {
   readJsonIfExists,
   writeJsonAtomically,
 } from "./storage.ts";
-import { REPOSITORY_INSPECTION_LIMITS as INSPECTION_LIMITS } from "../../../packages/config/src/env.ts";
+import {
+  REPOSITORY_INSPECTION_EXECUTABLES,
+  REPOSITORY_INSPECTION_LIMITS as INSPECTION_LIMITS,
+} from "../../../packages/config/src/env.ts";
 import { CHECK_REVISION_PATTERN } from "../../../packages/contracts/src/check-evidence.ts";
 import {
   RepositoryExecutionContextSchema,
@@ -435,6 +438,7 @@ const NATIVE_RUNTIME_TOOL_EXECUTABLES = [
   "/usr/bin/node",
   "/usr/bin/true",
 ] as const;
+const NATIVE_SANDBOX_LINKS = ["/bin", "/lib", "/lib64"] as const;
 const NATIVE_SANDBOX_BASE_ARGS = [
   "--unshare-user",
   "--unshare-pid",
@@ -442,15 +446,7 @@ const NATIVE_SANDBOX_BASE_ARGS = [
   "--unshare-uts",
   "--die-with-parent",
   "--new-session",
-  "--symlink",
-  "usr/bin",
-  "/bin",
-  "--symlink",
-  "usr/lib",
-  "/lib",
-  "--symlink",
-  "usr/lib64",
-  "/lib64",
+  ...NATIVE_SANDBOX_LINKS.flatMap((link) => ["--symlink", `usr${link}`, link]),
   // Symlink targets must exist: hosts whose /usr/lib64 is a real directory
   // report the loader as /lib64/ld-linux-*, which bwrap mounts through it.
   "--dir",
@@ -798,6 +794,11 @@ async function nativeRuntimeDependencies(
   return dependencies;
 }
 
+function installedCheckTools(): Promise<string[]> {
+  const path = REPOSITORY_INSPECTION_EXECUTABLES.deno;
+  return realpath(path).then(() => [path], () => []);
+}
+
 async function prepareNativeRuntime(
   actions: readonly NativeActionDefinition[],
   stateDir: string | undefined,
@@ -861,6 +862,7 @@ async function prepareNativeRuntime(
   const executablePaths = [
     process.execPath,
     ...NATIVE_RUNTIME_TOOL_EXECUTABLES,
+    ...await installedCheckTools(),
     ...actions.map((definition) => definition.executable),
   ];
   const uniqueExecutablePaths = [...new Set(executablePaths)];
@@ -928,6 +930,7 @@ export function nativeSandboxArguments(spec: NativeSandboxSpec): string[] {
       parentDirectories.add(parent);
     }
   }
+  for (const link of NATIVE_SANDBOX_LINKS) parentDirectories.delete(link);
   const mounts = [...mountMap.values()].sort((left, right) =>
     left.target.length - right.target.length ||
     left.target.localeCompare(right.target)
