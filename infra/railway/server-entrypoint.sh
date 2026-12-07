@@ -2,7 +2,7 @@
 # Single entrypoint of the Bakery server image (API, dispatcher, pre-deploy,
 # first-admin and variable check). Usage: server-entrypoint.sh <mode>
 #
-#   api              run-main.sh: allowlisted env, Deno permission flags, /tini as PID 1.
+#   api              run-main.sh: allowlisted env, permission flags, /tini as PID 1.
 #   dispatch         outbox + execution coordinator (run-dispatch.ts).
 #   predeploy        bootstrap roles/databases as superuser, then migrate as owner.
 #   storage-purges   complete queued record-area purges as owner (run on a schedule).
