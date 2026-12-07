@@ -9,7 +9,7 @@
  * licence question: anything outside `allow` needs a policy entry the owner
  * approved (`exceptions`) or flagged (`pendingOwnerDecision`).
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { z } from "zod";
 import { runCommand } from "../ci/run-command.ts";
@@ -614,16 +614,17 @@ const readInstalledLicence = async (
   const stem = `${name.replace("/", "+")}@${version}`;
   try {
     let directory: string | undefined;
-    for await (const entry of Deno.readDir("node_modules/.pnpm")) {
-      if (entry.name === stem || entry.name.startsWith(`${stem}_`)) {
-        directory = entry.name;
+    for (const name of await readdir("node_modules/.pnpm")) {
+      if (name === stem || name.startsWith(`${stem}_`)) {
+        directory = name;
         break;
       }
     }
     if (directory === undefined) return null;
     const manifest = JSON.parse(
-      await Deno.readTextFile(
+      await readFile(
         `node_modules/.pnpm/${directory}/node_modules/${name}/package.json`,
+        "utf8",
       ),
     ) as { license?: unknown };
     return manifest.license === undefined

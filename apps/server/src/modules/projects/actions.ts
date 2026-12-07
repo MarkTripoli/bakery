@@ -1,3 +1,4 @@
+import { REPOSITORY_INSPECTION_LIMITS } from "@bakery/config";
 import type { z } from "zod";
 import {
   type ActionAuthorityRunner,
@@ -283,6 +284,7 @@ export function createProjectsActionRegistry(
     input: contractSchemas.RepositoryOnboardingStart,
     output: contractSchemas.RepositoryOnboarding,
     policy: commandPolicy,
+    requestDeadlineMs: REPOSITORY_INSPECTION_LIMITS.durationMs * 2,
     handler: handlers.onboardRepository,
   });
   registry.register({

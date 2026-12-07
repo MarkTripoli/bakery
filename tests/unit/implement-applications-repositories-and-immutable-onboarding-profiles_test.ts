@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
+import { REPOSITORY_INSPECTION_LIMITS } from "@bakery/config";
 import {
   createApiRouter,
   StandardError,
@@ -503,4 +504,18 @@ Deno.test("role list uses an opaque created-at cursor scoped to action, principa
     assertEquals(error.code, "INVALID_CURSOR");
     assertEquals(fixture.calls.length, 0);
   }
+});
+
+Deno.test("repository onboarding may run past the inspection limit before the router cuts it off", () => {
+  const registry = createProjectsActionRegistry(
+    createProjectsHandlers(CURSOR_SECRET),
+  );
+  const onboarding = registry.list().find((action) =>
+    action.path === "/v1/repositories/:id/onboarding-runs"
+  );
+  assert(onboarding !== undefined);
+  assert(
+    (onboarding.requestDeadlineMs ?? 0) >
+      REPOSITORY_INSPECTION_LIMITS.durationMs,
+  );
 });

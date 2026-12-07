@@ -213,4 +213,4 @@ exec env -i "${sanitized_environment[@]}" \
   "${init_wrapper[@]}" "$boundary" "${boundary_arguments[@]}" -- \
   "$node_binary" --permission --allow-child-process \
   --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
-  "${read_permissions[@]}" "${write_permissions[@]}" src/main.ts
+  "${read_permissions[@]}" "--allow-fs-read=$broker_socket" "${write_permissions[@]}" src/main.ts
