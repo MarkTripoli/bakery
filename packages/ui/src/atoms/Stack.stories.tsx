@@ -42,12 +42,21 @@ const ComfortableStory: StoryObj = {
   ),
 };
 
+const CardStory: StoryObj = {
+  render: () => (
+    <Stack gap="standard" surface="card">
+      <Text>Content on a card surface</Text>
+    </Stack>
+  ),
+};
+
 export const Contract: StoryObj = {
   render: (args, context) => (
     <>
       {BaseContract.render?.(args, context)}
       {TightStory.render?.(args, context)}
       {ComfortableStory.render?.(args, context)}
+      {CardStory.render?.(args, context)}
     </>
   ),
 };

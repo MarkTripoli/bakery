@@ -99,8 +99,11 @@ for (
       await batchesFixture(page, { batches: [] });
       await page.goto("/issues/batches");
       await expect(page.getByText("No batches yet")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Start a batch" }).first())
-        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Start a batch" }))
+        .toHaveCount(1);
+      await expect(page.getByText(
+        "A batch works through several ready issues in a row, within limits you set.",
+      )).toHaveCount(1);
       await still(page, "batches-empty");
 
       const failing = await page.context().newPage();
@@ -167,6 +170,8 @@ for (
       await page.goto("/issues");
       await page.getByRole("tab", { name: "Batches" }).click();
       await expect(page).toHaveURL(/\/issues\/batches$/);
+      await page.getByRole("tab", { name: "Issues" }).click();
+      await expect(page).toHaveURL(/\/issues$/);
     });
 
     test("the start page begins with five issues, eight hours, no spend and no choice, and the summary follows the fields", async ({ page }) => {

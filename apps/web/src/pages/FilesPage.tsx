@@ -413,7 +413,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           </ShellSlot>
         )}
       <UI.Stack gap="spacious" data-testid="files-page">
-        {atTop || filePage || !phone ? null : (
+        {atTop || filePage || !phone || missing ? null : (
           <UI.Link
             href={crumbs.at(-2)?.href ?? "/files"}
             variant="back"

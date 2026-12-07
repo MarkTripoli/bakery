@@ -315,10 +315,9 @@ for (
       await expect(page.getByRole("heading", {
         name: "Bakery isn't taking issues from any repository",
       })).toBeVisible();
-      // The way forward is the Choose repositories sheet.
       await expect(
-        page.getByRole("button", { name: "Choose repositories" }).first(),
-      ).toBeVisible();
+        page.getByRole("button", { name: "Choose repositories" }),
+      ).toHaveCount(1);
       await shot(page, "issues-no-sources");
     });
 
@@ -708,6 +707,100 @@ for (
         timeout: 20_000,
       });
       await expect(page.getByText("No issue is ready to start")).toHaveCount(0);
+    });
+
+    test("search narrows the list to the issues that match", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      await expect(row(page, 202)).toBeVisible();
+      await page.getByRole("searchbox", { name: "Search issues" }).fill(
+        "invoice",
+      );
+      await expect(row(page, 201)).toBeVisible();
+      await expect(row(page, 202)).toHaveCount(0);
+    });
+
+    test("a search with no match says so, and Clear filters brings the list back on the same filter", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      const search = page.getByRole("searchbox", { name: "Search issues" });
+      await search.fill("zzzz");
+      await expect(page.getByRole("heading", { name: "No issues match" }))
+        .toBeVisible();
+      await still(page, "issues-no-match");
+      await page.getByRole("button", { name: "Clear filters" }).click();
+      await expect(search).toHaveValue("");
+      await expect(row(page, 202)).toBeVisible();
+      await expect(page.getByRole("radio", { name: "All open" }))
+        .toBeChecked();
+    });
+
+    test("a search on All open reads on to the next page instead of saying nothing matches", async ({ page }) => {
+      const plain = Array.from(
+        { length: 7 },
+        (_, index) => "Plain issue " + (index + 1),
+      );
+      await issuesFixture(page, {
+        pageSize: 2,
+        open: [...plain, "Quarterly report export"].map((title, index) => ({
+          number: 500 + index,
+          title,
+          verdict: "ready" as const,
+          checks: ready,
+        })),
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      await page.getByRole("searchbox", { name: "Search issues" }).fill(
+        "report",
+      );
+      await expect(row(page, 507)).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("heading", { name: "No issues match" }))
+        .toHaveCount(0);
+    });
+
+    test("a search that gives up at 200 issues says how far it looked and never says nothing matches over Load more", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [...rejected(200, 1000), {
+          number: 2003,
+          title: "Quarterly report export",
+          verdict: "ready",
+          checks: ready,
+        }],
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      await page.getByRole("searchbox", { name: "Search issues" }).fill(
+        "report",
+      );
+      await expect(page.getByText(
+        "None of the issues loaded so far match your search. Load more to look further.",
+      )).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("heading", { name: "No issues match" }))
+        .toHaveCount(0);
+      await still(page, "issues-search-partly");
+      await page.getByRole("button", { name: "Load more" }).click();
+      await expect(row(page, 2003)).toBeVisible();
+    });
+
+    test("the hint about a missing issue links to the repository connection for an administrator and has no link for a member", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/issues");
+      const hint = page.getByTestId("issues-missing-hint");
+      await expect(hint).toContainText("Missing an issue?");
+      await expect(hint.getByRole("link", { name: "Repository connection" }))
+        .toHaveAttribute("href", "/settings/organization/integrations");
+
+      const member = await page.context().newPage();
+      await issuesFixture(member, { role: "developer" });
+      await member.goto("/issues");
+      const memberHint = member.getByTestId("issues-missing-hint");
+      await expect(memberHint).toContainText("Missing an issue?");
+      await expect(memberHint.getByRole("link")).toHaveCount(0);
+      await still(page, "issues-hint-admin");
+      await member.close();
     });
 
     test("In progress looks past the first page too", async ({ page }) => {

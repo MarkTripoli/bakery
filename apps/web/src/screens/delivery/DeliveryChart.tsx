@@ -75,81 +75,82 @@ export function DeliveryChart(
   }));
   const gapCount = chartMissingDays(points, to);
   return (
-    <UI.SettingsSection
-      data-section="delivery-over-time"
-      title={translate("delivery.chart.heading")}
-      variant="stack"
-    >
-      <UI.Inline gap="compact" variant="between">
-        <UI.Inline gap="compact">{showMenu}</UI.Inline>
-        <UI.Button
-          aria-pressed={asTable}
-          onClick={() => setAsTable(!asTable)}
-          variant="secondary"
-        >
-          {translate(
-            asTable ? "delivery.chart.asChart" : "delivery.chart.asTable",
+    <UI.Stack data-section="delivery-over-time" gap="standard">
+      <UI.Heading level="subsection" rank={2}>
+        {translate("delivery.chart.heading")}
+      </UI.Heading>
+      <UI.Stack gap="standard" surface="card">
+        <UI.Inline gap="compact" variant="between">
+          <UI.Inline gap="compact">{showMenu}</UI.Inline>
+          <UI.Button
+            aria-pressed={asTable}
+            onClick={() => setAsTable(!asTable)}
+            variant="secondary"
+          >
+            {translate(
+              asTable ? "delivery.chart.asChart" : "delivery.chart.asTable",
+            )}
+          </UI.Button>
+        </UI.Inline>
+        {status === "loading"
+          ? (
+            <LoadingArea>
+              <UI.Skeleton aria-label={translate("delivery.loading")} />
+            </LoadingArea>
+          )
+          : status === "error"
+          ? (
+            <UI.ErrorState
+              action={
+                <UI.Button onClick={onRetry} variant="secondary">
+                  {translate("delivery.chart.retry")}
+                </UI.Button>
+              }
+              title={translate("delivery.chart.error")}
+              variant="region"
+            />
+          )
+          : asTable
+          ? table
+          : measured === 0
+          ? (
+            <UI.Text data-result="chart-empty" variant="muted">
+              {translate("delivery.chart.noDataPeriod")}
+            </UI.Text>
+          )
+          : (
+            <UI.LineChart
+              data-testid="delivery-chart"
+              describe={(hiddenGapLabels) =>
+                gaps.length === 0
+                  ? translate(
+                    resolution === "week"
+                      ? "delivery.chart.noGapWeek"
+                      : "delivery.chart.noGap",
+                    { series: label },
+                  )
+                  : hiddenGapLabels.length === 0
+                  ? translate("delivery.chart.gapCountLabeled", {
+                    count: gapCount,
+                  })
+                  : translate("delivery.chart.gapCount", {
+                    count: gapCount,
+                    gaps: hiddenGapLabels.join("; "),
+                  })}
+              domain={domain}
+              endLabel={day.format(new Date(points.at(-1)!.at))}
+              gaps={gapMarks}
+              label={label}
+              maximum={maximum}
+              maximumLabel={maximumWords === null
+                ? String(maximum)
+                : translate(maximumWords.key, maximumWords.params)}
+              pointCount={points.length}
+              segments={segments}
+              startLabel={day.format(new Date(points[0]!.at))}
+            />
           )}
-        </UI.Button>
-      </UI.Inline>
-      {status === "loading"
-        ? (
-          <LoadingArea>
-            <UI.Skeleton aria-label={translate("delivery.loading")} />
-          </LoadingArea>
-        )
-        : status === "error"
-        ? (
-          <UI.ErrorState
-            action={
-              <UI.Button onClick={onRetry} variant="secondary">
-                {translate("delivery.chart.retry")}
-              </UI.Button>
-            }
-            title={translate("delivery.chart.error")}
-            variant="region"
-          />
-        )
-        : asTable
-        ? table
-        : measured === 0
-        ? (
-          <UI.Text data-result="chart-empty" variant="muted">
-            {translate("delivery.chart.noDataPeriod")}
-          </UI.Text>
-        )
-        : (
-          <UI.LineChart
-            data-testid="delivery-chart"
-            describe={(hiddenGapLabels) =>
-              gaps.length === 0
-                ? translate(
-                  resolution === "week"
-                    ? "delivery.chart.noGapWeek"
-                    : "delivery.chart.noGap",
-                  { series: label },
-                )
-                : hiddenGapLabels.length === 0
-                ? translate("delivery.chart.gapCountLabeled", {
-                  count: gapCount,
-                })
-                : translate("delivery.chart.gapCount", {
-                  count: gapCount,
-                  gaps: hiddenGapLabels.join("; "),
-                })}
-            domain={domain}
-            endLabel={day.format(new Date(points.at(-1)!.at))}
-            gaps={gapMarks}
-            label={label}
-            maximum={maximum}
-            maximumLabel={maximumWords === null
-              ? String(maximum)
-              : translate(maximumWords.key, maximumWords.params)}
-            pointCount={points.length}
-            segments={segments}
-            startLabel={day.format(new Date(points[0]!.at))}
-          />
-        )}
-    </UI.SettingsSection>
+      </UI.Stack>
+    </UI.Stack>
   );
 }

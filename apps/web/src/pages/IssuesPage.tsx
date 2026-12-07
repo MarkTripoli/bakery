@@ -168,7 +168,9 @@ export function IssuesPage() {
     (needle === "" || issueSearchText(row).includes(needle))
   );
   const loading = issues.isPending || sources.isPending;
-  const searchable = filter === "canStart" || filter === "inProgress";
+  const searchable = filter === "canStart" || filter === "inProgress" ||
+    needle !== "";
+  const searchKey = needle !== "" ? "query" : filter;
   const pagesRead = issues.data?.pages.length ?? 0;
   // Nothing matches yet but more pages exist: keep looking rather than say
   // "nothing" over a Load more button.
@@ -445,17 +447,6 @@ export function IssuesPage() {
                   ? "issues.notTaking.description"
                   : "issues.notTaking.askAdmin") as never,
               )}
-              action={isAdmin
-                ? (
-                  <UI.Button
-                    variant="primary"
-                    disabled={offline}
-                    onClick={() => setChoosing(true)}
-                  >
-                    {translate("issues.choose.title" as never)}
-                  </UI.Button>
-                )
-                : undefined}
               variant="firstUse"
             />
           )
@@ -544,13 +535,13 @@ export function IssuesPage() {
               {visible.length === 0 && !loading && searching
                 ? (
                   <UI.Text variant="muted" role="status">
-                    {translate(`issues.searching.${filter}` as never)}
+                    {translate(`issues.searching.${searchKey}` as never)}
                   </UI.Text>
                 )
                 : visible.length === 0 && !loading && searchedPartly
                 ? (
                   <UI.InlineNotice tone="information">
-                    {translate(`issues.partial.${filter}` as never)}
+                    {translate(`issues.partial.${searchKey}` as never)}
                   </UI.InlineNotice>
                 )
                 : visible.length === 0 && !loading && neverRead
@@ -633,12 +624,13 @@ export function IssuesPage() {
                     />
                   </div>
                 )}
-              <UI.Text variant="muted" data-testid="issues-missing-hint">
-                {translate("issues.hint.text" as never)}
+              <UI.Stack gap="tight" data-testid="issues-missing-hint">
+                <UI.Text variant="muted">
+                  {translate("issues.hint.text" as never)}
+                </UI.Text>
                 {isAdmin
                   ? (
                     <>
-                      {" "}
                       <UI.Link
                         href="/settings/organization/integrations"
                         onClick={(event) => {
@@ -653,7 +645,7 @@ export function IssuesPage() {
                     </>
                   )
                   : null}
-              </UI.Text>
+              </UI.Stack>
               {issues.isFetchNextPageError
                 ? (
                   <UI.AlertBanner tone="error">

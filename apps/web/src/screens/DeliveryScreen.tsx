@@ -576,7 +576,7 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
                   props.onShowUncounted();
                   showRecordsHeading();
                 }}
-                variant="quiet"
+                variant="text"
               >
                 {translate("delivery.quality.uncounted.value", {
                   count: uncounted,

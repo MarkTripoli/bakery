@@ -4782,7 +4782,6 @@
   "files.search.by.any": "⟪Anyone⟫",
   "files.search.fact": "⟪Fact⟫",
   "files.search.fact.any": "⟪Any⟫",
-  "files.search.fact.chooseKind": "⟪Choose a kind first⟫",
   "files.search.fact.is": "⟪{name} is {value}⟫",
   "files.search.fact.helpLabel": "⟪About facts⟫",
   "files.search.fact.help": "⟪Facts are values a kind records, such as a plan's risk.⟫",
@@ -5331,7 +5330,6 @@
   "batches.open": "⟪Open⟫",
   "batches.openBatch": "⟪Open the batch in {repository}⟫",
   "batches.empty.title": "⟪No batches yet⟫",
-  "batches.empty.description": "⟪A batch works through several ready issues in a row, within limits you set.⟫",
   "batches.error.title": "⟪Batches could not be loaded.⟫",
   "batches.retry": "⟪Try again⟫",
   "batches.why.stillGoing": "⟪Still going⟫",
@@ -9794,5 +9792,8 @@
   "issues.noMatch.description": "⟪Try another repository or clear the search.⟫",
   "issues.noMatch.clear": "⟪Clear filters⟫",
   "issues.hint.text": "⟪Missing an issue? Check that it has the repository's start label on GitHub. It shows here after Bakery next reads GitHub.⟫",
-  "issues.hint.link": "⟪Repository connection⟫"
+  "issues.hint.link": "⟪Repository connection⟫",
+  "issues.searching.query": "⟪Looking for issues that match your search.⟫",
+  "issues.partial.query": "⟪None of the issues loaded so far match your search. Load more to look further.⟫",
+  "batches.empty.description": "⟪Batches that are started in this organization are listed here.⟫"
 }

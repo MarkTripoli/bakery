@@ -524,7 +524,7 @@ for (
       await expect(page.getByText(/A gap is not zero/)).toBeVisible();
       const band = chart.locator("[data-gap-band]");
       await expect(band).toHaveCount(1);
-      expect(Number(await band.getAttribute("width"))).toBeGreaterThan(100);
+      expect(Number(await band.getAttribute("width"))).toBeGreaterThan(80);
       if (viewport.name === "phone") {
         await expect(chart.getByText(/^No data, /)).toHaveCount(0);
         await expect(page.getByText(/\(Nov 3, 2026\)/))

@@ -232,7 +232,6 @@ export function BatchesListPage() {
         variant="firstUse"
         title={translate("batches.empty.title" as never)}
         description={translate("batches.empty.description" as never)}
-        action={startButton}
       />
     );
   } else if (phone) {
