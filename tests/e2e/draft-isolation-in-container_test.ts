@@ -47,7 +47,14 @@ Deno.test(
         org,
         { method: "POST" },
       );
-      assertEquals(opened.status, 201, await opened.clone().text());
+      if (opened.status !== 201) {
+        const serverErrors = (await stack.logs("server")).split("\n")
+          .filter((line) => /error|fail|unavailable/i.test(line)).slice(-20);
+        throw new Error(
+          `opening a draft answered ${opened.status}: ${await opened
+            .text()}\n${serverErrors.join("\n")}`,
+        );
+      }
       const draft = await opened.json() as {
         id: string;
         epoch: number;
