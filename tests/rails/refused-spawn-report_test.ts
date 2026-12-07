@@ -188,12 +188,9 @@ Deno.test("a program the grant never named is reported too, and the PATH is said
 
 Deno.test("the lane runner hands the test process its startup PATH and its --allow-run grant", async () => {
   const marker = withNode("/usr/bin:/bin:/bakery-lane-probe-marker");
-  const run = await new Deno.Command(Deno.execPath(), {
+  const run = await new Deno.Command("node", {
     args: [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-run",
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",
       "unit",
       "tests/unit/lane-spawn-diagnostic-env_test.ts",
