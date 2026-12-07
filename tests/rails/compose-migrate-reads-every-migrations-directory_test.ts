@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert } from "@std/assert";
 
 // Every entry point that runs `apps/server/src/tasks.ts migrate` (or boots the
@@ -85,7 +86,7 @@ function commandsOf(text: string): string[] {
 async function grants(
   entry: typeof ENTRY_POINTS[number],
 ): Promise<string[][]> {
-  const text = await Deno.readTextFile(new URL(entry.file, ROOT));
+  const text = await readFile(new URL(entry.file, ROOT), "utf8");
   return commandsOf(text)
     .flatMap((line) => {
       const granted = [...line.matchAll(/--allow-(?:fs-)?read=([^\s"'`]+)/g)];
@@ -128,8 +129,9 @@ Deno.test("every migrate entry point may read every migrations directory", async
 });
 
 Deno.test("the browser lane starts its server on node, so it holds no read list to keep current", async () => {
-  const config = await Deno.readTextFile(
+  const config = await readFile(
     new URL("tests/browser/playwright.config.ts", ROOT),
+    "utf8",
   );
   assert(config.includes('"node --import ./scripts/node-test/register.mjs '));
   assert(!config.includes("--allow-read"));

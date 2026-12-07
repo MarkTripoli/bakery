@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import {
   assert,
   assertEquals,
@@ -1922,8 +1923,9 @@ Deno.test("each leg runs under its own named timeout", async () => {
 });
 
 Deno.test("the journey timeout constant is documented against the spec's phase budgets", async () => {
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL("../../scripts/evidence/prove-m1.ts", import.meta.url),
+    "utf8",
   );
   const at = source.indexOf("export const M1_JOURNEY_TIMEOUT_MS");
   assert(at > 0);
@@ -1934,11 +1936,12 @@ Deno.test("the journey timeout constant is documented against the spec's phase b
 
 Deno.test("the fault-log line and the header contract stay tied to their sources", async () => {
   // The helper's lane pins the line it writes; this pins the template here.
-  const helper = await Deno.readTextFile(
+  const helper = await readFile(
     new URL(
       "../../apps/web/tests/helpers/m1-stack-control.ts",
       import.meta.url,
     ),
+    "utf8",
   );
   assertStringIncludes(
     helper,
@@ -1953,8 +1956,9 @@ Deno.test("the fault-log line and the header contract stay tied to their sources
     `forceApprovalExpiry approvalId=${APPROVAL_ID} rowCount=1 sql=${EXPIRY_SQL}`,
   );
 
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL("../../scripts/evidence/prove-m1.ts", import.meta.url),
+    "utf8",
   );
   const header = source.slice(0, source.indexOf("*/"));
   for (const name of Object.values(M1_STATE_FILES)) {

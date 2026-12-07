@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
   assertStructuralMigration,
@@ -76,7 +77,7 @@ Deno.test("new Bakery migrations contain structural PostgreSQL statements only",
   );
   for (const path of paths) {
     const relativePath = path.slice(root.length);
-    const sql = await Deno.readTextFile(path);
+    const sql = await readFile(path, "utf8");
     const historicalChecksum = grandfatheredMigrations.get(relativePath);
     if (historicalChecksum) {
       assertEquals(
@@ -568,8 +569,9 @@ Deno.test("PostgreSQL boundary rail preserves safe dollar and quoted syntax", ()
   ]);
 });
 
-const approvedFunction = await Deno.readTextFile(
+const approvedFunction = await readFile(
   `${root}apps/server/src/modules/auth/migrations/bakery/0080_set_installation_license_function.sql`,
+  "utf8",
 );
 const approvedStatement = splitStatements(approvedFunction)[0];
 
@@ -652,8 +654,9 @@ $$`,
   );
 });
 
-const purgeFunction = await Deno.readTextFile(
+const purgeFunction = await readFile(
   `${root}apps/server/src/modules/auth/migrations/bakery/0090_audit_retention.sql`,
+  "utf8",
 );
 const purgeStatement = splitStatements(purgeFunction).find((statement) =>
   /^create\s+function\b/i.test(statement.trim())

@@ -7,10 +7,11 @@ import {
   type RuntimeManifest,
   validateVisualClosure,
 } from "../../scripts/verify-ui-stories.ts";
+import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
 const read = async (path: string) =>
-  JSON.parse(await Deno.readTextFile(new URL(path, root)));
+  JSON.parse(await readFile(new URL(path, root), "utf8"));
 
 async function fixture() {
   const catalog: Parameters<typeof validateVisualClosure>[0] = await read(

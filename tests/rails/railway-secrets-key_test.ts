@@ -1,3 +1,4 @@
+import process from "node:process";
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
@@ -40,8 +41,8 @@ echo "err=$(tr '\\n' ' ' < "$dir/err")"
     args: ["-c", body],
     clearEnv: true,
     env: {
-      PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
-      ...(Deno.env.get("TMPDIR") ? { TMPDIR: Deno.env.get("TMPDIR")! } : {}),
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
+      ...(process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR! } : {}),
       LEAK: environment.BAKERY_SECRETS_KEY_B64 ?? "no-leak-marker",
       ...environment,
     },

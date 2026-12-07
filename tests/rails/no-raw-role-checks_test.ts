@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { extname, join, relative } from "node:path";
 
@@ -49,7 +50,7 @@ Deno.test("authorization outside auth uses permission keys", async () => {
     for (const path of await sourceFiles(join(root, directory))) {
       const repositoryPath = relative(root, path);
       violations.push(
-        ...rawRoleViolations(repositoryPath, await Deno.readTextFile(path)),
+        ...rawRoleViolations(repositoryPath, await readFile(path, "utf8")),
       );
     }
   }

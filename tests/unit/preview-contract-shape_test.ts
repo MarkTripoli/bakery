@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 
 type Schemas = {
   projections: Record<string, Record<string, unknown>>;
@@ -6,11 +7,12 @@ type Schemas = {
 };
 
 const schemas = JSON.parse(
-  await Deno.readTextFile(
+  await readFile(
     new URL(
       "../../docs/technical-design/transport-schemas.json",
       import.meta.url,
     ),
+    "utf8",
   ),
 ) as Schemas;
 

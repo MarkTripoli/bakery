@@ -18,6 +18,7 @@ import {
   supervisorConfig,
   waitForCondition,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { rm } from "node:fs/promises";
 
 // Keep the production control-plane queue. A direct work(signal) callback would
 // manufacture an interleaving that the production supervisor does not allow.
@@ -278,7 +279,7 @@ for (
         [execution, heartbeat].filter((task) => task !== undefined),
       );
       console.warn = warning;
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   });
 }
@@ -555,7 +556,7 @@ for (
       await Promise.allSettled(
         [execution, heartbeat].filter((task) => task !== undefined),
       );
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   });
 }
@@ -695,7 +696,7 @@ Deno.test("restarted session owner cannot confirm stale durable cleanup", async 
     assertEquals(persisted?.workerSessionId, currentSession);
     assertEquals(persisted?.workerSessionGeneration, currentGeneration);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -890,6 +891,6 @@ Deno.test("a heartbeat tick holding the control plane leaves an unsettled execut
     await Promise.allSettled(
       [execution, heartbeat].filter((task) => task !== undefined),
     );
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

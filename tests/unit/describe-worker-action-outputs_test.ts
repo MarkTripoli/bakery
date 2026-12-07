@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 
 function descriptionsIn(node: unknown, found: string[] = []): string[] {
   if (typeof node !== "object" || node === null) return found;
@@ -10,11 +11,12 @@ function descriptionsIn(node: unknown, found: string[] = []): string[] {
 }
 
 const generated = descriptionsIn(JSON.parse(
-  await Deno.readTextFile(
+  await readFile(
     new URL(
       "../../packages/contracts/generated/contracts.json",
       import.meta.url,
     ),
+    "utf8",
   ),
 ));
 

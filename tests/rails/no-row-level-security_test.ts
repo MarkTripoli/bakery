@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertThrows } from "@std/assert";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
@@ -52,7 +53,7 @@ Deno.test("no migration enables row-level security or defines a policy", async (
   }
   assert(paths.length > 0, "expected at least one migration SQL file");
   for (const path of paths) {
-    const sql = await Deno.readTextFile(path);
+    const sql = await readFile(path, "utf8");
     assertNoRowLevelSecurity(path.slice(root.length), sql);
   }
 });

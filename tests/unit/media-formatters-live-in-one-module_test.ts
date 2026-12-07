@@ -5,6 +5,7 @@ import {
   moneyText,
   spendShare,
 } from "../../apps/web/src/pages/media-format.ts";
+import { readFile } from "node:fs/promises";
 
 const t = createTranslator({ locale: "en" });
 
@@ -27,7 +28,7 @@ Deno.test("spendShare is the spent fraction of the cap and zero without a cap", 
 
 Deno.test("no component module defines the formatters and every user imports the shared one", async () => {
   const root = new URL("../../apps/web/src/pages/", import.meta.url);
-  const read = (path: string) => Deno.readTextFile(new URL(path, root));
+  const read = (path: string) => readFile(new URL(path, root), "utf8");
   const panel = await read("task-media/RunMediaPanel.tsx");
   const spend = await read("task-media/VideoSpend.tsx");
   assertEquals(/export function (durationText|spendShare)/.test(panel), false);

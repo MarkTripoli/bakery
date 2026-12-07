@@ -6,6 +6,7 @@
 // launcher instead (infra/draft-worker/launch.sh, infra/server-exec/*.sh).
 import { assert, assertEquals } from "@std/assert";
 import { RUN_MAIN, runMainBoundary } from "../helpers/run-main-boundary.ts";
+import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
 
@@ -93,7 +94,7 @@ Deno.test("no server start path grants --allow-run to a general exec wrapper", a
   const offenders: string[] = [];
   for (const path of SERVER_START_SCRIPTS) {
     const { scoped, unscoped } = runGrants(
-      await Deno.readTextFile(new URL(path, root)),
+      await readFile(new URL(path, root), "utf8"),
     );
     if (unscoped > 0) offenders.push(`${path}: unscoped --allow-run`);
     for (const target of scoped) {
@@ -137,7 +138,7 @@ Deno.test("the rail recognises exec wrappers however the grant is spelled", () =
 });
 
 Deno.test("the API's exec boundary lists only stat besides Node, and the launchers run through the broker", async () => {
-  const script = await Deno.readTextFile(RUN_MAIN);
+  const script = await readFile(RUN_MAIN, "utf8");
   const { apiExecs } = runMainBoundary(script);
   assertEquals(apiExecs.filter(forbiddenGrant), []);
   assertEquals(apiExecs, ["/usr/bin/stat"]);

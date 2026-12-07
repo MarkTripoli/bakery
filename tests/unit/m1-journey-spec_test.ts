@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 
 /**
  * Static guards on the M1 journey spec: the spec cannot be run
@@ -9,7 +10,7 @@ import { assert, assertEquals } from "@std/assert";
 const root = new URL("../../apps/web/tests/", import.meta.url);
 
 async function code(path: string): Promise<string> {
-  const source = await Deno.readTextFile(new URL(path, root));
+  const source = await readFile(new URL(path, root), "utf8");
   return source.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((line) =>
     line.replace(/(^|[^:])\/\/.*$/, "$1")
   ).join("\n");
@@ -188,7 +189,7 @@ Deno.test("P1 asserts what /setup offers and records it (review F10)", async () 
 
 Deno.test("the phase budgets add up to the documented journey budget (review F10)", async () => {
   const source = await code(specPath);
-  const raw = await Deno.readTextFile(new URL(specPath, root));
+  const raw = await readFile(new URL(specPath, root), "utf8");
   const block = /const BUDGET = \{([\s\S]*?)\} as const;/.exec(source)![1];
   const minutes = [...block.matchAll(/P\d+: (\d+) \* MINUTE/g)].map((m) =>
     Number(m[1])
@@ -224,7 +225,7 @@ Deno.test("P6 expects the 200 replay and a 409 approval_decided for a conflictin
 
 Deno.test("P4 evidence says where the recorded coordinator model comes from (review F13)", async () => {
   const source = await code(specPath);
-  const raw = await Deno.readTextFile(new URL(specPath, root));
+  const raw = await readFile(new URL(specPath, root), "utf8");
   const p4 = (await phases()).get(4)!;
   assert(p4.includes("modelSource"));
   assert(
@@ -336,8 +337,9 @@ Deno.test("every journey phase but P3 records a video, and P3 (the one-time setu
       `phase ${label} does not record a video`,
     );
   }
-  const config = await Deno.readTextFile(
+  const config = await readFile(
     new URL("../../apps/web/playwright.config.ts", import.meta.url),
+    "utf8",
   );
   assert(
     !/video:\s*\{/.test(config),

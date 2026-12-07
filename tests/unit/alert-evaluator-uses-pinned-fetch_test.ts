@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 
 /**
  * The timed alert check sends signed webhooks. A name can answer a public
@@ -7,8 +8,9 @@ import { assert, assertEquals } from "@std/assert";
  * dials only the address it checked. The pinned fetch itself is proven in
  * pin-outbound-alert-connections_test.ts; this proves the server uses it.
  */
-const source = await Deno.readTextFile(
+const source = await readFile(
   new URL("../../apps/server/src/main.ts", import.meta.url),
+  "utf8",
 );
 
 function callBlock(text: string, opener: string): string {

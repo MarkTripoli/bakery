@@ -27,6 +27,8 @@ import {
   acpInitializeRequest,
   runAcpHandshake,
 } from "../../apps/worker/src/acp-handshake.ts";
+import { writeFile, chmod, rm, readFile } from "node:fs/promises";
+import process from "node:process";
 
 const SLUG_64 = "a".repeat(64);
 
@@ -397,8 +399,8 @@ Deno.test("the initialize request carries every field ACP requires, clientInfo.v
 
 async function fakeAgent(dir: string, name: string, body: string) {
   const path = join(dir, name);
-  await Deno.writeTextFile(path, `#!/bin/sh\n${body}\n`);
-  await Deno.chmod(path, 0o755);
+  await writeFile(path, `#!/bin/sh\n${body}\n`);
+  await chmod(path, 0o755);
   return path;
 }
 
@@ -471,7 +473,7 @@ Deno.test("the real handshake speaks initialize over stdio to a fake agent proce
       await runAcpHandshake(fakeTarget(join(dir, "missing"), dir), [], signal),
     );
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -501,12 +503,12 @@ Deno.test("a handshake ends when the agent answers even if a detached child keep
     );
     assert(performance.now() - started < 10_000);
   } finally {
-    const pid = Number(await Deno.readTextFile(pidFile).catch(() => ""));
+    const pid = Number(await readFile(pidFile, "utf8").catch(() => ""));
     if (pid > 0) {
       await Promise.resolve()
-        .then(() => Deno.kill(pid, "SIGKILL"))
+        .then(() => process.kill(pid, "SIGKILL"))
         .catch(() => undefined);
     }
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
   blobReferenceKinds,
@@ -83,7 +84,7 @@ Deno.test("every foreign key to bakery.blobs is on the collector's registry", as
   const files = await migrationFiles();
   const foreignKeys: ForeignKey[] = [];
   for (const file of files) {
-    foreignKeys.push(...blobForeignKeys(file, await Deno.readTextFile(file)));
+    foreignKeys.push(...blobForeignKeys(file, await readFile(file, "utf8")));
   }
   // The two the schema has today. A run that finds none would pass this test
   // without checking anything, so the count is asserted too.
@@ -107,7 +108,7 @@ Deno.test("the registry names a constraint the schema actually declares", async 
   const files = await migrationFiles();
   const declared = new Set<string>();
   for (const file of files) {
-    const source = await Deno.readTextFile(file);
+    const source = await readFile(file, "utf8");
     for (const key of blobForeignKeys(file, source)) {
       declared.add(key.constraint);
     }

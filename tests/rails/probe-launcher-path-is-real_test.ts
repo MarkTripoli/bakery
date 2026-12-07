@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { SERVER_ARTIFACT_PROBE_LAUNCHER } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { RUN_MAIN, runMainBoundary } from "../helpers/run-main-boundary.ts";
@@ -28,7 +29,7 @@ Deno.test("the broker's launcher table names the files the server asks for", asy
   for (const path of Object.values(LAUNCHERS) as string[]) {
     assert((await Deno.stat(path)).isFile, path);
   }
-  const script = await Deno.readTextFile(RUN_MAIN);
+  const script = await readFile(RUN_MAIN, "utf8");
   const { apiExecs } = runMainBoundary(script);
   assertEquals(apiExecs, ["/usr/bin/stat"]);
   assert(

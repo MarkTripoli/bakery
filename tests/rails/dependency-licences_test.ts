@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import {
   checkReport,
@@ -62,8 +63,8 @@ const gate = (entries: Entry[], policy: Policy, extra: Locked[] = []) =>
   });
 
 Deno.test("committed report passes the offline gate (set parity and policy)", async () => {
-  const lockText = await Deno.readTextFile(`${root}pnpm-lock.yaml`);
-  const denoText = await Deno.readTextFile(`${root}deno.lock`);
+  const lockText = await readFile(`${root}pnpm-lock.yaml`, "utf8");
+  const denoText = await readFile(`${root}deno.lock`, "utf8");
   const result = checkReport({
     report: await loadReport(),
     locked: [...parsePnpmLock(lockText), ...parseDenoLock(denoText)],
@@ -192,7 +193,7 @@ Deno.test("extra lockfile name@version fails and names pnpm licences:audit", () 
 });
 
 Deno.test("same name@version set with different lockfile bytes passes", async () => {
-  const text = await Deno.readTextFile(`${root}pnpm-lock.yaml`);
+  const text = await readFile(`${root}pnpm-lock.yaml`, "utf8");
   const changed = text.replace(
     "lockfileVersion: '9.0'",
     "lockfileVersion: '9.0'\n# bytes differ, name@version set does not",

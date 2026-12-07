@@ -3,6 +3,7 @@ import {
   nextRestoreStep,
   RESTORE_STEPS,
 } from "../../apps/server/src/modules/backups/restore-release.ts";
+import { readFileSync } from "node:fs";
 
 /**
  * #64 slice E3: which door each guarded entry point asks for. A restore hold
@@ -13,7 +14,7 @@ import {
  */
 
 const root = new URL("../../apps/server/src/", import.meta.url);
-const read = (path: string) => Deno.readTextFileSync(new URL(path, root));
+const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 
 Deno.test("a worker claim asks for the workers door", () => {
   assertEquals(

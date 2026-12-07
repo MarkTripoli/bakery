@@ -6,15 +6,16 @@ import {
   DESKTOP_SOCKET_PROTOCOL,
   desktopAuthorization,
 } from "../../apps/server/src/modules/auth/domain/desktop-sign-in.ts";
+import { readFile } from "node:fs/promises";
 
 // The desktop app is built outside this test's language, so its declared constants are read from
 // its source. A change on either side without the other fails here, on any host.
 const app = "infra/desktop-spike/app";
-const rust = await Deno.readTextFile(`${app}/src-tauri/src/platform.rs`);
+const rust = await readFile(`${app}/src-tauri/src/platform.rs`, "utf8");
 const conf = JSON.parse(
-  await Deno.readTextFile(`${app}/src-tauri/tauri.conf.json`),
+  await readFile(`${app}/src-tauri/tauri.conf.json`, "utf8"),
 );
-const web = await Deno.readTextFile(`${app}/web/app.js`);
+const web = await readFile(`${app}/web/app.js`, "utf8");
 
 function rustConst(name: string): string {
   const match = new RegExp(`pub const ${name}: &str = "([^"]+)";`).exec(rust);

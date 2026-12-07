@@ -7,14 +7,16 @@
  * touches anything outside its output directory. Both are checked here by
  * reading the script, because this host has no user bus to run it on.
  */
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import {
   ARTIFACT_PROBE_MEMORY_MAX_BYTES,
   ARTIFACT_PROBE_TIMEOUT_MS,
 } from "@bakery/contracts/artifact-probe";
 
-const script = await Deno.readTextFile(
+const script = await readFile(
   new URL("../../scripts/qa/437-launcher-proof.sh", import.meta.url),
+  "utf8",
 );
 // `code` is the script with comments stripped, for assertions about commands.
 // Structural assertions (markers, file names) read `script` itself: the markers
@@ -70,7 +72,7 @@ Deno.test("the proof reads the property names the host actually reports", async 
   // shapes, in sh, with the block lifted out of the script.
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-matching-" });
   const probe = `${dir}/probe.sh`;
-  await Deno.writeTextFile(
+  await writeFile(
     probe,
     `${matching}
 has_seconds_cap "$1" 10s && echo time-ok || echo time-no
@@ -134,7 +136,7 @@ Deno.test("the worker is told where the spool is, not how long to run", async ()
     script.indexOf("# --- end worker arguments ---"),
   );
   const driver = await Deno.makeTempFile({ prefix: "bakery-qa-wargs-" });
-  await Deno.writeTextFile(
+  await writeFile(
     driver,
     `${block}
 printf '%s|%s\n' "$(worker_args_for spool 10 /run/user/1000/spool)" "$(worker_args_for time 120 '')"
@@ -155,7 +157,7 @@ printf 'outside:%s\n' "$(worker_args_for spool 10 /run/user/1000/spool /run/user
 
 Deno.test("the spool worker refuses on the mount, not on its own permissions", async () => {
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-spool-" });
-  await Deno.writeTextFile(
+  await writeFile(
     `${dir}/probe-fixture.blob`,
     "probe-fixture-bytes\n",
   );
@@ -180,11 +182,11 @@ Deno.test("the spool worker refuses on the mount, not on its own permissions", a
   const permitted = await run([`--allow-fs-write=${dir}`]);
   assertEquals(permitted.includes("spool: read 20 bytes"), true, permitted);
   assertEquals(permitted.includes("spool: wrote"), true, permitted);
-  await Deno.remove(`${dir}/probe-written-by-sandbox`).catch(() => {});
+  await rm(`${dir}/probe-written-by-sandbox`).catch(() => {});
   const denied = await run([]);
   assertEquals(denied.includes("spool: read 20 bytes"), true, denied);
   assertEquals(denied.includes("spool: write-refused"), true, denied);
-  await Deno.remove(dir, { recursive: true });
+  await rm(dir, { recursive: true });
 });
 
 Deno.test("step 5 runs the launcher the server ships, not a copy of it", () => {
@@ -223,7 +225,7 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
   );
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-worker-" });
   const file = `${dir}/fixture.blob`;
-  await Deno.writeTextFile(file, "probe-fixture-bytes\n");
+  await writeFile(file, "probe-fixture-bytes\n");
   const frame = JSON.stringify({ path: file, sizeBytes: 20 });
   const permission = workerPermission(frame, dir);
   assertEquals(permission, [`--allow-fs-read=${file}`]);
@@ -260,7 +262,7 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
   // And without it, the defect QA found: the same worker cannot read the file.
   const refused = await run([]);
   assertEquals(refused.includes('"code":"unreadable"'), true, refused);
-  await Deno.remove(dir, { recursive: true });
+  await rm(dir, { recursive: true });
 });
 
 Deno.test("the worker cannot read a repository file the frame does not name", async () => {
@@ -299,8 +301,9 @@ Deno.test("the launcher asks the same questions the contracts declare", async ()
   const launcher = await import(
     new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url).href
   );
-  const contracts = await Deno.readTextFile(
+  const contracts = await readFile(
     new URL("../../packages/contracts/src/artifact-probe.ts", import.meta.url),
+    "utf8",
   );
   for (
     const [name, value] of [
@@ -339,13 +342,13 @@ Deno.test("a unit recorded from a subshell is still cleaned up", async () => {
   assert(ledger.includes("reset_ledger"), "and a resetter");
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-ledger-" });
   const calls = `${dir}/calls.txt`;
-  await Deno.writeTextFile(
+  await writeFile(
     `${dir}/systemctl`,
     `#!/bin/sh\nprintf '%s\\n' "$*" >>"${calls}"\nexit 0\n`,
   );
-  await Deno.chmod(`${dir}/systemctl`, 0o755);
+  await chmod(`${dir}/systemctl`, 0o755);
   const driver = `${dir}/driver.sh`;
-  await Deno.writeTextFile(
+  await writeFile(
     driver,
     `outdir=${dir}
 failures=0
@@ -362,7 +365,7 @@ printf 'remaining=%s\\n' "$(wc -l <"$unit_ledger" | tr -d ' ')"
     env: { PATH: `${dir}:/usr/bin:/bin` },
   }).output();
   const out = new TextDecoder().decode(result.stdout);
-  const recorded = await Deno.readTextFile(calls);
+  const recorded = await readFile(calls, "utf8");
   assertEquals(result.code, 0, out);
   assertEquals(
     recorded.split("\n").filter((line) =>

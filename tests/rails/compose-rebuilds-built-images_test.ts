@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 function serviceBlocks(compose: string): Map<string, string> {
@@ -11,7 +12,7 @@ function serviceBlocks(compose: string): Map<string, string> {
 }
 
 Deno.test("compose rebuilds every image it builds instead of reusing a stale tag", async () => {
-  const blocks = serviceBlocks(await Deno.readTextFile("infra/compose.yaml"));
+  const blocks = serviceBlocks(await readFile("infra/compose.yaml", "utf8"));
   const built = [...blocks].filter(([, block]) => /^ {4}build:$/m.test(block));
   assert(built.some(([name]) => name === "server"));
   const unpinned = built
@@ -21,9 +22,10 @@ Deno.test("compose rebuilds every image it builds instead of reusing a stale tag
 });
 
 Deno.test("the AppArmor overlay confines only the server with the repo profile that allows user namespaces", async () => {
-  const overlay = await Deno.readTextFile("infra/compose.apparmor.yaml");
-  const profile = await Deno.readTextFile(
+  const overlay = await readFile("infra/compose.apparmor.yaml", "utf8");
+  const profile = await readFile(
     "infra/exec-boundary/apparmor/bakery-server",
+    "utf8",
   );
   assertEquals([...serviceBlocks(overlay).keys()], ["server"]);
   assert(overlay.includes("- apparmor=bakery-server"));
