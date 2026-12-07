@@ -230,6 +230,13 @@
 .ui-stack--indent {
   padding-inline-start: var(--space-4);
 }
+.ui-stack--card {
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-4);
+}
 .ui-stack--standard,
 .ui-inline--standard {
   gap: var(--space-4);

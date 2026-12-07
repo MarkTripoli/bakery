@@ -18,6 +18,13 @@ import { tmpdir } from "node:os";
 import { Writable } from "node:stream";
 import { join } from "node:path";
 import { arch, platform } from "node:os";
+import net from "node:net";
+import workerThreads from "node:worker_threads";
+import childProcess from "node:child_process";
+import dgram from "node:dgram";
+import dns from "node:dns";
+import { syncBuiltinESMExports } from "node:module";
+import { isLocalIpc, netRefusal, permissionState } from "./lane-grants.mjs";
 import { spawnRefusal } from "./spawn-allow.mjs";
 
 class NotFound extends Error {
@@ -32,6 +39,98 @@ class PermissionDenied extends Error {
 class NotCapable extends Error {
   name = "NotCapable";
 }
+
+function refuseSocketsWithoutNetGrant(owner, method) {
+  const original = owner[method];
+  owner[method] = function (...args) {
+    const refusal = isLocalIpc(args) ? undefined : netRefusal();
+    if (refusal !== undefined) throw new NotCapable(refusal);
+    return Reflect.apply(original, this, args);
+  };
+}
+refuseSocketsWithoutNetGrant(net.Socket.prototype, "connect");
+refuseSocketsWithoutNetGrant(net.Server.prototype, "listen");
+
+function refuseWithoutNetGrant(owner, matching, refuse) {
+  for (const method of Object.getOwnPropertyNames(owner)) {
+    if (!matching.test(method)) continue;
+    const original = owner[method];
+    if (typeof original !== "function") continue;
+    const guarded = function (...args) {
+      const refusal = netRefusal();
+      if (refusal !== undefined) return refuse(new NotCapable(refusal));
+      return Reflect.apply(original, this, args);
+    };
+    for (const symbol of Object.getOwnPropertySymbols(original)) {
+      Object.defineProperty(
+        guarded,
+        symbol,
+        Object.getOwnPropertyDescriptor(original, symbol),
+      );
+    }
+    owner[method] = guarded;
+  }
+}
+const throwNow = (error) => {
+  throw error;
+};
+const rejectLater = (error) => Promise.reject(error);
+const NAME_LOOKUPS = /^(lookup|resolve|reverse)/;
+refuseWithoutNetGrant(dns, NAME_LOOKUPS, throwNow);
+refuseWithoutNetGrant(dns.Resolver.prototype, NAME_LOOKUPS, throwNow);
+refuseWithoutNetGrant(dns.promises, NAME_LOOKUPS, rejectLater);
+refuseWithoutNetGrant(
+  dns.promises.Resolver.prototype,
+  NAME_LOOKUPS,
+  rejectLater,
+);
+refuseWithoutNetGrant(
+  dgram.Socket.prototype,
+  /^(bind|connect|send)$/,
+  throwNow,
+);
+const spawnProcess = childProcess.ChildProcess.prototype.spawn;
+childProcess.ChildProcess.prototype.spawn = function (options) {
+  assertMayRun(options.file);
+  return Reflect.apply(spawnProcess, this, [options]);
+};
+const shellOf = (options) =>
+  typeof options?.shell === "string" ? options.shell : "/bin/sh";
+const executableOf = (file, args, options) => {
+  const chosen = Array.isArray(args) ? options : args;
+  return chosen?.shell ? shellOf(chosen) : file;
+};
+function refuseUngrantedSync(method, commandOf) {
+  const original = childProcess[method];
+  childProcess[method] = (...args) => {
+    assertMayRun(commandOf(...args));
+    return original(...args);
+  };
+}
+refuseUngrantedSync("spawnSync", executableOf);
+refuseUngrantedSync("execFileSync", executableOf);
+refuseUngrantedSync("execSync", (_command, options) => shellOf(options));
+workerThreads.Worker = class extends workerThreads.Worker {
+  constructor(source, options) {
+    if (options?.eval) {
+      const refusal = netRefusal();
+      if (refusal !== undefined) throw new NotCapable(refusal);
+      if (permissionState({ name: "run" }) !== "granted") {
+        throw new NotCapable("Requires run access, run again with --allow-run");
+      }
+    }
+    super(source, options);
+  }
+};
+syncBuiltinESMExports();
+
+const signalProcess = process.kill.bind(process);
+process.kill = (pid, signal) => {
+  if (permissionState({ name: "run" }) !== "granted") {
+    throw new NotCapable("Requires run access, run again with --allow-run");
+  }
+  return signalProcess(pid, signal);
+};
 class AddrInUse extends Error {
   name = "AddrInUse";
 }
@@ -475,8 +574,9 @@ const Deno = {
     return path;
   }),
   permissions: {
-    querySync: () => ({ state: "granted" }),
-    query: () => Promise.resolve({ state: "granted" }),
+    querySync: (descriptor) => ({ state: permissionState(descriptor) }),
+    query: (descriptor) =>
+      Promise.resolve({ state: permissionState(descriptor) }),
   },
 };
 

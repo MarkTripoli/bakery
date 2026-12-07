@@ -270,23 +270,22 @@ export function FileSearchControls(
         }}
         options={kindOptions}
       />
-      <UI.Combobox
-        label={translate("files.search.fact")}
-        help={
-          <UI.HelpTip label={translate("files.search.fact.helpLabel")}>
-            {translate("files.search.fact.help")}
-          </UI.HelpTip>
-        }
-        value={state.kind === undefined ? "" : state.fact ?? ""}
-        disabled={state.kind === undefined}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          change({ fact: value === "" ? undefined : value });
-        }}
-        options={state.kind === undefined
-          ? [{ value: "", label: translate("files.search.fact.chooseKind") }]
-          : factOptions}
-      />
+      {state.kind === undefined ? null : (
+        <UI.Combobox
+          label={translate("files.search.fact")}
+          help={
+            <UI.HelpTip label={translate("files.search.fact.helpLabel")}>
+              {translate("files.search.fact.help")}
+            </UI.HelpTip>
+          }
+          value={state.fact ?? ""}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            change({ fact: value === "" ? undefined : value });
+          }}
+          options={factOptions}
+        />
+      )}
       <UI.Combobox
         label={translate("files.search.by")}
         value={state.by ?? ""}
@@ -469,6 +468,7 @@ export function FileSearchResults(
     const where = !state.everywhere && folderPath !== "" ? "folder" : "all";
     return (
       <UI.EmptyState
+        layout="centered"
         scene="empty-search"
         title={translate("files.search.none.title")}
         description={translate(`files.search.none.${set}.${where}` as never)}

@@ -188,7 +188,6 @@ function showRecordsHeading() {
 export function DeliveryScreen(props: DeliveryScreenProps) {
   const { translate } = useI18n();
   const { state } = props;
-  const phone = useShellViewport() === "phone";
 
   if (state === "noAccess") {
     return (
@@ -196,6 +195,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         <UI.PageHeader
           description={translate("delivery.description")}
           flush
+          phoneTitle="hidden"
           title={translate("delivery.title")}
           variant="list"
         />
@@ -206,24 +206,14 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
 
   return (
     <UI.Stack data-testid="delivery-page" gap="spacious">
-      {phone
-        ? (
-          <UI.PageHeader
-            actions={<Filters {...props} />}
-            description={translate("delivery.description")}
-            flush
-            title={translate("delivery.title")}
-            variant="list"
-          />
-        )
-        : (
-          // On a desktop the controls share the title's row.
-          <UI.PageHeader
-            actions={<Filters {...props} />}
-            meta={translate("delivery.description")}
-            title={translate("delivery.title")}
-          />
-        )}
+      <UI.PageHeader
+        description={translate("delivery.description")}
+        flush
+        phoneTitle="hidden"
+        title={translate("delivery.title")}
+        variant="list"
+      />
+      <Filters {...props} />
       {props.periodProblem !== null
         ? (
           <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
@@ -235,7 +225,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         ? (
           <LoadFailed
             action={
-              <UI.Button onClick={props.onRetry}>
+              <UI.Button onClick={props.onRetry} variant="secondary">
                 {translate("delivery.retry")}
               </UI.Button>
             }
@@ -245,6 +235,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         : state === "noRepository"
         ? (
           <UI.EmptyState
+            layout="centered"
             action={
               <UI.Link
                 href={props.connectHref}
@@ -384,8 +375,9 @@ function Ready(props: DeliveryScreenProps) {
         <FreshnessNotice {...props} />
         <OfflineLine {...props} />
         <UI.EmptyState
+          layout="centered"
           action={
-            <UI.Button onClick={props.onShowLast30Days}>
+            <UI.Button onClick={props.onShowLast30Days} variant="secondary">
               {translate("delivery.empty.period.action")}
             </UI.Button>
           }
@@ -884,7 +876,7 @@ function FreshnessNotice(props: DeliveryScreenProps) {
     return (
       <UI.InlineNotice
         action={
-          <UI.Button onClick={props.onRefresh} variant="outline">
+          <UI.Button onClick={props.onRefresh} variant="secondary">
             {translate("delivery.fresh.refresh")}
           </UI.Button>
         }
@@ -923,7 +915,7 @@ function FreshnessNotice(props: DeliveryScreenProps) {
             props.onShow("tasks");
             props.onMissingOnly(true);
           }}
-          variant="outline"
+          variant="secondary"
         >
           {translate("delivery.fresh.missing.action")}
         </UI.Button>
@@ -1131,7 +1123,7 @@ function RecordsSection(
         <UI.Inline gap="compact">
           {chosen
             ? (
-              <UI.Button onClick={() => props.onShow(null)} variant="outline">
+              <UI.Button onClick={() => props.onShow(null)} variant="secondary">
                 {translate("delivery.records.clear")}
               </UI.Button>
             )
@@ -1140,7 +1132,7 @@ function RecordsSection(
             <UI.Button
               aria-pressed={props.missingOnly}
               onClick={() => props.onMissingOnly(!props.missingOnly)}
-              variant="outline"
+              variant="secondary"
             >
               {translate("delivery.records.missingOnly", {
                 count: formatNumber(missing.length, locale),
@@ -1159,7 +1151,7 @@ function RecordsSection(
         ? (
           <UI.ErrorState
             action={
-              <UI.Button onClick={props.onRetryRecords}>
+              <UI.Button onClick={props.onRetryRecords} variant="secondary">
                 {translate("delivery.retry")}
               </UI.Button>
             }

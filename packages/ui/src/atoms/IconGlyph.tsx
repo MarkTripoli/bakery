@@ -54,7 +54,8 @@ export type IconGlyphName =
   | "code"
   | "error"
   | "offline"
-  | "film";
+  | "film"
+  | "folder";
 
 // Additional shell glyphs: approved K-0 9VJ-0/9ZB-0 exports; listening bars:
 // AR1-0. Exact paths and viewports, theme-aware ink; never a font substitute.
@@ -509,6 +510,9 @@ const GLYPH_PATHS: Record<IconGlyphName, ReactNode> = {
       <path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.1-2.5 3.6" />
       <path d="M12 17h.01" />
     </>
+  ),
+  folder: (
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
   ),
   film: (
     <>
