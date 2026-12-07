@@ -151,6 +151,7 @@ async function submit(page, input) {
   await expect(retry).toBeVisible();
   assert.equal(aborted, 1, "the run response was not interrupted");
   await retry.click();
+  await page.getByRole("link", { name: "Open task", exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
   const taskId = new URL(page.url()).pathname.split("/").pop();
   const listed = await get(

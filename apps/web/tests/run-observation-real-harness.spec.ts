@@ -176,6 +176,7 @@ test(
       name: "Create task and start run",
       exact: true,
     }).click();
+    await page.getByRole("link", { name: "Open task", exact: true }).click();
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
     const taskId = page.url().split("/").at(-1)!;
     console.log(JSON.stringify({ fs06: "task", taskId, harnessKind }));

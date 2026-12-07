@@ -323,7 +323,8 @@ async function mockComposer(
   return seen;
 }
 
-const form = (page: Page) => page.getByRole("form", { name: "New task" });
+const form = (page: Page) =>
+  page.getByRole("form", { name: "What should be done?" });
 const field = {
   repository: (page: Page) =>
     page.getByRole("combobox", { name: /^Repository/ }),
@@ -359,7 +360,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test(
-  "New task opens the composer: inspector on desktop, full page on phone",
+  "New task opens the composer as its own page on desktop and phone",
   async ({ page }, testInfo) => {
     await mockComposer(page);
     await page.goto("/tasks");
@@ -373,29 +374,18 @@ test(
       })).click();
     await expect(page).toHaveURL(/\/tasks\/new$/);
     await expect(form(page)).toBeVisible();
-    if (testInfo.project.name === "mobile") {
-      // Phones get the composer as the page: its heading is the only h1.
-      await expect(page.getByRole("heading", { level: 1, name: "New task" }))
-        .toBeVisible();
-      await expect(page.getByRole("complementary")).toHaveCount(0);
-    } else {
-      // Desktop keeps the queue and puts the form in the inspector region.
-      await expect(page.getByRole("heading", { level: 1, name: "Work" }))
-        .toBeVisible();
-      // The panel sits under Work, and the trail says so.
+    await expect(
+      page.getByRole("heading", { level: 1, name: "What should be done?" }),
+    ).toBeVisible();
+    await expect(page.locator("main h1")).toHaveCount(1);
+    await expect(page.getByRole("complementary", { name: "New task" }))
+      .toHaveCount(0);
+    if (testInfo.project.name !== "mobile") {
       await expect(
         page.getByRole("navigation", { name: "Breadcrumb" }).getByRole(
           "listitem",
         ),
       ).toHaveText(["Workspace", "Work", "New task"]);
-      await expect(
-        page.getByRole("complementary", { name: "New task" }).getByRole(
-          "form",
-          {
-            name: "New task",
-          },
-        ),
-      ).toBeVisible();
     }
     await expect(field.repository(page)).toBeVisible();
     await expect(field.preset(page)).toBeVisible();
@@ -403,7 +393,7 @@ test(
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(field.type(page)).toBeVisible();
     await expect(field.budget(page)).toHaveCount(0);
-    await expect(field.create(page)).toBeDisabled();
+    await expect(field.create(page)).toBeEnabled();
     await fill(page);
     await expect(field.budget(page)).toHaveValue("5.00");
     await expect(field.start(page)).toBeEnabled();
@@ -412,8 +402,8 @@ test(
 );
 
 test(
-  "a failed repositories load keeps one page heading on phone and the region heading on desktop",
-  async ({ page }, testInfo) => {
+  "a failed repositories load keeps one page heading",
+  async ({ page }) => {
     await mockComposer(page);
     await page.route(
       "**/v1/repositories?*",
@@ -428,29 +418,12 @@ test(
     const error = "Tasks could not be loaded. Try again.";
     await expect(page.getByText(error)).toBeVisible();
     const block = page.locator('[data-ui-component="errorState"]');
-    if (testInfo.project.name === "mobile") {
-      await expectScene(block, "server-error");
-    } else {
-      await expect(block.locator('[data-ui-component="scene"]')).toHaveCount(0);
-    }
+    await expectScene(block, "server-error");
     await expect(page.getByRole("button", { name: "Try again", exact: true }))
       .toBeVisible();
-    if (testInfo.project.name === "mobile") {
-      // The sheet is the page, so its error state must own the only h1.
-      await expect(page.locator("main h1")).toHaveCount(1);
-      await expect(page.getByRole("heading", { level: 1, name: error }))
-        .toBeVisible();
-    } else {
-      // The rail keeps the queue's h1 and shows the error as a region h2.
-      await expect(page.getByRole("heading", { level: 1, name: "Work" }))
-        .toBeVisible();
-      await expect(
-        page.getByRole("complementary", { name: "New task" }).getByRole(
-          "heading",
-          { level: 2, name: error },
-        ),
-      ).toBeVisible();
-    }
+    await expect(page.locator("main h1")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1, name: error }))
+      .toBeVisible();
   },
 );
 
@@ -469,14 +442,14 @@ test(
   },
 );
 
-test("still: the New task panel", async ({ page }) => {
+test("still: the New task page", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await mockComposer(page);
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
   await field.title(page).fill("Add repository onboarding");
   await expect(form(page)).toBeVisible();
-  await still(page, "new-task-panel");
+  await still(page, "new-task-page");
 });
 
 test("a setup-required preset names every missing requirement and a press sends nothing", async ({ page }) => {
@@ -672,7 +645,7 @@ test("a title over 500 characters shows a field error with the count and sends n
   await expect(form(page).getByText(/Use 500 characters or fewer/))
     .toHaveCount(0);
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks).toHaveLength(1);
 });
 
@@ -696,7 +669,7 @@ test("a description over 20000 characters shows a field error with the count and
   await expect(form(page).getByText(/Use 20,000 characters or fewer/))
     .toHaveCount(0);
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks).toHaveLength(1);
 });
 
@@ -716,7 +689,7 @@ test("submit sends one task then one preset run on one scoped intent and opens t
   await page.goto("/tasks/new");
   await fill(page);
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Queued",
   );
@@ -769,7 +742,7 @@ test("an unknown outcome locks the form; Retry replays identical keys and bodies
   expect(seen.tasks).toHaveLength(1);
   expect(seen.runs).toHaveLength(1);
   await field.retry(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks).toHaveLength(2);
   expect(seen.runs).toHaveLength(2);
   expect(seen.tasks[1]).toEqual(seen.tasks[0]);
@@ -798,7 +771,7 @@ test("a reload during an unknown outcome restores the frozen draft and its inten
   await expect(field.title(page)).toHaveValue(task.title);
   await expect(field.title(page)).toHaveAttribute("readonly", "");
   await field.retry(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks[1]).toEqual(seen.tasks[0]);
   expect(seen.runs[1]).toEqual(seen.runs[0]);
 });
@@ -823,6 +796,74 @@ test("what was typed stays when the window crosses the phone width and back", as
     );
     await expect(field.budget(page)).toHaveValue("7.50");
   }
+});
+
+async function openQueuedTask(page: Page) {
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "is queued. It starts when a machine is free.",
+    }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Open task", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+}
+
+test("Create task stays enabled and names each missing field when pressed", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await expect(field.create(page)).toBeEnabled();
+  await field.create(page).click();
+  await expect(page.getByText("Give the task a title.")).toBeVisible();
+  await expect(field.title(page)).toBeFocused();
+  await field.title(page).fill(task.title);
+  await expect(page.getByText("Give the task a title.")).toHaveCount(0);
+  await field.create(page).click();
+  await expect(page.getByText("Choose a repository.")).toBeVisible();
+  await field.repository(page).selectOption(repositoryId);
+  await expect(page.getByText("Choose a repository.")).toHaveCount(0);
+  await field.create(page).click();
+  await expect(page.getByText("Describe what should be done.")).toBeVisible();
+  await expect(field.description(page)).toBeFocused();
+  expect(seen.tasks).toHaveLength(0);
+});
+
+test("a started task is confirmed in place, then Start another opens an empty form", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.start(page).click();
+  await expect(
+    page.getByText(
+      `${task.title} is queued. It starts when a machine is free.`,
+    ),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/tasks\/new$/);
+  expect(seen.tasks).toHaveLength(1);
+  expect(seen.runs).toHaveLength(1);
+  await page.getByRole("button", { name: "Start another", exact: true })
+    .click();
+  await expect(field.title(page)).toHaveValue("");
+  await expect(field.description(page)).toHaveValue("");
+  await expect(page.getByText("is queued.")).toHaveCount(0);
+});
+
+test("Use on a saved workflow picks it in the form", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await expect(field.preset(page)).toHaveValue("");
+  await page.getByRole("button", { name: "Use Fixed coding" }).click();
+  await expect(field.preset(page)).toHaveValue("fixed-coding");
+});
+
+test("Recent tasks lists the latest tasks and each opens its task", async ({ page }) => {
+  await mockComposer(page);
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: [task], nextCursor: null } }),
+  );
+  await page.goto("/tasks/new");
+  await page.getByRole("link", { name: "Add repository onboarding" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
 });
 
 test("a composer left for the task list opens empty again", async ({ page }) => {
@@ -1227,6 +1268,60 @@ test(
   },
 );
 
+test(
+  "the sidebar New task is a touch-sized button at 1024 on touch",
+  async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "mobile",
+      "Coarse pointer project only",
+    );
+    await page.setViewportSize({ width: 1024, height: 844 });
+    await mockComposer(page);
+    await page.goto("/tasks");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
+      .toBe(true);
+    const box = await page.locator(".bakery-sidebar").getByRole("button", {
+      name: "New task",
+    }).boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  },
+);
+
+test(
+  "the phone top bar names the New task page",
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockComposer(page);
+    await page.goto("/tasks/new");
+    await expect(form(page)).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("New task");
+    await expect(page.getByRole("banner")).not.toContainText("Work");
+  },
+);
+
+test(
+  "All tasks on the wide page is a touch-sized link back to Work",
+  async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "mobile",
+      "Coarse pointer project only",
+    );
+    await page.setViewportSize({ width: 1024, height: 844 });
+    await mockComposer(page);
+    await page.goto("/tasks/new");
+    await expect(form(page)).toBeVisible();
+    const link = page.getByRole("banner").getByRole("link", {
+      name: "All tasks",
+      exact: true,
+    });
+    await expect(link).toHaveAttribute("href", "/tasks");
+    const box = await link.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  },
+);
+
 test("reduced motion removes composer transitions", async ({ page }) => {
   await mockComposer(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -1364,8 +1459,9 @@ test("ticked sends gates plan; cleared sends gates none and the choice survives 
   await field.preset(page).selectOption("deliver-lean");
   await expect(approval(page)).not.toBeChecked();
   await field.title(page).fill(task.title);
+  await field.description(page).fill(task.description);
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks[0].body).toMatchObject({
     approvalPolicy: { plan: "automatic", gates: "none" },
   });
@@ -1384,8 +1480,9 @@ test("left ticked, a Deliver template run is sent with gates plan", async ({ pag
   await field.repository(page).selectOption(repositoryId);
   await field.preset(page).selectOption("deliver-oneshot");
   await field.title(page).fill(task.title);
+  await field.description(page).fill(task.description);
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.runs[0].body).toMatchObject({
     presetId: "deliver-oneshot",
     gates: "plan",
@@ -1404,8 +1501,9 @@ test("switching from a Deliver template to Fixed coding sends no gates", async (
   await field.preset(page).selectOption("fixed-coding");
   await expect(approval(page)).toHaveCount(0);
   await field.title(page).fill(task.title);
+  await field.description(page).fill(task.description);
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.runs[0].body).not.toHaveProperty("gates");
   expect(seen.tasks[0].body).not.toHaveProperty("approvalPolicy");
 });
@@ -1419,6 +1517,7 @@ test("Plan first and no workflow send no run, so no approval choice", async ({ p
   await form(page).getByRole("checkbox", { name: "Plan first" }).check();
   await expect(approval(page)).toHaveCount(0);
   await field.title(page).fill(task.title);
+  await field.description(page).fill(task.description);
   await form(page).getByRole("button", { name: "Create task and plan" })
     .click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
@@ -1470,6 +1569,7 @@ test("Plan first whose message could not be sent opens the task with the run-sta
   await field.repository(page).selectOption(repositoryId);
   await form(page).getByRole("checkbox", { name: "Plan first" }).check();
   await field.title(page).fill(task.title);
+  await field.description(page).fill(task.description);
   await form(page).getByRole("button", { name: "Create task and plan" })
     .click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
@@ -1492,6 +1592,7 @@ test("an unknown outcome locks the approval box showing what was sent; a reload 
   await field.preset(page).selectOption("deliver-oneshot");
   await approval(page).uncheck();
   await field.title(page).fill(task.title);
+  await field.description(page).fill(task.description);
   await field.start(page).click();
   await expect(field.retry(page)).toBeVisible();
   await expect(approval(page)).toBeDisabled();
@@ -1501,7 +1602,7 @@ test("an unknown outcome locks the approval box showing what was sent; a reload 
   await expect(approval(page)).toBeDisabled();
   await expect(approval(page)).not.toBeChecked();
   await field.retry(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.runs[1]).toEqual(seen.runs[0]);
   expect(seen.runs[1].body).toMatchObject({ gates: "none" });
 });
@@ -1568,7 +1669,7 @@ test("Written content asks only for the brief and starts a task with no reposito
   await page.mouse.move(5, 5);
   await still(page, "task-composer-written-content");
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks[0].body).toEqual({
     taskType: "content",
     title: "Release notes",
@@ -1624,7 +1725,7 @@ test("Video asks what the video is about, shows the most it can cost and starts 
   await page.mouse.move(5, 5);
   await still(page, "task-composer-video");
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks[0].body).toEqual({
     taskType: "content",
     title: "Launch video",
@@ -1716,7 +1817,7 @@ test("one media connection makes the video without asking which (#442)", async (
   await page.mouse.move(5, 5);
   await still(page, "task-composer-media-connection-one");
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.runs[0].body).toEqual({
     presetId: "video-factory",
     executionMode: "cloud_only",
@@ -1746,7 +1847,7 @@ test("two media connections ask which to use and send the choice (#442)", async 
   await expect(form(page).getByText("Choose a media connection."))
     .toHaveCount(0);
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.runs[0].body).toEqual({
     presetId: "video-factory",
     executionMode: "cloud_only",
@@ -1828,7 +1929,7 @@ test("a media connection the server refuses shows its reason under the field and
   await still(page, "task-composer-media-connection-refused");
   await mediaField(page).selectOption({ label: "Backup" });
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks).toHaveLength(1);
   expect(
     seen.runs.map((run) =>
@@ -1873,7 +1974,7 @@ test("with no repository the composer offers Written content and shows how to ad
   await page.mouse.move(5, 5);
   await still(page, "task-composer-no-repository");
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });
 
@@ -2861,7 +2962,7 @@ test("after a media refusal the same form starts the same task and does not publ
     1,
   );
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks).toHaveLength(1);
   expect(attaching.seen.artifacts).toHaveLength(1);
   expect(seen.runs).toHaveLength(2);
@@ -2879,7 +2980,7 @@ test("after a media refusal a changed title starts a new task with its own files
     1,
   );
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks).toHaveLength(2);
   expect(
     seen.tasks.map((created) => (created.body as { title: string }).title),
@@ -2897,7 +2998,7 @@ test("after a media refusal a changed workflow starts a new task (#442)", async 
     1,
   );
   await field.start(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openQueuedTask(page);
   expect(seen.tasks).toHaveLength(2);
   expect(
     seen.runs.map((started) => (started.body as { presetId: string }).presetId),

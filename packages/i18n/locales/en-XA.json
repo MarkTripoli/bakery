@@ -9796,5 +9796,18 @@
   "shell.navigation.newShort": "⟦Ñëŵ⟧",
   "shell.navigation.search": "⟦Šëàŕçĥ…⟧",
   "shell.navigation.searchCommands": "⟦Šëàŕçĥ çôɱɱàñðš ŧëš⟧",
-  "shell.navigation.inbox": "⟦Ïñƀôẋ⟧"
+  "shell.navigation.inbox": "⟦Ïñƀôẋ⟧",
+  "tasks.composer.intro": "⟦Ðëšçŕïƀë ŧĥë ôûŧçôɱë. Àĝëñŧš þļàñ ïŧ, ƀûïļð ïŧ àñð àšķ ÿôû ƀëƒôŕë àñÿŧĥïñĝ ɱëŕĝëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.composer.allTasks": "⟦Àļļ ŧàšķš ŧ⟧",
+  "tasks.composer.workflows.title": "⟦Šàṽëð ŵôŕķƒļôŵš ŧëš⟧",
+  "tasks.composer.workflows.use": "⟦Ûšë⟧",
+  "tasks.composer.recent.title": "⟦Ŕëçëñŧ ŧàšķš ŧë⟧",
+  "tasks.composer.pageHeading": "⟦Ŵĥàŧ šĥôûļð ƀë ðôñë? ŧëšŧ⟧",
+  "tasks.composer.workflows.useNamed": "⟦Ûšë {workflow} ŧë⟧",
+  "tasks.composer.descriptionMissing": "⟦Ðëšçŕïƀë ŵĥàŧ šĥôûļð ƀë ðôñë. ŧëšŧ çôþ⟧",
+  "tasks.composer.titleMissing": "⟦Ĝïṽë ŧĥë ŧàšķ à ŧïŧļë. ŧëšŧŧ⟧",
+  "tasks.composer.repositoryMissing": "⟦Çĥôôšë à ŕëþôšïŧôŕÿ. ŧëšŧ⟧",
+  "tasks.composer.queued": "⟦{title} ïš ǫûëûëð. Ïŧ šŧàŕŧš ŵĥëñ à ɱàçĥïñë ïš ƒŕëë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.composer.openTask": "⟦Ôþëñ ŧàšķ ŧ⟧",
+  "tasks.composer.startAnother": "⟦Šŧàŕŧ àñôŧĥëŕ ŧë⟧"
 }

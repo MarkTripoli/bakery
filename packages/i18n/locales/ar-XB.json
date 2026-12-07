@@ -9796,5 +9796,18 @@
   "shell.navigation.newShort": "⟪New⟫",
   "shell.navigation.search": "⟪Search⟫",
   "shell.navigation.searchCommands": "⟪Search commands⟫",
-  "shell.navigation.inbox": "⟪Inbox⟫"
+  "shell.navigation.inbox": "⟪Inbox⟫",
+  "tasks.composer.intro": "⟪Describe the outcome. Agents plan it, build it and ask you before anything merges.⟫",
+  "tasks.composer.allTasks": "⟪All tasks⟫",
+  "tasks.composer.workflows.title": "⟪Saved workflows⟫",
+  "tasks.composer.workflows.use": "⟪Use⟫",
+  "tasks.composer.recent.title": "⟪Recent tasks⟫",
+  "tasks.composer.pageHeading": "⟪What should be done?⟫",
+  "tasks.composer.workflows.useNamed": "⟪Use {workflow}⟫",
+  "tasks.composer.descriptionMissing": "⟪Describe what should be done.⟫",
+  "tasks.composer.titleMissing": "⟪Give the task a title.⟫",
+  "tasks.composer.repositoryMissing": "⟪Choose a repository.⟫",
+  "tasks.composer.queued": "⟪{title} is queued. It starts when a machine is free.⟫",
+  "tasks.composer.openTask": "⟪Open task⟫",
+  "tasks.composer.startAnother": "⟪Start another⟫"
 }

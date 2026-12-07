@@ -720,6 +720,10 @@ input.ui-password-input__field {
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
+.ui-task-composer h1 {
+  font: var(--text-heading);
+  letter-spacing: var(--tracking-heading-page);
+}
 .ui-task-composer textarea.ui-text-input {
   resize: vertical;
 }

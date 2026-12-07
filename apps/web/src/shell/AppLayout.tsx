@@ -840,7 +840,9 @@ function ShellFrame() {
   };
   const productName = translate("shell.navigation.productName");
   const title = pageTitle ??
-    (pathname.startsWith("/tasks/")
+    (creatingTask
+      ? translate("tasks.queue.newTask")
+      : pathname.startsWith("/tasks/")
       ? translate("shell.navigation.work")
       : productName);
   const destinations = primaryDestinations.filter((item) =>

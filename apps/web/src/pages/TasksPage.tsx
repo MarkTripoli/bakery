@@ -49,6 +49,7 @@ import {
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
+import { NewTaskQueued } from "./NewTaskQueued.tsx";
 import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
@@ -91,6 +92,7 @@ import {
   workSearch,
   type WorkStatus,
 } from "./work-address.ts";
+import { type QueueStage, stageTones } from "./task-stage.ts";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
@@ -126,41 +128,49 @@ export function TasksPage(
 ) {
   const scope = useProtectedScope();
   const scopeRestore = useRestoreOrganizationScope();
+  const { translate: t } = useI18n();
   const phone = useShellViewport() === "phone";
   const scopeKey = `${scope.sessionGeneration}:${scope.organizationId}`;
+  const [round, setRound] = useState(0);
+  const [queued, setQueued] = useState<
+    Readonly<{ taskId: string; title: string }> | null
+  >(null);
+  useEffect(() => {
+    if (!composing) setQueued(null);
+  }, [composing]);
   const draft = useMemo(
     (): { current: ComposerDraft | null } => ({ current: null }),
-    [scopeKey, composing, target?.versionId],
+    [scopeKey, composing, target?.versionId, round],
   );
   useEffect(() => () => draft.current?.uploads.close(), [draft]);
-  if (composing && phone) {
-    // Phones get the composer as a full page, not a panel beside the queue.
+  if (composing && queued !== null) {
+    return (
+      <NewTaskQueued
+        task={queued}
+        onAnother={() => {
+          setQueued(null);
+          setRound((count) => count + 1);
+        }}
+      />
+    );
+  }
+  if (composing) {
     return (
       <NewTaskComposer
-        key={`${scopeKey}:${target?.versionId}`}
+        key={`${scopeKey}:${target?.versionId}:${round}`}
         draft={draft}
-        layout="sheet"
+        onQueued={setQueued}
         target={target}
+        actions={phone ? undefined : (
+          <RouterLink to="/tasks" variant="quiet">
+            {t("tasks.composer.allTasks")}
+          </RouterLink>
+        )}
       />
     );
   }
   return taskId === undefined
-    ? (
-      <Inbox
-        key={scopeKey}
-        composer={composing
-          ? (
-            <NewTaskComposer
-              key={target?.versionId}
-              draft={draft}
-              layout="rail"
-              target={target}
-            />
-          )
-          : undefined}
-        scopeRestore={scopeRestore}
-      />
-    )
+    ? <Inbox key={scopeKey} scopeRestore={scopeRestore} />
     : (
       <Detail
         key={`${scope.sessionGeneration}:${scope.organizationId}:${taskId}`}
@@ -200,7 +210,6 @@ function useOnline() {
 }
 
 type TaskStatus = WorkStatus;
-type QueueStage = TaskStatus | "stopped";
 
 /** Queue group order: what needs a person first, then live, then waiting. */
 const groupOrder: readonly QueueStage[] = [
@@ -225,17 +234,6 @@ const viewStatuses: readonly TaskStatus[] = [
   "active",
   "queued",
 ];
-const stageTones: Record<QueueStage, UI.StatusDotTone> = {
-  draft: "neutral",
-  queued: "neutral",
-  active: "information",
-  waiting_input: "warning",
-  blocked: "warning",
-  completed: "success",
-  failed: "destructive",
-  canceled: "neutral",
-  stopped: "neutral",
-};
 
 function useTaskAge() {
   const { translate: t } = useI18n();
@@ -256,7 +254,6 @@ function useTaskAge() {
 
 function InboxResults(
   {
-    composer,
     cursors,
     entryKey,
     filters,
@@ -267,7 +264,6 @@ function InboxResults(
     onStatus,
     scopeRestore,
   }: {
-    composer?: ReactNode;
     scopeRestore: OrganizationScopeRestore;
     cursors: readonly (string | undefined)[];
     entryKey: string | undefined;
@@ -465,7 +461,6 @@ function InboxResults(
   return (
     <WorkQueueView
       layout={layout}
-      inspector={state === "forbidden" ? undefined : composer}
       state={state}
       filters={hideFilters ? undefined : filtersContent}
       groups={groups}
@@ -914,10 +909,7 @@ function TaskLiveReads(
 }
 
 function Inbox(
-  { composer, scopeRestore }: {
-    composer?: ReactNode;
-    scopeRestore: OrganizationScopeRestore;
-  },
+  { scopeRestore }: { scopeRestore: OrganizationScopeRestore },
 ) {
   const viewport = useShellViewport();
   const layout = viewport === "phone" ? "sheet" : "rail";
@@ -979,7 +971,6 @@ function Inbox(
   };
   return (
     <InboxResults
-      composer={composer}
       scopeRestore={scopeRestore}
       filters={filters}
       entryKey={entryKey}
@@ -1277,8 +1268,6 @@ export type WorkQueueViewProps = {
   detail?: WorkQueueInspectorDetail;
   filters?: ReactNode;
   groups: readonly WorkQueueGroup[];
-  /** Replaces the selected-task inspector, e.g. with the new-task composer. */
-  inspector?: ReactNode;
   layout: "rail" | "sheet";
   onOpen?: (event: MouseEvent<HTMLAnchorElement>, row: UI.TaskQueueRow) => void;
   onSelect?: (id: string) => void;
@@ -1301,7 +1290,6 @@ export function WorkQueueView(
     detail,
     filters,
     groups,
-    inspector,
     layout,
     onOpen,
     onSelect,
@@ -1329,14 +1317,7 @@ export function WorkQueueView(
       {statusStrip && layout === "rail" && (
         <ShellSlot name="statusStrip">{statusStrip}</ShellSlot>
       )}
-      {layout === "rail" && inspector && (
-        <ShellSlot name="inspector">
-          <UI.InspectorPanel label={t("tasks.composer.heading")}>
-            {inspector}
-          </UI.InspectorPanel>
-        </ShellSlot>
-      )}
-      {layout === "rail" && !inspector && selected && (
+      {layout === "rail" && selected && (
         <ShellSlot name="inspector">
           <UI.InspectorPanel
             label={selected.title}

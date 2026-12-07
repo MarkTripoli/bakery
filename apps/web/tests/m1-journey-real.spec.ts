@@ -1381,6 +1381,7 @@ test("P8 faults on a run: lost response, offline window, worker killed mid-run, 
   await expect(retry).toBeVisible({ timeout: 60_000 });
   expect(lost.lostResponses(), "the run response was lost once").toBe(1);
   await retry.click();
+  await page.getByRole("link", { name: "Open task", exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 60_000 });
   await lost.restore();
   const taskId = page.url().split("/").at(-1)!;
@@ -1516,6 +1517,7 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
     name: "Create task and start run",
     exact: true,
   }).click();
+  await page.getByRole("link", { name: "Open task", exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 60_000 });
   const cancelTaskId = page.url().split("/").at(-1)!;
   remember("cancelTaskId", cancelTaskId);
@@ -1566,6 +1568,7 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
     exact: true,
   })
     .click();
+  await page.getByRole("link", { name: "Open task", exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 60_000 });
   const recoverTaskId = page.url().split("/").at(-1)!;
   remember("recoverTaskId", recoverTaskId);

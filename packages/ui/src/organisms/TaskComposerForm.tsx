@@ -143,6 +143,8 @@ export type TaskComposerFormProps = {
   values: TaskComposerValues;
   titleError?: ReactNode;
   titleRefusals?: number;
+  repositoryError?: ReactNode;
+  repositoryRefusals?: number;
   descriptionError?: ReactNode;
   descriptionHint?: ReactNode;
   descriptionRefusals?: number;
@@ -157,6 +159,7 @@ export type TaskComposerFormProps = {
   onDiscard: () => void;
   /** Heading level, so a full-page phone composer can own the h1. */
   headingLevel?: 1 | 2 | 3;
+  intro?: ReactNode;
   submitBlock?: Readonly<{ describedBy?: string }>;
   workflowRequired?: boolean;
   submitState?: TaskComposerSubmitState;
@@ -170,6 +173,7 @@ export function TaskComposerForm(
   {
     approval,
     headingLevel = 2,
+    intro,
     labels,
     onChange,
     onDiscard,
@@ -184,6 +188,8 @@ export function TaskComposerForm(
     workflowRequired = false,
     submitState = "idle",
     titleError,
+    repositoryError,
+    repositoryRefusals = 0,
     titleRefusals = 0,
     descriptionError,
     descriptionHint,
@@ -205,10 +211,15 @@ export function TaskComposerForm(
     if (titleError) document.getElementById(`${id}-title`)?.focus();
   }, [id, titleError, titleRefusals]);
   useEffect(() => {
-    if (descriptionError && !titleError) {
+    if (repositoryError && !titleError) {
+      document.getElementById(`${id}-repository`)?.focus();
+    }
+  }, [id, repositoryError, repositoryRefusals, titleError]);
+  useEffect(() => {
+    if (descriptionError && !titleError && !repositoryError) {
       document.getElementById(`${id}-description`)?.focus();
     }
-  }, [id, descriptionError, descriptionRefusals, titleError]);
+  }, [id, descriptionError, descriptionRefusals, repositoryError, titleError]);
   const planning = planFirst?.checked === true;
   const chosen = presets.find((preset) => preset.id === values.presetId);
   const withWorkflow = !planning && chosen !== undefined;
@@ -226,9 +237,7 @@ export function TaskComposerForm(
     }`
     : "idle";
   const canSubmit = view === "ready" && submitState === "idle" &&
-    submitBlock === undefined &&
-    (repositoryFree || values.repositoryId !== "") &&
-    values.title.trim() !== "";
+    submitBlock === undefined;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
@@ -269,6 +278,7 @@ export function TaskComposerForm(
       onSubmit={submit}
     >
       <Heading id={headingId}>{labels.heading}</Heading>
+      {intro ? <Text variant="muted">{intro}</Text> : null}
       <div
         aria-atomic="true"
         aria-live="polite"
@@ -348,6 +358,7 @@ export function TaskComposerForm(
           appearance="field"
           disabled={inert}
           id={`${id}-repository`}
+          error={repositoryError}
           label={labels.repository}
           onChange={(event) => onChange("repositoryId", event.target.value)}
           options={[
@@ -472,7 +483,7 @@ export function TaskComposerForm(
           : descriptionHint}
         htmlFor={`${id}-description`}
         label={repositoryFree ? labels.brief : labels.description}
-        required={repositoryFree}
+        required
         variant="textarea"
       >
         <textarea
@@ -480,7 +491,7 @@ export function TaskComposerForm(
             ? `${id}-description-hint`
             : undefined}
           aria-invalid={descriptionError ? true : undefined}
-          aria-required={repositoryFree || undefined}
+          aria-required
           className="ui-text-input"
           id={`${id}-description`}
           onChange={(event) => onChange("description", event.target.value)}
