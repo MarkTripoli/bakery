@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   publishRowKey,
   publishStepId,
@@ -28,7 +29,7 @@ const target = {
 };
 const changed = { ...target, currentVersionId: moved, currentRevision: 3 };
 
-Deno.test("an unchanged file asks nothing before approval", () => {
+test("an unchanged file asks nothing before approval", () => {
   assertEquals(targetChoice(null), { kind: "quiet" });
   assertEquals(targetChoice(target), { kind: "quiet" });
   assertEquals(targetChoice({ ...changed, fileState: "trashed" }), {
@@ -36,7 +37,7 @@ Deno.test("an unchanged file asks nothing before approval", () => {
   });
 });
 
-Deno.test("a file that moved warns before approval", () => {
+test("a file that moved warns before approval", () => {
   assertEquals(targetChoice(changed), {
     kind: "movedBeforeApproval",
     name: "report.md",
@@ -45,7 +46,7 @@ Deno.test("a file that moved warns before approval", () => {
   });
 });
 
-Deno.test("an approved result waits for a choice and says whether the file moved", () => {
+test("an approved result waits for a choice and says whether the file moved", () => {
   assertEquals(targetChoice({ ...changed, state: "needs_choice" }), {
     kind: "choose",
     name: "report.md",
@@ -64,7 +65,7 @@ Deno.test("an approved result waits for a choice and says whether the file moved
   });
 });
 
-Deno.test("a trashed or deleted file offers no save", () => {
+test("a trashed or deleted file offers no save", () => {
   assertEquals(
     targetChoice({ ...target, state: "needs_choice", fileState: "trashed" }),
     { kind: "trashed", name: "report.md" },
@@ -82,7 +83,7 @@ Deno.test("a trashed or deleted file offers no save", () => {
   );
 });
 
-Deno.test("a file the approver can no longer open offers no save and is not called deleted", () => {
+test("a file the approver can no longer open offers no save and is not called deleted", () => {
   const hidden = {
     ...target,
     fileState: "hidden" as const,
@@ -104,7 +105,7 @@ Deno.test("a file the approver can no longer open offers no save and is not call
   );
 });
 
-Deno.test("the step that published the result is the one that waits", () => {
+test("the step that published the result is the one that waits", () => {
   const waiting = {
     ...changed,
     state: "needs_choice" as const,
@@ -124,7 +125,7 @@ Deno.test("the step that published the result is the one that waits", () => {
   assertEquals(publishStepId(null, steps), null);
 });
 
-Deno.test("the publish step says whether a choice is still possible", () => {
+test("the publish step says whether a choice is still possible", () => {
   const waiting = targetChoice({ ...changed, state: "needs_choice" });
   assertEquals(publishRowKey(waiting, false), "tasks.target.stepRow");
   assertEquals(publishRowKey(waiting, true), "tasks.target.stepRowUnsaved");
@@ -138,7 +139,7 @@ Deno.test("the publish step says whether a choice is still possible", () => {
   }
 });
 
-Deno.test("a saved result names the version or the new file", () => {
+test("a saved result names the version or the new file", () => {
   const saved = { ...target, state: "saved" as const, savedVersionId: moved };
   assertEquals(
     targetChoice({
@@ -163,7 +164,7 @@ Deno.test("a saved result names the version or the new file", () => {
   });
 });
 
-Deno.test("a person who may only view the file is not offered the save choices (#446)", () => {
+test("a person who may only view the file is not offered the save choices (#446)", () => {
   const waiting = { ...changed, state: "needs_choice" as const };
   assertEquals(targetChoice({ ...waiting, maySave: false }), {
     kind: "readOnly",

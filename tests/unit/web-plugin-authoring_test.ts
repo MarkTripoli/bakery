@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   authoringOutcome,
   checkAuthoringForm,
@@ -36,12 +37,12 @@ const attempt = (
   diagnostics: unknown[] = [],
 ) => ({ attemptNumber, outcome, diagnostics });
 
-Deno.test("the defaults are two dollars and three tries", () => {
+test("the defaults are two dollars and three tries", () => {
   assertEquals(DEFAULT_BUDGET, "2.00");
   assertEquals(DEFAULT_TRIES, 3);
 });
 
-Deno.test("a spend limit is read from plain money and kept inside the server's range", () => {
+test("a spend limit is read from plain money and kept inside the server's range", () => {
   assertEquals(normalizeBudget("2"), "2");
   assertEquals(normalizeBudget(" $2.50 "), "2.50");
   assertEquals(normalizeBudget("0.000001"), "0.000001");
@@ -55,7 +56,7 @@ Deno.test("a spend limit is read from plain money and kept inside the server's r
   assertEquals(normalizeBudget(""), null);
 });
 
-Deno.test("the form needs a request and at least one thing the plugin may do", () => {
+test("the form needs a request and at least one thing the plugin may do", () => {
   const empty = checkAuthoringForm({
     request: "   ",
     capabilities: [],
@@ -75,7 +76,7 @@ Deno.test("the form needs a request and at least one thing the plugin may do", (
   assertEquals(badBudget, { ok: false, errors: { budget: "invalid" } });
 });
 
-Deno.test("a good form becomes the request the server takes, in the contract's order of permissions", () => {
+test("a good form becomes the request the server takes, in the contract's order of permissions", () => {
   const checked = checkAuthoringForm({
     request: "  Remind me about renewals  ",
     capabilities: ["tools.invoke", "state.read"],
@@ -93,7 +94,7 @@ Deno.test("a good form becomes the request the server takes, in the contract's o
   });
 });
 
-Deno.test("a revision names the install it changes", () => {
+test("a revision names the install it changes", () => {
   const checked = checkAuthoringForm({
     request: "Also add a panel",
     capabilities: ["ui.panel"],
@@ -104,7 +105,7 @@ Deno.test("a revision names the install it changes", () => {
   assertEquals(checked.input.installId, "00000000-0000-4000-8000-0000000000aa");
 });
 
-Deno.test("each way a run ends has its own outcome", () => {
+test("each way a run ends has its own outcome", () => {
   assertEquals(authoringOutcome(run()), "ready");
   assertEquals(
     authoringOutcome(
@@ -122,7 +123,7 @@ Deno.test("each way a run ends has its own outcome", () => {
   assertEquals(authoringOutcome(run({ status: "running" })), "running");
 });
 
-Deno.test("a run blocked after the plugin was tried out and taken off again says so", () => {
+test("a run blocked after the plugin was tried out and taken off again says so", () => {
   const compensated = run({
     status: "blocked",
     events: [{ kind: "published" }, { kind: "compensated" }],
@@ -135,7 +136,7 @@ Deno.test("a run blocked after the plugin was tried out and taken off again says
   assertEquals(authoringOutcome(revisionBack), "rolledBack");
 });
 
-Deno.test("the try that passed is counted out of the tries allowed", () => {
+test("the try that passed is counted out of the tries allowed", () => {
   assertEquals(
     passedTry(run({
       attempts: [attempt(1, "failed"), attempt(2, "passed")],
@@ -151,7 +152,7 @@ Deno.test("the try that passed is counted out of the tries allowed", () => {
   );
 });
 
-Deno.test("the problems shown are the last try's, as plain sentences without repeats", () => {
+test("the problems shown are the last try's, as plain sentences without repeats", () => {
   const blocked = run({
     status: "blocked",
     attempts: [
@@ -172,7 +173,7 @@ Deno.test("the problems shown are the last try's, as plain sentences without rep
   assertEquals(lastCheckProblems(run()), []);
 });
 
-Deno.test("a permission id in a problem is said as the name the person ticked", () => {
+test("a permission id in a problem is said as the name the person ticked", () => {
   const nameOf = (capability: string) => `name of ${capability}`;
   assertEquals(
     plainProblem("asks for ui.page and jobs.schedule", nameOf),
@@ -184,7 +185,7 @@ Deno.test("a permission id in a problem is said as the name the person ticked", 
   );
 });
 
-Deno.test("a version knows the run that wrote it only when Bakery wrote it", () => {
+test("a version knows the run that wrote it only when Bakery wrote it", () => {
   const version = (
     sourceEvidence: unknown,
   ) => ({ sourceEvidence } as unknown as PluginVersion);
@@ -197,7 +198,7 @@ Deno.test("a version knows the run that wrote it only when Bakery wrote it", () 
   assertEquals(authoringRunOf(version(null)), null);
 });
 
-Deno.test("only permissions ticked now that were not there before are new", () => {
+test("only permissions ticked now that were not there before are new", () => {
   assertEquals(
     newPermissions(["state.read"], ["tools.invoke", "state.read", "ui.panel"]),
     ["ui.panel", "tools.invoke"],

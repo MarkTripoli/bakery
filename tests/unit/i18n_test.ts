@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertMatch, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   catalogs,
   catalogVersion,
@@ -19,7 +25,7 @@ import {
 } from "../../packages/i18n/scripts/pseudo.ts";
 import { validateCatalogSources } from "../../packages/i18n/scripts/validate-catalogs.ts";
 
-Deno.test("locale negotiation normalizes supported locales and falls back", () => {
+test("locale negotiation normalizes supported locales and falls back", () => {
   assertEquals(resolveLocale(["fr-CA", "en-GB"]), "en");
   assertEquals(resolveLocale(["en_xa"]), "en-XA");
   assertEquals(resolveLocale(["ar-xb"]), "ar-XB");
@@ -28,7 +34,7 @@ Deno.test("locale negotiation normalizes supported locales and falls back", () =
   assertEquals(directionForLocale("ar-XB"), "rtl");
 });
 
-Deno.test("translator formats ICU plural and select arguments", () => {
+test("translator formats ICU plural and select arguments", () => {
   const translate = createTranslator({ locale: "en", surface: "unit" });
   assertEquals(translate("core.actions.items", { count: 0 }), "No items");
   assertEquals(translate("core.actions.items", { count: 1 }), "1 item");
@@ -39,7 +45,7 @@ Deno.test("translator formats ICU plural and select arguments", () => {
   );
 });
 
-Deno.test("pseudo catalogs expand copy, preserve arguments, and expose RTL", () => {
+test("pseudo catalogs expand copy, preserve arguments, and expose RTL", () => {
   const english = createTranslator({ locale: "en" })("shell.health.version", {
     version: "1.2.3",
   });
@@ -58,7 +64,7 @@ Deno.test("pseudo catalogs expand copy, preserve arguments, and expose RTL", () 
   assert(bidi.includes("request-7"));
 });
 
-Deno.test("Intl helpers format number, date, and list deterministically", () => {
+test("Intl helpers format number, date, and list deterministically", () => {
   assertEquals(formatNumber(1234.5, "en"), "1,234.5");
   assertEquals(
     formatDate(new Date("2020-01-02T03:04:05Z"), "en", {
@@ -75,14 +81,14 @@ Deno.test("Intl helpers format number, date, and list deterministically", () => 
   );
 });
 
-Deno.test("catalogs retain key and ICU argument parity", () => {
+test("catalogs retain key and ICU argument parity", () => {
   const expected = [...messageKeys].sort();
   for (const catalog of Object.values(catalogs)) {
     assertEquals(Object.keys(catalog).sort(), expected);
   }
 });
 
-Deno.test("missing-key fallback telemetry never contains message arguments", () => {
+test("missing-key fallback telemetry never contains message arguments", () => {
   const pseudo = catalogs["en-XA"] as Record<string, string>;
   const key = "shell.health.version";
   const retained = pseudo[key];
@@ -109,7 +115,7 @@ Deno.test("missing-key fallback telemetry never contains message arguments", () 
   }
 });
 
-Deno.test("unknown keys fail closed after redacted telemetry", () => {
+test("unknown keys fail closed after redacted telemetry", () => {
   const events: unknown[] = [];
   const translate = createTranslator({
     locale: "en",
@@ -129,7 +135,7 @@ Deno.test("unknown keys fail closed after redacted telemetry", () => {
   }]);
 });
 
-Deno.test("catalog validation rejects drift, escapes, duplicates, and rich tags", () => {
+test("catalog validation rejects drift, escapes, duplicates, and rich tags", () => {
   const errors = validateCatalogSources({
     en:
       '{"core.actions.open":"Open {name}","core.actions.open":"Again {name}","outside.key":"<b>unsafe</b>"}',
@@ -145,7 +151,7 @@ Deno.test("catalog validation rejects drift, escapes, duplicates, and rich tags"
   assert(errors.some((error) => error.includes("ICU argument drift")));
 });
 
-Deno.test("pseudo generator expands en-XA by 35% and keeps ICU arguments", () => {
+test("pseudo generator expands en-XA by 35% and keeps ICU arguments", () => {
   for (
     const source of [
       "Save",
@@ -170,7 +176,7 @@ Deno.test("pseudo generator expands en-XA by 35% and keeps ICU arguments", () =>
   assertEquals(pseudoBidi("Save"), "⟪Save⟫");
 });
 
-Deno.test("pseudo generator fills only missing rows", () => {
+test("pseudo generator fills only missing rows", () => {
   const filled = fillMissingRows(
     { "settings.a": "Alpha", "settings.b": "Beta" },
     { "settings.a": "kept as is" },
@@ -179,7 +185,7 @@ Deno.test("pseudo generator fills only missing rows", () => {
   assertEquals(filled, { "settings.a": "kept as is", "settings.b": "⟪Beta⟫" });
 });
 
-Deno.test("a pseudo row made from an earlier English text fails as stale", () => {
+test("a pseudo row made from an earlier English text fails as stale", () => {
   const sources = (xa: string, xb: string) => ({
     en: JSON.stringify({ "artifact.version.label": "Version {revision}" }),
     "en-XA": JSON.stringify({ "artifact.version.label": xa }),
@@ -213,7 +219,7 @@ Deno.test("a pseudo row made from an earlier English text fails as stale", () =>
   );
 });
 
-Deno.test("new namespaces must carry generated pseudo rows", () => {
+test("new namespaces must carry generated pseudo rows", () => {
   const sources = (xa: string, xb: string) => ({
     en: JSON.stringify({ "settings.title": "Appearance" }),
     "en-XA": JSON.stringify({ "settings.title": xa }),

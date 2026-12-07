@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   archiveCounts,
   archivedDuration,
@@ -86,7 +87,7 @@ const status = (
     status: { fromStatus: null, toStatus, reason },
   });
 
-Deno.test("a turn starts at every message and owns the work after it", () => {
+test("a turn starts at every message and owns the work after it", () => {
   const { turns } = buildSessionThread([
     said(1, "person"),
     said(2, "agent"),
@@ -100,7 +101,7 @@ Deno.test("a turn starts at every message and owns the work after it", () => {
   assertEquals(turns[1].counts, { steps: 2, files: 1, failed: 0 });
 });
 
-Deno.test("work before the first message keeps a turn with no message", () => {
+test("work before the first message keeps a turn with no message", () => {
   const { turns } = buildSessionThread([
     tool(1, "c1", "completed"),
     said(2, "agent"),
@@ -110,7 +111,7 @@ Deno.test("work before the first message keeps a turn with no message", () => {
   assertEquals(turns[0].steps.length, 1);
 });
 
-Deno.test("a delivery receipt annotates the person message and is not a row", () => {
+test("a delivery receipt annotates the person message and is not a row", () => {
   const { turns } = buildSessionThread([
     said(1, "person"),
     item(2, "delivered_input", {
@@ -124,7 +125,7 @@ Deno.test("a delivery receipt annotates the person message and is not a row", ()
   assertEquals(turns[1].receipt, false);
 });
 
-Deno.test("a tool's started and finished events are one line with the latest phase", () => {
+test("a tool's started and finished events are one line with the latest phase", () => {
   const { turns } = buildSessionThread([
     said(1, "agent"),
     tool(2, "c1", "started"),
@@ -139,7 +140,7 @@ Deno.test("a tool's started and finished events are one line with the latest pha
   assertEquals(turns[0].counts.failed, 1);
 });
 
-Deno.test("consecutive terminal items are one block, and stderr marks it", () => {
+test("consecutive terminal items are one block, and stderr marks it", () => {
   const { turns } = buildSessionThread([
     said(1, "agent"),
     out(2, "stdout", "one\ntwo"),
@@ -156,7 +157,7 @@ Deno.test("consecutive terminal items are one block, and stderr marks it", () =>
   assertEquals((steps[2] as { errors: boolean }).errors, false);
 });
 
-Deno.test("usage is a total for the turn, not a step", () => {
+test("usage is a total for the turn, not a step", () => {
   const { turns } = buildSessionThread([
     said(1, "agent"),
     item(2, "usage", {
@@ -172,7 +173,7 @@ Deno.test("usage is a total for the turn, not a step", () => {
   assertEquals(Math.round((turns[0].usage?.costUsd ?? 0) * 10000), 42);
 });
 
-Deno.test("finished, failed and interrupted end the session; others are lines", () => {
+test("finished, failed and interrupted end the session; others are lines", () => {
   const running = buildSessionThread([said(1, "agent"), status(2, "active")]);
   assertEquals(running.end, null);
   assertEquals(running.turns[0].steps.map((step) => step.kind), ["status"]);
@@ -190,7 +191,7 @@ Deno.test("finished, failed and interrupted end the session; others are lines", 
   }
 });
 
-Deno.test("a redacted item is a redacted line whatever it was", () => {
+test("a redacted item is a redacted line whatever it was", () => {
   const { turns } = buildSessionThread([
     said(1, "agent"),
     { ...file(2, "secret.ts"), redacted: true },
@@ -198,7 +199,7 @@ Deno.test("a redacted item is a redacted line whatever it was", () => {
   assertEquals(turns[0].steps.map((step) => step.kind), ["redacted"]);
 });
 
-Deno.test("work opens by default for the live turn and for any failure", () => {
+test("work opens by default for the live turn and for any failure", () => {
   const { turns } = buildSessionThread([
     said(1, "agent"),
     file(2, "a.ts"),
@@ -214,7 +215,7 @@ Deno.test("work opens by default for the live turn and for any failure", () => {
   assertEquals(opensByDefault(turns[2], true, false), false);
 });
 
-Deno.test("a finished or failed step's archived thread starts closed, even with a failure (#442 M2)", () => {
+test("a finished or failed step's archived thread starts closed, even with a failure (#442 M2)", () => {
   const { turns } = buildSessionThread([
     said(1, "agent"),
     tool(2, "c1", "failed"),
@@ -223,7 +224,7 @@ Deno.test("a finished or failed step's archived thread starts closed, even with 
   assertEquals(opensByDefault(turns[0], true, false, true), false);
 });
 
-Deno.test("a path splits into a folder that may truncate and a name that never does", () => {
+test("a path splits into a folder that may truncate and a name that never does", () => {
   assertEquals(splitPath("apps/server/retry.ts"), {
     folder: "apps/server/",
     name: "retry.ts",
@@ -231,7 +232,7 @@ Deno.test("a path splits into a folder that may truncate and a name that never d
   assertEquals(splitPath("README.md"), { folder: "", name: "README.md" });
 });
 
-Deno.test("usage is formatted with the reader's number and currency rules", () => {
+test("usage is formatted with the reader's number and currency rules", () => {
   const usage = { inputTokens: 1240, outputTokens: 860, costUsd: 0.0042 };
   assertEquals(formatUsage("en-US", usage), {
     inputTokens: "1,240",
@@ -242,7 +243,7 @@ Deno.test("usage is formatted with the reader's number and currency rules", () =
   assertEquals(MAX_STEP_LINES, 30);
 });
 
-Deno.test("a step's thread shows the newest live session, else the newest", () => {
+test("a step's thread shows the newest live session, else the newest", () => {
   const old = {
     id: "a",
     status: "finished",
@@ -263,7 +264,7 @@ Deno.test("a step's thread shows the newest live session, else the newest", () =
   assertEquals(pickSession([]), null);
 });
 
-Deno.test("the now line follows the status, naming the running tool and the reason", () => {
+test("the now line follows the status, naming the running tool and the reason", () => {
   const running = buildSessionThread([
     said(1, "agent"),
     tool(2, "c1", "completed"),
@@ -292,7 +293,7 @@ Deno.test("the now line follows the status, naming the running tool and the reas
   }
 });
 
-Deno.test("times are short, relative and carry the exact instant", () => {
+test("times are short, relative and carry the exact instant", () => {
   const now = new Date("2026-11-18T12:00:00.000Z");
   const fifteen = relativeTime("2026-11-18T11:45:00.000Z", "en-US", now);
   assertEquals(fifteen.exact, "2026-11-18T11:45:00.000Z");
@@ -300,7 +301,7 @@ Deno.test("times are short, relative and carry the exact instant", () => {
   assertEquals(relativeTime("not a time", "en-US", now).label, "not a time");
 });
 
-Deno.test("the feed window keeps order, replaces a repeat and says when it cut", () => {
+test("the feed window keeps order, replaces a repeat and says when it cut", () => {
   const at = (sequence: number, text = "a") =>
     ({
       ...said(sequence, "agent"),
@@ -345,7 +346,7 @@ Deno.test("the feed window keeps order, replaces a repeat and says when it cut",
   assertEquals(cut.truncated(), true);
 });
 
-Deno.test("the reconnect wait doubles from one second and stops at fifteen", () => {
+test("the reconnect wait doubles from one second and stops at fifteen", () => {
   assertEquals([0, 1, 2, 3, 4, 5, 6].map(backoffDelay), [
     1_000,
     2_000,
@@ -357,7 +358,7 @@ Deno.test("the reconnect wait doubles from one second and stops at fifteen", () 
   ]);
 });
 
-Deno.test("an ended session with no kept messages says how it ended, a live one waits for them (#442)", () => {
+test("an ended session with no kept messages says how it ended, a live one waits for them (#442)", () => {
   assertEquals(emptyThreadCopy("finished"), {
     title: "session.thread.empty.finished",
   });
@@ -444,7 +445,7 @@ const toolLines = [
   }),
 ];
 
-Deno.test("a finished Claude step reads its stdout stream-json, never the raw JSON (#442 M2)", async () => {
+test("a finished Claude step reads its stdout stream-json, never the raw JSON (#442 M2)", async () => {
   const real = await readFile(claudeFixture, "utf8");
   const [init, retry, ...rest] = real.trimEnd().split("\n");
   const stdout = [init, retry, ...toolLines, ...rest].join("\n") + "\n";
@@ -485,7 +486,7 @@ Deno.test("a finished Claude step reads its stdout stream-json, never the raw JS
   assertEquals(opensByDefault(model.turns[0], true, false), false);
 });
 
-Deno.test("a finished Claude thread shows its final answer once, as the result (#442 QA4)", async () => {
+test("a finished Claude thread shows its final answer once, as the result (#442 QA4)", async () => {
   for (const name of ["quota-rate-limit", "quota-billing"]) {
     const stdout = await readFile(
       new URL(`../fixtures/claude-stream/${name}.jsonl`, import.meta.url),
@@ -509,7 +510,7 @@ Deno.test("a finished Claude thread shows its final answer once, as the result (
   }
 });
 
-Deno.test("a Claude result record with is_error is a failed result (#442)", async () => {
+test("a Claude result record with is_error is a failed result (#442)", async () => {
   const stdout = await readFile(
     new URL(
       "../fixtures/claude-stream/quota-rate-limit.jsonl",
@@ -527,7 +528,7 @@ Deno.test("a Claude result record with is_error is a failed result (#442)", asyn
   assertEquals(answer?.kind === "result" && answer.failed, true);
 });
 
-Deno.test("a Claude result record without is_error is a passed result (#442)", () => {
+test("a Claude result record without is_error is a passed result (#442)", () => {
   const steps = archivedOutputSteps([
     archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
       channel: "stdout",
@@ -540,7 +541,7 @@ Deno.test("a Claude result record without is_error is a passed result (#442)", (
   );
 });
 
-Deno.test("a Pi answer that ended on stopReason error is a failed result (#442)", () => {
+test("a Pi answer that ended on stopReason error is a failed result (#442)", () => {
   const steps = archivedOutputSteps([
     archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
       channel: "stdout",
@@ -560,7 +561,7 @@ Deno.test("a Pi answer that ended on stopReason error is a failed result (#442)"
   );
 });
 
-Deno.test("consecutive stored stderr parts are one Output row and a blank one is dropped (#442 QA6)", () => {
+test("consecutive stored stderr parts are one Output row and a blank one is dropped (#442 QA6)", () => {
   const steps = archivedOutputSteps([
     archivedRead("55555555-5555-4555-8555-555555555555", true, [
       [{ channel: "stderr", text: "warn: slow disk\n" }],
@@ -581,7 +582,7 @@ Deno.test("consecutive stored stderr parts are one Output row and a blank one is
   );
 });
 
-Deno.test("a stdout line that is not stream-json is one unreadable row (#442 M2)", () => {
+test("a stdout line that is not stream-json is one unreadable row (#442 M2)", () => {
   const steps = archivedOutputSteps([
     archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
       channel: "stdout",
@@ -591,7 +592,7 @@ Deno.test("a stdout line that is not stream-json is one unreadable row (#442 M2)
   assertEquals(steps.map((step) => step.kind), ["unreadable"]);
 });
 
-Deno.test("an open stream or a thread with turns keeps the archive out (#442 F6)", () => {
+test("an open stream or a thread with turns keeps the archive out (#442 F6)", () => {
   assertEquals(
     archivedOutputSteps([
       archivedRead("66666666-6666-4666-8666-666666666666", false, [[{
@@ -759,7 +760,7 @@ const noRawJson = (steps: ReturnType<typeof archivedOutputSteps>) =>
     step.text.includes('"type"')
   );
 
-Deno.test("a finished Codex step reads its exec --json events, never the raw JSON (#442 M2)", () => {
+test("a finished Codex step reads its exec --json events, never the raw JSON (#442 M2)", () => {
   const steps = archivedOutputSteps([
     archivedRead("88888888-8888-4888-8888-888888888888", true, [[{
       channel: "stdout",
@@ -794,7 +795,7 @@ Deno.test("a finished Codex step reads its exec --json events, never the raw JSO
   assertEquals(archiveCounts(steps), { messages: 1, tools: 2 });
 });
 
-Deno.test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)", () => {
+test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)", () => {
   const steps = archivedOutputSteps([
     archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
       channel: "stdout",
@@ -820,7 +821,7 @@ Deno.test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)
   assertEquals(noRawJson(steps), false);
 });
 
-Deno.test("a real stored Pi run reads as one agent message and its tool call (#442)", async () => {
+test("a real stored Pi run reads as one agent message and its tool call (#442)", async () => {
   const stored = await readFile(
     new URL("../fixtures/pi-stream/stored-stdout.jsonl", import.meta.url),
     "utf8",
@@ -840,7 +841,7 @@ Deno.test("a real stored Pi run reads as one agent message and its tool call (#4
   assertEquals(archiveCounts(steps), { messages: 1, tools: 1 });
 });
 
-Deno.test("a JSON line no harness writes is one unreadable row (#442 M2)", () => {
+test("a JSON line no harness writes is one unreadable row (#442 M2)", () => {
   const steps = archivedOutputSteps([
     archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
       channel: "stdout",

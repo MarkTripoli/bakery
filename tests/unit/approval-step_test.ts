@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import {
@@ -42,7 +43,7 @@ const compile = (step: unknown) =>
 const savedStep = (definition: Record<string, unknown>) =>
   (definition.steps as Record<string, unknown>[])[0];
 
-Deno.test("an Ask a person step saves only what differs from the defaults", () => {
+test("an Ask a person step saves only what differs from the defaults", () => {
   assertEquals(approvalInput(NEW_APPROVAL), null);
   assertEquals(
     savedStep(definitionOf({ steps: [] }, [ask()])),
@@ -60,7 +61,7 @@ Deno.test("an Ask a person step saves only what differs from the defaults", () =
   });
 });
 
-Deno.test("a filled step compiles, and one with no question is refused at the question", async () => {
+test("a filled step compiles, and one with no question is refused at the question", async () => {
   const filled = await compile(savedStep(definitionOf({ steps: [] }, [
     ask({ ...NEW_APPROVAL, prompt: "Merge $input.x once \$5 is paid?" }),
   ])));
@@ -74,13 +75,13 @@ Deno.test("a filled step compiles, and one with no question is refused at the qu
   );
 });
 
-Deno.test("what a person typed reads back as typed", () => {
+test("what a person typed reads back as typed", () => {
   const typed = { ...NEW_APPROVAL, prompt: "$input.x is it?" };
   const node = savedStep(definitionOf({ steps: [] }, [ask(typed)]));
   assertEquals(approvalOfNode(node), typed);
 });
 
-Deno.test("a question written in code is not editable in the panel", () => {
+test("a question written in code is not editable in the panel", () => {
   for (
     const input of [
       { prompt: "$plan.artifact" },
@@ -94,7 +95,7 @@ Deno.test("a question written in code is not editable in the panel", () => {
   }
 });
 
-Deno.test("an untouched step keeps its authored node, and an edit is one undo step", () => {
+test("an untouched step keeps its authored node, and an edit is one undo step", () => {
   const node = {
     id: "ask",
     uses: "human.approval",
@@ -125,7 +126,7 @@ Deno.test("an untouched step keeps its authored node, and an edit is one undo st
   );
 });
 
-Deno.test("an empty question and a person who left are the two problems", () => {
+test("an empty question and a person who left are the two problems", () => {
   assertEquals(approvalProblems(NEW_APPROVAL, PEOPLE), [
     { field: "prompt", kind: "promptEmpty", name: "" },
   ]);
@@ -145,7 +146,7 @@ Deno.test("an empty question and a person who left are the two problems", () => 
   );
 });
 
-Deno.test("the card names one person, the first and the rest, or the owner", () => {
+test("the card names one person, the first and the rest, or the owner", () => {
   assertEquals(askedWho([], PEOPLE), { kind: "owner" });
   assertEquals(askedWho([DANA], PEOPLE), { kind: "one", name: "Dana Okafor" });
   assertEquals(askedWho([DANA, LEE], PEOPLE), {
@@ -156,7 +157,7 @@ Deno.test("the card names one person, the first and the rest, or the owner", () 
   assertEquals(askedWho([DANA, LEE], null), { kind: "count", count: 2 });
 });
 
-Deno.test("a run of typing in one field is one step to undo", () => {
+test("a run of typing in one field is one step to undo", () => {
   let state = editorStateOf([ask()]);
   for (const prompt of ["S", "Sh", "Ship"]) {
     state = editorReducer(state, {

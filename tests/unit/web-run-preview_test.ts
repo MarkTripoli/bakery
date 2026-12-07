@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   minutesLeft,
   newerHeadSha,
@@ -25,7 +26,7 @@ const base: RunPreviewResponse = {
 };
 const at = "2026-11-20T11:00:00.000Z";
 
-Deno.test("the card is absent without a preview and otherwise says exactly what the server read", () => {
+test("the card is absent without a preview and otherwise says exactly what the server read", () => {
   assertEquals(previewCardState(null, true), null);
   assertEquals(previewCardState(undefined, true), null);
   assertEquals(previewCardState(base, true), {
@@ -97,7 +98,7 @@ Deno.test("the card is absent without a preview and otherwise says exactly what 
   });
 });
 
-Deno.test("a deployment with no preview address shows Not set up, whatever the preview was", () => {
+test("a deployment with no preview address shows Not set up, whatever the preview was", () => {
   assertEquals(previewCardState(base, false), { kind: "unavailable" });
   assertEquals(
     previewCardState(
@@ -110,7 +111,7 @@ Deno.test("a deployment with no preview address shows Not set up, whatever the p
   assertEquals(previewCardState(base, undefined)?.kind, "running");
 });
 
-Deno.test("time left, commit and session length are plain", () => {
+test("time left, commit and session length are plain", () => {
   const now = new Date("2026-11-20T11:30:00.000Z");
   assertEquals(minutesLeft(base.expiresAt, now), 30);
   assertEquals(minutesLeft("2026-11-20T11:30:01.000Z", now), 1);
@@ -124,7 +125,7 @@ Deno.test("time left, commit and session length are plain", () => {
   assertEquals(sessionLength(60), { unit: "minute", count: 1 });
 });
 
-Deno.test("an older commit is said only for a live preview and the change's open pull request at another commit", () => {
+test("an older commit is said only for a live preview and the change's open pull request at another commit", () => {
   const running = previewCardState(base, true);
   const head = "b".repeat(40);
   // The change moved on: the notice names the new head.

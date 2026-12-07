@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { WorkerAttemptResponse } from "../../apps/web/src/api/client.ts";
 import {
   placeOf,
@@ -25,12 +26,12 @@ const ATTEMPT = {
   createdAt: "2026-11-20T10:00:00.000Z",
 } as unknown as WorkerAttemptResponse;
 
-Deno.test("free is the total minus the server's running count, never below zero (#70)", () => {
+test("free is the total minus the server's running count, never below zero (#70)", () => {
   assertEquals(slotsOf(3, 2).free, 1);
   assertEquals(slotsOf(1, 3), { slots: 1, running: 3, free: 0 });
 });
 
-Deno.test("a row says the design's state, so work whose lease ran out is never Running (#70)", () => {
+test("a row says the design's state, so work whose lease ran out is never Running (#70)", () => {
   const cases = [
     ["leased", "active", "running"],
     ["running", "active", "running"],
@@ -49,7 +50,7 @@ Deno.test("a row says the design's state, so work whose lease ran out is never R
   }
 });
 
-Deno.test("only stopping, lost contact and unknown carry a sentence (#70)", () => {
+test("only stopping, lost contact and unknown carry a sentence (#70)", () => {
   const known = { hasTask: true, silentSince: true };
   assertEquals(stateLineKey("running", known), null);
   assertEquals(stateLineKey("completed", known), null);
@@ -66,13 +67,13 @@ Deno.test("only stopping, lost contact and unknown carry a sentence (#70)", () =
   );
 });
 
-Deno.test("an unknown work state falls back to now (#70)", () => {
+test("an unknown work state falls back to now (#70)", () => {
   assertEquals(workState("finished"), "finished");
   assertEquals(workState("needs_attention"), "needs_attention");
   assertEquals(workState("elsewhere"), "now");
 });
 
-Deno.test("work with no task gets a plain name, and a step links only when both ids exist (#70)", () => {
+test("work with no task gets a plain name, and a step links only when both ids exist (#70)", () => {
   assertEquals(placeOf(ATTEMPT), {
     kind: "taskless",
     nameKey: "machines.work.taskless.repository",

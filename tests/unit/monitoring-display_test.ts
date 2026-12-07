@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   TelemetryDestination,
   TelemetryDestinationList,
@@ -69,7 +70,7 @@ const SAVED = {
   version: 2,
 } as unknown as TelemetryDestination;
 
-Deno.test("the kinds and measurements are read from the list, and a malformed kind is left out", () => {
+test("the kinds and measurements are read from the list, and a malformed kind is left out", () => {
   const kinds = kindsOf(LIST);
   assertEquals(kinds.map((kind) => kind.kind), ["otlp"]);
   assertEquals(kinds[0].fields.map((field) => field.secret), [
@@ -84,7 +85,7 @@ Deno.test("the kinds and measurements are read from the list, and a malformed ki
   ]);
 });
 
-Deno.test("a new form ticks what the kind can take, and a kind cannot take the rest", () => {
+test("a new form ticks what the kind can take, and a kind cannot take the rest", () => {
   const [kind] = kindsOf(LIST);
   const infos = measurementsOf(LIST);
   assertEquals(blankDraft(kind, infos).measurements, ["results", "health"]);
@@ -95,7 +96,7 @@ Deno.test("a new form ticks what the kind can take, and a kind cannot take the r
   assertEquals(unavailableFor(kind, infos[1]), null);
 });
 
-Deno.test("a new destination needs a name, a measurement and its required fields", () => {
+test("a new destination needs a name, a measurement and its required fields", () => {
   const [kind] = kindsOf(LIST);
   const blank = blankDraft(kind, measurementsOf(LIST));
   assertEquals(formProblem(null, kind, blank), "name");
@@ -114,7 +115,7 @@ Deno.test("a new destination needs a name, a measurement and its required fields
   );
 });
 
-Deno.test("changing the address of a destination with a saved secret asks for the secret again", () => {
+test("changing the address of a destination with a saved secret asks for the secret again", () => {
   const [kind] = kindsOf(LIST);
   const draft = draftOfDestination(SAVED, kind);
   assertEquals(reenterNeeded(SAVED, kind, draft), false);
@@ -134,7 +135,7 @@ Deno.test("changing the address of a destination with a saved secret asks for th
   assertEquals(formProblem(SAVED, kind, again), null);
 });
 
-Deno.test("a save sends every value for a new destination and only the changed ones for a saved one", () => {
+test("a save sends every value for a new destination and only the changed ones for a saved one", () => {
   const [kind] = kindsOf(LIST);
   const blank = { ...blankDraft(kind, measurementsOf(LIST)), name: "x" };
   assertEquals(
@@ -159,7 +160,7 @@ Deno.test("a save sends every value for a new destination and only the changed o
   );
 });
 
-Deno.test("a 422's issues are read into messages by field", () => {
+test("a 422's issues are read into messages by field", () => {
   assertEquals(
     issuesByField([
       { path: "/values/address", message: "Enter the address." },
@@ -174,7 +175,7 @@ Deno.test("a 422's issues are read into messages by field", () => {
   );
 });
 
-Deno.test("providers are read from the list, and a malformed one is left out", () => {
+test("providers are read from the list, and a malformed one is left out", () => {
   const providers = providersOf({
     providers: [
       {
@@ -192,7 +193,7 @@ Deno.test("providers are read from the list, and a malformed one is left out", (
   assertEquals(providers[0].prefill, { address: "https://api.honeycomb.io" });
 });
 
-Deno.test("a new draft starts with the provider's own values", () => {
+test("a new draft starts with the provider's own values", () => {
   const [kind] = kindsOf(LIST);
   const draft = blankDraft(kind, measurementsOf(LIST), {
     address: "https://api.honeycomb.io",
@@ -201,7 +202,7 @@ Deno.test("a new draft starts with the provider's own values", () => {
   assertEquals(draft.values.headerName, "");
 });
 
-Deno.test("a destination shows its saved provider, else its kind's first, never a guess", () => {
+test("a destination shows its saved provider, else its kind's first, never a guess", () => {
   const providers = providersOf({
     providers: [
       {
@@ -239,7 +240,7 @@ Deno.test("a destination shows its saved provider, else its kind's first, never 
   );
 });
 
-Deno.test("the state counts read as numbers and a missing one is zero", () => {
+test("the state counts read as numbers and a missing one is zero", () => {
   assertEquals(
     stateCountsOf(
       {

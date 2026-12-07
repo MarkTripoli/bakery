@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { parseDiff } from "../../packages/ui/src/code-diff.ts";
 
 const PATCH = [
@@ -20,7 +21,7 @@ const PATCH = [
   "+y",
 ].join("\n");
 
-Deno.test("a patch is read as files with their paths, counts and typed lines", () => {
+test("a patch is read as files with their paths, counts and typed lines", () => {
   const [first, second] = parseDiff(PATCH);
   assertEquals(first?.path, "src/a.ts");
   assertEquals([first?.added, first?.removed], [2, 1]);
@@ -37,7 +38,7 @@ Deno.test("a patch is read as files with their paths, counts and typed lines", (
   assertEquals([second?.added, second?.removed], [1, 1]);
 });
 
-Deno.test("a diff body with no file headers is one unnamed file", () => {
+test("a diff body with no file headers is one unnamed file", () => {
   const files = parseDiff("-old line\n+new line\n unchanged");
   assertEquals(files.length, 1);
   assertEquals(files[0]?.path, "");
@@ -48,7 +49,7 @@ Deno.test("a diff body with no file headers is one unnamed file", () => {
   ]);
 });
 
-Deno.test("a removed line that starts with dashes is a removal, not a header", () => {
+test("a removed line that starts with dashes is a removal, not a header", () => {
   const [file] = parseDiff(
     "--- a/x.md\n+++ b/x.md\n@@ -1,2 +1,1 @@\n--- rule\n+kept\n",
   );

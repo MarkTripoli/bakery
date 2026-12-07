@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { QueryClient } from "../../apps/web/node_modules/@tanstack/react-query/build/modern/index.js";
 import {
   type ArtifactCommentResponse,
@@ -55,7 +56,7 @@ function transport(response: unknown) {
 }
 
 for (const acrossVersions of [false, true]) {
-  Deno.test(`lists ${acrossVersions ? "artifact" : "version"} comments when filters and abort signal are supplied`, async () => {
+  test(`lists ${acrossVersions ? "artifact" : "version"} comments when filters and abort signal are supplied`, async () => {
     const page = { items: [comment], nextCursor: "next" };
     const { client, requests, signals } = transport(page);
     const controller = new AbortController();
@@ -99,7 +100,7 @@ for (const acrossVersions of [false, true]) {
   });
 }
 
-Deno.test("creates a reply when root and stable idempotency key are supplied", async () => {
+test("creates a reply when root and stable idempotency key are supplied", async () => {
   const { client, requests } = transport({
     ...comment,
     rootId: commentId,
@@ -124,7 +125,7 @@ Deno.test("creates a reply when root and stable idempotency key are supplied", a
   assertEquals(await requests[0]?.json(), input);
 });
 
-Deno.test("resolves a root when its If-Match version is supplied", async () => {
+test("resolves a root when its If-Match version is supplied", async () => {
   const { client, requests } = transport({ ...comment, status: "resolved" });
 
   const result = await client.updateArtifactComment({
@@ -146,7 +147,7 @@ Deno.test("resolves a root when its If-Match version is supplied", async () => {
   assertEquals(await requests[0]?.json(), { resolved: true });
 });
 
-Deno.test("pins an artifact when CAS and idempotency headers are supplied", async () => {
+test("pins an artifact when CAS and idempotency headers are supplied", async () => {
   const artifact: ArtifactPinResponse = {
     id: artifactId,
     pinned: true,
@@ -175,7 +176,7 @@ Deno.test("pins an artifact when CAS and idempotency headers are supplied", asyn
   assertEquals(await requests[0]?.json(), { pinned: true });
 });
 
-Deno.test("rejects comment mutation before transport when CAS is empty", async () => {
+test("rejects comment mutation before transport when CAS is empty", async () => {
   const { client, requests } = transport(comment);
 
   const result = await client.updateArtifactComment({
@@ -193,7 +194,7 @@ Deno.test("rejects comment mutation before transport when CAS is empty", async (
   assertEquals(requests.length, 0);
 });
 
-Deno.test("rejects malformed comment payload when server claims success", async () => {
+test("rejects malformed comment payload when server claims success", async () => {
   const { client } = transport({
     items: [{ id: commentId }],
     nextCursor: null,
@@ -210,7 +211,7 @@ Deno.test("rejects malformed comment payload when server claims success", async 
   });
 });
 
-Deno.test("sends selected root versions when agent request is created", async () => {
+test("sends selected root versions when agent request is created", async () => {
   const message: MessageResponse = {
     id: artifactId,
     conversationId,
@@ -259,7 +260,7 @@ for (const acrossVersions of [false, true]) {
   const build = acrossVersions
     ? artifactCommentsAcrossVersionsQueryOptions
     : artifactCommentsQueryOptions;
-  Deno.test(`isolates ${acrossVersions ? "artifact" : "version"} comment keys when scope or filters change`, () => {
+  test(`isolates ${acrossVersions ? "artifact" : "version"} comment keys when scope or filters change`, () => {
     const { client } = transport({ items: [], nextCursor: null });
     const scope = { organizationId, sessionGeneration: 4 };
     const input = {
@@ -310,7 +311,7 @@ for (const acrossVersions of [false, true]) {
   });
 }
 
-Deno.test("rejects comments query before transport when organization is missing", async () => {
+test("rejects comments query before transport when organization is missing", async () => {
   const { client, requests } = transport({ items: [], nextCursor: null });
   const queryClient = new QueryClient();
 
@@ -328,7 +329,7 @@ Deno.test("rejects comments query before transport when organization is missing"
   }
 });
 
-Deno.test("aborts comment transport when query is cancelled", async () => {
+test("aborts comment transport when query is cancelled", async () => {
   let signal: AbortSignal | undefined;
   const started = Promise.withResolvers<void>();
   const client: Pick<BakeryApiClient, "listArtifactComments"> = {
@@ -366,7 +367,7 @@ const storage: ArtifactStorageResponse = {
   pinnedBytes: 500,
 };
 
-Deno.test("reads storage capacity when organization and abort signal are supplied", async () => {
+test("reads storage capacity when organization and abort signal are supplied", async () => {
   const { client, requests, signals } = transport(storage);
   const controller = new AbortController();
 
@@ -386,7 +387,7 @@ Deno.test("reads storage capacity when organization and abort signal are supplie
   assertEquals(signals[0], controller.signal);
 });
 
-Deno.test("rejects storage response when capacity state is outside the contract", async () => {
+test("rejects storage response when capacity state is outside the contract", async () => {
   const { client } = transport({ ...storage, state: "healthy" });
 
   const result = await client.getArtifactStorage({ organizationId });
@@ -397,7 +398,7 @@ Deno.test("rejects storage response when capacity state is outside the contract"
   });
 });
 
-Deno.test("isolates storage query cache when organization or session changes", () => {
+test("isolates storage query cache when organization or session changes", () => {
   const { client } = transport(storage);
   const scope = { organizationId, sessionGeneration: 4 };
 
@@ -413,7 +414,7 @@ Deno.test("isolates storage query cache when organization or session changes", (
   ]);
 });
 
-Deno.test("rejects storage query before transport when organization is missing", async () => {
+test("rejects storage query before transport when organization is missing", async () => {
   const { client, requests } = transport(storage);
   const queryClient = new QueryClient();
 
@@ -430,7 +431,7 @@ Deno.test("rejects storage query before transport when organization is missing",
   }
 });
 
-Deno.test("fetches storage query with its protected scope", async () => {
+test("fetches storage query with its protected scope", async () => {
   const { client, requests } = transport(storage);
   const queryClient = new QueryClient();
 

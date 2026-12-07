@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   branchesOf,
   canonicalJson,
@@ -22,7 +23,7 @@ import {
   sha256Hex,
 } from "../../packages/contracts/src/workflow-compiler/canonical.ts";
 
-Deno.test("the badges known without a check are Archived and Not set up", () => {
+test("the badges known without a check are Archived and Not set up", () => {
   assertEquals(
     setupBadge({ archivedAt: "x", activeProfileId: "p" }),
     "archived",
@@ -34,7 +35,7 @@ Deno.test("the badges known without a check are Archived and Not set up", () => 
   assertEquals(setupBadge({ archivedAt: null, activeProfileId: "p" }), null);
 });
 
-Deno.test("branches are one per line, trimmed, without blanks or repeats", () => {
+test("branches are one per line, trimmed, without blanks or repeats", () => {
   assertEquals(parseBranches(" main\n\nrelease/*\r\nmain\n  \n"), [
     "main",
     "release/*",
@@ -42,7 +43,7 @@ Deno.test("branches are one per line, trimmed, without blanks or repeats", () =>
   assertEquals(parseBranches(""), []);
 });
 
-Deno.test("working settings are checked the way the server will", () => {
+test("working settings are checked the way the server will", () => {
   assertEquals(settingsProblem([], ""), "branches");
   assertEquals(settingsProblem(["main"], ""), null);
   assertEquals(settingsProblem(["main"], "/abs"), "folder");
@@ -55,7 +56,7 @@ Deno.test("working settings are checked the way the server will", () => {
   assertEquals(settingsProblem(["x".repeat(256)], ""), "tooLong");
 });
 
-Deno.test("new settings keep everything else a version holds, and a first one is the fixed default", () => {
+test("new settings keep everything else a version holds, and a first one is the fixed default", () => {
   const first = settingsConfig(null, {
     base: "main",
     branches: ["main"],
@@ -81,13 +82,13 @@ Deno.test("new settings keep everything else a version holds, and a first one is
   assertEquals(folderOf(next), "app");
 });
 
-Deno.test("the next version number is one more than the highest", () => {
+test("the next version number is one more than the highest", () => {
   const profile = (revision: number) => ({ revision }) as never;
   assertEquals(nextRevision([]), 1);
   assertEquals(nextRevision([profile(1), profile(4), profile(2)]), 5);
 });
 
-Deno.test("the digest is the server's canonical-JSON SHA-256", async () => {
+test("the digest is the server's canonical-JSON SHA-256", async () => {
   const config = {
     worktree: { root: "." },
     schemaVersion: 1,
@@ -101,27 +102,27 @@ Deno.test("the digest is the server's canonical-JSON SHA-256", async () => {
   );
 });
 
-Deno.test("a control character in a branch or a folder is refused before anything is sent", () => {
+test("a control character in a branch or a folder is refused before anything is sent", () => {
   assertEquals(settingsProblem(["main\u0000x"], ""), "characters");
   assertEquals(settingsProblem(["a\u007fb"], ""), "characters");
   assertEquals(settingsProblem(["main"], "sub\u0000dir"), "folder");
   assertEquals(settingsProblem(["main", "release/*"], "sub/dir"), null);
 });
 
-Deno.test("a version that states rules of its own is told apart, even with no entries", () => {
+test("a version that states rules of its own is told apart, even with no entries", () => {
   assertEquals(hasOwnRules({ repositoryRules: { entries: [] } }), true);
   assertEquals(hasOwnRules({ schemaVersion: 1 }), false);
   assertEquals(hasOwnRules(null), false);
 });
 
-Deno.test("a version made by a check is told apart from a person's", () => {
+test("a version made by a check is told apart from a person's", () => {
   assertEquals(isCheckMade({ schemaVersion: 2, checkPolicy: {} }), true);
   assertEquals(isCheckMade({ schemaVersion: 1, checkPolicy: {} }), true);
   assertEquals(isCheckMade({ schemaVersion: 1 }), false);
   assertEquals(isCheckMade(null), false);
 });
 
-Deno.test("a check is needed only when a person's version is in use and a check made an earlier one", () => {
+test("a check is needed only when a person's version is in use and a check made an earlier one", () => {
   const person = { config: { schemaVersion: 1 } };
   const check = { config: { schemaVersion: 2, checkPolicy: {} } };
   assertEquals(needsCheck(person, [person, check]), true);
@@ -132,7 +133,7 @@ Deno.test("a check is needed only when a person's version is in use and a check 
   assertEquals(needsCheck(null, [check]), false);
 });
 
-Deno.test("a saved config never states the rules in force: the server keeps them", () => {
+test("a saved config never states the rules in force: the server keeps them", () => {
   const next = settingsConfig({
     schemaVersion: 1,
     workflow: { kind: "fixed" },
@@ -147,7 +148,7 @@ Deno.test("a saved config never states the rules in force: the server keeps them
   );
 });
 
-Deno.test("rules bind a version only when they state an entry", () => {
+test("rules bind a version only when they state an entry", () => {
   assertEquals(
     rulesInForce({ repositoryRules: { entries: [{ a: 1 }] } }),
     true,
@@ -157,7 +158,7 @@ Deno.test("rules bind a version only when they state an entry", () => {
   assertEquals(rulesInForce(null), false);
 });
 
-Deno.test("two versions state the same rules whatever the order of their keys", () => {
+test("two versions state the same rules whatever the order of their keys", () => {
   const a = {
     repositoryRules: { entries: [{ ruleKey: "x", mode: "require" }] },
   };
@@ -173,7 +174,7 @@ Deno.test("two versions state the same rules whatever the order of their keys", 
   assertEquals(sameRules({}, { schemaVersion: 1 }), true);
 });
 
-Deno.test("a fixed policy fixes the branches of its version", () => {
+test("a fixed policy fixes the branches of its version", () => {
   assertEquals(
     fixesBranches({
       fixedPolicy: {
@@ -186,7 +187,7 @@ Deno.test("a fixed policy fixes the branches of its version", () => {
   assertEquals(fixesBranches(null), false);
 });
 
-Deno.test("usesOtherBranches follows the server's locked-branch rule (#65)", () => {
+test("usesOtherBranches follows the server's locked-branch rule (#65)", () => {
   const pinned = {
     schemaVersion: 1,
     branches: { base: "main", allowedPatterns: ["locked/*"] },

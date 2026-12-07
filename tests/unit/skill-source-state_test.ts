@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   EMPTY_SOURCE_FORM,
   httpsAddress,
@@ -7,7 +8,7 @@ import {
   sourceProblems,
 } from "../../apps/web/src/pages/library/skill-source-state.ts";
 
-Deno.test("only a plain https address is accepted", () => {
+test("only a plain https address is accepted", () => {
   assertEquals(
     httpsAddress("https://example.test/org/repo")?.host,
     "example.test",
@@ -23,7 +24,7 @@ Deno.test("only a plain https address is accepted", () => {
   ) assertEquals(httpsAddress(refused), null, refused);
 });
 
-Deno.test("a new repository needs its address, name, licence and revision", () => {
+test("a new repository needs its address, name, licence and revision", () => {
   assertEquals(sourceProblems(EMPTY_SOURCE_FORM, false, false), {
     address: "address",
     name: "name",
@@ -32,7 +33,7 @@ Deno.test("a new repository needs its address, name, licence and revision", () =
   });
 });
 
-Deno.test("a saved source needs only the choice and a revision", () => {
+test("a saved source needs only the choice and a revision", () => {
   assertEquals(sourceProblems(EMPTY_SOURCE_FORM, true, false), {
     sourceId: "choose",
     revision: "revision",
@@ -47,12 +48,12 @@ Deno.test("a saved source needs only the choice and a revision", () => {
   );
 });
 
-Deno.test("a skill is named after the last folder, as the server names it", () => {
+test("a skill is named after the last folder, as the server names it", () => {
   assertEquals(importedName("/skills/release-notes/"), "release-notes");
   assertEquals(importedName("  "), "imported-skill");
 });
 
-Deno.test("each server code has its own words and unknown ones do not guess", () => {
+test("each server code has its own words and unknown ones do not guess", () => {
   assertEquals(
     importFailureKind("SOURCE_INVALID", "skills/a", "main", false),
     "invalid",
@@ -77,7 +78,7 @@ Deno.test("each server code has its own words and unknown ones do not guess", ()
   assertEquals(importFailureKind(null, "", "main", false), "other");
 });
 
-Deno.test("a short commit hash that was not found asks for all of it", () => {
+test("a short commit hash that was not found asks for all of it", () => {
   const kind = (revision: string) =>
     importFailureKind("SOURCE_REVISION_NOT_FOUND", "", revision, false);
   assertEquals(kind("e4bb5d9"), "shortCommit");
@@ -87,7 +88,7 @@ Deno.test("a short commit hash that was not found asks for all of it", () => {
   assertEquals(kind("a".repeat(40)), "missingRevision");
 });
 
-Deno.test("a web address archive needs no revision and has its own words", () => {
+test("a web address archive needs no revision and has its own words", () => {
   assertEquals(
     sourceProblems(
       {

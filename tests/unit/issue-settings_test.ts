@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   automaticSinceOf,
   badgeOf,
@@ -46,7 +47,7 @@ const form = (over: Partial<SettingsForm> = {}): SettingsForm => ({
   ...over,
 });
 
-Deno.test("a label name is unsafe when the schema says so", () => {
+test("a label name is unsafe when the schema says so", () => {
   assertEquals(labelIsUnsafe("bakery"), false);
   assertEquals(labelIsUnsafe(" ready for agent "), true);
   assertEquals(labelIsUnsafe(""), true);
@@ -57,7 +58,7 @@ Deno.test("a label name is unsafe when the schema says so", () => {
   assertEquals(labelIsUnsafe("cost ${x}"), true);
 });
 
-Deno.test("a saved policy fills the form, and a missing one gives the defaults", () => {
+test("a saved policy fills the form, and a missing one gives the defaults", () => {
   const saved = formOf(source(policy({
     labels: { execute: "go", planOnly: "plan", hold: "stop" },
     delegation: { principalId: "principal-1", externalActorIds: ["42", "43"] },
@@ -87,7 +88,7 @@ Deno.test("a saved policy fills the form, and a missing one gives the defaults",
   assertEquals(fresh.people, []);
 });
 
-Deno.test("the automatic window is read from the server, never from the form", () => {
+test("the automatic window is read from the server, never from the form", () => {
   assertEquals(automaticSinceOf(source(policy())), null);
   assertEquals(
     automaticSinceOf(
@@ -108,7 +109,7 @@ Deno.test("the automatic window is read from the server, never from the form", (
   assertEquals(sent.automatic, { enabled: true });
 });
 
-Deno.test("problems name the field, and two equal labels are one problem", () => {
+test("problems name the field, and two equal labels are one problem", () => {
   assertEquals(problemsOf(form()), {});
   assertEquals(problemsOf(form({ start: "  " })), { start: "empty" });
   assertEquals(problemsOf(form({ hold: "a\tb" })), { hold: "unsafe" });
@@ -137,7 +138,7 @@ Deno.test("problems name the field, and two equal labels are one problem", () =>
   );
 });
 
-Deno.test("dirty compares the form with the saved policy, including the people", () => {
+test("dirty compares the form with the saved policy, including the people", () => {
   const saved = source(policy({
     delegation: { principalId: "principal-1", externalActorIds: ["42"] },
     automatic: { enabled: true, since: "2026-11-01T00:00:00Z" },
@@ -165,7 +166,7 @@ Deno.test("dirty compares the form with the saved policy, including the people",
   assertEquals(isDirty(formOf(null), null), false);
 });
 
-Deno.test("the badge uses the Issues page's trouble mapping", () => {
+test("the badge uses the Issues page's trouble mapping", () => {
   assertEquals(badgeOf(source(policy(), { syncHealth: "healthy" })), "working");
   assertEquals(
     badgeOf(source(policy(), { syncHealth: "degraded" })),
@@ -183,13 +184,13 @@ Deno.test("the badge uses the Issues page's trouble mapping", () => {
   assertEquals(badgeOf(null), "notReadYet");
 });
 
-Deno.test("how long ago the read was, in whole units", () => {
+test("how long ago the read was, in whole units", () => {
   const now = Date.parse("2026-11-16T12:30:00Z");
   assertEquals(readAgeOf(source(policy()), now), { unit: "minute", count: 30 });
   assertEquals(readAgeOf(source(policy(), { lastSyncedAt: null }), now), null);
 });
 
-Deno.test("the counts come from each issue's own verdict, and say when they were read", () => {
+test("the counts come from each issue's own verdict, and say when they were read", () => {
   const counts = countsOf([
     {
       latestReadiness: {

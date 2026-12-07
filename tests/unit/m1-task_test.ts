@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   addedLines,
   addsOnlyComments,
@@ -26,7 +27,7 @@ import { readFile } from "node:fs/promises";
 
 const repositoryRoot = new URL("../../", import.meta.url);
 
-Deno.test("the M1 task names an existing file that exports an undocumented function", async () => {
+test("the M1 task names an existing file that exports an undocumented function", async () => {
   const source = await readFile(new URL(M1_TASK_FILE, repositoryRoot), "utf8");
   const lines = source.split("\n");
   const declaration = new RegExp(
@@ -49,7 +50,7 @@ Deno.test("the M1 task names an existing file that exports an undocumented funct
   assert(!/(_test|\.test|\.spec)\.tsx?$/.test(M1_TASK_FILE));
 });
 
-Deno.test("the task text names the file, the function and the one-paragraph limit", () => {
+test("the task text names the file, the function and the one-paragraph limit", () => {
   assertStringIncludes(M1_TASK_DESCRIPTION, M1_TASK_FUNCTION);
   assertStringIncludes(M1_TASK_DESCRIPTION, M1_TASK_FILE);
   assertStringIncludes(M1_TASK_DESCRIPTION, "one accurate paragraph");
@@ -70,7 +71,7 @@ const COMMENT_ONLY_PATCH = [
   "",
 ].join("\n");
 
-Deno.test("patchFiles lists each changed file once, in diff order", () => {
+test("patchFiles lists each changed file once, in diff order", () => {
   assertEquals(patchFiles(COMMENT_ONLY_PATCH), [M1_TASK_FILE]);
   assertEquals(
     patchFiles(
@@ -81,7 +82,7 @@ Deno.test("patchFiles lists each changed file once, in diff order", () => {
   assertEquals(patchFiles(""), []);
 });
 
-Deno.test("a comment-only patch is accepted and anything else is not", () => {
+test("a comment-only patch is accepted and anything else is not", () => {
   assertEquals(addedLines(COMMENT_ONLY_PATCH), [
     "/**",
     " * Maps a stored value to a theme name.",
@@ -98,7 +99,7 @@ Deno.test("a comment-only patch is accepted and anything else is not", () => {
   assert(!isCommentLine("  return value;"));
 });
 
-Deno.test("claudeInitModels reads the model of each system/init record", () => {
+test("claudeInitModels reads the model of each system/init record", () => {
   const stdout = [
     '{"type":"system","subtype":"init","model":"claude-sonnet-5-5","tools":[]}',
     "not json",
@@ -147,7 +148,7 @@ async function assertUndocumented(target: DocTarget) {
   assert(!/(_test|\.test|\.spec)\.tsx?$/.test(target.file), target.file);
 }
 
-Deno.test("each funded run has its own task over undocumented, distinct functions", async () => {
+test("each funded run has its own task over undocumented, distinct functions", async () => {
   assertEquals(Object.keys(M1_RUN_TASKS).sort(), [...RUN_KEYS].sort());
   assertEquals(M1_RUN_TASKS.main.targets, [
     { file: M1_TASK_FILE, fn: M1_TASK_FUNCTION },
@@ -219,17 +220,17 @@ const THEME_ABOVE_RESOLVE = [
 
 const MAIN: readonly DocTarget[] = M1_RUN_TASKS.main.targets;
 
-Deno.test("verifyDocCommentPatch accepts a comment directly above the named function", () => {
+test("verifyDocCommentPatch accepts a comment directly above the named function", () => {
   assertEquals(verifyDocCommentPatch(THEME_ABOVE_PARSE, MAIN), []);
 });
 
-Deno.test("verifyDocCommentPatch rejects a comment above another function even when the hunk header names the target", () => {
+test("verifyDocCommentPatch rejects a comment above another function even when the hunk header names the target", () => {
   const problems = verifyDocCommentPatch(THEME_ABOVE_RESOLVE, MAIN);
   assert(problems.length > 0, "the hunk header must not satisfy the check");
   assert(problems.some((problem) => problem.includes("parseTheme")));
 });
 
-Deno.test("verifyDocCommentPatch rejects extra files, code, removals, a second block and no change", () => {
+test("verifyDocCommentPatch rejects extra files, code, removals, a second block and no change", () => {
   const second = THEME_ABOVE_PARSE.replace(
     "   switch (value) {",
     "+// stray\n   switch (value) {",
@@ -257,7 +258,7 @@ Deno.test("verifyDocCommentPatch rejects extra files, code, removals, a second b
   }
 });
 
-Deno.test("verifyDocCommentPatch checks every named function of a three-function run", () => {
+test("verifyDocCommentPatch checks every named function of a three-function run", () => {
   const targets = M1_RUN_TASKS.faults.targets;
   const section = (target: DocTarget) =>
     [
@@ -293,7 +294,7 @@ const brief = (approvedPlan: unknown) =>
     ...(approvedPlan === undefined ? {} : { approvedPlan }),
   });
 
-Deno.test("checkBriefApprovedPlan fails only on a real mismatch", () => {
+test("checkBriefApprovedPlan fails only on a real mismatch", () => {
   assertEquals(
     checkBriefApprovedPlan(
       brief({ ...EXPECTED_PLAN, title: "x", steps: [] }),
@@ -332,7 +333,7 @@ Deno.test("checkBriefApprovedPlan fails only on a real mismatch", () => {
 });
 
 // ---- the expired-approval decision reads the response of the path it used (review F3) ---
-Deno.test("decideRefused reads the page response on the UI path", async () => {
+test("decideRefused reads the page response on the UI path", async () => {
   const result = await decideRefused({
     clickApprove: () => Promise.resolve(),
     uiResponse: Promise.resolve({ status: 409, body: "expired" }),
@@ -341,7 +342,7 @@ Deno.test("decideRefused reads the page response on the UI path", async () => {
   assertEquals(result, { status: 409, body: "expired", path: "ui" });
 });
 
-Deno.test("decideRefused falls back to the API result and never waits for the page response", async () => {
+test("decideRefused falls back to the API result and never waits for the page response", async () => {
   const result = await decideRefused({
     clickApprove: () => Promise.reject(new Error("button is gone")),
     // A page response that never arrives: awaiting it would hang the test.
@@ -356,7 +357,7 @@ Deno.test("decideRefused falls back to the API result and never waits for the pa
   });
 });
 
-Deno.test("decideRefused fails when a clicked decision never reached the server", async () => {
+test("decideRefused fails when a clicked decision never reached the server", async () => {
   await assertRejects(
     () =>
       decideRefused({
@@ -392,11 +393,11 @@ const duplicateOutcome = (overrides: {
   ...overrides,
 });
 
-Deno.test("checkDuplicateDecision accepts what the server does: 200 replay, 409 for a conflicting decision", () => {
+test("checkDuplicateDecision accepts what the server does: 200 replay, 409 for a conflicting decision", () => {
   assertEquals(checkDuplicateDecision(duplicateOutcome()), []);
 });
 
-Deno.test("checkDuplicateDecision fails on a real mismatch only", () => {
+test("checkDuplicateDecision fails on a real mismatch only", () => {
   const cases: [string, ReturnType<typeof duplicateOutcome>][] = [
     [
       "a replay that is refused",

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   enrollmentInput,
   environmentValue,
@@ -12,14 +13,14 @@ import {
   workerEnvironment,
 } from "../../apps/web/src/pages/machine-wizard.ts";
 
-Deno.test("with two supported systems none is chosen at first, and the first step says so", () => {
+test("with two supported systems none is chosen at first, and the first step says so", () => {
   const answers = initialAnswers();
   assertEquals([answers.os, answers.architecture], [null, ""]);
   assertEquals(answers.slots, "1");
   assertEquals(systemProblems(answers), ["nameRequired", "systemRequired"]);
 });
 
-Deno.test("the first step refuses an empty or oversized name and any slots but a whole number from 1 to 100", () => {
+test("the first step refuses an empty or oversized name and any slots but a whole number from 1 to 100", () => {
   const ok = {
     ...initialAnswers(),
     name: "build-mac-01",
@@ -52,7 +53,7 @@ Deno.test("the first step refuses an empty or oversized name and any slots but a
   ]);
 });
 
-Deno.test("a system is required: none chosen, or one Bakery cannot set up, is the same problem", () => {
+test("a system is required: none chosen, or one Bakery cannot set up, is the same problem", () => {
   const ok = {
     ...initialAnswers(),
     name: "build-box-01",
@@ -73,7 +74,7 @@ Deno.test("a system is required: none chosen, or one Bakery cannot set up, is th
   );
 });
 
-Deno.test("the enrollment is made only from complete answers, with the capabilities a coding machine needs and no agent named", () => {
+test("the enrollment is made only from complete answers, with the capabilities a coding machine needs and no agent named", () => {
   const complete = {
     name: "  build-arm-01 ",
     os: "linux" as const,
@@ -116,7 +117,7 @@ Deno.test("the enrollment is made only from complete answers, with the capabilit
   }
 });
 
-Deno.test("the worker settings name the machine, its slots and where agents work, no agent, and never the setup code", () => {
+test("the worker settings name the machine, its slots and where agents work, no agent, and never the setup code", () => {
   const settings = workerEnvironment({
     serverUrl: "https://bakery.example",
     input: enrollmentInput({
@@ -138,7 +139,7 @@ Deno.test("the worker settings name the machine, its slots and where agents work
   assertEquals(/TOKEN=|TOKEN_FD|enrollmentToken/.test(settings), false);
 });
 
-Deno.test("a machine name the settings file could misread is quoted so the service reads it back exactly", () => {
+test("a machine name the settings file could misread is quoted so the service reads it back exactly", () => {
   const line = (name: string) =>
     workerEnvironment({
       serverUrl: "https://bakery.example",
@@ -165,7 +166,7 @@ Deno.test("a machine name the settings file could misread is quoted so the servi
   assertEquals(environmentValue("one\ntwo"), '"one two"');
 });
 
-Deno.test("the setup code is typed into a file only its owner can read, and a Linux worker starts as its service", () => {
+test("the setup code is typed into a file only its owner can read, and a Linux worker starts as its service", () => {
   const save = saveSetupCodeCommand();
   assertEquals(save.split("\n"), [
     "mkdir -p /var/lib/bakery/worker",
@@ -181,7 +182,7 @@ Deno.test("the setup code is typed into a file only its owner can read, and a Li
   assertEquals(startWorkerCommand("macos"), null);
 });
 
-Deno.test("the install step counts whole minutes left and reads the enrollment's state against the clock", () => {
+test("the install step counts whole minutes left and reads the enrollment's state against the clock", () => {
   const now = Date.parse("2026-01-01T00:00:00.000Z");
   assertEquals(minutesLeft("2026-01-01T00:30:00.000Z", now), 30);
   // A page that showed the code a moment late still reads the whole ten minutes,

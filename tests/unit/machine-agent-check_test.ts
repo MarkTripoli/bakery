@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   CHECK_POLLS,
   checkAgentsNow,
@@ -46,7 +47,7 @@ function reports(...detectedAt: (string | null)[]) {
 
 const newReport = () => reports("2026-11-29T10:00:00Z", "2026-11-29T10:01:00Z");
 
-Deno.test("Check now follows the machine until the check has finished", async () => {
+test("Check now follows the machine until the check has finished", async () => {
   const done = machine(["queued", "applying", "succeeded"]);
   assertEquals(
     await checkAgentsNow(done.api, target, newReport().read, now),
@@ -55,7 +56,7 @@ Deno.test("Check now follows the machine until the check has finished", async ()
   assertEquals(done.calls, ["create", "get", "get"]);
 });
 
-Deno.test("a check that is refused, fails or stops answering did not work", async () => {
+test("a check that is refused, fails or stops answering did not work", async () => {
   for (const phases of [[null], ["queued", null], ["queued", "failed"]]) {
     assertEquals(
       await checkAgentsNow(
@@ -70,7 +71,7 @@ Deno.test("a check that is refused, fails or stops answering did not work", asyn
   }
 });
 
-Deno.test("a check that never finishes is given up on", async () => {
+test("a check that never finishes is given up on", async () => {
   const stuck = machine(["queued"]);
   assertEquals(
     await checkAgentsNow(stuck.api, target, newReport().read, now),
@@ -79,7 +80,7 @@ Deno.test("a check that never finishes is given up on", async () => {
   assertEquals(stuck.calls.length, CHECK_POLLS + 1);
 });
 
-Deno.test("a finished check is not done until the machine's new report is read", async () => {
+test("a finished check is not done until the machine's new report is read", async () => {
   const old = "2026-11-29T10:00:00Z";
   const late = reports(old, old, old, "2026-11-29T10:01:00Z");
   assertEquals(
@@ -89,7 +90,7 @@ Deno.test("a finished check is not done until the machine's new report is read",
   assertEquals(late.count(), 4);
 });
 
-Deno.test("a finished check whose report never arrives did not work", async () => {
+test("a finished check whose report never arrives did not work", async () => {
   const same = reports("2026-11-29T10:00:00Z");
   assertEquals(
     await checkAgentsNow(machine(["succeeded"]).api, target, same.read, now),
@@ -98,7 +99,7 @@ Deno.test("a finished check whose report never arrives did not work", async () =
   assertEquals(same.count(), CHECK_POLLS + 1);
 });
 
-Deno.test("a machine with no coding agent before or after was still checked", async () => {
+test("a machine with no coding agent before or after was still checked", async () => {
   const none = reports(null);
   assertEquals(
     await checkAgentsNow(machine(["succeeded"]).api, target, none.read, now),
@@ -107,7 +108,7 @@ Deno.test("a machine with no coding agent before or after was still checked", as
   assertEquals(none.count(), NOTHING_FOUND_POLLS + 1);
 });
 
-Deno.test("a check that throws, or a page that cannot refresh after it, settles as failed", async () => {
+test("a check that throws, or a page that cannot refresh after it, settles as failed", async () => {
   const refused = () => Promise.reject(new Error("OFFLINE"));
   const done = () => Promise.resolve(true);
   assertEquals(

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
 /**
@@ -25,7 +26,7 @@ const helperPaths = [
   "helpers/m1-task.ts",
 ];
 
-Deno.test("the journey and its helpers fake no response and open no WebSocket route", async () => {
+test("the journey and its helpers fake no response and open no WebSocket route", async () => {
   for (const path of [specPath, ...helperPaths]) {
     const source = await code(path);
     assert(!/routeWebSocket/.test(source), `${path} routes a WebSocket`);
@@ -39,7 +40,7 @@ Deno.test("the journey and its helpers fake no response and open no WebSocket ro
   }
 });
 
-Deno.test("only two helpers in m1-journey-ui.ts intercept, and the spec itself never does", async () => {
+test("only two helpers in m1-journey-ui.ts intercept, and the spec itself never does", async () => {
   assertEquals((await code(specPath)).match(/\.route\(/g)?.length ?? 0, 0);
   for (const path of helperPaths) {
     const source = await code(path);
@@ -69,7 +70,7 @@ Deno.test("only two helpers in m1-journey-ui.ts intercept, and the spec itself n
   );
 });
 
-Deno.test("the first test refuses a scripted adapter and the funded steps check the cap", async () => {
+test("the first test refuses a scripted adapter and the funded steps check the cap", async () => {
   const source = await code(specPath);
   const tests = source.split(/\ntest\(/);
   // tests[0] is the preamble; tests[1] is the first test.
@@ -103,14 +104,14 @@ async function phases(): Promise<Map<number, string>> {
   return bodies;
 }
 
-Deno.test("P4 reads the coordinator's model from the database, not from output streams (review F1)", async () => {
+test("P4 reads the coordinator's model from the database, not from output streams (review F1)", async () => {
   const p4 = (await phases()).get(4)!;
   assert(p4.includes("coordinatorModels("));
   assert(!p4.includes("output-streams"), "coordinator turns have no stream");
   assert(p4.includes("M1_PROOF_MODEL"));
 });
 
-Deno.test("P6 checks the approved revision in the brief artifact, not in step inputs (review F2)", async () => {
+test("P6 checks the approved revision in the brief artifact, not in step inputs (review F2)", async () => {
   const p6 = (await phases()).get(6)!;
   assert(!p6.includes("JSON.stringify({ run, steps })"));
   assert(!p6.includes('"Approved plan (revision 2)"'));
@@ -119,20 +120,20 @@ Deno.test("P6 checks the approved revision in the brief artifact, not in step in
   assert(p6.includes("consumedByRunId"));
 });
 
-Deno.test("P6 counts decision requests and responses so a double decision can fail (review F5)", async () => {
+test("P6 counts decision requests and responses so a double decision can fail (review F5)", async () => {
   const p6 = (await phases()).get(6)!;
   assert(p6.includes('page.on("response"'));
   assert(p6.includes("/decision"));
   assert(!p6.includes("approveDecisionsOnMainTask"));
 });
 
-Deno.test("P10 reads the response of the path the expired decision used (review F3)", async () => {
+test("P10 reads the response of the path the expired decision used (review F3)", async () => {
   const p10 = (await phases()).get(10)!;
   assert(p10.includes("decideRefused("));
   assert(!/await decision;/.test(p10), "no bare wait on a page response");
 });
 
-Deno.test("P7 pins the named function and every run is checked against its own targets (review F6, F8)", async () => {
+test("P7 pins the named function and every run is checked against its own targets (review F6, F8)", async () => {
   const bodies = await phases();
   const p7 = bodies.get(7)!;
   assert(!p7.includes("toContain(M1_TASK_FUNCTION)"));
@@ -149,7 +150,7 @@ Deno.test("P7 pins the named function and every run is checked against its own t
   }
 });
 
-Deno.test("the worker-resume hook has its own generous timeout (review F7)", async () => {
+test("the worker-resume hook has its own generous timeout (review F7)", async () => {
   const source = await code(specPath);
   const start = source.indexOf("test.afterAll(");
   assert(start >= 0);
@@ -160,7 +161,7 @@ Deno.test("the worker-resume hook has its own generous timeout (review F7)", asy
   );
 });
 
-Deno.test("screens that need no run are scanned before the first funded step (review F9)", async () => {
+test("screens that need no run are scanned before the first funded step (review F9)", async () => {
   const source = await code(specPath);
   const firstFunded = source.search(/\bawait fundedStep\(/);
   assert(firstFunded > 0);
@@ -178,7 +179,7 @@ Deno.test("screens that need no run are scanned before the first funded step (re
   assert(helper.includes("completionCopyScope"));
 });
 
-Deno.test("P1 asserts what /setup offers and records it (review F10)", async () => {
+test("P1 asserts what /setup offers and records it (review F10)", async () => {
   const source = await code(specPath);
   const p1 = (await phases()).get(1)!;
   assert(p1.includes('getByRole("textbox")'));
@@ -187,7 +188,7 @@ Deno.test("P1 asserts what /setup offers and records it (review F10)", async () 
   assert(source.includes("setupOffered"));
 });
 
-Deno.test("the phase budgets add up to the documented journey budget (review F10)", async () => {
+test("the phase budgets add up to the documented journey budget (review F10)", async () => {
   const source = await code(specPath);
   const raw = await readFile(new URL(specPath, root), "utf8");
   const block = /const BUDGET = \{([\s\S]*?)\} as const;/.exec(source)![1];
@@ -202,7 +203,7 @@ Deno.test("the phase budgets add up to the documented journey budget (review F10
   assert(sum <= 240, `${sum} minutes is not a realistic journey`);
 });
 
-Deno.test("the question helper picks by accessible name and asserts the choice (review F4)", async () => {
+test("the question helper picks by accessible name and asserts the choice (review F4)", async () => {
   const ui = await code("helpers/m1-journey-ui.ts");
   assert(ui.includes('getByRole("radio", { name: prefer })'));
   assert(!/filter\(\{ hasText: prefer \}\)/.test(ui));
@@ -210,7 +211,7 @@ Deno.test("the question helper picks by accessible name and asserts the choice (
   assert(ui.includes("preferredMatched"));
 });
 
-Deno.test("P6 expects the 200 replay and a 409 approval_decided for a conflicting decision (review F12)", async () => {
+test("P6 expects the 200 replay and a 409 approval_decided for a conflicting decision (review F12)", async () => {
   const p6 = (await phases()).get(6)!;
   // The old assertion: any 4xx for an identical duplicate. The server returns
   // the stored approval with 200 (approvals.ts: answer_digest equal).
@@ -223,7 +224,7 @@ Deno.test("P6 expects the 200 replay and a 409 approval_decided for a conflictin
   assert(p6.includes("at most one accepted decision from the page"));
 });
 
-Deno.test("P4 evidence says where the recorded coordinator model comes from (review F13)", async () => {
+test("P4 evidence says where the recorded coordinator model comes from (review F13)", async () => {
   const source = await code(specPath);
   const raw = await readFile(new URL(specPath, root), "utf8");
   const p4 = (await phases()).get(4)!;
@@ -237,7 +238,7 @@ Deno.test("P4 evidence says where the recorded coordinator model comes from (rev
   assert(/state\.model \?\? options\.model/.test(raw));
 });
 
-Deno.test("the brief poll has its own timeout well under the P6 budget (review F14)", async () => {
+test("the brief poll has its own timeout well under the P6 budget (review F14)", async () => {
   const source = await code(specPath);
   const poll = /const BRIEF_POLL_TIMEOUT = (\d+) \* MINUTE;/.exec(source);
   assert(poll, "BRIEF_POLL_TIMEOUT is a named constant");
@@ -251,7 +252,7 @@ Deno.test("the brief poll has its own timeout well under the P6 budget (review F
   );
 });
 
-Deno.test("P3 waits for the machine's id before it reads it (live run, stage A)", async () => {
+test("P3 waits for the machine's id before it reads it (live run, stage A)", async () => {
   const source = await code(specPath);
   const p3 = source.slice(
     source.indexOf("P3 worker"),
@@ -279,7 +280,7 @@ Deno.test("P3 waits for the machine's id before it reads it (live run, stage A)"
   );
 });
 
-Deno.test("no locator.evaluate call passes a function as a string (live run, stage B: it returned undefined)", async () => {
+test("no locator.evaluate call passes a function as a string (live run, stage B: it returned undefined)", async () => {
   for (
     const path of [specPath, ...helperPaths, "helpers/real-run-observation.ts"]
   ) {
@@ -291,7 +292,7 @@ Deno.test("no locator.evaluate call passes a function as a string (live run, sta
   }
 });
 
-Deno.test("answerQuestion reads the chosen option's label through the DOM tree, not a string function", async () => {
+test("answerQuestion reads the chosen option's label through the DOM tree, not a string function", async () => {
   const source = await code("helpers/m1-journey-ui.ts");
   const body = source.slice(
     source.indexOf("export async function answerQuestion"),
@@ -303,7 +304,7 @@ Deno.test("answerQuestion reads the chosen option's label through the DOM tree, 
   );
 });
 
-Deno.test("every journey phase but P3 records a video, and P3 (the one-time setup key) never does", async () => {
+test("every journey phase but P3 records a video, and P3 (the one-time setup key) never does", async () => {
   const source = await code(specPath);
   const phase = (from: string, to?: string) =>
     source.slice(

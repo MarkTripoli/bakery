@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { BakeryApiClient } from "../../apps/web/src/api/client.ts";
 import { protectedQueryKey } from "../../apps/web/src/app/query-scope.ts";
 import {
@@ -109,7 +110,7 @@ const client: Pick<
     }),
 };
 
-Deno.test("public readiness and protected resource keys stay in separate scopes", () => {
+test("public readiness and protected resource keys stay in separate scopes", () => {
   assertEquals([...readinessQueryOptions(client).queryKey], [
     "public",
     "health",
@@ -154,7 +155,7 @@ Deno.test("public readiness and protected resource keys stay in separate scopes"
   );
 });
 
-Deno.test("scoped run query keys include every input and authority", () => {
+test("scoped run query keys include every input and authority", () => {
   const scope = { sessionGeneration: 8, organizationId: "org-a" };
   assertEquals(
     [
@@ -218,7 +219,7 @@ Deno.test("scoped run query keys include every input and authority", () => {
   );
 });
 
-Deno.test("scoped run queries forward the signal and reject missing scope", async () => {
+test("scoped run queries forward the signal and reject missing scope", async () => {
   const signal = new AbortController().signal;
   let receivedSignal: AbortSignal | undefined;
   const scopedClient = {
@@ -289,7 +290,7 @@ Deno.test("scoped run queries forward the signal and reject missing scope", asyn
   );
 });
 
-Deno.test("all run query options forward signals and retry only network once", async () => {
+test("all run query options forward signals and retry only network once", async () => {
   const signal = new AbortController().signal;
   const scope = { sessionGeneration: 1, organizationId: "org-a" };
   const receivedSignals: AbortSignal[] = [];
@@ -358,7 +359,7 @@ Deno.test("all run query options forward signals and retry only network once", a
   assertEquals(receivedSignals, [signal, signal, signal, signal, signal]);
 });
 
-Deno.test("task filter keys isolate pages and every authority generation", () => {
+test("task filter keys isolate pages and every authority generation", () => {
   const scope = { sessionGeneration: 3, organizationId: "org-a" };
   const input = {
     status: "draft" as const,
@@ -395,7 +396,7 @@ Deno.test("task filter keys isolate pages and every authority generation", () =>
   );
 });
 
-Deno.test("readAllPages joins every page and ends on a null cursor", async () => {
+test("readAllPages joins every page and ends on a null cursor", async () => {
   const pages: Record<string, { items: string[]; nextCursor: string | null }> =
     {
       first: { items: ["a", "b"], nextCursor: "second" },
@@ -415,7 +416,7 @@ Deno.test("readAllPages joins every page and ends on a null cursor", async () =>
   assertEquals(asked, [undefined, "second", "third"]);
 });
 
-Deno.test("readAllPages keeps the cursor still owed when its bound cuts the read short", async () => {
+test("readAllPages keeps the cursor still owed when its bound cuts the read short", async () => {
   let reads = 0;
   const all = await readAllPages(() => {
     reads += 1;
@@ -429,7 +430,7 @@ Deno.test("readAllPages keeps the cursor still owed when its bound cuts the read
   assertEquals(all.nextCursor, "cursor-50");
 });
 
-Deno.test("the app's artifact versions query keeps current versions only", async () => {
+test("the app's artifact versions query keeps current versions only", async () => {
   const listed = [
     { id: "v-current", publicationStatus: "current" },
     { id: "v-legacy" },
@@ -456,7 +457,7 @@ Deno.test("the app's artifact versions query keeps current versions only", async
   assertEquals(page.nextCursor, "next");
 });
 
-Deno.test("the default agent picker reads every page of agents", async () => {
+test("the default agent picker reads every page of agents", async () => {
   const cursors: (string | undefined)[] = [];
   const query = agentDefaultOptionsQueryOptions(
     {

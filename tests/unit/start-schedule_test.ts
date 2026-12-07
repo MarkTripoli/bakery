@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   cronOf,
   nextRunDays,
@@ -9,7 +10,7 @@ import {
 } from "../../apps/web/src/pages/library/start-schedule.ts";
 import { parseCron } from "../../apps/server/src/modules/workflows/automations/schedule.ts";
 
-Deno.test("every repeat and time reads back and is a cron the server parses", () => {
+test("every repeat and time reads back and is a cron the server parses", () => {
   for (const repeat of SCHEDULE_REPEATS) {
     for (const time of SCHEDULE_TIMES) {
       const cron = cronOf({ repeat, time });
@@ -19,13 +20,13 @@ Deno.test("every repeat and time reads back and is a cron the server parses", ()
   }
 });
 
-Deno.test("a cron that is not one of the repeats is left as written", () => {
+test("a cron that is not one of the repeats is left as written", () => {
   for (const cron of ["*/5 * * * *", "0 2 1 * *", "0 2 * 3 *", "61 2 * * *"]) {
     assertEquals(simpleSchedule(cron), null, cron);
   }
 });
 
-Deno.test("the next starts follow the zone's clock and skip today once passed", () => {
+test("the next starts follow the zone's clock and skip today once passed", () => {
   const now = new Date("2026-11-27T10:30:00.000Z");
   const dates = (time: string, timezone: string) =>
     nextRunDays({ repeat: "weekdays", time }, timezone, now, 3).map((day) =>
@@ -40,7 +41,7 @@ Deno.test("the next starts follow the zone's clock and skip today once passed", 
   assertEquals(dates("09:00", "America/Los_Angeles")[0], "2026-11-27");
 });
 
-Deno.test("the zone already chosen stays in the list", () => {
+test("the zone already chosen stays in the list", () => {
   assertEquals(timeZones("Asia/Calcutta").includes("Asia/Calcutta"), true);
   assertEquals(timeZones("Europe/Berlin")[0], "UTC");
 });

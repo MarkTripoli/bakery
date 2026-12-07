@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createTranslator } from "@bakery/i18n";
 import type {
   SandboxProvider,
@@ -52,7 +53,7 @@ const LIST = {
   nextCursor: null,
 } as unknown as SandboxProviderList;
 
-Deno.test("the list keeps well-formed choices and offers only providers not yet added", () => {
+test("the list keeps well-formed choices and offers only providers not yet added", () => {
   assertEquals(choicesOf(LIST), CHOICES);
   assertEquals(providersOf(LIST), [SAVED]);
   assertEquals(addableChoices(choicesOf(LIST), providersOf(LIST)), [
@@ -60,7 +61,7 @@ Deno.test("the list keeps well-formed choices and offers only providers not yet 
   ]);
 });
 
-Deno.test("status badges read Ready, Key rejected in danger and Not tested in neutral", () => {
+test("status badges read Ready, Key rejected in danger and Not tested in neutral", () => {
   const shown = Object.fromEntries(
     Object.entries(SANDBOX_STATUS_WORDS).map((
       [status, words],
@@ -73,7 +74,7 @@ Deno.test("status badges read Ready, Key rejected in danger and Not tested in ne
   });
 });
 
-Deno.test("limits accept whole hours from 1 to 168 and dollars with up to two decimals", () => {
+test("limits accept whole hours from 1 to 168 and dollars with up to two decimals", () => {
   assertEquals(hoursOf("4"), 4);
   assertEquals(hoursOf("0"), null);
   assertEquals(hoursOf("169"), null);
@@ -85,7 +86,7 @@ Deno.test("limits accept whole hours from 1 to 168 and dollars with up to two de
   assertEquals(centsOf("1000001"), null);
 });
 
-Deno.test("a new provider needs a choice, a key when it is hosted, and valid limits", () => {
+test("a new provider needs a choice, a key when it is hosted, and valid limits", () => {
   const issues = draftIssues(
     { ...BLANK_SANDBOX_DRAFT, timeLimitHours: "", spendCapUsd: "x" },
     null,
@@ -117,7 +118,7 @@ Deno.test("a new provider needs a choice, a key when it is hosted, and valid lim
   );
 });
 
-Deno.test("a saved key is not asked for again and is never put back in the form", () => {
+test("a saved key is not asked for again and is never put back in the form", () => {
   const draft = draftOf(SAVED);
   assertEquals(draft, {
     provider: "e2b",
@@ -133,7 +134,7 @@ Deno.test("a saved key is not asked for again and is never put back in the form"
   );
 });
 
-Deno.test("create sends cents and leaves out an empty region or key", () => {
+test("create sends cents and leaves out an empty region or key", () => {
   assertEquals(
     createInput(
       { ...BLANK_SANDBOX_DRAFT, provider: "local-fake", spendCapUsd: "2.5" },
@@ -148,7 +149,7 @@ Deno.test("create sends cents and leaves out an empty region or key", () => {
   );
 });
 
-Deno.test("update sends only what changed, a cleared region as null, and a new key", () => {
+test("update sends only what changed, a cleared region as null, and a new key", () => {
   const draft = draftOf(SAVED);
   assertEquals(updateInput(draft, SAVED), {});
   assertEquals(sameDraft(draft, draftOf(SAVED)), true);
@@ -161,7 +162,7 @@ Deno.test("update sends only what changed, a cleared region as null, and a new k
   );
 });
 
-Deno.test("a 422 puts each server message under its field", () => {
+test("a 422 puts each server message under its field", () => {
   assertEquals(
     serverIssues([
       { path: "/apiKey", message: "Key missing." },
@@ -172,7 +173,7 @@ Deno.test("a 422 puts each server message under its field", () => {
   );
 });
 
-Deno.test("a test shows how long it took or the provider's reason", () => {
+test("a test shows how long it took or the provider's reason", () => {
   const worked = testOutcome({
     ok: true,
     seconds: 3,

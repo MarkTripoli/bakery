@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt/base64";
 import {
   BinaryFrameKind,
@@ -175,7 +176,7 @@ function type(h: ReturnType<typeof harness>, text: string, at = 0) {
   h.session.document.commit();
 }
 
-Deno.test("joins, syncs and ends up read-write with the server's text", () => {
+test("joins, syncs and ends up read-write with the server's text", () => {
   const h = harness();
   h.session.start();
   assertEquals(h.session.getSnapshot().connection, "connecting");
@@ -194,7 +195,7 @@ Deno.test("joins, syncs and ends up read-write with the server's text", () => {
   assertEquals(h.session.document.getText("body").toString(), "Hello world");
 });
 
-Deno.test("sends each local change under its own mutation id, and Saving appears only after 500 ms", () => {
+test("sends each local change under its own mutation id, and Saving appears only after 500 ms", () => {
   const h = harness();
   const { socket } = connect(h);
   type(h, "A");
@@ -229,7 +230,7 @@ Deno.test("sends each local change under its own mutation id, and Saving appears
   assertEquals(h.session.getSnapshot().saveState, "saved");
 });
 
-Deno.test("a change acknowledged before 500 ms never shows Saving", () => {
+test("a change acknowledged before 500 ms never shows Saving", () => {
   const h = harness();
   const { socket } = connect(h);
   type(h, "A");
@@ -245,7 +246,7 @@ Deno.test("a change acknowledged before 500 ms never shows Saving", () => {
   assertEquals(h.session.getSnapshot().saveState, "saved");
 });
 
-Deno.test("remote updates land in the document without becoming local changes", () => {
+test("remote updates land in the document without becoming local changes", () => {
   const h = harness();
   const { socket, doc } = connect(h, "Hello");
   doc.getText("body").insert(5, " there");
@@ -263,7 +264,7 @@ Deno.test("remote updates land in the document without becoming local changes", 
   assertEquals(h.session.getSnapshot().pendingCount, 0);
 });
 
-Deno.test("losing the connection shows Not saved, keeps typing, and resends the same mutation after reconnecting", () => {
+test("losing the connection shows Not saved, keeps typing, and resends the same mutation after reconnecting", () => {
   const h = harness();
   const first = connect(h).socket;
   type(h, "A");
@@ -316,7 +317,7 @@ Deno.test("losing the connection shows Not saved, keeps typing, and resends the 
   assertEquals(resent[0].payload, sentBefore.payload);
 });
 
-Deno.test("reconnect delay doubles to a ceiling and starts over once the server answers", () => {
+test("reconnect delay doubles to a ceiling and starts over once the server answers", () => {
   const h = harness();
   h.session.start();
   const delays: number[] = [];
@@ -342,7 +343,7 @@ Deno.test("reconnect delay doubles to a ceiling and starts over once the server 
   assertEquals(h.timers.at(-1)!.at - h.now(), 1000);
 });
 
-Deno.test("a refused change goes to the sheet with what was typed and the document is rebuilt from the server", () => {
+test("a refused change goes to the sheet with what was typed and the document is rebuilt from the server", () => {
   const h = harness();
   const { socket } = connect(h, "Intro");
   const before = h.session.document;
@@ -385,7 +386,7 @@ Deno.test("a refused change goes to the sheet with what was typed and the docume
   assertEquals(h.session.getSnapshot().saveState, "saved");
 });
 
-Deno.test("a stale change is caught up and sent once more; the second time it goes to the sheet", () => {
+test("a stale change is caught up and sent once more; the second time it goes to the sheet", () => {
   const h = harness();
   const { socket } = connect(h, "Intro");
   type(h, "X", 5);
@@ -424,7 +425,7 @@ Deno.test("a stale change is caught up and sent once more; the second time it go
   assertEquals(h.session.getSnapshot().refused[0].cause, "stale");
 });
 
-Deno.test("a new epoch shows who published and moves unsent text to the sheet", () => {
+test("a new epoch shows who published and moves unsent text to the sheet", () => {
   const h = harness();
   const { socket } = connect(h, "Intro");
   type(h, "late", 5);
@@ -466,7 +467,7 @@ Deno.test("a new epoch shows who published and moves unsent text to the sheet", 
   assertEquals(snapshot.pendingCount, 0);
 });
 
-Deno.test("an epoch with no publication says the draft was replaced", () => {
+test("an epoch with no publication says the draft was replaced", () => {
   const h = harness();
   const { socket } = connect(h);
   socket.receive({
@@ -478,7 +479,7 @@ Deno.test("an epoch with no publication says the draft was replaced", () => {
   assertEquals(h.session.getSnapshot().banner, { kind: "replaced" });
 });
 
-Deno.test("losing access ends the session: read-only, unsent text kept, no reconnecting", () => {
+test("losing access ends the session: read-only, unsent text kept, no reconnecting", () => {
   const h = harness();
   const { socket } = connect(h);
   type(h, "mine");
@@ -512,7 +513,7 @@ Deno.test("losing access ends the session: read-only, unsent text kept, no recon
   );
 });
 
-Deno.test("a server problem that is not a verdict reconnects instead of ending", () => {
+test("a server problem that is not a verdict reconnects instead of ending", () => {
   const h = harness();
   const { socket } = connect(h);
   socket.receive({
@@ -535,7 +536,7 @@ Deno.test("a server problem that is not a verdict reconnects instead of ending",
   assertEquals(h.sockets.length, 2);
 });
 
-Deno.test("unsent pieces survive a reload when a store is given, until they are discarded", () => {
+test("unsent pieces survive a reload when a store is given, until they are discarded", () => {
   const store = new Map<string, string>();
   const storage = {
     getItem: (key: string) => store.get(key) ?? null,
@@ -562,7 +563,7 @@ Deno.test("unsent pieces survive a reload when a store is given, until they are 
   assertEquals(store.size, 0);
 });
 
-Deno.test("leaving with text the server has not acknowledged keeps it for the next visit; acknowledged text is not kept", () => {
+test("leaving with text the server has not acknowledged keeps it for the next visit; acknowledged text is not kept", () => {
   const store = new Map<string, string>();
   const storage = {
     getItem: (key: string) => store.get(key) ?? null,
@@ -596,7 +597,7 @@ Deno.test("leaving with text the server has not acknowledged keeps it for the ne
   assertEquals(store.size, 1);
 });
 
-Deno.test("leaving with nothing unsent keeps nothing", () => {
+test("leaving with nothing unsent keeps nothing", () => {
   const store = new Map<string, string>();
   const storage = {
     getItem: (key: string) => store.get(key) ?? null,
@@ -609,7 +610,7 @@ Deno.test("leaving with nothing unsent keeps nothing", () => {
   assertEquals(store.size, 0);
 });
 
-Deno.test("presence: joined and later hints are kept, removals drop them, hints are coalesced", () => {
+test("presence: joined and later hints are kept, removals drop them, hints are coalesced", () => {
   const h = harness();
   h.session.start();
   const socket = h.sockets[0];
@@ -681,7 +682,7 @@ Deno.test("presence: joined and later hints are kept, removals drop them, hints 
   assertEquals(updates[1].state?.typing, true);
 });
 
-Deno.test("people are aggregated by principal, keeping the most active status", () => {
+test("people are aggregated by principal, keeping the most active status", () => {
   const make = (
     key: string,
     principal: string,
@@ -706,7 +707,7 @@ Deno.test("people are aggregated by principal, keeping the most active status", 
   );
 });
 
-Deno.test("heartbeat pings on the interval the server said, and a server ping is echoed", () => {
+test("heartbeat pings on the interval the server said, and a server ping is echoed", () => {
   const h = harness();
   h.session.start();
   const socket = h.sockets[0];
@@ -730,7 +731,7 @@ Deno.test("heartbeat pings on the interval the server said, and a server ping is
   );
 });
 
-Deno.test("frames that do not parse, and sockets that are no longer current, are ignored", () => {
+test("frames that do not parse, and sockets that are no longer current, are ignored", () => {
   const h = harness();
   const first = connect(h).socket;
   first.onmessage?.({ data: "not json" });
@@ -748,14 +749,14 @@ Deno.test("frames that do not parse, and sockets that are no longer current, are
   assertEquals(h.session.getSnapshot().banner, null);
 });
 
-Deno.test("the text a change inserted is found between before and after", () => {
+test("the text a change inserted is found between before and after", () => {
   assertEquals(insertedBetween("Intro", "Intro and more"), " and more");
   assertEquals(insertedBetween("Intro", "Into"), "");
   assertEquals(insertedBetween("abcd", "abXYcd"), "XY");
   assertEquals(insertedBetween("", "all"), "all");
 });
 
-Deno.test("destroy stops timers and detaches the socket", () => {
+test("destroy stops timers and detaches the socket", () => {
   const h = harness();
   const { socket } = connect(h);
   type(h, "A");
@@ -764,7 +765,7 @@ Deno.test("destroy stops timers and detaches the socket", () => {
   assertEquals(socket.closed?.code, 1000);
   assertEquals(socket.onmessage, null);
 });
-Deno.test("a silent half-open socket is dropped after two missed heartbeats and the same mutation is resent", () => {
+test("a silent half-open socket is dropped after two missed heartbeats and the same mutation is resent", () => {
   const h = harness();
   const first = connect(h).socket;
   type(h, "A");
@@ -809,7 +810,7 @@ Deno.test("a silent half-open socket is dropped after two missed heartbeats and 
   ]);
 });
 
-Deno.test("a server that answers every ping keeps the connection online", () => {
+test("a server that answers every ping keeps the connection online", () => {
   const h = harness();
   const socket = connect(h).socket;
   for (let beat = 0; beat < 6; beat += 1) {
@@ -821,7 +822,7 @@ Deno.test("a server that answers every ping keeps the connection online", () => 
   assertEquals(h.sockets.length, 1);
 });
 
-Deno.test("edits after a rejected one are refused with it, each kept for the sheet", () => {
+test("edits after a rejected one are refused with it, each kept for the sheet", () => {
   const h = harness();
   const { socket } = connect(h, "Intro");
   type(h, "one", 5);
@@ -841,7 +842,7 @@ Deno.test("edits after a rejected one are refused with it, each kept for the she
   ]);
 });
 
-Deno.test("a 401 ends the session like a 403", () => {
+test("a 401 ends the session like a 403", () => {
   const h = harness();
   const { socket } = connect(h);
   socket.receive({
@@ -861,7 +862,7 @@ Deno.test("a 401 ends the session like a 403", () => {
   assertEquals(h.session.getSnapshot().banner, { kind: "revoked" });
 });
 
-Deno.test("a refused deletion is kept too: the removed text comes back as a piece", () => {
+test("a refused deletion is kept too: the removed text comes back as a piece", () => {
   const h = harness();
   const { socket } = connect(h, "Introduction");
   const body = h.session.document.getText("body");
@@ -878,7 +879,7 @@ Deno.test("a refused deletion is kept too: the removed text comes back as a piec
   assertEquals([piece.text, piece.change], ["duction", "deleted"]);
 });
 
-Deno.test("an edit made while still syncing is held until the server's text has landed", () => {
+test("an edit made while still syncing is held until the server's text has landed", () => {
   const h = harness();
   h.session.start();
   const socket = h.sockets[0];
@@ -918,7 +919,7 @@ Deno.test("an edit made while still syncing is held until the server's text has 
   assertEquals(socket.binary().length, 1);
 });
 
-Deno.test("reconnect jitter spreads the delay between 80% and 120%", () => {
+test("reconnect jitter spreads the delay between 80% and 120%", () => {
   const delayAfterDrop = (random: number) => {
     const h = harness({ random: () => random });
     h.session.start();
@@ -931,7 +932,7 @@ Deno.test("reconnect jitter spreads the delay between 80% and 120%", () => {
   assertEquals(delayAfterDrop(1), 1200);
 });
 
-Deno.test("a joined frame for another request is ignored", () => {
+test("a joined frame for another request is ignored", () => {
   const h = harness();
   h.session.start();
   const socket = h.sockets[0];
@@ -953,7 +954,7 @@ Deno.test("a joined frame for another request is ignored", () => {
     0,
   );
 });
-Deno.test("a socket that opens but never says hello is closed and retried", () => {
+test("a socket that opens but never says hello is closed and retried", () => {
   const h = harness();
   h.session.start();
   const socket = h.sockets[0];
@@ -966,14 +967,14 @@ Deno.test("a socket that opens but never says hello is closed and retried", () =
   assertEquals(h.sockets.length, 2);
 });
 
-Deno.test("a hello within the wait cancels the connect timeout", () => {
+test("a hello within the wait cancels the connect timeout", () => {
   const h = harness();
   connect(h);
   h.advance(16_000); // past the connect wait, before two silent heartbeats
   assertEquals(h.sockets.length, 1);
   assertEquals(h.session.getSnapshot().connection, "online");
 });
-Deno.test("a draft that was re-epoched while offline sends nothing old: unsent text goes to the sheet and the document starts again", () => {
+test("a draft that was re-epoched while offline sends nothing old: unsent text goes to the sheet and the document starts again", () => {
   const h = harness();
   const first = connect(h, "Intro", 1).socket;
   first.drop();
@@ -1019,7 +1020,7 @@ Deno.test("a draft that was re-epoched while offline sends nothing old: unsent t
   assertEquals(snapshot.epoch, 2);
 });
 
-Deno.test("a refusal the server will never accept is kept for the sheet and not resent on every reconnect", () => {
+test("a refusal the server will never accept is kept for the sheet and not resent on every reconnect", () => {
   const h = harness();
   const first = connect(h).socket;
   type(h, "too big");
@@ -1077,7 +1078,7 @@ Deno.test("a refusal the server will never accept is kept for the sheet and not 
   );
 });
 
-Deno.test("a mutation the server names twice in resyncs is refused, not resent forever", () => {
+test("a mutation the server names twice in resyncs is refused, not resent forever", () => {
   const h = harness();
   const { socket } = connect(h, "Intro");
   type(h, "x", 5);
@@ -1119,7 +1120,7 @@ Deno.test("a mutation the server names twice in resyncs is refused, not resent f
   assertEquals(socket.binary().length, 2, "not a third time");
 });
 
-Deno.test("a non-retryable 4xx refuses every pending piece: a later edit cannot apply without the one before it", () => {
+test("a non-retryable 4xx refuses every pending piece: a later edit cannot apply without the one before it", () => {
   const h = harness();
   const first = connect(h, "Intro").socket;
   type(h, "A", 5);
@@ -1148,7 +1149,7 @@ const problemFrame = (status: number, retryable: boolean) => ({
 for (
   const [status, retryable] of [[429, true], [503, true], [500, false]] as const
 ) {
-  Deno.test(`a ${status} problem keeps what was typed: it is the server's trouble, not a refusal`, () => {
+  test(`a ${status} problem keeps what was typed: it is the server's trouble, not a refusal`, () => {
     const h = harness();
     const { socket } = connect(h, "Intro");
     type(h, "keep", 5);
@@ -1159,7 +1160,7 @@ for (
   });
 }
 
-Deno.test("after a refused non-retryable 4xx the document is rebuilt, so the refused text is not left in the editor", () => {
+test("after a refused non-retryable 4xx the document is rebuilt, so the refused text is not left in the editor", () => {
   const h = harness();
   const { socket } = connect(h, "Intro");
   const before = h.session.getSnapshot().documentVersion;

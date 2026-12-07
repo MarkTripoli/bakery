@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   definitionOf,
   type EditorStep,
@@ -23,7 +24,7 @@ const step = (id: string, uses: string): EditorStep => ({
   list: "flow",
 });
 
-Deno.test("only a wrapper holding plain actions is edited inside", () => {
+test("only a wrapper holding plain actions is edited inside", () => {
   assertEquals(isPlainGroup(spec.steps[0]), true);
   assertEquals(isPlainGroup(repair), false);
   assertEquals(isPlainGroup({ id: "g", if: "x", steps: [brief] }), false);
@@ -33,7 +34,7 @@ Deno.test("only a wrapper holding plain actions is edited inside", () => {
   );
 });
 
-Deno.test("steps left alone keep the definition as it was", () => {
+test("steps left alone keep the definition as it was", () => {
   assertEquals(
     definitionOf(spec, [
       step("brief", "task.brief"),
@@ -43,7 +44,7 @@ Deno.test("steps left alone keep the definition as it was", () => {
   );
 });
 
-Deno.test("a step added inside the group is written there and the loop is untouched", () => {
+test("a step added inside the group is written there and the loop is untouched", () => {
   const saved = definitionOf(spec, [
     step("brief", "task.brief"),
     step("ask", "human.approval"),
@@ -58,7 +59,7 @@ Deno.test("a step added inside the group is written there and the loop is untouc
   ]);
 });
 
-Deno.test("every id in the definition is taken, wherever it sits", () => {
+test("every id in the definition is taken, wherever it sits", () => {
   assertEquals(
     [...nodeIds(spec.steps)].sort(),
     ["brief", "build", "flow", "repair"],

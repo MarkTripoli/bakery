@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -38,7 +39,7 @@ async function rows() {
   });
 }
 
-Deno.test("each mark's file matches the hash recorded in the README", async () => {
+test("each mark's file matches the hash recorded in the README", async () => {
   const recorded = await rows();
   assert(recorded.length > 0);
   for (const row of recorded) {
@@ -46,7 +47,7 @@ Deno.test("each mark's file matches the hash recorded in the README", async () =
   }
 });
 
-Deno.test("each mark has a source, a guideline and a date, and a light and a dark file", async () => {
+test("each mark has a source, a guideline and a date, and a light and a dark file", async () => {
   const recorded = await rows();
   for (const row of recorded) {
     assert(/^https:\/\//.test(row.source), `${row.file} source`);
@@ -61,7 +62,7 @@ Deno.test("each mark has a source, a guideline and a date, and a light and a dar
   }
 });
 
-Deno.test("the registry imports exactly the files the README records", async () => {
+test("the registry imports exactly the files the README records", async () => {
   const registry = await readFile(
     new URL("../../packages/ui/src/atoms/provider-marks.ts", import.meta.url),
     "utf8",

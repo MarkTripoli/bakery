@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createBakeryApiClient } from "../../apps/web/src/api/client.ts";
 import { draftFailure } from "../../apps/web/src/pages/library/skill-draft-state.ts";
 
@@ -35,14 +36,14 @@ async function publishRefusedWith(reason?: string) {
   return draftFailure(result.error);
 }
 
-Deno.test("a publish refused for missing skill file storage names that reason", async () => {
+test("a publish refused for missing skill file storage names that reason", async () => {
   assertEquals(
     await publishRefusedWith("skill_file_storage_unconfigured"),
     "storageUnconfigured",
   );
 });
 
-Deno.test("any other unavailable publish keeps the try-again failure", async () => {
+test("any other unavailable publish keeps the try-again failure", async () => {
   assertEquals(await publishRefusedWith(), "failed");
   assertEquals(await publishRefusedWith("draft_worker_pool_busy"), "failed");
 });

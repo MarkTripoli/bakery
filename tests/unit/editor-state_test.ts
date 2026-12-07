@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   canRedo,
   canUndo,
@@ -29,7 +30,7 @@ const apply = (
 
 const ids = (state: EditorState) => state.steps.map((one) => one.id);
 
-Deno.test("a fresh editor has the version's steps and nothing to undo", () => {
+test("a fresh editor has the version's steps and nothing to undo", () => {
   const state = editorStateOf(START);
   assertEquals(ids(state), ["brief", "implement"]);
   assert(!isDirty(state));
@@ -37,7 +38,7 @@ Deno.test("a fresh editor has the version's steps and nothing to undo", () => {
   assert(!canRedo(state));
 });
 
-Deno.test("adding a step appends it and makes the editor dirty", () => {
+test("adding a step appends it and makes the editor dirty", () => {
   const state = apply(editorStateOf(START), {
     kind: "add",
     step: step("review", "agent.review"),
@@ -47,7 +48,7 @@ Deno.test("adding a step appends it and makes the editor dirty", () => {
   assert(canUndo(state));
 });
 
-Deno.test("removing a step takes it out wherever it sits", () => {
+test("removing a step takes it out wherever it sits", () => {
   const state = apply(editorStateOf(START), {
     kind: "remove",
     id: "brief",
@@ -55,12 +56,12 @@ Deno.test("removing a step takes it out wherever it sits", () => {
   assertEquals(ids(state), ["implement"]);
 });
 
-Deno.test("removing a step that is not there records no history", () => {
+test("removing a step that is not there records no history", () => {
   const start = editorStateOf(START);
   assertEquals(apply(start, { kind: "remove", id: "nope" }), start);
 });
 
-Deno.test("moving a step puts it at the index it ends up in, clamped, never lost", () => {
+test("moving a step puts it at the index it ends up in, clamped, never lost", () => {
   const three = editorStateOf([step("a"), step("b"), step("c")]);
   assertEquals(ids(apply(three, { kind: "move", id: "c", index: 0 })), [
     "c",
@@ -84,14 +85,14 @@ Deno.test("moving a step puts it at the index it ends up in, clamped, never lost
   ]);
 });
 
-Deno.test("moving a step where it already is records no history", () => {
+test("moving a step where it already is records no history", () => {
   const three = editorStateOf([step("a"), step("b"), step("c")]);
   const same = apply(three, { kind: "move", id: "b", index: 1 });
   assertEquals(same, three);
   assert(!isDirty(same));
 });
 
-Deno.test("undo returns the last change and redo puts it back", () => {
+test("undo returns the last change and redo puts it back", () => {
   const edited = apply(editorStateOf(START), {
     kind: "add",
     step: step("review", "agent.review"),
@@ -106,7 +107,7 @@ Deno.test("undo returns the last change and redo puts it back", () => {
   assert(!canRedo(redone));
 });
 
-Deno.test("undo walks the history back one change at a time", () => {
+test("undo walks the history back one change at a time", () => {
   const state = apply(
     editorStateOf(START),
     { kind: "add", step: step("review", "agent.review") },
@@ -125,7 +126,7 @@ Deno.test("undo walks the history back one change at a time", () => {
   assertEquals(editorReducer(three, { kind: "undo" }), three);
 });
 
-Deno.test("a new change after an undo drops what could have been redone", () => {
+test("a new change after an undo drops what could have been redone", () => {
   const undone = editorReducer(
     apply(editorStateOf(START), {
       kind: "add",
@@ -138,7 +139,7 @@ Deno.test("a new change after an undo drops what could have been redone", () => 
   assert(!canRedo(withOther));
 });
 
-Deno.test("a step added to a list that already uses its id gets a free one", () => {
+test("a step added to a list that already uses its id gets a free one", () => {
   const state = editorStateOf([step("step"), step("step_2")]);
   assertEquals(freeStepId(state, "step"), "step_3");
   assertEquals(freeStepId(state, "review"), "review");
@@ -165,7 +166,7 @@ const savedStep = (saved: Record<string, unknown>, id: string) =>
 const editorStepsOf = (spec: typeof SPEC) =>
   spec.steps.map((node) => step(node.id, node.uses));
 
-Deno.test("editing a neighbouring step keeps its unknown keys exactly", () => {
+test("editing a neighbouring step keeps its unknown keys exactly", () => {
   const start = editorStateOf(editorStepsOf(SPEC));
   const edits: Parameters<typeof editorReducer>[1][] = [
     { kind: "move", id: "brief", index: 2 },
@@ -180,7 +181,7 @@ Deno.test("editing a neighbouring step keeps its unknown keys exactly", () => {
   }
 });
 
-Deno.test("a changed step keeps the keys the editor does not hold", () => {
+test("a changed step keeps the keys the editor does not hold", () => {
   const saved = definitionOf(SPEC, [
     step("implement", "harness.other"),
   ]);
@@ -190,7 +191,7 @@ Deno.test("a changed step keeps the keys the editor does not hold", () => {
   });
 });
 
-Deno.test("setting a step's skills is one undoable change", () => {
+test("setting a step's skills is one undoable change", () => {
   const start = editorStateOf(START);
   const attached = apply(start, {
     kind: "skills",
@@ -220,7 +221,7 @@ Deno.test("setting a step's skills is one undoable change", () => {
   assertEquals(apply(removed, { kind: "undo" }).steps[1].skills, ["v1"]);
 });
 
-Deno.test("a step's skills are saved as the skills key, and none means no key", () => {
+test("a step's skills are saved as the skills key, and none means no key", () => {
   const spec = {
     steps: [
       { id: "a", uses: "task.brief", retry: { attempts: 2 }, skills: ["x"] },
@@ -263,12 +264,12 @@ Deno.test("a step's skills are saved as the skills key, and none means no key", 
   });
 });
 
-Deno.test("a new step carries only what the editor knows", () => {
+test("a new step carries only what the editor knows", () => {
   const saved = definitionOf(null, [step("brief")]);
   assertEquals(saved, { steps: [{ id: "brief", uses: "task.brief" }] });
 });
 
-Deno.test("editing step A saves step B and the top-level keys byte-for-byte", () => {
+test("editing step A saves step B and the top-level keys byte-for-byte", () => {
   const b = {
     id: "b",
     uses: "agent.review",
@@ -313,7 +314,7 @@ Deno.test("editing step A saves step B and the top-level keys byte-for-byte", ()
   }
 });
 
-Deno.test("a branch, a repeat and a group the editor holds untouched are saved exactly as authored, with no uses added (#429)", () => {
+test("a branch, a repeat and a group the editor holds untouched are saved exactly as authored, with no uses added (#429)", () => {
   const spec = {
     steps: [
       { id: "brief", uses: "task.brief" },
@@ -342,7 +343,7 @@ Deno.test("a branch, a repeat and a group the editor holds untouched are saved e
   assertEquals(JSON.stringify(definitionOf(spec, held)), JSON.stringify(spec));
 });
 
-Deno.test("a loop's numbers are written into its own repeat node and undone (#419)", () => {
+test("a loop's numbers are written into its own repeat node and undone (#419)", () => {
   const spec = {
     steps: [
       { kind: "action", id: "brief", uses: "task.brief" },
@@ -394,7 +395,7 @@ Deno.test("a loop's numbers are written into its own repeat node and undone (#41
   assertEquals("allow" in clearedSpec.steps[1], false);
 });
 
-Deno.test("asking for the same loop numbers again records no undo step", () => {
+test("asking for the same loop numbers again records no undo step", () => {
   const state = apply(editorStateOf(START), {
     kind: "loop",
     path: ["steps", 1],
@@ -413,7 +414,7 @@ Deno.test("asking for the same loop numbers again records no undo step", () => {
   assertEquals(again.past.length, 1);
 });
 
-Deno.test("every step the picker adds gets an ID the compiler accepts, twice over", () => {
+test("every step the picker adds gets an ID the compiler accepts, twice over", () => {
   for (const uses of PICKER_STEPS) {
     const first = freeStepId(editorStateOf([]), uses);
     const second = freeStepId(editorStateOf([step(first, uses)]), uses);
@@ -423,7 +424,7 @@ Deno.test("every step the picker adds gets an ID the compiler accepts, twice ove
   }
 });
 
-Deno.test("a loop written as repeat: keeps its numbers inside repeat", () => {
+test("a loop written as repeat: keeps its numbers inside repeat", () => {
   const spec = {
     steps: [{ id: "again", max: 4, repeat: { max: 3, steps: [] } }],
   };
@@ -435,7 +436,7 @@ Deno.test("a loop written as repeat: keeps its numbers inside repeat", () => {
   ]);
 });
 
-Deno.test("a loop inside an authored block is found and written", () => {
+test("a loop inside an authored block is found and written", () => {
   const spec = {
     steps: [{
       id: "outer",

@@ -1,6 +1,7 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { summarizePatch } from "../../apps/web/src/pages/patch-summary.ts";
-Deno.test("unified hunk counts preserve added plus and removed minus content", () => {
+test("unified hunk counts preserve added plus and removed minus content", () => {
   assertEquals(
     summarizePatch(
       "--- a/file\n+++ b/file\n@@ -1,2 +1,2 @@\n---counter;\n+++counter;\n context\n",
@@ -8,7 +9,7 @@ Deno.test("unified hunk counts preserve added plus and removed minus content", (
     { files: 1, added: 1, removed: 1 },
   );
 });
-Deno.test("git patches count multiple files and zero-line insertion hunks", () => {
+test("git patches count multiple files and zero-line insertion hunks", () => {
   assertEquals(
     summarizePatch(
       "diff --git a/one b/one\n--- /dev/null\n+++ b/one\n@@ -0,0 +1 @@\n+first\n\\ No newline at end of file\ndiff --git a/two b/two\n--- a/two\n+++ b/two\n@@ -1 +1 @@\n-old\n+new\n",
@@ -16,7 +17,7 @@ Deno.test("git patches count multiple files and zero-line insertion hunks", () =
     { files: 2, added: 2, removed: 1 },
   );
 });
-Deno.test("unsupported or incomplete patches never invent a diff summary", () => {
+test("unsupported or incomplete patches never invent a diff summary", () => {
   for (
     const patch of [
       "binary patch",
@@ -27,7 +28,7 @@ Deno.test("unsupported or incomplete patches never invent a diff summary", () =>
   ) assertEquals(summarizePatch(patch), null);
 });
 
-Deno.test("mixed binary, rename-only and mode-only sections suppress aggregate counts", () => {
+test("mixed binary, rename-only and mode-only sections suppress aggregate counts", () => {
   const text =
     "diff --git a/file b/file\n--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new\n";
   for (

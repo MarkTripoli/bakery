@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   changesOf,
   draftErrors,
@@ -62,7 +63,7 @@ const source = (
     ...extra,
   }) as TicketSourceResponse;
 
-Deno.test("rows are the repositories not archived, in name order, with their resource and source", () => {
+test("rows are the repositories not archived, in name order, with their resource and source", () => {
   const rows = sourceRows(
     [
       repository("2", "web"),
@@ -85,7 +86,7 @@ Deno.test("rows are the repositories not archived, in name order, with their res
   assertEquals(rows[1]?.resource, null);
 });
 
-Deno.test("a repository that never took issues starts with the defaults, off", () => {
+test("a repository that never took issues starts with the defaults, off", () => {
   const [row] = sourceRows([repository("1", "api")], [resource("1")], []);
   assertEquals(draftOf(row!), {
     enabled: false,
@@ -99,7 +100,7 @@ Deno.test("a repository that never took issues starts with the defaults, off", (
   );
 });
 
-Deno.test("a source shows its saved state and labels, and only a real change is dirty", () => {
+test("a source shows its saved state and labels, and only a real change is dirty", () => {
   const [row] = sourceRows([repository("1", "api")], [resource("1")], [
     source("s1", "1"),
   ]);
@@ -115,7 +116,7 @@ Deno.test("a source shows its saved state and labels, and only a real change is 
   );
 });
 
-Deno.test("labels must be there and differ, ignoring case, only for a row that is on", () => {
+test("labels must be there and differ, ignoring case, only for a row that is on", () => {
   assertEquals(draftErrors({ enabled: false, start: "", hold: "" }), {});
   assertEquals(draftErrors({ enabled: true, start: "a", hold: "b" }), {});
   assertEquals(draftErrors({ enabled: true, start: " ", hold: "b" }), {
@@ -130,7 +131,7 @@ Deno.test("labels must be there and differ, ignoring case, only for a row that i
   );
 });
 
-Deno.test("Save makes only the changes that can be made: create for a new source, update for an existing one", () => {
+test("Save makes only the changes that can be made: create for a new source, update for an existing one", () => {
   const rows = sourceRows(
     [repository("1", "api"), repository("2", "web"), repository("3", "none")],
     [resource("1"), resource("2")],
@@ -152,7 +153,7 @@ Deno.test("Save makes only the changes that can be made: create for a new source
   );
 });
 
-Deno.test("a policy keeps everything the source had except the two labels, and a new one gets the defaults", () => {
+test("a policy keeps everything the source had except the two labels, and a new one gets the defaults", () => {
   const kept = policyOf(
     { enabled: true, start: " ship ", hold: "wait" },
     source("s", "1").policy,

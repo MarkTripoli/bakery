@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   defaultVersion,
   newestFirst,
@@ -17,7 +18,7 @@ const version = (revision: number, config: unknown = {}) => ({
   version: 1,
 });
 
-Deno.test("a configuration is summarised with what the version says and nothing it does not", () => {
+test("a configuration is summarised with what the version says and nothing it does not", () => {
   assertEquals(
     summaryOf(version(1, {
       harness: "claude_code",
@@ -45,7 +46,7 @@ Deno.test("a configuration is summarised with what the version says and nothing 
   assertEquals(summaryOf(version(1, { billing: { model: "" } })).model, null);
 });
 
-Deno.test("versions are newest first and the default is the one in use, else the newest", () => {
+test("versions are newest first and the default is the one in use, else the newest", () => {
   const all = [version(1), version(3), version(2)];
   assertEquals(newestFirst(all).map((v) => v.revision), [3, 2, 1]);
   assertEquals(defaultVersion(newestFirst(all), all[0]!.id)?.revision, 1);
