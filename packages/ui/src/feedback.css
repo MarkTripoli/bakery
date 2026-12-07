@@ -256,8 +256,27 @@
 .ui-toast .ui-feedback-dismiss {
   color: var(--cmd-ink);
 }
+.ui-toast .ui-button {
+  background: transparent;
+  border-color: transparent;
+}
 .ui-toast .ui-button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--cmd-selected);
+}
+@media (max-width: 743px) {
+  .ui-toast:has(> .ui-toast__action) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-toast > .ui-toast__action {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+  .ui-toast:has(> .ui-toast__action) > .ui-feedback-dismiss {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
 .ui-feedback-dismiss,
@@ -759,6 +778,9 @@
 .ui-empty-state--centered[data-align="start"] {
   justify-items: start;
   text-align: start;
+}
+.ui-empty-state--centered[data-align="start"]:not(:has(.ui-scene, .ui-scene-picture)) {
+  margin-inline: var(--space-0);
 }
 .ui-empty-state--centered .ui-empty-state__icon {
   color: var(--ink-secondary);
