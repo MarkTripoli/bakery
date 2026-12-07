@@ -303,7 +303,7 @@ const laneAllowRun = lane === "native"
   ? "(all)"
   : allowRunFlag.slice("--allow-run=".length);
 
-const NODE_RUNNER_LANES = ["native", "security", "provider"];
+const NODE_RUNNER_LANES = ["native", "security", "provider", "contract"];
 const NET_GUARDED_LANES = ["provider"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
     !permissions.some((flag) => flag.startsWith("--allow-net"))
