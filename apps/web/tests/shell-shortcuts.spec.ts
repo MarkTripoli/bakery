@@ -134,3 +134,88 @@ test("the collapsed rail is 56 px wide and every icon names itself", async ({ pa
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("the sidebar lists Inbox first with its unread count, then the design order", async ({ page }) => {
+  await openWork(page);
+  await page.route(
+    "**/v1/notifications/count*",
+    (route) => route.fulfill({ json: { unread: 7, revision: 1 } }),
+  );
+  await page.reload();
+  await page.locator("main#bakery-main").waitFor();
+  const labels = await page.locator(
+    ".bakery-sidebar .bakery-application-rail__label",
+  ).allTextContents();
+  expect(labels.map((label) => label.replaceAll("\u00ad", ""))).toEqual([
+    "Inbox",
+    "Work",
+    "Issues",
+    "Files",
+    "Library",
+    "Machines",
+    "Projects",
+    "Sessions",
+    "Automations",
+    "Settings",
+  ]);
+  await expect(page.getByRole("link", { name: "Inbox 7" })).toHaveAttribute(
+    "href",
+    "/notifications",
+  );
+});
+
+test("the phone tab bar is Inbox, Work, New, Search, More", async ({ page }) => {
+  await openWork(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tabs = page.locator(".bakery-bottom-nav__list > li");
+  await expect(tabs).toHaveText(["Inbox", "Work", "New", "Search", "More"]);
+});
+
+test("New task appears once on the Work screen, in the sidebar", async ({ page }) => {
+  await openWork(page);
+  await expect(page.getByRole("banner").getByText("New task")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New task" })).toHaveCount(0);
+  await expect(
+    page.locator(".bakery-sidebar").getByRole("button", { name: "New task" }),
+  ).toBeVisible();
+});
+
+test("the bell is centred on the header row", async ({ page }) => {
+  await openWork(page);
+  const bar = (await page.locator(".bakery-top-bar").boundingBox())!;
+  const bell = (await page.getByRole("button", { name: /^Notifications/ })
+    .boundingBox())!;
+  expect(
+    Math.abs(bell.y + bell.height / 2 - (bar.y + bar.height / 2)),
+  ).toBeLessThanOrEqual(1);
+});
+
+test("the collapsed theme toggle shares the icon column", async ({ page }) => {
+  await openWork(page);
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect.poll(async () =>
+    Math.round(
+      (await page.locator(".bakery-sidebar--compact").boundingBox())!.width,
+    )
+  ).toBe(56);
+  const centreX = async (selector: string) => {
+    const box = (await page.locator(selector).first().boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  const icon = await centreX(".bakery-application-rail__link .ui-icon");
+  const toggle = await centreX(
+    ".bakery-sidebar__footer button[aria-label^='Use ']",
+  );
+  expect(Math.abs(icon - toggle)).toBeLessThanOrEqual(1);
+});
+
+test("the command input draws no focus line", async ({ page }) => {
+  await openWork(page);
+  await page.keyboard.press("Control+k");
+  await expect(commandInput(page)).toBeFocused();
+  expect(
+    await commandInput(page).evaluate((input) =>
+      getComputedStyle(input).outlineWidth
+    ),
+  ).toBe("0px");
+});

@@ -12,6 +12,7 @@ import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
   installationSettingsQueryOptions,
+  notificationCountQueryOptions,
   organizationQueryOptions,
   pluginPagesQueryOptions,
 } from "../api/query.ts";
@@ -29,6 +30,7 @@ import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NotificationBellControl } from "../notifications/NotificationBellControl.tsx";
 import { MarkAllReadToast } from "../notifications/MarkAllReadToast.tsx";
+import { BELL_BADGE_CAP } from "../notifications/presentation.ts";
 import { SettingsNavigation } from "../fixtures/SettingsFixture.tsx";
 import {
   ProductionSettingsNavigation,
@@ -131,6 +133,15 @@ function usePrimaryDestinations(
     enabled: !fixture && session.status === "authenticated" &&
       scope.organizationId !== null,
   });
+  const unread = useQuery({
+    ...notificationCountQueryOptions(api, scope),
+    enabled: !fixture && session.status === "authenticated" &&
+      scope.organizationId !== null,
+  });
+  const unreadCount = unread.data?.unread ?? 0;
+  const unreadBadge = unreadCount > 0
+    ? unreadCount > BELL_BADGE_CAP ? `${BELL_BADGE_CAP}+` : String(unreadCount)
+    : undefined;
   const pluginEntries = pluginPages.data?.items ?? [];
   const pluginItems: UI.ApplicationRailItem[] = [
     ...pluginEntries.slice(0, 6).map((entry) => ({
@@ -252,6 +263,14 @@ function usePrimaryDestinations(
   }
   return [
     {
+      id: "inbox",
+      label: translate("shell.navigation.inbox"),
+      href: "/notifications",
+      matchPath: "/notifications",
+      icon: <UI.IconGlyph name="mail" />,
+      badge: unreadBadge,
+    },
+    {
       id: "work",
       label: translate("shell.navigation.work"),
       href: workHref,
@@ -264,13 +283,6 @@ function usePrimaryDestinations(
       matchPath: "/issues",
       icon: <UI.IconGlyph name="issue" />,
     },
-    {
-      id: "projects",
-      label: translate("shell.navigation.projects"),
-      href: "/projects",
-      matchPath: "/projects",
-      icon: <UI.IconGlyph name="applications" />,
-    },
     ...(canReadMetrics
       ? [{
         id: "delivery",
@@ -280,17 +292,12 @@ function usePrimaryDestinations(
         icon: <UI.IconGlyph name="clock" />,
       }]
       : []),
-    unshipped(
-      "sessions",
-      translate("shell.navigation.sessionsArea"),
-      "terminal",
-    ),
     {
-      id: "machines",
-      label: translate("shell.navigation.machines"),
-      href: "/machines",
-      matchPath: "/machines",
-      icon: <UI.IconGlyph name="monitor" />,
+      id: "files",
+      label: translate("shell.navigation.files"),
+      href: "/files",
+      matchPath: "/files",
+      icon: <UI.IconGlyph name="file" />,
     },
     {
       id: "library",
@@ -300,12 +307,24 @@ function usePrimaryDestinations(
       icon: <UI.IconGlyph name="book" />,
     },
     {
-      id: "files",
-      label: translate("shell.navigation.files"),
-      href: "/files",
-      matchPath: "/files",
-      icon: <UI.IconGlyph name="file" />,
+      id: "machines",
+      label: translate("shell.navigation.machines"),
+      href: "/machines",
+      matchPath: "/machines",
+      icon: <UI.IconGlyph name="monitor" />,
     },
+    {
+      id: "projects",
+      label: translate("shell.navigation.projects"),
+      href: "/projects",
+      matchPath: "/projects",
+      icon: <UI.IconGlyph name="applications" />,
+    },
+    unshipped(
+      "sessions",
+      translate("shell.navigation.sessionsArea"),
+      "terminal",
+    ),
     unshipped(
       "automations",
       translate("shell.navigation.automations"),
@@ -429,7 +448,6 @@ function ShellSidebar(
     selectedId,
     variant,
   }: {
-    /** Present only where the sidebar can collapse; its state is the variant. */
     readonly onCollapseToggle?: () => void;
     readonly onNewTask: () => void;
     readonly onSearch: () => void;
@@ -826,8 +844,8 @@ function ShellFrame() {
       ? translate("shell.navigation.work")
       : productName);
   const destinations = primaryDestinations.filter((item) =>
-    item.id === "work" || item.id === "applications" ||
-    item.id === "projects" || item.id === "sessions"
+    item.id === "inbox" || item.id === "work" || item.id === "applications" ||
+    item.id === "sessions"
   ).map((item) =>
     item.id === "applications"
       ? {
@@ -868,7 +886,11 @@ function ShellFrame() {
   // Phone tabs belong to top-level destinations only; focused flows such as
   // Settings and its sub-steps keep the full height for their own actions.
   const topLevel = !isNorthwindFixturePath(pathname) &&
-    destinations.some((item) => !item.disabled && item.href === navigationPath);
+    primaryDestinations.some((item) =>
+      !item.disabled &&
+      (item.id === "inbox" || item.id === "work" || item.id === "projects") &&
+      item.href === navigationPath
+    );
 
   return (
     <UI.AppShell

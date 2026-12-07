@@ -121,6 +121,9 @@
   min-block-size: var(--size-icon-button);
   padding: var(--space-3) var(--space-4);
 }
+.ui-command input:focus-visible {
+  outline-width: var(--border-none);
+}
 .ui-command input::-webkit-search-cancel-button {
   appearance: none;
 }
@@ -226,7 +229,7 @@
   color: var(--ink-primary);
 }
 .ui-notification-bell {
-  display: inline-block;
+  display: inline-flex;
   position: relative;
 }
 .ui-notification-bell button {

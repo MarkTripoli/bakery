@@ -206,6 +206,7 @@
   "shell.navigation.tabs": "Primary",
   "shell.navigation.themeUseDark": "Use dark theme",
   "shell.navigation.themeUseLight": "Use light theme",
+  "shell.navigation.inbox": "Inbox",
   "shell.navigation.work": "Work",
   "shell.navigation.workers": "Workers",
   "shell.navigation.workspace": "Workspace",

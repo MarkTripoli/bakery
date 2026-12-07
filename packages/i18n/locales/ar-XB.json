@@ -9795,5 +9795,6 @@
   "shell.navigation.expandSidebar": "⟪Expand sidebar⟫",
   "shell.navigation.newShort": "⟪New⟫",
   "shell.navigation.search": "⟪Search⟫",
-  "shell.navigation.searchCommands": "⟪Search commands⟫"
+  "shell.navigation.searchCommands": "⟪Search commands⟫",
+  "shell.navigation.inbox": "⟪Inbox⟫"
 }

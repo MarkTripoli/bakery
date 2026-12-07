@@ -274,6 +274,10 @@ a.bakery-application-rail__link:hover {
   flex-wrap: nowrap;
 }
 
+.bakery-sidebar--compact .bakery-sidebar__footer .ui-stack {
+  align-items: center;
+}
+
 .bakery-sidebar__footer .bakery-user-menu {
   flex: 1 1 auto;
 }

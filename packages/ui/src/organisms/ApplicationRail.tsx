@@ -18,6 +18,7 @@ export type ApplicationRailItem = {
    */
   disabled?: boolean;
   disabledHint?: ReactNode;
+  badge?: ReactNode;
   /**
    * Names a run of items that belong to someone else, such as the pages a
    * plugin adds: consecutive items with the same `group` sit under one small
@@ -108,6 +109,13 @@ export function ApplicationRail({
         >
           {item.icon}
           <span className="bakery-application-rail__label">{item.label}</span>
+          {item.badge
+            ? (
+              <span className="bakery-application-rail__hint">
+                {item.badge}
+              </span>
+            )
+            : null}
         </a>
       </li>
     );
