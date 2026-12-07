@@ -906,7 +906,7 @@ async function stopLockSmokeChild(
   try {
     child.kill("SIGKILL");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (!(error instanceof Deno.errors.NotFound)) throw error;
   }
   return await child.status;
 }
