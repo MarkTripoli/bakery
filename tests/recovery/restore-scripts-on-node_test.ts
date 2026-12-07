@@ -18,8 +18,10 @@ const repository = join(import.meta.dirname!, "..", "..");
 const standInDrill = `
 import { connect, createServer } from "node:net";
 import { execFileSync } from "node:child_process";
+import http from "node:http";
+import https from "node:https";
 const server = createServer((socket) => socket.end());
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+await new Promise((resolve) => server.listen(0, resolve));
 const port = server.address().port;
 function attempt(host) {
   return new Promise((resolve) => {
@@ -33,17 +35,27 @@ const child = execFileSync(process.execPath, ["-e", \`
   s.on("connect", () => { console.log("connected"); s.destroy(); });
   s.on("error", (e) => console.log(e.code));
 \`]).toString().trim();
+function viaRequest(module, options) {
+  return new Promise((resolve) => {
+    const request = module.get({ host: "127.0.0.1", port, ...options }, (response) => { response.destroy(); resolve("connected"); });
+    request.on("error", (error) => resolve(error.code === "NET_FENCE_REFUSED" ? error.code : "connected"));
+  });
+}
 const fetched = await fetch("http://127.0.0.1:" + port).then(() => "connected", (error) => error.cause?.code ?? String(error));
 console.log(JSON.stringify({
-  apiHost: await attempt("localhost"),
+  localhost: await attempt("localhost"),
+  ipv6Loopback: await attempt("::1"),
   unlisted: await attempt("127.0.0.1"),
+  http: await viaRequest(http, {}),
+  httpNoAgent: await viaRequest(http, { agent: false }),
+  https: await viaRequest(https, { rejectUnauthorized: false }),
   nodeChild: child,
   fetch: fetched,
 }));
 server.close();
 `;
 
-Deno.test("the restore drill reaches the reporting API host and is refused any other host, in-process and in a node child", async () => {
+async function drillReaches(apiUrl: string) {
   const sandbox = mkdtempSync(join(tmpdir(), "drill-net-"));
   try {
     const deploy = join(sandbox, "opt/bakery/background/scripts/deploy");
@@ -59,7 +71,7 @@ Deno.test("the restore drill reaches the reporting API host and is refused any o
     writeFileSync(join(sandbox, "identity.txt"), "identity");
     writeFileSync(
       join(sandbox, "etc/bakery/backup-runner.env"),
-      `BAKERY_API_URL=http://localhost:8080\nBAKERY_BACKUP_RUNNER_TOKEN=${
+      `BAKERY_API_URL=${apiUrl}\nBAKERY_BACKUP_RUNNER_TOKEN=${
         "t".repeat(40)
       }\n`,
     );
@@ -78,15 +90,36 @@ Deno.test("the restore drill reaches the reporting API host and is refused any o
         },
       },
     );
-    assertEquals(JSON.parse(stdout.trim().split("\n").at(-1)!), {
-      apiHost: "connected",
-      unlisted: "NET_FENCE_REFUSED",
-      nodeChild: "NET_FENCE_REFUSED",
-      fetch: "NET_FENCE_REFUSED",
-    });
+    return JSON.parse(stdout.trim().split("\n").at(-1)!);
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
   }
+}
+
+Deno.test("the restore drill reaches only the reporting API host, through net, http, https, fetch and a node child", async () => {
+  assertEquals(await drillReaches("http://localhost:8080"), {
+    "localhost": "connected",
+    "ipv6Loopback": "NET_FENCE_REFUSED",
+    "unlisted": "NET_FENCE_REFUSED",
+    "http": "NET_FENCE_REFUSED",
+    "httpNoAgent": "NET_FENCE_REFUSED",
+    "https": "NET_FENCE_REFUSED",
+    "nodeChild": "NET_FENCE_REFUSED",
+    "fetch": "NET_FENCE_REFUSED",
+  });
+});
+
+Deno.test("an IPv6 reporting API address is the one host the restore drill reaches", async () => {
+  assertEquals(await drillReaches("http://[::1]:8080"), {
+    "localhost": "NET_FENCE_REFUSED",
+    "ipv6Loopback": "connected",
+    "unlisted": "NET_FENCE_REFUSED",
+    "http": "NET_FENCE_REFUSED",
+    "httpNoAgent": "NET_FENCE_REFUSED",
+    "https": "NET_FENCE_REFUSED",
+    "nodeChild": "NET_FENCE_REFUSED",
+    "fetch": "NET_FENCE_REFUSED",
+  });
 });
 
 Deno.test("restore-to-time names a missing node before it reads the target time", async () => {

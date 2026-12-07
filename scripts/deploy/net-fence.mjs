@@ -2,7 +2,7 @@ import net from "node:net";
 
 const allowed = (process.env.BAKERY_NET_ALLOW ?? "")
   .split(",")
-  .map((entry) => entry.trim().toLowerCase())
+  .map((entry) => entry.trim().toLowerCase().replace(/^\[|\]$/g, ""))
   .filter((entry) => entry.length > 0);
 
 function hostAllowed(host) {
@@ -17,7 +17,7 @@ function hostAllowed(host) {
 function target(args) {
   const first = Array.isArray(args[0]) ? args[0][0] : args[0];
   if (first !== null && typeof first === "object") {
-    return first.path === undefined
+    return first.path == null || first.path === ""
       ? { host: first.host ?? "localhost", port: first.port }
       : { path: first.path };
   }
@@ -31,7 +31,7 @@ function target(args) {
 const connect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function fencedConnect(...args) {
   const to = target(args);
-  if (to.path === undefined && !hostAllowed(to.host)) {
+  if (!to.path && !hostAllowed(to.host)) {
     const error = new Error(
       `NET_FENCE_REFUSED: ${to.host}:${to.port} is not in BAKERY_NET_ALLOW`,
     );

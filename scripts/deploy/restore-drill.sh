@@ -61,7 +61,7 @@ else
   passed_names+='|BAKERY_API_URL|BAKERY_BACKUP_RUNNER_TOKEN'
 fi
 passed_names+=')$'
-api_host=$(printf '%s' "${BAKERY_API_URL:-}" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')
+api_host=$(node -e 'try { console.log(new URL(process.argv[1]).hostname) } catch {}' "${BAKERY_API_URL:-}")
 fence="$root/background/scripts/deploy/net-fence.mjs"
 passed_environment=()
 while IFS= read -r name; do
