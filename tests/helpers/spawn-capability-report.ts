@@ -95,7 +95,7 @@ function changed(facts: SpawnFacts): string {
     return "unknown (BAKERY_TEST_STARTUP_PATH is not set: this process was not started by scripts/run-tests.ts)";
   }
   if (facts.startupPath === facts.currentPath) return "no";
-  return "YES: the grant was resolved against the startup PATH, so a program that now resolves elsewhere is refused";
+  return "YES: the PATH changed after the lane started";
 }
 
 /** The report for one failed spawn. Bounded: a handful of lines, each cut. */

@@ -29,7 +29,7 @@ const FIXTURE_PATH = withLaneTools("/usr/bin");
 
 const FIXTURE = `
 const [mode, shadow, method] = Deno.args;
-if (mode === "shadow") {
+if (mode.startsWith("shadow")) {
   Deno.env.set("PATH", shadow + ":" + Deno.env.get("PATH"));
 }
 if (mode === "shape") {
@@ -43,11 +43,11 @@ if (mode === "shape") {
 }
 const program = mode === "missing-absolute"
   ? "/nonexistent/kill"
-  : mode === "ungranted"
+  : mode.endsWith("ungranted")
   ? "ls"
   : "git";
 const command = new Deno.Command(program, {
-  args: [mode === "ungranted" ? "/" : "--version"],
+  args: [mode.endsWith("ungranted") ? "/" : "--version"],
   stdout: "null",
   stderr: "null",
 });
@@ -131,6 +131,17 @@ Deno.test("every way of spawning reports a refusal and throws the original error
       assertEquals(out, "caught NotCapable", method);
       assertStringIncludes(err, "[bakery-test] spawn refused (#229)", method);
     }
+  });
+});
+
+Deno.test("a refusal after a PATH change names the file and line that changed it", async () => {
+  await withFixture(async (run) => {
+    const { out, err } = await run("shadow-ungranted");
+    assertEquals(out, "caught NotCapable");
+    assertStringIncludes(err, "PATH changed since start: YES");
+    assertStringIncludes(err, "PATH changes in this process: 1");
+    assert(/set by \S*fixture\.ts:\d+/.test(err), err);
+    assert(!err.includes("is refused"), err);
   });
 });
 
