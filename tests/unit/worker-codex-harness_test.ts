@@ -402,6 +402,10 @@ Deno.test({
     const processHome = Deno.env.get("HOME");
     const dump = await Deno.makeTempDir({ prefix: "bakery-codex-dump-" });
     try {
+      assert(
+        processHome !== undefined && processHome !== "",
+        "the test process has no HOME to compare the child against",
+      );
       const executable = `${dump}/fake-codex`;
       await Deno.writeTextFile(
         executable,
