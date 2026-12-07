@@ -480,19 +480,23 @@ export async function startRemoteSkillSourceFixture(
     const deadline = Date.now() + 10_000;
     let text = "";
     let port: number | undefined;
+    let pending = reader.read();
     while (Date.now() < deadline && port === undefined) {
       const timeout = new Promise<null>((resolve) =>
         setTimeout(() => resolve(null), Math.min(250, deadline - Date.now()))
       );
-      const result = await Promise.race([reader.read(), timeout]);
+      const result = await Promise.race([pending, timeout]);
       if (result === null) continue;
       if (result.done) break;
+      pending = reader.read();
       text += new TextDecoder().decode(result.value, { stream: true });
       const match = /FIXTURE_PORT=(\d+)/.exec(text);
       if (match) port = Number(match[1]);
     }
+    pending.catch(() => undefined);
     reader.releaseLock();
     if (port === undefined) {
+      child.kill("SIGKILL");
       const stderr = new TextDecoder().decode((await child.output()).stderr);
       throw new Error(`REMOTE_SOURCE_FIXTURE_START_FAILED:${stderr}`);
     }
