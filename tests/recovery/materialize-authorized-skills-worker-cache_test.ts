@@ -1,7 +1,12 @@
 import { assertEquals, assertRejects } from "@std/assert";
+import { lstat, readFile, rm, writeFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { type ChildProcess, spawn } from "node:child_process";
 import { join } from "node:path";
 import { SkillCache } from "../../apps/worker/src/skill-cache.ts";
 import type { SkillCacheIdentity } from "../../apps/worker/src/types.ts";
+import { childStatus } from "./child-process.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const childPath = new URL(
   "../helpers/worker-skill-cache-child.ts",
@@ -13,15 +18,15 @@ const identity: SkillCacheIdentity = Object.freeze({
   versionId: "50000000-0000-8000-8000-000000000005",
   digest: "a".repeat(64),
 });
-
 function spawnChild(
   mode: string,
   stateDir: string,
   markerPath: string,
   auxiliaryPath?: string,
-): Deno.ChildProcess {
-  return new Deno.Command(Deno.execPath(), {
-    args: [
+): ChildProcess {
+  return spawn(
+    "deno",
+    [
       "run",
       "--config",
       configPath,
@@ -32,19 +37,18 @@ function spawnChild(
       markerPath,
       ...(auxiliaryPath ? [auxiliaryPath] : []),
     ],
-    stdout: "null",
-    stderr: "inherit",
-  }).spawn();
+    { stdio: ["inherit", "ignore", "inherit"] },
+  );
 }
 
 async function waitForFile(path: string): Promise<void> {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     try {
-      await Deno.lstat(path);
+      await lstat(path);
       return;
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
@@ -65,17 +69,17 @@ async function bounded<T>(promise: Promise<T>, code: string): Promise<T> {
   }
 }
 
-async function stop(child: Deno.ChildProcess): Promise<void> {
+async function stop(child: ChildProcess): Promise<void> {
   try {
     child.kill("SIGKILL");
   } catch {
     // Child already settled.
   }
-  await child.status.catch(() => undefined);
+  await childStatus(child).catch(() => undefined);
 }
 
 Deno.test("per-key OS lock aborts waiters and releases after holder process death", async () => {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-skill-lock-" });
+  const stateDir = await makeTempDir({ prefix: "bakery-skill-lock-" });
   const marker = join(stateDir, "holder.locked");
   const holder = spawnChild("hold-lock", stateDir, marker);
   try {
@@ -103,14 +107,14 @@ Deno.test("per-key OS lock aborts waiters and releases after holder process deat
     await new Promise((resolve) => setTimeout(resolve, 40));
     assertEquals(acquiredAfterCrash, false);
     holder.kill("SIGKILL");
-    await holder.status;
+    await childStatus(holder);
     await bounded(acquisition, "LOCK_NOT_RELEASED_AFTER_CRASH");
     assertEquals(acquiredAfterCrash, true);
 
     const afterLockAbort = new AbortController();
     let mutated = false;
     const cancelAfterAcquisition = new SkillCache(
-      await Deno.makeTempDir({ prefix: "bakery-skill-lock-abort-" }),
+      await makeTempDir({ prefix: "bakery-skill-lock-abort-" }),
       { hooks: { afterLock: () => afterLockAbort.abort() } },
     );
     await assertRejects(
@@ -127,55 +131,60 @@ Deno.test("per-key OS lock aborts waiters and releases after holder process deat
       "Operation aborted",
     );
     assertEquals(mutated, false);
-    await Deno.remove(
+    await rm(
       join(cancelAfterAcquisition.rootPath, ".."),
       { recursive: true },
     );
   } finally {
     await stop(holder);
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
 Deno.test("concurrent materializer processes serialize one cold fill and one zero-file warm reuse", async () => {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-skill-race-" });
+  const stateDir = await makeTempDir({ prefix: "bakery-skill-race-" });
   const gate = join(stateDir, "start");
   const firstDone = join(stateDir, "first.done");
   const secondDone = join(stateDir, "second.done");
   const first = spawnChild("materialize", stateDir, firstDone, gate);
   const second = spawnChild("materialize", stateDir, secondDone, gate);
   try {
-    await Deno.writeTextFile(gate, "go\n", { createNew: true });
+    await writeFile(gate, "go\n", { flag: "wx" });
     const [firstStatus, secondStatus] = await bounded(
-      Promise.all([first.status, second.status]),
+      Promise.all([childStatus(first), childStatus(second)]),
       "CONCURRENT_MATERIALIZATION_TIMEOUT",
     );
     assertEquals(firstStatus.success, true);
     assertEquals(secondStatus.success, true);
     await waitForFile(firstDone);
     await waitForFile(secondDone);
-    const events = (await Deno.readTextFile(`${gate}.log`)).trim().split("\n");
+    const events = (await readFile(`${gate}.log`, "utf8")).trim().split("\n");
     assertEquals(events.filter((event) => event === "manifest").length, 5);
     assertEquals(events.filter((event) => event.startsWith("file:")).sort(), [
       "file:SKILL.md",
       "file:bin/run.sh",
     ]);
     const root = join(stateDir, "skill-materialization-v1");
-    assertEquals([...Deno.readDirSync(join(root, "commits"))].length, 1);
-    const key = [...Deno.readDirSync(join(root, "objects"))][0];
     assertEquals(
-      [...Deno.readDirSync(join(root, "objects", key.name))].length,
+      [...readdirSync(join(root, "commits"), { withFileTypes: true })].length,
+      1,
+    );
+    const key =
+      [...readdirSync(join(root, "objects"), { withFileTypes: true })][0];
+    assertEquals(
+      [...readdirSync(join(root, "objects", key.name), { withFileTypes: true })]
+        .length,
       1,
     );
   } finally {
     await stop(first);
     await stop(second);
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
 Deno.test("crash after exclusive commit link leaves a fully verifiable warm winner", async () => {
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-skill-commit-crash-",
   });
   const linked = join(stateDir, "linked");
@@ -183,11 +192,12 @@ Deno.test("crash after exclusive commit link leaves a fully verifiable warm winn
   try {
     await waitForFile(linked);
     crashing.kill("SIGKILL");
-    await crashing.status;
+    await childStatus(crashing);
     const root = join(stateDir, "skill-materialization-v1");
-    const commit = [...Deno.readDirSync(join(root, "commits"))][0];
+    const commit =
+      [...readdirSync(join(root, "commits"), { withFileTypes: true })][0];
     assertEquals(
-      (await Deno.lstat(join(root, "commits", commit.name))).nlink,
+      (await lstat(join(root, "commits", commit.name))).nlink,
       2,
     );
 
@@ -195,10 +205,10 @@ Deno.test("crash after exclusive commit link leaves a fully verifiable warm winn
     const done = join(stateDir, "warm.done");
     const warm = spawnChild("materialize", stateDir, done, gate);
     try {
-      await Deno.writeTextFile(gate, "go\n", { createNew: true });
-      const status = await bounded(warm.status, "WARM_RECOVERY_TIMEOUT");
+      await writeFile(gate, "go\n", { flag: "wx" });
+      const status = await bounded(childStatus(warm), "WARM_RECOVERY_TIMEOUT");
       assertEquals(status.success, true);
-      const events = (await Deno.readTextFile(`${gate}.log`)).trim().split(
+      const events = (await readFile(`${gate}.log`, "utf8")).trim().split(
         "\n",
       );
       assertEquals(events, ["manifest", "manifest"]);
@@ -207,12 +217,12 @@ Deno.test("crash after exclusive commit link leaves a fully verifiable warm winn
     }
   } finally {
     await stop(crashing);
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
 Deno.test("startup recovery preserves unknown crash stages and deletes only server-proven stale owners", async () => {
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-skill-stage-crash-",
   });
   const marker = join(stateDir, "stage");
@@ -220,26 +230,35 @@ Deno.test("startup recovery preserves unknown crash stages and deletes only serv
   try {
     await waitForFile(marker);
     crashing.kill("SIGKILL");
-    await crashing.status;
+    await childStatus(crashing);
     const cache = new SkillCache(stateDir);
     await cache.initialize();
     const keyDirectory = [
-      ...Deno.readDirSync(join(cache.rootPath, "objects")),
+      ...readdirSync(join(cache.rootPath, "objects"), { withFileTypes: true }),
     ][0];
     const objectRoot = join(cache.rootPath, "objects", keyDirectory.name);
-    assertEquals([...Deno.readDirSync(objectRoot)].length, 1);
+    assertEquals(
+      [...readdirSync(objectRoot, { withFileTypes: true })].length,
+      1,
+    );
     await cache.recover(
       () => Promise.resolve("unknown"),
       new AbortController().signal,
     );
-    assertEquals([...Deno.readDirSync(objectRoot)].length, 1);
+    assertEquals(
+      [...readdirSync(objectRoot, { withFileTypes: true })].length,
+      1,
+    );
     await cache.recover(
       () => Promise.resolve("stale"),
       new AbortController().signal,
     );
-    assertEquals([...Deno.readDirSync(objectRoot)].length, 0);
+    assertEquals(
+      [...readdirSync(objectRoot, { withFileTypes: true })].length,
+      0,
+    );
   } finally {
     await stop(crashing);
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });

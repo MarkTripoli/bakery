@@ -1,4 +1,6 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { spawn } from "node:child_process";
+import process from "node:process";
 import {
   type CoordinationFixture,
   fourLaneSpec,
@@ -18,6 +20,7 @@ import {
   runInputs,
   startRun,
 } from "../helpers/coordination-lanes.ts";
+import { childStatus, commandOutput } from "./child-process.ts";
 
 const withInstructions = (
   spec: ReturnType<typeof fourLaneSpec>,
@@ -418,11 +421,9 @@ const childArgs = (stage: string) => [
 Deno.test("a plan process killed mid-operation is continued by a fresh process", async () => {
   // Process one builds the plan, admits a lane run and holds the parent and
   // plan row locks in an open transaction; it is killed with SIGKILL there.
-  const seed = new Deno.Command(Deno.execPath(), {
-    args: childArgs("seed"),
-    stdout: "piped",
-    stderr: "inherit",
-  }).spawn();
+  const seed = spawn("deno", childArgs("seed"), {
+    stdio: ["inherit", "pipe", "inherit"],
+  });
   const timer = setTimeout(() => {
     try {
       seed.kill("SIGKILL");
@@ -443,21 +444,20 @@ Deno.test("a plan process killed mid-operation is continued by a fresh process",
       }
     }
     assert(handoff, "the seed process never reached its locked state");
+    const exited = childStatus(seed);
     seed.kill("SIGKILL");
-    const status = await seed.status;
+    const status = await exited;
     assertEquals(status.signal, "SIGKILL", "the seed process was killed");
   } finally {
     clearTimeout(timer);
   }
   // Process two starts fresh over the same database and continues.
-  const next = await new Deno.Command(Deno.execPath(), {
-    args: childArgs("continue"),
-    env: { ...Deno.env.toObject(), COORDINATION_HANDOFF: handoff },
-    stdout: "piped",
+  const next = await commandOutput("deno", childArgs("continue"), {
+    env: { ...process.env, COORDINATION_HANDOFF: handoff },
     stderr: "inherit",
     signal: AbortSignal.timeout(CHILD_TIMEOUT_MS),
-  }).output();
-  const text = new TextDecoder().decode(next.stdout);
+  });
+  const text = next.stdout.toString("utf8");
   assertEquals(next.code, 0, text);
   assert(text.includes("CONTINUED"), text);
 });

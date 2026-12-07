@@ -1,4 +1,16 @@
 import { assertEquals, assertRejects } from "@std/assert";
+import {
+  link,
+  lstat,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import process from "node:process";
 import { dirname } from "node:path";
 import {
   deriveSkillVersionId,
@@ -16,6 +28,7 @@ import {
   sha256,
 } from "../helpers/local-skill-publication.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function committedFacts(
   context: Awaited<ReturnType<typeof openPublicationTestContext>>,
@@ -86,10 +99,10 @@ for (
   const boundary of ["after-one-link", "after-all-links"] as const
 ) {
   Deno.test(`restart recovers exact two-link orphan ${boundary}`, async () => {
-    const root = await Deno.makeTempDir({ prefix: `bakery-277-${boundary}-` });
+    const root = await makeTempDir({ prefix: `bakery-277-${boundary}-` });
     let links = 0;
     const crashAt = boundary === "after-one-link" ? 1 : 2;
-    const crashingStore = new SkillFileStore(root, Deno.uid() ?? 0, {
+    const crashingStore = new SkillFileStore(root, process.getuid?.() ?? 0, {
       hooks: {
         afterLink: () => {
           links += 1;
@@ -142,20 +155,19 @@ for (
 
       const linkedCount = boundary === "after-one-link" ? 1 : 2;
       for (let index = 0; index < linkedCount; index++) {
-        const stat = await Deno.lstat(`${root}/${keys[index]}`);
+        const stat = await lstat(`${root}/${keys[index]}`);
         assertEquals(stat.nlink, index === crashAt - 1 ? 2 : 1);
       }
       if (boundary === "after-one-link") {
-        await assertRejects(
-          () => Deno.lstat(`${root}/${keys[1]}`),
-          Deno.errors.NotFound,
+        const missing = await assertRejects(
+          () => lstat(`${root}/${keys[1]}`),
         );
+        assertEquals((missing as NodeJS.ErrnoException).code, "ENOENT");
       }
       const interruptedParent = dirname(`${root}/${keys[crashAt - 1]}`);
       assertEquals(
-        Array.from(Deno.readDirSync(interruptedParent)).filter(({ name }) =>
-          name.startsWith(".bakery-tmp-")
-        ).length,
+        Array.from(readdirSync(interruptedParent, { withFileTypes: true }))
+          .filter(({ name }) => name.startsWith(".bakery-tmp-")).length,
         1,
       );
 
@@ -176,23 +188,22 @@ for (
         },
       );
       for (const key of keys) {
-        assertEquals((await Deno.lstat(`${root}/${key}`)).nlink, 1);
+        assertEquals((await lstat(`${root}/${key}`)).nlink, 1);
       }
       assertEquals(
-        Array.from(Deno.readDirSync(interruptedParent)).some(({ name }) =>
-          name.startsWith(".bakery-tmp-")
-        ),
+        Array.from(readdirSync(interruptedParent, { withFileTypes: true }))
+          .some(({ name }) => name.startsWith(".bakery-tmp-")),
         false,
       );
     } finally {
       await context?.close(true);
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   });
 }
 
 Deno.test("restart reuses exact identity after readback before finalization", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-after-readback-" });
+  const root = await makeTempDir({ prefix: "bakery-277-after-readback-" });
   const realStore = new SkillFileStore(root);
   let interrupt = true;
   const crashingStore = {
@@ -237,7 +248,7 @@ Deno.test("restart reuses exact identity after readback before finalization", as
       [root, key],
     );
     await assertOrphanUnreadable(context, skill.id);
-    assertEquals(await Deno.readFile(`${root}/${key}`), content);
+    assertEquals(new Uint8Array(await readFile(`${root}/${key}`)), content);
 
     await context.close(false, false);
     context = await openPublicationTestContext({ root, identity });
@@ -257,12 +268,12 @@ Deno.test("restart reuses exact identity after readback before finalization", as
     );
   } finally {
     await context?.close(true);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("lost response restarts into committed replay with no object reads", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-after-commit-" });
+  const root = await makeTempDir({ prefix: "bakery-277-after-commit-" });
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>
     | undefined;
@@ -331,7 +342,7 @@ Deno.test("lost response restarts into committed replay with no object reads", a
     );
   } finally {
     await context?.close(true);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -345,20 +356,20 @@ Deno.test("recovery fails closed for unknown links, changed parents, symlinks, n
   );
 
   const withRoot = async (run: (root: string) => Promise<void>) => {
-    const root = await Deno.makeTempDir({
+    const root = await makeTempDir({
       prefix: "bakery-277-recovery-invalid-",
     });
     try {
       await run(root);
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   };
 
   await withRoot(async (root) => {
     const store = new SkillFileStore(root);
     await store.putIfAbsent(key, content, digest);
-    await Deno.link(`${root}/${key}`, `${root}/${key}.unknown`);
+    await link(`${root}/${key}`, `${root}/${key}.unknown`);
     await assertRejects(
       () => store.recover(key, digest, content.byteLength),
       SkillFileStoreError,
@@ -367,7 +378,7 @@ Deno.test("recovery fails closed for unknown links, changed parents, symlinks, n
   });
 
   await withRoot(async (root) => {
-    const crashing = new SkillFileStore(root, Deno.uid() ?? 0, {
+    const crashing = new SkillFileStore(root, process.getuid?.() ?? 0, {
       hooks: { afterLink: () => "simulate-crash" },
     });
     await assertRejects(
@@ -376,12 +387,12 @@ Deno.test("recovery fails closed for unknown links, changed parents, symlinks, n
       "SKILL_FILE_STORE_SIMULATED_CRASH",
     );
     let moved = "";
-    const changed = new SkillFileStore(root, Deno.uid() ?? 0, {
+    const changed = new SkillFileStore(root, process.getuid?.() ?? 0, {
       hooks: {
         beforeRecoverUnlink: async ({ parent }) => {
           moved = `${parent}.moved`;
-          await Deno.rename(parent, moved);
-          await Deno.mkdir(parent, { mode: 0o700 });
+          await rename(parent, moved);
+          await mkdir(parent, { mode: 0o700 });
         },
       },
     });
@@ -397,8 +408,8 @@ Deno.test("recovery fails closed for unknown links, changed parents, symlinks, n
     const store = new SkillFileStore(root);
     await store.putIfAbsent(key, content, digest);
     const path = `${root}/${key}`;
-    await Deno.remove(path);
-    await Deno.symlink("/etc/passwd", path);
+    await rm(path);
+    await symlink("/etc/passwd", path);
     await assertRejects(
       () => store.recover(key, digest, content.byteLength),
       SkillFileStoreError,
@@ -410,8 +421,8 @@ Deno.test("recovery fails closed for unknown links, changed parents, symlinks, n
     const store = new SkillFileStore(root);
     await store.putIfAbsent(key, content, digest);
     const path = `${root}/${key}`;
-    await Deno.remove(path);
-    await Deno.mkdir(path, { mode: 0o700 });
+    await rm(path);
+    await mkdir(path, { mode: 0o700 });
     await assertRejects(
       () => store.recover(key, digest, content.byteLength),
       SkillFileStoreError,
@@ -422,7 +433,7 @@ Deno.test("recovery fails closed for unknown links, changed parents, symlinks, n
   await withRoot(async (root) => {
     const store = new SkillFileStore(root);
     await store.putIfAbsent(key, content, digest);
-    await Deno.writeTextFile(`${root}/${key}`, "mismatch", { mode: 0o600 });
+    await writeFile(`${root}/${key}`, "mismatch", { mode: 0o600 });
     await assertRejects(
       () => store.recover(key, digest, content.byteLength),
       SkillFileStoreError,

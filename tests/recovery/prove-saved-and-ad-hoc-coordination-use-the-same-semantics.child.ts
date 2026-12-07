@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import process from "node:process";
 import {
   type CoordinationFixtureState,
   fourLaneSpec,
@@ -24,7 +25,7 @@ import {
  * `continue` is a fresh process that attaches to the same rows and proves
  * reuse, stale detection and rework.
  */
-const stage = Deno.args[0];
+const stage = process.argv.slice(2)[0];
 
 if (stage === "seed") {
   const fx = await openCoordinationFixture();
@@ -53,7 +54,7 @@ if (stage === "seed") {
     await new Promise<void>(() => {});
   });
 } else if (stage === "continue") {
-  const handoff = JSON.parse(Deno.env.get("COORDINATION_HANDOFF") ?? "null") as
+  const handoff = JSON.parse(process.env["COORDINATION_HANDOFF"] ?? "null") as
     | { state: CoordinationFixtureState; parent: string; planId: string }
     | null;
   assert(handoff, "COORDINATION_HANDOFF is required");
@@ -113,4 +114,4 @@ if (stage === "seed") {
 } else {
   throw new Error(`unknown stage ${stage}`);
 }
-Deno.exit(0);
+process.exit(0);

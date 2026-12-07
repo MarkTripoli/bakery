@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
+import { rm } from "node:fs/promises";
 import { MAX_TERMINATION_EVIDENCE } from "../../apps/worker/src/control-state.ts";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import { EventSpool } from "../../apps/worker/src/spool.ts";
@@ -30,6 +31,7 @@ import {
   reconcileServerTruth,
   recoverReleaseMarkers,
 } from "../../apps/worker/src/supervisor-recovery.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 Deno.test(
   "legacy lease adapter preserves non-2xx responses",
   async () => {
@@ -79,7 +81,7 @@ Deno.test(
   },
 );
 Deno.test("recovery releases stale journals and preserves held replay-safe work", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue42-release-recovery-",
   });
   try {
@@ -162,7 +164,9 @@ Deno.test("recovery releases stale journals and preserves held replay-safe work"
     assertEquals(spool.hasReplaySafeRecord(canceledAttemptId), false);
     assertEquals(recovered.releaseMarkers?.[canceledAttemptId], undefined);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true, force: true }).catch(() =>
+      undefined
+    );
   }
 });
 
@@ -383,7 +387,7 @@ async function createSeededSupervisor(
 }
 
 Deno.test("explicit unreconciled heartbeat rejects a running attempt", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue42-running-heartbeat-rejection-",
   });
   const assignment = localAssignment();
@@ -458,13 +462,15 @@ Deno.test("explicit unreconciled heartbeat rejects a running attempt", async () 
     );
     assertEquals(resultCalls, 0);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true, force: true }).catch(() =>
+      undefined
+    );
   }
 });
 Deno.test(
   "restart quarantines a started attempt after quarantine persistence fails",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-started-attempt-restart-",
     });
     const assignment = localAssignment();
@@ -555,7 +561,9 @@ Deno.test(
         undefined,
       );
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -563,7 +571,7 @@ Deno.test(
 Deno.test(
   "restart releases a started attempt as TERMINATION_UNKNOWN before its first heartbeat",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue428-release-before-heartbeat-",
     });
     const assignment = localAssignment();
@@ -630,7 +638,9 @@ Deno.test(
       });
       assertEquals(executeCalls, 0);
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -638,7 +648,7 @@ Deno.test(
 Deno.test(
   "a restored pending heartbeat listing a released attempt is followed by an immediate heartbeat",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue428-stale-pending-heartbeat-",
     });
     const assignment = localAssignment();
@@ -714,7 +724,9 @@ Deno.test(
         false,
       );
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -722,7 +734,7 @@ Deno.test(
 Deno.test(
   "aborted executor rejection remains quarantined across restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-clean-quiescence-restart-",
     });
     const assignment = localAssignment();
@@ -842,7 +854,9 @@ Deno.test(
         restarted.supervisor.requestStop("TEST_CLEANUP");
         await restartedRun?.catch(() => undefined);
       }
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -850,7 +864,7 @@ Deno.test(
 Deno.test(
   "explicit termination proof permits clean quiescence marker",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-proven-clean-quiescence-",
     });
     const assignment = localAssignment();
@@ -917,7 +931,9 @@ Deno.test(
     } finally {
       first.supervisor.requestStop("TEST_CLEANUP");
       await run?.catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -925,7 +941,7 @@ Deno.test(
 Deno.test(
   "settled completion during drain is quarantined across restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-drain-settled-outcome-",
     });
     const assignment = localAssignment();
@@ -1073,7 +1089,9 @@ Deno.test(
         restarted.supervisor.requestStop("TEST_CLEANUP");
         await restartedRun?.catch(() => undefined);
       }
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1081,7 +1099,7 @@ Deno.test(
 Deno.test(
   "settled completion at termination evidence capacity cannot resume after restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-drain-evidence-capacity-",
     });
     const assignment = localAssignment();
@@ -1255,7 +1273,9 @@ Deno.test(
         restarted.supervisor.requestStop("TEST_CLEANUP");
         await restartedRun?.catch(() => undefined);
       }
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1263,7 +1283,7 @@ Deno.test(
 Deno.test(
   "drain quarantines every unsettled attempt before nonretryable flush stop",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-drain-error-quarantine-",
     });
     const assignments = [nonmodelAssignment(), nonmodelAssignment()];
@@ -1432,7 +1452,9 @@ Deno.test(
       assertEquals(reopenedExecuteCalls, 0);
     } finally {
       for (const release of releaseExecutions) release();
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
@@ -1440,7 +1462,7 @@ Deno.test(
 Deno.test(
   "standalone event replay preserves durable progress for normal restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-standalone-event-replay-",
     });
     const assignment = localAssignment();
@@ -1584,14 +1606,16 @@ Deno.test(
       assertEquals(restarted.fatalReason, null);
       assertEquals(restartExecutions, 1);
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
 Deno.test(
   "standalone replay rejects an active supervisor lifecycle",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-standalone-lifecycle-",
     });
     const registrationStore = new RegistrationStore(
@@ -1647,14 +1671,16 @@ Deno.test(
       await run;
     } finally {
       supervisor.requestStop("TEST_CLEANUP");
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );
 Deno.test(
   "standalone replay reserves lifecycle before run",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-standalone-replay-reservation-",
     });
     const registrationStore = new RegistrationStore(
@@ -1699,7 +1725,9 @@ Deno.test(
       );
     } finally {
       supervisor.requestStop("TEST_CLEANUP");
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        undefined
+      );
     }
   },
 );

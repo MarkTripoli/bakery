@@ -1,26 +1,28 @@
 import { assertEquals } from "@std/assert";
+import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { SkillCache } from "../../apps/worker/src/skill-cache.ts";
 import { SkillMaterializer } from "../../apps/worker/src/skill-materializer.ts";
 import type { SkillMaterializationRequest } from "../../apps/worker/src/types.ts";
 import { createFakeSkillFixture } from "../helpers/worker-skill-materialization.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.lstat(path);
+    await lstat(path);
     return true;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
   }
 }
 
 async function pinCount(path: string): Promise<number> {
   let count = 0;
-  for await (const entry of Deno.readDir(path)) {
+  for (const entry of await readdir(path, { withFileTypes: true })) {
     const child = join(path, entry.name);
-    if (entry.isDirectory) count += await pinCount(child);
-    else if (entry.isFile && entry.name.endsWith(".json")) count += 1;
+    if (entry.isDirectory()) count += await pinCount(child);
+    else if (entry.isFile() && entry.name.endsWith(".json")) count += 1;
   }
   return count;
 }
@@ -41,7 +43,7 @@ function successor(
 }
 
 Deno.test("recovery retains active and unconfirmed termination owners and removes only confirmed stale roots", async () => {
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-279-recovery-owners-",
   });
   try {
@@ -88,6 +90,6 @@ Deno.test("recovery retains active and unconfirmed termination owners and remove
     assertEquals(await exists(activeCopy), false);
     assertEquals(await pinCount(pins), 0);
   } finally {
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true, force: true }).catch(() => undefined);
   }
 });

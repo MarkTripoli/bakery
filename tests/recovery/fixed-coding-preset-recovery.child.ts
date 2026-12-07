@@ -1,4 +1,5 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
+import { readFile, rm } from "node:fs/promises";
 import { upDurableCoreStack } from "../helpers/durable-core/stack.ts";
 import { killOwnedSystemdUnit } from "../helpers/owned-process-group.ts";
 import {
@@ -16,6 +17,7 @@ import {
   waitForTerminalRun,
 } from "../helpers/durable-core/preset-stack.ts";
 import type { DurableCoreStack } from "../helpers/durable-core/stack.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 type AttemptRow = {
   id: string;
@@ -37,7 +39,7 @@ async function pendingHeartbeatLeftBehind(
 ): Promise<Record<string, unknown> | null> {
   try {
     const registration = JSON.parse(
-      await Deno.readTextFile(`${stateDir}/registration.json`),
+      await readFile(`${stateDir}/registration.json`, "utf8"),
     ) as {
       pendingHeartbeat?: {
         idempotencyKey?: string;
@@ -71,7 +73,7 @@ Deno.test({
       | undefined;
     let worker: Awaited<ReturnType<typeof launchPresetWorker>> | undefined;
     const stateDirs: string[] = [];
-    const scriptedDir = await Deno.makeTempDir({
+    const scriptedDir = await makeTempDir({
       prefix: "bakery-preset-recovery-",
     });
     try {
@@ -112,7 +114,7 @@ Deno.test({
 
       // SIGKILL: no drain, no shutdown receipt, the attempt is left leased.
       await killOwnedSystemdUnit(firstWorker.unit);
-      await Deno.remove(`${scriptedDir}/${jobId}.started`);
+      await rm(`${scriptedDir}/${jobId}.started`);
       const pendingAtRelaunch = await pendingHeartbeatLeftBehind(
         firstWorker.stateDir,
       );

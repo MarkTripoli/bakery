@@ -303,6 +303,7 @@ const NODE_RUNNER_LANES = [
   "unit",
   "rails",
   "connected",
+  "recovery",
 ];
 const NET_GUARDED_LANES = ["provider", "rails", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
@@ -320,7 +321,8 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
     `--preload=${TEMP_CLEANUP_PRELOAD}`,
     ...(lane === "unit" ? ["--progress", "--compile-cache"] : []),
-    ...(lane === "security"
+    ...(lane === "recovery" ? ["--progress"] : []),
+    ...(lane === "security" || lane === "recovery"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
       : []),
     ...nodeRunnerFiles,
