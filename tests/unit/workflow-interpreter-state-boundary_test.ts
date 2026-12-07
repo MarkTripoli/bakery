@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   type ActionDispatch,
   cloneJson,
@@ -42,7 +48,7 @@ const stateWith = (output: unknown) =>
 
 // --- #211: what the copy accepts
 
-Deno.test("the copy refuses a recorded value that is not plain JSON, by name", async () => {
+test("the copy refuses a recorded value that is not plain JSON, by name", async () => {
   const document = await reading();
   const circular: Record<string, unknown> = {};
   circular["self"] = circular;
@@ -80,7 +86,7 @@ Deno.test("the copy refuses a recorded value that is not plain JSON, by name", a
   }
 });
 
-Deno.test("the copy keeps ordinary JSON exactly, including an own __proto__ key", async () => {
+test("the copy keeps ordinary JSON exactly, including an own __proto__ key", async () => {
   const document = await reading();
   // JSON.parse makes "__proto__" an own data property, as a stored jsonb
   // column read back does; assigning it would instead replace the prototype.
@@ -106,7 +112,7 @@ Deno.test("the copy keeps ordinary JSON exactly, including an own __proto__ key"
   assertEquals(input.nested, { picked: 7 });
 });
 
-Deno.test("an own __proto__ key stays data where Object.prototype has the __proto__ accessor, as on Node", () => {
+test("an own __proto__ key stays data where Object.prototype has the __proto__ accessor, as on Node", () => {
   // Deno deletes that accessor, so assigning a "__proto__" key quietly makes a
   // data property there; on Node the same assignment replaces the prototype.
   // Put the standard accessor back for this test so the copy is held to the
@@ -155,7 +161,7 @@ Deno.test("an own __proto__ key stays data where Object.prototype has the __prot
   }
 });
 
-Deno.test("objects keep their prototype: an object the interpreter built stays null-prototype, a recorded one stays ordinary", async () => {
+test("objects keep their prototype: an object the interpreter built stays null-prototype, a recorded one stays ordinary", async () => {
   const document = await reading();
   const next = nextStep(document, stateWith({ payload: { a: 1 }, n: 1 }));
   assert(next.kind === "dispatch");
@@ -170,7 +176,7 @@ Deno.test("objects keep their prototype: an object the interpreter built stays n
   assertEquals("toString" in input.nested, false);
 });
 
-Deno.test("revision 2 keeps the same choice for the steps of a parallel group (#210)", async () => {
+test("revision 2 keeps the same choice for the steps of a parallel group (#210)", async () => {
   // The prototype choice is part of the frozen answer shape, so a set of steps
   // follows the same rule as a single one: an object value the interpreter
   // builds is null-prototype, a recorded value it copies stays ordinary.
@@ -213,7 +219,7 @@ Deno.test("revision 2 keeps the same choice for the steps of a parallel group (#
   assertEquals("toString" in input.nested, false);
 });
 
-Deno.test("cloneJson copies deeply, shares nothing and treats a missing property as absent", () => {
+test("cloneJson copies deeply, shares nothing and treats a missing property as absent", () => {
   type Shape = { a: [number, { b: number }]; c: string; gone?: undefined };
   const original: Shape = { a: [1, { b: 2 }], c: "d", gone: undefined };
   const copy = cloneJson(original) as unknown as Shape;
@@ -234,7 +240,7 @@ Deno.test("cloneJson copies deeply, shares nothing and treats a missing property
   assertEquals(code(() => cloneJson(undefined)), "state_not_json");
 });
 
-Deno.test("a refused value is not echoed in the error", async () => {
+test("a refused value is not echoed in the error", async () => {
   const document = await reading();
   const error = assertThrows(
     () =>
@@ -257,7 +263,7 @@ function doubling(levels: number): unknown {
   return value;
 }
 
-Deno.test("a value referenced twice at every level is refused by name, not expanded without bound", () => {
+test("a value referenced twice at every level is refused by name, not expanded without bound", () => {
   const started = performance.now();
   // 2 ** 60 leaves once every reference is copied; the bound stops it long before.
   assertEquals(code(() => cloneJson(doubling(60))), "state_too_large");
@@ -267,7 +273,7 @@ Deno.test("a value referenced twice at every level is refused by name, not expan
   );
 });
 
-Deno.test("nextStep refuses a recorded value that expands past the bound, by name", async () => {
+test("nextStep refuses a recorded value that expands past the bound, by name", async () => {
   const document = await reading();
   const started = performance.now();
   assertEquals(
@@ -277,7 +283,7 @@ Deno.test("nextStep refuses a recorded value that expands past the bound, by nam
   assert(performance.now() - started < 5_000);
 });
 
-Deno.test("the bound counts every value the copy visits, exactly", () => {
+test("the bound counts every value the copy visits, exactly", () => {
   const numbers = (count: number) => Array.from({ length: count }, () => 1);
   // The array itself is one value, each number another: MAX_CLONE_NODES in all.
   assertEquals(
@@ -294,7 +300,7 @@ Deno.test("the bound counts every value the copy visits, exactly", () => {
   assertEquals((cloneJson([half]) as unknown[][])[0].length, half.length);
 });
 
-Deno.test("a payload far below the bound is copied as before", () => {
+test("a payload far below the bound is copied as before", () => {
   const stored = JSON.parse(
     JSON.stringify({
       tasks: Array.from({ length: 2_000 }, (_, i) => ({ id: i, text: "x" })),
@@ -303,7 +309,7 @@ Deno.test("a payload far below the bound is copied as before", () => {
   assertEquals(cloneJson(stored), stored);
 });
 
-Deno.test("a too-large refusal has its own fixed message and echoes nothing", () => {
+test("a too-large refusal has its own fixed message and echoes nothing", () => {
   const error = assertThrows(
     () => cloneJson({ "secret-key": doubling(60) }),
     WorkflowInterpreterError,
@@ -313,7 +319,7 @@ Deno.test("a too-large refusal has its own fixed message and echoes nothing", ()
   assert(!error.message.includes("secret-key"));
 });
 
-Deno.test("an accessor is refused by name without being run", () => {
+test("an accessor is refused by name without being run", () => {
   let ran = 0;
   const throwing = {
     get boom(): number {
@@ -359,7 +365,7 @@ Deno.test("an accessor is refused by name without being run", () => {
 
 // --- #213: a pin follows its document
 
-Deno.test("a pin records the document's own compiler version, and resolves against it unchanged", async () => {
+test("a pin records the document's own compiler version, and resolves against it unchanged", async () => {
   const document = await reading();
   const pin = await pinWorkflowRuntime(document);
   assertEquals(pin.compilerVersion, String(document.compilerVersion));
@@ -383,14 +389,14 @@ Deno.test("a pin records the document's own compiler version, and resolves again
 // the node budget through the imported constant, so loosening the constant
 // loosens that test with it. These use the literals: changing a limit fails one.
 
-Deno.test("the node budget is exactly 500,000 visits: 499,999 numbers in a list copy and 500,000 are refused", () => {
+test("the node budget is exactly 500,000 visits: 499,999 numbers in a list copy and 500,000 are refused", () => {
   const numbers = (count: number) => Array.from({ length: count }, () => 1);
   // The list is one visit and each number another.
   assertEquals((cloneJson(numbers(499_999)) as unknown[]).length, 499_999);
   assertEquals(code(() => cloneJson(numbers(500_000))), "state_too_large");
 });
 
-Deno.test("the depth limit is exactly 256: 256 levels copy and 257 are refused, in lists and in objects", () => {
+test("the depth limit is exactly 256: 256 levels copy and 257 are refused, in lists and in objects", () => {
   const nestedList = (levels: number) => {
     let value: unknown = 0;
     for (let level = 0; level < levels; level += 1) value = [value];
