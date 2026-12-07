@@ -3,7 +3,10 @@ import {
   assert,
   assertAlmostEquals,
   assertEquals,
+  assertExists,
   assertFalse,
+  assertInstanceOf,
+  assertLessOrEqual,
   assertMatch,
   assertNotEquals,
   assertRejects,
@@ -18,6 +21,9 @@ const boom = () => {
 
 test("every assertion passes on a true claim", async () => {
   assert(1);
+  assertExists(0);
+  assertInstanceOf(new TypeError(), Error);
+  assertLessOrEqual(1, 1);
   assertFalse(0);
   assertEquals({ a: [1] }, { a: [1] });
   assertNotEquals({ a: 1 }, { a: 2 });
@@ -36,6 +42,10 @@ test("every assertion passes on a true claim", async () => {
 test("every assertion fails on a false claim", async () => {
   const claims: (() => unknown)[] = [
     () => assert(0),
+    () => assertExists(null),
+    () => assertExists(undefined),
+    () => assertInstanceOf({}, Error),
+    () => assertLessOrEqual(2, 1),
     () => assertFalse(1),
     () => assertEquals<object>({ a: undefined }, {}),
     () => assertEquals(new URL("http://a/"), new URL("http://b/")),

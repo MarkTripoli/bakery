@@ -2,6 +2,38 @@ import nodeAssert from "node:assert/strict";
 
 type ErrorClass<E extends Error> = abstract new(...args: never[]) => E;
 
+export function assertExists<T>(
+  actual: T,
+  message?: string,
+): asserts actual is NonNullable<T> {
+  nodeAssert.ok(
+    actual !== undefined && actual !== null,
+    message ?? `Expected a value, got ${String(actual)}`,
+  );
+}
+
+export function assertInstanceOf<T>(
+  actual: unknown,
+  expected: abstract new(...args: never[]) => T,
+  message?: string,
+): asserts actual is T {
+  nodeAssert.ok(
+    actual instanceof expected,
+    message ?? `Expected an instance of ${expected.name}`,
+  );
+}
+
+export function assertLessOrEqual<T>(
+  actual: T,
+  expected: T,
+  message?: string,
+): void {
+  nodeAssert.ok(
+    actual <= expected,
+    message ?? `Expected ${String(actual)} <= ${String(expected)}`,
+  );
+}
+
 export function assert(
   expression: unknown,
   message?: string,
