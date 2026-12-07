@@ -346,7 +346,8 @@ Deno.test("the dispatch launcher refuses arguments and any parent but Node", asy
     }).output();
     assertEquals(code, 64, JSON.stringify(args));
   }
-  const { code } = await new Deno.Command(SERVER_DISPATCH_LAUNCHER, {
+  const { code } = await new Deno.Command("/usr/bin/setsid", {
+    args: ["--fork", "--wait", SERVER_DISPATCH_LAUNCHER],
     clearEnv: true,
     stdout: "null",
     stderr: "null",
