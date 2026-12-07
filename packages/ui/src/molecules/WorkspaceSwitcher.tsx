@@ -10,6 +10,7 @@ export type WorkspaceSwitcherProps = {
   label: string;
   /** Visible name of the active workspace. */
   workspace: ReactNode;
+  product?: ReactNode;
   items: MenuItem[];
   onSelect?: (id: string) => void;
   state?: "default" | "open";
@@ -27,12 +28,17 @@ export function WorkspaceSwitcher(
     items,
     label,
     onSelect,
+    product,
     state = "default",
     variant = "full",
     workspace,
   }: WorkspaceSwitcherProps,
 ) {
   const [open, setOpen] = useState(state === "open");
+  const visibleName = typeof workspace === "string"
+    ? [workspace, typeof product === "string" ? product : null].filter(Boolean)
+      .join(" ")
+    : undefined;
   return (
     <div
       className={`bakery-workspace-switcher bakery-workspace-switcher--${variant}`}
@@ -42,9 +48,7 @@ export function WorkspaceSwitcher(
     >
       <Popover
         label={label}
-        triggerLabel={typeof workspace === "string"
-          ? `${workspace}, ${label}`
-          : undefined}
+        triggerLabel={visibleName ? `${visibleName}, ${label}` : undefined}
         onOpenChange={setOpen}
         open={open}
         trigger={
@@ -52,19 +56,27 @@ export function WorkspaceSwitcher(
             className="bakery-workspace-switcher__trigger"
             title={typeof workspace === "string" ? workspace : undefined}
           >
-            {variant === "compact"
-              ? <IconGlyph name="building" />
-              : (
-                <span className="bakery-workspace-switcher__narrow-glyph">
-                  <IconGlyph name="building" />
-                </span>
-              )}
-            <span
-              className="bakery-workspace-switcher__name"
-              data-rail="truncation-allowed"
-              title={typeof workspace === "string" ? workspace : undefined}
-            >
-              {workspace}
+            <span className="bakery-workspace-switcher__badge">
+              <IconGlyph name="building" size="small" />
+            </span>
+            <span className="bakery-workspace-switcher__text">
+              <span
+                className="bakery-workspace-switcher__name"
+                data-rail="truncation-allowed"
+                title={typeof workspace === "string" ? workspace : undefined}
+              >
+                {workspace}
+              </span>
+              {product
+                ? (
+                  <>
+                    {" "}
+                    <span className="bakery-workspace-switcher__product">
+                      {product}
+                    </span>
+                  </>
+                )
+                : null}
             </span>
             {variant === "full"
               ? <IconGlyph name="chevron-down" size="small" />

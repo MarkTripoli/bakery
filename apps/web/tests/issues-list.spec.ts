@@ -88,40 +88,45 @@ for (
       ).toBe(
         await ink(page.getByRole("heading", { name: "Issues", level: 1 })),
       );
-      // One control per row: Start work on what can start, Open on the rest.
       await expect(
         row(page, 201).getByRole("button", {
           name: "Start work on #201 Add invoice export",
         }),
       ).toBeVisible();
-      // The one primary action must look primary beside the quiet Open buttons.
-      const fill = (name: string, number: number) =>
-        row(page, number).getByRole("button", { name }).evaluate((node) =>
-          getComputedStyle(node).backgroundColor
-        );
-      expect(await fill("Start work on #201 Add invoice export", 201))
-        .not.toBe(await fill("Open #202 Show the export button", 202));
+      if (viewport.name === "desktop") {
+        const fill = (name: string, number: number) =>
+          row(page, number).getByRole("button", { name }).evaluate((node) =>
+            getComputedStyle(node).backgroundColor
+          );
+        expect(await fill("Start work on #201 Add invoice export", 201))
+          .not.toBe(await fill("Open #202 Show the export button", 202));
+      }
       for (const number of [202, 203, 204, 205]) {
-        await expect(row(page, number).getByRole("button")).toHaveCount(1);
-        await expect(row(page, number).getByRole("button")).toHaveText("Open");
+        if (viewport.name === "phone") {
+          await expect(row(page, number).getByRole("button")).toHaveCount(0);
+        } else {
+          await expect(row(page, number).getByRole("button")).toHaveCount(1);
+          await expect(row(page, number).getByRole("button"))
+            .toHaveText("Open");
+        }
       }
       // The pointer rests away from the rail, so no item looks hovered.
       await page.mouse.move(700, 700);
       await shot(page, "issues-list");
     });
 
-    test("the title starts where the filters below it start", async ({ page }) => {
+    test("the title starts where the search below it starts", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/issues");
       const title = page.getByRole("heading", { name: "Issues", level: 1 });
       await expect(title).toBeVisible();
       await expect(page.getByRole("radio", { name: "Can start" }))
         .toBeAttached();
-      const [titleBox, filterBox] = await Promise.all([
+      const [titleBox, searchBox] = await Promise.all([
         title.boundingBox(),
-        page.locator("fieldset").first().boundingBox(),
+        page.getByRole("searchbox", { name: "Search issues" }).boundingBox(),
       ]);
-      expect(Math.round(titleBox!.x)).toBe(Math.round(filterBox!.x));
+      expect(Math.round(titleBox!.x)).toBe(Math.round(searchBox!.x));
     });
 
     test("In progress shows what Bakery is working on, and Closed asks for closed issues", async ({ page }) => {
@@ -315,10 +320,9 @@ for (
       await expect(page.getByRole("heading", {
         name: "Bakery isn't taking issues from any repository",
       })).toBeVisible();
-      // The way forward is the Choose repositories sheet.
       await expect(
-        page.getByRole("button", { name: "Choose repositories" }).first(),
-      ).toBeVisible();
+        page.getByRole("button", { name: "Choose repositories" }),
+      ).toHaveCount(1);
       await shot(page, "issues-no-sources");
     });
 
@@ -442,7 +446,9 @@ for (
       await expect(page.getByRole("button", { name: /^Start work on/ }))
         .toHaveCount(0);
       await expect(
-        page.getByRole("button", { name: "Open #201 Add invoice export" }),
+        viewport.name === "phone"
+          ? row(page, 201).getByRole("link")
+          : page.getByRole("button", { name: "Open #201 Add invoice export" }),
       ).toBeVisible();
       await shot(page, "issues-repository-off");
       seen.firstSourceOff = false;
@@ -708,6 +714,140 @@ for (
         timeout: 20_000,
       });
       await expect(page.getByText("No issue is ready to start")).toHaveCount(0);
+    });
+
+    test("search narrows the list to the issues that match", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      await expect(row(page, 202)).toBeVisible();
+      await page.getByRole("searchbox", { name: "Search issues" }).fill(
+        "invoice",
+      );
+      await expect(row(page, 201)).toBeVisible();
+      await expect(row(page, 202)).toHaveCount(0);
+    });
+
+    if (viewport.name === "phone") {
+      test("on a phone the header holds the title, the actions share one line and a tap anywhere on a row opens it", async ({ page }) => {
+        await issuesFixture(page);
+        await page.goto("/issues");
+        await chooseFilter(page, "All open");
+        const title = await page.getByRole("heading", {
+          name: "Issues",
+          level: 1,
+        }).boundingBox();
+        expect(title!.height).toBeLessThanOrEqual(1);
+        const [refresh, choose] = await Promise.all([
+          page.getByRole("button", { name: "Refresh" }).boundingBox(),
+          page.getByRole("button", { name: "Choose repositories" })
+            .boundingBox(),
+        ]);
+        expect(refresh!.y).toBe(choose!.y);
+        expect(refresh!.width + choose!.width).toBeLessThan(
+          viewport.width - 32,
+        );
+        const box = (await row(page, 202).boundingBox())!;
+        await page.mouse.click(
+          box.x + box.width - 24,
+          box.y + box.height - 8,
+        );
+        await expect(page).toHaveURL(new RegExp(`/issues/${uuid(202)}$`));
+      });
+    }
+
+    test("a search with a repository chosen and no match offers Clear filters", async ({ page }) => {
+      await issuesFixture(page, { secondSource: true });
+      await page.goto(`/issues?repository=${uuid(903)}`);
+      await chooseFilter(page, "All open");
+      await page.getByRole("searchbox", { name: "Search issues" }).fill("zzzz");
+      await expect(page.getByRole("button", { name: "Clear filters" }))
+        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Clear search" }))
+        .toHaveCount(0);
+    });
+
+    test("a search with no match says so, and Clear search brings the list back on the same filter", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      const search = page.getByRole("searchbox", { name: "Search issues" });
+      await search.fill("zzzz");
+      await expect(page.getByRole("heading", { name: "No issues match" }))
+        .toBeVisible();
+      await expectScene(page.getByTestId("issues-page"), "empty-search");
+      await still(page, "issues-no-match");
+      await page.getByRole("button", { name: "Clear search" }).click();
+      await expect(search).toHaveValue("");
+      await expect(row(page, 202)).toBeVisible();
+      await expect(page.getByRole("radio", { name: "All open" }))
+        .toBeChecked();
+    });
+
+    test("a search on All open reads on to the next page instead of saying nothing matches", async ({ page }) => {
+      const plain = Array.from(
+        { length: 7 },
+        (_, index) => "Plain issue " + (index + 1),
+      );
+      await issuesFixture(page, {
+        pageSize: 2,
+        open: [...plain, "Quarterly report export"].map((title, index) => ({
+          number: 500 + index,
+          title,
+          verdict: "ready" as const,
+          checks: ready,
+        })),
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      await page.getByRole("searchbox", { name: "Search issues" }).fill(
+        "report",
+      );
+      await expect(row(page, 507)).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("heading", { name: "No issues match" }))
+        .toHaveCount(0);
+    });
+
+    test("a search that gives up at 200 issues says how far it looked and never says nothing matches over Load more", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [...rejected(200, 1000), {
+          number: 2003,
+          title: "Quarterly report export",
+          verdict: "ready",
+          checks: ready,
+        }],
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      await page.getByRole("searchbox", { name: "Search issues" }).fill(
+        "report",
+      );
+      await expect(page.getByText(
+        "None of the issues loaded so far match your search. Load more to look further.",
+      )).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("heading", { name: "No issues match" }))
+        .toHaveCount(0);
+      await still(page, "issues-search-partly");
+      await page.getByRole("button", { name: "Load more" }).click();
+      await expect(row(page, 2003)).toBeVisible();
+    });
+
+    test("the hint about a missing issue links to the repository connection for an administrator and has no link for a member", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/issues");
+      const hint = page.getByTestId("issues-missing-hint");
+      await expect(hint).toContainText("Missing an issue?");
+      await expect(hint.getByRole("link", { name: "Repository connection" }))
+        .toHaveAttribute("href", "/settings/organization/integrations");
+
+      const member = await page.context().newPage();
+      await issuesFixture(member, { role: "developer" });
+      await member.goto("/issues");
+      const memberHint = member.getByTestId("issues-missing-hint");
+      await expect(memberHint).toContainText("Missing an issue?");
+      await expect(memberHint.getByRole("link")).toHaveCount(0);
+      await still(page, "issues-hint-admin");
+      await member.close();
     });
 
     test("In progress looks past the first page too", async ({ page }) => {

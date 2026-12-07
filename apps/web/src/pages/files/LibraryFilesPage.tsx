@@ -203,6 +203,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           <UI.PageHeader
             variant="list"
             flush
+            phoneTitle="hidden"
             title={translate("files.title")}
             subtitle={translate("files.description")}
           />
@@ -219,6 +220,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
         <UI.PageHeader
           variant="list"
           flush
+          phoneTitle="hidden"
           title={translate("files.title")}
           subtitle={translate("files.description")}
         />
@@ -291,6 +293,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           : missing
           ? (
             <UI.EmptyState
+              layout="centered"
               title={translate("files.notFound.title")}
               description={translate("files.notFound.description")}
               action={
@@ -305,27 +308,37 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           )
           : list.isError
           ? (
-            <UI.AlertBanner tone="error">
-              {translate("files.error")}{" "}
-              <UI.Button
-                variant="secondary"
-                onClick={() => void list.refetch()}
-              >
-                {translate("files.retry")}
-              </UI.Button>
-            </UI.AlertBanner>
+            <UI.ErrorState
+              title={translate("files.error")}
+              action={
+                <UI.Button
+                  variant="secondary"
+                  onClick={() => void list.refetch()}
+                >
+                  {translate("files.retry")}
+                </UI.Button>
+              }
+            />
           )
           : list.isPending
           ? (
             <LoadingArea page>
-              <UI.Text aria-busy="true" role="status">
-                {translate("files.loading")}
-              </UI.Text>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("files.loading")}
+                gap="compact"
+                role="status"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
             </LoadingArea>
           )
           : rows.length === 0
           ? (
             <UI.EmptyState
+              layout="centered"
               title={translate("files.empty.title")}
               description={translate("files.empty.description")}
             />

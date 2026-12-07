@@ -303,7 +303,12 @@ const laneAllowRun = lane === "native"
   ? "(all)"
   : allowRunFlag.slice("--allow-run=".length);
 
-const NODE_RUNNER_LANES = ["native", "security"];
+const NODE_RUNNER_LANES = ["native", "security", "provider", "contract"];
+const NET_GUARDED_LANES = ["provider"];
+const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
+    !permissions.some((flag) => flag.startsWith("--allow-net"))
+  ? "(none)"
+  : "(all)";
 const STACK_TEST_TIMEOUT_MS = 600_000;
 const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
@@ -330,6 +335,7 @@ const startupPath = process.env.PATH ?? "";
 const lanePath = {
   BAKERY_TEST_STARTUP_PATH: startupPath,
   BAKERY_TEST_ALLOW_RUN: laneAllowRun,
+  BAKERY_TEST_ALLOW_NET: laneAllowNet,
 };
 const childEnvironment: Record<string, string | undefined> =
   isolatedEnv !== undefined
