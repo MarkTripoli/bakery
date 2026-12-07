@@ -498,10 +498,17 @@ bwrapTest(
   "a job that loads a TypeScript file that cannot be stripped fails, naming that file",
   async () => {
     const ended = await runEntry({
-      "main.ts": 'await import("./bad.ts");\nconsole.log("ran");\n',
+      "main.ts":
+        'try {\n  await import("./bad.ts");\n  console.log("ran");\n} catch (error) {\n  console.log((error as Error).message);\n}\n',
       "bad.ts": "export enum E { A }\n",
     }, "main.ts");
-    assert(ended.code !== 0);
     assertEquals(ended.lines.includes("ran"), false);
+    assertEquals(
+      ended.lines.some((line) =>
+        /^TYPESCRIPT_STRIP_FAILED:.*bad\.ts$/.test(line)
+      ),
+      true,
+      ended.lines.join("\n"),
+    );
   },
 );

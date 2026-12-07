@@ -49,8 +49,9 @@ async function copyTree(from, to) {
       }
       try {
         await writeFile(stripped, stripTypeScriptTypes(await readFile(input, "utf8")));
-      } catch {
-        if (output.slice(target.length + 1) === jobEntry) fail("TYPESCRIPT_STRIP_FAILED", output);
+      } catch (error) {
+        const skippable = ["ERR_INVALID_TYPESCRIPT_SYNTAX", "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX", "ENAMETOOLONG"].includes(error?.code);
+        if (!skippable || output.slice(target.length + 1) === jobEntry) fail("TYPESCRIPT_STRIP_FAILED", output);
       }
     } else await copyFile(input, output);
   }
