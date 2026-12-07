@@ -6736,6 +6736,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
         outcome_reason: outcomeReason,
         // Added by 0235: the run that spawned this one, null for a run nobody spawned.
         spawned_by_run_id: spawnedByRunId,
+        parent_step_id: parentStepId,
         environment,
         placement,
         seat_wait: seatWait,
@@ -6747,6 +6748,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       assertEquals(outcome, null);
       assertEquals(outcomeReason, null);
       assertEquals(spawnedByRunId, null);
+      assertEquals(parentStepId, null);
       assertEquals(environment, "live");
       assertEquals(placement, {});
       assertEquals(seatWait, null);
