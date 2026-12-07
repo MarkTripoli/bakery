@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 
 /**
  * Event export history and tenant pinning (issue #21).
@@ -59,7 +60,7 @@ function foreignKeyColumns(statement: string, constraint: string): string[] {
   return match[1]!.split(",").map((column) => column.trim().toLowerCase());
 }
 
-Deno.test("a delivery is never deleted by deleting its subscription or destination", () => {
+test("a delivery is never deleted by deleting its subscription or destination", () => {
   const deliveries = statementContaining(
     "create table bakery.integration_deliveries",
   );
@@ -85,7 +86,7 @@ Deno.test("a delivery is never deleted by deleting its subscription or destinati
   }
 });
 
-Deno.test("a subscription cannot pair its connection with another connection's destination", () => {
+test("a subscription cannot pair its connection with another connection's destination", () => {
   const subscriptions = statementContaining(
     "create table bakery.integration_event_subscriptions",
   );
@@ -111,7 +112,7 @@ Deno.test("a subscription cannot pair its connection with another connection's d
   );
 });
 
-Deno.test("a delivery cannot name a destination other than its subscription's", () => {
+test("a delivery cannot name a destination other than its subscription's", () => {
   const deliveries = statementContaining(
     "create table bakery.integration_deliveries",
   );

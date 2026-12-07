@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 type Role = {
   cssVariable: string;
@@ -107,7 +108,7 @@ function normal(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ");
 }
 
-Deno.test("the style system tokens equal the approved mockup except the recorded contrast fixes", () => {
+test("the style system tokens equal the approved mockup except the recorded contrast fixes", () => {
   for (const name of sameAsMockup) {
     const mockupName = mockupNames[name] ?? name;
     for (const theme of ["light", "dark"] as const) {
@@ -149,7 +150,7 @@ const allSurfaces = [
   "--bg-selected",
 ];
 
-Deno.test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes", () => {
+test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes", () => {
   for (const theme of ["light", "dark"] as const) {
     for (
       const ink of [
@@ -189,7 +190,7 @@ Deno.test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both t
   }
 });
 
-Deno.test("the accent keeps 4.5:1 on the page surfaces and the primary fill keeps 4.5:1 for its text", () => {
+test("the accent keeps 4.5:1 on the page surfaces and the primary fill keeps 4.5:1 for its text", () => {
   for (const theme of ["light", "dark"] as const) {
     for (const surface of pageSurfaces) {
       const ratio = contrast(value("--accent", theme), value(surface, theme));
@@ -223,7 +224,7 @@ function listFiles(directory: string, extensions: string[]): string[] {
   return found;
 }
 
-Deno.test("fonts are self-hosted: every face points at a committed file and no stylesheet or page names a font service", () => {
+test("fonts are self-hosted: every face points at a committed file and no stylesheet or page names a font service", () => {
   const faces = readFileSync(
     join(root, "packages/ui/src/foundations/index.css"),
     "utf8",

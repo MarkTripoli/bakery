@@ -4,7 +4,8 @@
 // git with `-c alias.x=!sh`, `deno eval`, a shell) is the same as granting
 // every executable on the host. Each such need goes through a fixed-argv
 // launcher instead (infra/draft-worker/launch.sh, infra/server-exec/*.sh).
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { RUN_MAIN, runMainBoundary } from "../helpers/run-main-boundary.ts";
 import { readFile } from "node:fs/promises";
 
@@ -90,7 +91,7 @@ export function forbiddenGrant(target: string): boolean {
   return (GENERAL_EXEC_WRAPPERS as readonly string[]).includes(base);
 }
 
-Deno.test("no server start path grants --allow-run to a general exec wrapper", async () => {
+test("no server start path grants --allow-run to a general exec wrapper", async () => {
   const offenders: string[] = [];
   for (const path of SERVER_START_SCRIPTS) {
     const { scoped, unscoped } = runGrants(
@@ -104,7 +105,7 @@ Deno.test("no server start path grants --allow-run to a general exec wrapper", a
   assertEquals(offenders, []);
 });
 
-Deno.test("the rail recognises exec wrappers however the grant is spelled", () => {
+test("the rail recognises exec wrappers however the grant is spelled", () => {
   // The rail itself must not be blind: each of these would let the server
   // run anything.
   for (
@@ -137,7 +138,7 @@ Deno.test("the rail recognises exec wrappers however the grant is spelled", () =
   );
 });
 
-Deno.test("the API's exec boundary lists only stat besides Node, and the launchers run through the broker", async () => {
+test("the API's exec boundary lists only stat besides Node, and the launchers run through the broker", async () => {
   const script = await readFile(RUN_MAIN, "utf8");
   const { apiExecs } = runMainBoundary(script);
   assertEquals(apiExecs.filter(forbiddenGrant), []);

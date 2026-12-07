@@ -1,5 +1,11 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   type CssPolicy,
   discoverStylesheets,
@@ -69,7 +75,7 @@ const valid: TokenManifest = {
   roles: [],
 };
 
-Deno.test("token validator rejects duplicate roles", async () => {
+test("token validator rejects duplicate roles", async () => {
   const manifest = {
     ...valid,
     roles: [
@@ -94,7 +100,7 @@ Deno.test("token validator rejects duplicate roles", async () => {
   );
 });
 
-Deno.test("token validator rejects missing theme pair", async () => {
+test("token validator rejects missing theme pair", async () => {
   const manifest = {
     ...valid,
     roles: [{
@@ -107,7 +113,7 @@ Deno.test("token validator rejects missing theme pair", async () => {
   await assertRejects(() => validateManifest(manifest), Error, "theme pair");
 });
 
-Deno.test("token validator rejects unsupported categories", async () => {
+test("token validator rejects unsupported categories", async () => {
   const manifest = {
     ...valid,
     roles: [{
@@ -124,7 +130,7 @@ Deno.test("token validator rejects unsupported categories", async () => {
   );
 });
 
-Deno.test("token validator rejects mixed and unsafe values", async () => {
+test("token validator rejects mixed and unsafe values", async () => {
   const mixed = {
     ...valid,
     roles: [{
@@ -159,7 +165,7 @@ Deno.test("token validator rejects mixed and unsafe values", async () => {
   }
 });
 
-Deno.test("token validator rejects unknown value keys", async () => {
+test("token validator rejects unknown value keys", async () => {
   const manifest = {
     ...valid,
     roles: [{
@@ -176,7 +182,7 @@ Deno.test("token validator rejects unknown value keys", async () => {
   );
 });
 
-Deno.test("pinned colour roles resolve to the Paper token export", async () => {
+test("pinned colour roles resolve to the Paper token export", async () => {
   const manifest = JSON.parse(
     await read("docs/technical-design/ui-baselines/tokens.json"),
   ) as TokenManifest;
@@ -258,7 +264,7 @@ Deno.test("pinned colour roles resolve to the Paper token export", async () => {
   );
 });
 
-Deno.test("discovered stylesheets consume generated semantic roles", async () => {
+test("discovered stylesheets consume generated semantic roles", async () => {
   const manifest = JSON.parse(
     await read("docs/technical-design/ui-baselines/tokens.json"),
   ) as TokenManifest;
@@ -318,7 +324,7 @@ Deno.test("discovered stylesheets consume generated semantic roles", async () =>
   }
 });
 
-Deno.test("shared CSS rail rejects raw visual values", () => {
+test("shared CSS rail rejects raw visual values", () => {
   const generatedVariables = new Set(["--color-fg", "--type-body"]);
   assertThrows(
     () =>
@@ -413,7 +419,7 @@ Deno.test("shared CSS rail rejects raw visual values", () => {
   );
 });
 
-Deno.test("consumer CSS may reference only generated semantic variables", () => {
+test("consumer CSS may reference only generated semantic variables", () => {
   const generatedVariables = new Set([
     "--color-fg",
     "--type-body",
@@ -481,7 +487,7 @@ Deno.test("consumer CSS may reference only generated semantic variables", () => 
   );
 });
 
-Deno.test("tokenized dialog width accepts multiline CSS and rejects raw substitutes", () => {
+test("tokenized dialog width accepts multiline CSS and rejects raw substitutes", () => {
   const variables = new Set([
     "--layout-dialog",
     "--space-10",
@@ -526,7 +532,7 @@ Deno.test("tokenized dialog width accepts multiline CSS and rejects raw substitu
   );
 });
 
-Deno.test("consumer CSS may not redefine generated semantic variables", () => {
+test("consumer CSS may not redefine generated semantic variables", () => {
   const generatedVariables = new Set(["--color-fg", "--space-4"]);
   const defects = validateCss(
     "apps/web/src/theme.css",
@@ -545,7 +551,7 @@ Deno.test("consumer CSS may not redefine generated semantic variables", () => {
   assertEquals(defects[0].column, 7);
 });
 
-Deno.test("shared CSS may still redefine generated variables", () => {
+test("shared CSS may still redefine generated variables", () => {
   const generatedVariables = new Set(["--color-fg", "--color-text"]);
   assertEquals(
     validateCss(
@@ -558,7 +564,7 @@ Deno.test("shared CSS may still redefine generated variables", () => {
   );
 });
 
-Deno.test("CSS defects carry exact file, line, and column locations", () => {
+test("CSS defects carry exact file, line, and column locations", () => {
   const source =
     ".a {\n  color: var(--color-fg);\n}\n\n.b {\n  color: #fff;\n}\n";
   const defects = validateCss(
@@ -580,7 +586,7 @@ Deno.test("CSS defects carry exact file, line, and column locations", () => {
   assertEquals(declared.column, 3);
 });
 
-Deno.test("newly discovered paths validate under their package policy", () => {
+test("newly discovered paths validate under their package policy", () => {
   const generatedVariables = new Set(["--color-fg"]);
   assertEquals(
     validateCss(
@@ -621,7 +627,7 @@ function canonicalCatalogJson(value: unknown): string {
   return JSON.stringify(sort(value));
 }
 
-Deno.test("catalog revision matches its canonical content digest", async () => {
+test("catalog revision matches its canonical content digest", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -637,7 +643,7 @@ Deno.test("catalog revision matches its canonical content digest", async () => {
   assertEquals(revision, hex);
 });
 
-Deno.test("runtime matrix covers every catalog required case", async () => {
+test("runtime matrix covers every catalog required case", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -653,7 +659,7 @@ Deno.test("runtime matrix covers every catalog required case", async () => {
   assertEquals(validateRuntimeManifest(runtime, catalog, indexEntries), []);
 });
 
-Deno.test("Paper semantic coverage is narrow, non-empty, and linked", async () => {
+test("Paper semantic coverage is narrow, non-empty, and linked", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -709,7 +715,7 @@ Deno.test("Paper semantic coverage is narrow, non-empty, and linked", async () =
   );
 });
 
-Deno.test("implemented catalog entries require export, story, and runtime coverage", async () => {
+test("implemented catalog entries require export, story, and runtime coverage", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -744,7 +750,7 @@ Deno.test("implemented catalog entries require export, story, and runtime covera
   assert(entry.status === "specified" || entry.status === "implemented");
 });
 
-Deno.test("required catalog cases cover every approved semantic variant and state", async () => {
+test("required catalog cases cover every approved semantic variant and state", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -758,7 +764,7 @@ Deno.test("required catalog cases cover every approved semantic variant and stat
   );
 });
 
-Deno.test("runtime matrix rail rejects duplicate and unknown mappings", async () => {
+test("runtime matrix rail rejects duplicate and unknown mappings", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -779,7 +785,7 @@ Deno.test("runtime matrix rail rejects duplicate and unknown mappings", async ()
   assert(errors.some((error) => error.includes("is duplicated")));
 });
 
-Deno.test("runtime matrix accepts schema-valid new contexts", async () => {
+test("runtime matrix accepts schema-valid new contexts", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -812,7 +818,7 @@ Deno.test("runtime matrix accepts schema-valid new contexts", async () => {
   );
 });
 
-Deno.test("runtime matrix still requires aggregate context axes", async () => {
+test("runtime matrix still requires aggregate context axes", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -833,12 +839,12 @@ Deno.test("runtime matrix still requires aggregate context axes", async () => {
   assert(errors.some((error) => error.includes("must cover light theme")));
 });
 
-Deno.test("real UI coverage closes every catalog obligation", async () => {
+test("real UI coverage closes every catalog obligation", async () => {
   const { catalog, runtime, suites } = await coverageFixture();
   assertEquals(validateCoveragePlan(catalog, runtime, suites), []);
 });
 
-Deno.test("lifecycle verification rejects forged implementation evidence", async () => {
+test("lifecycle verification rejects forged implementation evidence", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -876,7 +882,7 @@ Deno.test("lifecycle verification rejects forged implementation evidence", async
   assert(errors.some((error) => error.includes("real source declaration")));
 });
 
-Deno.test("lifecycle verification rejects extra Storybook required cases", async () => {
+test("lifecycle verification rejects extra Storybook required cases", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -916,7 +922,7 @@ Deno.test("lifecycle verification rejects extra Storybook required cases", async
   );
 });
 
-Deno.test("visual closure rejects orphaned Paper baselines", async () => {
+test("visual closure rejects orphaned Paper baselines", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -952,7 +958,7 @@ Deno.test("visual closure rejects orphaned Paper baselines", async () => {
   assert(errors.includes("Paper baseline ui.orphan.paper is orphaned"));
 });
 
-Deno.test("design image validation rejects metadata dimension drift", async () => {
+test("design image validation rejects metadata dimension drift", async () => {
   const baselines = JSON.parse(
     await read("docs/technical-design/ui-baselines/paper-baselines.json"),
   ) as PaperBaselineManifest;
@@ -972,7 +978,7 @@ Deno.test("design image validation rejects metadata dimension drift", async () =
   );
 });
 
-Deno.test("visual closure requires independent Paper specimen provenance", async () => {
+test("visual closure requires independent Paper specimen provenance", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -1065,7 +1071,7 @@ Deno.test("visual closure requires independent Paper specimen provenance", async
   );
 });
 
-Deno.test("visual closure rejects a design case whose id mismatches its design fields", async () => {
+test("visual closure rejects a design case whose id mismatches its design fields", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -1131,7 +1137,7 @@ Deno.test("visual closure rejects a design case whose id mismatches its design f
   );
 });
 
-Deno.test("visual closure rejects a derived design image taller than its artboard", async () => {
+test("visual closure rejects a derived design image taller than its artboard", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -1195,7 +1201,7 @@ Deno.test("visual closure rejects a derived design image taller than its artboar
   );
 });
 
-Deno.test("coverage rail rejects duplicate and unknown classifications", async () => {
+test("coverage rail rejects duplicate and unknown classifications", async () => {
   const { catalog, runtime, suites } = await coverageFixture();
   const duplicate = structuredClone(catalog);
   duplicate.entries[0].coverage.automated["pointer:coarse"] = [
@@ -1228,7 +1234,7 @@ Deno.test("coverage rail rejects duplicate and unknown classifications", async (
   );
 });
 
-Deno.test("coverage rail rejects unknown suites and empty automated evidence", async () => {
+test("coverage rail rejects unknown suites and empty automated evidence", async () => {
   const { catalog, runtime, suites } = await coverageFixture();
   const unknownSuite = structuredClone(catalog);
   unknownSuite.entries[0].coverage.automated["theme:dark"] = [
@@ -1257,7 +1263,7 @@ Deno.test("coverage rail rejects unknown suites and empty automated evidence", a
   );
 });
 
-Deno.test("coverage rail rejects suites that do not exercise the cited dimension", async () => {
+test("coverage rail rejects suites that do not exercise the cited dimension", async () => {
   const { catalog, runtime, suites } = await coverageFixture();
   const mismatchedSuites = structuredClone(suites);
   const darkAxe = mismatchedSuites.find((suite) =>
@@ -1299,7 +1305,7 @@ Deno.test("coverage rail rejects suites that do not exercise the cited dimension
   );
 });
 
-Deno.test("coverage rail rejects runtime cases in the wrong context", async () => {
+test("coverage rail rejects runtime cases in the wrong context", async () => {
   const { catalog, runtime, suites } = await coverageFixture();
   const mismatchedRuntime = structuredClone(runtime);
   mismatchedRuntime.contexts["desktop-light-fine"].theme = "dark";
@@ -1316,7 +1322,7 @@ Deno.test("coverage rail rejects runtime cases in the wrong context", async () =
   );
 });
 
-Deno.test("coverage rail rejects a runtime scenario cited for another state", async () => {
+test("coverage rail rejects a runtime scenario cited for another state", async () => {
   const { catalog, runtime, suites } = await coverageFixture();
   const fixtureCatalog = structuredClone(catalog);
   const fixtureRuntime = structuredClone(runtime);
@@ -1345,7 +1351,7 @@ Deno.test("coverage rail rejects a runtime scenario cited for another state", as
   );
 });
 
-Deno.test("coverage rail rejects blank dispositions", async () => {
+test("coverage rail rejects blank dispositions", async () => {
   const { catalog, runtime, suites } = await coverageFixture();
   const blankReason = structuredClone(catalog);
   blankReason.entries[0].coverage.notApplicable["pointer:coarse"] = "";
@@ -1361,7 +1367,7 @@ Deno.test("coverage rail rejects blank dispositions", async () => {
   );
 });
 
-Deno.test("partitioned catalog cases preserve complete state and variant coverage", async () => {
+test("partitioned catalog cases preserve complete state and variant coverage", async () => {
   const catalog = JSON.parse(
     await read("docs/technical-design/ui-baselines/components.json"),
   );
@@ -1390,7 +1396,7 @@ Deno.test("partitioned catalog cases preserve complete state and variant coverag
   }
 });
 
-Deno.test("source-shaped stories bind positive K-0 states and cannot mask or substitute negative cases", async () => {
+test("source-shaped stories bind positive K-0 states and cannot mask or substitute negative cases", async () => {
   const { catalog, runtime } = await coverageFixture();
   const baselines = JSON.parse(
     await read("docs/technical-design/ui-baselines/paper-baselines.json"),
@@ -1437,7 +1443,7 @@ Deno.test("source-shaped stories bind positive K-0 states and cannot mask or sub
   );
 });
 
-Deno.test("command CodeBlock preserves K-0 invariant Paper roles and enrollment usage", async () => {
+test("command CodeBlock preserves K-0 invariant Paper roles and enrollment usage", async () => {
   const manifest = JSON.parse(
     await read("docs/technical-design/ui-baselines/tokens.json"),
   ) as TokenManifest;
@@ -1507,7 +1513,7 @@ Deno.test("command CodeBlock preserves K-0 invariant Paper roles and enrollment 
   );
 });
 
-Deno.test("diff signs and counts read on the light surface and keep the pastels for the code plate and dark theme", async () => {
+test("diff signs and counts read on the light surface and keep the pastels for the code plate and dark theme", async () => {
   const css = await read("packages/ui/src/data.css");
   const rule = (selector: string) =>
     css.match(
