@@ -8,6 +8,7 @@ import {
   provisionDelegatedCgroupV2,
 } from "../lib/cgroup-v2.ts";
 import {
+  failWhenAwaited,
   HostProfileMissing,
   isHostProfileMissing,
   reportSkip,
@@ -603,7 +604,7 @@ try {
       throw new Error(`NATIVE_FIXTURE_FENCE_BYPASS:${eventResponse.status}`);
     }
   };
-  const identityFault = assertAuthenticatedIdentityGuards();
+  const identityFault = failWhenAwaited(assertAuthenticatedIdentityGuards());
 
   const readStream = async (
     stream: ReadableStream<Uint8Array>,
@@ -769,7 +770,7 @@ try {
     readStream(worker.stderr, (text) => workerOutput += text),
   ]);
   await waitForProductionCleanup(worker, output);
-  await identityFault;
+  await identityFault();
   if (
     !fixture.claimed ||
     !fixture.accepted ||
