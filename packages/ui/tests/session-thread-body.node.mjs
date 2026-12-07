@@ -76,15 +76,19 @@ test("a folded turn with no message folds and keeps its reason visible", async (
   );
 });
 
+function lists(selectors, selector) {
+  return selectors.split(",").some((each) =>
+    each.trim().replace(/\s+/g, " ") === selector
+  );
+}
+
 function colorsOf(selector) {
   const css = readFileSync(
     new URL("../src/collaboration.css", import.meta.url),
     "utf8",
   );
   return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-    .filter(([, selectors]) =>
-      selectors.split(",").some((each) => each.trim() === selector)
-    )
+    .filter(([, selectors]) => lists(selectors, selector))
     .flatMap(([, , body]) => {
       const color = body.match(/(?:^|;|\s)color:\s*([^;]+);/);
       return color ? [color[1].trim()] : [];
@@ -107,9 +111,7 @@ function rulesOf(selector) {
     "utf8",
   );
   return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-    .filter(([, selectors]) =>
-      selectors.split(",").some((each) => each.trim() === selector)
-    )
+    .filter(([, selectors]) => lists(selectors, selector))
     .map(([, , body]) => body);
 }
 
