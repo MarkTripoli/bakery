@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createEvaluationExecutor } from "../../apps/worker/src/evaluation-executor.ts";
 import { JUDGE_PROVIDER_NOT_CONFIGURED } from "../../apps/worker/src/bounded-judge.ts";
 import type { ReadAttemptContext } from "../../apps/worker/src/harness-context.ts";
@@ -58,7 +59,7 @@ const checkInput = {
   check: { kind: "contains", config: { substring: "done" } },
 };
 
-Deno.test("the executor advertises both evaluation actions beside the inner ones", () => {
+test("the executor advertises both evaluation actions beside the inner ones", () => {
   const executor = createEvaluationExecutor(inner, {});
   assertEquals(executor.supportedActions, [
     "task.brief",
@@ -67,7 +68,7 @@ Deno.test("the executor advertises both evaluation actions beside the inner ones
   ]);
 });
 
-Deno.test("evaluation.check scores the pinned output bytes", async () => {
+test("evaluation.check scores the pinned output bytes", async () => {
   const served = [await pinned("all done")];
   const executor = createEvaluationExecutor(inner, {
     readAttemptContext: () => Promise.resolve({ inputs: served, facts: null }),
@@ -82,7 +83,7 @@ Deno.test("evaluation.check scores the pinned output bytes", async () => {
   });
 });
 
-Deno.test("evaluation.check reads a large output by range before scoring it", async () => {
+test("evaluation.check reads a large output by range before scoring it", async () => {
   const { contentBase64, ...listed } = await pinned("all done");
   const outcome = await createEvaluationExecutor(inner, {
     readAttemptContext: () =>
@@ -109,7 +110,7 @@ Deno.test("evaluation.check reads a large output by range before scoring it", as
   });
 });
 
-Deno.test("an unpinned version, a digest mismatch or a reader crash is an error, not a verdict", async () => {
+test("an unpinned version, a digest mismatch or a reader crash is an error, not a verdict", async () => {
   const cases: Array<() => ReturnType<ReadAttemptContext>> = [
     () => Promise.resolve({ inputs: [], facts: null }),
     async () => ({
@@ -132,7 +133,7 @@ Deno.test("an unpinned version, a digest mismatch or a reader crash is an error,
   }
 });
 
-Deno.test("evaluation.score answers unscored when no judge provider is configured", async () => {
+test("evaluation.score answers unscored when no judge provider is configured", async () => {
   const served = [await pinned("all done")];
   const outcome = await createEvaluationExecutor(inner, {
     readAttemptContext: () => Promise.resolve({ inputs: served, facts: null }),

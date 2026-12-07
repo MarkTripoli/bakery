@@ -1,10 +1,11 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   WorkerApiClient,
   WorkerRequestError,
 } from "../../apps/worker/src/client.ts";
 
-Deno.test("worker client logs bounded redacted problem responses before throwing", async () => {
+test("worker client logs bounded redacted problem responses before throwing", async () => {
   const secret = "worker-secret-token";
   const logs: string[] = [];
   const client = new WorkerApiClient({
@@ -66,7 +67,7 @@ Deno.test("worker client logs bounded redacted problem responses before throwing
   assertEquals(error.diagnostic, logs[0]);
 });
 
-Deno.test("worker client logs a problem before rejecting protocol drift", async () => {
+test("worker client logs a problem before rejecting protocol drift", async () => {
   const logs: string[] = [];
   const client = new WorkerApiClient({
     baseUrl: "https://worker.example.test",
@@ -109,7 +110,7 @@ Deno.test("worker client logs a problem before rejecting protocol drift", async 
   assertEquals(error.diagnostic, logs[0]);
 });
 
-Deno.test("worker client redacts lease tokens echoed in problem detail", async () => {
+test("worker client redacts lease tokens echoed in problem detail", async () => {
   const leaseToken = "lease-token-secret";
   const logs: string[] = [];
   const client = new WorkerApiClient({
@@ -157,7 +158,7 @@ Deno.test("worker client redacts lease tokens echoed in problem detail", async (
   assertEquals(error.diagnostic, logs[0]);
 });
 
-Deno.test("worker client marks serverProblem only on protocol-valid problem responses", async () => {
+test("worker client marks serverProblem only on protocol-valid problem responses", async () => {
   const claimInput = () => ({
     claimKey: crypto.randomUUID(),
     workerHostId: crypto.randomUUID(),

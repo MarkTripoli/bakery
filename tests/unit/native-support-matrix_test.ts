@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   KNOWN_TARGETS,
@@ -51,14 +52,14 @@ const matrix = Matrix.parse(
   ),
 );
 
-Deno.test("SUPPORTED_TARGETS is exactly the verified worker-target rows", () => {
+test("SUPPORTED_TARGETS is exactly the verified worker-target rows", () => {
   const verified = matrix.rows.filter((row) =>
     row.kind === "worker-target" && row.status === "verified"
   ).map((row) => row.target).sort();
   assertEquals([...SUPPORTED_TARGETS].sort(), verified);
 });
 
-Deno.test("every known target has exactly one worker-target row", () => {
+test("every known target has exactly one worker-target row", () => {
   const targets = matrix.rows.filter((row) => row.kind === "worker-target")
     .map((row) => row.target);
   assertEquals([...targets].sort(), [...KNOWN_TARGETS].sort());
@@ -75,7 +76,7 @@ Deno.test("every known target has exactly one worker-target row", () => {
   );
 });
 
-Deno.test("a verified row names test files that exist", async () => {
+test("a verified row names test files that exist", async () => {
   for (const row of matrix.rows.filter((row) => row.status === "verified")) {
     assert(row.evidence.length > 0, `${row.id} has no evidence`);
     for (const path of row.evidence) {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
 const script = await readFile(
@@ -10,7 +11,7 @@ function lines(pattern: RegExp): string[] {
   return script.split("\n").filter((line) => pattern.test(line));
 }
 
-Deno.test("the psql client install retries the signing key download", () => {
+test("the psql client install retries the signing key download", () => {
   const downloads = lines(/\bcurl\b.*https:/);
   assertEquals(downloads.length, 1);
   for (const download of downloads) {
@@ -19,7 +20,7 @@ Deno.test("the psql client install retries the signing key download", () => {
   }
 });
 
-Deno.test("every apt-get call in the psql client install retries its fetches", () => {
+test("every apt-get call in the psql client install retries its fetches", () => {
   const calls = lines(/^\s*apt-get /);
   assert(calls.length >= 3);
   for (const call of calls) {

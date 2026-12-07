@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   HarnessKillTracker,
   pumpHarnessOutput,
@@ -39,7 +40,7 @@ function gatedStream() {
   };
 }
 
-Deno.test("leader exited, then group sweep, then EOF: capture is not source-lost", async () => {
+test("leader exited, then group sweep, then EOF: capture is not source-lost", async () => {
   const kills = new HarnessKillTracker();
   const { sink, events } = recordingSink();
   const source = gatedStream();
@@ -58,7 +59,7 @@ Deno.test("leader exited, then group sweep, then EOF: capture is not source-lost
   assertEquals(events, ["write:stdout"]);
 });
 
-Deno.test("group kill of a live leader still reports source-lost", async () => {
+test("group kill of a live leader still reports source-lost", async () => {
   const kills = new HarnessKillTracker();
   const { sink, events } = recordingSink();
   const source = gatedStream();
@@ -77,7 +78,7 @@ Deno.test("group kill of a live leader still reports source-lost", async () => {
   assertEquals(events, ["write:stdout", "lost:stdout:kill"]);
 });
 
-Deno.test("only the first kill decides", () => {
+test("only the first kill decides", () => {
   const kills = new HarnessKillTracker();
   kills.markKilled();
   kills.markExited();

@@ -1,7 +1,8 @@
 // The names, host names and architectures a machine or an Admin types for
 // #70 refuse exactly the characters the link command's own terminal check
 // (hasUnsafeCharacter) refuses, for every code point, so the two cannot drift.
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { hasUnsafeCharacter } from "../../packages/worker-bootstrap/src/pairing.ts";
 import { readFile } from "node:fs/promises";
@@ -42,13 +43,13 @@ async function patterns(): Promise<string[]> {
   return found;
 }
 
-Deno.test("every #70 name field carries one pattern", async () => {
+test("every #70 name field carries one pattern", async () => {
   const found = await patterns();
   assertEquals(found.length, 8);
   assertEquals(new Set(found).size, 1, found.join("\n"));
 });
 
-Deno.test("the pattern refuses exactly what the link command refuses", async () => {
+test("the pattern refuses exactly what the link command refuses", async () => {
   const [pattern] = await patterns();
   const expression = new RegExp(pattern!, "u");
   const disagree: string[] = [];
@@ -62,7 +63,7 @@ Deno.test("the pattern refuses exactly what the link command refuses", async () 
   assertEquals(disagree, []);
 });
 
-Deno.test("the server schema applies the pattern to astral characters", () => {
+test("the server schema applies the pattern to astral characters", () => {
   const tag = { slots: 1, capabilities: ["git"], name: "a\u{e0041}b" };
   assertEquals(
     contractSchemas.WorkerLinkRequestApprove.safeParse(tag).success,

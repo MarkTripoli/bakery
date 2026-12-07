@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
@@ -5,7 +6,7 @@ import {
   assertNotEquals,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -92,7 +93,7 @@ async function isDir(path: string): Promise<boolean> {
   }
 }
 
-Deno.test("each placement gets its own private folder under accounts/<agent>/<placement>", async () => {
+test("each placement gets its own private folder under accounts/<agent>/<placement>", async () => {
   await withStateDir(async (stateDir) => {
     const folders = new AccountFolders({
       stateDir,
@@ -127,7 +128,7 @@ Deno.test("each placement gets its own private folder under accounts/<agent>/<pl
   });
 });
 
-Deno.test("sign out logs the agent out inside the placement folder, then removes only that folder", async () => {
+test("sign out logs the agent out inside the placement folder, then removes only that folder", async () => {
   await withStateDir(async (stateDir) => {
     const home = join(stateDir, "default-claude-home");
     await mkdir(home);
@@ -167,7 +168,7 @@ Deno.test("sign out logs the agent out inside the placement folder, then removes
   });
 });
 
-Deno.test("a folder whose placement is gone is logged out and removed; other names are left alone", async () => {
+test("a folder whose placement is gone is logged out and removed; other names are left alone", async () => {
   await withStateDir(async (stateDir) => {
     const { run, calls } = recorder();
     const folders = new AccountFolders({
@@ -186,7 +187,7 @@ Deno.test("a folder whose placement is gone is logged out and removed; other nam
   });
 });
 
-Deno.test("folder names outside the account root or not placement ids are refused", () => {
+test("folder names outside the account root or not placement ids are refused", () => {
   const folders = new AccountFolders({ stateDir: "/var/bakery", agents: [] });
   assertThrows(
     () => folders.folderOf("claude_code", "../../etc"),
@@ -200,7 +201,7 @@ Deno.test("folder names outside the account root or not placement ids are refuse
   );
 });
 
-Deno.test("sync reads placements from the server and reports a change once", async () => {
+test("sync reads placements from the server and reports a change once", async () => {
   await withStateDir(async (stateDir) => {
     let reads = 0;
     const folders = new AccountFolders({
@@ -219,7 +220,7 @@ Deno.test("sync reads placements from the server and reports a change once", asy
   });
 });
 
-Deno.test("sign-in is read per placement folder: one signed-in placement makes the agent signed in", async () => {
+test("sign-in is read per placement folder: one signed-in placement makes the agent signed in", async () => {
   await withStateDir(async (stateDir) => {
     const folderB = join(stateDir, "accounts", "claude_code", CLAUDE_B);
     const probe = recorder(new Set([folderB]));
@@ -274,7 +275,7 @@ Deno.test("sign-in is read per placement folder: one signed-in placement makes t
 
 const ASSIGNMENT = { attemptId: "attempt-1" } as unknown as JobAssignment;
 
-Deno.test("a job runs in the folder of the placement the server names for its attempt", async () => {
+test("a job runs in the folder of the placement the server names for its attempt", async () => {
   await withStateDir(async (stateDir) => {
     const asked: JobAssignment[] = [];
     const folders = new AccountFolders({
@@ -299,7 +300,7 @@ Deno.test("a job runs in the folder of the placement the server names for its at
   });
 });
 
-Deno.test("a job whose starter has no usable placement here does not fall back to another folder or the default home", async () => {
+test("a job whose starter has no usable placement here does not fall back to another folder or the default home", async () => {
   await withStateDir(async (stateDir) => {
     let chosen: string | null = null;
     const folders = new AccountFolders({
@@ -339,7 +340,7 @@ Deno.test("a job whose starter has no usable placement here does not fall back t
   });
 });
 
-Deno.test("the harness reads auth from the placement folder; only a machine with no placements uses the default home", async () => {
+test("the harness reads auth from the placement folder; only a machine with no placements uses the default home", async () => {
   await withStateDir(async (stateDir) => {
     const folders = new AccountFolders({
       stateDir,
@@ -372,7 +373,7 @@ Deno.test("the harness reads auth from the placement folder; only a machine with
   });
 });
 
-Deno.test("an agent's default home is never read, written or logged out by a job, the reviewer or the judge, even when it is signed in", async () => {
+test("an agent's default home is never read, written or logged out by a job, the reviewer or the judge, even when it is signed in", async () => {
   await withStateDir(async (stateDir) => {
     const home = join(stateDir, "default-codex-home");
     await mkdir(home);
@@ -478,7 +479,7 @@ Deno.test("an agent's default home is never read, written or logged out by a job
   });
 });
 
-Deno.test("the model and reviewer readiness checks read the placement folders, never a signed-in default home", async () => {
+test("the model and reviewer readiness checks read the placement folders, never a signed-in default home", async () => {
   await withStateDir(async (stateDir) => {
     const claudeHome = join(stateDir, "default-claude-home");
     await mkdir(claudeHome);
@@ -550,7 +551,7 @@ Deno.test("the model and reviewer readiness checks read the placement folders, n
   });
 });
 
-Deno.test("a job claimed before the first sync reads the placements first, never the default home", async () => {
+test("a job claimed before the first sync reads the placements first, never the default home", async () => {
   await withStateDir(async (stateDir) => {
     const folders = new AccountFolders({
       stateDir,
@@ -572,7 +573,7 @@ Deno.test("a job claimed before the first sync reads the placements first, never
   });
 });
 
-Deno.test("a job refuses to run when the placements cannot be read before the first sync", async () => {
+test("a job refuses to run when the placements cannot be read before the first sync", async () => {
   await withStateDir(async (stateDir) => {
     const folders = new AccountFolders({
       stateDir,
@@ -594,7 +595,7 @@ Deno.test("a job refuses to run when the placements cannot be read before the fi
   });
 });
 
-Deno.test("a placement lookup that fails during redaction fails the redaction instead of leaving it without secrets", async () => {
+test("a placement lookup that fails during redaction fails the redaction instead of leaving it without secrets", async () => {
   await withStateDir(async (stateDir) => {
     const folders = new AccountFolders({
       stateDir,
@@ -617,7 +618,7 @@ Deno.test("a placement lookup that fails during redaction fails the redaction in
   });
 });
 
-Deno.test("redaction and credentials resolve one placement per attempt", async () => {
+test("redaction and credentials resolve one placement per attempt", async () => {
   await withStateDir(async (stateDir) => {
     const answers = [CODEX_A, CODEX_B];
     let lookups = 0;

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   readWorkerConfig,
   readWorkerLaunchPermissions,
@@ -15,7 +16,7 @@ const workerEnvironment = {
   BAKERY_WORKER_SENTRY_DSN: "https://public@o1.ingest.us.sentry.io/123",
 };
 
-Deno.test("enabled worker grants only its API and project ingest host, without new filesystem or system authority", () => {
+test("enabled worker grants only its API and project ingest host, without new filesystem or system authority", () => {
   const disabled = readWorkerLaunchPermissions({
     ...workerEnvironment,
     BAKERY_SENTRY_ENABLED: "false",
@@ -29,7 +30,7 @@ Deno.test("enabled worker grants only its API and project ingest host, without n
   assertEquals(readWorkerConfig(workerEnvironment).sentry?.enabled, true);
 });
 
-Deno.test("test worker never grants ingest authority despite an explicit telemetry override", () => {
+test("test worker never grants ingest authority despite an explicit telemetry override", () => {
   const environment = { ...workerEnvironment, BAKERY_ENV: "test" };
   assertEquals(readWorkerConfig(environment).sentry, { enabled: false });
   assertEquals(readWorkerLaunchPermissions(environment, "/workspace").net, [
@@ -37,7 +38,7 @@ Deno.test("test worker never grants ingest authority despite an explicit telemet
   ]);
 });
 
-Deno.test("dispatch receives API telemetry configuration while excluding browser, worker and build credentials", () => {
+test("dispatch receives API telemetry configuration while excluding browser, worker and build credentials", () => {
   const inherited = {
     ...workerEnvironment,
     PATH: "/usr/bin",

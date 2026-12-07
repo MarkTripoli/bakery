@@ -1,11 +1,12 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   isSemanticCommitSubject,
   isSemanticPullRequestTitle,
   isSemanticTitle,
 } from "../../scripts/ci/validate-semantic.ts";
 
-Deno.test("accepts Conventional Commit subjects and pull request titles", () => {
+test("accepts Conventional Commit subjects and pull request titles", () => {
   for (
     const value of [
       "feat(contracts): enforce description quality errors",
@@ -20,7 +21,7 @@ Deno.test("accepts Conventional Commit subjects and pull request titles", () => 
   assert(isSemanticCommitSubject('Revert "feat: add a temporary rail"'));
 });
 
-Deno.test("reserves room for the squash suffix", () => {
+test("reserves room for the squash suffix", () => {
   const title66 = `feat: ${"x".repeat(60)}`;
   const title65 = `feat: ${"x".repeat(59)}`;
 
@@ -32,7 +33,7 @@ Deno.test("reserves room for the squash suffix", () => {
   }
 });
 
-Deno.test("rejects non-semantic titles and commit subjects", () => {
+test("rejects non-semantic titles and commit subjects", () => {
   for (
     const value of [
       "[F05] Enforce contract description quality",

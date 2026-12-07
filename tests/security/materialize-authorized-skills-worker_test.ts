@@ -1,10 +1,11 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   WorkerApiClient,
   WorkerRequestError,
 } from "../../apps/worker/src/client.ts";
 
-Deno.test("worker skill reads reject cacheable or protocol-ambiguous responses", async () => {
+test("worker skill reads reject cacheable or protocol-ambiguous responses", async () => {
   const request = {
     workerHostId: "10000000-0000-4000-8000-000000000001",
     attemptId: "20000000-0000-4000-8000-000000000002",

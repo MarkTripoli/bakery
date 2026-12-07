@@ -1,4 +1,5 @@
-import { assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertFalse } from "../helpers/assert.ts";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -111,7 +112,7 @@ function phases(sent: WorkerMaintenanceReport[]): string[] {
   return sent.map((body) => `${body.phase}:${body.reason ?? ""}`);
 }
 
-Deno.test("an update runs the agent's own updater and succeeds when the new version reads back", () => {
+test("an update runs the agent's own updater and succeeds when the new version reads back", () => {
   const agent: FakeAgent = {
     version: "2.1.41",
     afterUpdate: "2.1.50",
@@ -138,7 +139,7 @@ Deno.test("an update runs the agent's own updater and succeeds when the new vers
   );
 });
 
-Deno.test("a failed updater reports why and leaves the machine claiming", () => {
+test("a failed updater reports why and leaves the machine claiming", () => {
   const agent: FakeAgent = {
     version: "0.50.0",
     afterUpdate: null,
@@ -157,7 +158,7 @@ Deno.test("a failed updater reports why and leaves the machine claiming", () => 
   });
 });
 
-Deno.test("an updater that leaves an older version fails as a version mismatch", () => {
+test("an updater that leaves an older version fails as a version mismatch", () => {
   const agent: FakeAgent = {
     version: "0.60.0",
     afterUpdate: "0.61.0",
@@ -172,7 +173,7 @@ Deno.test("an updater that leaves an older version fails as a version mismatch",
   });
 });
 
-Deno.test("an update that lands an unsupported version fails without closing claims", () => {
+test("an update that lands an unsupported version fails without closing claims", () => {
   const agent: FakeAgent = {
     version: "2.1.7",
     afterUpdate: "2.0.0",
@@ -190,7 +191,7 @@ Deno.test("an update that lands an unsupported version fails without closing cla
   );
 });
 
-Deno.test("an agent adapter only updates and reports no inventory of its own", async () => {
+test("an agent adapter only updates and reports no inventory of its own", async () => {
   const agent: FakeAgent = {
     version: "2.1.7",
     afterUpdate: null,
@@ -214,7 +215,7 @@ Deno.test("an agent adapter only updates and reports no inventory of its own", a
   });
 });
 
-Deno.test("a real updater that fails on stderr after stdout chatter reports the stderr line", async () => {
+test("a real updater that fails on stderr after stdout chatter reports the stderr line", async () => {
   const dir = await mkdtemp(join(tmpdir(), "bakery-agent-script-"));
   const script = join(dir, "codex");
   await writeFile(
@@ -261,7 +262,7 @@ Deno.test("a real updater that fails on stderr after stdout chatter reports the 
   }
 });
 
-Deno.test("a target that is not a plain version is refused before any updater runs", async () => {
+test("a target that is not a plain version is refused before any updater runs", async () => {
   for (const wanted of ["--help", "latest"]) {
     const agent: FakeAgent = {
       version: "2.1.41",

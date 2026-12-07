@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { spawn } from "node:child_process";
 import process from "node:process";
 import { childStatus, type ExitStatus } from "./child-process.ts";
@@ -34,7 +35,7 @@ async function runBounded(
   }
 }
 
-Deno.test(
+test(
   "a killed worker held implement step is not run again by the restarted worker",
   async () => {
     const dockerHost = process.env.DOCKER_HOST?.trim();

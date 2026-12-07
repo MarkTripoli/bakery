@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   isNetAllowed,
   parseNetAllowlist,
@@ -140,7 +141,7 @@ console.log(JSON.stringify({
 }));
 `;
 
-Deno.test("the allowlist parser keeps host and port, and rejects a malformed entry", () => {
+test("the allowlist parser keeps host and port, and rejects a malformed entry", () => {
   const allowed = parseNetAllowlist("Example.test:443, [::1]:80,127.0.0.1:0");
   assertEquals(
     isNetAllowed(allowed, { host: "example.test", port: 443 }),
@@ -223,7 +224,7 @@ async function drive(): Promise<{
   return JSON.parse(out.trim().split("\n").at(-1)!);
 }
 
-Deno.test("an unlisted host or port is refused before any connection and the guard cannot be replaced", async () => {
+test("an unlisted host or port is refused before any connection and the guard cannot be replaced", async () => {
   const { probed, connectedToOther } = await drive();
   assertEquals(probed.status, 0, probed.err);
   assertEquals(JSON.parse(probed.out.trim().split("\n").at(-1)!), {
@@ -288,7 +289,7 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
   assertEquals(connectedToOther, false);
 });
 
-Deno.test("with no allowlist every connection is refused", async () => {
+test("with no allowlist every connection is refused", async () => {
   const { closed } = await drive();
   assertEquals(closed.out.trim(), "ERR_NET_NOT_ALLOWED");
 });

@@ -1,8 +1,9 @@
+import { test } from "node:test";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { defaultGitSpawn, runGit } from "../../apps/worker/src/git-process.ts";
 import { boundedGit } from "../../apps/worker/src/reviewer.ts";
 import {
@@ -111,7 +112,7 @@ const modes: Mode[] = [
 ];
 
 for (const mode of modes) {
-  Deno.test(`runGit: an abort ends the call and leaves no process behind (${mode})`, async () => {
+  test(`runGit: an abort ends the call and leaves no process behind (${mode})`, async () => {
     await withDirectory(async (dir) => {
       const controller = new AbortController();
       const pending = runGit(
@@ -136,7 +137,7 @@ for (const mode of modes) {
     });
   });
 
-  Deno.test(`runHarnessGit: a deadline ends the call and leaves no process behind (${mode})`, async () => {
+  test(`runHarnessGit: a deadline ends the call and leaves no process behind (${mode})`, async () => {
     await withDirectory(async (dir) => {
       const begun = performance.now();
       const result = await runHarnessGit(dir, args(dir, mode), {
@@ -156,7 +157,7 @@ for (const mode of modes) {
     });
   });
 
-  Deno.test(`boundedGit: an abort stops the read and leaves no process behind (${mode})`, async () => {
+  test(`boundedGit: an abort stops the read and leaves no process behind (${mode})`, async () => {
     await withDirectory(async (dir) => {
       const controller = new AbortController();
       const pending = boundedGit(
@@ -184,7 +185,7 @@ for (const mode of modes) {
   });
 }
 
-Deno.test("runGit: a deadline ends the call and leaves no process behind", async () => {
+test("runGit: a deadline ends the call and leaves no process behind", async () => {
   await withDirectory(async (dir) => {
     // The deadline is long enough for a cold start of the stand-in on a busy
     // host; the abort cases above cover every mode without depending on it.
@@ -204,7 +205,7 @@ Deno.test("runGit: a deadline ends the call and leaves no process behind", async
   });
 });
 
-Deno.test("boundedGit: a deadline stops the read and leaves no process behind", async () => {
+test("boundedGit: a deadline stops the read and leaves no process behind", async () => {
   await withDirectory(async (dir) => {
     const begun = performance.now();
     const read = await boundedGit(
@@ -235,7 +236,7 @@ Deno.test("boundedGit: a deadline stops the read and leaves no process behind", 
   });
 });
 
-Deno.test("boundedGit: reaching the byte cap stops a child that ignores SIGTERM and keeps what was read", async () => {
+test("boundedGit: reaching the byte cap stops a child that ignores SIGTERM and keeps what was read", async () => {
   await withDirectory(async (dir) => {
     const flood = `
       process.on("SIGTERM", () => {});
@@ -271,7 +272,7 @@ Deno.test("boundedGit: reaching the byte cap stops a child that ignores SIGTERM 
   });
 });
 
-Deno.test("a child that finishes in time is not signalled, and its bytes are returned exactly", async () => {
+test("a child that finishes in time is not signalled, and its bytes are returned exactly", async () => {
   const dir = await mkdtemp(join(tmpdir(), "git-bytes-"));
   try {
     // Not valid UTF-8: decoding it to text would change it.
@@ -326,7 +327,7 @@ Deno.test("a child that finishes in time is not signalled, and its bytes are ret
   }
 });
 
-Deno.test("a program that cannot be started is an error, not a deadline", async () => {
+test("a program that cannot be started is an error, not a deadline", async () => {
   const dir = await mkdtemp(join(tmpdir(), "git-nostart-"));
   try {
     for (
@@ -418,7 +419,7 @@ async function returns<T>(call: Promise<T>, ms = 8000): Promise<T> {
 
 const quick = { killGraceMs: 50, exitWaitMs: 100 };
 
-Deno.test("boundedGit: a child that never closes its pipe or exits still ends the call on its deadline", async () => {
+test("boundedGit: a child that never closes its pipe or exits still ends the call on its deadline", async () => {
   const stuck = stuckChild();
   const begun = performance.now();
   const read = await returns(
@@ -439,7 +440,7 @@ Deno.test("boundedGit: a child that never closes its pipe or exits still ends th
   assertEquals(stuck.swept(), 0);
 });
 
-Deno.test("boundedGit: an abort ends the call the same way for a child that cannot be reaped", async () => {
+test("boundedGit: an abort ends the call the same way for a child that cannot be reaped", async () => {
   const stuck = stuckChild();
   const controller = new AbortController();
   const pending = boundedGit(".", [], 1024, 60_000, controller.signal, {
@@ -452,7 +453,7 @@ Deno.test("boundedGit: an abort ends the call the same way for a child that cann
   assertEquals(stuck.signals, ["SIGTERM", "SIGKILL"]);
 });
 
-Deno.test("boundedGit: the byte cap stops a child that has said its piece and then goes silent", async () => {
+test("boundedGit: the byte cap stops a child that has said its piece and then goes silent", async () => {
   const stuck = stuckChild({ chunk: new TextEncoder().encode("x".repeat(40)) });
   const read = await returns(
     boundedGit(".", [], 10, 60_000, new AbortController().signal, {
@@ -467,7 +468,7 @@ Deno.test("boundedGit: the byte cap stops a child that has said its piece and th
   assertEquals(stuck.signals, ["SIGTERM", "SIGKILL"]);
 });
 
-Deno.test("boundedGit: a child that exits on SIGTERM is not sent SIGKILL, and what is left of its group is swept", async () => {
+test("boundedGit: a child that exits on SIGTERM is not sent SIGKILL, and what is left of its group is swept", async () => {
   const stuck = stuckChild({ exitsOn: "SIGTERM" });
   const read = await returns(
     boundedGit(".", [], 1024, 60, new AbortController().signal, {
@@ -481,7 +482,7 @@ Deno.test("boundedGit: a child that exits on SIGTERM is not sent SIGKILL, and wh
   assertEquals(stuck.swept(), 1);
 });
 
-Deno.test("boundedGit: a child that needs SIGKILL gets it once the grace period is over", async () => {
+test("boundedGit: a child that needs SIGKILL gets it once the grace period is over", async () => {
   const stuck = stuckChild({ exitsOn: "SIGKILL" });
   const begun = performance.now();
   const read = await returns(
@@ -501,7 +502,7 @@ Deno.test("boundedGit: a child that needs SIGKILL gets it once the grace period 
 
 // ---- signalling a process group ---------------------------------------------
 
-Deno.test("signalProcessGroup: Deno.kill is asked for the negative pid, which is the whole group", async () => {
+test("signalProcessGroup: Deno.kill is asked for the negative pid, which is the whole group", async () => {
   const calls: Array<[number, GroupSignal]> = [];
   for (const signal of ["SIGTERM", "SIGKILL"] as const) {
     const result = await signalProcessGroup(
@@ -517,7 +518,7 @@ Deno.test("signalProcessGroup: Deno.kill is asked for the negative pid, which is
   assertEquals(calls, [[-4242, "SIGTERM"], [-4242, "SIGKILL"]]);
 });
 
-Deno.test("signalProcessGroup: an empty group is confirmed and the helper is not used", async () => {
+test("signalProcessGroup: an empty group is confirmed and the helper is not used", async () => {
   const result = await signalProcessGroup(
     4242,
     "SIGKILL",
@@ -529,7 +530,7 @@ Deno.test("signalProcessGroup: an empty group is confirmed and the helper is not
   assertEquals(result, { status: "confirmed", via: "deno-kill" });
 });
 
-Deno.test("signalProcessGroup: without the broad run grant the kill helper signals the group, for both signals", async () => {
+test("signalProcessGroup: without the broad run grant the kill helper signals the group, for both signals", async () => {
   for (const signal of ["SIGTERM", "SIGKILL"] as const) {
     const dir = await mkdtemp(join(tmpdir(), "git-signal-"));
     try {
@@ -575,7 +576,7 @@ Deno.test("signalProcessGroup: without the broad run grant the kill helper signa
   }
 });
 
-Deno.test("signalProcessGroup: the helper sends the signal it was asked for, so SIGTERM can be trapped and SIGKILL cannot", async () => {
+test("signalProcessGroup: the helper sends the signal it was asked for, so SIGTERM can be trapped and SIGKILL cannot", async () => {
   const dir = await mkdtemp(join(tmpdir(), "git-signal-kind-"));
   try {
     const launch = await spawnInOwnProcessGroup("node", [
@@ -625,7 +626,7 @@ Deno.test("signalProcessGroup: the helper sends the signal it was asked for, so 
   }
 });
 
-Deno.test("signalProcessGroup: the helper reports an already empty group as confirmed", async () => {
+test("signalProcessGroup: the helper reports an already empty group as confirmed", async () => {
   const launch = await spawnInOwnProcessGroup("node", ["-e", "0"]);
   const finished = spawn(launch.command, launch.args, { stdio: "ignore" });
   const pid = finished.pid!;
@@ -642,7 +643,7 @@ Deno.test("signalProcessGroup: the helper reports an already empty group as conf
   );
 });
 
-Deno.test("signalProcessGroup: a helper that is missing is reported as unconfirmed, never as a success", async () => {
+test("signalProcessGroup: a helper that is missing is reported as unconfirmed, never as a success", async () => {
   const denied = () => {
     throw Object.assign(new Error("run access"), { code: "EPERM" });
   };

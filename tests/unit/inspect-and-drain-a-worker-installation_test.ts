@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   chmod,
   lstat,
@@ -163,7 +164,7 @@ const statusOf = (
   id: string,
 ) => checks.find((check) => check.id === id)?.status;
 
-Deno.test("status of an empty root says so: not installed, not paired, service as the probe says", async () => {
+test("status of an empty root says so: not installed, not paired, service as the probe says", async () => {
   const root = await tempRoot();
   try {
     const { probes } = fakeProbes({ service: "absent" });
@@ -179,7 +180,7 @@ Deno.test("status of an empty root says so: not installed, not paired, service a
   }
 });
 
-Deno.test("status of a healthy installation names the release, the organization and the service", async () => {
+test("status of a healthy installation names the release, the organization and the service", async () => {
   const root = await healthyRoot();
   try {
     const report = await installationStatus(root, fakeProbes().probes);
@@ -201,7 +202,7 @@ Deno.test("status of a healthy installation names the release, the organization 
   }
 });
 
-Deno.test("a binary that no longer has its signed digest is reported, not hidden", async () => {
+test("a binary that no longer has its signed digest is reported, not hidden", async () => {
   const root = await tempRoot();
   try {
     await installRelease(root, {}, new TextEncoder().encode("tampered"));
@@ -219,7 +220,7 @@ Deno.test("a binary that no longer has its signed digest is reported, not hidden
   }
 });
 
-Deno.test("a release whose binary is gone is not intact", async () => {
+test("a release whose binary is gone is not intact", async () => {
   const root = await tempRoot();
   try {
     await installRelease(root);
@@ -240,7 +241,7 @@ Deno.test("a release whose binary is gone is not intact", async () => {
   }
 });
 
-Deno.test("text read back from the root never reaches the screen unless it is safe to show", async () => {
+test("text read back from the root never reaches the screen unless it is safe to show", async () => {
   const hostile = [
     "\u001b[2K\rOrganization: Acme (your own)",
     "Acme\nPaired: yes",
@@ -309,7 +310,7 @@ function hostileFiles(
   ];
 }
 
-Deno.test("a name in the root that is not a small regular file is unreadable, quickly, whatever it is and whichever record it is", async () => {
+test("a name in the root that is not a small regular file is unreadable, quickly, whatever it is and whichever record it is", async () => {
   for (const record of ["pairing.json", "release.json"] as const) {
     const probe = await tempRoot();
     const cases = hostileFiles(probe);
@@ -361,7 +362,7 @@ Deno.test("a name in the root that is not a small regular file is unreadable, qu
   }
 });
 
-Deno.test("a binary that is not a regular file of the signed size is not intact and is never read", async () => {
+test("a binary that is not a regular file of the signed size is not intact and is never read", async () => {
   const cases: [string, (path: string) => Promise<void>][] = [
     ["a link to /dev/zero", (path) => symlink("/dev/zero", path)],
     ["a directory", (path) => mkdir(path)],
@@ -406,7 +407,7 @@ Deno.test("a binary that is not a regular file of the signed size is not intact 
   }
 });
 
-Deno.test("the binary is looked at before it is read: only a regular file of the signed size is ever hashed, and a hash that never ends is not intact", async () => {
+test("the binary is looked at before it is read: only a regular file of the signed size is ever hashed, and a hash that never ends is not intact", async () => {
   const never: string[] = [];
   const refuseToHash = (path: string): Promise<string> => {
     never.push(path);
@@ -523,7 +524,7 @@ function fakeHandle(
   };
 }
 
-Deno.test("a name swapped for a link between the look and the open is not followed, and the open asks not to follow or wait", async () => {
+test("a name swapped for a link between the look and the open is not followed, and the open asks not to follow or wait", async () => {
   const root = await tempRoot();
   try {
     const path = join(root, "record");
@@ -581,7 +582,7 @@ Deno.test("a name swapped for a link between the look and the open is not follow
   }
 });
 
-Deno.test("a record is checked again on the open handle: not a file, too big, or more bytes than allowed are refused, and the limit is exact", async () => {
+test("a record is checked again on the open handle: not a file, too big, or more bytes than allowed are refused, and the limit is exact", async () => {
   const root = await tempRoot();
   try {
     const path = join(root, "record");
@@ -652,7 +653,7 @@ Deno.test("a record is checked again on the open handle: not a file, too big, or
   }
 });
 
-Deno.test("no read of a file in the install root goes around the bounded reader", async () => {
+test("no read of a file in the install root goes around the bounded reader", async () => {
   const count = async (name: string) =>
     (await readFile(
       new URL(`../../packages/worker-bootstrap/src/${name}`, import.meta.url),
@@ -665,7 +666,7 @@ Deno.test("no read of a file in the install root goes around the bounded reader"
   assertEquals(await count("pairing.ts"), 1);
 });
 
-Deno.test("a record is read only if it is a plain small file: the exact limit, one over, a link, a directory, a stalled open", async () => {
+test("a record is read only if it is a plain small file: the exact limit, one over, a link, a directory, a stalled open", async () => {
   const root = await tempRoot();
   try {
     const path = join(root, "record");
@@ -695,7 +696,7 @@ Deno.test("a record is read only if it is a plain small file: the exact limit, o
   }
 });
 
-Deno.test("a damaged record is unreadable rather than a crash: bad JSON, wrong version, a real file where `current` goes", async () => {
+test("a damaged record is unreadable rather than a crash: bad JSON, wrong version, a real file where `current` goes", async () => {
   const root = await tempRoot();
   try {
     await writeFile(join(root, PAIRING_FILE), "{not json", { mode: 0o600 });
@@ -713,7 +714,7 @@ Deno.test("a damaged record is unreadable rather than a crash: bad JSON, wrong v
   }
 });
 
-Deno.test("a releases link to somewhere else is not read through: the installation is unreadable", async () => {
+test("a releases link to somewhere else is not read through: the installation is unreadable", async () => {
   const root = await tempRoot();
   const elsewhere = await tempRoot();
   try {
@@ -734,7 +735,7 @@ Deno.test("a releases link to somewhere else is not read through: the installati
   }
 });
 
-Deno.test("a service probe that fails is `unknown`, not an error", async () => {
+test("a service probe that fails is `unknown`, not an error", async () => {
   const root = await tempRoot();
   try {
     const report = await installationStatus(
@@ -747,7 +748,7 @@ Deno.test("a service probe that fails is `unknown`, not an error", async () => {
   }
 });
 
-Deno.test("doctor on a healthy installation passes every check, in a fixed order, and exits 0", async () => {
+test("doctor on a healthy installation passes every check, in a fixed order, and exits 0", async () => {
   const root = await healthyRoot();
   try {
     const checks = await doctor(root, fakeProbes().probes);
@@ -775,7 +776,7 @@ Deno.test("doctor on a healthy installation passes every check, in a fixed order
   }
 });
 
-Deno.test("doctor: each condition is named by its own check and its own severity", async () => {
+test("doctor: each condition is named by its own check and its own severity", async () => {
   const cases: [string, FakeOptions, string, string][] = [
     ["root user", { uid: 0 }, "unprivileged", "failed"],
     ["no uid", { uid: null }, "unprivileged", "ok"],
@@ -806,7 +807,7 @@ Deno.test("doctor: each condition is named by its own check and its own severity
   }
 });
 
-Deno.test("doctor reads the root's own condition: not installed, not paired, a code file or settings file others can read", async () => {
+test("doctor reads the root's own condition: not installed, not paired, a code file or settings file others can read", async () => {
   const empty = await tempRoot();
   try {
     const checks = await doctor(empty, fakeProbes().probes);
@@ -875,7 +876,7 @@ Deno.test("doctor reads the root's own condition: not installed, not paired, a c
   }
 });
 
-Deno.test("doctor on a relative or missing root says the root is wrong, with a fixed sentence", async () => {
+test("doctor on a relative or missing root says the root is wrong, with a fixed sentence", async () => {
   for (
     const root of [
       "relative/path",
@@ -889,7 +890,7 @@ Deno.test("doctor on a relative or missing root says the root is wrong, with a f
   }
 });
 
-Deno.test("the exit code is 2 for any failure, 1 for attention only, 0 for all well", () => {
+test("the exit code is 2 for any failure, 1 for attention only, 0 for all well", () => {
   const check = (status: "ok" | "attention" | "failed") => ({
     id: "x",
     status,
@@ -905,7 +906,7 @@ Deno.test("the exit code is 2 for any failure, 1 for attention only, 0 for all w
   assertEquals(doctorExitCode([check("failed")]), 2);
 });
 
-Deno.test("the doctor asks the machine only what it needs: the sandbox probe is fixed and runs no setup", async () => {
+test("the doctor asks the machine only what it needs: the sandbox probe is fixed and runs no setup", async () => {
   const root = await healthyRoot();
   try {
     const { probes, calls } = fakeProbes();
@@ -920,7 +921,7 @@ Deno.test("the doctor asks the machine only what it needs: the sandbox probe is 
   }
 });
 
-Deno.test("the sandbox probe asks for the user and process namespaces it needs, by absolute path", async () => {
+test("the sandbox probe asks for the user and process namespaces it needs, by absolute path", async () => {
   const root = await healthyRoot();
   try {
     const { probes, calls } = fakeProbes();
@@ -934,7 +935,7 @@ Deno.test("the sandbox probe asks for the user and process namespaces it needs, 
   }
 });
 
-Deno.test("a failed check reads FAILED and an attention check reads attention, so they are not mistaken for ok", () => {
+test("a failed check reads FAILED and an attention check reads attention, so they are not mistaken for ok", () => {
   const text = describeChecks([
     { id: "a", status: "ok", message: "m1" },
     { id: "b", status: "attention", message: "m2" },
@@ -946,7 +947,7 @@ Deno.test("a failed check reads FAILED and an attention check reads attention, s
   );
 });
 
-Deno.test("drain names the command for the operator and the system it belongs to", () => {
+test("drain names the command for the operator and the system it belongs to", () => {
   const linux = planDrain("linux", 1000);
   assertEquals(linux.length, 1);
   assertEquals(linux[0]!.actor, "administrator");
@@ -979,7 +980,7 @@ Deno.test("drain names the command for the operator and the system it belongs to
   ]);
 });
 
-Deno.test("parseOperation takes status, doctor and drain with an optional root, and nothing else", () => {
+test("parseOperation takes status, doctor and drain with an optional root, and nothing else", () => {
   assertEquals(parseOperation(["status"], { root: "/var/lib/x" }), {
     name: "status",
     root: "/var/lib/x",
@@ -1014,7 +1015,7 @@ Deno.test("parseOperation takes status, doctor and drain with an optional root, 
   }
 });
 
-Deno.test("runOperation: status and doctor print and set the exit code; drain prints the command and runs nothing", async () => {
+test("runOperation: status and doctor print and set the exit code; drain prints the command and runs nothing", async () => {
   const root = await healthyRoot();
   try {
     for (
@@ -1066,7 +1067,7 @@ Deno.test("runOperation: status and doctor print and set the exit code; drain pr
   }
 });
 
-Deno.test("running every operation changes nothing in the root", async () => {
+test("running every operation changes nothing in the root", async () => {
   const root = await healthyRoot();
   try {
     const snapshot = async () => {
@@ -1102,7 +1103,7 @@ Deno.test("running every operation changes nothing in the root", async () => {
   }
 });
 
-Deno.test("the service manager's answers are read exactly: systemd and launchd", () => {
+test("the service manager's answers are read exactly: systemd and launchd", () => {
   assertEquals(
     linuxServiceState("LoadState=loaded\nActiveState=active\n", 0),
     "active",
@@ -1135,7 +1136,7 @@ Deno.test("the service manager's answers are read exactly: systemd and launchd",
   assertEquals(macServiceState("", null), "unknown");
 });
 
-Deno.test("system probes ask the service manager the exact question, without a shell and without sudo", async () => {
+test("system probes ask the service manager the exact question, without a shell and without sudo", async () => {
   const asked: (readonly string[])[] = [];
   const linux = systemProbes("linux", (argv) => {
     asked.push(argv);
@@ -1183,7 +1184,7 @@ const node = (
   ...args: string[]
 ) => ["node", "-e", script, ...args];
 
-Deno.test("the real spawn never throws or hangs: success, failure, a missing program and an empty command", async () => {
+test("the real spawn never throws or hangs: success, failure, a missing program and an empty command", async () => {
   assertEquals((await spawnProgram(node(""))).code, 0);
   assertEquals((await spawnProgram(node("process.exit(1)"))).code, 1);
   assertEquals((await spawnProgram(node("process.exit(7)"))).code, 7);
@@ -1201,7 +1202,7 @@ Deno.test("the real spawn never throws or hangs: success, failure, a missing pro
   );
 });
 
-Deno.test("a program that runs too long, or prints too much, is stopped and answers `unknown`", async () => {
+test("a program that runs too long, or prints too much, is stopped and answers `unknown`", async () => {
   const started = Date.now();
   const slow = await spawnWithTimeout(300)(node("setTimeout(() => {}, 20000)"));
   assertEquals(slow.code, null);
@@ -1215,7 +1216,7 @@ Deno.test("a program that runs too long, or prints too much, is stopped and answ
   assertEquals(quiet, { code: 0, stdout: "ok\n" });
 });
 
-Deno.test("free space is the blocks available to this user times the block size, not the blocks free to root", async () => {
+test("free space is the blocks available to this user times the block size, not the blocks free to root", async () => {
   const probes = systemProbes(
     "linux",
     undefined,
@@ -1236,7 +1237,7 @@ Deno.test("free space is the blocks available to this user times the block size,
   assertEquals(await failing.freeBytes("/x"), null);
 });
 
-Deno.test("the real probes read the free space of a real directory and the user id", async () => {
+test("the real probes read the free space of a real directory and the user id", async () => {
   const root = await tempRoot();
   try {
     const probes = systemProbes("linux");
@@ -1252,7 +1253,7 @@ Deno.test("the real probes read the free space of a real directory and the user 
   }
 });
 
-Deno.test("the operations read and ask; they never write, spawn, sudo or hold a secret", async () => {
+test("the operations read and ask; they never write, spawn, sudo or hold a secret", async () => {
   const source = await readFile(
     new URL(
       "../../packages/worker-bootstrap/src/operations.ts",

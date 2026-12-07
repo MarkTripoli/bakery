@@ -1,4 +1,9 @@
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   manifestDefects,
   serverProviderDefects,
@@ -38,12 +43,12 @@ const json = (value: unknown, status = 200): Response =>
     headers: { "content-type": "application/json" },
   });
 
-Deno.test("the Slack manifest and implementation pass the SDK's own checks", () => {
+test("the Slack manifest and implementation pass the SDK's own checks", () => {
   assertEquals(manifestDefects(slackProviderManifest), []);
   assertEquals(serverProviderDefects(slackServerProvider), []);
 });
 
-Deno.test("the manifest names a Slack provider that claims no port family yet", () => {
+test("the manifest names a Slack provider that claims no port family yet", () => {
   assertEquals(slackProviderManifest.slug, "slack");
   assertEquals(slackProviderManifest.integrationId, "bakery.slack");
   assertEquals([...slackProviderManifest.families], []);
@@ -51,7 +56,7 @@ Deno.test("the manifest names a Slack provider that claims no port family yet", 
   assertEquals(slackProviderManifest.ingress, null);
 });
 
-Deno.test("the manifest connects with OAuth2 and stores both rotation secrets", () => {
+test("the manifest connects with OAuth2 and stores both rotation secrets", () => {
   const connect = slackProviderManifest.connect;
   assertEquals(connect.kind, "oauth2");
   if (connect.kind !== "oauth2") return;
@@ -59,7 +64,7 @@ Deno.test("the manifest connects with OAuth2 and stores both rotation secrets", 
   assertEquals([...connect.secretSlots], ["access_token", "refresh_token"]);
 });
 
-Deno.test("Slack's documented plain, rotating and warning responses parse", () => {
+test("Slack's documented plain, rotating and warning responses parse", () => {
   const plain = {
     ok: true,
     access_token: "xoxb-bot",
@@ -102,7 +107,7 @@ Deno.test("Slack's documented plain, rotating and warning responses parse", () =
   assertEquals(slackTokenResponseSchema.parse(warned), warned);
 });
 
-Deno.test("the app registration is the client pair plus the signing secret the host stores", () => {
+test("the app registration is the client pair plus the signing secret the host stores", () => {
   const registration = slackProviderManifest.appRegistration;
   assertEquals(registration?.kind, "client-credentials");
   if (registration?.kind !== "client-credentials") return;
@@ -116,7 +121,7 @@ Deno.test("the app registration is the client pair plus the signing secret the h
   );
 });
 
-Deno.test("the bot asks for the features that exist, direct messages included, and thread history wherever it is invited", () => {
+test("the bot asks for the features that exist, direct messages included, and thread history wherever it is invited", () => {
   assertEquals([...SLACK_BOT_SCOPES], [
     "app_mentions:read",
     "channels:history",
@@ -135,7 +140,7 @@ Deno.test("the bot asks for the features that exist, direct messages included, a
   );
 });
 
-Deno.test("the stored bot token is a bearer with no invented expiry", async () => {
+test("the stored bot token is a bearer with no invented expiry", async () => {
   const token = await slackServerProvider.impl.credentials.mint({
     binding: {},
     permissions: {},
@@ -155,7 +160,7 @@ Deno.test("the stored bot token is a bearer with no invented expiry", async () =
   );
 });
 
-Deno.test("identify names the workspace, not the person who installed the app", async () => {
+test("identify names the workspace, not the person who installed the app", async () => {
   const identity = await slackServerProvider.impl.connect.identify(
     context(() => json({ ok: true, team_id: "T01234567", team: "Acme" })),
   );
@@ -168,7 +173,7 @@ Deno.test("identify names the workspace, not the person who installed the app", 
   );
 });
 
-Deno.test("health separates a revocation a person must fix from a refusal that may clear", async () => {
+test("health separates a revocation a person must fix from a refusal that may clear", async () => {
   assertEquals(
     await slackServerProvider.impl.health.check(
       context(() => json({ ok: true, team_id: "T01234567" })),
@@ -198,7 +203,7 @@ Deno.test("health separates a revocation a person must fix from a refusal that m
   );
 });
 
-Deno.test("discovery answers nothing because no resource kind is declared", async () => {
+test("discovery answers nothing because no resource kind is declared", async () => {
   assertEquals(
     await slackServerProvider.impl.discovery.list({
       resourceKindId: "channel",
@@ -209,7 +214,7 @@ Deno.test("discovery answers nothing because no resource kind is declared", asyn
   );
 });
 
-Deno.test("an organization-wide grant never validates as a workspace installation", () => {
+test("an organization-wide grant never validates as a workspace installation", () => {
   const documented = {
     ok: true,
     access_token: "bot-access-token-placeholder",
@@ -252,7 +257,7 @@ Deno.test("an organization-wide grant never validates as a workspace installatio
   );
 });
 
-Deno.test("a refusal this build does not name still offers a retry", async () => {
+test("a refusal this build does not name still offers a retry", async () => {
   assertEquals(
     await slackServerProvider.impl.health.check(
       context(() => json({ ok: false, error: "fatal_error" })),

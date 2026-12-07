@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { Buffer } from "node:buffer";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
@@ -133,7 +134,7 @@ async function codeOfAsync(run: () => Promise<unknown>): Promise<string> {
 
 // --- signed release manifest
 
-Deno.test("a manifest signed by a trusted key verifies for the exact release and target", () => {
+test("a manifest signed by a trusted key verifies for the exact release and target", () => {
   const verified = verifySignedManifest(envelope(manifestFor(BINARY)), VERIFY);
   assertEquals(verified, {
     release: "1.2.3",
@@ -148,7 +149,7 @@ Deno.test("a manifest signed by a trusted key verifies for the exact release and
   });
 });
 
-Deno.test("a flipped signature byte is refused", () => {
+test("a flipped signature byte is refused", () => {
   const parsed = JSON.parse(envelope(manifestFor(BINARY)));
   const signature = Buffer.from(parsed.signature, "base64");
   signature[0] ^= 0xff;
@@ -159,7 +160,7 @@ Deno.test("a flipped signature byte is refused", () => {
   );
 });
 
-Deno.test("a payload changed after signing is refused", () => {
+test("a payload changed after signing is refused", () => {
   const parsed = JSON.parse(envelope(manifestFor(BINARY)));
   const tampered = manifestFor(BINARY, { release: "9.9.9" });
   parsed.payload = Buffer.from(JSON.stringify(tampered)).toString("base64");
@@ -169,7 +170,7 @@ Deno.test("a payload changed after signing is refused", () => {
   );
 });
 
-Deno.test("a valid signature by a key outside the trust root is refused", () => {
+test("a valid signature by a key outside the trust root is refused", () => {
   assertEquals(
     codeOf(() =>
       verifySignedManifest(envelope(manifestFor(BINARY), OTHER_KEY), VERIFY)
@@ -178,7 +179,7 @@ Deno.test("a valid signature by a key outside the trust root is refused", () => 
   );
 });
 
-Deno.test("naming a trusted key id does not borrow its trust", () => {
+test("naming a trusted key id does not borrow its trust", () => {
   // Signed by the other key but claiming the trusted key's id.
   const claimed = envelope(manifestFor(BINARY), OTHER_KEY, {
     keyId: KEY.keyId,
@@ -189,7 +190,7 @@ Deno.test("naming a trusted key id does not borrow its trust", () => {
   );
 });
 
-Deno.test("an expired manifest is refused, and expiry is exclusive", () => {
+test("an expired manifest is refused, and expiry is exclusive", () => {
   const expires = new Date("2026-12-01T00:00:00.000Z");
   assertEquals(
     codeOf(() =>
@@ -206,7 +207,7 @@ Deno.test("an expired manifest is refused, and expiry is exclusive", () => {
   });
 });
 
-Deno.test("a manifest issued in the future is refused beyond clock skew", () => {
+test("a manifest issued in the future is refused beyond clock skew", () => {
   const future = manifestFor(BINARY, {
     issuedAt: "2026-11-11T01:00:00.000Z",
     expiresAt: "2026-12-11T00:00:00.000Z",
@@ -217,7 +218,7 @@ Deno.test("a manifest issued in the future is refused beyond clock skew", () => 
   );
 });
 
-Deno.test("only the exact requested release is accepted, never a moving name", () => {
+test("only the exact requested release is accepted, never a moving name", () => {
   const signed = envelope(manifestFor(BINARY));
   assertEquals(
     codeOf(() => verifySignedManifest(signed, { ...VERIFY, release: "1.2.4" })),
@@ -234,7 +235,7 @@ Deno.test("only the exact requested release is accepted, never a moving name", (
   }
 });
 
-Deno.test("an unsupported target is named plainly", () => {
+test("an unsupported target is named plainly", () => {
   assertEquals(detectTarget("linux", "x64"), "linux-x64");
   // linux-arm64 joined after the native lane ran green on a real arm64 host (#52).
   assertEquals(detectTarget("linux", "arm64"), "linux-arm64");
@@ -261,7 +262,7 @@ Deno.test("an unsupported target is named plainly", () => {
   );
 });
 
-Deno.test("protocol and state-format compatibility are checked", () => {
+test("protocol and state-format compatibility are checked", () => {
   const signed = envelope(manifestFor(BINARY));
   for (const protocol of [2, 5]) {
     assertEquals(
@@ -275,7 +276,7 @@ Deno.test("protocol and state-format compatibility are checked", () => {
   );
 });
 
-Deno.test("a malformed manifest is refused, whatever it carries", () => {
+test("a malformed manifest is refused, whatever it carries", () => {
   const bad: [string, unknown][] = [
     ["unknown field", manifestFor(BINARY, { extra: true })],
     ["schema 2", manifestFor(BINARY, { schema: 2 })],
@@ -318,7 +319,7 @@ Deno.test("a malformed manifest is refused, whatever it carries", () => {
   }
 });
 
-Deno.test("an artifact name that could leave the release directory is refused", () => {
+test("an artifact name that could leave the release directory is refused", () => {
   for (
     const file of [
       "../evil",
@@ -340,7 +341,7 @@ Deno.test("an artifact name that could leave the release directory is refused", 
   }
 });
 
-Deno.test("an implausible artifact size or digest is refused", () => {
+test("an implausible artifact size or digest is refused", () => {
   for (
     const patch of [{ size: 0 }, { size: 1.5 }, { size: 2 ** 40 }, {
       sha256: "ABC",
@@ -356,7 +357,7 @@ Deno.test("an implausible artifact size or digest is refused", () => {
   }
 });
 
-Deno.test("an error never echoes what the manifest or network supplied", () => {
+test("an error never echoes what the manifest or network supplied", () => {
   const secret = "SECRET-RELEASE-NAME-abc123";
   try {
     verifySignedManifest(
@@ -425,7 +426,7 @@ async function currentTarget(root: string): Promise<string | null> {
   return await readlink(join(root, "current")).catch(() => null);
 }
 
-Deno.test("a verified artifact installs into a release directory behind one symlink", async () => {
+test("a verified artifact installs into a release directory behind one symlink", async () => {
   await withRoot(async (root) => {
     const result = await install(root, verified(), BINARY);
     assertEquals(result.status, "installed");
@@ -483,7 +484,7 @@ async function assertOldIntact(root: string, old: Uint8Array) {
   assertEquals(await entries(join(root, "releases")), ["1.0.0-linux-x64"]);
 }
 
-Deno.test("an interrupted download leaves the prior working install intact", async () => {
+test("an interrupted download leaves the prior working install intact", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     async function* broken() {
@@ -504,7 +505,7 @@ Deno.test("an interrupted download leaves the prior working install intact", asy
   });
 });
 
-Deno.test("a digest mismatch leaves the prior install intact", async () => {
+test("a digest mismatch leaves the prior install intact", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     const forged = new Uint8Array(BINARY);
@@ -517,7 +518,7 @@ Deno.test("a digest mismatch leaves the prior install intact", async () => {
   });
 });
 
-Deno.test("a size mismatch is refused, and a long stream is cut off early", async () => {
+test("a size mismatch is refused, and a long stream is cut off early", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     const short = BINARY.subarray(0, BINARY.length - 3);
@@ -555,7 +556,7 @@ Deno.test("a size mismatch is refused, and a long stream is cut off early", asyn
   });
 });
 
-Deno.test("the cut-off is exact: the byte after the signed size ends the stream", async () => {
+test("the cut-off is exact: the byte after the signed size ends the stream", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     let pulled = 0;
@@ -584,7 +585,7 @@ Deno.test("the cut-off is exact: the byte after the signed size ends the stream"
   });
 });
 
-Deno.test("a refused permission changes nothing", async () => {
+test("a refused permission changes nothing", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     await chmod(join(root, "releases"), 0o555);
@@ -604,7 +605,7 @@ Deno.test("a refused permission changes nothing", async () => {
   });
 });
 
-Deno.test("rerunning setup reports already installed and downloads nothing", async () => {
+test("rerunning setup reports already installed and downloads nothing", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     let downloads = 0;
@@ -624,7 +625,7 @@ Deno.test("rerunning setup reports already installed and downloads nothing", asy
   });
 });
 
-Deno.test("a rerun never changes the version implicitly", async () => {
+test("a rerun never changes the version implicitly", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     let downloads = 0;
@@ -646,7 +647,7 @@ Deno.test("a rerun never changes the version implicitly", async () => {
   });
 });
 
-Deno.test("an explicit upgrade activates the new release and keeps the old one", async () => {
+test("an explicit upgrade activates the new release and keeps the old one", async () => {
   await withRoot(async (root) => {
     await installOld(root);
     const result = await install(root, verified(), BINARY, { upgrade: true });
@@ -660,7 +661,7 @@ Deno.test("an explicit upgrade activates the new release and keeps the old one",
   });
 });
 
-Deno.test("an installed binary that no longer matches its digest is reported, not trusted", async () => {
+test("an installed binary that no longer matches its digest is reported, not trusted", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     await writeFile(
@@ -674,7 +675,7 @@ Deno.test("an installed binary that no longer matches its digest is reported, no
   });
 });
 
-Deno.test("setup never runs as root", async () => {
+test("setup never runs as root", async () => {
   await withRoot(async (root) => {
     assertEquals(
       await codeOfAsync(() => install(root, verified(), BINARY, { uid: 0 })),
@@ -684,7 +685,7 @@ Deno.test("setup never runs as root", async () => {
   });
 });
 
-Deno.test("a symlinked release path is a collision and nothing is written through it", async () => {
+test("a symlinked release path is a collision and nothing is written through it", async () => {
   await withRoot(async (root) => {
     const elsewhere = await mkdtemp(join(tmpdir(), "bakery-elsewhere-"));
     try {
@@ -702,7 +703,7 @@ Deno.test("a symlinked release path is a collision and nothing is written throug
   });
 });
 
-Deno.test("a current path that is a real directory is a collision", async () => {
+test("a current path that is a real directory is a collision", async () => {
   await withRoot(async (root) => {
     await mkdir(join(root, "current"), { recursive: true });
     assertEquals(
@@ -713,7 +714,7 @@ Deno.test("a current path that is a real directory is a collision", async () => 
   });
 });
 
-Deno.test("two installers on one root do not interleave", async () => {
+test("two installers on one root do not interleave", async () => {
   await withRoot(async (root) => {
     await mkdir(join(root, ".install.lock"), { recursive: true });
     assertEquals(
@@ -729,7 +730,7 @@ Deno.test("two installers on one root do not interleave", async () => {
   });
 });
 
-Deno.test("the lock is released after a failed install", async () => {
+test("the lock is released after a failed install", async () => {
   await withRoot(async (root) => {
     const forged = new Uint8Array(BINARY);
     forged[0] ^= 0x01;
@@ -739,7 +740,7 @@ Deno.test("the lock is released after a failed install", async () => {
   });
 });
 
-Deno.test("a relative install root is refused", async () => {
+test("a relative install root is refused", async () => {
   assertEquals(
     await codeOfAsync(() => install("relative/root", verified(), BINARY)),
     "INSTALL_ROOT_INVALID",
@@ -760,7 +761,7 @@ const passthrough = (real: FileHandle) => ({
   close: () => real.close(),
 });
 
-Deno.test("a write that stores fewer bytes than asked is repeated until the chunk is on disk", async () => {
+test("a write that stores fewer bytes than asked is repeated until the chunk is on disk", async () => {
   await withRoot(async (root) => {
     const result = await install(root, verified(), BINARY, {
       openStagedFile: opening((real) => ({
@@ -775,7 +776,7 @@ Deno.test("a write that stores fewer bytes than asked is repeated until the chun
   });
 });
 
-Deno.test("a write that stores nothing fails closed instead of spinning", async () => {
+test("a write that stores nothing fails closed instead of spinning", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     let calls = 0;
@@ -804,7 +805,7 @@ Deno.test("a write that stores nothing fails closed instead of spinning", async 
   });
 });
 
-Deno.test("a disk-full error while writing is an install failure, not an interrupted download", async () => {
+test("a disk-full error while writing is an install failure, not an interrupted download", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     assertEquals(
@@ -826,7 +827,7 @@ Deno.test("a disk-full error while writing is an install failure, not an interru
   });
 });
 
-Deno.test("a file that holds less than was reported written never replaces a working install", async () => {
+test("a file that holds less than was reported written never replaces a working install", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     assertEquals(
@@ -849,7 +850,7 @@ Deno.test("a file that holds less than was reported written never replaces a wor
   });
 });
 
-Deno.test("the staged file is flushed to disk once, before it is closed and activated", async () => {
+test("the staged file is flushed to disk once, before it is closed and activated", async () => {
   await withRoot(async (root) => {
     const events: string[] = [];
     await install(root, verified(), BINARY, {
@@ -869,7 +870,7 @@ Deno.test("the staged file is flushed to disk once, before it is closed and acti
   });
 });
 
-Deno.test("an installed binary is mode 0755 exactly", async () => {
+test("an installed binary is mode 0755 exactly", async () => {
   await withRoot(async (root) => {
     const result = await install(root, verified(), BINARY);
     assertEquals((await lstat(result.binaryPath)).mode & 0o777, 0o755);
@@ -878,7 +879,7 @@ Deno.test("an installed binary is mode 0755 exactly", async () => {
 
 // --- an install interrupted between its two renames is finished, not wedged
 
-Deno.test("a crash between the two renames is finished by the next run without a download", async () => {
+test("a crash between the two renames is finished by the next run without a download", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     await rm(join(root, "current"));
@@ -905,7 +906,7 @@ async function repoint(root: string, release: string) {
   await symlink(join("releases", release), join(root, "current"));
 }
 
-Deno.test("an interrupted upgrade is finished only with consent, and without a download", async () => {
+test("an interrupted upgrade is finished only with consent, and without a download", async () => {
   await withRoot(async (root) => {
     await installOld(root);
     await install(root, verified(), BINARY, { upgrade: true });
@@ -934,7 +935,7 @@ Deno.test("an interrupted upgrade is finished only with consent, and without a d
   });
 });
 
-Deno.test("a retained older release can be rolled back to with consent", async () => {
+test("a retained older release can be rolled back to with consent", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     await install(root, verified(), BINARY, { upgrade: true });
@@ -946,7 +947,7 @@ Deno.test("a retained older release can be rolled back to with consent", async (
   });
 });
 
-Deno.test("a release path that is a symlink to a complete release is a collision, never adopted", async () => {
+test("a release path that is a symlink to a complete release is a collision, never adopted", async () => {
   await withRoot(async (root) => {
     const elsewhere = await mkdtemp(join(tmpdir(), "bakery-elsewhere-"));
     try {
@@ -968,7 +969,7 @@ Deno.test("a release path that is a symlink to a complete release is a collision
   });
 });
 
-Deno.test("a release directory that does not hold the signed binary is still a collision", async () => {
+test("a release directory that does not hold the signed binary is still a collision", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     await rm(join(root, "current"));
@@ -1051,7 +1052,7 @@ async function seedLock(
 const ownedBy = (pid: number, start: string | null) =>
   JSON.stringify({ pid, start });
 
-Deno.test("a lock held by a process that no longer exists is taken over", async () => {
+test("a lock held by a process that no longer exists is taken over", async () => {
   await withRoot(async (root) => {
     await seedLock(root, ownedBy(OWNER_PID, "123"));
     const result = await install(root, verified(), BINARY, {
@@ -1063,7 +1064,7 @@ Deno.test("a lock held by a process that no longer exists is taken over", async 
   });
 });
 
-Deno.test("a lock whose pid now belongs to a different process is taken over", async () => {
+test("a lock whose pid now belongs to a different process is taken over", async () => {
   await withRoot(async (root) => {
     await seedLock(root, ownedBy(OWNER_PID, "123"));
     const result = await install(root, verified(), BINARY, {
@@ -1073,7 +1074,7 @@ Deno.test("a lock whose pid now belongs to a different process is taken over", a
   });
 });
 
-Deno.test("a lock held by a live process is respected and left untouched", async () => {
+test("a lock held by a live process is respected and left untouched", async () => {
   await withRoot(async (root) => {
     const owner = ownedBy(OWNER_PID, "123");
     const lock = await seedLock(root, owner);
@@ -1090,7 +1091,7 @@ Deno.test("a lock held by a live process is respected and left untouched", async
   });
 });
 
-Deno.test("a lock whose owner exited but was not yet collected is taken over", async () => {
+test("a lock whose owner exited but was not yet collected is taken over", async () => {
   for (const state of ["Z", "X"]) {
     await withRoot(async (root) => {
       await seedLock(root, ownedBy(OWNER_PID, "123"));
@@ -1102,7 +1103,7 @@ Deno.test("a lock whose owner exited but was not yet collected is taken over", a
   }
 });
 
-Deno.test("a lock whose owner cannot be looked up is respected, never guessed dead", async () => {
+test("a lock whose owner cannot be looked up is respected, never guessed dead", async () => {
   await withRoot(async (root) => {
     const lock = await seedLock(root, ownedBy(OWNER_PID, "123"));
     assertEquals(
@@ -1117,7 +1118,7 @@ Deno.test("a lock whose owner cannot be looked up is respected, never guessed de
   });
 });
 
-Deno.test("a lock owner recorded without a start time is judged by its pid alone", async () => {
+test("a lock owner recorded without a start time is judged by its pid alone", async () => {
   await withRoot(async (root) => {
     await seedLock(root, ownedBy(OWNER_PID, null));
     assertEquals(
@@ -1131,7 +1132,7 @@ Deno.test("a lock owner recorded without a start time is judged by its pid alone
   });
 });
 
-Deno.test("a lock with an unreadable owner is respected while young and taken over when old", async () => {
+test("a lock with an unreadable owner is respected while young and taken over when old", async () => {
   for (const owner of [null, "{not json", JSON.stringify({ pid: "x" })]) {
     await withRoot(async (root) => {
       await seedLock(root, owner);
@@ -1152,7 +1153,7 @@ Deno.test("a lock with an unreadable owner is respected while young and taken ov
   }
 });
 
-Deno.test("the installer records its own pid and start time in the lock", async () => {
+test("the installer records its own pid and start time in the lock", async () => {
   await withRoot(async (root) => {
     let during: string | undefined;
     await install(root, verified(), BINARY, {
@@ -1171,7 +1172,7 @@ Deno.test("the installer records its own pid and start time in the lock", async 
   });
 });
 
-Deno.test("two installers cannot both take over the same dead lock", async () => {
+test("two installers cannot both take over the same dead lock", async () => {
   await withRoot(async (root) => {
     await seedLock(root, ownedBy(OWNER_PID, "1"));
     // The seeded owner is gone; the installers, which share this process, are
@@ -1203,7 +1204,7 @@ Deno.test("two installers cannot both take over the same dead lock", async () =>
   });
 });
 
-Deno.test("a takeover that was itself abandoned does not wedge the root", async () => {
+test("a takeover that was itself abandoned does not wedge the root", async () => {
   await withRoot(async (root) => {
     await seedLock(root, ownedBy(OWNER_PID, "1"));
     const probeProcess = processes({});
@@ -1227,7 +1228,7 @@ Deno.test("a takeover that was itself abandoned does not wedge the root", async 
   });
 });
 
-Deno.test("partial downloads left by a dead run are swept before the next install", async () => {
+test("partial downloads left by a dead run are swept before the next install", async () => {
   await withRoot(async (root) => {
     // The installer refuses a group- or other-writable staging directory, so the
     // test makes it 0755 itself instead of inheriting the process umask (a 002
@@ -1315,7 +1316,7 @@ async function installInNode(root: string): Promise<Record<string, string>> {
   }
 }
 
-Deno.test("the real /proc probe: a dead owner is taken over, a live one is respected", async () => {
+test("the real /proc probe: a dead owner is taken over, a live one is respected", async () => {
   await withRoot(async (root) => {
     await seedLock(root, ownedBy(DEAD_PID, "123"));
     assertEquals(await installInNode(root), { status: "installed" });
@@ -1335,7 +1336,7 @@ Deno.test("the real /proc probe: a dead owner is taken over, a live one is respe
   });
 });
 
-Deno.test("an installer killed mid-download leaves a lock and a partial file that the next run recovers", async () => {
+test("an installer killed mid-download leaves a lock and a partial file that the next run recovers", async () => {
   await withRoot(async (root) => {
     const flag = join(root, "..", `ready-${Date.now()}-${process.pid}`);
     const child = await inNode(root, { stall: flag });
@@ -1374,7 +1375,7 @@ Deno.test("an installer killed mid-download leaves a lock and a partial file tha
 
 // --- the root itself
 
-Deno.test("a root other users can write to is refused before anything is written", async () => {
+test("a root other users can write to is refused before anything is written", async () => {
   for (const mode of [0o777, 0o775, 0o757]) {
     await withRoot(async (root) => {
       await chmod(root, mode);
@@ -1388,7 +1389,7 @@ Deno.test("a root other users can write to is refused before anything is written
   }
 });
 
-Deno.test("a root that is a symlink is refused and nothing is written through it", async () => {
+test("a root that is a symlink is refused and nothing is written through it", async () => {
   await withRoot(async (real) => {
     const parent = await mkdtemp(join(tmpdir(), "bakery-bootstrap-link-"));
     try {
@@ -1405,7 +1406,7 @@ Deno.test("a root that is a symlink is refused and nothing is written through it
   });
 });
 
-Deno.test("root is refused whether it is the real or the effective user", () => {
+test("root is refused whether it is the real or the effective user", () => {
   assert(runsAsRoot({ real: 0 }));
   assert(runsAsRoot({ effective: 0 }));
   assert(runsAsRoot({ real: 1000, effective: 0 }));
@@ -1416,7 +1417,7 @@ Deno.test("root is refused whether it is the real or the effective user", () => 
 
 // --- inputs that must fail closed
 
-Deno.test("an unusable clock or protocol never lets a manifest through", () => {
+test("an unusable clock or protocol never lets a manifest through", () => {
   const signed = envelope(manifestFor(BINARY));
   assertEquals(
     codeOf(() =>
@@ -1444,7 +1445,7 @@ Deno.test("an unusable clock or protocol never lets a manifest through", () => {
   }
 });
 
-Deno.test("an installer given an invalid clock writes nothing", async () => {
+test("an installer given an invalid clock writes nothing", async () => {
   await withRoot(async (root) => {
     assertEquals(
       await codeOfAsync(() =>
@@ -1456,7 +1457,7 @@ Deno.test("an installer given an invalid clock writes nothing", async () => {
   });
 });
 
-Deno.test("clock skew is allowed up to five minutes and not a millisecond more", () => {
+test("clock skew is allowed up to five minutes and not a millisecond more", () => {
   const edge = new Date(NOW.getTime() + 5 * 60 * 1000);
   verifySignedManifest(
     envelope(manifestFor(BINARY, { issuedAt: edge.toISOString() })),
@@ -1475,7 +1476,7 @@ Deno.test("clock skew is allowed up to five minutes and not a millisecond more",
   );
 });
 
-Deno.test("base64 that decodes to the signed bytes but is not canonical is refused", () => {
+test("base64 that decodes to the signed bytes but is not canonical is refused", () => {
   // Pad the payload to 1 mod 3 bytes so the last base64 digit has four unused
   // bits, then set one of them: the same bytes, a different spelling.
   let text = JSON.stringify(manifestFor(BINARY));
@@ -1504,7 +1505,7 @@ Deno.test("base64 that decodes to the signed bytes but is not canonical is refus
   );
 });
 
-Deno.test("an envelope with an extra or missing key is refused", () => {
+test("an envelope with an extra or missing key is refused", () => {
   const good = JSON.parse(envelope(manifestFor(BINARY)));
   assertEquals(
     codeOf(() =>
@@ -1530,7 +1531,7 @@ function signedText(payloadText: string, envelopeText?: (p: string) => string) {
     : JSON.stringify({ keyId: KEY.keyId, payload, signature });
 }
 
-Deno.test("a repeated JSON key is refused, however it is spelled", () => {
+test("a repeated JSON key is refused, however it is spelled", () => {
   const base = JSON.stringify(manifestFor(BINARY));
   const injected: [string, string][] = [
     [
@@ -1580,7 +1581,7 @@ Deno.test("a repeated JSON key is refused, however it is spelled", () => {
   );
 });
 
-Deno.test("a handle that reports an impossible byte count is not believed", async () => {
+test("a handle that reports an impossible byte count is not believed", async () => {
   const claims: [string, (length: number) => number][] = [
     ["more than it was given", (length) => length + 1],
     ["not a number", () => NaN],
@@ -1611,7 +1612,7 @@ Deno.test("a handle that reports an impossible byte count is not believed", asyn
   }
 });
 
-Deno.test("a file of the right length but other bytes never replaces a working install", async () => {
+test("a file of the right length but other bytes never replaces a working install", async () => {
   await withRoot(async (root) => {
     const old = await installOld(root);
     assertEquals(
@@ -1636,7 +1637,7 @@ Deno.test("a file of the right length but other bytes never replaces a working i
   });
 });
 
-Deno.test("repeated-key detection reads JSON the way a parser does", () => {
+test("repeated-key detection reads JSON the way a parser does", () => {
   const repeated = [
     '{"a":1,"a":2}',
     '{"a":1,"b":{"c":1,"c":2}}',
@@ -1673,7 +1674,7 @@ Deno.test("repeated-key detection reads JSON the way a parser does", () => {
 
 // --- #169: a pending `current` link left by an interrupted activate() ---
 
-Deno.test("a stale .current- link left by an interrupted activate() is swept by recovery", async () => {
+test("a stale .current- link left by an interrupted activate() is swept by recovery", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     // The crash: activate() wrote its pending link and died before the rename,
@@ -1696,7 +1697,7 @@ Deno.test("a stale .current- link left by an interrupted activate() is swept by 
   });
 });
 
-Deno.test("recovery sweeps the stale link and then finishes the install without a download", async () => {
+test("recovery sweeps the stale link and then finishes the install without a download", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     await rm(join(root, "current"));
@@ -1725,7 +1726,7 @@ Deno.test("recovery sweeps the stale link and then finishes the install without 
   });
 });
 
-Deno.test("a root with no pending link is swept to exactly what was there, byte for byte", async () => {
+test("a root with no pending link is swept to exactly what was there, byte for byte", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     const snapshot = async () =>
@@ -1749,7 +1750,7 @@ Deno.test("a root with no pending link is swept to exactly what was there, byte 
   });
 });
 
-Deno.test("a directory that is not a pending link is not ours and survives the sweep", async () => {
+test("a directory that is not a pending link is not ours and survives the sweep", async () => {
   await withRoot(async (root) => {
     await install(root, verified(), BINARY);
     // A name that only looks like ours: not a link, so a non-recursive rm
@@ -1763,7 +1764,7 @@ Deno.test("a directory that is not a pending link is not ours and survives the s
 
 // --- #170: `current` may not name releases/. or releases/.. ---
 
-Deno.test("a current pointing at releases/. or releases/.. is refused by its name, however good a record is there", async () => {
+test("a current pointing at releases/. or releases/.. is refused by its name, however good a record is there", async () => {
   // `.` and `..` name directories, so a record read through them can find a
   // record that belongs to something else. A root carrying a well-formed record
   // exactly where `releases/..` and `releases/.` lead is the case that separates
@@ -1796,7 +1797,7 @@ Deno.test("a current pointing at releases/. or releases/.. is refused by its nam
   });
 });
 
-Deno.test("a normal release name still reads as installed", async () => {
+test("a normal release name still reads as installed", async () => {
   await withRoot(async (root) => {
     const result = await install(root, verified(), BINARY);
     const current = await installed(root);
