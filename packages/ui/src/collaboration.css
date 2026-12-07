@@ -365,9 +365,6 @@
 .ui-task-inbox--sheet .ui-tabs__tab {
   padding-block: var(--space-3-5);
 }
-.ui-task-inbox--sheet .ui-tabs__tab[aria-selected="true"] {
-  color: var(--accent);
-}
 .ui-task-inbox--sheet .ui-task-inbox__filters {
   flex-wrap: nowrap;
   padding-inline: var(--space-5);

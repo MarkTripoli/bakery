@@ -234,7 +234,7 @@
 }
 .ui-notification-bell button {
   background: transparent;
-  border: var(--border-default) solid var(--border-input);
+  border: var(--border-none);
   border-radius: var(--radius-circle);
   inline-size: max(var(--size-field), var(--target-min));
   min-block-size: max(var(--size-field), var(--target-min));
