@@ -88,6 +88,18 @@ test("every assertion fails on a false claim", async () => {
     () => assertEquals(bare({ a: [bare({ b: 1 })] }), { a: [{ b: 2 }] }),
     () => assertNotEquals(bare({ a: 1 }), { a: 1 }),
     () => assertEquals(bare({ a: undefined }), {}),
+    () =>
+      assertEquals(
+        Object.assign(new Map([["k", 1]]), { extra: 1 }),
+        new Map([["k", 1]]),
+      ),
+    () => assertEquals(Object.assign(new Set([1]), { extra: 1 }), new Set([1])),
+    () => assertNotEquals(new Map([["k", 1]]), new Map([["k", 1]])),
+    () =>
+      assertEquals(
+        Object.assign(new Set([1]), { extra: new Headers({ a: "1" }) }),
+        Object.assign(new Set([1]), { extra: new Headers({ a: "2" }) }),
+      ),
     () => assertEquals(new URLSearchParams("a=1"), new URLSearchParams("a=2")),
     () =>
       assertEquals(

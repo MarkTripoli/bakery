@@ -15,9 +15,14 @@ const EQUAL_ONLY_AS_ITSELF = [
 function isPlainContainer(value: unknown): value is object {
   if (typeof value !== "object" || value === null) return false;
   const prototype = Object.getPrototypeOf(value);
-  return prototype === null || prototype === Object.prototype ||
-    prototype === Array.prototype || prototype === Map.prototype ||
-    prototype === Set.prototype;
+  if (
+    prototype === null || prototype === Object.prototype ||
+    prototype === Array.prototype
+  ) {
+    return true;
+  }
+  return (prototype === Map.prototype || prototype === Set.prototype) &&
+    Reflect.ownKeys(value).length === 0;
 }
 
 function withObjectPrototypes(
@@ -105,6 +110,13 @@ function hidesADifference(
     return differs([...actual], [...expected as typeof actual]);
   }
   if (actual instanceof Map || actual instanceof Set) {
+    if (
+      comparedKeys(actual).some((key) =>
+        differs(Reflect.get(actual, key), Reflect.get(expected, key))
+      )
+    ) {
+      return true;
+    }
     const other = expected as Map<unknown, unknown>;
     const unmatched = [...other.entries()].filter(([key]) =>
       typeof key === "object"
