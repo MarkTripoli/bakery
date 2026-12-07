@@ -18,6 +18,8 @@ import { tmpdir } from "node:os";
 import { Writable } from "node:stream";
 import { join } from "node:path";
 import { arch, platform } from "node:os";
+import net from "node:net";
+import { isLocalIpc, netRefusal, permissionState } from "./lane-grants.mjs";
 import { spawnRefusal } from "./spawn-allow.mjs";
 
 class NotFound extends Error {
@@ -32,6 +34,25 @@ class PermissionDenied extends Error {
 class NotCapable extends Error {
   name = "NotCapable";
 }
+
+function refuseSocketsWithoutNetGrant(owner, method) {
+  const original = owner[method];
+  owner[method] = function (...args) {
+    const refusal = isLocalIpc(args) ? undefined : netRefusal();
+    if (refusal !== undefined) throw new NotCapable(refusal);
+    return Reflect.apply(original, this, args);
+  };
+}
+refuseSocketsWithoutNetGrant(net.Socket.prototype, "connect");
+refuseSocketsWithoutNetGrant(net.Server.prototype, "listen");
+
+const signalProcess = process.kill.bind(process);
+process.kill = (pid, signal) => {
+  if (permissionState({ name: "run" }) !== "granted") {
+    throw new NotCapable("Requires run access, run again with --allow-run");
+  }
+  return signalProcess(pid, signal);
+};
 class AddrInUse extends Error {
   name = "AddrInUse";
 }
@@ -475,8 +496,9 @@ const Deno = {
     return path;
   }),
   permissions: {
-    querySync: () => ({ state: "granted" }),
-    query: () => Promise.resolve({ state: "granted" }),
+    querySync: (descriptor) => ({ state: permissionState(descriptor) }),
+    query: (descriptor) =>
+      Promise.resolve({ state: permissionState(descriptor) }),
   },
 };
 
