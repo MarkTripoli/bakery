@@ -83,7 +83,7 @@ Deno.test("each lane's --allow-run is pinned exactly", () => {
       "/usr/bin/flock",
     ],
   });
-  assertEquals(grant("contract"), { kind: "list", entries: [EXEC] });
+  assertEquals(grant("contract"), { kind: "list", entries: ["node"] });
   assertEquals(grant("r2"), { kind: "none" });
   for (const lane of BARE_LANES) {
     assertEquals(grant(lane), { kind: "any" }, lane);
@@ -130,7 +130,7 @@ Deno.test("the flag is a bare grant, a pinned list, or none", () => {
     allowRunFlags(lane, { ...context, providerRealCli: false });
   assertEquals(flags("rails"), ["--allow-run"]);
   assertEquals(flags("r2"), []);
-  assertEquals(flags("contract"), [`--allow-run=${EXEC}`]);
+  assertEquals(flags("contract"), ["--allow-run=node"]);
   assertEquals(
     flags("provider"),
     ["--allow-run=git,/usr/bin/git,/usr/bin/setsid,/usr/bin/kill,/usr/bin/flock"],
