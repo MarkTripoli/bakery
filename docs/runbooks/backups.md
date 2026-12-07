@@ -473,8 +473,8 @@ credentials; without them the copy fails with `SKILL_FILE_CREDENTIAL_INVALID`),
 run:
 
 ```sh
-deno run -A scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem
-deno run -A scripts/storage/skill-objects.ts verify r2 copied.json
+node scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem
+node scripts/storage/skill-objects.ts verify r2 copied.json
 ```
 
 `--from` names the source instead of the active backend. The copy uses the same
