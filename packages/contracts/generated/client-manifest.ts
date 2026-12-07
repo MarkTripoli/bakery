@@ -31381,6 +31381,43 @@ export const clientManifest = {
             }
           ]
         },
+        "panes": {
+          "description": "Side panels whose saved size or minimized state changes; panels not listed keep what is stored. Omit to leave all of them unchanged. UserPreferencesUpdate.panes must contain at most 4 items.",
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pane": {
+                "type": "string",
+                "enum": [
+                  "nav",
+                  "rail",
+                  "bench",
+                  "panels"
+                ],
+                "description": "Which resizable side panel this is: the navigation, the page rail, the bench or the canvas panels."
+              },
+              "width": {
+                "type": "number",
+                "minimum": 8,
+                "maximum": 64,
+                "description": "Width the member chose for the panel, in rem before interface scaling. PanePreference.width must be at least 8. PanePreference.width must be at most 64."
+              },
+              "minimized": {
+                "type": "boolean",
+                "description": "Whether the member keeps the panel minimized."
+              }
+            },
+            "required": [
+              "pane",
+              "width",
+              "minimized"
+            ],
+            "additionalProperties": false,
+            "description": "Side panels whose saved size or minimized state changes; panels not listed keep what is stored. Omit to leave all of them unchanged. Each array item follows this format."
+          }
+        },
         "expectedCasVersion": {
           "type": "integer",
           "minimum": 0,
@@ -31392,7 +31429,7 @@ export const clientManifest = {
         "expectedCasVersion"
       ],
       "additionalProperties": false,
-      "description": "Changes the current member's private appearance, language and time zone; requires the caller's current expectedCasVersion and never affects permissions or access. The language is account-wide while theme and time zone belong to the selected organization."
+      "description": "Changes the current member's private appearance, language, time zone and side panel sizes; requires the caller's current expectedCasVersion and never affects permissions or access. The language is account-wide while theme, time zone and panel sizes belong to the selected organization."
     },
     "UserProfileUpdate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -39671,6 +39708,41 @@ export const clientManifest = {
           ],
           "description": "UserPreferences.timeZone may be null in this transport value."
         },
+        "panes": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pane": {
+                "type": "string",
+                "enum": [
+                  "nav",
+                  "rail",
+                  "bench",
+                  "panels"
+                ],
+                "description": "Which resizable side panel this is: the navigation, the page rail, the bench or the canvas panels."
+              },
+              "width": {
+                "type": "number",
+                "description": "Saved width of the panel in rem before interface scaling."
+              },
+              "minimized": {
+                "type": "boolean",
+                "description": "Whether the panel is saved as minimized."
+              }
+            },
+            "required": [
+              "pane",
+              "width",
+              "minimized"
+            ],
+            "additionalProperties": false,
+            "description": "Saved side panel sizes; empty when none has been changed, so each panel uses its default. Each array item follows this format."
+          },
+          "description": "Saved side panel sizes; empty when none has been changed, so each panel uses its default. UserPreferences.panes must contain at most 4 items."
+        },
         "effectiveLocale": {
           "type": "string",
           "maxLength": 35,
@@ -39738,6 +39810,7 @@ export const clientManifest = {
         "theme",
         "locale",
         "timeZone",
+        "panes",
         "effectiveLocale",
         "direction",
         "availableLocales",

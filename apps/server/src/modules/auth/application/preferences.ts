@@ -13,6 +13,34 @@ export function isThemePreference(value: unknown): value is ThemePreference {
     (themePreferences as readonly string[]).includes(value);
 }
 
+export const paneIds = ["nav", "rail", "bench", "panels"] as const;
+export type PaneId = (typeof paneIds)[number];
+export type PanePreference = {
+  pane: PaneId;
+  width: number;
+  minimized: boolean;
+};
+
+function isPanePreference(value: unknown): value is PanePreference {
+  if (value === null || typeof value !== "object") return false;
+  const { minimized, pane, width } = value as Record<string, unknown>;
+  return (paneIds as readonly unknown[]).includes(pane) &&
+    typeof width === "number" && Number.isFinite(width) &&
+    typeof minimized === "boolean";
+}
+
+export function mergePanes(
+  stored: unknown,
+  changes: readonly PanePreference[] = [],
+): PanePreference[] {
+  const saved = Array.isArray(stored) ? stored.filter(isPanePreference) : [];
+  const byPane = new Map<PaneId, PanePreference>();
+  for (const { pane, width, minimized } of [...saved, ...changes]) {
+    byPane.set(pane, { pane, width, minimized });
+  }
+  return paneIds.flatMap((pane) => byPane.get(pane) ?? []);
+}
+
 /**
  * The offered locale that equals `value` ignoring case, or undefined when the
  * server does not offer it. Never returns a tag the server does not list.

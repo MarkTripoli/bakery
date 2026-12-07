@@ -66,6 +66,7 @@ export type MockUserPreferences = {
   theme: "system" | "light" | "dark";
   locale: string | null;
   timeZone: string | null;
+  panes: { pane: string; width: number; minimized: boolean }[];
   effectiveLocale: string;
   direction: "ltr" | "rtl";
   availableLocales: string[];
@@ -91,6 +92,7 @@ export async function mockUserPreferences(
     theme: "system",
     locale: null,
     timeZone: null,
+    panes: [],
     effectiveLocale: "en",
     direction: "ltr",
     availableLocales: ["en", "en-XA", "ar-XB"],

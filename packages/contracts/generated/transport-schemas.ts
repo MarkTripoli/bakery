@@ -9279,6 +9279,15 @@ const transportSchemas = {
           "description": "The member's preferred IANA time zone identifier (for example Europe/Berlin) for this organization; null clears the choice so the browser zone applies. Omit to leave it unchanged."
         },
         {
+          "name": "panes",
+          "type": "PanePreference[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 4
+          },
+          "description": "Side panels whose saved size or minimized state changes; panels not listed keep what is stored. Omit to leave all of them unchanged."
+        },
+        {
           "name": "expectedCasVersion",
           "type": "integer",
           "required": true,
@@ -9289,9 +9298,9 @@ const transportSchemas = {
         }
       ],
       "rules": [
-        "Private presentation state only; never changes permissions. At least one of theme, locale or timeZone; Idempotency-Key required."
+        "Private presentation state only; never changes permissions. At least one of theme, locale, timeZone or panes; Idempotency-Key required."
       ],
-      "description": "Changes the current member's private appearance, language and time zone; requires the caller's current expectedCasVersion and never affects permissions or access. The language is account-wide while theme and time zone belong to the selected organization."
+      "description": "Changes the current member's private appearance, language, time zone and side panel sizes; requires the caller's current expectedCasVersion and never affects permissions or access. The language is account-wide while theme, time zone and panel sizes belong to the selected organization."
     },
     "UserProfileUpdate": {
       "fields": [
@@ -17233,6 +17242,39 @@ const transportSchemas = {
           "description": "What the person did and what the next seat should know; saved with the run's result when it names an exit."
         }
       ]
+    },
+    "PanePreference": {
+      "fields": [
+        {
+          "name": "pane",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "nav",
+            "rail",
+            "bench",
+            "panels"
+          ],
+          "description": "Which resizable side panel this is: the navigation, the page rail, the bench or the canvas panels."
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "required": true,
+          "bounds": {
+            "min": 8,
+            "max": 64
+          },
+          "description": "Width the member chose for the panel, in rem before interface scaling."
+        },
+        {
+          "name": "minimized",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the member keeps the panel minimized."
+        }
+      ],
+      "description": "The size and minimized state the member chose for one side panel."
     }
   },
   "projections": {
@@ -33378,6 +33420,7 @@ const transportSchemas = {
         "theme",
         "locale",
         "timeZone",
+        "panes",
         "effectiveLocale",
         "direction",
         "availableLocales",
@@ -33397,7 +33440,8 @@ const transportSchemas = {
         "availableLocales": "string[]",
         "casVersion": "integer",
         "createdAt": "timestamp|null",
-        "updatedAt": "timestamp|null"
+        "updatedAt": "timestamp|null",
+        "panes": "SavedPanePreference[]"
       },
       "fieldBounds": {
         "locale": {
@@ -33411,6 +33455,9 @@ const transportSchemas = {
         },
         "availableLocales": {
           "maxItems": 16
+        },
+        "panes": {
+          "maxItems": 4
         }
       },
       "nullableFields": [
@@ -33436,7 +33483,8 @@ const transportSchemas = {
         "availableLocales": "Bounded list of BCP 47 locales the server currently offers for selection.",
         "casVersion": "Compare-and-swap version used for conditional updates; 0 when nothing has been saved yet.",
         "createdAt": "Timestamp recording when the preference record was first saved, or null when none exists yet.",
-        "updatedAt": "Timestamp recording the last update to this preference record, or null when none exists yet."
+        "updatedAt": "Timestamp recording the last update to this preference record, or null when none exists yet.",
+        "panes": "Saved side panel sizes; empty when none has been changed, so each panel uses its default."
       }
     },
     "UserProfile": {
@@ -43945,6 +43993,24 @@ const transportSchemas = {
         "decisionNote": "The note the approver left with the decision, such as what to change, or null when there is none."
       },
       "description": "One rendered cut of a media run."
+    },
+    "SavedPanePreference": {
+      "fields": [
+        "pane",
+        "width",
+        "minimized"
+      ],
+      "fieldTypes": {
+        "pane": "enum(nav|rail|bench|panels)",
+        "width": "number",
+        "minimized": "boolean"
+      },
+      "fieldDescriptions": {
+        "pane": "Which resizable side panel this is: the navigation, the page rail, the bench or the canvas panels.",
+        "width": "Saved width of the panel in rem before interface scaling.",
+        "minimized": "Whether the panel is saved as minimized."
+      },
+      "description": "One side panel's saved width and minimized state."
     }
   },
   "pageEnvelope": {
