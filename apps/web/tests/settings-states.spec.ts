@@ -532,7 +532,7 @@ test.describe("security suite keyboard-only completion", () => {
       "Cancel",
       "Save password",
     ];
-    await current.focus();
+    await tabTo(page, current);
     const order = [await focusedName()];
     while (order.length < pageOrder.length) {
       await page.keyboard.press("Tab");
