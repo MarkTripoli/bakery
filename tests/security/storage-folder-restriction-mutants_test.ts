@@ -1,4 +1,6 @@
 import { assertEquals } from "@std/assert";
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile, rm, writeFile } from "node:fs/promises";
 
 const ROOT = new URL(
   "../../apps/server/src/modules/knowledge/",
@@ -169,26 +171,26 @@ const MUTANTS: readonly {
 ];
 
 async function load(source: string): Promise<Rules> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-mutant-" });
+  const dir = await makeTempDir({ prefix: "bakery-mutant-" });
   try {
     const file = `${dir}/folder-access.ts`;
-    await Deno.writeTextFile(file, source);
+    await writeFile(file, source);
     return await import(`file://${file}`);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
 Deno.test("the access rules pass every guarantee as written", async () => {
   const rules = await load(
-    await Deno.readTextFile(new URL("folder-access.ts", ROOT)),
+    await readFile(new URL("folder-access.ts", ROOT), "utf8"),
   );
   assertEquals(broken(rules), []);
 });
 
 for (const mutant of MUTANTS) {
   Deno.test(`mutant is caught: ${mutant.name}`, async () => {
-    const source = await Deno.readTextFile(new URL("folder-access.ts", ROOT));
+    const source = await readFile(new URL("folder-access.ts", ROOT), "utf8");
     assertEquals(
       source.includes(mutant.from),
       true,
@@ -206,7 +208,7 @@ for (const mutant of MUTANTS) {
 
 Deno.test("the store answers 'not found', never a refusal, once the view check fails", async () => {
   for (const file of ["storage-working-areas.ts", "storage-reads.ts"]) {
-    const source = await Deno.readTextFile(new URL(file, ROOT));
+    const source = await readFile(new URL(file, ROOT), "utf8");
     const checks = [...source.matchAll(/!\(\s*await mayViewAt\(/g)];
     assertEquals(checks.length > 0, true, `${file} no longer checks mayViewAt`);
     for (const check of checks) {

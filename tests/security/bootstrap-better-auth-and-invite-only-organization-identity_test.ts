@@ -23,6 +23,8 @@ import {
   sessionCookie,
   signSessionCookie,
 } from "../helpers/auth.ts";
+import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 const baseProductionConfig = {
   BAKERY_ENV: "production",
@@ -279,25 +281,17 @@ Deno.test("provider hooks redact persistence failures and reject sessions", asyn
 
 Deno.test("createsuperuser rejects piped secrets before reading them", async () => {
   const sensitive = "phase-4-password-must-not-appear";
-  const child = new Deno.Command("pnpm", {
-    args: ["createsuperuser"],
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(`${sensitive}\n`));
-  await writer.close();
-  const output = await child.output();
-  const text = new TextDecoder().decode(
-    new Uint8Array([...output.stdout, ...output.stderr]),
-  );
-  assert(output.code !== 0);
+  const output = spawnSync("pnpm", ["createsuperuser"], {
+    input: `${sensitive}\n`,
+    encoding: "utf8",
+  });
+  const text = output.stdout + output.stderr;
+  assert(output.status !== 0);
   assert(text.includes(AuthErrorCode.InteractiveStdinRequired));
   assert(!text.includes(sensitive));
 
   const serverPackage = JSON.parse(
-    await Deno.readTextFile("apps/server/package.json"),
+    await readFile("apps/server/package.json", "utf8"),
   );
   const command = serverPackage.scripts.createsuperuser as string;
   assert(command.includes("node --permission "));

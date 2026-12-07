@@ -10,6 +10,11 @@ import {
   openAuthFixture,
   signSessionCookie,
 } from "../helpers/auth.ts";
+import process from "node:process";
+import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { isNotFound } from "@bakery/config/process";
 
 const TRUSTED_REPOSITORIES_ENV = "BAKERY_TRUSTED_REPOSITORIES_JSON";
 const commitSha = "b".repeat(40);
@@ -42,10 +47,8 @@ async function subprocess(
   args: readonly string[],
   cwd?: string,
 ): Promise<string> {
-  const output = await new Deno.Command(program, {
-    args: [...args],
+  const { stdout } = await promisify(execFile)(program, [...args], {
     cwd,
-    clearEnv: true,
     env: {
       PATH: fixturePath,
       TMPDIR: "/tmp",
@@ -59,15 +62,9 @@ async function subprocess(
         }
         : {}),
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  if (!output.success) {
-    throw new Error(
-      `${program} failed: ${new TextDecoder().decode(output.stderr)}`,
-    );
-  }
-  return new TextDecoder().decode(output.stdout).trim();
+    maxBuffer: Infinity,
+  });
+  return stdout.trim();
 }
 
 async function git(
@@ -689,7 +686,7 @@ Deno.test("import denies unlinked, roleless, inactive, disabled, cross-tenant, s
     disabled: false,
     grantRevoked: true,
   };
-  const previousConfig = Deno.env.get(TRUSTED_REPOSITORIES_ENV);
+  const previousConfig = process.env[TRUSTED_REPOSITORIES_ENV];
   const gitFixture = await createVerifiedBareRepository();
   let testFailed = false;
   let environmentCleanupError: unknown;
@@ -699,7 +696,7 @@ Deno.test("import denies unlinked, roleless, inactive, disabled, cross-tenant, s
       gitFixture.bareRepositoryPath,
       gitFixture.commitSha,
     );
-    Deno.env.set(TRUSTED_REPOSITORIES_ENV, gitConfig);
+    process.env[TRUSTED_REPOSITORIES_ENV] = gitConfig;
     const fixture = await openAuthFixture();
     let databaseCleanupError: unknown;
     try {
@@ -1162,9 +1159,9 @@ Deno.test("import denies unlinked, roleless, inactive, disabled, cross-tenant, s
     let cleanupError: unknown;
     try {
       if (previousConfig === undefined) {
-        Deno.env.delete(TRUSTED_REPOSITORIES_ENV);
+        delete process.env[TRUSTED_REPOSITORIES_ENV];
       } else {
-        Deno.env.set(TRUSTED_REPOSITORIES_ENV, previousConfig);
+        process.env[TRUSTED_REPOSITORIES_ENV] = previousConfig;
       }
     } catch (error) {
       cleanupError ??= error;
@@ -1249,17 +1246,14 @@ Deno.test("live validators and extraction enforce authority before bytes and uns
     disabled: false,
     grantRevoked: false,
   };
-  const previousConfig = Deno.env.get(TRUSTED_REPOSITORIES_ENV);
+  const previousConfig = process.env[TRUSTED_REPOSITORIES_ENV];
   const gitFixture = await createVerifiedBareRepository();
   let fixture;
   try {
-    Deno.env.set(
-      TRUSTED_REPOSITORIES_ENV,
-      await trustedConfig(
-        tenant,
-        gitFixture.bareRepositoryPath,
-        gitFixture.commitSha,
-      ),
+    process.env[TRUSTED_REPOSITORIES_ENV] = await trustedConfig(
+      tenant,
+      gitFixture.bareRepositoryPath,
+      gitFixture.commitSha,
     );
     fixture = await openAuthFixture();
     await seedTenantOrganization(fixture, tenant);
@@ -1422,9 +1416,9 @@ Deno.test("live validators and extraction enforce authority before bytes and uns
       await fixture.close();
     }
     if (previousConfig === undefined) {
-      Deno.env.delete(TRUSTED_REPOSITORIES_ENV);
+      delete process.env[TRUSTED_REPOSITORIES_ENV];
     } else {
-      Deno.env.set(TRUSTED_REPOSITORIES_ENV, previousConfig);
+      process.env[TRUSTED_REPOSITORIES_ENV] = previousConfig;
     }
     await removeOwnedGitRoot(gitFixture.root);
   }
@@ -1449,17 +1443,14 @@ Deno.test("exact import grant without active Developer membership is denied befo
     disabled: false,
     grantRevoked: false,
   };
-  const previousConfig = Deno.env.get(TRUSTED_REPOSITORIES_ENV);
+  const previousConfig = process.env[TRUSTED_REPOSITORIES_ENV];
   const gitFixture = await createVerifiedBareRepository();
   let fixture;
   try {
-    Deno.env.set(
-      TRUSTED_REPOSITORIES_ENV,
-      await trustedConfig(
-        tenant,
-        `${gitFixture.root}/work`,
-        gitFixture.commitSha,
-      ),
+    process.env[TRUSTED_REPOSITORIES_ENV] = await trustedConfig(
+      tenant,
+      `${gitFixture.root}/work`,
+      gitFixture.commitSha,
     );
     fixture = await openAuthFixture();
     await seedTenantOrganization(fixture, tenant);
@@ -1500,9 +1491,9 @@ Deno.test("exact import grant without active Developer membership is denied befo
       await fixture.close();
     }
     if (previousConfig === undefined) {
-      Deno.env.delete(TRUSTED_REPOSITORIES_ENV);
+      delete process.env[TRUSTED_REPOSITORIES_ENV];
     } else {
-      Deno.env.set(TRUSTED_REPOSITORIES_ENV, previousConfig);
+      process.env[TRUSTED_REPOSITORIES_ENV] = previousConfig;
     }
     await removeOwnedGitRoot(gitFixture.root);
   }
@@ -1527,7 +1518,7 @@ Deno.test("import rejects a missing promised Git blob without lazy fetch or pers
     disabled: false,
     grantRevoked: false,
   };
-  const previousConfig = Deno.env.get(TRUSTED_REPOSITORIES_ENV);
+  const previousConfig = process.env[TRUSTED_REPOSITORIES_ENV];
   let gitFixture: VerifiedBareRepository | undefined;
   let fixture;
   let testFailed = false;
@@ -1536,13 +1527,10 @@ Deno.test("import rejects a missing promised Git blob without lazy fetch or pers
     const sourceFixture = await createVerifiedBareRepository();
     gitFixture = sourceFixture;
     const promisorFixture = await createPromisorRepository(sourceFixture);
-    Deno.env.set(
-      TRUSTED_REPOSITORIES_ENV,
-      await trustedConfig(
-        tenant,
-        promisorFixture.bareRepositoryPath,
-        promisorFixture.commitSha,
-      ),
+    process.env[TRUSTED_REPOSITORIES_ENV] = await trustedConfig(
+      tenant,
+      promisorFixture.bareRepositoryPath,
+      promisorFixture.commitSha,
     );
     fixture = await openAuthFixture();
     await seedTenantOrganization(fixture, tenant);
@@ -1577,11 +1565,12 @@ Deno.test("import rejects a missing promised Git blob without lazy fetch or pers
     );
     let remoteInvocations = "";
     try {
-      remoteInvocations = await Deno.readTextFile(
+      remoteInvocations = await readFile(
         promisorFixture.remoteInvocationLogPath,
+        "utf8",
       );
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
     }
     assertEquals(remoteInvocations, "");
   } catch (error) {
@@ -1621,9 +1610,9 @@ Deno.test("import rejects a missing promised Git blob without lazy fetch or pers
     }
     await attemptCleanup(() => {
       if (previousConfig === undefined) {
-        Deno.env.delete(TRUSTED_REPOSITORIES_ENV);
+        delete process.env[TRUSTED_REPOSITORIES_ENV];
       } else {
-        Deno.env.set(TRUSTED_REPOSITORIES_ENV, previousConfig);
+        process.env[TRUSTED_REPOSITORIES_ENV] = previousConfig;
       }
     });
     if (gitFixture) {
