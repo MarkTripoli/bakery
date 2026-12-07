@@ -581,7 +581,8 @@
 .ui-dialog::backdrop,
 .ui-alert-dialog::backdrop,
 .ui-sheet::backdrop {
-  background: var(--color-overlay-backdrop);
+  background: var(--color-dark-surface);
+  opacity: 0.56;
 }
 
 .ui-dialog__header {

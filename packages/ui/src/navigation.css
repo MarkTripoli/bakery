@@ -175,9 +175,9 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar--compact {
   align-items: stretch;
-  inline-size: auto;
+  inline-size: var(--layout-sidebar-collapsed);
   min-inline-size: var(--layout-sidebar-collapsed);
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1-5);
 }
 
 .bakery-sidebar--drawer {

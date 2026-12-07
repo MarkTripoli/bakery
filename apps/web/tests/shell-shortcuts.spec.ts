@@ -70,23 +70,67 @@ test("the collapsed sidebar is remembered after a reload", async ({ page }) => {
     .toBeVisible();
 });
 
+const veilBrightness = (element: Element, pseudo: string) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, 1, 1);
+  const veil = getComputedStyle(element, pseudo);
+  context.globalAlpha = Number(veil.opacity);
+  context.fillStyle = veil.backgroundColor;
+  context.fillRect(0, 0, 1, 1);
+  return Math.max(
+    ...Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3),
+  );
+};
+
 for (const scheme of ["light", "dark"] as const) {
   test(`the command menu scrim darkens the page in ${scheme}`, async ({ page }) => {
     await openWork(page, scheme);
     await page.keyboard.press("Control+k");
     const scrim = page.locator(".ui-command-overlay");
     await expect(scrim).toBeVisible();
-    const channels = await scrim.evaluate((element) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d")!;
-      context.fillStyle = "#ffffff";
-      context.fillRect(0, 0, 1, 1);
-      context.fillStyle = getComputedStyle(element).backgroundColor;
-      context.fillRect(0, 0, 1, 1);
-      return Array.from(context.getImageData(0, 0, 1, 1).data);
-    });
-    expect(Math.max(...channels.slice(0, 3))).toBeLessThan(200);
+    expect(await scrim.evaluate(veilBrightness, "::before")).toBeLessThan(200);
+  });
+
+  test(`the phone navigation sheet scrim darkens the page in ${scheme}`, async ({ page }) => {
+    await openWork(page, scheme);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    const sheet = page.locator("dialog[open]");
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate(veilBrightness, "::backdrop")).toBeLessThan(
+      200,
+    );
   });
 }
+
+test("command rows are 34 px tall", async ({ page }) => {
+  await openWork(page);
+  await page.keyboard.press("Control+k");
+  const row = page.locator(".ui-command ul button").first();
+  await expect(row).toBeVisible();
+  const box = (await row.boundingBox())!;
+  expect(Math.round(box.height)).toBe(34);
+});
+
+test("the collapsed rail is 56 px wide and every icon names itself", async ({ page }) => {
+  await openWork(page);
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  const rail = page.locator(".bakery-sidebar--compact");
+  await expect(rail).toBeVisible();
+  await expect.poll(async () => Math.round((await rail.boundingBox())!.width))
+    .toBe(56);
+  const titles = await page.locator(".bakery-application-rail__link")
+    .evaluateAll(
+      (links) => links.map((link) => link.getAttribute("title")),
+    );
+  expect(titles).toContain("Issues");
+  expect(titles.every((title) => title !== null && title !== "")).toBe(true);
+  const overflow = await rail.evaluate((element) =>
+    element.scrollWidth - element.clientWidth
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

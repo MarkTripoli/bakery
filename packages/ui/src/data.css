@@ -77,7 +77,6 @@
   background: var(--bg-hover);
 }
 .ui-command-overlay {
-  background: color-mix(in srgb, var(--color-dark-surface) 56%, transparent);
   box-sizing: border-box;
   display: grid;
   grid-template-rows: 1fr 4fr;
@@ -87,9 +86,17 @@
   position: fixed;
   z-index: var(--layer-popover);
 }
+.ui-command-overlay::before {
+  background: var(--color-dark-surface);
+  content: "";
+  inset: var(--space-0);
+  opacity: 0.56;
+  position: absolute;
+}
 .ui-command-overlay > .ui-command {
   align-self: start;
   grid-row: 2;
+  position: relative;
 }
 .ui-command {
   background: var(--cmd-bg);
@@ -137,6 +144,7 @@
   display: flex;
   font: var(--text-list);
   justify-content: space-between;
+  min-block-size: calc(var(--space-8) + var(--space-0-5));
   padding-block: var(--space-0);
 }
 .ui-command button:hover:not(:disabled),

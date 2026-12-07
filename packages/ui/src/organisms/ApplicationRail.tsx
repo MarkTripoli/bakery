@@ -64,8 +64,7 @@ export function ApplicationRail({
 }: ApplicationRailProps) {
   const renderItem = (item: ApplicationRailItem) => {
     const iconOnly = variant === "compact" && item.icon ? "true" : undefined;
-    const tooltip = variant === "compact" && item.group !== undefined &&
-        typeof item.label === "string"
+    const tooltip = variant === "compact" && typeof item.label === "string"
       ? item.label
       : undefined;
     if (item.disabled) {
@@ -75,6 +74,7 @@ export function ApplicationRail({
             aria-disabled="true"
             className="bakery-application-rail__link"
             data-icon-only={iconOnly}
+            title={tooltip}
           >
             <span className="bakery-application-rail__lead">
               {item.icon}
