@@ -838,6 +838,8 @@ test("a started task is confirmed in place, then Start another opens an empty fo
     ),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/tasks\/new$/);
+  await expect(page.getByRole("link", { name: "Open task", exact: true }))
+    .toBeFocused();
   expect(seen.tasks).toHaveLength(1);
   expect(seen.runs).toHaveLength(1);
   await page.getByRole("button", { name: "Start another", exact: true })
