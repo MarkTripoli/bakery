@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { ApiResult } from "../../apps/web/src/api/client.ts";
 import {
   lookForPublication,
@@ -41,7 +42,7 @@ function world(
 }
 const first = { checkpointId: "a", textDigest: "d".repeat(64) };
 
-Deno.test("the previewed checkpoint is published and the version returned", async () => {
+test("the previewed checkpoint is published and the version returned", async () => {
   const { deps, calls } = world([{ ok: true, data: publication }]);
   assertEquals(await publishCheckpoint(deps, first), {
     kind: "published",
@@ -51,7 +52,7 @@ Deno.test("the previewed checkpoint is published and the version returned", asyn
   assertEquals(calls.read, 0);
 });
 
-Deno.test("only the checkpoint and its digest are sent, whatever the caller holds", async () => {
+test("only the checkpoint and its digest are sent, whatever the caller holds", async () => {
   const { deps } = world([{ ok: true, data: publication }]);
   const sent: unknown[] = [];
   const spy: PublishDeps = {
@@ -65,7 +66,7 @@ Deno.test("only the checkpoint and its digest are sent, whatever the caller hold
   assertEquals(sent, [first]);
 });
 
-Deno.test("a moved checkpoint with the same text is published once more, silently", async () => {
+test("a moved checkpoint with the same text is published once more, silently", async () => {
   const same = {
     ok: true,
     data: { checkpointId: "b", textDigest: first.textDigest },
@@ -79,7 +80,7 @@ Deno.test("a moved checkpoint with the same text is published once more, silentl
   assertEquals(calls.read, 1);
 });
 
-Deno.test("a text that changed is not published: the person is told and the next press takes it", async () => {
+test("a text that changed is not published: the person is told and the next press takes it", async () => {
   const { deps, calls } = world(
     [problem(412), { ok: true, data: publication }],
     [draft("b")],
@@ -89,7 +90,7 @@ Deno.test("a text that changed is not published: the person is told and the next
   assertEquals(calls.read, 1);
 });
 
-Deno.test("a checkpoint that keeps moving under the same text stops after one more try", async () => {
+test("a checkpoint that keeps moving under the same text stops after one more try", async () => {
   const same = (id: string) =>
     ({
       ok: true,
@@ -104,13 +105,13 @@ Deno.test("a checkpoint that keeps moving under the same text stops after one mo
   assertEquals(calls.read, 1);
 });
 
-Deno.test("a failed re-read after a refusal means nothing was published", async () => {
+test("a failed re-read after a refusal means nothing was published", async () => {
   const { deps, calls } = world([problem(412)], [network]);
   assertEquals(await publishCheckpoint(deps, first), { kind: "moved" });
   assertEquals(calls.publish, ["a"]);
 });
 
-Deno.test("a lost answer is never published a second time: it is unknown, with its checkpoint", async () => {
+test("a lost answer is never published a second time: it is unknown, with its checkpoint", async () => {
   for (const lost of [network, problem(500), problem(503)]) {
     const { deps, calls } = world([lost, { ok: true, data: publication }]);
     assertEquals(await publishCheckpoint(deps, first), {
@@ -121,7 +122,7 @@ Deno.test("a lost answer is never published a second time: it is unknown, with i
   }
 });
 
-Deno.test("no right to publish, or a gone draft, is forbidden; another refusal is refused", async () => {
+test("no right to publish, or a gone draft, is forbidden; another refusal is refused", async () => {
   assertEquals(
     (await publishCheckpoint(world([problem(403)]).deps, first)).kind,
     "forbidden",
@@ -136,7 +137,7 @@ Deno.test("no right to publish, or a gone draft, is forbidden; another refusal i
   });
 });
 
-Deno.test("looking for a lost publication never publishes: found, absent or unknown", async () => {
+test("looking for a lost publication never publishes: found, absent or unknown", async () => {
   const found: PublishDeps = {
     ...world([]).deps,
     lookup: () => Promise.resolve({ ok: true, data: publication }),

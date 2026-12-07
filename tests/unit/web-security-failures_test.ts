@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AuthProviderError,
   type AuthProviderFailureCode,
@@ -20,7 +21,7 @@ function providerError(
   });
 }
 
-Deno.test("a fresh sign-in refusal routes to re-authentication, a factor refusal is proved in place", () => {
+test("a fresh sign-in refusal routes to re-authentication, a factor refusal is proved in place", () => {
   assertEquals(securityFailure(providerError("FRESH_SIGN_IN_REQUIRED")), {
     kind: "reauthRequired",
   });
@@ -32,7 +33,7 @@ Deno.test("a fresh sign-in refusal routes to re-authentication, a factor refusal
   });
 });
 
-Deno.test("password and passkey failures name the field or outcome", () => {
+test("password and passkey failures name the field or outcome", () => {
   assertEquals(securityFailure(providerError("INVALID_PASSWORD")), {
     kind: "invalidPassword",
   });
@@ -56,7 +57,7 @@ Deno.test("password and passkey failures name the field or outcome", () => {
   assertEquals(securityFailure(providerError("NETWORK")), { kind: "offline" });
 });
 
-Deno.test("everything else is a form-level notice, with a countdown only when told", () => {
+test("everything else is a form-level notice, with a countdown only when told", () => {
   assertEquals(securityFailure(new Error("boom")), {
     kind: "notice",
     messageKey: "auth.signIn.unavailable",
@@ -75,7 +76,7 @@ Deno.test("everything else is a form-level notice, with a countdown only when to
   });
 });
 
-Deno.test("return paths stay same-origin and never loop back to re-authentication", () => {
+test("return paths stay same-origin and never loop back to re-authentication", () => {
   assertEquals(
     safeReturnPath("/settings/security/passkeys", "/x"),
     "/settings/security/passkeys",

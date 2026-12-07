@@ -1,4 +1,5 @@
-import { assertEquals, assertStrictEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStrictEquals } from "../helpers/assert.ts";
 import {
   definitionOf,
   editorReducer,
@@ -19,7 +20,7 @@ import {
 
 const filled = { ...NEW_TASK, prompt: "Summarise the plan for $5." };
 
-Deno.test("what the panel writes reads back, compiles and is bounded for a worker", async () => {
+test("what the panel writes reads back, compiles and is bounded for a worker", async () => {
   for (const minutes of TASK_MINUTES) {
     const fields = { ...filled, minutes };
     const input = taskInput(fields);
@@ -35,11 +36,11 @@ Deno.test("what the panel writes reads back, compiles and is bounded for a worke
   }
 });
 
-Deno.test("the tools offered are the ones a worker offers", () => {
+test("the tools offered are the ones a worker offers", () => {
   assertEquals([...TASK_TOOLS], [...CLAUDE_FREEFORM_TOOLS]);
 });
 
-Deno.test("missing instructions and out of range limits are problems", () => {
+test("missing instructions and out of range limits are problems", () => {
   assertEquals(taskProblems(filled), []);
   assertEquals(
     taskProblems({ ...NEW_TASK, turns: "51", cost: "101" }).map((one) =>
@@ -50,7 +51,7 @@ Deno.test("missing instructions and out of range limits are problems", () => {
   assertEquals(taskProblems({ ...filled, cost: "0.125" }), []);
 });
 
-Deno.test("a limit or tool list the step does not set is shown as missing, never filled in", () => {
+test("a limit or tool list the step does not set is shown as missing, never filled in", () => {
   for (const node of [{}, { with: { prompt: "Summarise." } }]) {
     const fields = taskOfNode(node)!;
     assertEquals([fields.minutes, fields.tools], [null, null]);
@@ -65,7 +66,7 @@ Deno.test("a limit or tool list the step does not set is shown as missing, never
   }
 });
 
-Deno.test("a task nobody edited keeps its authored node, and an edit saves what the field shows", () => {
+test("a task nobody edited keeps its authored node, and an edit saves what the field shows", () => {
   const authored = {
     id: "task",
     uses: "agent.freeform",
@@ -96,7 +97,7 @@ Deno.test("a task nobody edited keeps its authored node, and an edit saves what 
   assertEquals(saved.with.timeout, "PT30M");
 });
 
-Deno.test("input the panel cannot show is left to code", () => {
+test("input the panel cannot show is left to code", () => {
   for (
     const extra of [
       { allowedTools: ["Bash"] },

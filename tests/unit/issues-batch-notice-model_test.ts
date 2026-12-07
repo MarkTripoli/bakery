@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createTranslator } from "@bakery/i18n";
 import type { BatchResponse } from "../../apps/web/src/api/client.ts";
 import {
@@ -89,7 +90,7 @@ function say(notice: BatchNotice, repository: string | null = null): string {
 const noticeFor = (seed: Parameters<typeof batch>[0]) =>
   noticesFor([batch(seed)], null)[0]!;
 
-Deno.test("every live batch is spoken of, and a finished or stopped one is not", () => {
+test("every live batch is spoken of, and a finished or stopped one is not", () => {
   const states = [
     "running",
     "waiting",
@@ -106,7 +107,7 @@ Deno.test("every live batch is spoken of, and a finished or stopped one is not",
   );
 });
 
-Deno.test("a running batch names the issue it is working on, and counts merged against the limit", () => {
+test("a running batch names the issue it is working on, and counts merged against the limit", () => {
   const notice = noticeFor({
     issuesDone: 1,
     issues: [...AT_WORK, { number: 418, state: "passed_over" }],
@@ -122,7 +123,7 @@ Deno.test("a running batch names the issue it is working on, and counts merged a
   assertEquals(notice.tone, "information");
 });
 
-Deno.test("a running batch that waits on a person says for what, in the warning tone", () => {
+test("a running batch that waits on a person says for what, in the warning tone", () => {
   const issues: IssueSeed[] = [{ number: 421, state: "started" }];
   const approval = noticeFor({ issues, waitingOn: "approval" });
   assertEquals(
@@ -138,7 +139,7 @@ Deno.test("a running batch that waits on a person says for what, in the warning 
   assertEquals(question.tone, "warning");
 });
 
-Deno.test("only a running batch with no issue started is choosing the next one", () => {
+test("only a running batch with no issue started is choosing the next one", () => {
   assertEquals(
     say(
       noticeFor({ issuesDone: 1, issues: [{ number: 412, state: "merged" }] }),
@@ -155,7 +156,7 @@ Deno.test("only a running batch with no issue started is choosing the next one",
   }
 });
 
-Deno.test("a batch that asks before the next issue says so, in the warning tone", () => {
+test("a batch that asks before the next issue says so, in the warning tone", () => {
   const notice = noticeFor({
     state: "waiting",
     issuesDone: 2,
@@ -168,7 +169,7 @@ Deno.test("a batch that asks before the next issue says so, in the warning tone"
   assertEquals(notice.tone, "warning");
 });
 
-Deno.test("a paused, finishing or stopping batch says its state, and the issue it is still on", () => {
+test("a paused, finishing or stopping batch says its state, and the issue it is still on", () => {
   for (const state of ["paused", "finishing", "stopping"] as const) {
     const withIssue = noticeFor({ state, issuesDone: 1, issues: AT_WORK });
     assertEquals(
@@ -181,7 +182,7 @@ Deno.test("a paused, finishing or stopping batch says its state, and the issue i
   }
 });
 
-Deno.test("the repository is named after the state word, and in the Open button, only when the list shows more than one", () => {
+test("the repository is named after the state word, and in the Open button, only when the list shows more than one", () => {
   assertEquals(
     say(noticeFor({ issuesDone: 1, issues: AT_WORK }), "acme/web"),
     "A batch is running in acme/web: 1 of 5 merged, working on #409.",
@@ -203,7 +204,7 @@ Deno.test("the repository is named after the state word, and in the Open button,
   );
 });
 
-Deno.test("with a repository chosen only its batch is shown; with none, every live batch", () => {
+test("with a repository chosen only its batch is shown; with none, every live batch", () => {
   const a = batch({
     id: "0195f000-0000-7000-8000-0000000000c1",
     repositoryId: REPO_A,
@@ -226,7 +227,7 @@ Deno.test("with a repository chosen only its batch is shown; with none, every li
   assertEquals(noticesFor([done], null), []);
 });
 
-Deno.test("an issue is in the batch when a live batch is working on it or has merged it, in any live state", () => {
+test("an issue is in the batch when a live batch is working on it or has merged it, in any live state", () => {
   const issues: IssueSeed[] = [
     { number: 412, state: "merged" },
     { number: 409, state: "started" },
@@ -250,7 +251,7 @@ Deno.test("an issue is in the batch when a live batch is working on it or has me
   }
 });
 
-Deno.test("an issue of a batch that has ended is not marked", () => {
+test("an issue of a batch that has ended is not marked", () => {
   const issues: IssueSeed[] = [{ number: 412, state: "merged" }];
   assertEquals(
     issuesInBatch([

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   attentionItems,
   findingLine,
@@ -56,7 +57,7 @@ const model = (
   },
 });
 
-Deno.test("findings come first, then failed checks, then checks that could not run or were canceled", () => {
+test("findings come first, then failed checks, then checks that could not run or were canceled", () => {
   const items = attentionItems(model(
     [
       check({
@@ -89,7 +90,7 @@ Deno.test("findings come first, then failed checks, then checks that could not r
   ]);
 });
 
-Deno.test("passed, running, older-commit results and non-blocking notes are never listed", () => {
+test("passed, running, older-commit results and non-blocking notes are never listed", () => {
   const items = attentionItems(model(
     [
       check({ id: "a", result: "passed" }),
@@ -106,7 +107,7 @@ Deno.test("passed, running, older-commit results and non-blocking notes are neve
   assertEquals(items, []);
 });
 
-Deno.test("a stale or accepted review lists none of its findings", () => {
+test("a stale or accepted review lists none of its findings", () => {
   const stale = attentionItems(
     model([], [finding({})], { olderSha: "abc1234" }),
   );
@@ -117,7 +118,7 @@ Deno.test("a stale or accepted review lists none of its findings", () => {
   assertEquals(accepted, []);
 });
 
-Deno.test("a failed command says it ended with an error, never its exit code; could-not-run falls back", () => {
+test("a failed command says it ended with an error, never its exit code; could-not-run falls back", () => {
   assertEquals(
     whyNotPassed({ reason: "exit_nonzero", exitCode: 7, result: "failed" }).key,
     "tasks.delivery.check.reason.exit_nonzero_bare",
@@ -136,7 +137,7 @@ Deno.test("a failed command says it ended with an error, never its exit code; co
   );
 });
 
-Deno.test("a finding's line is its first non-empty line, whole", () => {
+test("a finding's line is its first non-empty line, whole", () => {
   assertEquals(
     findingLine("\n  Refund amount is not validated.\nMore."),
     "Refund amount is not validated.",

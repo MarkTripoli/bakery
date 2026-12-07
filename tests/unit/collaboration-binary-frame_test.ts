@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   BINARY_HEADER_BYTES,
   BinaryFrameKind,
@@ -22,16 +23,16 @@ const frame = {
   payload: new Uint8Array([1, 2, 3, 250, 0, 9]),
 };
 
-Deno.test("the web codec and the server codec agree on the header and the kinds", () => {
+test("the web codec and the server codec agree on the header and the kinds", () => {
   assertEquals(BINARY_HEADER_BYTES, SERVER_HEADER_BYTES);
   assertEquals({ ...BinaryFrameKind }, { ...ServerKind });
 });
 
-Deno.test("a frame round-trips through the web codec", () => {
+test("a frame round-trips through the web codec", () => {
   assertEquals(decodeBinaryFrame(encodeBinaryFrame(frame)), frame);
 });
 
-Deno.test("what the web encodes the server decodes, and the reverse, byte for byte", () => {
+test("what the web encodes the server decodes, and the reverse, byte for byte", () => {
   const fromWeb = encodeBinaryFrame(frame);
   assertEquals(serverDecode(fromWeb), frame);
   const fromServer = serverEncode(frame);
@@ -39,12 +40,12 @@ Deno.test("what the web encodes the server decodes, and the reverse, byte for by
   assertEquals(decodeBinaryFrame(fromServer), frame);
 });
 
-Deno.test("an empty payload and the largest epoch survive", () => {
+test("an empty payload and the largest epoch survive", () => {
   const edge = { ...frame, epoch: 0xffffffff, payload: new Uint8Array() };
   assertEquals(decodeBinaryFrame(encodeBinaryFrame(edge)), edge);
 });
 
-Deno.test("a frame that does not match the protocol is refused", () => {
+test("a frame that does not match the protocol is refused", () => {
   const good = encodeBinaryFrame(frame);
   assertThrows(() => decodeBinaryFrame(good.slice(0, 10)), MalformedFrameError);
   const wrongVersion = good.slice();

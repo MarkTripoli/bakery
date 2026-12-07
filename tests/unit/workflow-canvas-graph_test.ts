@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type CanvasGraph,
   canvasGraph,
@@ -18,7 +19,7 @@ const step = (id: string, uses = "task.brief") => ({
   uses,
 });
 
-Deno.test("a straight line is the start card, its steps in order, and End, joined in pairs", () => {
+test("a straight line is the start card, its steps in order, and End, joined in pairs", () => {
   const graph = canvasGraph(treeOf({ steps: [step("a"), step("b")] }));
   assertEquals(tabOrder(graph), ["start", "a", "b", "end"]);
   assertEquals(graph.edges.map((edge) => edge.id), [
@@ -28,13 +29,13 @@ Deno.test("a straight line is the start card, its steps in order, and End, joine
   ]);
 });
 
-Deno.test("a workflow with no steps is the start card and End", () => {
+test("a workflow with no steps is the start card and End", () => {
   const graph = canvasGraph(treeOf({ steps: [] }));
   assertEquals(tabOrder(graph), ["start", "end"]);
   assertEquals(graph.edges.map((edge) => edge.id), ["start->end"]);
 });
 
-Deno.test("a repeat is a box that holds its steps, drawn where it stands in the order", () => {
+test("a repeat is a box that holds its steps, drawn where it stands in the order", () => {
   const graph = canvasGraph(treeOf({
     steps: [step("a"), {
       kind: "repeat",
@@ -63,7 +64,7 @@ Deno.test("a repeat is a box that holds its steps, drawn where it stands in the 
   );
 });
 
-Deno.test("a branch is one If holding its two arms, each with its own steps", () => {
+test("a branch is one If holding its two arms, each with its own steps", () => {
   const graph = canvasGraph(treeOf({
     steps: [{
       kind: "branch",
@@ -86,20 +87,20 @@ Deno.test("a branch is one If holding its two arms, each with its own steps", ()
   assertEquals(tabOrder(graph).at(-2), "after");
 });
 
-Deno.test("an empty box says so, so the canvas can draw its one line and its plus", () => {
+test("an empty box says so, so the canvas can draw its one line and its plus", () => {
   const graph = canvasGraph(
     treeOf({ steps: [{ kind: "repeat", max: 2, steps: [] }] }),
   );
   assertEquals(graph.blocks.find((block) => block.kind === "box")?.empty, true);
 });
 
-Deno.test("a definition that cannot be read draws only the start card", () => {
+test("a definition that cannot be read draws only the start card", () => {
   const graph = canvasGraph(treeOf({}));
   assertEquals(tabOrder(graph), ["start"]);
   assertEquals(graph.edges.length, 0);
 });
 
-Deno.test("ELK gets boxes inside boxes, the arms of an If in a row, and the measured sizes", () => {
+test("ELK gets boxes inside boxes, the arms of an If in a row, and the measured sizes", () => {
   const graph = canvasGraph(treeOf({
     steps: [step("a"), {
       kind: "branch",
@@ -116,7 +117,7 @@ Deno.test("ELK gets boxes inside boxes, the arms of an If in a row, and the meas
   assertEquals(iff?.children?.[0].children?.[0].id, "y");
 });
 
-Deno.test("placements list every block once, parents before children", () => {
+test("placements list every block once, parents before children", () => {
   const graph = canvasGraph(
     treeOf({ steps: [{ kind: "repeat", max: 2, steps: [step("b")] }] }),
   );
@@ -139,7 +140,7 @@ Deno.test("placements list every block once, parents before children", () => {
   );
 });
 
-Deno.test("the arms of an If hang from the same top, whichever one is taller", () => {
+test("the arms of an If hang from the same top, whichever one is taller", () => {
   const graph = canvasGraph(treeOf({
     steps: [{ kind: "branch", then: [step("y")], else: [] }],
   }));
@@ -160,7 +161,7 @@ Deno.test("the arms of an If hang from the same top, whichever one is taller", (
   assertEquals(at(otherwise.id).height, 88);
 });
 
-Deno.test("parallel lanes are columns in one box, each chained on its own", () => {
+test("parallel lanes are columns in one box, each chained on its own", () => {
   const graph = canvasGraph(treeOf({
     steps: [{
       kind: "parallel",
@@ -192,7 +193,7 @@ Deno.test("parallel lanes are columns in one box, each chained on its own", () =
   assertEquals(laid.layoutOptions!["elk.direction"], "RIGHT");
 });
 
-Deno.test("a single lane stays a plain box", () => {
+test("a single lane stays a plain box", () => {
   const graph = canvasGraph(treeOf({
     steps: [{ kind: "parallel", lanes: [{ steps: [step("a"), step("b")] }] }],
   }));
@@ -200,7 +201,7 @@ Deno.test("a single lane stays a plain box", () => {
   assertEquals(graph.edges.map((edge) => edge.id).includes("a->b"), true);
 });
 
-Deno.test("lane columns are hinted in written order", () => {
+test("lane columns are hinted in written order", () => {
   const graph = canvasGraph(treeOf({
     steps: [{
       kind: "parallel",
@@ -220,7 +221,7 @@ Deno.test("lane columns are hinted in written order", () => {
   assertEquals(new Set(columns).size, 4);
 });
 
-Deno.test("a team route is one box with its seats in a row, entry first, joined by no wires", () => {
+test("a team route is one box with its seats in a row, entry first, joined by no wires", () => {
   const graph = canvasGraph(treeOf({
     steps: [{
       id: "team",
@@ -259,7 +260,7 @@ Deno.test("a team route is one box with its seats in a row, entry first, joined 
   assertEquals(columns, [0, 344]);
 });
 
-Deno.test("a team of agent seats leaves no room for a notice", () => {
+test("a team of agent seats leaves no room for a notice", () => {
   const graph = canvasGraph(treeOf({
     steps: [{
       id: "team",

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   ApiFailure,
   BakeryApiClient,
@@ -61,7 +62,7 @@ function publisher(refused?: string) {
   return { calls, publish };
 }
 
-Deno.test("attachment names stay distinct and within the artifact limit (#446)", () => {
+test("attachment names stay distinct and within the artifact limit (#446)", () => {
   assertEquals(distinctNames(["a.txt", "A.txt", "a.txt", "b"]), [
     "a.txt",
     "A (2).txt",
@@ -74,7 +75,7 @@ Deno.test("attachment names stay distinct and within the artifact limit (#446)",
   assertEquals([second.length, second.endsWith("x (2).pdf")], [200, true]);
 });
 
-Deno.test("each upload becomes an attachment version of the task, with keys from the intent (#446)", async () => {
+test("each upload becomes an attachment version of the task, with keys from the intent (#446)", async () => {
   const run = publisher();
   assertEquals(await run.publish(), {
     ok: true,
@@ -122,13 +123,13 @@ Deno.test("each upload becomes an attachment version of the task, with keys from
   ]);
 });
 
-Deno.test("publishing attachments stops at the first refusal (#446)", async () => {
+test("publishing attachments stops at the first refusal (#446)", async () => {
   const run = publisher("version-1");
   assertEquals((await run.publish()).ok, false);
   assertEquals(run.calls.map((call) => call.name), ["artifact", "version"]);
 });
 
-Deno.test("a file attached to a new task is uploaded and not saved into a folder (#446)", async () => {
+test("a file attached to a new task is uploaded and not saved into a folder (#446)", async () => {
   const called: string[] = [];
   const answer = (name: string, data: unknown) => () => {
     called.push(name);
@@ -216,7 +217,7 @@ function attaching(
   return { uploads, settled, add, states };
 }
 
-Deno.test("a file the run reads by range stays outside the total the small ones share (#446)", async () => {
+test("a file the run reads by range stays outside the total the small ones share (#446)", async () => {
   const run = attaching({
     maxFileBytes: 2 * LAZY_CONTEXT_INPUT_BYTES,
     maxAttachmentBytes: 2 * LAZY_CONTEXT_INPUT_BYTES,
@@ -237,7 +238,7 @@ Deno.test("a file the run reads by range stays outside the total the small ones 
   run.uploads.close();
 });
 
-Deno.test("an attachment is held to the cap for one file and for the run (#446)", async () => {
+test("an attachment is held to the cap for one file and for the run (#446)", async () => {
   const run = attaching();
   run.add("big.txt", 11);
   run.add("first.txt", 9);

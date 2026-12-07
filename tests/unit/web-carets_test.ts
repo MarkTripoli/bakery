@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt/base64";
 import {
   encodeCursorAt,
@@ -29,13 +30,13 @@ const person = (
   receivedAt,
 });
 
-Deno.test("a name's first word is the label", () => {
+test("a name's first word is the label", () => {
   assertEquals(firstName("Ana Reyes"), "Ana");
   assertEquals(firstName("  Ana   Reyes "), "Ana");
   assertEquals(firstName("Ana"), "Ana");
 });
 
-Deno.test("a cursor round-trips and follows edits made before it", () => {
+test("a cursor round-trips and follows edits made before it", () => {
   const doc = world();
   const encoded = encodeCursorAt(doc, 6)!;
   assertEquals(positionOf(doc, encoded), 6);
@@ -45,7 +46,7 @@ Deno.test("a cursor round-trips and follows edits made before it", () => {
   assertEquals(positionOf(doc, "not base64 !"), null);
 });
 
-Deno.test("others' carets are drawn; this person's own and the cursorless are not", () => {
+test("others' carets are drawn; this person's own and the cursorless are not", () => {
   const doc = world();
   const at = (a: number, h: number) => ({
     anchor: encodeCursorAt(doc, a)!,
@@ -64,7 +65,7 @@ Deno.test("others' carets are drawn; this person's own and the cursorless are no
   }]);
 });
 
-Deno.test("a person with several sessions has one caret, the latest", () => {
+test("a person with several sessions has one caret, the latest", () => {
   const doc = world();
   const at = (p: number) => ({
     anchor: encodeCursorAt(doc, p)!,
@@ -77,7 +78,7 @@ Deno.test("a person with several sessions has one caret, the latest", () => {
   assertEquals(carets.map((c) => c.head), [8]);
 });
 
-Deno.test("a cursor that cannot be read is left out", () => {
+test("a cursor that cannot be read is left out", () => {
   const doc = world();
   const carets = remoteCarets(doc, [
     person("ana", "Ana Reyes", { anchor: "bad", head: "bad" }),
@@ -85,7 +86,7 @@ Deno.test("a cursor that cannot be read is left out", () => {
   assertEquals(carets, []);
 });
 
-Deno.test("a person is labelled by first name, an agent by its whole name", () => {
+test("a person is labelled by first name, an agent by its whole name", () => {
   const doc = world();
   const at = (p: number) => ({
     anchor: encodeCursorAt(doc, p)!,

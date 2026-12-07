@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { CodingAgent } from "../../apps/web/src/pages/machine-state.ts";
 import {
   agentNeedingSignIn,
@@ -47,7 +48,7 @@ const component = (componentKey: string): ComponentFacts => ({
   paymentMethods: PAYMENT_METHODS[componentKey] ?? [],
 });
 
-Deno.test("an agent is named by the words of its component key or provider, and pi only as a whole word", () => {
+test("an agent is named by the words of its component key or provider, and pi only as a whole word", () => {
   for (
     const [text, agent] of [
       ["claude", "claude"],
@@ -90,7 +91,7 @@ Deno.test("an agent is named by the words of its component key or provider, and 
   );
 });
 
-Deno.test("a row is signed out when the server recorded a problem, ready once checked, not checked before, and not signed in without an enabled binding", () => {
+test("a row is signed out when the server recorded a problem, ready once checked, not checked before, and not signed in without an enabled binding", () => {
   assertEquals(agentState(null), "notSignedIn");
   assertEquals(agentState(binding({ enabled: false })), "notSignedIn");
   assertEquals(
@@ -122,7 +123,7 @@ Deno.test("a row is signed out when the server recorded a problem, ready once ch
   assertEquals(agentState(binding({ lastCheckedAt: "" })), "notChecked");
 });
 
-Deno.test("one row per agent the machine reported, in its order, then any agent only a binding or component names", () => {
+test("one row per agent the machine reported, in its order, then any agent only a binding or component names", () => {
   assertEquals(agentRows([], [], []), []);
   const rows = agentRows(["codex", "claude"], [], []);
   assertEquals(
@@ -199,7 +200,7 @@ Deno.test("one row per agent the machine reported, in its order, then any agent 
   ], ["codex", "ready"]]);
 });
 
-Deno.test("the banner is about the first agent that is signed out, else the first not signed in", () => {
+test("the banner is about the first agent that is signed out, else the first not signed in", () => {
   const rows = agentRows(["claude", "codex", "pi"], [
     binding({
       id: "1",
@@ -231,7 +232,7 @@ Deno.test("the banner is about the first agent that is signed out, else the firs
   assertEquals(agentNeedingSignIn([]), null);
 });
 
-Deno.test("an address is shown only if it is a plain https address on the agent's own hosts; a code only if it is plainly a code", () => {
+test("an address is shown only if it is a plain https address on the agent's own hosts; a code only if it is plainly a code", () => {
   const parse = (challenge: unknown, agent: CodingAgent = "claude") =>
     parseChallenge(challenge, agent);
   assertEquals(
@@ -331,7 +332,7 @@ Deno.test("an address is shown only if it is a plain https address on the agent'
   );
 });
 
-Deno.test("an address must be on one of the agent's own hosts or a subdomain of one: not any https site", () => {
+test("an address must be on one of the agent's own hosts or a subdomain of one: not any https site", () => {
   const addressOf = (agent: CodingAgent, address: string) =>
     parseChallenge({ verificationUri: address }, agent).address;
   // The agent's own hosts and their subdomains.
@@ -438,7 +439,7 @@ Deno.test("an address must be on one of the agent's own hosts or a subdomain of 
   assertEquals(addressOf("codex", "https://accounts.google.com/x"), null);
 });
 
-Deno.test("the command to type on the machine is one plain line, never a second command", () => {
+test("the command to type on the machine is one plain line, never a second command", () => {
   // The Codex program is built, not spelled: the Codex-credentials rail rejects the literal command in a test file.
   const codex = ["codex", "login"].join(" ");
   for (
@@ -488,7 +489,7 @@ Deno.test("the command to type on the machine is one plain line, never a second 
   assertEquals(safeCommand(undefined, "claude"), null);
 });
 
-Deno.test("minutes left are whole, at least one, and absent without a usable expiry", () => {
+test("minutes left are whole, at least one, and absent without a usable expiry", () => {
   assertEquals(minutesLeft(new Date(NOW + 10 * 60_000).toISOString(), NOW), 10);
   assertEquals(
     minutesLeft(new Date(NOW + 10 * 60_000 - 20_000).toISOString(), NOW),
@@ -511,7 +512,7 @@ const attempt = (over: Partial<AttemptFacts> = {}): AttemptFacts => ({
   ...over,
 });
 
-Deno.test("the dialog shows exactly what the server has returned: starting, a code and an address, a link, the machine itself, and each end", () => {
+test("the dialog shows exactly what the server has returned: starting, a code and an address, a link, the machine itself, and each end", () => {
   const view = (
     attempt: AttemptFacts | null,
     agent: CodingAgent = "claude",
@@ -714,7 +715,7 @@ Deno.test("the dialog shows exactly what the server has returned: starting, a co
   }
 });
 
-Deno.test("polling stops at the four ends and only there", () => {
+test("polling stops at the four ends and only there", () => {
   for (const state of ["completed", "failed", "expired", "canceled"]) {
     assertEquals(attemptEnded(state), true, state);
   }
@@ -723,7 +724,7 @@ Deno.test("polling stops at the four ends and only there", () => {
   ) assertEquals(attemptEnded(state), false, state);
 });
 
-Deno.test("the header badge: Needs attention only for an otherwise Ready or Checking machine with an agent to sign in", () => {
+test("the header badge: Needs attention only for an otherwise Ready or Checking machine with an agent to sign in", () => {
   const signedIn = agentRows(["claude"], [
     binding({ lastCheckedAt: "2026-11-14T00:00:00.000Z" }),
   ], []);
@@ -757,7 +758,7 @@ Deno.test("the header badge: Needs attention only for an otherwise Ready or Chec
   assertEquals(pageBadge("ready", [], true), "ready");
 });
 
-Deno.test("failed checks that are only an agent's sign-in give that agent's banner; anything else leaves the generic one", () => {
+test("failed checks that are only an agent's sign-in give that agent's banner; anything else leaves the generic one", () => {
   const out = binding({ safeProblem: "AUTH" });
   const ok = binding({
     id: "00000000-0000-4000-8000-0000000000b2",
@@ -831,7 +832,7 @@ Deno.test("failed checks that are only an agent's sign-in give that agent's bann
   );
 });
 
-Deno.test("a reported signed-out agent reads signed out only after it was signed in once", () => {
+test("a reported signed-out agent reads signed out only after it was signed in once", () => {
   const found: ComponentFacts = {
     ...component("harness.claude"),
     agentKey: "claude_code",
@@ -854,7 +855,7 @@ const onMachine = (key: "claude_code" | "codex" | "pi"): ComponentFacts => ({
   agentKey: key,
 });
 
-Deno.test("a machine that reported no coding agent has no rows, whatever it used to advertise", () => {
+test("a machine that reported no coding agent has no rows, whatever it used to advertise", () => {
   assertEquals(
     agentRows(["claude", "codex"], [binding()], [], new Set(), true),
     [],
@@ -865,7 +866,7 @@ Deno.test("a machine that reported no coding agent has no rows, whatever it used
   );
 });
 
-Deno.test("rows keep the machine's agent order whatever order the reports arrive in", () => {
+test("rows keep the machine's agent order whatever order the reports arrive in", () => {
   const reports = [
     onMachine("pi"),
     onMachine("codex"),

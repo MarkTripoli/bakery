@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { StorageSettings } from "../../apps/web/src/api/client.ts";
 import {
   belowStored,
@@ -28,7 +29,7 @@ const SAVED: StorageSettings = {
   version: 3,
 };
 
-Deno.test("the draft shows saved limits in whole gigabytes and plain counts", () => {
+test("the draft shows saved limits in whole gigabytes and plain counts", () => {
   assertEquals(draftOf(SAVED), {
     organizationQuotaBytes: "100",
     projectQuotaBytes: "50",
@@ -43,7 +44,7 @@ Deno.test("the draft shows saved limits in whole gigabytes and plain counts", ()
   assertEquals(draftChanged(draftOf(SAVED), SAVED), false);
 });
 
-Deno.test("Bakery's defaults are the design's numbers", () => {
+test("Bakery's defaults are the design's numbers", () => {
   assertEquals(defaultDraft(), {
     organizationQuotaBytes: "100",
     projectQuotaBytes: "50",
@@ -57,7 +58,7 @@ Deno.test("Bakery's defaults are the design's numbers", () => {
   });
 });
 
-Deno.test("a field is wrong when it is not a whole number in range", () => {
+test("a field is wrong when it is not a whole number in range", () => {
   assertEquals(fieldProblem("trashRetentionDays", "abc", SAVED), "whole");
   assertEquals(fieldProblem("trashRetentionDays", "0", SAVED), "whole");
   assertEquals(fieldProblem("trashRetentionDays", "1.5", SAVED), "whole");
@@ -70,7 +71,7 @@ Deno.test("a field is wrong when it is not a whole number in range", () => {
   });
 });
 
-Deno.test("a save carries every limit in bytes, and an untouched one as it was saved", () => {
+test("a save carries every limit in bytes, and an untouched one as it was saved", () => {
   const odd = { ...SAVED, projectQuotaBytes: 12.5 * GIGABYTE };
   const put = putOf({ ...draftOf(odd), organizationQuotaBytes: "200" }, odd);
   assertEquals(put.organizationQuotaBytes, 200 * GIGABYTE);
@@ -83,7 +84,7 @@ Deno.test("a save carries every limit in bytes, and an untouched one as it was s
   assertEquals(fieldProblem("projectQuotaBytes", "12.5", odd), null);
 });
 
-Deno.test("the agent step limits take megabytes and a file count, and an empty box is the default", () => {
+test("the agent step limits take megabytes and a file count, and an empty box is the default", () => {
   assertEquals(fieldProblem("stepWriteBytes", "0", SAVED), "whole");
   assertEquals(fieldProblem("stepWriteBytes", "1048577", SAVED), "tooLarge");
   assertEquals(fieldProblem("stepWriteBytes", "512", SAVED), null);
@@ -109,7 +110,7 @@ Deno.test("the agent step limits take megabytes and a file count, and an empty b
   assertEquals(emptied.stepWriteFiles, 2000);
 });
 
-Deno.test("a quota below what is stored is flagged, not refused", () => {
+test("a quota below what is stored is flagged, not refused", () => {
   assertEquals(
     belowStored({ ...draftOf(SAVED), organizationQuotaBytes: "50" }, SAVED),
     true,
@@ -122,7 +123,7 @@ Deno.test("a quota below what is stored is flagged, not refused", () => {
   );
 });
 
-Deno.test("sizes read in the largest unit that keeps one digit before the point", () => {
+test("sizes read in the largest unit that keeps one digit before the point", () => {
   assertEquals(sizeWords(13, "en"), { key: "files.size.bytes", value: "13" });
   assertEquals(sizeWords(1536, "en"), {
     key: "files.size.kilobytes",

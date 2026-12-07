@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   addProblems,
   addProgress,
@@ -25,7 +26,7 @@ const T0 = Date.parse("2026-01-01T00:00:00Z");
 const open = { state: "pending", expiresAt: "2026-01-01T00:10:00Z" };
 const used = { state: "consumed", expiresAt: "2026-01-01T00:10:00Z" };
 
-Deno.test("the settings ask for nothing the person must choose, and name no agent", () => {
+test("the settings ask for nothing the person must choose, and name no agent", () => {
   assertEquals(addProblems(initialAddAnswers), []);
   assertEquals(addProblems({ ...initialAddAnswers, slots: "0" }), [
     "slotsInvalid",
@@ -36,7 +37,7 @@ Deno.test("the settings ask for nothing the person must choose, and name no agen
   );
 });
 
-Deno.test("an empty name is left out, so the machine names itself", () => {
+test("an empty name is left out, so the machine names itself", () => {
   const input = commandInput({ name: "  ", slots: "2" });
   assertEquals(input, {
     capabilities: ["git", "shell", "web", "model"],
@@ -48,7 +49,7 @@ Deno.test("an empty name is left out, so the machine names itself", () => {
   );
 });
 
-Deno.test("the page waits, then says it is still waiting after two minutes", () => {
+test("the page waits, then says it is still waiting after two minutes", () => {
   assertEquals(
     addProgress({
       enrollment: open,
@@ -69,7 +70,7 @@ Deno.test("the page waits, then says it is still waiting after two minutes", () 
   );
 });
 
-Deno.test("a used command is checking until the machine is ready or needs attention", () => {
+test("a used command is checking until the machine is ready or needs attention", () => {
   const at = { now: T0 + 1000, waitingSince: T0 };
   assertEquals(addProgress({ enrollment: used, worker: null, ...at }), {
     kind: "checking",
@@ -86,7 +87,7 @@ Deno.test("a used command is checking until the machine is ready or needs attent
   );
 });
 
-Deno.test("an unused command that ran out, or was canceled, says so", () => {
+test("an unused command that ran out, or was canceled, says so", () => {
   assertEquals(
     addProgress({
       enrollment: open,
@@ -107,13 +108,13 @@ Deno.test("an unused command that ran out, or was canceled, says so", () => {
   );
 });
 
-Deno.test("the time left reads as minutes and seconds", () => {
+test("the time left reads as minutes and seconds", () => {
   assertEquals(clockText("2026-01-01T00:10:00Z", T0), "10:00");
   assertEquals(clockText("2026-01-01T00:10:00Z", T0 + 545_000), "0:55");
   assertEquals(clockText("2026-01-01T00:10:00Z", T0 + 700_000), "0:00");
 });
 
-Deno.test("no add-a-machine string names a processor", async () => {
+test("no add-a-machine string names a processor", async () => {
   const strings = JSON.parse(
     await readFile("packages/i18n/locales/en.json", "utf8"),
   ) as Record<string, string>;

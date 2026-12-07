@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   imageAnchor,
@@ -8,7 +9,7 @@ import {
   textAnchor,
 } from "../../apps/web/src/pages/ArtifactCommentAnchor.model.ts";
 
-Deno.test("keeps fenced markdown whole when internal blank lines separate code", () => {
+test("keeps fenced markdown whole when internal blank lines separate code", () => {
   const source =
     "Before\n\n```ts\nconst first = 1;\n\nconst second = 2;\n```\n\nAfter";
 
@@ -21,7 +22,7 @@ Deno.test("keeps fenced markdown whole when internal blank lines separate code",
   ]);
 });
 
-Deno.test("preserves CRLF bytes when tokenizing markdown fences and paragraphs", () => {
+test("preserves CRLF bytes when tokenizing markdown fences and paragraphs", () => {
   const source =
     "Before\r\n\r\n~~~\r\ninside\r\n\r\nstill inside\r\n~~~\r\n\r\nAfter\r\n";
 
@@ -34,7 +35,7 @@ Deno.test("preserves CRLF bytes when tokenizing markdown fences and paragraphs",
   ]);
 });
 
-Deno.test("keeps the longer fence open when a shorter marker appears inside it", () => {
+test("keeps the longer fence open when a shorter marker appears inside it", () => {
   const source = "````\n```\n\ntext\n````\n\nNext";
 
   const blocks = markdownBlocks(source);
@@ -42,7 +43,7 @@ Deno.test("keeps the longer fence open when a shorter marker appears inside it",
   assertEquals(blocks, ["````\n```\n\ntext\n````", "Next"]);
 });
 
-Deno.test("captures exact multiline quote when a CRLF line range is selected", () => {
+test("captures exact multiline quote when a CRLF line range is selected", () => {
   const source = "first\r\nsecond 😀\r\nthird\r\n";
 
   const anchor = textAnchor(source, 1, 2);
@@ -55,7 +56,7 @@ Deno.test("captures exact multiline quote when a CRLF line range is selected", (
   });
 });
 
-Deno.test("rejects text range when it is reversed or outside immutable content", () => {
+test("rejects text range when it is reversed or outside immutable content", () => {
   const source = "one\ntwo";
 
   const anchors = [
@@ -67,7 +68,7 @@ Deno.test("rejects text range when it is reversed or outside immutable content",
   assertEquals(anchors, [null, null, null]);
 });
 
-Deno.test("derives each patch side and full revision hashes when a diff has added and removed lines", () => {
+test("derives each patch side and full revision hashes when a diff has added and removed lines", () => {
   const source =
     "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -2,2 +3,2 @@\n-old\n+new\n same";
   const version = {
@@ -118,7 +119,7 @@ Deno.test("derives each patch side and full revision hashes when a diff has adde
   assertEquals(anchors.every(isArtifactAnchor), true);
 });
 
-Deno.test("does not invent patch hashes when provenance is missing", () => {
+test("does not invent patch hashes when provenance is missing", () => {
   const source = "--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-old\n+new";
 
   const anchors = patchAnchors(source, {
@@ -129,7 +130,7 @@ Deno.test("does not invent patch hashes when provenance is missing", () => {
   assertEquals(anchors, []);
 });
 
-Deno.test("normalizes image percentages when a valid rectangle is selected", () => {
+test("normalizes image percentages when a valid rectangle is selected", () => {
   const region = { x: 25, y: 10, width: 50, height: 60 };
 
   const anchor = imageAnchor(region);
@@ -143,7 +144,7 @@ Deno.test("normalizes image percentages when a valid rectangle is selected", () 
   });
 });
 
-Deno.test("rejects image region when dimensions overflow or have no area", () => {
+test("rejects image region when dimensions overflow or have no area", () => {
   const regions = [
     { x: 80, y: 0, width: 30, height: 100 },
     { x: 0, y: 80, width: 100, height: 30 },
@@ -156,7 +157,7 @@ Deno.test("rejects image region when dimensions overflow or have no area", () =>
   assertEquals(anchors, [null, null, null, null]);
 });
 
-Deno.test("preserves nullable markdown context when canonical creation input is parsed", () => {
+test("preserves nullable markdown context when canonical creation input is parsed", () => {
   const anchor = {
     kind: "markdown",
     blockIndex: 0,

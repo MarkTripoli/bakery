@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import "../helpers/private-local-storage.ts";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   clearGitHubConnectHandoff,
   saveGitHubConnectHandoff,
@@ -26,7 +27,7 @@ function hold(overrides: Record<string, unknown> = {}) {
   );
 }
 
-Deno.test("a continuation returns its link once and forgets the whole attempt", () => {
+test("a continuation returns its link once and forgets the whole attempt", () => {
   hold();
   assertEquals(
     takeGitHubConnectUrl(ORGANIZATION, "authorizationUrl", NOW),
@@ -45,7 +46,7 @@ Deno.test("a continuation returns its link once and forgets the whole attempt", 
   assertEquals(sessionStorage.getItem(KEY), null);
 });
 
-Deno.test("an expired attempt yields nothing and is removed", () => {
+test("an expired attempt yields nothing and is removed", () => {
   hold({ expiresAt: "2026-10-28T11:59:59.000Z" });
   assertEquals(
     takeGitHubConnectUrl(ORGANIZATION, "authorizationUrl", NOW),
@@ -59,7 +60,7 @@ Deno.test("an expired attempt yields nothing and is removed", () => {
   );
 });
 
-Deno.test("another organization's attempt yields nothing and is removed", () => {
+test("another organization's attempt yields nothing and is removed", () => {
   hold();
   assertEquals(
     takeGitHubConnectUrl(
@@ -72,7 +73,7 @@ Deno.test("another organization's attempt yields nothing and is removed", () => 
   assertEquals(sessionStorage.getItem(KEY), null);
 });
 
-Deno.test("a stored link that does not point at github.com is never followed", () => {
+test("a stored link that does not point at github.com is never followed", () => {
   hold({ authorizationUrl: "https://evil.example/login/oauth/authorize" });
   assertEquals(
     takeGitHubConnectUrl(ORGANIZATION, "authorizationUrl", NOW),
@@ -91,7 +92,7 @@ Deno.test("a stored link that does not point at github.com is never followed", (
   assertEquals(sessionStorage.getItem(KEY), null);
 });
 
-Deno.test("saving keeps the attempt for this tab only", () => {
+test("saving keeps the attempt for this tab only", () => {
   clearGitHubConnectHandoff();
   assertEquals(
     saveGitHubConnectHandoff({

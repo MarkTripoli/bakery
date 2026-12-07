@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   blockKindOf,
   countSteps,
@@ -12,7 +13,7 @@ const step = (id: string, uses = "task.brief") => ({
   uses,
 });
 
-Deno.test("a straight line draws one card per step and is editable end to end", () => {
+test("a straight line draws one card per step and is editable end to end", () => {
   const tree = treeOf({
     steps: [step("brief"), step("review", "agent.review")],
   });
@@ -21,7 +22,7 @@ Deno.test("a straight line draws one card per step and is editable end to end", 
   assertEquals(stepsOfTree(tree).map((one) => one.id), ["brief", "review"]);
 });
 
-Deno.test("a branch draws its two arms as groups a person cannot change", () => {
+test("a branch draws its two arms as groups a person cannot change", () => {
   const tree = treeOf({
     steps: [{
       kind: "branch",
@@ -44,7 +45,7 @@ Deno.test("a branch draws its two arms as groups a person cannot change", () => 
   );
 });
 
-Deno.test("parallel lanes and a repeat draw as one group each", () => {
+test("parallel lanes and a repeat draw as one group each", () => {
   const parallel = treeOf({
     steps: [{
       kind: "parallel",
@@ -87,7 +88,7 @@ const groupOf = (definition: unknown) => {
   return node;
 };
 
-Deno.test("a repeat that repairs and ends in an independent review is a fix block with its limit", () => {
+test("a repeat that repairs and ends in an independent review is a fix block with its limit", () => {
   const group = groupOf({ steps: [fixLoop()] });
   assertEquals(group.label, "fix");
   assertEquals(group.max, 2);
@@ -95,7 +96,7 @@ Deno.test("a repeat that repairs and ends in an independent review is a fix bloc
   assertEquals(treeOf({ steps: [fixLoop()] }).stepCount, 4);
 });
 
-Deno.test("every other repeat keeps the word Repeat and carries no limit", () => {
+test("every other repeat keeps the word Repeat and carries no limit", () => {
   const plain = groupOf({
     steps: [{ kind: "repeat", max: 3, steps: [step("body")] }],
   });
@@ -130,7 +131,7 @@ Deno.test("every other repeat keeps the word Repeat and carries no limit", () =>
   assertEquals(seeded.label, "repeat");
 });
 
-Deno.test("a fix block with no readable limit is not named, so it never states a limit it lacks", () => {
+test("a fix block with no readable limit is not named, so it never states a limit it lacks", () => {
   for (const max of [undefined, 0, -1, 2.5, "3", null]) {
     const group = groupOf({ steps: [fixLoop({ max })] });
     assertEquals(group.label, "repeat", String(max));
@@ -138,7 +139,7 @@ Deno.test("a fix block with no readable limit is not named, so it never states a
   }
 });
 
-Deno.test("a sequence inside a sequence is flattened, not nested needlessly", () => {
+test("a sequence inside a sequence is flattened, not nested needlessly", () => {
   const tree = treeOf({
     steps: [{
       kind: "sequence",
@@ -149,14 +150,14 @@ Deno.test("a sequence inside a sequence is flattened, not nested needlessly", ()
   assertEquals(tree.nodes.every((node) => node.kind === "step"), true);
 });
 
-Deno.test("a wait draws as a group with nothing inside it, and counts no steps", () => {
+test("a wait draws as a group with nothing inside it, and counts no steps", () => {
   const tree = treeOf({ steps: [{ kind: "wait" }] });
   assertEquals(tree.stepCount, 0);
   assertEquals(tree.nodes[0].kind, "group");
   assertEquals(countSteps(tree.nodes[0]), 0);
 });
 
-Deno.test("an unknown node is drawn as an unknown step, never dropped", () => {
+test("an unknown node is drawn as an unknown step, never dropped", () => {
   // The owner's spec says a node is never dropped (section 8); design-ux ruled
   // the same on G2: a step a run would take must not vanish from the page.
   const tree = treeOf({
@@ -169,7 +170,7 @@ Deno.test("an unknown node is drawn as an unknown step, never dropped", () => {
   assertEquals(tree.stepCount, 1);
 });
 
-Deno.test("a node that is not an object is drawn as unreadable, and nothing crashes", () => {
+test("a node that is not an object is drawn as unreadable, and nothing crashes", () => {
   const tree = treeOf({ steps: ["not-a-node", 42] });
   assertEquals(tree.nodes.length, 2);
   assertEquals(
@@ -182,7 +183,7 @@ Deno.test("a node that is not an object is drawn as unreadable, and nothing cras
   assertEquals(treeOf(null).stepCount, 0);
 });
 
-Deno.test("an empty arm is still drawn, so a person can tell it from a missing one", () => {
+test("an empty arm is still drawn, so a person can tell it from a missing one", () => {
   // design-ux's ruling (comment 6917906748): both arms of a condition are
   // always drawn, and a group with no steps inside keeps its place.
   const tree = treeOf({
@@ -198,7 +199,7 @@ Deno.test("an empty arm is still drawn, so a person can tell it from a missing o
   assertEquals(parallel.stepCount, 0);
 });
 
-Deno.test("a step with no id and no type is drawn as unreadable, not dropped", () => {
+test("a step with no id and no type is drawn as unreadable, not dropped", () => {
   const tree = treeOf({ steps: [{ kind: "action" }] });
   assertEquals(tree.nodes.length, 1);
   const card = tree.nodes[0];
@@ -206,7 +207,7 @@ Deno.test("a step with no id and no type is drawn as unreadable, not dropped", (
   assertEquals(tree.stepCount, 1);
 });
 
-Deno.test("a step Bakery knows but the picker does not offer is edited in code", () => {
+test("a step Bakery knows but the picker does not offer is edited in code", () => {
   // A type the "Add a step" list does not offer, and a step carrying a setting
   // the panel cannot show, are drawn as cards marked "Edited in code" — not as
   // problems, and never as ordinary editable steps.
@@ -230,7 +231,7 @@ Deno.test("a step Bakery knows but the picker does not offer is edited in code",
   assertEquals(stepsOfTree(customRetry)[0].codeOnly, true);
 });
 
-Deno.test("only an unreadable list of steps draws no steps at all", () => {
+test("only an unreadable list of steps draws no steps at all", () => {
   // Case 3 of the ruling: the page says so in a notice. An empty list is a new
   // workflow, not an unreadable one.
   assertEquals(treeOf({}).unreadable, true);
@@ -242,7 +243,7 @@ Deno.test("only an unreadable list of steps draws no steps at all", () => {
   assertEquals(empty.straightLine, true);
 });
 
-Deno.test("a step that authors sealed or files is drawn as code-only (#448)", () => {
+test("a step that authors sealed or files is drawn as code-only (#448)", () => {
   const tree = treeOf({
     steps: [
       { ...step("sealed", "harness.implement"), sealed: true },
@@ -269,7 +270,7 @@ const eachLoop = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-Deno.test("a forEach is a For each item block with its limit and its steps drawn once", () => {
+test("a forEach is a For each item block with its limit and its steps drawn once", () => {
   const tree = treeOf({ steps: [step("brief"), eachLoop(), step("review")] });
   const group = tree.nodes[1];
   if (group.kind !== "group") throw new Error("expected a group");
@@ -281,7 +282,7 @@ Deno.test("a forEach is a For each item block with its limit and its steps drawn
   assertEquals(tree.straightLine, false);
 });
 
-Deno.test("a forEach with no readable limit is drawn without one, never with an invented one", () => {
+test("a forEach with no readable limit is drawn without one, never with an invented one", () => {
   for (const max of [undefined, 0, -1, 2.5, "12", null]) {
     const group = groupOf({ steps: [eachLoop({ max })] });
     assertEquals(group.label, "each");
@@ -289,7 +290,7 @@ Deno.test("a forEach with no readable limit is drawn without one, never with an 
   }
 });
 
-Deno.test("a forEach with no steps is an empty block, and one inside a repeat nests", () => {
+test("a forEach with no steps is an empty block, and one inside a repeat nests", () => {
   const empty = groupOf({ steps: [eachLoop({ steps: [] })] });
   assertEquals(empty.children.length, 0);
   const nested = groupOf({
@@ -302,7 +303,7 @@ Deno.test("a forEach with no steps is an empty block, and one inside a repeat ne
   assertEquals(inner.max, 1);
 });
 
-Deno.test("a repeat carries its own numbers and where they live (#419)", () => {
+test("a repeat carries its own numbers and where they live (#419)", () => {
   const tree = treeOf({
     steps: [
       {
@@ -333,7 +334,7 @@ Deno.test("a repeat carries its own numbers and where they live (#419)", () => {
   });
 });
 
-Deno.test("a repeat the editor cannot read its max for offers no numbers", () => {
+test("a repeat the editor cannot read its max for offers no numbers", () => {
   const tree = treeOf({
     steps: [{
       kind: "repeat",
@@ -373,7 +374,7 @@ const team = {
   },
 };
 
-Deno.test("a team route draws as one team box with its seats, entry seat first", () => {
+test("a team route draws as one team box with its seats, entry seat first", () => {
   const tree = treeOf({ steps: [step("brief"), team] });
   const box = tree.nodes[1];
   if (box.kind !== "group") throw new Error("the route must draw as a group");
@@ -400,7 +401,7 @@ Deno.test("a team route draws as one team box with its seats, entry seat first",
   assertEquals(tree.stepCount, 5);
 });
 
-Deno.test("a team route without an escalation falls back to its entry seat, as the compiler does", () => {
+test("a team route without an escalation falls back to its entry seat, as the compiler does", () => {
   const tree = treeOf({
     steps: [{ id: "t", route: { ...team.route, escalation: undefined } }],
   });
@@ -408,7 +409,7 @@ Deno.test("a team route without an escalation falls back to its entry seat, as t
   assertEquals(box.kind === "group" ? box.route?.escalation : null, "writer");
 });
 
-Deno.test("a compiled team route reads the same as the authored one", () => {
+test("a compiled team route reads the same as the authored one", () => {
   const tree = treeOf({
     steps: [{
       kind: "route",
