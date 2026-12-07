@@ -872,9 +872,10 @@ for (const trigger of ["the New task control", "the C key"] as const) {
       .toBeVisible();
     if (trigger === "the C key") await page.keyboard.press("c");
     else {
-      await page.getByRole("button", { name: /^New( task)?\b/ })
-        .or(page.getByRole("link", { name: /^New( task)?\b/ }))
-        .first().click();
+      if (isMobile) {
+        await page.getByRole("button", { name: "Open navigation" }).click();
+      }
+      await page.getByRole("button", { name: /^New task/ }).click();
     }
     await expect(field.title(page)).toHaveValue("");
     await expect(field.description(page)).toHaveValue("");

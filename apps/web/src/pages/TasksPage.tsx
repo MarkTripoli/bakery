@@ -144,7 +144,8 @@ export function TasksPage(
   const scopeKey = `${scope.sessionGeneration}:${scope.organizationId}`;
   const navigate = useNavigate();
   const held = useRouterState({
-    select: (state) => state.location.state.queuedTask,
+    select: (state) =>
+      (state.resolvedLocation ?? state.location).state.queuedTask,
   });
   const queued = held?.scopeKey === scopeKey ? held : null;
   const draft = useMemo(
