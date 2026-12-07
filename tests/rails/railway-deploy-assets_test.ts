@@ -150,6 +150,8 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
   const files = [
     "apps/server/Dockerfile",
     "apps/web/Dockerfile",
+    "apps/worker/Dockerfile",
+    ".devcontainer/Dockerfile",
     "infra/railway/inngest.Dockerfile",
   ];
   const digests = new Map<string, Set<string>>();
@@ -182,7 +184,7 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
   )?.[1];
   assert(nodeVersion);
   assert(
-    devcontainer.includes(`NODE_VERSION=${nodeVersion}`),
+    devcontainer.includes(`FROM node:${nodeVersion}-`),
     "the Node version of the images must match .devcontainer",
   );
   const railwayInngest = await read("infra/railway/inngest.Dockerfile");
