@@ -14,6 +14,7 @@ import {
 } from "../../scripts/ui-css.ts";
 import {
   type PaperManifest as PaperTokenManifest,
+  render,
   type TokenManifest,
   validateManifest,
   validatePaperAlignment,
@@ -180,6 +181,86 @@ test("token validator rejects unknown value keys", async () => {
     Error,
     "Unknown or incomplete token value keys",
   );
+});
+
+test("a conditional token keeps its theme shape and a known condition", async () => {
+  const role = {
+    id: "glass.card",
+    cssVariable: "--card",
+    category: "color",
+    values: { light: "#fff", dark: "#000" },
+  };
+  await assertRejects(
+    () =>
+      validateManifest({
+        ...valid,
+        roles: [{
+          ...role,
+          conditions: { reducedTransparency: { value: "#111" } },
+        }],
+      }),
+    Error,
+    "condition keys do not match",
+  );
+  await assertRejects(
+    () =>
+      validateManifest({
+        ...valid,
+        roles: [{ ...role, conditions: { tablet: role.values } as never }],
+      }),
+    Error,
+    "Unknown token condition",
+  );
+});
+
+test("phone and reduced transparency values are generated after the themes", () => {
+  const { css, theme } = render({
+    ...valid,
+    roles: [
+      {
+        id: "glass.ui-scale",
+        cssVariable: "--ui-scale",
+        category: "size",
+        values: { value: "0.875" },
+        conditions: { phone: { value: "1" } },
+      },
+      {
+        id: "glass.card",
+        cssVariable: "--card",
+        category: "color",
+        values: { light: "#ffffff94", dark: "#ffffff0b" },
+        conditions: {
+          reducedTransparency: { light: "#ffffff", dark: "#101112" },
+        },
+      },
+    ],
+  });
+  assert(
+    css.includes(
+      "@media (max-width: 767px) {\n  :root {\n    --ui-scale: 1;\n  }\n}",
+    ),
+  );
+  const reduced = theme.slice(
+    theme.indexOf("@media (prefers-reduced-transparency: reduce)"),
+  );
+  assert(theme.indexOf('[data-theme="dark"]') < theme.indexOf("@media"));
+  assert(reduced.includes("--card: #ffffff;"));
+  assert(reduced.includes("--card: #101112;"));
+});
+
+test("every see-through glass surface turns solid under reduced transparency", async () => {
+  const manifest = JSON.parse(
+    await read("docs/technical-design/ui-baselines/tokens.json"),
+  ) as TokenManifest;
+  const surfaces = ["--card", "--smoke", "--popover", "--sidebar"];
+  for (const name of surfaces) {
+    const role = manifest.roles.find((r) => r.cssVariable === name);
+    const solid = role?.conditions?.reducedTransparency;
+    assert(solid, `${name} has no reduced transparency value`);
+    for (const theme of ["light", "dark"] as const) {
+      assert(/^#[0-9a-f]{6}$/i.test(solid[theme]!), `${name} ${theme}`);
+    }
+  }
 });
 
 test("pinned colour roles resolve to the Paper token export", async () => {
