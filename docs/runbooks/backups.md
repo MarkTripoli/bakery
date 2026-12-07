@@ -461,8 +461,8 @@ the same set reads the same ones. A missing object, one with another size or
 hash, or a bucket it cannot reach fails `references` with a message that names
 the object by its digest (or the plugin and version) and what to do. The drill
 host needs outbound HTTPS to `*.r2.cloudflarestorage.com`; `restore-drill.sh`
-limits the TCP connections opened by the drill's node process and by node
-processes it starts to that host and the reporting API host
+limits the TCP connections opened by the drill's node process to that host
+and the reporting API host
 (`scripts/deploy/net-fence.mjs`).
 
 When the drill names an object missing from the bucket because the installation
