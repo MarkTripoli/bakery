@@ -22,7 +22,9 @@ export function NewTaskQueued(
         {actions === undefined
           ? null
           : <ShellSlot name="actions">{actions}</ShellSlot>}
-        <UI.Heading>{t("tasks.composer.queuedHeading")}</UI.Heading>
+        <UI.Heading level="page">
+          {t("tasks.composer.queuedHeading")}
+        </UI.Heading>
         <UI.InlineNotice tone="success">
           {t("tasks.composer.queued", { title: task.title })}
         </UI.InlineNotice>

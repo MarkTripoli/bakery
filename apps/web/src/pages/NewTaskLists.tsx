@@ -71,7 +71,7 @@ export function RecentTasks() {
     <UI.ListSection flush title={t("tasks.composer.recent.title")}>
       {tasks !== undefined
         ? tasks.length === 0
-          ? <UI.EmptyState title={t("shell.states.emptyTitle")} />
+          ? <UI.Text variant="muted">{t("shell.states.emptyTitle")}</UI.Text>
           : tasks.map((task) => {
             const stage = task.stopped ? "stopped" : task.status;
             return (

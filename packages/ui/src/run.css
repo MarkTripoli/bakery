@@ -58,14 +58,6 @@
   min-block-size: var(--target-coarse);
   padding: var(--space-2-5) var(--space-4);
 }
-.ui-run-card__actions .ui-link--button {
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  margin-block: var(--space-0);
-}
-.ui-run-card__actions .ui-link--button::before {
-  content: none;
-}
 .ui-run-card--row h2 {
   font: var(--text-list);
 }

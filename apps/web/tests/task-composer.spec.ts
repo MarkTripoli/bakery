@@ -886,10 +886,19 @@ for (const trigger of ["the New task control", "the C key"] as const) {
 test("the confirmation keeps All tasks beside its heading on desktop", async ({ page, isMobile }) => {
   await mockComposer(page);
   await page.goto("/tasks/new");
+  const size = (element: Locator) =>
+    element.evaluate((node) => getComputedStyle(node).fontSize);
+  const asked = await size(
+    page.getByRole("heading", { name: "What should be done?" }),
+  );
   await fill(page);
   await field.start(page).click();
-  await expect(page.getByRole("heading", { name: "Task queued" }))
-    .toBeVisible();
+  const queued = page.getByRole("heading", { level: 1, name: "Task queued" });
+  await expect(queued).toBeVisible();
+  expect(await size(queued)).toBe(asked);
+  const open = page.getByRole("link", { name: "Open task", exact: true });
+  await expect(open).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(open).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByRole("link", { name: "All tasks", exact: true }))
     .toHaveCount(isMobile ? 0 : 1);
 });
@@ -922,7 +931,15 @@ test("Recent tasks says when there is nothing yet", async ({ page }) => {
   await page.goto("/tasks/new");
   await expect(page.getByRole("heading", { name: "Recent tasks" }))
     .toBeVisible();
-  await expect(page.getByText("Nothing here yet")).toBeVisible();
+  const empty = page.getByText("Nothing here yet");
+  await expect(empty).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing here yet" }))
+    .toHaveCount(0);
+  const [title, line] = await Promise.all([
+    page.getByRole("heading", { name: "Recent tasks" }).boundingBox(),
+    empty.boundingBox(),
+  ]);
+  expect(Math.abs(line!.x - title!.x)).toBeLessThanOrEqual(1);
 });
 
 test("Recent tasks that did not load offers Try again", async ({ page }) => {
