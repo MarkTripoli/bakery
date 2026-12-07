@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   defaultProviderKey,
   DESTINATION_PROVIDERS,
@@ -6,7 +7,7 @@ import {
   otlpProvider,
 } from "../../apps/server/src/platform/telemetry-destinations/index.ts";
 
-Deno.test("every provider has a unique key and plain words, and delivers through a kind the server has", () => {
+test("every provider has a unique key and plain words, and delivers through a kind the server has", () => {
   const keys = DESTINATION_PROVIDERS.map((p) => p.key);
   assertEquals(new Set(keys).size, keys.length);
   for (const entry of DESTINATION_PROVIDERS) {
@@ -23,7 +24,7 @@ Deno.test("every provider has a unique key and plain words, and delivers through
   }
 });
 
-Deno.test("a kind's default provider is its first, and an unknown key is not a provider", () => {
+test("a kind's default provider is its first, and an unknown key is not a provider", () => {
   assertEquals(defaultProviderKey("otlp"), "opentelemetry");
   assertEquals(defaultProviderKey("someday"), "someday");
   assertEquals(destinationProvider("splunk"), undefined);

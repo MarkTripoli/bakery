@@ -12,6 +12,47 @@ const EQUAL_ONLY_AS_ITSELF = [
   WeakRef,
 ];
 
+function isPlainContainer(value: unknown): value is object {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || prototype === Object.prototype ||
+    prototype === Array.prototype || prototype === Map.prototype ||
+    prototype === Set.prototype;
+}
+
+function withObjectPrototypes(
+  value: unknown,
+  copies = new Map<object, unknown>(),
+): unknown {
+  if (!isPlainContainer(value)) return value;
+  const known = copies.get(value);
+  if (known !== undefined) return known;
+  const copy = (inner: unknown) => withObjectPrototypes(inner, copies);
+  if (value instanceof Map) {
+    const map = new Map();
+    copies.set(value, map);
+    for (const [key, inner] of value) map.set(copy(key), copy(inner));
+    return map;
+  }
+  if (value instanceof Set) {
+    const set = new Set();
+    copies.set(value, set);
+    for (const inner of value) set.add(copy(inner));
+    return set;
+  }
+  const result = Array.isArray(value) ? new Array(value.length) : {};
+  copies.set(value, result);
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+    if (!descriptor.enumerable) continue;
+    Object.defineProperty(result, key, {
+      ...descriptor,
+      ...("value" in descriptor ? { value: copy(descriptor.value) } : {}),
+    });
+  }
+  return result;
+}
+
 function comparedKeys(value: object): PropertyKey[] {
   const prototype = Object.getPrototypeOf(value);
   const own = Reflect.ownKeys(value);
@@ -135,9 +176,11 @@ export function assertEquals<T>(
   expected: T,
   message?: string,
 ): void {
-  nodeAssert.deepStrictEqual(actual, expected, message);
+  const left = withObjectPrototypes(actual);
+  const right = withObjectPrototypes(expected);
+  nodeAssert.deepStrictEqual(left, right, message);
   nodeAssert.ok(
-    !hidesADifference(actual, expected),
+    !hidesADifference(left, right),
     message ?? "Values differ in state node:assert does not compare",
   );
 }
@@ -147,9 +190,10 @@ export function assertNotEquals<T>(
   expected: T,
   message?: string,
 ): void {
+  const left = withObjectPrototypes(actual);
+  const right = withObjectPrototypes(expected);
   nodeAssert.ok(
-    !isDeepStrictEqual(actual, expected) ||
-      hidesADifference(actual, expected),
+    !isDeepStrictEqual(left, right) || hidesADifference(left, right),
     message ?? "Expected the values to differ",
   );
 }

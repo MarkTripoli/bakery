@@ -10,7 +10,8 @@
  * referenced version fits more" would pass with any delta at all and could
  * drift from the constant unnoticed.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTION_JOB_INPUT_BYTES_MAX,
   STEP_OUTPUT_ALLOWANCE_BYTES,
@@ -36,7 +37,7 @@ function withAllowance(input: unknown): unknown {
   };
 }
 
-Deno.test("the step-output allowance is the budget it was chosen as", () => {
+test("the step-output allowance is the budget it was chosen as", () => {
   // Pinned as a literal on purpose. Every other assertion here imports the
   // constant, so they stay true if it drifts - this one is what makes a change
   // to the budget a deliberate act that updates the test, rather than a silent
@@ -45,7 +46,7 @@ Deno.test("the step-output allowance is the budget it was chosen as", () => {
   assertEquals(EXECUTION_JOB_INPUT_BYTES_MAX, 100_000);
 });
 
-Deno.test("the step-output allowance is exactly what lets a referencing step fit", () => {
+test("the step-output allowance is exactly what lets a referencing step fit", () => {
   // The allowance is reserved, so the largest literal that fits is the ceiling
   // less the allowance and the bytes its own key costs - and one byte more is
   // refused.
@@ -69,7 +70,7 @@ Deno.test("the step-output allowance is exactly what lets a referencing step fit
   );
 });
 
-Deno.test("the allowance buys exactly the constant, not merely more", () => {
+test("the allowance buys exactly the constant, not merely more", () => {
   // A step that resolved its input carries the identifier as bytes; a step that
   // could not carries the allowance instead. The difference between the two
   // measurements is the constant itself.

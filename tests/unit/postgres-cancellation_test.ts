@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type PgDatabase,
   withPgTransaction,
@@ -29,7 +30,7 @@ function poolFixture(rollbackError?: Error) {
   return { pool, released, counts: () => ({ commits, rollbacks, queries }) };
 }
 
-Deno.test("successful non-aborted transactions keep their pooled connection reusable", async () => {
+test("successful non-aborted transactions keep their pooled connection reusable", async () => {
   const fixture = poolFixture();
   const result = await withPgTransaction(
     fixture.pool,
@@ -41,7 +42,7 @@ Deno.test("successful non-aborted transactions keep their pooled connection reus
   assertEquals(fixture.released, [undefined]);
 });
 
-Deno.test("abort after a settled query rolls back and discards the backend", async () => {
+test("abort after a settled query rolls back and discards the backend", async () => {
   const fixture = poolFixture();
   const abort = new AbortController();
   const error = await assertRejects(() =>
@@ -58,7 +59,7 @@ Deno.test("abort after a settled query rolls back and discards the backend", asy
   assertEquals(fixture.released[0]?.name, "AbortError");
 });
 
-Deno.test("already aborted work never starts and its connection is discarded", async () => {
+test("already aborted work never starts and its connection is discarded", async () => {
   const fixture = poolFixture();
   const abort = new AbortController();
   abort.abort();
@@ -74,7 +75,7 @@ Deno.test("already aborted work never starts and its connection is discarded", a
   assertEquals(fixture.released[0]?.name, "AbortError");
 });
 
-Deno.test("rollback failure keeps its discard reason without replacing the work error", async () => {
+test("rollback failure keeps its discard reason without replacing the work error", async () => {
   const rollbackError = new Error("ROLLBACK_FAILED");
   const fixture = poolFixture(rollbackError);
   const abort = new AbortController();

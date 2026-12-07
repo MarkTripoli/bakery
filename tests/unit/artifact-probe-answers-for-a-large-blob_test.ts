@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
   contractSchemas,
@@ -35,7 +36,7 @@ function contextOver(version: { size: number; blobId: string | null }) {
   } as unknown as ActionContext;
 }
 
-Deno.test("a blob-backed version above the inline limit reads as not probed yet, not as a server error", async () => {
+test("a blob-backed version above the inline limit reads as not probed yet, not as a server error", async () => {
   const handlers = createArtifactReadHandlers("secret");
   const answer = await handlers.readArtifactProbe(
     contextOver({ size: MAX_ARTIFACT_BYTES + 2_000_000, blobId: BLOB_ID }),
@@ -44,7 +45,7 @@ Deno.test("a blob-backed version above the inline limit reads as not probed yet,
   assertEquals(contractSchemas.ArtifactProbeAnswer.parse(answer).status, null);
 });
 
-Deno.test("a blob-backed version above the inline limit still has a reference", async () => {
+test("a blob-backed version above the inline limit still has a reference", async () => {
   const handlers = createArtifactReadHandlers("secret");
   const reference = await handlers.readArtifactVersionReference(
     contextOver({ size: MAX_ARTIFACT_BYTES + 2_000_000, blobId: BLOB_ID }),
@@ -52,7 +53,7 @@ Deno.test("a blob-backed version above the inline limit still has a reference", 
   assertEquals(reference.sizeBytes, MAX_ARTIFACT_BYTES + 2_000_000);
 });
 
-Deno.test("an inline version above the limit is still refused", async () => {
+test("an inline version above the limit is still refused", async () => {
   const handlers = createArtifactReadHandlers("secret");
   const error = await assertRejects(
     () =>

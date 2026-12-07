@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createFolderGrant,
@@ -44,7 +45,7 @@ const agents: [string, Record<string, unknown>][] = [
 
 for (const [action, handler] of handlers) {
   for (const [who, over] of agents) {
-    Deno.test(`${who} cannot ${action}, and the database is never touched`, async () => {
+    test(`${who} cannot ${action}, and the database is never touched`, async () => {
       const error = await assertRejects(
         () => handler(context(over)),
         StandardError,
@@ -53,7 +54,7 @@ for (const [action, handler] of handlers) {
     });
   }
 
-  Deno.test(`a person reaches the database to ${action}`, async () => {
+  test(`a person reaches the database to ${action}`, async () => {
     await assertRejects(
       () => handler(context()),
       Error,

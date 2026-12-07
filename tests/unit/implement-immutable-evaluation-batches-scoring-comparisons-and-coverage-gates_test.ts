@@ -5,7 +5,8 @@
  * AC4: every required case and scorer needs a measured result to pass.
  */
 
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   BatchState,
   compareBatches,
@@ -38,7 +39,7 @@ function r(
 }
 const all = { requireAllPassed: true, minPassRate: null };
 
-Deno.test("AC4: a complete compatible suite passes only when every required result is measured", () => {
+test("AC4: a complete compatible suite passes only when every required result is measured", () => {
   const done = [r("a", "passed"), r("b", "passed")];
   assertEquals(settledState(done, false), BatchState.Completed);
   assertEquals(judgeGate(done, all, BatchState.Completed).decision, "met");
@@ -61,7 +62,7 @@ Deno.test("AC4: a complete compatible suite passes only when every required resu
   );
 });
 
-Deno.test("AC2: error, unscored, canceled, skipped and missing keep the gate from passing", () => {
+test("AC2: error, unscored, canceled, skipped and missing keep the gate from passing", () => {
   for (
     const state of [
       "error",
@@ -92,7 +93,7 @@ Deno.test("AC2: error, unscored, canceled, skipped and missing keep the gate fro
   );
 });
 
-Deno.test("an empty, running or canceled batch cannot pass", () => {
+test("an empty, running or canceled batch cannot pass", () => {
   assertEquals(
     judgeGate([], all, BatchState.Completed).decision,
     "cannot_be_judged",
@@ -107,7 +108,7 @@ Deno.test("an empty, running or canceled batch cannot pass", () => {
   assertEquals(settledState(done, true), BatchState.Canceled);
 });
 
-Deno.test("coverage counts every state and measured of required, baseline apart", () => {
+test("coverage counts every state and measured of required, baseline apart", () => {
   const c = coverage([
     r("a", "passed"),
     r("b", "error"),
@@ -132,7 +133,7 @@ const pins = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-Deno.test("AC3: incompatible batches are refused with one reason", () => {
+test("AC3: incompatible batches are refused with one reason", () => {
   assertEquals(compatibility(pins(), pins()), { compatible: true });
   assertEquals(
     compatibility(
@@ -160,7 +161,7 @@ Deno.test("AC3: incompatible batches are refused with one reason", () => {
   );
 });
 
-Deno.test("AC3: a compatible comparison never fabricates a change, and lists unpaired cases", () => {
+test("AC3: a compatible comparison never fabricates a change, and lists unpaired cases", () => {
   const left = [r("a", "passed"), r("b", "failed"), r("c", "passed")];
   const right = [r("a", "passed"), r("b", "passed"), r("d", "passed")];
   const out = compareBatches(left, right);
@@ -185,7 +186,7 @@ Deno.test("AC3: a compatible comparison never fabricates a change, and lists unp
   }]);
 });
 
-Deno.test("#75: a comparison carries each case's name and each scorer's slug, so one read can show them", () => {
+test("#75: a comparison carries each case's name and each scorer's slug, so one read can show them", () => {
   const out = compareBatches(
     [r("a", "passed"), r("c", "failed")],
     [r("a", "failed"), r("d", "passed")],
@@ -220,7 +221,7 @@ Deno.test("#75: a comparison carries each case's name and each scorer's slug, so
   }]);
 });
 
-Deno.test("#75: a comparison row with no known name is refused rather than shown blank", () => {
+test("#75: a comparison row with no known name is refused rather than shown blank", () => {
   const out = compareBatches([r("a", "passed")], [r("a", "passed")]);
   assertThrows(() =>
     nameComparison(out, { cases: new Map(), scorers: new Map([["s", "x"]]) })

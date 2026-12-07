@@ -1,4 +1,5 @@
-import { assertEquals, assertInstanceOf } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertInstanceOf } from "../helpers/assert.ts";
 import {
   ApiProblemError,
   createBakeryClient,
@@ -21,7 +22,7 @@ function serverUnprocessable(path: readonly (string | number)[], code: string) {
   });
 }
 
-Deno.test("real server problem with array issue paths yields issueCodes", async () => {
+test("real server problem with array issue paths yields issueCodes", async () => {
   const response = serverUnprocessable(
     ["secretAccessKey"],
     "credentials_rejected",
@@ -40,7 +41,7 @@ Deno.test("real server problem with array issue paths yields issueCodes", async 
   assertEquals(error.problem.issueCodes, ["credentials_rejected"]);
 });
 
-Deno.test("web client surfaces issueCodes from the real server shape", async () => {
+test("web client surfaces issueCodes from the real server shape", async () => {
   const client = createBakeryApiClient({
     baseUrl: BASE,
     fetchImpl: (() =>
@@ -58,7 +59,7 @@ Deno.test("web client surfaces issueCodes from the real server shape", async () 
   assertEquals(result.error.problem.issueCodes, ["bucket_unreachable"]);
 });
 
-Deno.test("string issue paths still validate", async () => {
+test("string issue paths still validate", async () => {
   const problem = toProblem(unprocessable([], "credentials_rejected"), {
     requestId: crypto.randomUUID(),
     traceId: crypto.randomUUID(),

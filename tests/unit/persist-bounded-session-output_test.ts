@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   assertDescribedSchema,
   contractSchemas,
@@ -9,7 +10,7 @@ import {
   OutputPartSchema,
   outputSequenceSchema,
 } from "../../packages/contracts/src/output.ts";
-Deno.test("output numerical and UTF-8 envelope bounds retain meaningful recursive descriptions", () => {
+test("output numerical and UTF-8 envelope bounds retain meaningful recursive descriptions", () => {
   for (
     const schema of [
       OutputBatchSchema,

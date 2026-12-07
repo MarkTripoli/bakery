@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
 import { createDefaultInngestFunctions } from "../../apps/server/src/modules/execution/inngest-http.ts";
 import { readInngestRuntimeConfig } from "@bakery/config";
@@ -36,7 +37,7 @@ function productionFunctions() {
   return captured;
 }
 
-Deno.test("the export worker is in the production function list", () => {
+test("the export worker is in the production function list", () => {
   const functions = productionFunctions();
   const exportFunction = functions.find((f) => f.id === EXPORT_FUNCTION_ID);
   assertEquals(
@@ -46,7 +47,7 @@ Deno.test("the export worker is in the production function list", () => {
   );
 });
 
-Deno.test("the export worker fires on a schedule, not on an event nobody sends", () => {
+test("the export worker fires on a schedule, not on an event nobody sends", () => {
   const functions = productionFunctions();
   const exportFunction = functions.find((f) => f.id === EXPORT_FUNCTION_ID);
   const triggers = exportFunction?.triggers as

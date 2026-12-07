@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   parsePublicationConditions,
   publicationEvidenceRefusals,
@@ -41,7 +42,7 @@ const approved: Row = {
   metadata: { documentVerdict: "approve" },
 };
 
-Deno.test("evidence written against the head with the stated verdict passes the gate", async () => {
+test("evidence written against the head with the stated verdict passes the gate", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading(approved),
@@ -51,7 +52,7 @@ Deno.test("evidence written against the head with the stated verdict passes the 
   );
 });
 
-Deno.test("a version that is not current is refused, whatever it says", async () => {
+test("a version that is not current is refused, whatever it says", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading({ ...approved, publicationStatus: "refused" }),
@@ -61,7 +62,7 @@ Deno.test("a version that is not current is refused, whatever it says", async ()
   );
 });
 
-Deno.test("evidence written against another commit is refused as stale", async () => {
+test("evidence written against another commit is refused as stale", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading({ ...approved, subjectHeadSha: OTHER_HEAD }),
@@ -71,7 +72,7 @@ Deno.test("evidence written against another commit is refused as stale", async (
   );
 });
 
-Deno.test("evidence that names no commit is refused as stale, never trusted", async () => {
+test("evidence that names no commit is refused as stale, never trusted", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading({ ...approved, subjectHeadSha: null }),
@@ -81,7 +82,7 @@ Deno.test("evidence that names no commit is refused as stale, never trusted", as
   );
 });
 
-Deno.test("a verdict that is not the required one names the unmet fact", async () => {
+test("a verdict that is not the required one names the unmet fact", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading({
@@ -94,7 +95,7 @@ Deno.test("a verdict that is not the required one names the unmet fact", async (
   );
 });
 
-Deno.test("a document with no stated verdict cannot meet a status condition", async () => {
+test("a document with no stated verdict cannot meet a status condition", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading({ ...approved, metadata: {} }),
@@ -104,7 +105,7 @@ Deno.test("a document with no stated verdict cannot meet a status condition", as
   );
 });
 
-Deno.test("a claimed fact in the metadata is not read as a fact", async () => {
+test("a claimed fact in the metadata is not read as a fact", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading({
@@ -117,7 +118,7 @@ Deno.test("a claimed fact in the metadata is not read as a fact", async () => {
   );
 });
 
-Deno.test("phaseCount reads the numbered phases the server found", async () => {
+test("phaseCount reads the numbered phases the server found", async () => {
   const row = {
     ...approved,
     metadata: { documentPhases: [{ number: 1, title: "One" }] },
@@ -138,7 +139,7 @@ Deno.test("phaseCount reads the numbered phases the server found", async () => {
   );
 });
 
-Deno.test("a version of another task, or with another digest, is refused as unknown", async () => {
+test("a version of another task, or with another digest, is refused as unknown", async () => {
   assertEquals(
     await publicationEvidenceRefusals(
       transactionReading(undefined),
@@ -155,7 +156,7 @@ Deno.test("a version of another task, or with another digest, is refused as unkn
   );
 });
 
-Deno.test("conditions without evidence refuse, and a malformed condition refuses", async () => {
+test("conditions without evidence refuse, and a malformed condition refuses", async () => {
   const none = { ...request(["status=approve"]), evidence: [] };
   assertEquals(
     await publicationEvidenceRefusals(transactionReading(undefined), none),
@@ -174,7 +175,7 @@ Deno.test("conditions without evidence refuse, and a malformed condition refuses
   assertEquals(parsePublicationConditions(["a=b=c"]), null);
 });
 
-Deno.test("no evidence and no conditions asks nothing of the gate", async () => {
+test("no evidence and no conditions asks nothing of the gate", async () => {
   assertEquals(
     await publicationEvidenceRefusals(transactionReading(undefined), {
       ...request([]),

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   activateDeployedIntegrations,
   type AuthoritySnapshot,
@@ -172,7 +173,7 @@ const post = {
   marker: "[bkr-00000001]",
 };
 
-Deno.test("the Slack scopes become the permission levels the gate compares", () => {
+test("the Slack scopes become the permission levels the gate compares", () => {
   assertEquals(
     grantedScopes(slackServerProvider.impl.connect, {
       access_token: "x",
@@ -197,7 +198,7 @@ Deno.test("the Slack scopes become the permission levels the gate compares", () 
   );
 });
 
-Deno.test("every Linear scope is kept at its highest level", () => {
+test("every Linear scope is kept at its highest level", () => {
   assertEquals(
     grantedScopes(linearServerProvider.impl.connect, {
       access_token: "x",
@@ -217,7 +218,7 @@ Deno.test("every Linear scope is kept at its highest level", () => {
   );
 });
 
-Deno.test("opening a DM posts the user to conversations.open and answers the channel", async () => {
+test("opening a DM posts the user to conversations.open and answers the channel", async () => {
   const gate = setup(() => ({ ok: true, channel: { id: DM } }));
   assertEquals(await gate.execute(SLACK_DM_OPEN, { userId: "U0PERSON" }), {
     channelId: DM,
@@ -231,7 +232,7 @@ Deno.test("opening a DM posts the user to conversations.open and answers the cha
   assertEquals(gate.authorizations, ["Bearer xoxb-unit"]);
 });
 
-Deno.test("a post goes to chat.postMessage and answers the channel and timestamp", async () => {
+test("a post goes to chat.postMessage and answers the channel and timestamp", async () => {
   const gate = setup(() => ({ ok: true, channel: DM, ts: TS }));
   assertEquals(await gate.execute(SLACK_MESSAGE_POST, post), {
     channelId: DM,
@@ -245,7 +246,7 @@ Deno.test("a post goes to chat.postMessage and answers the channel and timestamp
   }]);
 });
 
-Deno.test("Slack's ok:false is a definite provider refusal naming Slack's reason", async () => {
+test("Slack's ok:false is a definite provider refusal naming Slack's reason", async () => {
   const gate = setup(() => ({ ok: false, error: "channel_not_found" }));
   const error = await assertRejects(
     () => gate.execute(SLACK_MESSAGE_POST, post),
@@ -261,7 +262,7 @@ Deno.test("Slack's ok:false is a definite provider refusal naming Slack's reason
   });
 });
 
-Deno.test("Slack's escaped text and rewritten links read back as the text that was sent", () => {
+test("Slack's escaped text and rewritten links read back as the text that was sent", () => {
   assertEquals(
     slackShownText(
       "Fish &amp; chips &lt;b&gt; see <https://example.com/a?b=1&amp;c=2> or <https://example.com|example.com>",
@@ -270,7 +271,7 @@ Deno.test("Slack's escaped text and rewritten links read back as the text that w
   );
 });
 
-Deno.test("an update whose text Slack stored escaped is confirmed", async () => {
+test("an update whose text Slack stored escaped is confirmed", async () => {
   const update = {
     channelId: DM,
     ts: TS,
@@ -290,7 +291,7 @@ Deno.test("an update whose text Slack stored escaped is confirmed", async () => 
   });
 });
 
-Deno.test("a post whose text does not carry its marker is refused before Slack is called", async () => {
+test("a post whose text does not carry its marker is refused before Slack is called", async () => {
   const gate = setup(() => ({ ok: true, channel: DM, ts: TS }));
   const error = await assertRejects(
     () =>
@@ -301,7 +302,7 @@ Deno.test("a post whose text does not carry its marker is refused before Slack i
   assertEquals(gate.sent, []);
 });
 
-Deno.test("an uncertain post is confirmed when recent history carries its marker", async () => {
+test("an uncertain post is confirmed when recent history carries its marker", async () => {
   const gate = setup(() => ({
     ok: true,
     messages: [
@@ -321,7 +322,7 @@ Deno.test("an uncertain post is confirmed when recent history carries its marker
   }]);
 });
 
-Deno.test("an uncertain thread post is confirmed by the thread's replies when only the thread carries its marker", async () => {
+test("an uncertain thread post is confirmed by the thread's replies when only the thread carries its marker", async () => {
   const thread = { ...post, channelId: "C0THREADS", threadTs: TS };
   const reply = "1700000002.000300";
   const gate = setup((request) =>
@@ -347,7 +348,7 @@ Deno.test("an uncertain thread post is confirmed by the thread's replies when on
   }]);
 });
 
-Deno.test("an uncertain post stays uncertain when no recent message carries its marker", async () => {
+test("an uncertain post stays uncertain when no recent message carries its marker", async () => {
   const gate = setup(() => ({
     ok: true,
     messages: [{ ts: TS, text: "A request needs you [bkr-00000009]" }],
@@ -357,7 +358,7 @@ Deno.test("an uncertain post stays uncertain when no recent message carries its 
   });
 });
 
-Deno.test("an update goes to chat.update and is confirmed by history showing the new text", async () => {
+test("an update goes to chat.update and is confirmed by history showing the new text", async () => {
   const update = { channelId: DM, ts: TS, text: "Answered" };
   const gate = setup((request) =>
     request.path === "/api/chat.update"
@@ -379,7 +380,7 @@ Deno.test("an update goes to chat.update and is confirmed by history showing the
   );
 });
 
-Deno.test("an uncertain DM open is confirmed by the bot's direct message with that user", async () => {
+test("an uncertain DM open is confirmed by the bot's direct message with that user", async () => {
   const gate = setup(() => ({
     ok: true,
     channels: [{ id: "D0OTHER", user: "U0SOMEONE" }, {
@@ -397,7 +398,7 @@ Deno.test("an uncertain DM open is confirmed by the bot's direct message with th
   assertEquals(gate.sent[0]!.query, "?types=im&limit=200");
 });
 
-Deno.test("an update whose sent text carries a link label and & < > is confirmed against Slack's stored form", async () => {
+test("an update whose sent text carries a link label and & < > is confirmed against Slack's stored form", async () => {
   const update = {
     channelId: DM,
     ts: TS,

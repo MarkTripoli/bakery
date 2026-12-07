@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { mainRouter } from "../../apps/server/src/main.ts";
@@ -24,7 +25,7 @@ function config(env: Record<string, string>) {
   });
 }
 
-Deno.test("a preview origin must not share a host with the app or its trusted origins", () => {
+test("a preview origin must not share a host with the app or its trusted origins", () => {
   const base = { BAKERY_PUBLIC_BASE_URL: "https://bakery.example" };
   assertEquals(config(base).artifactPreviewOrigin, undefined);
   assertEquals(
@@ -90,7 +91,7 @@ Deno.test("a preview origin must not share a host with the app or its trusted or
   );
 });
 
-Deno.test("a same-site subdomain preview cookie is host only, view scoped and secure", () => {
+test("a same-site subdomain preview cookie is host only, view scoped and secure", () => {
   const origin = "https://preview.bakery.example";
   assertEquals(previewCookieName(origin), "__Secure-bakery_artifact_preview");
   const cookie = previewSessionCookie(origin, sessionId, secret);
@@ -114,7 +115,7 @@ Deno.test("a same-site subdomain preview cookie is host only, view scoped and se
   assertEquals(PREVIEW_SESSION_TTL_SECONDS <= 300, true);
 });
 
-Deno.test("loopback http uses the plain cookie name without Secure", () => {
+test("loopback http uses the plain cookie name without Secure", () => {
   const origin = "http://localhost:8789";
   assertEquals(previewCookieName(origin), "bakery_artifact_preview");
   const attributes = previewSessionCookie(origin, sessionId, secret).split(
@@ -125,7 +126,7 @@ Deno.test("loopback http uses the plain cookie name without Secure", () => {
   assert(attributes.includes("SameSite=Lax"));
 });
 
-Deno.test("only the preview cookie is read, once, and only in its exact shape", () => {
+test("only the preview cookie is read, once, and only in its exact shape", () => {
   const origin = "https://preview.bakery.example";
   const name = previewCookieName(origin);
   assertEquals(
@@ -160,7 +161,7 @@ function dispatchApp(previewOrigin: string | undefined) {
   return app;
 }
 
-Deno.test("host dispatch sends the preview host to the preview handler and nowhere else", async () => {
+test("host dispatch sends the preview host to the preview handler and nowhere else", async () => {
   const app = dispatchApp("https://preview.bakery.example");
   const get = async (url: string) => {
     const response = await app.fetch(new Request(url));
@@ -199,7 +200,7 @@ Deno.test("host dispatch sends the preview host to the preview handler and nowhe
   );
 });
 
-Deno.test("without a preview origin the preview paths do not exist on any host", async () => {
+test("without a preview origin the preview paths do not exist on any host", async () => {
   const app = dispatchApp(undefined);
   for (
     const url of [
@@ -216,7 +217,7 @@ Deno.test("without a preview origin the preview paths do not exist on any host",
   );
 });
 
-Deno.test("only inert media types are previewable", () => {
+test("only inert media types are previewable", () => {
   for (
     const type of [
       "text/html",
@@ -240,7 +241,7 @@ Deno.test("only inert media types are previewable", () => {
   ) assert(!isPreviewableMediaType(type), type);
 });
 
-Deno.test("preview host match ignores case, port and a trailing dot", async () => {
+test("preview host match ignores case, port and a trailing dot", async () => {
   const app = dispatchApp("https://preview.example.test");
   const hits = async (url: string) =>
     await (await app.fetch(new Request(url))).text();
@@ -258,7 +259,7 @@ Deno.test("preview host match ignores case, port and a trailing dot", async () =
   assertEquals(await hits("https://preview.example.test.evil.test/x"), "app");
 });
 
-Deno.test("the listener router normalizes the preview host the same way", async () => {
+test("the listener router normalizes the preview host the same way", async () => {
   const stub = (name: string) => ({
     fetch: () => Promise.resolve(new Response(name)),
   });

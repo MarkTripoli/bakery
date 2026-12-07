@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import {
   createDesktopCors,
@@ -47,7 +48,7 @@ function preflight(origin: string, extra: Record<string, string> = {}) {
   });
 }
 
-Deno.test("a preflight from a configured desktop origin is answered without reaching a route", async () => {
+test("a preflight from a configured desktop origin is answered without reaching a route", async () => {
   const response = await app([DESKTOP]).fetch(preflight(DESKTOP));
   assertEquals(response.status, 204);
   assertEquals(response.headers.get("access-control-allow-origin"), DESKTOP);
@@ -66,7 +67,7 @@ Deno.test("a preflight from a configured desktop origin is answered without reac
   assertEquals(response.headers.get("access-control-allow-credentials"), null);
 });
 
-Deno.test("the origin is echoed and never a wildcard", async () => {
+test("the origin is echoed and never a wildcard", async () => {
   const origins = ["tauri://localhost", "https://tauri.localhost"];
   for (const origin of origins) {
     const response = await app(origins).fetch(preflight(origin));
@@ -75,7 +76,7 @@ Deno.test("the origin is echoed and never a wildcard", async () => {
   }
 });
 
-Deno.test("a real call from a desktop origin carries the origin, the exposed headers and Vary", async () => {
+test("a real call from a desktop origin carries the origin, the exposed headers and Vary", async () => {
   const response = await app([DESKTOP]).fetch(
     new Request("http://bakery.test/v1/me", {
       headers: { origin: DESKTOP, authorization: "Bearer bkd_x" },
@@ -92,7 +93,7 @@ Deno.test("a real call from a desktop origin carries the origin, the exposed hea
   assertEquals(response.headers.get("access-control-allow-credentials"), null);
 });
 
-Deno.test("an error is readable by the page: a refusal carries the origin too", async () => {
+test("an error is readable by the page: a refusal carries the origin too", async () => {
   const response = await app([DESKTOP]).fetch(
     new Request("http://bakery.test/v1/refused", {
       headers: { origin: DESKTOP },
@@ -102,7 +103,7 @@ Deno.test("an error is readable by the page: a refusal carries the origin too", 
   assertEquals(response.headers.get("access-control-allow-origin"), DESKTOP);
 });
 
-Deno.test("any other origin gets no CORS header, and a preflight from it is not answered", async () => {
+test("any other origin gets no CORS header, and a preflight from it is not answered", async () => {
   for (
     const origin of [
       "https://evil.example",
@@ -129,7 +130,7 @@ Deno.test("any other origin gets no CORS header, and a preflight from it is not 
   }
 });
 
-Deno.test("with no configured origins the middleware changes nothing", async () => {
+test("with no configured origins the middleware changes nothing", async () => {
   for (const origins of [undefined, []]) {
     const pre = await app(origins).fetch(preflight(DESKTOP));
     assert(pre.status !== 204);
@@ -143,7 +144,7 @@ Deno.test("with no configured origins the middleware changes nothing", async () 
   }
 });
 
-Deno.test("a request with no Origin header is untouched", async () => {
+test("a request with no Origin header is untouched", async () => {
   const response = await app([DESKTOP]).fetch(
     new Request("http://bakery.test/v1/me"),
   );
@@ -152,7 +153,7 @@ Deno.test("a request with no Origin header is untouched", async () => {
   assertEquals(response.headers.get("vary"), null);
 });
 
-Deno.test("a WebSocket upgrade from a desktop origin is left alone", async () => {
+test("a WebSocket upgrade from a desktop origin is left alone", async () => {
   const response = await app([DESKTOP]).fetch(
     new Request("http://bakery.test/v1/events", {
       headers: {
@@ -166,7 +167,7 @@ Deno.test("a WebSocket upgrade from a desktop origin is left alone", async () =>
   assertEquals(response.headers.get("access-control-allow-origin"), null);
 });
 
-Deno.test("a preflight is answered only when it asks for a method, so a plain OPTIONS is not CORS", async () => {
+test("a preflight is answered only when it asks for a method, so a plain OPTIONS is not CORS", async () => {
   const response = await app([DESKTOP]).fetch(
     new Request("http://bakery.test/v1/me", {
       method: "OPTIONS",
@@ -177,7 +178,7 @@ Deno.test("a preflight is answered only when it asks for a method, so a plain OP
   assertEquals(response.headers.get("access-control-allow-methods"), null);
 });
 
-Deno.test("an origin that only begins with, ends with or contains an allowed one is not allowed", async () => {
+test("an origin that only begins with, ends with or contains an allowed one is not allowed", async () => {
   const configured = ["tauri://localhost", "http://tauri.localhost"];
   // Exact membership, not a prefix, suffix or substring: each of these would pass a loose match.
   for (

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { REVIEW_LOOP_LIMITS } from "../../packages/contracts/src/review-evidence.ts";
@@ -24,7 +25,7 @@ async function document(source: unknown): Promise<WorkflowSemanticDocument> {
   return result.document;
 }
 
-Deno.test("a customer's own review and repair workflow freezes the bounds the built-in one does", async () => {
+test("a customer's own review and repair workflow freezes the bounds the built-in one does", async () => {
   const builtIn = planReviewLoopLimits(
     await document(FIXED_CODING_REVIEWED_PRESET.spec),
   );
@@ -44,7 +45,7 @@ Deno.test("a customer's own review and repair workflow freezes the bounds the bu
   assertEquals(custom, builtIn);
 });
 
-Deno.test("a customer's own repeat bound is what the loop is held to, never more than the built-in ceiling", async () => {
+test("a customer's own repeat bound is what the loop is held to, never more than the built-in ceiling", async () => {
   const bound = async (repairs: number) =>
     planReviewLoopLimits(
       await document(reviewedPlanDocument({
@@ -68,7 +69,7 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-Deno.test("one function decides a review for every workflow: nothing but the review finalizer calls it", () => {
+test("one function decides a review for every workflow: nothing but the review finalizer calls it", () => {
   const callers = sourceFiles(SERVER_SOURCE).filter((file) =>
     /\bdecideDelivery\s*\(/.test(readFileSync(file, "utf8"))
   ).map((file) => relative(SERVER_SOURCE, file).replaceAll("\\", "/")).sort();

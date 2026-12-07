@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { changedRetainedFields } from "../../apps/server/src/modules/projects/rules-retention.ts";
 import type { RepositoryVersionedProfileConfig } from "../../packages/contracts/src/repository-inspection.ts";
 import { RepositoryProfileConfigSchema } from "../../packages/contracts/src/repository-profile-config.ts";
@@ -20,7 +21,7 @@ const active = (extra: Record<string, unknown> = {}) =>
     ...extra,
   }) as unknown as RepositoryVersionedProfileConfig;
 
-Deno.test("retained fields compare canonically and name only the changed ones", () => {
+test("retained fields compare canonically and name only the changed ones", () => {
   assertEquals(changedRetainedFields(active(), next()), []);
   // Key order is irrelevant.
   assertEquals(
@@ -51,7 +52,7 @@ Deno.test("retained fields compare canonically and name only the changed ones", 
   );
 });
 
-Deno.test("an active fixed policy must be carried; presence is all the guard checks", () => {
+test("an active fixed policy must be carried; presence is all the guard checks", () => {
   const trusted = {
     ...policy,
     trustedChecker: {

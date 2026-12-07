@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
 import { S3SkillObjectStore } from "../../apps/server/src/modules/catalog/s3-store.ts";
@@ -36,7 +37,7 @@ function storeAnswering(body: Uint8Array, status: number, range?: string) {
   return new S3SkillObjectStore(client, "bakery-skill-fixture");
 }
 
-Deno.test("a byte range is read from a store that answers it with the whole object's checksum", async () => {
+test("a byte range is read from a store that answers it with the whole object's checksum", async () => {
   const store = storeAnswering(
     whole.slice(2, 9),
     206,
@@ -48,7 +49,7 @@ Deno.test("a byte range is read from a store that answers it with the whole obje
   );
 });
 
-Deno.test("a whole read still refuses bytes that do not match the object", async () => {
+test("a whole read still refuses bytes that do not match the object", async () => {
   const altered = new Uint8Array(whole);
   altered[0] ^= 1;
   await assertRejects(

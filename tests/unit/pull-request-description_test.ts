@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { readPullRequestDescription } from "../../apps/server/src/modules/delivery/pull-request-description.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 
@@ -35,14 +36,14 @@ const read = (row: Row | undefined) =>
     reference: REF,
   });
 
-Deno.test("a markdown document of the task is read as the description, exactly as written", async () => {
+test("a markdown document of the task is read as the description, exactly as written", async () => {
   assertEquals(await read(markdown("## Changed\n\n- one\n")), {
     kind: "read",
     text: "## Changed\n\n- one\n",
   });
 });
 
-Deno.test("a version of another task or with another digest is refused as unknown", async () => {
+test("a version of another task or with another digest is refused as unknown", async () => {
   assertEquals(await read(undefined), {
     kind: "refused",
     reason: "description_unknown",
@@ -53,14 +54,14 @@ Deno.test("a version of another task or with another digest is refused as unknow
   });
 });
 
-Deno.test("a version that is not current is refused, whatever it says", async () => {
+test("a version that is not current is refused, whatever it says", async () => {
   assertEquals(
     await read({ ...markdown("Text"), publicationStatus: "refused" }),
     { kind: "refused", reason: "description_not_current" },
   );
 });
 
-Deno.test("a version that is not text, or not valid UTF-8, is refused", async () => {
+test("a version that is not text, or not valid UTF-8, is refused", async () => {
   assertEquals(await read({ ...markdown("Text"), mediaType: "image/png" }), {
     kind: "refused",
     reason: "description_not_text",
@@ -75,7 +76,7 @@ Deno.test("a version that is not text, or not valid UTF-8, is refused", async ()
   );
 });
 
-Deno.test("a blank document is refused, and one over 65,536 characters is refused", async () => {
+test("a blank document is refused, and one over 65,536 characters is refused", async () => {
   assertEquals(await read(markdown("  \n ")), {
     kind: "refused",
     reason: "description_blank",

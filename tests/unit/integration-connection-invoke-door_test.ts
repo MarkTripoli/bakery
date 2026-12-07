@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -82,7 +83,7 @@ const deps = {
   snapshotsFor: () => refusingSnapshot,
 };
 
-Deno.test("the door resolves a connection's provider BY NAME through getBySlug", () => {
+test("the door resolves a connection's provider BY NAME through getBySlug", () => {
   // The first production use of the by-name lookup. Slice 3b added `getBySlug`
   // and reported six of nine registry exports had no caller; this is the caller.
   const resolved = activeIntegrationForConnection(
@@ -98,7 +99,7 @@ Deno.test("the door resolves a connection's provider BY NAME through getBySlug",
   assert(resolved === registry.getBySlug(GITHUB_PROVIDER_IDENTITY.slug));
 });
 
-Deno.test("the door answers undefined for a provider this build does not deploy", () => {
+test("the door answers undefined for a provider this build does not deploy", () => {
   // A connection row can name a provider whose package is not installed. That is
   // hostile-ish but ordinary input, so it is `undefined` rather than a throw, and
   // the caller picks between 404 and refusal - one convention with getBySlug.
@@ -113,7 +114,7 @@ Deno.test("the door answers undefined for a provider this build does not deploy"
   );
 });
 
-Deno.test("the action reaches the shared gate, not a second authority check", async () => {
+test("the action reaches the shared gate, not a second authority check", async () => {
   // The door must not authorize on its own: with no snapshot the gate refuses,
   // and that refusal is proof the call actually arrived inside invokeIntegration
   // rather than stopping at the handler. A door that returned early would pass a
@@ -137,7 +138,7 @@ Deno.test("the action reaches the shared gate, not a second authority check", as
   assertEquals(failure.code, "DEPENDENCY_UNAVAILABLE");
 });
 
-Deno.test("an unknown action is refused by the gate, before any provider call", async () => {
+test("an unknown action is refused by the gate, before any provider call", async () => {
   const failure = await assertRejects(
     () =>
       invokeConnectionAction(contextOf(), deps, {
@@ -149,7 +150,7 @@ Deno.test("an unknown action is refused by the gate, before any provider call", 
   assertEquals(failure.code, "UNPROCESSABLE");
 });
 
-Deno.test("a missing connection id is an internal fault, not a 404", async () => {
+test("a missing connection id is an internal fault, not a 404", async () => {
   // The router mounts this only under a path that always carries the id, so its
   // absence is our wiring, and reporting it as caller error would hide a bug.
   const failure = await assertRejects(
@@ -163,7 +164,7 @@ Deno.test("a missing connection id is an internal fault, not a 404", async () =>
   assertEquals(failure.code, "INTERNAL");
 });
 
-Deno.test("the response never carries a handler or claims an unproven write", () => {
+test("the response never carries a handler or claims an unproven write", () => {
   // The internal result holds the resolved action and its handler; neither is
   // JSON and neither may leave the process. A write that has not confirmed must
   // report no result, because an uncertain send proven nothing.
@@ -181,7 +182,7 @@ Deno.test("the response never carries a handler or claims an unproven write", ()
   );
 });
 
-Deno.test("the shipped provider set is consistent, so the door has one name to find", () => {
+test("the shipped provider set is consistent, so the door has one name to find", () => {
   // The negative control from slice 3b, now reachable in spirit: if the deployed
   // set were inconsistent, the door's by-name lookup would resolve a provider
   // whose definition disagrees with its identity.
@@ -193,7 +194,7 @@ Deno.test("the shipped provider set is consistent, so the door has one name to f
   );
 });
 
-Deno.test("the door is registered as a route, not only a function", async () => {
+test("the door is registered as a route, not only a function", async () => {
   // The whole point of slice 4: without the registration the handler is another
   // correct-and-unreachable function, exactly the shape being repaired.
   const source = await readFile(
@@ -231,7 +232,7 @@ Deno.test("the door is registered as a route, not only a function", async () => 
 const ROUTE_CONNECTION = "00000000-0000-4000-8000-000000002202";
 
 /** The transport schema must accept a real integration action id, not the worker enum. */
-Deno.test("F1: the transport accepts a real integration action id", async () => {
+test("F1: the transport accepts a real integration action id", async () => {
   const { contractSchemas } = await import(
     "../../packages/contracts/src/contracts.ts"
   );
@@ -260,7 +261,7 @@ Deno.test("F1: the transport accepts a real integration action id", async () => 
 });
 
 /** The registered policy must be one the authority runner actually honours. */
-Deno.test("F2: the invoke route is not registered with a refused organization policy", async () => {
+test("F2: the invoke route is not registered with a refused organization policy", async () => {
   const source = await readFile(
     new URL(
       "../../apps/server/src/modules/integrations/actions.ts",
@@ -287,7 +288,7 @@ Deno.test("F2: the invoke route is not registered with a refused organization po
 });
 
 /** The route is mounted and reachable, so the path and method are real. */
-Deno.test("F4: the door answers on its mounted path rather than 404", () => {
+test("F4: the door answers on its mounted path rather than 404", () => {
   const request = new Request(
     `https://bakery.example/v1/integration-connections/${ROUTE_CONNECTION}/actions`,
     {
@@ -314,7 +315,7 @@ Deno.test("F4: the door answers on its mounted path rather than 404", () => {
  * `Jobs`, `Page<Job>` items and `JobAssignment.action`, leaving them as
  * unconstrained 64 KiB strings. The exemption is one path, not the rule.
  */
-Deno.test("F6: worker action enums survive the integration action exemption", async () => {
+test("F6: worker action enums survive the integration action exemption", async () => {
   const { contractSchemas } = await import(
     "../../packages/contracts/src/contracts.ts"
   );

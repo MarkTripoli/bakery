@@ -8,6 +8,32 @@ import plugin, {
 
 const sourceFiles = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 
+const noAwaitAfterTest = {
+  meta: { type: "problem", schema: [] },
+  create(context) {
+    let importsNodeTest = false;
+    let registered = false;
+    const report = (node) => {
+      if (!importsNodeTest || !registered) return;
+      context.report({
+        node,
+        message:
+          "The lane exits once the tests it knows of finish, so a test registered after this await never runs. Move the await above the first test.",
+      });
+    };
+    return {
+      'ImportDeclaration[source.value="node:test"]'() {
+        importsNodeTest = true;
+      },
+      "CallExpression[callee.name=/^(test|nodeTest|it|describe)$/]:not(:function CallExpression)"() {
+        registered = true;
+      },
+      "AwaitExpression:not(:function AwaitExpression)": report,
+      "ForOfStatement[await=true]:not(:function ForOfStatement)": report,
+    };
+  },
+};
+
 export default [
   {
     ignores: [
@@ -30,7 +56,11 @@ export default [
       noInlineConfig: true,
       reportUnusedDisableDirectives: "off",
     },
-    plugins: { [pluginName]: plugin, "@typescript-eslint": tsPlugin },
+    plugins: {
+      [pluginName]: plugin,
+      "@typescript-eslint": tsPlugin,
+      "node-tests": { rules: { "no-await-after-test": noAwaitAfterTest } },
+    },
     rules: {
       ...js.configs.recommended.rules,
       ...tsPlugin.configs["eslint-recommended"].overrides[0].rules,
@@ -57,6 +87,7 @@ export default [
         },
       ],
       ...contractQualityRules,
+      "node-tests/no-await-after-test": "error",
     },
   },
   {

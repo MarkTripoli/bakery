@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   mcpWriteFailure,
   pollVerdict,
@@ -12,7 +13,7 @@ import {
 
 const SAID = "The provider rejected the prompt.";
 
-Deno.test("a tool that answers with an error keeps the provider's words on the refusal (#442)", () => {
+test("a tool that answers with an error keeps the provider's words on the refusal (#442)", () => {
   assertEquals(mcpWriteFailure(new McpToolCallError("tool_failed", SAID)), {
     kind: "rejected",
     retryable: false,
@@ -24,7 +25,7 @@ Deno.test("a tool that answers with an error keeps the provider's words on the r
   });
 });
 
-Deno.test("a failed poll answer keeps the provider's words (#442)", () => {
+test("a failed poll answer keeps the provider's words (#442)", () => {
   assertEquals(pollVerdict({ state: "failed", message: `  ${SAID}  ` }), {
     status: "failed",
     failureCode: "async_poll_failed",
@@ -36,7 +37,7 @@ Deno.test("a failed poll answer keeps the provider's words (#442)", () => {
   });
 });
 
-Deno.test("a rejected write's outcome carries the provider's words to the ledger (#442)", async () => {
+test("a rejected write's outcome carries the provider's words to the ledger (#442)", async () => {
   const effect = {
     operation: "generate_clip",
     dispatchGeneration: 1,
@@ -61,7 +62,7 @@ Deno.test("a rejected write's outcome carries the provider's words to the ledger
   });
 });
 
-Deno.test("the provider's words are read back from a failed effect's result only when well formed (#442)", () => {
+test("the provider's words are read back from a failed effect's result only when well formed (#442)", () => {
   assertEquals(providerMessageOf({ providerMessage: SAID }), SAID);
   assertEquals(providerMessageOf({ providerMessage: "" }), null);
   assertEquals(providerMessageOf(null), null);

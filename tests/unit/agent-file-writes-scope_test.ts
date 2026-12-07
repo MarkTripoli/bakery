@@ -8,7 +8,8 @@
  * the guard and its test stops refusing, so the write would pass.
  */
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
@@ -80,7 +81,7 @@ const working = { policy: "working" as const, ownerId: null, systemKey: null };
 
 // ---------------------------------------------------------------- layer 1
 
-Deno.test("layer 1: the contract bounds the path before any handler runs", () => {
+test("layer 1: the contract bounds the path before any handler runs", () => {
   const body = (path: string) => ({
     path,
     mediaType: "text/plain",
@@ -135,14 +136,14 @@ const PATH_CASES: [string, AgentPathRefusal][] = [
   ["/shared/users.lnk/a.md", AgentPathRefusal.SymlinkLike],
 ];
 
-Deno.test("layer 3: every path trick is a named refusal, and a plain path passes", () => {
+test("layer 3: every path trick is a named refusal, and a plain path passes", () => {
   assertEquals(agentPathRefusal("/shared/briefs/plan.md"), undefined);
   for (const [path, reason] of PATH_CASES) {
     assertEquals(agentPathRefusal(path), reason, path);
   }
 });
 
-Deno.test("layer 3 is not the tree's parser: the parser quietly accepts what the agent path refuses", () => {
+test("layer 3 is not the tree's parser: the parser quietly accepts what the agent path refuses", () => {
   // Without layer 3 these would reach resolution and land somewhere: the
   // parser trims, normalizes and treats escapes as plain names.
   for (
@@ -158,7 +159,7 @@ Deno.test("layer 3 is not the tree's parser: the parser quietly accepts what the
   }
 });
 
-Deno.test("layer 3: a case variant resolves for a person and is refused for an agent", () => {
+test("layer 3: a case variant resolves for a person and is refused for an agent", () => {
   assertEquals(
     pathSpellingRefusal(["shared", "briefs"], ["shared", "briefs"]),
     undefined,
@@ -177,7 +178,7 @@ Deno.test("layer 3: a case variant resolves for a person and is refused for an a
   );
 });
 
-Deno.test("layer 3 at the handler: a session call's path is refused before parsing, a person's is not", () => {
+test("layer 3 at the handler: a session call's path is refused before parsing, a person's is not", () => {
   const agent = { agentSession: { attemptId: ATTEMPT } };
   let refused: unknown;
   try {
@@ -193,7 +194,7 @@ Deno.test("layer 3 at the handler: a session call's path is refused before parsi
 
 // ---------------------------------------------------------------- layer 2
 
-Deno.test("layer 2: a live write grant on the folder or an ancestor covers the write", () => {
+test("layer 2: a live write grant on the folder or an ancestor covers the write", () => {
   assertEquals(grantRefusal([grant()], writeScope).grant?.id, grant().id);
   assertEquals(
     grantRefusal([grant({ folderId: BRIEFS })], writeScope).refusal,
@@ -201,7 +202,7 @@ Deno.test("layer 2: a live write grant on the folder or an ancestor covers the w
   );
 });
 
-Deno.test("layer 2: missing, other workflow, other organization and sibling folder are not covered", () => {
+test("layer 2: missing, other workflow, other organization and sibling folder are not covered", () => {
   assertEquals(
     grantRefusal([], writeScope).refusal,
     AgentFileRefusal.GrantMissing,
@@ -220,7 +221,7 @@ Deno.test("layer 2: missing, other workflow, other organization and sibling fold
   }
 });
 
-Deno.test("layer 2: a read grant never permits a write or a destructive verb", () => {
+test("layer 2: a read grant never permits a write or a destructive verb", () => {
   // put, mkdir, cp, mv and rm all ask for write access.
   assertEquals(
     grantRefusal([grant({ access: "read" })], writeScope).refusal,
@@ -233,7 +234,7 @@ Deno.test("layer 2: a read grant never permits a write or a destructive verb", (
   );
 });
 
-Deno.test("layer 2: a grant that expires mid-operation stops the very next write", () => {
+test("layer 2: a grant that expires mid-operation stops the very next write", () => {
   const grants = [grant()];
   // Valid when the step was admitted and for its first write...
   assertEquals(grantRefusal(grants, writeScope).refusal, undefined);
@@ -244,7 +245,7 @@ Deno.test("layer 2: a grant that expires mid-operation stops the very next write
   );
 });
 
-Deno.test("layer 2: a revoked grant says withdrawn, distinct from never allowed", () => {
+test("layer 2: a revoked grant says withdrawn, distinct from never allowed", () => {
   assertEquals(
     grantRefusal([grant({ revokedAt: T0 })], writeScope).refusal,
     AgentFileRefusal.GrantRevoked,
@@ -259,7 +260,7 @@ Deno.test("layer 2: a revoked grant says withdrawn, distinct from never allowed"
   );
 });
 
-Deno.test("layer 2, area axis: library, record, connections, trash and system are never reachable", () => {
+test("layer 2, area axis: library, record, connections, trash and system are never reachable", () => {
   assertEquals(agentAreaRefusal(working, ADMIN), undefined);
   assertEquals(
     agentAreaRefusal(
@@ -299,7 +300,7 @@ Deno.test("layer 2, area axis: library, record, connections, trash and system ar
   );
 });
 
-Deno.test("layer 2, area axis: /users/<member> is closed, the starter's own included, unless its owner granted it", () => {
+test("layer 2, area axis: /users/<member> is closed, the starter's own included, unless its owner granted it", () => {
   const own = { policy: "personal" as const, ownerId: PERSON, systemKey: null };
   const scratch = {
     policy: "scratch" as const,
@@ -315,7 +316,7 @@ Deno.test("layer 2, area axis: /users/<member> is closed, the starter's own incl
 
 // ---------------------------------------------------------------- layer 4
 
-Deno.test("layer 4: a grant adds scope, never authority", () => {
+test("layer 4: a grant adds scope, never authority", () => {
   assertEquals(principalAuthorityRefusal(working, PERSON), undefined);
   const theirs = {
     policy: "personal" as const,
@@ -341,7 +342,7 @@ Deno.test("layer 4: a grant adds scope, never authority", () => {
 
 // ---------------------------------------------------------------- layer 5
 
-Deno.test("layer 5: a row from another organization means not found", () => {
+test("layer 5: a row from another organization means not found", () => {
   assertEquals(storageScopeRefusal(ORG, [{ organizationId: ORG }]), undefined);
   assertEquals(
     storageScopeRefusal(ORG, [{ organizationId: ORG }, {
@@ -435,7 +436,7 @@ async function reason(promise: Promise<unknown>): Promise<string> {
   return params?.reason ?? params?.issues?.[0]?.code ?? error.code;
 }
 
-Deno.test("the guard allows a write when every layer holds, and names the grant and session for the audit", async () => {
+test("the guard allows a write when every layer holds, and names the grant and session for the audit", async () => {
   const allowed = await assertAgentFileWrite(
     fakeTx(goodChain, [grantRow()]),
     scope(),
@@ -447,7 +448,7 @@ Deno.test("the guard allows a write when every layer holds, and names the grant 
   });
 });
 
-Deno.test("the guard: each inner layer refuses on its own while the others hold", async () => {
+test("the guard: each inner layer refuses on its own while the others hold", async () => {
   // Layer 3, lexical.
   assertEquals(
     await reason(assertAgentFileWrite(
@@ -526,7 +527,7 @@ Deno.test("the guard: each inner layer refuses on its own while the others hold"
   );
 });
 
-Deno.test("the guard: an operation by entry id (mv source, rm) skips only the path checks", async () => {
+test("the guard: an operation by entry id (mv source, rm) skips only the path checks", async () => {
   const { rawPath: _omit, ...byId } = scope();
   const allowed = await assertAgentFileWrite(
     fakeTx(goodChain, [grantRow()]),
@@ -544,7 +545,7 @@ Deno.test("the guard: an operation by entry id (mv source, rm) skips only the pa
 
 // ---------------------------------------------------------------- audit
 
-Deno.test("audit: a person's and an agent's write carry the same actor keys", () => {
+test("audit: a person's and an agent's write carry the same actor keys", () => {
   const person = storageAuditActor(
     { principalId: PERSON, actorKind: "person", accessTokenId: null },
     null,
@@ -569,7 +570,7 @@ Deno.test("audit: a person's and an agent's write carry the same actor keys", ()
 
 // ------------------------------------------------- the self-connection's offer
 
-Deno.test("session: the storage writes are offered under files.write, which no session gets by default", () => {
+test("session: the storage writes are offered under files.write, which no session gets by default", () => {
   for (
     const name of [
       "storageFiles.put",
@@ -587,7 +588,7 @@ Deno.test("session: the storage writes are offered under files.write, which no s
   assert(!readScopesForSession().includes(FILES_WRITE_SCOPE));
 });
 
-Deno.test("session: secrets, consent, granting, restore and purge stay with people", () => {
+test("session: secrets, consent, granting, restore and purge stay with people", () => {
   const offered = new Set(sessionOperationScopes());
   for (
     const name of [
@@ -610,7 +611,7 @@ Deno.test("session: secrets, consent, granting, restore and purge stay with peop
   ) assert(!offered.has(name), name);
 });
 
-Deno.test("every refusal an agent write can name reaches the client", () => {
+test("every refusal an agent write can name reaches the client", () => {
   for (const refusal of AGENT_FILE_REFUSALS) {
     assert(DRAFT_EDIT_REFUSAL_REASONS.AUTH_FORBIDDEN.has(refusal), refusal);
   }

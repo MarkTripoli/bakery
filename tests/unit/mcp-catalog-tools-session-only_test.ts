@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   ActionKind,
   ActionRegistry,
@@ -33,7 +34,7 @@ function registryWith(sessionOnly: boolean): ActionRegistry {
   return registry;
 }
 
-Deno.test("an access-management (session-only) action is never an MCP tool", () => {
+test("an access-management (session-only) action is never an MCP tool", () => {
   const options = {
     publicOrigin: "http://127.0.0.1:8788",
     loadSubject: () => Promise.resolve({}),

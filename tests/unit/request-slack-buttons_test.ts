@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   requestSlackBlocks,
   type RequestSlackFacts,
@@ -34,7 +35,7 @@ function buttons(blocks: readonly SlackBlock[]) {
   return row?.type === "actions" ? row.elements : [];
 }
 
-Deno.test("an approve DM has Approve, Reject and Open in Bakery with the confirm dialogs", () => {
+test("an approve DM has Approve, Reject and Open in Bakery with the confirm dialogs", () => {
   const [approve, reject, open] = buttons(
     requestSlackBlocks(BASE_URL, facts("approve")),
   );
@@ -76,7 +77,7 @@ Deno.test("an approve DM has Approve, Reject and Open in Bakery with the confirm
   assertEquals(open?.url?.startsWith(`${BASE_URL}/tasks/`), true);
 });
 
-Deno.test("other intents show only Open in Bakery", () => {
+test("other intents show only Open in Bakery", () => {
   for (const intent of ["review", "answer", "take_over", "inform"]) {
     assertEquals(
       buttons(requestSlackBlocks(BASE_URL, facts(intent))).map((button) =>
@@ -87,7 +88,7 @@ Deno.test("other intents show only Open in Bakery", () => {
   }
 });
 
-Deno.test("a closed approve DM drops Approve and Reject and keeps Open in Bakery", () => {
+test("a closed approve DM drops Approve and Reject and keeps Open in Bakery", () => {
   const blocks = requestSlackBlocks(BASE_URL, facts("approve"), {
     status: "handled",
     closedByName: "Ada",
@@ -116,7 +117,7 @@ const PRESS = {
   actions: [{ action_id: "reject", value: REQUEST_ID, action_ts: "1.2" }],
 };
 
-Deno.test("a block_actions payload reads as one press naming the request", () => {
+test("a block_actions payload reads as one press naming the request", () => {
   assertEquals(readSlackPress(readSlackInteractionPayload(payload(PRESS))), {
     kind: "press",
     press: {
@@ -132,7 +133,7 @@ Deno.test("a block_actions payload reads as one press naming the request", () =>
   });
 });
 
-Deno.test("link presses, other payload types and broken bodies are ignored", () => {
+test("link presses, other payload types and broken bodies are ignored", () => {
   assertEquals(
     readSlackPress(readSlackInteractionPayload(payload({
       ...PRESS,
@@ -162,7 +163,7 @@ const ORGANIZATION_ID = "0a0b0c0d-0e0f-4011-8213-141516171819";
 const reply = (outcome: Parameters<typeof slackPressReply>[2]) =>
   slackPressReply(BASE_URL, ORGANIZATION_ID, outcome);
 
-Deno.test("each refusal has its exact reply", () => {
+test("each refusal has its exact reply", () => {
   const notLinked =
     "Nothing was decided. Your Slack account is not linked to a Bakery account, so Bakery cannot tell who is deciding. Link your account, then press the button again.";
   assertEquals(reply({ kind: "not_linked" }), {
@@ -204,7 +205,7 @@ Deno.test("each refusal has its exact reply", () => {
   );
 });
 
-Deno.test("a person's team turn offers Take your turn and Reject, never Approve", () => {
+test("a person's team turn offers Take your turn and Reject, never Approve", () => {
   const elements = buttons(
     requestSlackBlocks(BASE_URL, { ...facts("approve"), personSeat: true }),
   );
@@ -219,7 +220,7 @@ Deno.test("a person's team turn offers Take your turn and Reject, never Approve"
   assertEquals(turn?.url?.startsWith(`${BASE_URL}/tasks/`), true);
 });
 
-Deno.test("an Approve press on a person's team turn asks them to take it in Bakery", () => {
+test("an Approve press on a person's team turn asks them to take it in Bakery", () => {
   assertEquals(
     slackPressReply(BASE_URL, "0a0b0c0d-0e0f-4011-8213-141516171819", {
       kind: "take_turn",

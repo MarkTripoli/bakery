@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   folderAccess,
   type FolderGrant,
@@ -28,7 +29,7 @@ const grant = (
 const alice = "alice";
 const bob = "bob";
 
-Deno.test("an unrestricted folder is open and no grant changes that", () => {
+test("an unrestricted folder is open and no grant changes that", () => {
   const chain = [node("shared"), node("a")];
   const access = folderAccess(
     chain,
@@ -41,7 +42,7 @@ Deno.test("an unrestricted folder is open and no grant changes that", () => {
   assertEquals(mayEdit(access), true);
 });
 
-Deno.test("a restricted folder hides from a principal with no grant inside it", () => {
+test("a restricted folder hides from a principal with no grant inside it", () => {
   const chain = [
     node("shared"),
     node("secret", { restricted: true }),
@@ -58,7 +59,7 @@ Deno.test("a restricted folder hides from a principal with no grant inside it", 
   assertEquals(mayEdit(access), false);
 });
 
-Deno.test("a grant on the restricted folder inherits down to its children", () => {
+test("a grant on the restricted folder inherits down to its children", () => {
   const chain = [
     node("shared"),
     node("secret", { restricted: true }),
@@ -75,7 +76,7 @@ Deno.test("a grant on the restricted folder inherits down to its children", () =
   assertEquals(mayEdit(access), false);
 });
 
-Deno.test("the highest level inside the restriction wins", () => {
+test("the highest level inside the restriction wins", () => {
   const chain = [node("secret", { restricted: true }), node("b")];
   const access = folderAccess(
     chain,
@@ -88,7 +89,7 @@ Deno.test("the highest level inside the restriction wins", () => {
   assertEquals(mayManage(access, true), false);
 });
 
-Deno.test("a grant above the nearest restriction does not reach below it", () => {
+test("a grant above the nearest restriction does not reach below it", () => {
   const chain = [
     node("shared"),
     node("outer", { restricted: true }),
@@ -104,7 +105,7 @@ Deno.test("a grant above the nearest restriction does not reach below it", () =>
   assertEquals(access, { restricted: true, level: null });
 });
 
-Deno.test("a grant on a sibling does not reach a restricted folder", () => {
+test("a grant on a sibling does not reach a restricted folder", () => {
   const chain = [node("shared"), node("secret", { restricted: true })];
   const access = folderAccess(
     chain,
@@ -115,14 +116,14 @@ Deno.test("a grant on a sibling does not reach a restricted folder", () => {
   assertEquals(access.level, null);
 });
 
-Deno.test("an Admin holds manage on a restricted folder", () => {
+test("an Admin holds manage on a restricted folder", () => {
   const chain = [node("secret", { restricted: true })];
   const access = folderAccess(chain, [], "root", true);
   assertEquals(access.level, "manage");
   assertEquals(mayManage(access, false), true);
 });
 
-Deno.test("managing a restricted folder needs a manage grant, an open one needs the area's write", () => {
+test("managing a restricted folder needs a manage grant, an open one needs the area's write", () => {
   const open = folderAccess([node("a")], [], alice, false);
   assertEquals(mayManage(open, true), true);
   assertEquals(mayManage(open, false), false);
@@ -143,7 +144,7 @@ Deno.test("managing a restricted folder needs a manage grant, an open one needs 
   );
 });
 
-Deno.test("only working areas are grantable, and not the artifacts or connections areas", () => {
+test("only working areas are grantable, and not the artifacts or connections areas", () => {
   assertEquals(grantRefusal([node("shared")]), undefined);
   assertEquals(
     grantRefusal([node("p", { policy: "record" })]),

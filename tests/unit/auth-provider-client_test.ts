@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   AuthProviderError,
   type AuthProviderFailureCode,
@@ -32,7 +33,7 @@ function providerError(
   });
 }
 
-Deno.test("every request sends credentials, JSON headers, and a request id", async () => {
+test("every request sends credentials, JSON headers, and a request id", async () => {
   const { fetch: fetchImpl, calls } = stubFetch(() =>
     Response.json({ twoFactorRedirect: false })
   );
@@ -57,7 +58,7 @@ Deno.test("every request sends credentials, JSON headers, and a request id", asy
   });
 });
 
-Deno.test("signInEmail resolves signed-in when twoFactorRedirect is absent or false", async () => {
+test("signInEmail resolves signed-in when twoFactorRedirect is absent or false", async () => {
   for (const body of [{}, { twoFactorRedirect: false }]) {
     const { fetch: fetchImpl } = stubFetch(() => Response.json(body));
     const client = createAuthProviderClient({ baseUrl, fetch: fetchImpl });
@@ -68,7 +69,7 @@ Deno.test("signInEmail resolves signed-in when twoFactorRedirect is absent or fa
   }
 });
 
-Deno.test("signInEmail resolves two-factor-required when twoFactorRedirect is true", async () => {
+test("signInEmail resolves two-factor-required when twoFactorRedirect is true", async () => {
   const { fetch: fetchImpl } = stubFetch(() =>
     Response.json({ twoFactorRedirect: true })
   );
@@ -79,7 +80,7 @@ Deno.test("signInEmail resolves two-factor-required when twoFactorRedirect is tr
   );
 });
 
-Deno.test("signUpEmail always resolves submitted, including a null-token anti-enumeration reply", async () => {
+test("signUpEmail always resolves submitted, including a null-token anti-enumeration reply", async () => {
   const { fetch: fetchImpl, calls } = stubFetch(() =>
     Response.json({ token: null })
   );
@@ -102,7 +103,7 @@ Deno.test("signUpEmail always resolves submitted, including a null-token anti-en
   });
 });
 
-Deno.test("signOut and two-factor verify/disable resolve void on success", async () => {
+test("signOut and two-factor verify/disable resolve void on success", async () => {
   const { fetch: fetchImpl, calls } = stubFetch(() => Response.json({}));
   const client = createAuthProviderClient({ baseUrl, fetch: fetchImpl });
   assertEquals(await client.signOut(), undefined);
@@ -126,7 +127,7 @@ Deno.test("signOut and two-factor verify/disable resolve void on success", async
   );
 });
 
-Deno.test("two-factor enable renames totpURI to totpUri and passes backup codes through", async () => {
+test("two-factor enable renames totpURI to totpUri and passes backup codes through", async () => {
   const { fetch: fetchImpl } = stubFetch(() =>
     Response.json({
       totpURI: "otpauth://totp/Bakery?secret=ABCDEF",
@@ -140,7 +141,7 @@ Deno.test("two-factor enable renames totpURI to totpUri and passes backup codes 
   });
 });
 
-Deno.test("two-factor generateBackupCodes returns the fresh codes", async () => {
+test("two-factor generateBackupCodes returns the fresh codes", async () => {
   const { fetch: fetchImpl } = stubFetch(() =>
     Response.json({ backupCodes: ["fresh-1", "fresh-2"] })
   );
@@ -205,7 +206,7 @@ const mappingRows: ReadonlyArray<
 ];
 
 for (const row of mappingRows) {
-  Deno.test(`provider code ${row.code} (${row.status}) maps to ${row.expected}`, async () => {
+  test(`provider code ${row.code} (${row.status}) maps to ${row.expected}`, async () => {
     const { fetch: fetchImpl } = stubFetch(() =>
       providerError(row.status, row.code)
     );
@@ -223,7 +224,7 @@ for (const row of mappingRows) {
   });
 }
 
-Deno.test("sign-up keeps a too-long password as WEAK_PASSWORD while sign-in names it", async () => {
+test("sign-up keeps a too-long password as WEAK_PASSWORD while sign-in names it", async () => {
   const { fetch: fetchImpl } = stubFetch(() =>
     providerError(400, "PASSWORD_TOO_LONG")
   );
@@ -240,7 +241,7 @@ Deno.test("sign-up keeps a too-long password as WEAK_PASSWORD while sign-in name
   assertEquals(error.code, "WEAK_PASSWORD");
 });
 
-Deno.test("RATE_LIMITED carries retryAfterSeconds from X-Retry-After, falling back to Retry-After", async () => {
+test("RATE_LIMITED carries retryAfterSeconds from X-Retry-After, falling back to Retry-After", async () => {
   const { fetch: xRetryFetch } = stubFetch(() =>
     providerError(429, "UNKNOWN_LIMIT", { "X-Retry-After": "12" })
   );
@@ -271,7 +272,7 @@ Deno.test("RATE_LIMITED carries retryAfterSeconds from X-Retry-After, falling ba
   assertEquals(retryAfterError.retryAfterSeconds, 7);
 });
 
-Deno.test("retryAfterSeconds is null for blank, fractional, and HTTP-date Retry-After values", async () => {
+test("retryAfterSeconds is null for blank, fractional, and HTTP-date Retry-After values", async () => {
   for (
     const value of ["", "12.5", "Wed, 21 Oct 2026 07:28:00 GMT"]
   ) {
@@ -294,7 +295,7 @@ Deno.test("retryAfterSeconds is null for blank, fractional, and HTTP-date Retry-
   }
 });
 
-Deno.test("non-RATE_LIMITED failures never carry a retryAfterSeconds value", async () => {
+test("non-RATE_LIMITED failures never carry a retryAfterSeconds value", async () => {
   const { fetch: fetchImpl } = stubFetch(() =>
     providerError(429, "ACCOUNT_TEMPORARILY_LOCKED", { "Retry-After": "30" })
   );
@@ -307,7 +308,7 @@ Deno.test("non-RATE_LIMITED failures never carry a retryAfterSeconds value", asy
   assertEquals(error.retryAfterSeconds, null);
 });
 
-Deno.test("fetch throwing or aborting collapses to NETWORK, never containing the cause message", async () => {
+test("fetch throwing or aborting collapses to NETWORK, never containing the cause message", async () => {
   const thrownFetch = (() =>
     Promise.reject(
       new TypeError("failed to fetch: dns lookup failed"),
@@ -345,7 +346,7 @@ Deno.test("fetch throwing or aborting collapses to NETWORK, never containing the
   assertEquals(abortError.code, "NETWORK");
 });
 
-Deno.test("a success body missing required fields becomes UNAVAILABLE, not a thrown parse error", async () => {
+test("a success body missing required fields becomes UNAVAILABLE, not a thrown parse error", async () => {
   const { fetch: fetchImpl } = stubFetch(() =>
     new Response("not json", { status: 200 })
   );
@@ -358,7 +359,7 @@ Deno.test("a success body missing required fields becomes UNAVAILABLE, not a thr
   assertEquals(error.status, 200);
 });
 
-Deno.test("signInEmail with a non-JSON 200 body becomes UNAVAILABLE, never signed-in", async () => {
+test("signInEmail with a non-JSON 200 body becomes UNAVAILABLE, never signed-in", async () => {
   const { fetch: fetchImpl } = stubFetch(() =>
     new Response("not json", { status: 200 })
   );
@@ -371,7 +372,7 @@ Deno.test("signInEmail with a non-JSON 200 body becomes UNAVAILABLE, never signe
   assertEquals(error.status, 200);
 });
 
-Deno.test("changePassword posts the three fields and maps its own failure codes", async () => {
+test("changePassword posts the three fields and maps its own failure codes", async () => {
   const { fetch: fetchImpl, calls } = stubFetch(() => Response.json({}));
   const client = createAuthProviderClient({ baseUrl, fetch: fetchImpl });
   await client.changePassword({
@@ -411,7 +412,7 @@ Deno.test("changePassword posts the three fields and maps its own failure codes"
   }
 });
 
-Deno.test("passkey methods map public fields only and classify the last-method refusal", async () => {
+test("passkey methods map public fields only and classify the last-method refusal", async () => {
   const record = {
     id: "pk-1",
     name: "Laptop",

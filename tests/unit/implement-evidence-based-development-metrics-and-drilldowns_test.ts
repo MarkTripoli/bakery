@@ -5,12 +5,13 @@
  * counted. AC3's provenance half: a changed definition is a new revision.
  */
 
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   aggregate,
   measurementRevision,
@@ -80,7 +81,7 @@ function total(key: MetricKey, facts: PullRequestFact[]) {
   };
 }
 
-Deno.test("AC1: the June cohort: 2 merged, 48 h mean turnaround, 1 of 2 opened merged", () => {
+test("AC1: the June cohort: 2 merged, 48 h mean turnaround, 1 of 2 opened merged", () => {
   assertEquals(total(MetricKey.Merged, [A, B, C]).sum, 2);
   const turnaround = placements(MetricKey.TurnaroundHours, [A, B, C], june);
   assertEquals(
@@ -96,7 +97,7 @@ Deno.test("AC1: the June cohort: 2 merged, 48 h mean turnaround, 1 of 2 opened m
   assertEquals(total(MetricKey.Opened, [A, B, C]).sum, 2);
 });
 
-Deno.test("AC1: duplicate and reordered deliveries add no fact; a reopen is one PR", () => {
+test("AC1: duplicate and reordered deliveries add no fact; a reopen is one PR", () => {
   // The store keeps one row per identity; the facts a read implies dedupe by
   // kind and effective time, whichever order the reads come in.
   const closed = {
@@ -144,7 +145,7 @@ Deno.test("AC1: duplicate and reordered deliveries add no fact; a reopen is one 
   assertEquals(total(MetricKey.ClosedUnmerged, [D]).sum, 0);
 });
 
-Deno.test("AC1: a late close never undoes a merge", () => {
+test("AC1: a late close never undoes a merge", () => {
   const merged = {
     state: "closed" as const,
     merged: true,
@@ -164,7 +165,7 @@ Deno.test("AC1: a late close never undoes a merge", () => {
   assertEquals(total(MetricKey.ClosedUnmerged, [E]).sum, 0);
 });
 
-Deno.test("AC2: unknown times and line totals stay unknown, never zero", () => {
+test("AC2: unknown times and line totals stay unknown, never zero", () => {
   const noTimes = pr("n", { status: "merged" });
   const noLines = pr("l", {
     status: "merged",
@@ -194,7 +195,7 @@ Deno.test("AC2: unknown times and line totals stay unknown, never zero", () => {
   assert(never.points.every((p) => p.value === null));
 });
 
-Deno.test("AC2: overlapping PRs each count once at a cutoff, and a closed one not at all", () => {
+test("AC2: overlapping PRs each count once at a cutoff, and a closed one not at all", () => {
   const one = metricWindow({
     from: "2026-06-01T00:00:00Z",
     to: "2026-06-02T00:00:00Z",
@@ -216,7 +217,7 @@ Deno.test("AC2: overlapping PRs each count once at a cutoff, and a closed one no
   assertEquals(body.points[0].value, 2);
 });
 
-Deno.test("AC3: every definition has its own revision, and a changed one is new", () => {
+test("AC3: every definition has its own revision, and a changed one is new", () => {
   const revisions = Object.values(MetricKey).map(measurementRevision);
   assertEquals(new Set(revisions).size, revisions.length);
   const current = METRIC_DEFINITIONS[MetricKey.Merged];
@@ -234,7 +235,7 @@ Deno.test("AC3: every definition has its own revision, and a changed one is new"
   );
 });
 
-Deno.test("the window is bounded: 30-day default, 366-day cap, 1,000 points", () => {
+test("the window is bounded: 30-day default, 366-day cap, 1,000 points", () => {
   const now = t("2026-07-01T00:00:00Z");
   const d = metricWindow({}, now);
   assertEquals(d.to.getTime() - d.from.getTime(), 30 * 86_400_000);
@@ -252,7 +253,7 @@ Deno.test("the window is bounded: 30-day default, 366-day cap, 1,000 points", ()
   assertThrows(() => metricWindow({ from: "2026-07-02T00:00:00Z" }, now));
 });
 
-Deno.test("a source is connected, stale or disconnected, never silently zero", () => {
+test("a source is connected, stale or disconnected, never silently zero", () => {
   const now = t("2026-07-01T00:00:00Z");
   const base = {
     connectionStatus: "enabled",
@@ -279,7 +280,7 @@ Deno.test("a source is connected, stale or disconnected, never silently zero", (
   });
 });
 
-Deno.test("the drilldown cursor round-trips a known and an unknown placed time", async () => {
+test("the drilldown cursor round-trips a known and an unknown placed time", async () => {
   const binding = {
     action: "metrics.sources",
     principalId: crypto.randomUUID(),

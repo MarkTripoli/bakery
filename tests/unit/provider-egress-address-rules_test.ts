@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { isNonPublicAddress } from "../../apps/server/src/modules/execution/provider-egress.ts";
 
 /**
@@ -88,13 +89,13 @@ const allowed = [
   "localhost",
 ];
 
-Deno.test("every non-public address is refused, in every encoding", () => {
+test("every non-public address is refused, in every encoding", () => {
   for (const host of refused) {
     assertEquals(isNonPublicAddress(host), true, host);
   }
 });
 
-Deno.test("public addresses, and names that are not addresses, are not refused here", () => {
+test("public addresses, and names that are not addresses, are not refused here", () => {
   for (const host of allowed) {
     assertEquals(isNonPublicAddress(host), false, host);
   }

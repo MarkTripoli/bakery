@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { redactCommentAnchor } from "../../apps/server/src/modules/knowledge/comments/redaction.ts";
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   type AnchorVersion,
   markdownBlocks,
@@ -17,7 +18,7 @@ const source = (text: string, media = "text/plain"): AnchorVersion => ({
   subject_revision: null,
   subject_base_revision: null,
 });
-Deno.test("text anchors validate exact multibyte lines and map only unique matches", () => {
+test("text anchors validate exact multibyte lines and map only unique matches", () => {
   const original = source("first\névidence\nlast");
   const anchor = {
     kind: "text",
@@ -43,7 +44,7 @@ Deno.test("text anchors validate exact multibyte lines and map only unique match
     "outdated",
   );
 });
-Deno.test("markdown keeps fences whole and rejects split surrogate selections", () => {
+test("markdown keeps fences whole and rejects split surrogate selections", () => {
   const text = "heading\n\n```js\n\n😀\n```\n\ntail";
   const blocks = markdownBlocks(text);
   assertEquals(blocks, ["heading", "```js\n\n😀\n```", "tail"]);
@@ -66,7 +67,7 @@ Deno.test("markdown keeps fences whole and rejects split surrogate selections", 
     validateAnchor({ ...anchor, previousBlock: "forged" }, version)
   );
 });
-Deno.test("image and patch anchors reject out of bounds or absent evidence", () => {
+test("image and patch anchors reject out of bounds or absent evidence", () => {
   assertThrows(() =>
     validateAnchor(
       { kind: "image", x: 0.8, y: 0, width: 0.3, height: 1 },
@@ -98,7 +99,7 @@ Deno.test("image and patch anchors reject out of bounds or absent evidence", () 
     validateAnchor({ ...anchor, headSha: "c".repeat(40) }, version)
   );
 });
-Deno.test("comment and immutable context limits count UTF-8 bytes", () => {
+test("comment and immutable context limits count UTF-8 bytes", () => {
   validateCommentBody("é".repeat(5120));
   assertThrows(() => validateCommentBody("é".repeat(5121)));
   const snapshot = {
@@ -116,7 +117,7 @@ Deno.test("comment and immutable context limits count UTF-8 bytes", () => {
   );
 });
 
-Deno.test("patch content resembling file headers cannot forge the anchor path", () => {
+test("patch content resembling file headers cannot forge the anchor path", () => {
   const version = {
     ...source(
       "diff --git a/real.ts b/real.ts\n--- a/real.ts\n+++ b/real.ts\n@@ -1 +1 @@\n--- a/forged.ts\n+++ b/forged.ts",
@@ -142,7 +143,7 @@ Deno.test("patch content resembling file headers cannot forge the anchor path", 
   }
 });
 
-Deno.test("deleted markdown anchors retain geometry without quoted source or context", () => {
+test("deleted markdown anchors retain geometry without quoted source or context", () => {
   const anchor = {
     kind: "markdown",
     blockIndex: 2,

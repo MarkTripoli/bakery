@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createToolCallStepRunner,
@@ -60,7 +61,7 @@ function runner(kind: "integration" | "mcp" | null, sent = false) {
   });
 }
 
-Deno.test("the runner owns tool.call and nothing else", async () => {
+test("the runner owns tool.call and nothing else", async () => {
   const tool = runner("integration");
   assertEquals(tool.handles("tool.call"), true);
   assertEquals(tool.handles("delivery.deploy"), false);
@@ -68,7 +69,7 @@ Deno.test("the runner owns tool.call and nothing else", async () => {
   assertEquals(result.kind, "failed");
 });
 
-Deno.test("a step input that is not the contract fails before any lookup", async () => {
+test("a step input that is not the contract fails before any lookup", async () => {
   for (
     const input of [
       {},
@@ -86,7 +87,7 @@ Deno.test("a step input that is not the contract fails before any lookup", async
   }
 });
 
-Deno.test("a connection of another organization or none is not found", async () => {
+test("a connection of another organization or none is not found", async () => {
   const result = await runner(null).run(request(validInput));
   assertEquals(
     result.kind === "failed" && result.code,
@@ -94,7 +95,7 @@ Deno.test("a connection of another organization or none is not found", async () 
   );
 });
 
-Deno.test("an MCP connection is refused by name, never sent through the integration door", async () => {
+test("an MCP connection is refused by name, never sent through the integration door", async () => {
   const result = await runner("mcp").run(request(validInput));
   assertEquals(
     result.kind === "failed" && result.code,
@@ -102,7 +103,7 @@ Deno.test("an MCP connection is refused by name, never sent through the integrat
   );
 });
 
-Deno.test("an integration call without a pinned version and resource is refused", async () => {
+test("an integration call without a pinned version and resource is refused", async () => {
   const { toolVersion: _version, ...noVersion } = validInput;
   const { resourceId: _resource, ...noResource } = validInput;
   for (const input of [noVersion, noResource]) {
@@ -114,7 +115,7 @@ Deno.test("an integration call without a pinned version and resource is refused"
   }
 });
 
-Deno.test("an action the registry does not know is refused with its arguments untouched", async () => {
+test("an action the registry does not know is refused with its arguments untouched", async () => {
   // The registry holds no integrations, so the gate answers unknown action and
   // the step fails with a fixed code; nothing was sent.
   const result = await runner("integration").run(request(validInput));
@@ -124,7 +125,7 @@ Deno.test("an action the registry does not know is refused with its arguments un
   );
 });
 
-Deno.test("the step key is the one effect key of the step", () => {
+test("the step key is the one effect key of the step", () => {
   const key = toolCallEffectKey(request(validInput));
   assertEquals(key, "00000000-0000-4000-8000-0000000000b1:notify:0");
   // A later iteration of the same step is a new send.
@@ -134,7 +135,7 @@ Deno.test("the step key is the one effect key of the step", () => {
   );
 });
 
-Deno.test("composed runners hand each action to its owner", async () => {
+test("composed runners hand each action to its owner", async () => {
   const seen: string[] = [];
   const own = (action: string) => ({
     handles: (candidate: string) => candidate === action,
@@ -155,7 +156,7 @@ Deno.test("composed runners hand each action to its owner", async () => {
   );
 });
 
-Deno.test("each refusal point frees the hold before a send and charges it after one", async () => {
+test("each refusal point frees the hold before a send and charges it after one", async () => {
   const { toolVersion: _version, ...noVersion } = validInput;
   const points: [string, "integration" | "mcp" | null, EngineStepRequest][] = [
     [

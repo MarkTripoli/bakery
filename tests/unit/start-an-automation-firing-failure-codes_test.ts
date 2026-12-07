@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   StandardError,
   unprocessable,
@@ -7,7 +8,7 @@ import { failureCodeOf } from "../../apps/server/src/modules/workflows/automatio
 
 // #36 slice 4a: why a firing could not start is one short stable code.
 
-Deno.test("the code is the reason of an unprocessable input, else a conflict's reason, else the fault's own code", () => {
+test("the code is the reason of an unprocessable input, else a conflict's reason, else the fault's own code", () => {
   assertEquals(
     failureCodeOf(unprocessable(["inputs", "brief"], "input_required")),
     "input_required",

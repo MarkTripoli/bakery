@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   buildManifest,
   discoverTools,
@@ -74,7 +75,7 @@ const initialize = (
     extra,
   );
 
-Deno.test("the exchange: initialize with nothing offered, the notification, then the tool list", async () => {
+test("the exchange: initialize with nothing offered, the notification, then the tool list", async () => {
   const { transport, sent } = script([
     initialize({ sessionId: "session-1" }),
     accepted,
@@ -108,7 +109,7 @@ Deno.test("the exchange: initialize with nothing offered, the notification, then
   assertEquals(sent[2].headers["mcp-session-id"], "session-1");
 });
 
-Deno.test("no credential means no Authorization header", async () => {
+test("no credential means no Authorization header", async () => {
   const { transport, sent } = script([
     initialize(),
     accepted,
@@ -124,7 +125,7 @@ Deno.test("no credential means no Authorization header", async () => {
   }
 });
 
-Deno.test("an event-stream answer is read, and notifications in it are ignored", async () => {
+test("an event-stream answer is read, and notifications in it are ignored", async () => {
   const sse = (id: number, result: unknown): McpHttpResult => ({
     kind: "response",
     status: 200,
@@ -152,7 +153,7 @@ Deno.test("an event-stream answer is read, and notifications in it are ignored",
   assertEquals(found.manifest.tools.map((entry) => entry.name), ["a"]);
 });
 
-Deno.test("a paged tool list is followed to its end", async () => {
+test("a paged tool list is followed to its end", async () => {
   const { transport, sent } = script([
     initialize(),
     accepted,
@@ -168,7 +169,7 @@ Deno.test("a paged tool list is followed to its end", async () => {
   assertEquals((sent[3].body.params as { cursor: string }).cursor, "page-2");
 });
 
-Deno.test("every way of failing is named", async () => {
+test("every way of failing is named", async () => {
   const response = (status: number): McpHttpResult => ({
     kind: "response",
     status,
@@ -199,7 +200,7 @@ Deno.test("every way of failing is named", async () => {
   }
 });
 
-Deno.test("a malformed answer is refused: bad JSON, an RPC error, no matching id, no protocol version, no tools array", async () => {
+test("a malformed answer is refused: bad JSON, an RPC error, no matching id, no protocol version, no tools array", async () => {
   const bad: [string, McpHttpResult[], string][] = [
     [
       "bad json",
@@ -238,7 +239,7 @@ Deno.test("a malformed answer is refused: bad JSON, an RPC error, no matching id
   }
 });
 
-Deno.test("manifest validation: names, schemas, sizes and duplicates", async () => {
+test("manifest validation: names, schemas, sizes and duplicates", async () => {
   const refused: [string, unknown[], string][] = [
     ["a bad name", [tool("has space")], "tool_invalid"],
     ["an empty name", [tool("")], "tool_invalid"],
@@ -277,7 +278,7 @@ Deno.test("manifest validation: names, schemas, sizes and duplicates", async () 
   assertEquals(error.reason, "manifest_too_large");
 });
 
-Deno.test("server hints are kept only as booleans and a short title", async () => {
+test("server hints are kept only as booleans and a short title", async () => {
   const { manifest } = await buildManifest([
     tool("a", {
       annotations: {
@@ -298,7 +299,7 @@ Deno.test("server hints are kept only as booleans and a short title", async () =
   assertEquals(manifest.tools[1].annotations, undefined);
 });
 
-Deno.test("the digest follows the tools, not the order they were listed in", async () => {
+test("the digest follows the tools, not the order they were listed in", async () => {
   const a = await buildManifest([tool("x"), tool("y")]);
   const b = await buildManifest([tool("y"), tool("x")]);
   assertEquals(a.digest, b.digest);
@@ -313,7 +314,7 @@ Deno.test("the digest follows the tools, not the order they were listed in", asy
   assert(renamed.digest !== a.digest);
 });
 
-Deno.test("the endpoint is the template filled from plain config values only", () => {
+test("the endpoint is the template filled from plain config values only", () => {
   assertEquals(
     resolveEndpoint("https://{tenant}.mcp.example.com/{workspace}/mcp", {
       tenant: "acme",

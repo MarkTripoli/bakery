@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createGateTicketLabelWriter } from "../../apps/server/src/modules/integrations/ticket-labels.ts";
 import type {
   GateSend,
@@ -34,7 +35,7 @@ const change = {
   signal: new AbortController().signal,
 };
 
-Deno.test("the new label is added before the old one comes off, one effect each, named apart", async () => {
+test("the new label is added before the old one comes off, one effect each, named apart", async () => {
   const { label, sent } = writer();
   const result = await label.apply({
     ...change,
@@ -55,7 +56,7 @@ Deno.test("the new label is added before the old one comes off, one effect each,
   );
 });
 
-Deno.test("the first refused effect stops the change and names its code; nothing to change sends nothing", async () => {
+test("the first refused effect stops the change and names its code; nothing to change sends nothing", async () => {
   const { label, sent } = writer([{
     kind: "failed",
     problemCode: "grant_missing",
@@ -76,7 +77,7 @@ Deno.test("the first refused effect stops the change and names its code; nothing
   assertEquals(idle.sent.length, 0);
 });
 
-Deno.test("a provider with no label actions fails closed", async () => {
+test("a provider with no label actions fails closed", async () => {
   const { label, sent } = writer();
   assertEquals(
     await label.apply({ ...change, provider: "jira", add: ["x"], remove: [] }),

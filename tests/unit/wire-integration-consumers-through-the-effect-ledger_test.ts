@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { defineAction, defineIntegration } from "@bakery/integration-sdk";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -227,7 +228,7 @@ function readDeps(
 
 // ---- classification helpers ----
 
-Deno.test("deriveEffectIdempotencyKey is deterministic across argument key order", async () => {
+test("deriveEffectIdempotencyKey is deterministic across argument key order", async () => {
   const base = {
     actorRef: ACTOR,
     connectionId: CONNECTION,
@@ -253,7 +254,7 @@ Deno.test("deriveEffectIdempotencyKey is deterministic across argument key order
   assert(first.length <= 200, "derived key stays inside the ledger bound");
 });
 
-Deno.test("deriveEffectIdempotencyKey separates sends that differ in any fact", async () => {
+test("deriveEffectIdempotencyKey separates sends that differ in any fact", async () => {
   const base = {
     actorRef: ACTOR,
     connectionId: CONNECTION,
@@ -292,7 +293,7 @@ Deno.test("deriveEffectIdempotencyKey separates sends that differ in any fact", 
   }
 });
 
-Deno.test("findActiveAction resolves an exact id and version across providers", () => {
+test("findActiveAction resolves an exact id and version across providers", () => {
   assert(
     findActiveAction(readRegistry, READ_REF) !== null,
     "declared read action resolves",
@@ -315,7 +316,7 @@ Deno.test("findActiveAction resolves an exact id and version across providers", 
 
 // ---- the send door: classification and errors before any send ----
 
-Deno.test("invokeInput schema rejects unknown or malformed envelope fields", () => {
+test("invokeInput schema rejects unknown or malformed envelope fields", () => {
   assertEquals(IntegrationInvokeInputSchema.safeParse({}).success, false);
   assertEquals(
     IntegrationInvokeInputSchema.safeParse({
@@ -369,7 +370,7 @@ const send = invocation as (
   overrides?: Record<string, unknown>,
 ) => Parameters<typeof invokeIntegration>[1];
 
-Deno.test("write-classified actions always resolve through the door's ledger classification", () => {
+test("write-classified actions always resolve through the door's ledger classification", () => {
   // The comment action is write-classified by the gate (reconcile effect).
   const action = findActiveAction(readRegistry, { id: ACTION, version: 1 })!;
   assert(action.effect === "write");
@@ -381,7 +382,7 @@ async function codeOf(promise: Promise<unknown>): Promise<StandardError> {
   return error;
 }
 
-Deno.test("unknown action, unknown version and malformed input are refused before any classified route", async () => {
+test("unknown action, unknown version and malformed input are refused before any classified route", async () => {
   const deps = readDeps(ACTOR);
   const refused = async (overrides: Record<string, unknown>) =>
     (await codeOf(invokeIntegration(deps, send(overrides)))).code;
@@ -420,7 +421,7 @@ Deno.test("unknown action, unknown version and malformed input are refused befor
 
 // ---- direct route for read-classified sends ----
 
-Deno.test("read-classified action sends directly and returns the handler output", async () => {
+test("read-classified action sends directly and returns the handler output", async () => {
   const port = recordingProviderPort();
   const result = await invokeIntegration(
     readDeps(ACTOR, { providerRequests: port }),

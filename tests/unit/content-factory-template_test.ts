@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { JsonValue } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
 import {
   type ActionDispatch,
@@ -24,7 +25,7 @@ import {
 } from "../../apps/server/src/platform/canonical-json.ts";
 import { deriveRunWorkspaceRequirement } from "../../apps/server/src/modules/work/run-steps.ts";
 
-Deno.test("the content factory preset's digest is the digest of its definition (#442)", async () => {
+test("the content factory preset's digest is the digest of its definition (#442)", async () => {
   const preset = workflowPresetById("content-factory");
   assert(preset);
   assertEquals(
@@ -47,7 +48,7 @@ const actionsOf = (): string[] =>
     step,
   ) => step.uses);
 
-Deno.test("each content factory step after the brief says what it does (#442)", () => {
+test("each content factory step after the brief says what it does (#442)", () => {
   assertEquals(
     (CONTENT_FACTORY_DEFINITION.steps as readonly { name?: string }[]).map((
       step,
@@ -63,12 +64,12 @@ Deno.test("each content factory step after the brief says what it does (#442)", 
   );
 });
 
-Deno.test("the content factory compiles in the published grammar (#442)", async () => {
+test("the content factory compiles in the published grammar (#442)", async () => {
   const compiled = await compile();
   assertEquals(typeof compiled.digest, "string");
 });
 
-Deno.test("the content factory needs no repository, unlike fixed-coding (#442, O23)", () => {
+test("the content factory needs no repository, unlike fixed-coding (#442, O23)", () => {
   assertEquals(
     deriveRunWorkspaceRequirement(CONTENT_FACTORY_DEFINITION).required,
     false,
@@ -79,7 +80,7 @@ Deno.test("the content factory needs no repository, unlike fixed-coding (#442, O
   );
 });
 
-Deno.test("the content factory uses only actions a run can admit (#442)", () => {
+test("the content factory uses only actions a run can admit (#442)", () => {
   assertEquals(actionsOf(), [
     "task.brief",
     "agent.freeform",
@@ -93,7 +94,7 @@ Deno.test("the content factory uses only actions a run can admit (#442)", () => 
   }
 });
 
-Deno.test("publish receives the revised draft, and the revise step reads the draft and the review (#442)", async () => {
+test("publish receives the revised draft, and the revise step reads the draft and the review (#442)", async () => {
   const { document } = await compile();
   const draft = {
     artifactId: crypto.randomUUID(),

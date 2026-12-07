@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   contractSchemas,
   jobAssignmentPayloadSchema,
@@ -75,7 +76,7 @@ function issues(result: ReturnType<typeof assignmentSchema.safeParse>) {
   return result.error.issues;
 }
 
-Deno.test("valid full model assignment passes the exported JobAssignment schema", () => {
+test("valid full model assignment passes the exported JobAssignment schema", () => {
   assertEquals(
     assignmentSchema.safeParse(validAssignment("rpi.design")).success,
     true,
@@ -89,7 +90,7 @@ for (
     "installationReservationId",
   ] as const
 ) {
-  Deno.test(`assignment structurally rejects omitted required nullable ${field}`, () => {
+  test(`assignment structurally rejects omitted required nullable ${field}`, () => {
     const candidate: Record<string, unknown> = {
       ...validAssignment("rpi.design"),
     };
@@ -104,7 +105,7 @@ for (
     );
   });
 
-  Deno.test(`model assignment rejects null ${field}`, () => {
+  test(`model assignment rejects null ${field}`, () => {
     const candidate = { ...validAssignment("rpi.design"), [field]: null };
     assertEquals(issues(assignmentSchema.safeParse(candidate)), [
       {
@@ -116,7 +117,7 @@ for (
   });
 }
 
-Deno.test("unknown action fails the registered action guard", () => {
+test("unknown action fails the registered action guard", () => {
   const result = assignmentSchema.safeParse({
     ...validAssignment("quality.check"),
     action: "unregistered.action",
@@ -128,7 +129,7 @@ Deno.test("unknown action fails the registered action guard", () => {
   assertEquals(actionIssues[0]?.code, "invalid_value");
 });
 
-Deno.test("registered action rejects another action's complete canonical input", () => {
+test("registered action rejects another action's complete canonical input", () => {
   const result = assignmentSchema.safeParse({
     ...validAssignment("rpi.design"),
     input: validAssignment("quality.check").input,
@@ -142,7 +143,7 @@ Deno.test("registered action rejects another action's complete canonical input",
   ]);
 });
 
-Deno.test("nonmodel registered action permits null model-only assignment fields", () => {
+test("nonmodel registered action permits null model-only assignment fields", () => {
   const assignment = {
     ...validAssignment("quality.check"),
     agentVersionId: null,
@@ -159,7 +160,7 @@ function payloadIssues(
   return result.error.issues;
 }
 
-Deno.test("model-shaped stored assignment payload passes schema-only validation", () => {
+test("model-shaped stored assignment payload passes schema-only validation", () => {
   assertEquals(
     jobAssignmentPayloadSchema.safeParse(validPayload("rpi.design")).success,
     true,
@@ -173,7 +174,7 @@ for (
     "installationReservationId",
   ] as const
 ) {
-  Deno.test(`stored model payload structurally rejects omitted ${field}`, () => {
+  test(`stored model payload structurally rejects omitted ${field}`, () => {
     const candidate = validPayload("rpi.design");
     delete candidate[field];
     assertEquals(
@@ -184,7 +185,7 @@ for (
     );
   });
 
-  Deno.test(`stored model payload rejects null ${field}`, () => {
+  test(`stored model payload rejects null ${field}`, () => {
     const candidate = { ...validPayload("rpi.design"), [field]: null };
     assertEquals(
       payloadIssues(jobAssignmentPayloadSchema.safeParse(candidate)),
@@ -199,7 +200,7 @@ for (
   });
 }
 
-Deno.test("stored payload rejects another registered action's input", () => {
+test("stored payload rejects another registered action's input", () => {
   const candidate = {
     ...validPayload("rpi.design"),
     input: validPayload("quality.check").input,
@@ -213,7 +214,7 @@ Deno.test("stored payload rejects another registered action's input", () => {
   ]);
 });
 
-Deno.test("stored nonmodel payload permits null model-only fields", () => {
+test("stored nonmodel payload permits null model-only fields", () => {
   const candidate = {
     ...validPayload("quality.check"),
     agentVersionId: null,
@@ -223,7 +224,7 @@ Deno.test("stored nonmodel payload permits null model-only fields", () => {
   assertEquals(jobAssignmentPayloadSchema.safeParse(candidate).success, true);
 });
 
-Deno.test("stored payload rejects an unknown action", () => {
+test("stored payload rejects an unknown action", () => {
   const candidate = {
     ...validPayload("quality.check"),
     action: "unregistered.action",
@@ -236,7 +237,7 @@ Deno.test("stored payload rejects an unknown action", () => {
   );
 });
 
-Deno.test("stored payload rejects an extraneous field", () => {
+test("stored payload rejects an extraneous field", () => {
   const candidate = { ...validPayload("quality.check"), extraneous: true };
   assert(
     payloadIssues(jobAssignmentPayloadSchema.safeParse(candidate)).some(
@@ -260,7 +261,7 @@ for (
     "sealedCredentialOperation",
   ] as const
 ) {
-  Deno.test(`stored payload rejects runtime field ${field}`, () => {
+  test(`stored payload rejects runtime field ${field}`, () => {
     const candidate = { ...validPayload("quality.check"), [field]: null };
     assert(
       payloadIssues(jobAssignmentPayloadSchema.safeParse(candidate)).some(

@@ -8,7 +8,12 @@
  * nobody sent, so a template could declare a query and post a mutation in the
  * body, skipping the write and approval gates that a read bypasses.
  */
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   defineAction,
@@ -215,7 +220,7 @@ async function bind(active: typeof registry): Promise<BoundInvocation> {
   });
 }
 
-Deno.test("a graphql read sends the declared document, with the caller's values as variables", async () => {
+test("a graphql read sends the declared document, with the caller's values as variables", async () => {
   const { broker, sent } = rig(
     registry,
     () => Response.json({ data: { issues: { nodes: [] } } }),
@@ -235,7 +240,7 @@ Deno.test("a graphql read sends the declared document, with the caller's values 
   assertEquals(Object.keys(body).sort(), ["query", "variables"]);
 });
 
-Deno.test("a body that tries to carry a document is refused before any fetch", async () => {
+test("a body that tries to carry a document is refused before any fetch", async () => {
   // A template whose variables would accept an envelope key, so the refusal is
   // the broker's and not the input schema's.
   const leaky = z.strictObject({
@@ -271,7 +276,7 @@ Deno.test("a body that tries to carry a document is refused before any fetch", a
   );
 });
 
-Deno.test("a graphql template without a document cannot be activated at all", () => {
+test("a graphql template without a document cannot be activated at all", () => {
   // The manifest schema refuses a graphql template that declares no document
   // and no body, so the broker's refusal is defence in depth rather than the
   // only barrier: a template that never declares one cannot reach a connection.
@@ -322,7 +327,7 @@ Deno.test("a graphql template without a document cannot be activated at all", ()
   );
 });
 
-Deno.test("the broker hands an offline run's environment to the credential port", async () => {
+test("the broker hands an offline run's environment to the credential port", async () => {
   // #427: the credential port refuses an offline run before any read, so the
   // broker must pass the bound run environment through to it.
   const seen: unknown[] = [];

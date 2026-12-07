@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { toProblem } from "../../packages/contracts/src/http.ts";
 import {
   readDraftWorkerPoolSize,
@@ -12,7 +13,7 @@ import {
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 
-Deno.test("an organization may exceed its half share only while one slot stays free", () => {
+test("an organization may exceed its half share only while one slot stays free", () => {
   const limiter = createDraftWorkerLimiter(4);
   assertEquals(limiter.organizationShare, 2);
   // Alone on an idle pool, "a" gets its share and one more: 3 of 4.
@@ -32,7 +33,7 @@ Deno.test("an organization may exceed its half share only while one slot stays f
   assertEquals(limiter.active, 0);
 });
 
-Deno.test("within its share an organization is never refused while the pool has room", () => {
+test("within its share an organization is never refused while the pool has room", () => {
   const limiter = createDraftWorkerLimiter(4);
   // "b" holds 2 (its share), then "a" takes its share: the pool is full.
   assertEquals(limiter.tryAcquire("b"), undefined);
@@ -44,7 +45,7 @@ Deno.test("within its share an organization is never refused while the pool has 
   assertEquals(limiter.active, 4);
 });
 
-Deno.test("the share is half the pool rounded up, and never zero", () => {
+test("the share is half the pool rounded up, and never zero", () => {
   for (const [max, share] of [[1, 1], [2, 1], [3, 2], [4, 2], [5, 3], [8, 4]]) {
     assertEquals(
       createDraftWorkerLimiter(max!).organizationShare,
@@ -64,7 +65,7 @@ Deno.test("the share is half the pool rounded up, and never zero", () => {
   assertEquals(two.tryAcquire("b"), undefined);
 });
 
-Deno.test("unscoped calls count toward the pool only", () => {
+test("unscoped calls count toward the pool only", () => {
   const limiter = createDraftWorkerLimiter(2);
   assertEquals(limiter.tryAcquire(), undefined);
   assertEquals(limiter.tryAcquire(), undefined);
@@ -74,7 +75,7 @@ Deno.test("unscoped calls count toward the pool only", () => {
   assertEquals(limiter.active, 0);
 });
 
-Deno.test("the pool size is configurable and validated", () => {
+test("the pool size is configurable and validated", () => {
   assertEquals(readDraftWorkerPoolSize({}), undefined);
   assertEquals(
     readDraftWorkerPoolSize({ BAKERY_DRAFT_WORKER_POOL_SIZE: "" }),
@@ -94,7 +95,7 @@ Deno.test("the pool size is configurable and validated", () => {
   }
 });
 
-Deno.test("a refused slot is a retryable 503 that names its cause and nothing else", () => {
+test("a refused slot is a retryable 503 that names its cause and nothing else", () => {
   const render = (error: DraftIsolationError) =>
     toProblem(
       new StandardError({
@@ -130,7 +131,7 @@ Deno.test("a refused slot is a retryable 503 that names its cause and nothing el
   assertEquals(forged.reason, undefined);
 });
 
-Deno.test("the pool size reaches the server config, never read by the app itself", () => {
+test("the pool size reaches the server config, never read by the app itself", () => {
   const server = {
     BAKERY_APP_DATABASE_URL: "postgres://app@127.0.0.1:5432/bakery",
     BETTER_AUTH_SECRET: "s".repeat(32),
@@ -162,7 +163,7 @@ Deno.test("the pool size reaches the server config, never read by the app itself
   );
 });
 
-Deno.test("the app's isolation gets a pool of the configured size, else the shared default", async () => {
+test("the app's isolation gets a pool of the configured size, else the shared default", async () => {
   const { draftIsolationOptionsFor } = await import(
     "../../apps/server/src/modules/knowledge/draft-isolation.ts"
   );

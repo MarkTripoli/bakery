@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   type ActionDispatch,
   INTERPRETER_REVISIONS,
@@ -81,7 +87,7 @@ async function runtimeOf(document: Awaited<ReturnType<typeof looping>>) {
 
 // --- the snapshot
 
-Deno.test("a snapshot without a runtime section is refused by name", async () => {
+test("a snapshot without a runtime section is refused by name", async () => {
   for (const snapshot of [{ schemaVersion: 1, inputs: {} }, {}]) {
     const refused = await assertRejects(
       () => planRuntimeFromSnapshot(snapshot),
@@ -91,7 +97,7 @@ Deno.test("a snapshot without a runtime section is refused by name", async () =>
   }
 });
 
-Deno.test("the frozen $task is the snapshot's own task object, and a snapshot without one is refused by name", () => {
+test("the frozen $task is the snapshot's own task object, and a snapshot without one is refused by name", () => {
   const task = { title: "frozen", labels: ["a"] };
   assertEquals(planTaskFromSnapshot({ task, inputs: {} }), task);
   for (
@@ -104,7 +110,7 @@ Deno.test("the frozen $task is the snapshot's own task object, and a snapshot wi
   }
 });
 
-Deno.test("the persistence marker and the adapter agree on which snapshots belong to a plan", async () => {
+test("the persistence marker and the adapter agree on which snapshots belong to a plan", async () => {
   // persistence ends a flat run from its rows and leaves a plan run to the
   // engine; the adapter decides how the engine reads that run. They must
   // never disagree about which kind of run a snapshot describes.
@@ -153,7 +159,7 @@ Deno.test("the persistence marker and the adapter agree on which snapshots belon
   }
 });
 
-Deno.test("a plan's runtime survives storage and resolves to the pinned revision", async () => {
+test("a plan's runtime survives storage and resolves to the pinned revision", async () => {
   const document = await looping();
   const snapshot = await snapshotFor(document);
   const runtime = await planRuntimeFromSnapshot(stored(snapshot));
@@ -165,7 +171,7 @@ Deno.test("a plan's runtime survives storage and resolves to the pinned revision
   );
 });
 
-Deno.test("a runtime section that is there but wrong is refused by name, never read as legacy", async () => {
+test("a runtime section that is there but wrong is refused by name, never read as legacy", async () => {
   const document = await looping();
   const good = await snapshotFor(document);
   const broken: [string, unknown][] = [
@@ -204,7 +210,7 @@ Deno.test("a runtime section that is there but wrong is refused by name, never r
   assertEquals(badPin.code, "runtime_pin_invalid");
 });
 
-Deno.test("an old run resumes on its pinned revision or is refused, never moved", async () => {
+test("an old run resumes on its pinned revision or is refused, never moved", async () => {
   const document = await looping();
   const snapshot = stored(await snapshotFor(document));
 
@@ -241,7 +247,7 @@ Deno.test("an old run resumes on its pinned revision or is refused, never moved"
   );
 });
 
-Deno.test("the frozen inputs are read from the snapshot, and a snapshot without them is refused", () => {
+test("the frozen inputs are read from the snapshot, and a snapshot without them is refused", () => {
   assertEquals(planInputsFromSnapshot({ inputs: { a: 1, b: "x" } }), {
     a: 1,
     b: "x",
@@ -269,7 +275,7 @@ const row = (
   iteration = 0,
 ): PlanStepRow => ({ stepKey, iteration, status, output });
 
-Deno.test("a row becomes a record only once it has a result", () => {
+test("a row becomes a record only once it has a result", () => {
   const records = recordsFromRows([
     row("a", "completed", { x: 1 }),
     row("b", "completed", null),
@@ -292,7 +298,7 @@ Deno.test("a row becomes a record only once it has a result", () => {
   assertEquals(records.get("i"), { status: "needs_human" });
 });
 
-Deno.test("a row that cannot be read as a record is refused, not guessed at", () => {
+test("a row that cannot be read as a record is refused, not guessed at", () => {
   assertEquals(
     planError(() => recordsFromRows([row("a", "completed", {}, 1)])),
     "plan_row_invalid",
@@ -347,7 +353,7 @@ function overRows(runtime: PlanRuntime, script: Script) {
   throw new Error("the plan never finished");
 }
 
-Deno.test("a plan run through stored rows does exactly what the interpreter does directly", async () => {
+test("a plan run through stored rows does exactly what the interpreter does directly", async () => {
   const document = await looping();
   const runtime = await runtimeOf(document);
   for (
@@ -380,7 +386,7 @@ Deno.test("a plan run through stored rows does exactly what the interpreter does
   }
 });
 
-Deno.test("a step whose job is still running is asked for again, as the same dispatch", async () => {
+test("a step whose job is still running is asked for again, as the same dispatch", async () => {
   const runtime = await runtimeOf(await looping());
   const first = nextPlanStep(runtime, { inputs: {}, task: {}, rows: [] });
   assert(first.kind === "dispatch");
@@ -392,7 +398,7 @@ Deno.test("a step whose job is still running is asked for again, as the same dis
   assertEquals(resumed, first);
 });
 
-Deno.test("a failure outside a repeat halts, and a requested cancel halts before anything", async () => {
+test("a failure outside a repeat halts, and a requested cancel halts before anything", async () => {
   const document = await compiled([noop("first"), noop("second")]);
   const runtime = await runtimeOf(document);
   const failed: NextStep = nextPlanStep(runtime, {
@@ -410,7 +416,7 @@ Deno.test("a failure outside a repeat halts, and a requested cancel halts before
   assertEquals(canceled, { kind: "halted", outcome: "canceled", key: null });
 });
 
-Deno.test("an explicit cancelRequested: false behaves exactly like omitting it (#250)", async () => {
+test("an explicit cancelRequested: false behaves exactly like omitting it (#250)", async () => {
   const document = await compiled([noop("first"), noop("second")]);
   const runtime = await runtimeOf(document);
   const omitted = nextPlanStep(runtime, { inputs: {}, task: {}, rows: [] });
@@ -425,7 +431,7 @@ Deno.test("an explicit cancelRequested: false behaves exactly like omitting it (
   assertEquals(omitted.kind === "halted", false);
 });
 
-Deno.test("the task and the delivery state the engine supplies are what references read", async () => {
+test("the task and the delivery state the engine supplies are what references read", async () => {
   const document = await compiled([
     noop("read", {
       with: { status: "$task.status", revision: "$delivery.headSha" },

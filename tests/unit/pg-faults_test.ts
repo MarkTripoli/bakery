@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { PgDatabase } from "../../packages/persistence/src/postgres.ts";
 import { recordPgFaults } from "../helpers/pg-faults.ts";
 
@@ -25,7 +26,7 @@ function pool(options: { connect?: Error; query?: Error }): PgDatabase {
   } as unknown as PgDatabase;
 }
 
-Deno.test("recordPgFaults keeps the connect failure a pool wait raised", async () => {
+test("recordPgFaults keeps the connect failure a pool wait raised", async () => {
   const recorded = recordPgFaults(
     pool({ connect: failure("timeout exceeded when trying to connect") }),
   );
@@ -39,7 +40,7 @@ Deno.test("recordPgFaults keeps the connect failure a pool wait raised", async (
   ]);
 });
 
-Deno.test("recordPgFaults keeps a cut connection's code and still rethrows it", async () => {
+test("recordPgFaults keeps a cut connection's code and still rethrows it", async () => {
   const recorded = recordPgFaults(
     pool({
       query: failure(
@@ -61,7 +62,7 @@ Deno.test("recordPgFaults keeps a cut connection's code and still rethrows it", 
   assertEquals((client as unknown as { released: boolean }).released, true);
 });
 
-Deno.test("recordPgFaults ignores errors a worker route does not turn into 503", async () => {
+test("recordPgFaults ignores errors a worker route does not turn into 503", async () => {
   const recorded = recordPgFaults(
     pool({ query: failure('syntax error at or near "selec"', "42601") }),
   );
@@ -71,7 +72,7 @@ Deno.test("recordPgFaults ignores errors a worker route does not turn into 503",
   assertEquals(recorded.database.totalCount, 2);
 });
 
-Deno.test("recordPgFaults passes the callback form of connect straight through", () => {
+test("recordPgFaults passes the callback form of connect straight through", () => {
   const seen: unknown[][] = [];
   const recorded = recordPgFaults({
     connect: (...args: unknown[]) => {
@@ -88,7 +89,7 @@ Deno.test("recordPgFaults passes the callback form of connect straight through",
   assertEquals(recorded.faults, []);
 });
 
-Deno.test("recordPgFaults returns a query that is not a promise unchanged", async () => {
+test("recordPgFaults returns a query that is not a promise unchanged", async () => {
   const recorded = recordPgFaults({
     connect: () => Promise.resolve({ query: () => "queued without a promise" }),
   } as unknown as PgDatabase);

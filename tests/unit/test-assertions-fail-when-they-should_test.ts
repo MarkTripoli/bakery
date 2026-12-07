@@ -18,6 +18,9 @@ import {
 
 const query = (value: number) => new URLSearchParams(`a=${value}`);
 
+const bare = (fields: Record<string, unknown>) =>
+  Object.assign(Object.create(null), fields);
+
 const boom = () => {
   throw new TypeError("boom happened");
 };
@@ -40,6 +43,11 @@ test("every assertion passes on a true claim", async () => {
   assertFalse(0);
   assertEquals({ a: [1] }, { a: [1] });
   assertNotEquals({ a: 1 }, { a: 2 });
+  assertEquals(bare({ a: [bare({ b: 1 })] }), { a: [{ b: 1 }] });
+  assertEquals(
+    new Map([["k", new Set([bare({})])]]),
+    new Map([["k", new Set([{}])]]),
+  );
   assertEquals(new URLSearchParams("a=1"), new URLSearchParams("a=1"));
   assertEquals(new Headers({ a: "1" }), new Headers({ a: "1" }));
   assertEquals(new Sealed(1), new Sealed(1));
@@ -77,6 +85,9 @@ test("every assertion fails on a false claim", async () => {
     () => assertEquals<object>({ a: undefined }, {}),
     () => assertEquals(new URL("http://a/"), new URL("http://b/")),
     () => assertNotEquals({ a: 1 }, { a: 1 }),
+    () => assertEquals(bare({ a: [bare({ b: 1 })] }), { a: [{ b: 2 }] }),
+    () => assertNotEquals(bare({ a: 1 }), { a: 1 }),
+    () => assertEquals(bare({ a: undefined }), {}),
     () => assertEquals(new URLSearchParams("a=1"), new URLSearchParams("a=2")),
     () =>
       assertEquals(
