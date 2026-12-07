@@ -34,7 +34,8 @@ case "$action" in
   dispatch)
     api_environment
     cd "$root/background/apps/server"
-    exec node --permission --allow-child-process "--allow-fs-read=$(readlink -f "$root/background")" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-dispatch.ts
+    exec node --permission --allow-child-process "--allow-fs-read=$root/background" \
+      --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-dispatch.ts
     ;;
   worker)
     export HOME=/home/bakery-worker

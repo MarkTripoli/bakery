@@ -1192,6 +1192,15 @@
     "tests/provider/lane-boundary_test.ts": {
       "reason": "Real-CLI lane boundary, opt-in only."
     },
+    "tests/native/worker-egress-boundary_test.ts": {
+      "reason": "Builds and runs the worker image, so it runs only when the host opts in with BAKERY_TEST_DOCKER=1."
+    },
+    "tests/native/worker-image-privileges_test.ts": {
+      "reason": "Builds and runs the worker image, so it runs only when the host opts in with BAKERY_TEST_DOCKER=1."
+    },
+    "tests/security/exec-boundary-launcher_test.ts": {
+      "reason": "The Debian loader layout case runs only on a host where that layout can be built."
+    },
     "tests/native/native-worker-executor_test.ts": {
       "reason": "Needs a writable cgroup root, which only some hosts grant."
     },
