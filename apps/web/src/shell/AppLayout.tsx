@@ -889,6 +889,7 @@ function ShellFrame() {
               },
               {
                 id: "search",
+                accessibleLabel: translate("shell.navigation.searchCommands"),
                 icon: <UI.IconGlyph name="search" />,
                 label: translate("shell.navigation.search"),
                 onSelect: openCommand,

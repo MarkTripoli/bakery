@@ -9794,5 +9794,6 @@
   "shell.navigation.commandLabel": "⟦Šëàŕçĥ çôɱɱàñðš ôŕ šçŕëëñš… ŧëšŧ çô⟧",
   "shell.navigation.expandSidebar": "⟦Ëẋþàñð šïðëƀàŕ ŧë⟧",
   "shell.navigation.newShort": "⟦Ñëŵ⟧",
-  "shell.navigation.search": "⟦Šëàŕçĥ…⟧"
+  "shell.navigation.search": "⟦Šëàŕçĥ…⟧",
+  "shell.navigation.searchCommands": "⟦Šëàŕçĥ çôɱɱàñðš ŧëš⟧"
 }

@@ -9794,5 +9794,6 @@
   "shell.navigation.commandLabel": "⟪Search commands or screens…⟫",
   "shell.navigation.expandSidebar": "⟪Expand sidebar⟫",
   "shell.navigation.newShort": "⟪New⟫",
-  "shell.navigation.search": "⟪Search⟫"
+  "shell.navigation.search": "⟪Search⟫",
+  "shell.navigation.searchCommands": "⟪Search commands⟫"
 }

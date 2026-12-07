@@ -195,6 +195,7 @@
   "shell.navigation.profile": "Profile",
   "shell.navigation.recentSessions": "Recent sessions",
   "shell.navigation.search": "Search",
+  "shell.navigation.searchCommands": "Search commands",
   "shell.navigation.security": "Account & security",
   "shell.navigation.sessions": "Active sessions",
   "shell.navigation.sessionsArea": "Sessions",

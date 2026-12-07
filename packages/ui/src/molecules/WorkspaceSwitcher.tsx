@@ -35,6 +35,10 @@ export function WorkspaceSwitcher(
   }: WorkspaceSwitcherProps,
 ) {
   const [open, setOpen] = useState(state === "open");
+  const visibleName = typeof workspace === "string"
+    ? [workspace, typeof product === "string" ? product : null].filter(Boolean)
+      .join(" ")
+    : undefined;
   return (
     <div
       className={`bakery-workspace-switcher bakery-workspace-switcher--${variant}`}
@@ -44,9 +48,7 @@ export function WorkspaceSwitcher(
     >
       <Popover
         label={label}
-        triggerLabel={typeof workspace === "string"
-          ? `${workspace}, ${label}`
-          : undefined}
+        triggerLabel={visibleName ? `${visibleName}, ${label}` : undefined}
         onOpenChange={setOpen}
         open={open}
         trigger={
@@ -67,9 +69,12 @@ export function WorkspaceSwitcher(
               </span>
               {product
                 ? (
-                  <span className="bakery-workspace-switcher__product">
-                    {product}
-                  </span>
+                  <>
+                    {" "}
+                    <span className="bakery-workspace-switcher__product">
+                      {product}
+                    </span>
+                  </>
                 )
                 : null}
             </span>

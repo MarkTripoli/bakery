@@ -31,7 +31,11 @@ export function useShellShortcuts(
         return;
       }
       if (isEditing(document.activeElement)) return;
-      if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+      if (
+        document.querySelector(
+          "dialog[open], [aria-modal='true']:not(dialog)",
+        )
+      ) return;
       if (key === "c") {
         event.preventDefault();
         onNewTask();

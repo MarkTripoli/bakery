@@ -18,6 +18,7 @@ export type BottomNavProps = {
   ) => void;
   actions?: readonly {
     id: string;
+    accessibleLabel?: string;
     label: ReactNode;
     icon: ReactNode;
     onSelect: () => void;
@@ -109,6 +110,7 @@ export function BottomNav(
         {actions?.map((action) => (
           <li key={action.id}>
             <button
+              aria-label={action.accessibleLabel}
               className="bakery-bottom-nav__link"
               onClick={action.onSelect}
               type="button"
