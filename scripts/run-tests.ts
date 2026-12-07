@@ -125,32 +125,23 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ? ["--allow-net"]
     : []),
   ...(lane === "contract" ? [`--allow-write=${temporaryDirectory}`] : []),
-  ...(lane === "recovery" ? ["--allow-write"] : lane === "e2e"
-    // The e2e lane writes per-conversation scripts for the scripted coordinator.
-    ? [
-      `--allow-write=${temporaryDirectory},tests/fixtures/scripted-coordinator`,
-    ]
+  ...(lane === "recovery"
+    ? ["--allow-write"]
     : lane === "security"
     ? [`--allow-write=${temporaryDirectory},/var/tmp`]
     : lane === "integration" || lane === "rails"
     ? [`--allow-write=${temporaryDirectory}`]
     : []),
   ...(lane === "contract" ? ["--allow-sys=statfs"] : []),
-  ...(lane === "e2e" || lane === "connected"
-    ? ["--allow-sys=uid,statfs,osRelease"]
-    : []),
   ...(lane === "integration" || lane === "security"
     ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]
     : lane === "unit"
     ? ["--allow-sys=uid,statfs,osRelease"]
     : lane === "rails" || lane === "recovery"
     ? ["--allow-sys=uid,statfs"]
-    : lane === "r2"
-    ? ["--allow-sys=uid,osRelease"]
     : []),
   ...(lane === "contract" || lane === "integration" || lane === "recovery" ||
-      lane === "security" || lane === "e2e" || lane === "connected" ||
-      lane === "r2"
+      lane === "security"
     ? ["--allow-net"]
     : []),
 ];
@@ -305,6 +296,7 @@ const NODE_RUNNER_LANES = [
   "contract",
   "unit",
   "rails",
+  "connected",
   "e2e",
   "r2",
 ];

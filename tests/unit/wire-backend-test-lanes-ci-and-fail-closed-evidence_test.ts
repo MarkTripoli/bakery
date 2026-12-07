@@ -470,9 +470,7 @@ Deno.test(
     assert(
       wrapper.includes("`--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`"),
     );
-    assert(wrapper.includes('"--allow-run"'));
-    assert(wrapper.includes('"--allow-net"'));
-    assert(!wrapper.includes('"--allow-all"'));
+    assert(wrapper.includes("...nodeTestArgs(childPath)"));
     assert(
       wrapper.includes('"./fixed-coding-preset-execution.child.ts"'),
     );

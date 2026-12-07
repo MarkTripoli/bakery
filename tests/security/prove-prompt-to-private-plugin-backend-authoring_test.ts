@@ -17,6 +17,9 @@ import {
   inviteColleague,
   secondOrganization,
 } from "../helpers/plugin-pages-fixture.ts";
+import { makeTempDirSync } from "../helpers/temp.ts";
+import { writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 
 /**
  * The authoring boundary (#45, B14.04): a generated package cannot take
@@ -259,9 +262,9 @@ Deno.test("a retried POST returns the same run and never pays for a second one",
 });
 
 Deno.test("a parent-directory import cannot read a host file back through diagnostics (QA880 P1)", () => {
-  const dir = Deno.makeTempDirSync({ prefix: "bakery-qa880-" });
+  const dir = makeTempDirSync({ prefix: "bakery-qa880-" });
   const secretPath = `${dir}/qa880-route-secret.ts`;
-  Deno.writeTextFileSync(
+  writeFileSync(
     secretPath,
     'export const secret = "TOPSECRET-QA880-ROUTE";\n',
   );
@@ -286,7 +289,7 @@ Deno.test("a parent-directory import cannot read a host file back through diagno
         ),
       );
     } finally {
-      await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+      await rm(dir, { recursive: true }).catch(() => undefined);
     }
   });
 });
@@ -304,8 +307,8 @@ for (
   ] as const
 ) {
   Deno.test(`a compiler directive cannot read a host file back through diagnostics: ${name}`, () => {
-    const dir = Deno.makeTempDirSync({ prefix: "bakery-qa880-p7-" });
-    Deno.writeTextFileSync(
+    const dir = makeTempDirSync({ prefix: "bakery-qa880-p7-" });
+    writeFileSync(
       `${dir}/qa880-p7-types.d.ts`,
       'declare const qa880P7: "TOPSECRET-QA880-P7";\n',
     );
@@ -331,7 +334,7 @@ for (
           "skipped",
         );
       } finally {
-        await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+        await rm(dir, { recursive: true }).catch(() => undefined);
       }
     });
   });

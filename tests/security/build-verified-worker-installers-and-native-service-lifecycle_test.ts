@@ -15,6 +15,7 @@ import {
   readdir,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,12 +27,8 @@ import {
   installFromOrigin,
   type ReleaseConfig,
 } from "../../packages/worker-bootstrap/src/index.ts";
-
-// #18 (B08.06), security: what a hostile network, a hostile release origin, a
-// hostile Bakery, a planted link in the install root or a habit from another
-// tool can and cannot do to the installer. Real loopback servers, a real file
-// system and, where an install must activate (a symlink the lane does not allow
-// in-process), the real command line as its own process.
+import { serve as serveHttp } from "../../apps/server/src/platform/http-serve.ts";
+import process from "node:process";
 
 const SECRET = "bk_setup_8f3a1c5e9d7b2a4f";
 const DAY = 24 * 60 * 60 * 1000;
@@ -81,25 +78,19 @@ function signed(release: string, binary: Uint8Array): string {
 
 type Handler = (request: Request) => Response | Promise<Response>;
 
-function serve(handler: Handler) {
+async function serve(handler: Handler) {
   const requests: string[] = [];
-  const abort = new AbortController();
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    signal: abort.signal,
-    onListen: () => undefined,
-  }, (request) => {
-    requests.push(`${request.method} ${new URL(request.url).pathname}`);
-    return handler(request);
-  });
-  return {
-    origin: `http://127.0.0.1:${(server.addr as Deno.NetAddr).port}`,
-    requests,
-    close: async () => {
-      abort.abort();
-      await server.finished.catch(() => undefined);
+  const server = await serveHttp(
+    { hostname: "127.0.0.1", port: 0 },
+    (request) => {
+      requests.push(`${request.method} ${new URL(request.url).pathname}`);
+      return handler(request);
     },
+  );
+  return {
+    origin: `http://127.0.0.1:${server.port}`,
+    requests,
+    close: () => server.shutdown(),
   };
 }
 
@@ -178,8 +169,8 @@ Deno.test(
   "a redirect to another origin is never followed: the other origin sees no request",
   sanitize,
   async () => {
-    const elsewhere = serve(() => new Response("evil"));
-    const origin = serve(() =>
+    const elsewhere = await serve(() => new Response("evil"));
+    const origin = await serve(() =>
       new Response(null, {
         status: 302,
         headers: {
@@ -226,20 +217,20 @@ Deno.test(
       bomb.byteLength < 2 * 1024 * 1024,
       `bomb is ${bomb.byteLength} bytes`,
     );
-    const origin = serve((request) =>
+    const origin = await serve((request) =>
       new URL(request.url).pathname.endsWith("manifest.json")
         ? new Response(signed("1.2.3", SCRIPT))
         : new Response(bomb, { headers: { "content-encoding": "gzip" } })
     );
     const root = await tempRoot();
     try {
-      const before = Deno.memoryUsage().rss;
+      const before = process.memoryUsage().rss;
       assertEquals(
         await codeOf(install(root, origin.origin)),
         "DOWNLOAD_ENCODING_REFUSED",
       );
       assert(
-        Deno.memoryUsage().rss - before < 150 * 1024 * 1024,
+        process.memoryUsage().rss - before < 150 * 1024 * 1024,
         "nothing was decoded into memory",
       );
       assertEquals(
@@ -259,7 +250,7 @@ Deno.test(
   sanitize,
   async () => {
     const counter = { bytes: 0 };
-    const origin = serve((request) =>
+    const origin = await serve((request) =>
       new URL(request.url).pathname.endsWith("manifest.json")
         ? new Response(signed("1.2.3", SCRIPT))
         : new Response(endless(counter, 64 * 1024, 5))
@@ -291,7 +282,9 @@ Deno.test(
   sanitize,
   async () => {
     const counter = { bytes: 0 };
-    const origin = serve(() => new Response(endless(counter, 64 * 1024, 5)));
+    const origin = await serve(() =>
+      new Response(endless(counter, 64 * 1024, 5))
+    );
     const root = await tempRoot();
     try {
       assertEquals(
@@ -313,7 +306,7 @@ Deno.test(
   "a server that sends one byte and stalls is given up on at the idle limit",
   sanitize,
   async () => {
-    const origin = serve(() =>
+    const origin = await serve(() =>
       new Response(
         new ReadableStream({
           start(controller) {
@@ -445,12 +438,6 @@ const setup = (
   file: string,
 ) => ["setup", "--server", server, "--release", "1.2.3", "--token-file", file];
 
-async function ln(target: string, link: string) {
-  const made = await new Deno.Command("ln", { args: ["-s", target, link] })
-    .output();
-  assert(made.success, "ln -s");
-}
-
 Deno.test(
   "a hostile Bakery cannot put control sequences on the person's terminal or write a record: nothing is paired",
   sanitize,
@@ -462,8 +449,8 @@ Deno.test(
         "Acme‮",
       ]
     ) {
-      const releases = release();
-      const bakery = serve(() =>
+      const releases = await release();
+      const bakery = await serve(() =>
         Response.json({ ...PREVIEW, organizationName: name })
       );
       const root = await tempRoot();
@@ -501,8 +488,8 @@ Deno.test(
   sanitize,
   async () => {
     const counter = { bytes: 0 };
-    const releases = release();
-    const bakery = serve(() =>
+    const releases = await release();
+    const bakery = await serve(() =>
       new Response(endless(counter, 64 * 1024, 25), {
         headers: { "content-type": "application/json" },
       })
@@ -533,8 +520,8 @@ Deno.test(
   "the setup code has no shortcut: not on the command line, not in the environment, and it is written once, to its protected file",
   sanitize,
   async () => {
-    const releases = release();
-    const bakery = serve(() => Response.json(PREVIEW));
+    const releases = await release();
+    const bakery = await serve(() => Response.json(PREVIEW));
     const root = await tempRoot();
     try {
       const file = await codeFile(root);
@@ -602,8 +589,8 @@ Deno.test(
   "a planted link in the install root writes nothing outside it and overwrites nothing it points at",
   sanitize,
   async () => {
-    const releases = release();
-    const bakery = serve(() => Response.json(PREVIEW));
+    const releases = await release();
+    const bakery = await serve(() => Response.json(PREVIEW));
     try {
       // 1. `enrollment-token` is a link to someone's file: pairing replaces the link, never writes through it.
       {
@@ -611,7 +598,7 @@ Deno.test(
         const victim = `${root}.victim`;
         try {
           await writeFile(victim, "do not touch");
-          await ln(victim, join(root, "enrollment-token"));
+          await symlink(victim, join(root, "enrollment-token"));
           const file = await codeFile(root);
           const result = await cli(
             root,
@@ -642,7 +629,7 @@ Deno.test(
         const victim = `${root}.victim`;
         try {
           await writeFile(victim, "{}");
-          await ln(victim, join(root, "pairing.json"));
+          await symlink(victim, join(root, "pairing.json"));
           const file = await codeFile(root);
           const result = await cli(
             root,
@@ -662,7 +649,7 @@ Deno.test(
         const root = await tempRoot();
         const outside = await mkdtemp(join(tmpdir(), "bakery-sec-outside-"));
         try {
-          await ln(outside, join(root, "current"));
+          await symlink(outside, join(root, "current"));
           const file = await codeFile(root);
           const result = await cli(
             root,
@@ -687,7 +674,7 @@ Deno.test(
         const root = await tempRoot();
         const outside = await mkdtemp(join(tmpdir(), "bakery-sec-outside-"));
         try {
-          await ln(outside, join(root, name));
+          await symlink(outside, join(root, name));
           const file = await codeFile(root);
           const result = await cli(
             root,
@@ -741,7 +728,7 @@ Deno.test(
 Deno.test("the package never elevates, evals, shells out beyond its read-only probes or reads the environment outside its entry", async () => {
   const dir = new URL("../../packages/worker-bootstrap/src/", import.meta.url);
   const names = [];
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.name.endsWith(".ts")) names.push(entry.name);
   }
   assert(names.length >= 10);
@@ -821,8 +808,8 @@ Deno.test("the package never elevates, evals, shells out beyond its read-only pr
 });
 
 Deno.test("an unreadable code file or one others can read is refused and the code is never used", async () => {
-  const releases = release();
-  const bakery = serve(() => Response.json(PREVIEW));
+  const releases = await release();
+  const bakery = await serve(() => Response.json(PREVIEW));
   const root = await tempRoot();
   try {
     const file = await codeFile(root);
@@ -846,8 +833,8 @@ Deno.test(
   "plan, through the real process, never prints a unit that runs as root and keeps what pairing fixed",
   sanitize,
   async () => {
-    const releases = release();
-    const bakery = serve(() => Response.json(PREVIEW));
+    const releases = await release();
+    const bakery = await serve(() => Response.json(PREVIEW));
     const root = await tempRoot();
     try {
       const file = await codeFile(root);
