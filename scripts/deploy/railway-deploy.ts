@@ -1231,6 +1231,9 @@ export const realRunner: CommandRunner = (command, args, timeoutMs, stdin) =>
           stdout: Buffer.concat(stdout).toString("utf8"),
           stderr: Buffer.concat(stderr).toString("utf8"),
         }));
+      child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE") failed(error);
+      });
       if (stdin !== undefined) child.stdin?.end(stdin);
     } catch (error) {
       failed(error);
