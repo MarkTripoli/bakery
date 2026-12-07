@@ -21,13 +21,16 @@ const noAwaitAfterTest = {
           "The lane exits once the tests it knows of finish, so a test registered after this await never runs. Move the await above the first test.",
       });
     };
+    const register = () => {
+      registered = true;
+    };
     return {
       'ImportDeclaration[source.value="node:test"]'() {
         importsNodeTest = true;
       },
-      "CallExpression[callee.name=/^(test|nodeTest|it|describe)$/]:not(:function CallExpression)"() {
-        registered = true;
-      },
+      "CallExpression[callee.name=/^(test|nodeTest|it|describe)$/]": register,
+      "CallExpression[callee.object.name=/^(test|nodeTest|it|describe)$/]":
+        register,
       "AwaitExpression:not(:function AwaitExpression)": report,
       "ForOfStatement[await=true]:not(:function ForOfStatement)": report,
     };

@@ -18,13 +18,22 @@ function lint(lines: readonly string[]) {
 }
 
 test("lint refuses a module-level await that follows a test", () => {
-  const late = lint([
-    'test("first", () => {});',
-    "await Promise.resolve();",
-    'test("second", () => {});',
-  ]);
-  assertEquals(late.status, 1, late.stdout);
-  assertStringIncludes(late.stdout, "node-tests/no-await-after-test");
+  for (
+    const registration of [
+      'test("first", () => {});',
+      'test.skip("first", () => {});',
+      '["first"].forEach((name) => test(name, () => {}));',
+      'for (const name of ["first"]) test(name, () => {});',
+    ]
+  ) {
+    const late = lint([
+      registration,
+      "await Promise.resolve();",
+      'test("second", () => {});',
+    ]);
+    assertEquals(late.status, 1, late.stdout);
+    assertStringIncludes(late.stdout, "node-tests/no-await-after-test");
+  }
   const early = lint([
     "await Promise.resolve();",
     'test("only", async () => {',
