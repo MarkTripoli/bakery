@@ -250,7 +250,13 @@ export function gatherSpawnFacts(
     candidatesAtStart,
     candidatesNow,
     permissions: queryPermissions([...commands].slice(0, MAX_PERMISSIONS)),
-    processInfo: { pid: process.pid, cwd, runtime: `node ${process.version}` },
+    processInfo: {
+      pid: process.pid,
+      cwd,
+      runtime: process.versions.deno
+        ? `deno ${process.versions.deno}`
+        : `node ${process.version}`,
+    },
   };
 }
 
