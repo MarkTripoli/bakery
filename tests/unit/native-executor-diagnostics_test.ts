@@ -62,6 +62,31 @@ Deno.test("native sandbox creates every symlink target before mounting the loade
   assertEquals(args.lastIndexOf("/usr/lib64") < loaderBind, true);
 });
 
+Deno.test("native sandbox makes no directory where it already made a symlink", () => {
+  const args = nativeSandboxArguments({
+    executable: "/usr/bin/true",
+    args: [],
+    runtimePaths: ["/bin/sh", "/lib/libc.so.6", "/lib64/ld.so"].map(
+      (target) => ({
+        path: "/usr/bin/true",
+        target,
+        identity: "1:1",
+        directory: false,
+      }),
+    ),
+    readOnlyPaths: [],
+    environment: {},
+    forwardStdin: false,
+  });
+  const dirs = args.flatMap((arg, index) =>
+    args[index - 1] === "--dir" ? [arg] : []
+  );
+  assertEquals(
+    dirs.filter((dir) => ["/bin", "/lib", "/lib64"].includes(dir)),
+    [],
+  );
+});
+
 Deno.test("worker launch read grants cover the merged-usr loader spellings ldd reports", () => {
   const reads = workerRuntimeReadPaths("/opt/deno/bin/deno");
   for (
