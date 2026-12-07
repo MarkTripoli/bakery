@@ -304,6 +304,7 @@ const NODE_RUNNER_LANES = [
   "provider",
   "contract",
   "unit",
+  "rails",
 ];
 const NET_GUARDED_LANES = ["provider", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&

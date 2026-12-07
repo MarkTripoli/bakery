@@ -87,7 +87,7 @@ async function withFixture(
     const fixture = join(base, "fixture.ts");
     await Deno.writeTextFile(fixture, FIXTURE);
     await body(async (mode, method = "output") => {
-      const result = await new Deno.Command(Deno.execPath(), {
+      const result = await new Deno.Command("deno", {
         args: [
           "run",
           "--allow-run=git,/usr/bin/git",
