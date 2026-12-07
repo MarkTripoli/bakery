@@ -15,6 +15,8 @@ import {
   assertThrows,
 } from "../helpers/assert.ts";
 
+const query = (value: number) => new URLSearchParams(`a=${value}`);
+
 const boom = () => {
   throw new TypeError("boom happened");
 };
@@ -42,6 +44,14 @@ test("every assertion passes on a true claim", async () => {
   assertEquals(new Sealed(1), new Sealed(1));
   const response = new Response(null);
   assertEquals({ response }, { response });
+  assertEquals(
+    new Set([query(1), query(2)]),
+    new Set([query(2), query(1)]),
+  );
+  assertEquals(
+    new Map([[{ k: 1 }, query(1)], [{ k: 2 }, query(2)]]),
+    new Map([[{ k: 2 }, query(2)], [{ k: 1 }, query(1)]]),
+  );
   assertNotEquals(new URLSearchParams("a=1"), new URLSearchParams("a=2"));
   assertStrictEquals("a", "a");
   assertMatch("abc", /b/);
@@ -85,6 +95,19 @@ test("every assertion fails on a false claim", async () => {
       ),
     () => assertEquals(new Request("http://a/"), new Request("http://b/")),
     () => assertEquals(new Sealed(1), new Sealed(2)),
+    () => assertEquals(new Response(null), new Response(null)),
+    () => assertEquals(new Set([query(1)]), new Set([query(2)])),
+    () =>
+      assertEquals(
+        new Map([[{ k: 1 }, query(1)]]),
+        new Map([[{ k: 1 }, query(2)]]),
+      ),
+    () => {
+      const shared = query(1);
+      assertEquals([shared, shared], [query(1), query(2)]);
+    },
+    () => assertEquals(new Intl.Locale("en"), new Intl.Locale("fr")),
+    () => assertEquals(new WeakMap(), new WeakMap()),
     () => assertStrictEquals({}, {}),
     () => assertMatch("abc", /z/),
     () => assertStringIncludes("abc", "z"),
