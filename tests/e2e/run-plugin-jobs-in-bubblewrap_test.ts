@@ -1,4 +1,12 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   boundaryArgs,
   BWRAP_CODE_MOUNT,
@@ -309,6 +317,67 @@ bwrapTest(
     assertEquals(await readsFile(["/etc/passwd"], "/etc/passwd"), "hidden");
     // Under a hidden directory: the directory is gone for the job.
     assertEquals(await readsFile(["/etc"], "/etc/passwd"), "hidden");
+  },
+);
+
+async function runDefaultCommand(
+  files: Readonly<Record<string, string>>,
+): Promise<{ code: number | null; lines: string[]; codeDir: string }> {
+  const codeDir = await mkdtemp(join(tmpdir(), "plugin-bwrap-code-"));
+  try {
+    for (const [path, text] of Object.entries(files)) {
+      await writeFile(join(codeDir, path), text);
+    }
+    const job = await createBwrapRuntime({ env: ENV }).start({
+      name: "typed-command",
+      codeDir,
+      command: jobCommand({}, "main.ts", MOUNT),
+      limits: DEFAULT_PLUGIN_JOB_LIMITS,
+    });
+    const lines = await Array.fromAsync(job.lines);
+    const { code } = await job.exited;
+    await job.kill();
+    for (const [path, text] of Object.entries(files)) {
+      assertEquals(await readFile(join(codeDir, path), "utf8"), text);
+    }
+    return { code, lines, codeDir };
+  } finally {
+    await rm(codeDir, { recursive: true, force: true });
+  }
+}
+
+const strippedCopies = async () =>
+  (await readdir(tmpdir())).filter((name) => name.startsWith("plugin-job-js-"));
+
+const TYPED_JOB = {
+  "main.ts":
+    'import { label } from "./label.ts";\nconst said: string = label;\nconsole.log(said)',
+  "label.ts": 'export const label: string = "typed job ran"',
+};
+
+bwrapTest(
+  "the default job command runs a TypeScript entry and leaves no copy",
+  async () => {
+    const before = await strippedCopies();
+    const { code, lines } = await runDefaultCommand(TYPED_JOB);
+    assertEquals([code, lines], [0, ["typed job ran"]]);
+    assertEquals(await strippedCopies(), before);
+  },
+);
+
+bwrapTest(
+  "a job whose code cannot be prepared does not affect the next one",
+  async () => {
+    const before = await strippedCopies();
+    const nested = `${"(".repeat(2000)}1${")".repeat(2000)}`;
+    await assertRejects(
+      () => runDefaultCommand({ "main.ts": `const n: number = ${nested};` }),
+      Error,
+      "could not be prepared",
+    );
+    const { code, lines } = await runDefaultCommand(TYPED_JOB);
+    assertEquals([code, lines], [0, ["typed job ran"]]);
+    assertEquals(await strippedCopies(), before);
   },
 );
 

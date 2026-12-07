@@ -1,5 +1,6 @@
 import { Command } from "@bakery/config/process";
 import { statSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import process from "node:process";
 import {
   judgeProbeOutput,
@@ -13,6 +14,12 @@ import type {
   PluginJobSpec,
   RunningPluginJob,
 } from "./plugin-job-runtime.ts";
+import {
+  copyStrippedBy,
+  holdsTypeScript,
+  loadingStrippedTypeScript,
+  TYPE_STRIPPER,
+} from "./plugin-job-typescript.ts";
 
 /**
  * The bubblewrap containment runtime for plugin jobs (#29, B14.02, slice B).
@@ -159,12 +166,28 @@ export type BwrapRuntimeOptions = Readonly<{
 
 type Output = { code: number; stdout: string; stderr: string };
 
-async function run(bin: string, args: string[]): Promise<Output | null> {
+const STRIPPER_MOUNT = "/tmp/strip-types.mjs";
+
+const STRIP_LIMITS: PluginJobLimits = {
+  cpus: 1,
+  memoryBytes: 1024 * 1024 * 1024,
+  pids: 64,
+  timeoutMs: 30_000,
+  outputBytes: 4096,
+  lineBytes: 4096,
+};
+
+async function run(
+  bin: string,
+  args: string[],
+  signal?: AbortSignal,
+): Promise<Output | null> {
   try {
     const out = await new Command(bin, {
       args,
       stdout: "piped",
       stderr: "piped",
+      signal,
     }).output();
     return {
       code: out.code,
@@ -203,6 +226,25 @@ export function createBwrapRuntime(
     (options.boundary ?? boundaryArgs)({
       hide: options.hide,
     });
+  const stripInsideBoundary = async (copy: string): Promise<void> => {
+    const stripped = await run(bin, [
+      ...boundary(),
+      "--bind",
+      copy,
+      BWRAP_CODE_MOUNT,
+      "--ro-bind",
+      TYPE_STRIPPER,
+      STRIPPER_MOUNT,
+      "--",
+      ...limitArgs(STRIP_LIMITS),
+      "node",
+      STRIPPER_MOUNT,
+      BWRAP_CODE_MOUNT,
+    ], AbortSignal.timeout(STRIP_LIMITS.timeoutMs));
+    if (stripped?.code !== 0) {
+      throw new Error("the job's TypeScript could not be prepared");
+    }
+  };
   const probeLimits: PluginJobLimits = {
     cpus: 1,
     memoryBytes: 128 * 1024 * 1024,
@@ -248,27 +290,44 @@ export function createBwrapRuntime(
       return judgeProbeOutput("bwrap", probe.stdout);
     },
 
-    start(spec: PluginJobSpec): Promise<RunningPluginJob> {
-      return Promise.resolve(startProcessJob({
-        bin,
-        args: [
-          ...boundary(),
-          "--ro-bind",
-          spec.codeDir,
-          BWRAP_CODE_MOUNT,
-          "--chdir",
-          BWRAP_CODE_MOUNT,
-          "--",
-          ...limitArgs(spec.limits),
-          ...withoutJit(spec.command),
-        ],
-        limits: spec.limits,
-        // The client itself starts with only a path to find `prlimit` by.
-        env: { PATH: process.env.PATH ?? JOB_PATH },
-        // `--die-with-parent` and the PID namespace end the job with the
-        // client; nothing else outlives it.
-        cleanup: () => Promise.resolve({ oomKilled: false }),
-      }));
+    async start(spec: PluginJobSpec): Promise<RunningPluginJob> {
+      const stripped = spec.command[0] === "node" &&
+          await holdsTypeScript(spec.codeDir)
+        ? await copyStrippedBy(spec.codeDir, stripInsideBoundary)
+        : null;
+      const command = stripped === null
+        ? spec.command
+        : loadingStrippedTypeScript(spec.command);
+      const discard = async () => {
+        if (stripped !== null) {
+          await rm(stripped, { recursive: true, force: true });
+        }
+      };
+      try {
+        return startProcessJob({
+          bin,
+          args: [
+            ...boundary(),
+            "--ro-bind",
+            stripped ?? spec.codeDir,
+            BWRAP_CODE_MOUNT,
+            "--chdir",
+            BWRAP_CODE_MOUNT,
+            "--",
+            ...limitArgs(spec.limits),
+            ...withoutJit(command),
+          ],
+          limits: spec.limits,
+          env: { PATH: process.env.PATH ?? JOB_PATH },
+          cleanup: async () => {
+            await discard();
+            return { oomKilled: false };
+          },
+        });
+      } catch (error) {
+        await discard();
+        throw error;
+      }
     },
   };
 }
