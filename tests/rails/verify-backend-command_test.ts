@@ -14,6 +14,7 @@ import {
   missingE2eScenarios,
   parseVerifyBackendArgs,
   runVerifyBackend,
+  stepCommand,
   VERIFY_BACKEND_REQUIRED_E2E_SCENARIOS,
   VERIFY_BACKEND_STEPS,
   type VerifyBackendCapture,
@@ -46,9 +47,7 @@ function harness(exitCodes: Partial<Record<string, number>> = {}) {
       args,
       environment,
       runner: (command: readonly string[]) => {
-        const step = command.at(-1) === "typecheck"
-          ? "typecheck"
-          : command.at(-1)!;
+        const step = command.at(-1)!.replace(/^test:/, "");
         ran.push(step);
         clock += 5;
         return Promise.resolve(exitCodes[step] ?? 0);
@@ -63,7 +62,7 @@ function harness(exitCodes: Partial<Record<string, number>> = {}) {
         return Promise.resolve();
       },
       revision: () => Promise.resolve(REVISION),
-      toolchain: () => Promise.resolve({ deno: "2.9.8", node: "v24.1.0" }),
+      toolchain: () => Promise.resolve({ node: "v24.1.0" }),
       fileExists: () => true,
     }),
   };
@@ -137,7 +136,7 @@ Deno.test("verify:backend runs every step in order by default", async () => {
   );
   assertEquals(manifest.outcome, "passed");
   assertEquals(manifest.revision, REVISION);
-  assertEquals(manifest.toolchain, { deno: "2.9.8", node: "v24.1.0" });
+  assertEquals(manifest.toolchain, { node: "v24.1.0" });
   assertEquals(manifest.steps.map((step) => step.step), [
     ...VERIFY_BACKEND_STEPS,
   ]);
@@ -147,10 +146,7 @@ Deno.test("verify:backend runs every step in order by default", async () => {
     ),
   );
   assertEquals(manifest.steps[0]!.command, ["pnpm", "typecheck"]);
-  assertEquals(manifest.steps[1]!.command.slice(-2), [
-    "scripts/run-tests.ts",
-    "rails",
-  ]);
+  assertEquals(manifest.steps[1]!.command, ["pnpm", "test:rails"]);
   assertMatch(
     h.written[0]!.path,
     /^\/repo\/\.scratch\/verify-backend\/aaaaaaaaaaaa-.*\.json$/,
@@ -196,11 +192,11 @@ Deno.test("--lanes narrows the run but keeps the fixed order", async () => {
 
 Deno.test("the manifest schema rejects an image without a digest", () => {
   const parsed = VerifyBackendManifestSchema.safeParse({
-    schema: "bakery.verify-backend/v1",
+    schema: "bakery.verify-backend/v2",
     startedAt: new Date(0).toISOString(),
     outcome: "passed",
     revision: { ...REVISION, images: ["postgres:18-alpine"] },
-    toolchain: { deno: "2.9.8", node: null },
+    toolchain: { node: "v24.1.0" },
     requestedSteps: ["rails"],
     steps: [],
   });
@@ -241,6 +237,17 @@ Deno.test("revision facts come from this checkout", async () => {
   assert(revision.images.every((image) => /@sha256:[0-9a-f]{64}$/.test(image)));
   assert(revision.migrations.count > 0);
   assertMatch(revision.migrations.checksum, /^[0-9a-f]{64}$/);
+});
+
+Deno.test("package.json defines the script every verify:backend step runs", async () => {
+  const pkg = JSON.parse(await Deno.readTextFile(root + "/package.json")) as {
+    scripts: Record<string, string>;
+  };
+  const missing = VERIFY_BACKEND_STEPS
+    .map((step) => stepCommand(step))
+    .map((command) => command.at(-1)!)
+    .filter((script) => !pkg.scripts[script]);
+  assertEquals(missing, []);
 });
 
 Deno.test("package.json wires verify:backend to the script", async () => {

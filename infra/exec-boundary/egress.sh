@@ -1,0 +1,82 @@
+#!/bin/bash
+UNSHARE=/usr/bin/unshare
+MKTEMP=/usr/bin/mktemp
+SLEEP=/usr/bin/sleep
+READLINK=/usr/bin/readlink
+ID=/usr/bin/id
+
+usage() {
+  printf '%s\n' \
+    'usage: egress.sh --node PATH --script PATH --allow HOST:PORT[,HOST:PORT]... -- LAUNCHER_ARGUMENT... -- COMMAND [ARG]...' \
+    'runs launch.sh in a network namespace with no route out; only the listed HOST:PORT pairs are reachable, through a relay outside the namespace' \
+    'exit 64 on bad usage, exit 70 when the egress boundary cannot be set up; the command never runs without it' >&2
+  exit 64
+}
+
+refuse() {
+  printf 'EXEC_BOUNDARY_UNAVAILABLE: %s\n' "$1" >&2
+  exit 70
+}
+
+node=
+script=
+allow=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --node) [ "$#" -ge 2 ] || usage; node=$2; shift 2 ;;
+    --script) [ "$#" -ge 2 ] || usage; script=$2; shift 2 ;;
+    --allow) [ "$#" -ge 2 ] || usage; allow=$2; shift 2 ;;
+    --) shift; break ;;
+    *) usage ;;
+  esac
+done
+[ -n "$node" ] && [ -n "$script" ] && [ "$#" -ge 1 ] || usage
+[ -x "$UNSHARE" ] || refuse "no unshare"
+[ -x "$MKTEMP" ] || refuse "no mktemp"
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || refuse "unreadable launcher directory"
+runtime=$("$MKTEMP" -d -t bakery-egress-XXXXXXXX) || refuse "no scratch directory"
+outer=
+sandbox=
+
+cleanup() {
+  [ -z "$outer" ] || kill "$outer" 2> /dev/null || true
+  rm -rf "$runtime"
+}
+trap cleanup EXIT
+
+"$node" "$script" plan "$allow" "$runtime/hosts" "$runtime/map" "$runtime/addresses" || refuse "bad egress allowlist"
+"$node" "$script" outer "$runtime/relay.sock" "$allow" "$$" "$runtime/outer.ready" &
+outer=$!
+
+waited=0
+while [ ! -e "$runtime/outer.ready" ]; do
+  waited=$((waited + 1))
+  [ "$waited" -le 100 ] || refuse "egress relay did not start"
+  kill -0 "$outer" 2> /dev/null || refuse "egress relay stopped"
+  "$SLEEP" 0.1
+done
+
+"$UNSHARE" --user --map-root-user --net --pid --mount-proc --fork --kill-child -- \
+  /bin/bash "$here/egress-inner.sh" "$node" "$script" "$runtime" "$("$ID" -u)" "$("$ID" -g)" "$here/launch.sh" "$@" &
+sandbox=$!
+
+forward() {
+  local init first
+  init=$sandbox
+  if [ -r "/proc/$sandbox/task/$sandbox/children" ]; then
+    read -r first _ < "/proc/$sandbox/task/$sandbox/children" || true
+    [ -z "$first" ] || init=$first
+  fi
+  kill -s "$1" "$init" 2> /dev/null || true
+}
+trap 'forward TERM' TERM
+trap 'forward INT' INT
+trap 'forward HUP' HUP
+
+status=0
+while :; do
+  wait "$sandbox" && status=0 || status=$?
+  kill -0 "$sandbox" 2> /dev/null || break
+done
+exit "$status"

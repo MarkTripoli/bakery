@@ -1,21 +1,6 @@
 import { readFileSync } from "node:fs";
 
 /**
- * Pure definitions for the M1 (#132) proof stack: the `stack.env` reader, the
- * restart environment, and the owner SQL the stack controls run. No Playwright
- * import and no side effect on load, so Deno (the unit test
- * `tests/unit/m1-stack-env_test.ts`, the orchestrator) and Node (Playwright)
- * both import it.
- *
- * `<state>/stack.env` is the complete first-start compose environment plus the
- * resolved host ports, written by `scripts/evidence/prove-m1.ts` as one
- * `KEY=value` per line (no quoting, no `export`, `#` comments allowed). Every
- * later compose call loads all of it, so a restart cannot drop a variable the
- * first start had (a dropped budget variable would leave the server without a
- * budget policy; a dropped port would let compose pick a new one).
- */
-
-/**
  * Every key a restart needs. The orchestrator in `scripts/evidence` defines the
  * same list; the names must stay identical.
  */
@@ -178,14 +163,6 @@ export function stateScriptEnvironment(
   return environment;
 }
 
-/**
- * The child environment for the owner-database helper
- * (`tests/helpers/m1-stack-db.ts`): the allow-listed ambient variables, any
- * `DENO_*` variable the Deno CLI needs (`DENO_DIR`), and the owner
- * `DATABASE_URL`. `readDatabaseConfig(env, "owner")` reads that one key, so
- * nothing else of the spec's environment (the owner password, the auth
- * secret, a stray proof variable) reaches the helper.
- */
 export function databaseHelperEnvironment(
   ambient: Readonly<Record<string, string | undefined>>,
   databaseUrl: string,
@@ -193,10 +170,9 @@ export function databaseHelperEnvironment(
   const environment: Record<string, string> = {};
   for (const [name, value] of Object.entries(ambient)) {
     if (value === undefined) continue;
-    if (
-      (AMBIENT_ENV_NAMES as readonly string[]).includes(name) ||
-      name.startsWith("DENO_")
-    ) environment[name] = value;
+    if ((AMBIENT_ENV_NAMES as readonly string[]).includes(name)) {
+      environment[name] = value;
+    }
   }
   environment.DATABASE_URL = databaseUrl;
   return environment;

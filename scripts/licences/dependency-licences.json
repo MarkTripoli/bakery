@@ -1,25 +1,25 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "2bb520ca8d9718ffe664211c879b1266cef187ec725fc2effb67d7d0b1c91d0f",
-    "deno.lock": "7079ddc068812cfcab0393f2c6f1e0881a32e385c687827c4e74ea1eae0c103a"
+    "pnpm-lock.yaml": "fe2bab296fc1a01d14db4bd29e031faaaef3a8a35ae242ec543498e841b18853",
+    "deno.lock": "1ce2f1bf987ca6da384934de70f53a35cc2c473ac7a866ecaf34ef1a974d4cb9"
   },
   "summary": {
-    "total": 1489,
+    "total": 1589,
     "byEcosystem": {
-      "pnpm": 737,
+      "pnpm": 837,
       "deno-npm": 750,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1437,
+      "allowed": 1537,
       "exception": 1,
       "pendingOwnerDecision": 51,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 711,
+        "allowed": 811,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -6481,6 +6481,22 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@cacheable/memory",
+      "version": "2.2.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@cacheable/utils",
+      "version": "2.5.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@codemirror/autocomplete",
       "version": "6.20.4",
       "licence": "MIT",
@@ -6597,6 +6613,182 @@
       "version": "6.44.2",
       "licence": "MIT",
       "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/android-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/android-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/darwin-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/darwin-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/freebsd-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/freebsd-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/json",
+      "version": "0.22.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-arm64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-arm64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-loong64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-loong64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-ppc64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-ppc64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-riscv64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-riscv64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-s390x-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-x64-glibc",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/linux-x64-musl",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/markdown",
+      "version": "0.30.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/typescript",
+      "version": "0.96.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/win32-arm64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@dprint/win32-x64",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -6857,6 +7049,70 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@eslint-community/eslint-utils",
+      "version": "4.10.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@eslint-community/regexpp",
+      "version": "4.12.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@eslint/config-array",
+      "version": "0.23.7",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@eslint/config-helpers",
+      "version": "0.7.0",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@eslint/core",
+      "version": "1.2.1",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@eslint/js",
+      "version": "10.0.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@eslint/object-schema",
+      "version": "3.0.5",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@eslint/plugin-kit",
+      "version": "0.7.3",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@formatjs/fast-memoize",
       "version": "3.1.8",
       "licence": "MIT",
@@ -6908,6 +7164,46 @@
       "name": "@hexagon/base64",
       "version": "1.1.28",
       "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@humanfs/core",
+      "version": "0.19.2",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@humanfs/node",
+      "version": "0.16.8",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@humanfs/types",
+      "version": "0.15.0",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@humanwhocodes/module-importer",
+      "version": "1.0.1",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@humanwhocodes/retry",
+      "version": "0.4.3",
+      "licence": "Apache-2.0",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -7003,6 +7299,22 @@
       "ecosystem": "pnpm",
       "name": "@jsr/std__internal",
       "version": "1.0.14",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@keyv/bigmap",
+      "version": "1.3.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@keyv/serialize",
+      "version": "1.1.1",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -9225,8 +9537,24 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@types/esrecurse",
+      "version": "4.3.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@types/estree",
       "version": "1.0.9",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@types/json-schema",
+      "version": "7.0.15",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -9307,6 +9635,86 @@
       "ecosystem": "pnpm",
       "name": "@types/ws",
       "version": "8.18.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/eslint-plugin",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/parser",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/project-service",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/scope-manager",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/tsconfig-utils",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/type-utils",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/types",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/typescript-estree",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/utils",
+      "version": "8.74.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@typescript-eslint/visitor-keys",
+      "version": "8.74.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -9577,6 +9985,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "acorn-jsx",
+      "version": "5.3.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "agent-base",
       "version": "6.0.2",
       "licence": "MIT",
@@ -9587,6 +10003,14 @@
       "ecosystem": "pnpm",
       "name": "agent-base",
       "version": "7.1.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "ajv",
+      "version": "6.15.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -9753,6 +10177,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "cacheable",
+      "version": "2.5.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "camelcase",
       "version": "5.3.1",
       "licence": "MIT",
@@ -9881,6 +10313,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "cross-spawn",
+      "version": "7.1.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "css.escape",
       "version": "1.5.1",
       "licence": "MIT",
@@ -10001,6 +10441,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "deep-is",
+      "version": "0.1.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "default-browser",
       "version": "5.5.1",
       "licence": "MIT",
@@ -10089,6 +10537,30 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "dprint",
+      "version": "0.66.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "dprint-plugin-malva",
+      "version": "0.16.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "dprint-plugin-markup",
+      "version": "0.28.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "electron-to-chromium",
       "version": "1.5.426",
       "licence": "ISC",
@@ -10169,8 +10641,80 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "escape-string-regexp",
+      "version": "4.0.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "eslint",
+      "version": "10.16.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "eslint-scope",
+      "version": "9.1.2",
+      "licence": "BSD-2-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "eslint-visitor-keys",
+      "version": "3.4.3",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "eslint-visitor-keys",
+      "version": "5.0.1",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "espree",
+      "version": "11.2.0",
+      "licence": "BSD-2-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "esprima",
       "version": "4.0.1",
+      "licence": "BSD-2-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "esquery",
+      "version": "1.7.0",
+      "licence": "BSD-3-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "esrecurse",
+      "version": "4.3.0",
+      "licence": "BSD-2-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "estraverse",
+      "version": "5.3.0",
       "licence": "BSD-2-Clause",
       "resolution": "package.json",
       "status": "allowed"
@@ -10195,6 +10739,30 @@
       "ecosystem": "pnpm",
       "name": "extend",
       "version": "3.0.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "fast-deep-equal",
+      "version": "3.1.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "fast-json-stable-stringify",
+      "version": "2.1.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "fast-levenshtein",
+      "version": "2.0.6",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -10233,6 +10801,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "file-entry-cache",
+      "version": "11.1.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "find-up",
       "version": "4.1.0",
       "licence": "MIT",
@@ -10244,6 +10820,22 @@
       "name": "find-up",
       "version": "5.0.0",
       "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "flat-cache",
+      "version": "6.1.23",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "flatted",
+      "version": "3.6.1",
+      "licence": "ISC",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -10321,6 +10913,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "glob-parent",
+      "version": "6.0.2",
+      "licence": "ISC",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "google-logging-utils",
       "version": "1.1.3",
       "licence": "Apache-2.0",
@@ -10345,6 +10945,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "hashery",
+      "version": "1.5.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "hasown",
       "version": "2.0.4",
       "licence": "MIT",
@@ -10355,6 +10963,22 @@
       "ecosystem": "pnpm",
       "name": "hono",
       "version": "4.13.23",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "hookified",
+      "version": "1.15.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "hookified",
+      "version": "2.2.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -10377,6 +11001,22 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "ignore",
+      "version": "5.3.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "ignore",
+      "version": "7.0.17",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "import-in-the-middle",
       "version": "1.15.0",
       "licence": "Apache-2.0",
@@ -10388,6 +11028,14 @@
       "name": "import-in-the-middle",
       "version": "3.5.1",
       "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "imurmurhash",
+      "version": "0.1.4",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -10441,8 +11089,24 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "is-extglob",
+      "version": "2.1.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "is-fullwidth-code-point",
       "version": "3.0.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "is-glob",
+      "version": "4.0.3",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -10521,6 +11185,22 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "json-schema-traverse",
+      "version": "0.4.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "json-stable-stringify-without-jsonify",
+      "version": "1.0.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "json-stringify-safe",
       "version": "5.0.1",
       "licence": "ISC",
@@ -10545,8 +11225,24 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "keyv",
+      "version": "5.6.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "kysely",
       "version": "0.29.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "levn",
+      "version": "0.4.1",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -10849,6 +11545,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "natural-compare",
+      "version": "1.4.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "node-domexception",
       "version": "1.0.0",
       "licence": "MIT",
@@ -10883,6 +11587,14 @@
       "ecosystem": "pnpm",
       "name": "open",
       "version": "10.2.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "optionator",
+      "version": "0.9.4",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -10955,6 +11667,14 @@
       "ecosystem": "pnpm",
       "name": "path-expression-matcher",
       "version": "1.6.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "path-key",
+      "version": "3.1.1",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -11153,6 +11873,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "prelude-ls",
+      "version": "1.2.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "pretty-format",
       "version": "27.5.1",
       "licence": "MIT",
@@ -11185,6 +11913,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "punycode",
+      "version": "2.3.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "punycode.js",
       "version": "2.3.1",
       "licence": "MIT",
@@ -11203,6 +11939,14 @@
       "ecosystem": "pnpm",
       "name": "pvutils",
       "version": "1.2.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "qified",
+      "version": "0.10.1",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -11433,6 +12177,22 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "shebang-command",
+      "version": "2.0.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "shebang-regex",
+      "version": "3.0.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "source-map",
       "version": "0.6.1",
       "licence": "BSD-3-Clause",
@@ -11609,6 +12369,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "ts-api-utils",
+      "version": "2.5.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "ts-dedent",
       "version": "2.3.0",
       "licence": "MIT",
@@ -11665,6 +12433,22 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "type-check",
+      "version": "0.4.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "typescript",
+      "version": "6.0.3",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "typescript",
       "version": "7.0.2",
       "licence": "Apache-2.0",
@@ -11700,6 +12484,14 @@
       "name": "update-browserslist-db",
       "version": "1.3.3",
       "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "uri-js",
+      "version": "4.4.1",
+      "licence": "BSD-2-Clause",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -11772,6 +12564,14 @@
       "name": "which-module",
       "version": "2.0.1",
       "licence": "ISC",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "word-wrap",
+      "version": "1.2.5",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },

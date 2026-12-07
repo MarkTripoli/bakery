@@ -132,14 +132,16 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-button[aria-disabled="true"],
 .ui-icon-button:disabled {
   cursor: not-allowed;
-  opacity: .55;
+  opacity: 0.55;
 }
 .ui-button[aria-busy="true"] {
   cursor: progress;
 }
 .ui-link {
   color: var(--accent);
-  text-underline-offset: var(--underline-offset); /* auth.css:8 a{text-underline-offset:3px} */
+  text-underline-offset: var(
+    --underline-offset
+  ); /* auth.css:8 a{text-underline-offset:3px} */
 }
 .ui-link--sentence {
   display: inline;
@@ -506,7 +508,8 @@ input.ui-one-time-code-input {
   padding: var(--space-1-5) var(--space-2-5);
   resize: vertical;
 }
-.ui-field input:not([type="checkbox"], [type="radio"], [type="hidden"], .ui-text-input, .ui-password-input__field, .ui-one-time-code-input),
+.ui-field
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], .ui-text-input, .ui-password-input__field, .ui-one-time-code-input),
 .ui-field select {
   background: var(--bg-workspace);
   border: var(--border-default) solid var(--border-input);
@@ -528,7 +531,8 @@ input.ui-one-time-code-input::placeholder {
 .ui-text-input[aria-invalid="true"],
 .ui-password-input[data-state="invalid"] .ui-password-input__field,
 .ui-one-time-code-input[aria-invalid="true"],
-.ui-field[data-state="invalid"] :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+.ui-field[data-state="invalid"]
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
   border-color: var(--status-red);
 }
 /* auth.css:21 .otp-input: the six-digit authenticator field is a wider,
@@ -547,7 +551,7 @@ input.ui-one-time-code-input[data-kind="totp"] {
 .ui-password-input[data-state="disabled"] .ui-password-input__field,
 .ui-one-time-code-input:disabled {
   cursor: not-allowed;
-  opacity: .55;
+  opacity: 0.55;
 }
 .ui-text-input[readonly],
 .ui-field input[readonly],
@@ -598,8 +602,9 @@ input.ui-password-input__field {
   gap: var(--space-2);
   isolation: isolate;
   justify-content: center;
-  margin-block: calc((var(--size-field) - max(var(--size-field),
-    var(--target-min))) / 2);
+  margin-block: calc(
+    (var(--size-field) - max(var(--size-field), var(--target-min))) / 2
+  );
   min-block-size: max(var(--size-field), var(--target-min));
   padding-inline: var(--space-3);
   position: relative;
@@ -611,8 +616,9 @@ input.ui-password-input__field {
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-sm);
   content: "";
-  inset: calc((max(var(--size-field), var(--target-min)) -
-    var(--size-field)) / 2) var(--space-0);
+  inset: calc(
+    (max(var(--size-field), var(--target-min)) - var(--size-field)) / 2
+  ) var(--space-0);
   position: absolute;
   z-index: var(--layer-behind);
 }
@@ -748,7 +754,9 @@ input.ui-password-input__field {
   min-inline-size: var(--space-0);
   padding: var(--space-1) var(--space-2-5);
 }
-.ui-segmented-control--inline .ui-segmented-control__input:checked + .ui-segmented-control__item {
+.ui-segmented-control--inline
+  .ui-segmented-control__input:checked
+  + .ui-segmented-control__item {
   background: var(--bg-workspace);
   border: var(--border-default) solid var(--border-hairline);
   color: var(--ink-primary);
@@ -797,8 +805,9 @@ input.ui-password-input__field {
     background: var(--bg-subtle);
     border-radius: var(--radius-md);
     content: "";
-    inset-block: calc((var(--target-coarse) - var(--space-8) - var(--space-0-5))
-      / 2);
+    inset-block: calc(
+      (var(--target-coarse) - var(--space-8) - var(--space-0-5)) / 2
+    );
     inset-inline: var(--space-0);
     position: absolute;
   }

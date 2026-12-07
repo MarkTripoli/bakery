@@ -219,7 +219,7 @@ async function pollOk(
   timeoutMilliseconds: number,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMilliseconds;
-  let last = "no response";
+  let last;
   for (;;) {
     try {
       const response = await runtime.fetch(target, {
@@ -345,7 +345,9 @@ async function runStateScript(
         )
       }`,
     );
-    throw new Error(`M1_STATE_SCRIPT_FAILED:${script}:${String(code)}`);
+    throw new Error(`M1_STATE_SCRIPT_FAILED:${script}:${String(code)}`, {
+      cause: error,
+    });
   }
   record(context, `done ${script} exit=0`);
 }
@@ -519,7 +521,7 @@ export async function createFirstAdmin(
       command,
       exitCode: 1,
     });
-    throw new Error(message);
+    throw new Error(message, { cause: error });
   }
 }
 

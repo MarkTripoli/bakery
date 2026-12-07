@@ -42,6 +42,7 @@ export default async function globalSetup(): Promise<void> {
       }\n` +
         `Every page test would fail on its first render instead. Start the ` +
         `stack (scripts/dev/compose-up.sh) and point BAKERY_SERVER_PORT at it.`,
+      { cause: error },
     );
   }
   if (response.ok) return;

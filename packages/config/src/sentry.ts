@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-const services = ["web", "server", "worker"] as const;
-export type SentryService = (typeof services)[number];
+export type SentryService = "web" | "server" | "worker";
 
 const applicationEnvironmentSchema = z.enum([
   "development",

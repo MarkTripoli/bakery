@@ -23,7 +23,6 @@ import {
 } from "../../apps/web/src/pages/task-timeline.ts";
 import { harnessFault } from "../../apps/worker/src/harness-common.ts";
 
-// deno-lint-ignore no-explicit-any
 const t = ((key: string) => key) as any;
 
 const step = (id: string, over: Record<string, unknown> = {}) =>
@@ -36,7 +35,6 @@ const step = (id: string, over: Record<string, unknown> = {}) =>
     finishedAt: "2026-11-20T09:02:00.000Z",
     error: null,
     ...over,
-    // deno-lint-ignore no-explicit-any
   }) as any;
 
 Deno.test("other rows sit among the steps by time and the steps keep their order", () => {

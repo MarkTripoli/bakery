@@ -237,6 +237,7 @@ Deno.test("real Inngest resumes a conversation exactly once after a question is 
       );
       throw new Error(
         `${(error as Error).message}: ${JSON.stringify(turns.rows)}`,
+        { cause: error },
       );
     }
     // The resumed turn replies instead of asking again.

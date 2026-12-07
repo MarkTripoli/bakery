@@ -161,8 +161,6 @@ const INHERITED_ENVIRONMENT_KEYS = [
   "TMPDIR",
   "TMP",
   "TEMP",
-  "DENO_DIR",
-  "DENO_NO_PROMPT",
   "PNPM_HOME",
   "COREPACK_HOME",
   "DOCKER_HOST",
@@ -193,8 +191,6 @@ const EXECUTABLE_SOURCE_PATHS = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  "deno.json",
-  "deno.lock",
   "turbo.json",
 ] as const;
 const DURABLE_CORE_CASE_FIELDS: Record<string, true> = {
@@ -658,7 +654,7 @@ async function bootstrapWorkspaceDependencies(
       boundedRedacted(output.join("\n")),
       0o600,
     );
-    throw new Error("DURABLE_CORE_PNPM_UNAVAILABLE");
+    throw new Error("DURABLE_CORE_PNPM_UNAVAILABLE", { cause: error });
   }
   output.push(dependencyCommandOutput("pnpm --version", version));
   if (!version.success) {
@@ -699,7 +695,9 @@ async function bootstrapWorkspaceDependencies(
       boundedRedacted(output.join("\n")),
       0o600,
     );
-    throw new Error("DURABLE_CORE_DEPENDENCY_BOOTSTRAP_FAILED");
+    throw new Error("DURABLE_CORE_DEPENDENCY_BOOTSTRAP_FAILED", {
+      cause: error,
+    });
   }
   output.push(
     dependencyCommandOutput(
@@ -931,18 +929,6 @@ async function captureDevContainerPermissionSnapshots(
       grant: "r",
       recursive: false,
       label: "docs/technical-design/api-catalog.json",
-    },
-    {
-      path: `${root}/deno.json`,
-      grant: "r",
-      recursive: false,
-      label: "deno.json",
-    },
-    {
-      path: `${root}/deno.lock`,
-      grant: "r",
-      recursive: false,
-      label: "deno.lock",
     },
   ];
   return await Promise.all(
@@ -1285,6 +1271,7 @@ async function readBoundaryProof(
   } catch (error) {
     throw new Error(
       `DURABLE_CORE_PROOF_JSON_INVALID:${path}:${errorText(error)}`,
+      { cause: error },
     );
   }
   assertDurableCoreBoundaryProof(candidate, { revision });

@@ -686,7 +686,7 @@ async function checkPluginBundles(
     const named = bundleName(row);
     const fix = BUNDLE_FIX;
     const path = join(stored, row.objectKey);
-    let present = false;
+    let present;
     try {
       present = (await lstat(path)).isFile();
     } catch {

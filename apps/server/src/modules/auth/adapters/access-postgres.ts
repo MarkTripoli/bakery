@@ -1,6 +1,5 @@
 import type { z } from "zod";
 import {
-  type CatalogPermissionKey,
   contractSchemas,
   OrganizationRole,
   PrincipalType,
@@ -553,10 +552,7 @@ export async function createAccessToken(
   }
   const callerId = actor.subject.principalId;
   const targetId = input.principalId ?? callerId;
-  let targetPermissions: readonly CatalogPermissionKey[];
-  if (targetId === callerId) {
-    targetPermissions = effectivePermissions(actor);
-  } else {
+  if (targetId !== callerId) {
     const account = await ownedServiceAccount(
       client,
       actor.organizationId,
@@ -574,7 +570,7 @@ export async function createAccessToken(
       targetId as OrganizationActor["subject"]["principalId"],
       actor.organizationId,
     );
-    targetPermissions = effectivePermissions(target);
+    const targetPermissions = effectivePermissions(target);
     // Anti-escalation: a stronger service account cannot be minted a token.
     const held = new Set(effectivePermissions(actor));
     if (!targetPermissions.every((permission) => held.has(permission))) {

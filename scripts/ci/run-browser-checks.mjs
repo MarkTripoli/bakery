@@ -96,11 +96,9 @@ function seedBootstrapAdmin() {
   if (!email || !password) {
     throw new Error("Cannot seed the bootstrap admin without credentials");
   }
-  const result = spawnSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-net",
-    "--allow-read",
+  const result = spawnSync("node", [
+    "--import",
+    "./scripts/node-test/register.mjs",
     "tests/helpers/web-auth-seed.ts",
     email,
   ], {

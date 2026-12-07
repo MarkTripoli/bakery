@@ -370,7 +370,7 @@ async function launchServer(
     await waitForServer(origin);
   } catch (error) {
     const output = await stopServer(running);
-    throw new Error(`${error}\n${output}`);
+    throw new Error(`${error}\n${output}`, { cause: error });
   }
   return running;
 }

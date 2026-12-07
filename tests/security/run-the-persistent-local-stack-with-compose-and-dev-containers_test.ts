@@ -174,7 +174,6 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
       "postgres",
       "redis",
       "inngest",
-      "worker",
     ]
   ) {
     assert(services[name], `${name} service is required`);
@@ -183,6 +182,14 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
       `${name} image must use a digest`,
     );
   }
+  assertEquals(services.worker?.build?.dockerfile, "apps/worker/Dockerfile");
+  const workerDockerfile = await Deno.readTextFile("apps/worker/Dockerfile");
+  assert(
+    /^FROM node:24\.23\.0-trixie-slim@sha256:[0-9a-f]{64}$/m.test(
+      workerDockerfile,
+    ),
+    "the worker image must use a digest-pinned Node base",
+  );
   const serverBuild = services.server?.build;
   assertEquals(serverBuild?.dockerfile, "apps/server/Dockerfile");
   assertEquals(serverBuild?.target, "tooling");

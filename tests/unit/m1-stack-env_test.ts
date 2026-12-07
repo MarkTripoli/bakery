@@ -215,12 +215,11 @@ Deno.test("the approval expiry statement is the recorded operator step 3", () =>
   );
 });
 
-Deno.test("the owner-database child gets the allow-list, Deno variables and the URL only", () => {
+Deno.test("the owner-database child gets the allow-list and the URL only", () => {
   const environment = databaseHelperEnvironment({
     PATH: "/usr/bin",
     HOME: "/home/proof",
     DENO_DIR: "/home/proof/.cache/deno",
-    DENO_TLS_CA_STORE: "system",
     BETTER_AUTH_SECRET: "ambient-auth-secret",
     BAKERY_REAL_PASSWORD: "owner-password",
     BAKERY_SCRIPTED_COORDINATOR_DIR: "/ambient/scripted",
@@ -229,8 +228,6 @@ Deno.test("the owner-database child gets the allow-list, Deno variables and the 
   assertEquals(environment, {
     PATH: "/usr/bin",
     HOME: "/home/proof",
-    DENO_DIR: "/home/proof/.cache/deno",
-    DENO_TLS_CA_STORE: "system",
     DATABASE_URL: "postgres://owner:pw@127.0.0.1:41002/bakery",
   });
 });

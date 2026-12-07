@@ -8,11 +8,11 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "validate": "deno run --allow-read scripts/validate-catalogs.ts",
-    "pseudo": "deno run --allow-read --allow-write scripts/pseudo.ts",
-    "pseudo:check": "deno run --allow-read scripts/pseudo.ts --check",
-    "typecheck": "deno check src/index.ts scripts/validate-catalogs.ts scripts/pseudo.ts && pnpm validate",
-    "build": "deno check src/index.ts scripts/validate-catalogs.ts scripts/pseudo.ts && pnpm validate"
+    "validate": "node --permission --allow-fs-read=../../ scripts/validate-catalogs.ts",
+    "pseudo": "node --permission --allow-fs-read=../../ --allow-fs-write=locales scripts/pseudo.ts",
+    "pseudo:check": "node --permission --allow-fs-read=../../ scripts/pseudo.ts --check",
+    "typecheck": "tsc -p tsconfig.json && pnpm validate",
+    "build": "tsc -p tsconfig.json && pnpm validate"
   },
   "dependencies": {
     "intl-messageformat": "12.2.1"

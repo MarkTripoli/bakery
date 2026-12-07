@@ -258,42 +258,6 @@ const show = (m: M): string => {
       }]${q}`;
   }
 };
-const size = (m: M): number => {
-  switch (m.k) {
-    case "leaf":
-      return 1;
-    case "seq":
-      return 1 + m.steps.reduce((n, s) => n + size(s), 0);
-    case "branch":
-      return 1 + [...m.then, ...m.else].reduce((n, s) => n + size(s), 0);
-    case "repeat":
-      return 1 +
-        [...(m.seed ?? []), ...m.body].reduce((n, s) => n + size(s), 0);
-    case "par":
-      return 1 + m.lanes.flat().reduce((n, s) => n + size(s), 0);
-  }
-};
-
-const kindsOf = (m: M, out = new Set<string>()): Set<string> => {
-  out.add(m.k);
-  if (m.g) out.add("guard");
-  switch (m.k) {
-    case "seq":
-      m.steps.forEach((s) => kindsOf(s, out));
-      break;
-    case "branch":
-      [...m.then, ...m.else].forEach((s) => kindsOf(s, out));
-      break;
-    case "repeat":
-      [...(m.seed ?? []), ...m.body].forEach((s) => kindsOf(s, out));
-      break;
-    case "par":
-      m.lanes.flat().forEach((s) => kindsOf(s, out));
-      break;
-  }
-  return out;
-};
-
 // ---- random plans --------------------------------------------------------------------------------------------------
 function mulberry32(seed: number) {
   let a = seed >>> 0;

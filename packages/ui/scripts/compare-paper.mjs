@@ -2689,7 +2689,7 @@ export async function comparePaper(
   };
   await mkdir(join(reportDirectory, "diff-images"), { recursive: true });
   let browser;
-  let candidates = new Map();
+  let candidates;
   const referenceResults = [];
   try {
     validateCycle(cycle, { maxCycles, manifestName });

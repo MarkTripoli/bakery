@@ -18,20 +18,6 @@ import { HEADS } from "../helpers/review-repair/loop-world.ts";
 
 const BRANCH = "main";
 
-type Scope = {
-  organizationId: string;
-  repositoryId: string;
-  taskId: string;
-  runId: string;
-  principalId: string;
-  pullRequestId: string;
-  headSha: string;
-  baseSha: string;
-  policyDigest: string;
-  reviewCycleId: string;
-  checkRunIds: string[];
-};
-
 async function reviewedCandidate(
   world: Parameters<Parameters<typeof withReviewedRun>[0]>[0],
   seeded: Parameters<Parameters<typeof withReviewedRun>[0]>[1],

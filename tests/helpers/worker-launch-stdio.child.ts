@@ -1,8 +1,9 @@
-import { dirname, join } from "node:path";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
 import { readWorkerConfig } from "../../apps/worker/src/config.ts";
 import { launchStdioMcpServer } from "../../apps/worker/src/stdio-mcp.ts";
 
-const specs = JSON.parse(Deno.args[0]!) as {
+const specs = JSON.parse(process.argv[2]!) as {
   command: string;
   args: string[];
   artifactDigest: string;
@@ -22,20 +23,28 @@ for (const spec of specs) {
   }
 }
 const { command, artifactDigest } = specs[0]!;
-const state = async (descriptor: Deno.PermissionDescriptor) =>
-  (await Deno.permissions.query(descriptor)).state;
+const outcome = (attempt: () => unknown) => {
+  try {
+    attempt();
+    return "granted";
+  } catch {
+    return "denied";
+  }
+};
 console.log(
   "STDIO_LAUNCH " + JSON.stringify({
     calls,
     wider: {
-      readProgramFolder: await state({ name: "read", path: dirname(command) }),
-      writeProgram: await state({ name: "write", path: command }),
-      writeTemp: await state({ name: "write", path: "/tmp" }),
-      runProgram: await state({ name: "run", command }),
-      writeRunCopy: await state({
-        name: "write",
-        path: join(config.stateDir, "mcp-stdio", artifactDigest, "server"),
-      }),
+      writeProgram: outcome(() => appendFileSync(command, "x")),
+      writeOutsideBinds: outcome(() =>
+        appendFileSync("/etc/bakery-probe", "x")
+      ),
+      writeRunCopy: outcome(() =>
+        appendFileSync(
+          join(config.stateDir, "mcp-stdio", artifactDigest, "server"),
+          "x",
+        )
+      ),
     },
   }),
 );

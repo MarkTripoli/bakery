@@ -5,20 +5,6 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { spawnServerScript } from "./helpers/script-runner.ts";
 
-/**
- * Browser proof of the whole GitHub setup against the real API: a Deno child
- * (tests/helpers/github-connect-server.child.ts) runs the real Bakery app on
- * a real test database with the in-memory fake GitHub App injected. Bakery's
- * own requests are forwarded to it unchanged, with the seeded Admin's session
- * cookie and the API's own Origin; only the github.com pages are played by the spec, through the
- * child's fake. Nothing reaches github.com.
- *
- * Needs a migrated test database (`DATABASE_URL`, `BAKERY_APP_DATABASE_URL`)
- * and `deno`: it runs in the CI real-API browser lanes (`BAKERY_REAL_API=1`),
- * or locally with `BAKERY_FAKE_GITHUB=1`. It replaces the one GitHub App
- * registration, so it runs serially in the shared-admin project, never in two
- * projects at once. `BAKERY_EVIDENCE_VIDEO=1` records video.
- */
 const enabled = process.env.BAKERY_REAL_API === "1" ||
   process.env.BAKERY_FAKE_GITHUB === "1";
 const APP_NAME = "Acme Bakery Preview";

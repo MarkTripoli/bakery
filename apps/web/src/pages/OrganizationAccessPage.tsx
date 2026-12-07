@@ -405,31 +405,33 @@ export function OrganizationAccessPage({
     if (organizationId === null || editing === null) return;
     const target = editing;
     setRoleError(null);
-    await act(
-      () =>
-        api.access.members.update({
-          organizationId,
-          membershipId: target.id,
-          input: { role: roleDraft },
-          version: target.version,
-          idempotencyKey: intentKey(`role:${target.id}:${roleDraft}`),
-        }),
-      "settings.orgAccess.member.roleSaved",
-      "settings.orgAccess.member.roleFailed",
-      ["members"],
-      (error) => {
-        if (
-          error.kind !== "problem" || failureStatus(error) !== 409 ||
-          error.problem.code !== "STATE_CONFLICT"
-        ) return false;
-        setRoleError(
-          translate("settings.orgAccess.member.onlyAdmin", {
-            name: nameOf(target.principalId),
+    if (
+      await act(
+        () =>
+          api.access.members.update({
+            organizationId,
+            membershipId: target.id,
+            input: { role: roleDraft },
+            version: target.version,
+            idempotencyKey: intentKey(`role:${target.id}:${roleDraft}`),
           }),
-        );
-        return true;
-      },
-    ) && setEditing(null);
+        "settings.orgAccess.member.roleSaved",
+        "settings.orgAccess.member.roleFailed",
+        ["members"],
+        (error) => {
+          if (
+            error.kind !== "problem" || failureStatus(error) !== 409 ||
+            error.problem.code !== "STATE_CONFLICT"
+          ) return false;
+          setRoleError(
+            translate("settings.orgAccess.member.onlyAdmin", {
+              name: nameOf(target.principalId),
+            }),
+          );
+          return true;
+        },
+      )
+    ) setEditing(null);
   };
   const addBinding = async () => {
     if (organizationId === null || editing === null) return;

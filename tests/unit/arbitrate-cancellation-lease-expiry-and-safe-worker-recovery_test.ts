@@ -951,7 +951,6 @@ Deno.test("fresh heartbeat preserves a running restored assignment", async () =>
       nextLocalSeq: "1",
       ackedLocalSeq: "0",
     });
-    let claims = 0;
     let executorStarted = false;
     const executorSettled = Promise.withResolvers<ExecutionOutcome>();
     const client = new WorkerApiClient({
@@ -974,7 +973,6 @@ Deno.test("fresh heartbeat preserves a running restored assignment", async () =>
           );
         }
         if (path.endsWith("/claim")) {
-          claims++;
           return protocolResponse(assignment);
         }
         if (path.endsWith("/events")) {

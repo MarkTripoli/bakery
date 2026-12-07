@@ -266,7 +266,7 @@ async function prepare(
   } = conversion;
   // Best effort (#20): a failed lookup stores null, and the installation
   // reconcile fills it later; registration never waits on it for long.
-  let botUserId: number | null = null;
+  let botUserId: number | null;
   try {
     botUserId = await dependencies.github.getBotUser(
       app.slug,

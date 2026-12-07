@@ -8,14 +8,12 @@
 declare const refValue: unique symbol;
 export type Ref<T> = { readonly [refValue]: T };
 
-const MAX_DEPTH = 5;
 type Prev = [never, 0, 1, 2, 3, 4];
 
 type Join<K extends string, P> = P extends string ? `${K}.${P}` : never;
 
 /** Every dotted path through an object type, to a bounded depth. */
-export type OutputPath<T, D extends number = typeof MAX_DEPTH> = [D] extends
-  [never] ? never
+export type OutputPath<T, D extends number = 5> = [D] extends [never] ? never
   : T extends readonly unknown[] ? never
   : T extends object ? {
       [K in keyof T & string]:

@@ -503,11 +503,9 @@ Deno.test("a handshake ends when the agent answers even if a detached child keep
   } finally {
     const pid = Number(await Deno.readTextFile(pidFile).catch(() => ""));
     if (pid > 0) {
-      try {
-        Deno.kill(pid, "SIGKILL");
-      } catch {
-        undefined;
-      }
+      await Promise.resolve()
+        .then(() => Deno.kill(pid, "SIGKILL"))
+        .catch(() => undefined);
     }
     await Deno.remove(dir, { recursive: true });
   }

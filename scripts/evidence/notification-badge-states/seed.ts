@@ -1,7 +1,7 @@
 /**
  * Seeds the notification states the badge-state evidence needs.
  *
- *   deno run -A scripts/evidence/notification-badge-states/seed.ts <mode>
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/notification-badge-states/seed.ts <mode>
  *
  * Modes:
  *   base      one admin, nine notifications with real targets, six unread (B1)
@@ -20,6 +20,7 @@
  *
  *   set -a; . ./.env.<project>; set +a
  */
+import process from "node:process";
 import {
   readDatabaseConfig,
   readEnvironmentSnapshot,
@@ -43,7 +44,7 @@ const PASSWORD = "Evidence-Pass-1";
 const DISPLAY = "Sam Lee";
 const ACTOR = "Priya Raman";
 
-const mode = Deno.args[0] ?? "base";
+const mode = process.argv.slice(2)[0] ?? "base";
 
 const databaseConfig = readDatabaseConfig(
   readEnvironmentSnapshot(["DATABASE_URL"]),
@@ -59,7 +60,7 @@ const authConfig = readRuntimeConfig(
 
 const pg = openPgDatabase(databaseConfig.url);
 
-async function q<T = Record<string, unknown>>(
+async function q<T extends Record<string, unknown> = Record<string, unknown>>(
   sql: string,
   values: unknown[] = [],
 ): Promise<T[]> {

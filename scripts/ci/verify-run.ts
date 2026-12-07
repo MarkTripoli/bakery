@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { parsePolicy, type RequiredChecksPolicy } from "./evaluate.ts";
 
 export type RunSummary = {
@@ -476,23 +478,23 @@ export function verifyRun(
 }
 
 if (import.meta.main) {
-  const token = Deno.env.get("GITHUB_TOKEN") ?? "";
-  const repository = Deno.env.get("GITHUB_REPOSITORY") ?? "";
-  const runId = Deno.env.get("RUN_ID") ?? "";
-  const runAttempt = Deno.env.get("RUN_ATTEMPT") ?? "";
-  const headSha = Deno.env.get("HEAD_SHA") ?? "";
-  const policyPath = Deno.env.get("REQUIRED_CHECKS_POLICY") ??
+  const token = process.env["GITHUB_TOKEN"] ?? "";
+  const repository = process.env["GITHUB_REPOSITORY"] ?? "";
+  const runId = process.env["RUN_ID"] ?? "";
+  const runAttempt = process.env["RUN_ATTEMPT"] ?? "";
+  const headSha = process.env["HEAD_SHA"] ?? "";
+  const policyPath = process.env["REQUIRED_CHECKS_POLICY"] ??
     "scripts/ci/required-checks.json";
-  const reasonPath = Deno.env.get("VERIFIER_REASON_PATH");
+  const reasonPath = process.env["VERIFIER_REASON_PATH"];
 
   let policy: RequiredChecksPolicy;
   try {
-    policy = parsePolicy(await Deno.readTextFile(policyPath));
+    policy = parsePolicy(await readFile(policyPath, "utf8"));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(message);
-    if (reasonPath) await Deno.writeTextFile(reasonPath, `${message}\n`);
-    Deno.exit(1);
+    if (reasonPath) await writeFile(reasonPath, `${message}\n`);
+    process.exit(1);
   }
 
   try {
@@ -648,10 +650,10 @@ if (import.meta.main) {
     );
     const allFailures = [...apiFailures, ...failures];
 
-    const outputPath = Deno.env.get("GITHUB_OUTPUT");
-    const envPath = Deno.env.get("GITHUB_ENV");
+    const outputPath = process.env["GITHUB_OUTPUT"];
+    const envPath = process.env["GITHUB_ENV"];
     if (allFailures.length === 0 && outputPath) {
-      await Deno.writeTextFile(
+      await writeFile(
         outputPath,
         [
           `candidate_sha=${run.head_sha}`,
@@ -660,29 +662,29 @@ if (import.meta.main) {
           `pr_number=${pull?.number ?? ""}`,
           "",
         ].join("\n"),
-        { append: true },
+        { flag: "a" },
       );
     }
     if (envPath) {
-      await Deno.writeTextFile(
+      await writeFile(
         envPath,
         Object.entries(laneResults).map(([lane, result]) =>
           `LANE_${lane.toUpperCase()}=${result}\n`
         ).join(""),
-        { append: true },
+        { flag: "a" },
       );
     }
     if (reasonPath) {
-      await Deno.writeTextFile(reasonPath, formatVerifierReason(allFailures));
+      await writeFile(reasonPath, formatVerifierReason(allFailures));
     }
     if (allFailures.length > 0) {
       console.error(formatVerifierReason(allFailures).trimEnd());
-      Deno.exit(1);
+      process.exit(1);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(message);
-    if (reasonPath) await Deno.writeTextFile(reasonPath, `${message}\n`);
-    Deno.exit(1);
+    if (reasonPath) await writeFile(reasonPath, `${message}\n`);
+    process.exit(1);
   }
 }

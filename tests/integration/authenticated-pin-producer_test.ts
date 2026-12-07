@@ -60,7 +60,7 @@ Deno.test("authenticated run admission freezes agent pins and job admission proj
   const profileId = crypto.randomUUID();
   const replacementProfileId = crypto.randomUUID();
   const agentlessProfileId = crypto.randomUUID();
-  let agentlessProfileDigest = "";
+  let agentlessProfileDigest;
   let legacyWrongInputJob: { runId: string; id: string } | null = null;
   const headers = {
     ...context.headers,

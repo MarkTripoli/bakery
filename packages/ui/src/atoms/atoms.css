@@ -3,7 +3,9 @@
 .ui-text {
   color: var(--ink-primary);
   font: var(--text-body);
-  margin: var(--space-0); /* auth.css:8 p{margin:0}, as .ui-heading already does */
+  margin: var(
+    --space-0
+  ); /* auth.css:8 p{margin:0}, as .ui-heading already does */
   overflow-wrap: anywhere;
 }
 .ui-text--body {

@@ -25,4 +25,4 @@ jobs:
         env:
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
-        run: deno run --allow-run=git scripts/ci/check-migration-order.ts --push "$BEFORE_SHA" "$HEAD_SHA"
+        run: deno run --allow-env --allow-run=git scripts/ci/check-migration-order.ts --push "$BEFORE_SHA" "$HEAD_SHA"

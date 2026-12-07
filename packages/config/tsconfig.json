@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "files": [
+    "src/env.ts",
+    "src/telemetry.ts",
+    "src/telemetry-attributes.ts",
+    "src/telemetry-sink.ts"
+  ]
+}

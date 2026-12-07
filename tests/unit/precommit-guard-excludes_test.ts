@@ -35,11 +35,11 @@ Deno.test("non-excluded paths are kept", () => {
   assertEquals(isExcluded("scripts/a.ts", []), false);
 });
 
-Deno.test("root deno.json excludes paper-source files and keeps the guard", async () => {
+Deno.test("dprint.json excludes paper-source files and keeps the guard", async () => {
   const config = JSON.parse(
-    await Deno.readTextFile(new URL("../../deno.json", import.meta.url)),
-  ) as { fmt: { exclude: string[] } };
-  const excludes = config.fmt.exclude;
+    await Deno.readTextFile(new URL("../../dprint.json", import.meta.url)),
+  ) as { excludes: string[] };
+  const excludes = config.excludes;
   assertEquals(
     isExcluded(
       "docs/technical-design/enterprise-mocks/paper-source/a.jsx",

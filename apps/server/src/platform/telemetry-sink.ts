@@ -140,7 +140,6 @@ export function createRotatingLogSink(
     );
     await ready;
 
-    let written = 0;
     let failure: unknown;
     for (const record of batch) {
       if (signal.aborted) break;
@@ -156,7 +155,6 @@ export function createRotatingLogSink(
       }
       try {
         await options.fileSystem.append(current, bytes);
-        written += 1;
       } catch (error) {
         failure = error;
         break;

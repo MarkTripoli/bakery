@@ -1,8 +1,12 @@
-const root = Deno.cwd();
+import { spawnSync } from "node:child_process";
+import { readdir } from "node:fs/promises";
+import process from "node:process";
+
+const root = process.cwd();
 const learningDir = `${root}/learnings`;
 const xmlFiles: string[] = [];
-for await (const entry of Deno.readDir(learningDir)) {
-  if (entry.isFile && entry.name.endsWith(".xml")) xmlFiles.push(entry.name);
+for (const entry of await readdir(learningDir, { withFileTypes: true })) {
+  if (entry.isFile() && entry.name.endsWith(".xml")) xmlFiles.push(entry.name);
 }
 xmlFiles.sort();
 const files = ["index.xml", ...xmlFiles.filter((name) => name !== "index.xml")];
@@ -29,9 +33,7 @@ for entry in index.findall("entry"):
         raise SystemExit(f"learning index references missing file: {name}")
 print(f"validated {len(paths)} learning XML files and {len(seen)} index entries")
 `;
-const result = await new Deno.Command("python3", {
-  args: ["-c", python, ...paths],
-  stdout: "inherit",
-  stderr: "inherit",
-}).output();
-if (!result.success) Deno.exit(result.code || 1);
+const result = spawnSync("python3", ["-c", python, ...paths], {
+  stdio: "inherit",
+});
+if (result.status !== 0) process.exit(result.status || 1);
