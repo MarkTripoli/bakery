@@ -183,10 +183,10 @@ test("New task appears once on the Work screen, in the sidebar", async ({ page }
 test("the bell is centred on the header row", async ({ page }) => {
   await openWork(page);
   const bar = (await page.locator(".bakery-top-bar").boundingBox())!;
-  const bell = (await page.getByRole("button", { name: /^Notifications/ })
-    .boundingBox())!;
+  const glyph = (await page.getByRole("button", { name: /^Notifications/ })
+    .locator("svg").first().boundingBox())!;
   expect(
-    Math.abs(bell.y + bell.height / 2 - (bar.y + bar.height / 2)),
+    Math.abs(glyph.y + glyph.height / 2 - (bar.y + bar.height / 2)),
   ).toBeLessThanOrEqual(1);
 });
 

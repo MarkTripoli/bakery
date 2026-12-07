@@ -270,6 +270,12 @@
   font: inherit;
 }
 
+.ui-popover__trigger:has(> .ui-notification-bell__glyph) {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+}
+
 .ui-feedback-dismiss:disabled {
   cursor: not-allowed;
   opacity: 0.55;
