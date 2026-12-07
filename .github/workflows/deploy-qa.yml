@@ -96,16 +96,17 @@ jobs:
           CANDIDATE_SHA: ${{ steps.candidate.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ -f scripts/deploy/railway-deploy.ts ] && [ -f scripts/deploy/net-fence.mjs ]; then
+          missing=
+          [ -f scripts/deploy/railway-deploy.ts ] || missing=" scripts/deploy/railway-deploy.ts"
+          [ -f scripts/deploy/net-fence.mjs ] || missing="$missing scripts/deploy/net-fence.mjs"
+          if [ -z "$missing" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT_NAME" = workflow_dispatch ]; then
-            # An operator asked for this SHA, so a green run that deploys
-            # nothing would mislead.
-            echo "::error::$CANDIDATE_SHA has no scripts/deploy/railway-deploy.ts"
+            echo "::error::$CANDIDATE_SHA is missing$missing"
             exit 1
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$CANDIDATE_SHA has no scripts/deploy/railway-deploy.ts; it predates this workflow, so QA is not deployed from it"
+            echo "::notice::$CANDIDATE_SHA is missing$missing; it predates this workflow, so QA is not deployed from it"
           fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         if: steps.script.outputs.present == 'true'

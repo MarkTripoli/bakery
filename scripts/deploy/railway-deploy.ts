@@ -1,11 +1,6 @@
 /**
  * Deploys one main SHA to the hosted QA project on Railway and proves it.
  *
- * Run by `.github/workflows/deploy-qa.yml` after a green main CI run:
- *
- *   node --permission --allow-child-process --allow-fs-read="$PWD" \
- *     scripts/deploy/railway-deploy.ts --sha <40-hex> [--include-inngest] [--force]
- *
  * All logic lives here so the unit test can drive it with a fake runner:
  *   1. SHA must be on `main` (compare API).
  *   2. Containment guard: skip when the deployed /health/ready version already
