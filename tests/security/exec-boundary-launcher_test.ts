@@ -268,14 +268,10 @@ const NESTED_USER_NAMESPACE_PROBE = spawnSync("/usr/bin/bwrap", [
   "/usr/bin/true",
 ], { env: {}, encoding: "utf8" });
 const hostNestsUserNamespaces = NESTED_USER_NAMESPACE_PROBE.status === 0;
-if (!hostNestsUserNamespaces) {
-  console.error(
-    `HOST_CANNOT_NEST_USER_NAMESPACES: the nested bwrap check under --proc is skipped on this host, because bwrap inside bwrap fails here without the launcher: ${NESTED_USER_NAMESPACE_PROBE.stderr.trim()}`,
-  );
-}
-
 Deno.test({
-  name: "--proc runs a nested bwrap, which a read-only host /proc would refuse",
+  name: hostNestsUserNamespaces
+    ? "--proc runs a nested bwrap, which a read-only host /proc would refuse"
+    : `--proc runs a nested bwrap: not run, HOST_CANNOT_NEST_USER_NAMESPACES (bwrap inside bwrap fails on this host without the launcher: ${NESTED_USER_NAMESPACE_PROBE.stderr.trim()})`,
   ignore: !hostNestsUserNamespaces,
   fn() {
     const nested = launch([
