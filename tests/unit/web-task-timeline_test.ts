@@ -22,6 +22,7 @@ import {
   unexplainedFailureKey,
 } from "../../apps/web/src/pages/task-timeline.ts";
 import { harnessFault } from "../../apps/worker/src/harness-common.ts";
+import { readFile } from "node:fs/promises";
 
 const t = ((key: string) => key) as any;
 
@@ -746,8 +747,9 @@ Deno.test("an ended run says why, else what to do first, before its Start a new 
 
 Deno.test("no ended run tells the person to ask the agent for a new run (#442)", async () => {
   const catalog = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("../../packages/i18n/locales/en.json", import.meta.url),
+      "utf8",
     ),
   ) as Record<string, string>;
   const askAgain = Object.entries(catalog).filter(([, text]) =>

@@ -15,8 +15,9 @@ import {
   type ExecutionEnvironmentContractFactory,
   registerExecutionEnvironmentContract,
 } from "../helpers/execution-environment-contract.ts";
+import process from "node:process";
 
-const commandEnvironment = { PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin" };
+const commandEnvironment = { PATH: process.env.PATH ?? "/usr/bin:/bin" };
 
 async function countEntries(directory: string): Promise<number> {
   try {

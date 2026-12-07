@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 /**
@@ -358,12 +359,14 @@ export function badgeGeometryViolations(
 }
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
-const css = await Deno.readTextFile(`${root}packages/ui/src/data.css`);
-const tokensCss = await Deno.readTextFile(
+const css = await readFile(`${root}packages/ui/src/data.css`, "utf8");
+const tokensCss = await readFile(
   `${root}packages/ui/src/foundations/tokens.css`,
+  "utf8",
 );
-const component = await Deno.readTextFile(
+const component = await readFile(
   `${root}packages/ui/src/molecules/NotificationBell.tsx`,
+  "utf8",
 );
 
 Deno.test("the badge's geometry is the design's, derived from the tokens", () => {

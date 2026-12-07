@@ -7,6 +7,7 @@ import {
 } from "../../apps/server/src/modules/secrets/crypto.ts";
 import { rejectCredentialMetadata } from "../../apps/server/src/modules/secrets/redaction.ts";
 import { verifyGitHubCredential } from "../../apps/server/src/modules/secrets/broker.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 Deno.test("mounted key availability has no auth-secret fallback and workers receive no key", async () => {
   const env = {
@@ -40,7 +41,7 @@ Deno.test("AES-GCM first version authenticates scope revision key identity and i
   const file = `${directory}/key`;
   const raw = crypto.getRandomValues(new Uint8Array(32));
   try {
-    await Deno.writeFile(file, raw);
+    await writeFile(file, raw);
     const key = await loadSecretKey({ file, keyId: "fixture-v1" });
     const binding = {
       organizationId: crypto.randomUUID(),
@@ -77,16 +78,16 @@ Deno.test("AES-GCM first version authenticates scope revision key identity and i
         decryptSecret(key, { ...binding, ...patch }, cipher)
       );
     }
-    await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
+    await writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
     const wrong = await loadSecretKey({ file, keyId: "fixture-v1" });
     await assertRejects(() => decryptSecret(wrong, binding, cipher));
     for (const size of [0, 31, 33, 100]) {
-      await Deno.writeFile(file, new Uint8Array(size));
+      await writeFile(file, new Uint8Array(size));
       await assertRejects(() => loadSecretKey({ file, keyId: "fixture-v1" }));
     }
   } finally {
     raw.fill(0);
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 Deno.test("credential echoes and encoded variants never become display metadata", () => {

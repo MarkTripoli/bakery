@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
 /**
@@ -42,7 +42,7 @@ type FileView = Readonly<{
 
 const diskView: FileView = {
   entries: (directory) => [...Deno.readDirSync(directory)],
-  text: (path) => Deno.readTextFileSync(path),
+  text: (path) => readFileSync(path, "utf8"),
   exists: (path) => existsSync(path),
 };
 
@@ -59,7 +59,7 @@ function* walk(directory: string, view: FileView): Generator<string> {
 }
 
 const read = (relativePath: string) =>
-  Deno.readTextFileSync(join(root, relativePath));
+  readFileSync(join(root, relativePath), "utf8");
 
 /** Every source file under `base`'s production roots that names a pin column. */
 function pinNamers(base: string, view: FileView = diskView): string[] {
@@ -137,7 +137,7 @@ Deno.test("the in-memory view agrees with the disk view on the real tree", () =>
     .sort();
   const files: Record<string, string> = {};
   for (const path of real) {
-    files[path] = Deno.readTextFileSync(join(root, path));
+    files[path] = readFileSync(join(root, path), "utf8");
   }
   const mirrored = [
     ...walk("/repo/packages/integration-sdk", memoryView(files)),

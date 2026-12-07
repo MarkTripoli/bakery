@@ -1,6 +1,7 @@
 import { normalize } from "node:path/posix";
 import { assert, assertEquals } from "@std/assert";
 import { BAKERY_MIGRATION_SOURCES } from "../../apps/server/src/migration-sources.ts";
+import { readFile } from "node:fs/promises";
 
 /**
  * The migration runner reads every registered module's migration directory,
@@ -109,7 +110,7 @@ Deno.test("every launch path may read every registered migration root", async ()
   assert(roots.length > 0, "BAKERY_MIGRATION_SOURCES is empty");
   const subject = roots.join(", ");
 
-  const pkg = JSON.parse(await Deno.readTextFile(PACKAGE_JSON));
+  const pkg = JSON.parse(await readFile(PACKAGE_JSON, "utf8"));
   assert(
     typeof pkg.scripts?.migrate === "string",
     "apps/server/package.json has no migrate script",
@@ -122,7 +123,7 @@ Deno.test("every launch path may read every registered migration root", async ()
     );
   }
 
-  const compose = await Deno.readTextFile(COMPOSE);
+  const compose = await readFile(COMPOSE, "utf8");
   const migrateService = serviceBlock(compose, "migrate");
   assert(
     migrateService.length > 0,
@@ -144,11 +145,11 @@ Deno.test("every launch path may read every registered migration root", async ()
 });
 
 Deno.test("neither migrate launch may read the whole repository", async () => {
-  const pkg = JSON.parse(await Deno.readTextFile(PACKAGE_JSON));
+  const pkg = JSON.parse(await readFile(PACKAGE_JSON, "utf8"));
   const fromPackage = allowReadEntries(pkg.scripts.migrate).map((entry) =>
     normalize(`apps/server/${entry}`)
   );
-  const compose = await Deno.readTextFile(COMPOSE);
+  const compose = await readFile(COMPOSE, "utf8");
   const fromCompose = allowReadEntries(serviceBlock(compose, "migrate")).map(
     (entry) => normalize(entry),
   );

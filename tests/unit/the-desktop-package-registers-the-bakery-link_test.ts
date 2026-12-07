@@ -1,13 +1,15 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 
 // Installing the desktop package must register the bakery:// scheme and hand its address to the app.
 // The built package is checked in CI (apps/desktop/e2e/check_bundle.py); this holds its source to
 // the same rule where every pull request runs.
 const conf = JSON.parse(
-  await Deno.readTextFile("apps/desktop/src-tauri/tauri.conf.json"),
+  await readFile("apps/desktop/src-tauri/tauri.conf.json", "utf8"),
 );
-const template = await Deno.readTextFile(
+const template = await readFile(
   "apps/desktop/src-tauri/bakery.desktop",
+  "utf8",
 );
 
 Deno.test("the desktop entry's Exec passes the address to the app", () => {

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert } from "@std/assert";
 import { parse } from "yaml";
 
@@ -31,7 +32,7 @@ function isStep(value: unknown): value is Step {
 }
 
 Deno.test("every job that runs a repository script checks the repository out", async () => {
-  const workflow = parse(await Deno.readTextFile(WORKFLOW)) as {
+  const workflow = parse(await readFile(WORKFLOW, "utf8")) as {
     jobs?: Record<string, Job>;
   };
   const jobs = workflow?.jobs ?? {};
@@ -102,7 +103,7 @@ Deno.test("every job that runs a repository script checks the repository out", a
 type JobPermissions = { actions?: unknown };
 
 Deno.test("the job that reads a run's jobs may read actions", async () => {
-  const workflow = parse(await Deno.readTextFile(WORKFLOW)) as {
+  const workflow = parse(await readFile(WORKFLOW, "utf8")) as {
     jobs?: Record<string, Job & { permissions?: unknown }>;
   };
   const jobs = workflow?.jobs ?? {};

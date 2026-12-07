@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 function serviceBlock(compose: string, name: string): string {
@@ -9,7 +10,7 @@ function serviceBlock(compose: string, name: string): string {
 
 Deno.test("the server runs as the uid that owns the host files it mounts", async () => {
   const server = serviceBlock(
-    await Deno.readTextFile("infra/compose.yaml"),
+    await readFile("infra/compose.yaml", "utf8"),
     "server",
   );
   assert(
@@ -26,7 +27,7 @@ Deno.test("the server runs as the uid that owns the host files it mounts", async
 
 Deno.test("skill-root hands the skill volume to the server uid with only the capabilities it needs", async () => {
   const step = serviceBlock(
-    await Deno.readTextFile("infra/compose.yaml"),
+    await readFile("infra/compose.yaml", "utf8"),
     "skill-root",
   );
   assert(step.includes('cap_drop: ["ALL"]'));

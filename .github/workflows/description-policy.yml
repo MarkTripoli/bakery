@@ -3,7 +3,7 @@ name: Description policy
 on:
   issues:
     types: [opened, edited, reopened, labeled, unlabeled]
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, edited, reopened, synchronize, ready_for_review]
 
@@ -64,7 +64,7 @@ jobs:
         run: deno run --no-config --allow-read=scripts/authoring --allow-env=GITHUB_REPOSITORY,GITHUB_TOKEN --allow-net=api.github.com scripts/authoring/github.ts check issue "$ISSUE_NUMBER"
 
   pull-request:
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -105,11 +105,10 @@ jobs:
               exit 1
               ;;
           esac
-      # github.sha is trusted base code for pull_request_target, never PR head.
       - if: steps.maintainer.outputs.allowed == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - if: steps.maintainer.outputs.allowed == 'true'
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
@@ -139,7 +138,7 @@ jobs:
   # red, so an unsigned PR shows grey instead of failing. It writes nothing.
   verification:
     needs: pull-request
-    if: github.event_name == 'pull_request_target' && needs.pull-request.result == 'success' && needs.pull-request.outputs.open == '0'
+    if: github.event_name == 'pull_request' && needs.pull-request.result == 'success' && needs.pull-request.outputs.open == '0'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

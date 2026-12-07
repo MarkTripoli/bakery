@@ -6,6 +6,16 @@ import {
   dedicatedCodexTestAuthSource as sourceWithAccount,
   homeFromPasswd,
 } from "../helpers/codex-harness.ts";
+import {
+  mkdir,
+  writeFile,
+  readFile,
+  rm,
+  symlink,
+  link as linkPath,
+} from "node:fs/promises";
+import process from "node:process";
+import { statSync } from "node:fs";
 
 // These cases must never consult the real account: a gate that finds the real
 // home would look at the real ~/.codex path. They use a neutral fake home unless
@@ -42,8 +52,8 @@ const reader = (env: Env) => (name: string) => env[name];
 async function sentinelOperator() {
   const home = await Deno.makeTempDir({ prefix: "bakery-sentinel-home-" });
   const login = join(home, ".codex");
-  await Deno.mkdir(login);
-  await Deno.writeTextFile(join(login, "auth.json"), "SENTINEL-DO-NOT-READ");
+  await mkdir(login);
+  await writeFile(join(login, "auth.json"), "SENTINEL-DO-NOT-READ");
   const env: Env = {
     HOME: home,
     CODEX_HOME: login,
@@ -55,7 +65,7 @@ async function sentinelOperator() {
 /** A dedicated test credential directory: absolute, existing, holding auth.json. */
 async function dedicatedDirectory() {
   const dir = await Deno.makeTempDir({ prefix: "bakery-dedicated-codex-" });
-  await Deno.writeTextFile(join(dir, "auth.json"), "{}");
+  await writeFile(join(dir, "auth.json"), "{}");
   return dir;
 }
 
@@ -108,11 +118,11 @@ Deno.test("without the opt-in nothing resolves the operator's login: the gate sk
     }
     assertEquals(spy.calls.length, 0);
     assertEquals(
-      await Deno.readTextFile(join(operator.login, "auth.json")),
+      await readFile(join(operator.login, "auth.json"), "utf8"),
       "SENTINEL-DO-NOT-READ",
     );
   } finally {
-    await Deno.remove(operator.home, { recursive: true });
+    await rm(operator.home, { recursive: true });
   }
 });
 
@@ -141,17 +151,17 @@ Deno.test("the old variables are no opt-in, even when they name a perfectly good
       );
     }
   } finally {
-    await Deno.remove(other, { recursive: true });
+    await rm(other, { recursive: true });
   }
 });
 
 Deno.test("an opt-in that is the operator's own login, or inside it, is refused", async () => {
   const operator = await sentinelOperator();
   const inside = join(operator.login, "profiles");
-  await Deno.mkdir(inside);
-  await Deno.writeTextFile(join(inside, "auth.json"), "{}");
+  await mkdir(inside);
+  await writeFile(join(inside, "auth.json"), "{}");
   const viaLink = join(operator.home, "innocent-looking");
-  await Deno.symlink(operator.login, viaLink);
+  await symlink(operator.login, viaLink);
   try {
     // Each way the operator's login can be named, taken as the opt-in.
     const refused: { name: string; env: Env; optIn: string }[] = [
@@ -185,7 +195,7 @@ Deno.test("an opt-in that is the operator's own login, or inside it, is refused"
       assertThrows(() => dedicatedCodexTestAuthSource(reader(env)), Error);
     }
   } finally {
-    await Deno.remove(operator.home, { recursive: true });
+    await rm(operator.home, { recursive: true });
   }
 });
 
@@ -193,11 +203,11 @@ Deno.test("an opt-in must be an absolute existing directory that holds auth.json
   const empty = await Deno.makeTempDir({ prefix: "bakery-empty-codex-" });
   const file = await Deno.makeTempFile({ prefix: "bakery-not-a-dir-" });
   const here = await dedicatedDirectory();
-  const cwd = Deno.cwd();
+  const cwd = process.cwd();
   try {
     // A relative path that does exist from the working directory, and holds an
     // auth.json, is still not an absolute path.
-    Deno.chdir(here);
+    process.chdir(here);
     for (const relative of [".", "./"]) {
       const spy = spyProbe();
       const env = {
@@ -215,7 +225,7 @@ Deno.test("an opt-in must be an absolute existing directory that holds auth.json
       );
       assertEquals(spy.calls.length, 0);
     }
-    Deno.chdir(cwd);
+    process.chdir(cwd);
     for (
       const value of [
         "relative/path",
@@ -240,10 +250,10 @@ Deno.test("an opt-in must be an absolute existing directory that holds auth.json
       assertThrows(() => dedicatedCodexTestAuthSource(reader(env)), Error);
     }
   } finally {
-    Deno.chdir(cwd);
-    await Deno.remove(empty, { recursive: true });
-    await Deno.remove(here, { recursive: true });
-    await Deno.remove(file);
+    process.chdir(cwd);
+    await rm(empty, { recursive: true });
+    await rm(here, { recursive: true });
+    await rm(file);
   }
 });
 
@@ -270,8 +280,8 @@ Deno.test("a dedicated directory is probed with HOME and CODEX_HOME pointed at i
       "the pinned codex CLI is not runnable",
     );
   } finally {
-    await Deno.remove(operator.home, { recursive: true });
-    await Deno.remove(dedicated, { recursive: true });
+    await rm(operator.home, { recursive: true });
+    await rm(dedicated, { recursive: true });
   }
 });
 
@@ -282,7 +292,7 @@ Deno.test("an auth.json that links to the operator's own login file is refused, 
   // A second login the operator could have named through CODEX_HOME or
   // BAKERY_CODEX_AUTH_SOURCE_DIR instead of HOME.
   const elsewhere = await Deno.makeTempDir({ prefix: "bakery-other-login-" });
-  await Deno.writeTextFile(join(elsewhere, "auth.json"), "OTHER-LOGIN");
+  await writeFile(join(elsewhere, "auth.json"), "OTHER-LOGIN");
   const made: string[] = [];
   try {
     const targets: { name: string; env: Env; file: string }[] = [
@@ -306,8 +316,8 @@ Deno.test("an auth.json that links to the operator's own login file is refused, 
       },
     ];
     const linkers: [string, (to: string, at: string) => Promise<void>][] = [
-      ["a symbolic link", (to, at) => Deno.symlink(to, at)],
-      ["a hard link", (to, at) => Deno.link(to, at)],
+      ["a symbolic link", (to, at) => symlink(to, at)],
+      ["a hard link", (to, at) => linkPath(to, at)],
     ];
     for (const target of targets) {
       for (const [how, link] of linkers) {
@@ -334,26 +344,26 @@ Deno.test("an auth.json that links to the operator's own login file is refused, 
       }
     }
   } finally {
-    for (const dir of made) await Deno.remove(dir, { recursive: true });
-    await Deno.remove(elsewhere, { recursive: true });
-    await Deno.remove(operator.home, { recursive: true });
+    for (const dir of made) await rm(dir, { recursive: true });
+    await rm(elsewhere, { recursive: true });
+    await rm(operator.home, { recursive: true });
   }
 });
 
 Deno.test("any auth.json that is a link or has more than one link is refused, the operator's or not", async () => {
   const other = await Deno.makeTempDir({ prefix: "bakery-unrelated-" });
-  await Deno.writeTextFile(join(other, "unrelated.json"), "{}");
+  await writeFile(join(other, "unrelated.json"), "{}");
   const made: string[] = [];
   try {
     for (
       const [how, link] of [
         [
           "a symlink to an unrelated file",
-          (at: string) => Deno.symlink(join(other, "unrelated.json"), at),
+          (at: string) => symlink(join(other, "unrelated.json"), at),
         ],
         [
           "a second hard link to an unrelated file",
-          (at: string) => Deno.link(join(other, "unrelated.json"), at),
+          (at: string) => linkPath(join(other, "unrelated.json"), at),
         ],
       ] as [string, (at: string) => Promise<void>][]
     ) {
@@ -374,7 +384,7 @@ Deno.test("any auth.json that is a link or has more than one link is refused, th
     // reason and not by the link count a directory happens to have.
     const notAFile = await Deno.makeTempDir({ prefix: "bakery-notafile-" });
     made.push(notAFile);
-    await Deno.mkdir(join(notAFile, "auth.json"));
+    await mkdir(join(notAFile, "auth.json"));
     const notAFileSpy = spyProbe();
     const notAFileResult = await codexTestCredentialGate(
       reader({
@@ -403,8 +413,8 @@ Deno.test("any auth.json that is a link or has more than one link is refused, th
       true,
     );
   } finally {
-    for (const dir of made) await Deno.remove(dir, { recursive: true });
-    await Deno.remove(other, { recursive: true });
+    for (const dir of made) await rm(dir, { recursive: true });
+    await rm(other, { recursive: true });
   }
 });
 
@@ -433,7 +443,7 @@ Deno.test("the login is known even when HOME is unset or points elsewhere", asyn
       );
     }
   } finally {
-    await Deno.remove(operator.home, { recursive: true });
+    await rm(operator.home, { recursive: true });
   }
 });
 
@@ -474,7 +484,7 @@ Deno.test("an account home that cannot be found fails closed: the opt-in is refu
       true,
     );
   } finally {
-    await Deno.remove(dedicated, { recursive: true });
+    await rm(dedicated, { recursive: true });
   }
 });
 
@@ -502,7 +512,7 @@ Deno.test("HOME alone names the login: no other variable is needed to refuse it"
     // And a hard link to its login file, with HOME the only way to find it.
     const linked = await Deno.makeTempDir({ prefix: "bakery-home-only-" });
     try {
-      await Deno.link(
+      await linkPath(
         join(operator.login, "auth.json"),
         join(linked, "auth.json"),
       );
@@ -517,10 +527,10 @@ Deno.test("HOME alone names the login: no other variable is needed to refuse it"
       );
       assertEquals(spy.calls.length, 0);
     } finally {
-      await Deno.remove(linked, { recursive: true });
+      await rm(linked, { recursive: true });
     }
   } finally {
-    await Deno.remove(operator.home, { recursive: true });
+    await rm(operator.home, { recursive: true });
   }
 });
 
@@ -531,7 +541,7 @@ Deno.test("a file that is the operator's own by identity is refused even when it
   const operator = await sentinelOperator();
   const dedicated = await dedicatedDirectory();
   try {
-    const operatorFile = Deno.statSync(join(operator.login, "auth.json"));
+    const operatorFile = statSync(join(operator.login, "auth.json"));
     const bindMounted = () => ({
       ...operatorFile,
       nlink: 1,
@@ -572,8 +582,8 @@ Deno.test("a file that is the operator's own by identity is refused even when it
       true,
     );
   } finally {
-    await Deno.remove(operator.home, { recursive: true });
-    await Deno.remove(dedicated, { recursive: true });
+    await rm(operator.home, { recursive: true });
+    await rm(dedicated, { recursive: true });
   }
 });
 

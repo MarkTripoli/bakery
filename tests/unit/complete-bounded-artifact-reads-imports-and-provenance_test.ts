@@ -30,6 +30,7 @@ import {
   storedMediaSafety,
 } from "../../apps/server/src/modules/knowledge/media.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
+import process from "node:process";
 
 const scope: TrustedRepositoryScope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -113,31 +114,28 @@ Deno.test("trusted repository resolver validates and freezes the operator snapsh
 
 Deno.test("environment configuration is read once at route construction time", async () => {
   const config = await validOperatorConfig();
-  const previous = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+  const previous = process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
   try {
-    Deno.env.set(
-      "BAKERY_TRUSTED_REPOSITORIES_JSON",
-      JSON.stringify(config),
-    );
+    process.env.BAKERY_TRUSTED_REPOSITORIES_JSON = JSON.stringify(config);
     const resolver = createTrustedRepositoryResolver();
-    Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", "not-json");
+    process.env.BAKERY_TRUSTED_REPOSITORIES_JSON = "not-json";
     assertEquals(
       (await resolver.resolve(scope)).bareRepositoryPath,
       bareRepositoryPath,
     );
   } finally {
     if (previous === undefined) {
-      Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+      delete process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
     } else {
-      Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", previous);
+      process.env.BAKERY_TRUSTED_REPOSITORIES_JSON = previous;
     }
   }
 });
 
 Deno.test("missing trusted repository environment fails closed", async () => {
-  const previous = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+  const previous = process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
   try {
-    Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    delete process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
     const resolver = createTrustedRepositoryResolver();
     await expectCode(
       () => resolver.resolve(scope),
@@ -145,9 +143,9 @@ Deno.test("missing trusted repository environment fails closed", async () => {
     );
   } finally {
     if (previous === undefined) {
-      Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+      delete process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
     } else {
-      Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", previous);
+      process.env.BAKERY_TRUSTED_REPOSITORIES_JSON = previous;
     }
   }
 });

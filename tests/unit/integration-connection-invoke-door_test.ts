@@ -16,6 +16,7 @@ import {
   invokeConnectionAction,
   toConnectionInvokeResponse,
 } from "../../apps/server/src/modules/integrations/invoke.ts";
+import { readFile } from "node:fs/promises";
 
 /**
  * Slice 4: one live effects site, end to end.
@@ -195,11 +196,12 @@ Deno.test("the shipped provider set is consistent, so the door has one name to f
 Deno.test("the door is registered as a route, not only a function", async () => {
   // The whole point of slice 4: without the registration the handler is another
   // correct-and-unreachable function, exactly the shape being repaired.
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL(
       "../../apps/server/src/modules/integrations/actions.ts",
       import.meta.url,
     ),
+    "utf8",
   );
   assert(
     /path:\s*"\/v1\/integration-connections\/:id\/actions"/.test(source),
@@ -259,11 +261,12 @@ Deno.test("F1: the transport accepts a real integration action id", async () => 
 
 /** The registered policy must be one the authority runner actually honours. */
 Deno.test("F2: the invoke route is not registered with a refused organization policy", async () => {
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL(
       "../../apps/server/src/modules/integrations/actions.ts",
       import.meta.url,
     ),
+    "utf8",
   );
   // Anchored on the registration itself rather than on a character offset: a
   // window that silently drifts past the policy would pass on the wrong bytes.
@@ -346,11 +349,12 @@ Deno.test("F6: worker action enums survive the integration action exemption", as
   // produced by the generator rather than derived from contracts.ts at runtime:
   // a rule change that is not regenerated is invisible to the parse above.
   const generated = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../packages/contracts/generated/contracts.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as {
     schemas: Record<

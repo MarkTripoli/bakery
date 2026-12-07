@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import {
   isClassifiedPluginVersionForeignKey,
@@ -54,7 +55,7 @@ function statements(sql: string): { table: string | null; text: string }[] {
 Deno.test("every foreign key to plugin_versions is classified, so collection cannot miss one", async () => {
   let found = 0;
   for await (const path of migrationFiles()) {
-    const sql = await Deno.readTextFile(path);
+    const sql = await readFile(path, "utf8");
     for (const statement of statements(sql)) {
       const total = [
         ...statement.text.matchAll(
@@ -130,8 +131,9 @@ Deno.test("the rail states which relation it inspects", async () => {
   // The scope is the point. If plugin bundles ever move to another reference
   // (a shared archive table, a second install kind), the rail must be widened
   // in the same change rather than continuing to pass on the old relation.
-  const sql = await Deno.readTextFile(
+  const sql = await readFile(
     "apps/server/src/modules/catalog/migrations/bakery/0218_plugin_bundle_retention.sql",
+    "utf8",
   );
   assert(
     sql.includes("bundle_purged_at"),
@@ -141,8 +143,9 @@ Deno.test("the rail states which relation it inspects", async () => {
     /grant update \(bundle_purged_at, purge_policy\)/.test(sql),
     "collection writes exactly the tombstone, never the manifest or digest",
   );
-  const references = await Deno.readTextFile(
+  const references = await readFile(
     "apps/server/src/modules/catalog/retention/bundle-references.ts",
+    "utf8",
   );
   assert(
     references.includes("plugin_versions"),
@@ -155,7 +158,7 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
   // through one function, which is the part an edit can break silently. That
   // each holds it across its own write or delete is visible in each function.
   const reader = (path: string) =>
-    Deno.readTextFile(new URL(`../../${path}`, import.meta.url));
+    readFile(new URL(`../../${path}`, import.meta.url), "utf8");
   const lock = await reader("apps/server/src/platform/blob-key-lock.ts");
   assert(
     lock.includes("return `${organizationId}:${objectRef}`;"),

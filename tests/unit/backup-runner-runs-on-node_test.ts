@@ -1,5 +1,8 @@
+import process from "node:process";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
+import { mkdir, symlink, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 const repository = new URL("../../", import.meta.url).pathname;
 const OLD_SET = "20261101T030000Z-00000000-0000-4000-8000-000000000001";
@@ -9,38 +12,35 @@ const LINKED_SET = "20261102T030000Z-00000000-0000-4000-8000-000000000003";
 async function probeOnNode(): Promise<Record<string, Record<string, unknown>>> {
   const scratch = await Deno.makeTempDir({ prefix: "bakery-runner-node-" });
   try {
-    await Deno.mkdir(join(scratch, "prune", OLD_SET), { recursive: true });
-    await Deno.mkdir(join(scratch, "prune", NEW_SET), { recursive: true });
-    await Deno.mkdir(join(scratch, "elsewhere"));
-    await Deno.symlink(
+    await mkdir(join(scratch, "prune", OLD_SET), { recursive: true });
+    await mkdir(join(scratch, "prune", NEW_SET), { recursive: true });
+    await mkdir(join(scratch, "elsewhere"));
+    await symlink(
       join(scratch, "elsewhere"),
       join(scratch, "prune", LINKED_SET),
     );
-    const output = await new Deno.Command("node", {
-      args: [
-        "--permission",
-        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-        "--disable-warning=SecurityWarning",
-        `--allow-fs-read=${repository}tests/helpers/backup-runner-node-probe.ts`,
-        `--allow-fs-read=${repository}scripts/deploy/backup-runner`,
-        `--allow-fs-read=${repository}apps/server`,
-        `--allow-fs-read=${repository}node_modules`,
-        `--allow-fs-read=${scratch}`,
-        `--allow-fs-write=${scratch}`,
-        "--allow-child-process",
-        join(repository, "tests/helpers/backup-runner-node-probe.ts"),
-        scratch,
-      ],
-      env: { BAKERY_PROBE_INHERITED: "yes" },
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    const stderr = new TextDecoder().decode(output.stderr);
-    assertEquals(output.code, 0, stderr);
-    return JSON.parse(new TextDecoder().decode(output.stdout));
+    const output = spawnSync("node", [
+      "--permission",
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+      "--disable-warning=SecurityWarning",
+      `--allow-fs-read=${repository}tests/helpers/backup-runner-node-probe.ts`,
+      `--allow-fs-read=${repository}scripts/deploy/backup-runner`,
+      `--allow-fs-read=${repository}apps/server`,
+      `--allow-fs-read=${repository}node_modules`,
+      `--allow-fs-read=${scratch}`,
+      `--allow-fs-write=${scratch}`,
+      "--allow-child-process",
+      join(repository, "tests/helpers/backup-runner-node-probe.ts"),
+      scratch,
+    ], {
+      env: { ...process.env, BAKERY_PROBE_INHERITED: "yes" },
+      encoding: "utf8",
+    });
+    const stderr = output.stderr;
+    assertEquals(output.status, 0, stderr);
+    return JSON.parse(output.stdout);
   } finally {
-    await Deno.remove(scratch, { recursive: true });
+    await rm(scratch, { recursive: true });
   }
 }
 

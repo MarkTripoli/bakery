@@ -17,6 +17,7 @@ import {
   summarizeNow,
   withArchivedOutput,
 } from "../../apps/web/src/pages/session-thread-model.ts";
+import { readFile } from "node:fs/promises";
 
 // #405: the grouping rules of the agent thread, as plain functions.
 
@@ -444,7 +445,7 @@ const toolLines = [
 ];
 
 Deno.test("a finished Claude step reads its stdout stream-json, never the raw JSON (#442 M2)", async () => {
-  const real = await Deno.readTextFile(claudeFixture);
+  const real = await readFile(claudeFixture, "utf8");
   const [init, retry, ...rest] = real.trimEnd().split("\n");
   const stdout = [init, retry, ...toolLines, ...rest].join("\n") + "\n";
   const cut = Math.floor(stdout.length / 2);
@@ -486,8 +487,9 @@ Deno.test("a finished Claude step reads its stdout stream-json, never the raw JS
 
 Deno.test("a finished Claude thread shows its final answer once, as the result (#442 QA4)", async () => {
   for (const name of ["quota-rate-limit", "quota-billing"]) {
-    const stdout = await Deno.readTextFile(
+    const stdout = await readFile(
       new URL(`../fixtures/claude-stream/${name}.jsonl`, import.meta.url),
+      "utf8",
     );
     const steps = archivedOutputSteps([
       archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
@@ -508,11 +510,12 @@ Deno.test("a finished Claude thread shows its final answer once, as the result (
 });
 
 Deno.test("a Claude result record with is_error is a failed result (#442)", async () => {
-  const stdout = await Deno.readTextFile(
+  const stdout = await readFile(
     new URL(
       "../fixtures/claude-stream/quota-rate-limit.jsonl",
       import.meta.url,
     ),
+    "utf8",
   );
   const steps = archivedOutputSteps([
     archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
@@ -818,8 +821,9 @@ Deno.test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)
 });
 
 Deno.test("a real stored Pi run reads as one agent message and its tool call (#442)", async () => {
-  const stored = await Deno.readTextFile(
+  const stored = await readFile(
     new URL("../fixtures/pi-stream/stored-stdout.jsonl", import.meta.url),
+    "utf8",
   );
   const steps = archivedOutputSteps([
     archivedRead("99999999-9999-4999-8999-999999999999", true, [[{

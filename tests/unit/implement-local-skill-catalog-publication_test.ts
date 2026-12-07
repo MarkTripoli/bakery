@@ -45,6 +45,16 @@ import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/cata
 import { authBakeryMigrationSource } from "../../apps/server/src/modules/auth/migrations.ts";
 import { projectsBakeryMigrationSource } from "../../apps/server/src/modules/projects/migrations.ts";
 import { workBakeryMigrationSource } from "../../apps/server/src/modules/work/migrations.ts";
+import process from "node:process";
+import {
+  rm,
+  chmod,
+  mkdir,
+  symlink,
+  link,
+  rename,
+  rmdir,
+} from "node:fs/promises";
 
 Deno.test("Bakery migrations follow the globally unique migration sequence", async () => {
   const current = [
@@ -741,7 +751,7 @@ function storeKey(sha256: string): string {
 }
 
 Deno.test("local skill file store handles same-key retries, mismatch, and concurrent writers", async () => {
-  if (Deno.build.os !== "linux") return;
+  if (process.platform !== "linux") return;
   const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-" });
   const store = new SkillFileStore(root);
   const content = new TextEncoder().encode("immutable");
@@ -772,12 +782,12 @@ Deno.test("local skill file store handles same-key retries, mismatch, and concur
       "SKILL_CONTENT_INTEGRITY_FAILED",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("local skill file store rejects symlinks, non-files, unsafe modes, owners, and hard links", async () => {
-  if (Deno.build.os !== "linux") return;
+  if (process.platform !== "linux") return;
   const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-" });
   const store = new SkillFileStore(root);
   const content = new TextEncoder().encode("immutable");
@@ -786,47 +796,47 @@ Deno.test("local skill file store rejects symlinks, non-files, unsafe modes, own
   const path = `${root}/${key}`;
   try {
     await store.putIfAbsent(key, content, fileSha256);
-    await Deno.chmod(path, 0o644);
+    await chmod(path, 0o644);
     await assertRejects(
       () => store.read(key, fileSha256, content.byteLength),
       SkillFileStoreError,
       "SKILL_FILE_OBJECT_UNSAFE",
     );
-    await Deno.remove(path);
-    await Deno.mkdir(path, { mode: 0o700 });
+    await rm(path);
+    await mkdir(path, { mode: 0o700 });
     await assertRejects(
       () => store.read(key, fileSha256, content.byteLength),
       SkillFileStoreError,
       "SKILL_FILE_OBJECT_UNSAFE",
     );
-    await Deno.remove(path);
-    await Deno.symlink("/etc/passwd", path);
+    await rmdir(path);
+    await symlink("/etc/passwd", path);
     await assertRejects(
       () => store.read(key, fileSha256, content.byteLength),
       SkillFileStoreError,
       "SKILL_FILE_SYMLINK",
     );
-    await Deno.remove(path);
+    await rm(path);
     await store.putIfAbsent(key, content, fileSha256);
-    await Deno.link(path, `${path}.unknown-link`);
+    await link(path, `${path}.unknown-link`);
     await assertRejects(
       () => store.recover(key, fileSha256, content.byteLength),
       SkillFileStoreError,
       "SKILL_FILE_ORPHAN_UNSAFE",
     );
-    const wrongOwner = new SkillFileStore(root, (Deno.uid() ?? 0) + 1);
+    const wrongOwner = new SkillFileStore(root, (process.getuid?.() ?? 0) + 1);
     await assertRejects(
       () => wrongOwner.initialize(),
       SkillFileStoreError,
       "SKILL_FILE_DIRECTORY_UNSAFE",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("local skill file store rejects unsafe fan-out and sampled parent replacement", async () => {
-  if (Deno.build.os !== "linux") return;
+  if (process.platform !== "linux") return;
   const content = new TextEncoder().encode("immutable");
   const fileSha256 = await digest(content);
   const key = storeKey(fileSha256);
@@ -835,7 +845,7 @@ Deno.test("local skill file store rejects unsafe fan-out and sampled parent repl
     prefix: "bakery-skill-store-symlink-",
   });
   try {
-    await Deno.symlink("/tmp", `${symlinkRoot}/organizations`);
+    await symlink("/tmp", `${symlinkRoot}/organizations`);
     await assertRejects(
       () =>
         new SkillFileStore(symlinkRoot).putIfAbsent(
@@ -847,7 +857,7 @@ Deno.test("local skill file store rejects unsafe fan-out and sampled parent repl
       "SKILL_FILE_SYMLINK",
     );
   } finally {
-    await Deno.remove(symlinkRoot, { recursive: true });
+    await rm(symlinkRoot, { recursive: true });
   }
 
   const changedRoot = await Deno.makeTempDir({
@@ -855,12 +865,12 @@ Deno.test("local skill file store rejects unsafe fan-out and sampled parent repl
   });
   let movedParent: string | undefined;
   try {
-    const store = new SkillFileStore(changedRoot, Deno.uid() ?? 0, {
+    const store = new SkillFileStore(changedRoot, process.getuid?.() ?? 0, {
       hooks: {
         beforeLink: async ({ parent }) => {
           movedParent = `${parent}.moved`;
-          await Deno.rename(parent, movedParent);
-          await Deno.mkdir(parent, { mode: 0o700 });
+          await rename(parent, movedParent);
+          await mkdir(parent, { mode: 0o700 });
         },
       },
     });
@@ -871,26 +881,29 @@ Deno.test("local skill file store rejects unsafe fan-out and sampled parent repl
     );
     assertEquals(typeof movedParent, "string");
   } finally {
-    await Deno.remove(changedRoot, { recursive: true });
+    await rm(changedRoot, { recursive: true });
   }
 });
 
 Deno.test("local skill file store fails closed on unsafe roots and unsupported platforms", async () => {
-  if (Deno.build.os !== "linux") return;
+  if (process.platform !== "linux") return;
   const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-root-" });
   try {
-    await Deno.chmod(root, 0o755);
+    await chmod(root, 0o755);
     await assertRejects(
       () => new SkillFileStore(root).initialize(),
       SkillFileStoreError,
       "SKILL_FILE_DIRECTORY_UNSAFE",
     );
     assertThrows(
-      () => new SkillFileStore(root, Deno.uid() ?? 0, { platform: "darwin" }),
+      () =>
+        new SkillFileStore(root, process.getuid?.() ?? 0, {
+          platform: "darwin",
+        }),
       SkillFileStoreError,
       "SKILL_FILE_STORE_UNSUPPORTED",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

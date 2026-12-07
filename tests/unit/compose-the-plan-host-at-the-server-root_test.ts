@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { readdir, readFile } from "node:fs/promises";
 
 // #397. The engine learns `$delivery` and a recorded stop through an injected
 // `PlanHostReader`, so the kernel imports nothing from the delivery module and
@@ -11,10 +12,10 @@ import { assert, assertEquals } from "@std/assert";
 const ROOT = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 
 async function* walk(dir: string): AsyncGenerator<string> {
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = `${dir}/${entry.name}`;
-    if (entry.isDirectory) yield* walk(path);
-    else if (entry.isFile) yield path;
+    if (entry.isDirectory()) yield* walk(path);
+    else if (entry.isFile()) yield path;
   }
 }
 
@@ -32,7 +33,7 @@ Deno.test("no kernel file imports the delivery module", async () => {
   for (const dir of KERNEL_DIRS) {
     for await (const path of walk(`${ROOT}/${dir}`)) {
       if (!path.endsWith(".ts") || path.endsWith("_test.ts")) continue;
-      const text = await Deno.readTextFile(path);
+      const text = await readFile(path, "utf8");
       if (DELIVERY_IMPORT.test(text)) {
         offenders.push(path.slice(ROOT.length + 1));
       }
@@ -42,8 +43,9 @@ Deno.test("no kernel file imports the delivery module", async () => {
 });
 
 Deno.test("the server root hands the plan host to both engine functions", async () => {
-  const text = await Deno.readTextFile(
+  const text = await readFile(
     `${ROOT}/apps/server/src/modules/execution/inngest-http.ts`,
+    "utf8",
   );
   assert(
     /import \{ readPlanHost \} from "\.\.\/delivery\/plan-host\.ts";/.test(

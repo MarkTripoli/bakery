@@ -8,6 +8,9 @@ import {
   render,
   TOTAL_BYTES,
 } from "../../scripts/ci/print-playwright-failures.mjs";
+import { rm, mkdir, writeFile, symlink, chmod } from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 
 // Candidate CI is artifact-free, so a red Playwright job prints the page
 // snapshot of each failed test into its log. These tests pin what is printed,
@@ -20,7 +23,7 @@ async function withResults(
   try {
     await run(root);
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 }
 
@@ -30,10 +33,10 @@ async function failedTest(
   snapshot: string,
   extra: Record<string, string> = {},
 ): Promise<void> {
-  await Deno.mkdir(join(root, name));
-  await Deno.writeTextFile(join(root, name, "error-context.md"), snapshot);
+  await mkdir(join(root, name));
+  await writeFile(join(root, name, "error-context.md"), snapshot);
   for (const [file, content] of Object.entries(extra)) {
-    await Deno.writeTextFile(join(root, name, file), content);
+    await writeFile(join(root, name, file), content);
   }
 }
 
@@ -47,8 +50,8 @@ Deno.test("only failed tests are printed, each with its snapshot and the files b
       "trace.zip": "x".repeat(4096),
     });
     await failedTest(root, "a-failed", "- region 'Loading'");
-    await Deno.mkdir(join(root, "c-passed"));
-    await Deno.writeTextFile(join(root, "c-passed", "video.webm"), "v");
+    await mkdir(join(root, "c-passed"));
+    await writeFile(join(root, "c-passed", "video.webm"), "v");
     const text = render(root);
     assertStringIncludes(text, "2 failed test(s) left a page snapshot");
     assertStringIncludes(text, "- heading 'Not found'");
@@ -151,23 +154,23 @@ Deno.test("a symlinked snapshot or directory is never read", async () => {
   await withResults(async (root) => {
     const outside = await Deno.makeTempDir({ prefix: "pw-outside-" });
     try {
-      await Deno.writeTextFile(join(outside, "secret.txt"), "TOP-SECRET-VALUE");
-      await Deno.mkdir(join(outside, "other"));
-      await Deno.writeTextFile(
+      await writeFile(join(outside, "secret.txt"), "TOP-SECRET-VALUE");
+      await mkdir(join(outside, "other"));
+      await writeFile(
         join(outside, "other", "error-context.md"),
         "TOP-SECRET-DIR",
       );
-      await Deno.mkdir(join(root, "linked-file"));
-      await Deno.symlink(
+      await mkdir(join(root, "linked-file"));
+      await symlink(
         join(outside, "secret.txt"),
         join(root, "linked-file", "error-context.md"),
       );
-      await Deno.symlink(join(outside, "other"), join(root, "linked-dir"));
+      await symlink(join(outside, "other"), join(root, "linked-dir"));
       const text = render(root);
       assert(!text.includes("TOP-SECRET"), "a symlink target was printed");
       assertStringIncludes(text, "No failed test left a page snapshot");
     } finally {
-      await Deno.remove(outside, { recursive: true });
+      await rm(outside, { recursive: true });
     }
   });
 });
@@ -190,13 +193,9 @@ Deno.test("the command line prints the diagnostics and exits 0, whatever the dir
   await withResults(async (root) => {
     await failedTest(root, "cli", "- text: from the command line");
     for (const dir of [root, "/nonexistent/playwright-results"]) {
-      const result = await new Deno.Command("node", {
-        args: [script, dir],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
-      assertEquals(result.code, 0, new TextDecoder().decode(result.stderr));
-      const out = new TextDecoder().decode(result.stdout);
+      const result = spawnSync("node", [script, dir], { encoding: "utf8" });
+      assertEquals(result.status, 0, result.stderr);
+      const out = result.stdout;
       assert(out.length > 0, "nothing was printed");
       if (dir === root) assertStringIncludes(out, "from the command line");
     }
@@ -236,10 +235,10 @@ Deno.test("C1 controls and the Unicode line and paragraph separators never reach
 Deno.test("a directory with thousands of files cannot make the header or the output exceed its bound (#294)", async () => {
   await withResults(async (root) => {
     const count = 3000;
-    await Deno.mkdir(join(root, "flood"));
-    await Deno.writeTextFile(join(root, "flood", "error-context.md"), "x");
+    await mkdir(join(root, "flood"));
+    await writeFile(join(root, "flood", "error-context.md"), "x");
     for (let index = 0; index < count; index += 1) {
-      await Deno.writeTextFile(
+      await writeFile(
         join(root, "flood", `file-${String(index).padStart(5, "0")}.txt`),
         "",
       );
@@ -268,29 +267,29 @@ Deno.test("an internal error is reported and the command line still exits 0 (#29
   await withResults(async (root) => {
     // A failed test whose directory cannot be listed makes render throw.
     await failedTest(root, "unlistable", "snapshot");
-    await Deno.chmod(join(root, "unlistable"), 0o100);
+    await chmod(join(root, "unlistable"), 0o100);
     try {
       let listable = true;
       try {
-        for (const _ of Deno.readDirSync(join(root, "unlistable"))) break;
+        for (
+          const _ of readdirSync(join(root, "unlistable"), {
+            withFileTypes: true,
+          })
+        ) break;
       } catch {
         listable = false;
       }
       // A process that ignores permissions (root) cannot make the directory
       // unlistable, so there is no internal error to provoke there.
       if (listable) return;
-      const result = await new Deno.Command("node", {
-        args: [script, root],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
-      assertEquals(result.code, 0, new TextDecoder().decode(result.stderr));
+      const result = spawnSync("node", [script, root], { encoding: "utf8" });
+      assertEquals(result.status, 0, result.stderr);
       assertStringIncludes(
-        new TextDecoder().decode(result.stdout),
+        result.stdout,
         "Could not print Playwright failure diagnostics",
       );
     } finally {
-      await Deno.chmod(join(root, "unlistable"), 0o700);
+      await chmod(join(root, "unlistable"), 0o700);
     }
   });
 });

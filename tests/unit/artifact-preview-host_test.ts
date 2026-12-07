@@ -267,8 +267,8 @@ Deno.test("the listener router normalizes the preview host the same way", async 
     { previewOrigin: "https://preview.example.test" },
   );
   const info = {
-    remoteAddr: { transport: "tcp", hostname: "127.0.0.1", port: 1 },
-  } as { remoteAddr: Deno.Addr };
+    remoteAddr: { transport: "tcp" as const, hostname: "127.0.0.1", port: 1 },
+  };
   const routed = async (url: string) =>
     await (await router(new Request(url), info)).text();
   // Execution control and worker cleanup paths would leave the app route on

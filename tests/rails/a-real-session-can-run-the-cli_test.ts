@@ -13,6 +13,7 @@
  * third variable, this case fails here rather than in a session.
  */
 
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { sessionEnvironment } from "../../apps/worker/src/session-credential-file.ts";
@@ -32,7 +33,7 @@ async function standInGateway(): Promise<
   { url: string; stop: () => Promise<void> }
 > {
   const script = await Deno.makeTempFile({ suffix: ".ts" });
-  await Deno.writeTextFile(
+  await writeFile(
     script,
     `const server = Deno.serve({ port: 0, hostname: "127.0.0.1" }, (request) => {
        const path = new URL(request.url).pathname;
@@ -78,7 +79,7 @@ async function standInGateway(): Promise<
     async stop() {
       child.kill();
       await child.status;
-      await Deno.remove(script);
+      await rm(script);
     },
   };
 }
@@ -100,12 +101,12 @@ Deno.test("the CLI runs with exactly the environment the worker gives a session"
       "BAKERY_URL",
     ]);
     const credentialFile = environment.BAKERY_SESSION_CREDENTIAL_FILE;
-    await Deno.mkdir(credentialFile.slice(0, credentialFile.lastIndexOf("/")), {
+    await mkdir(credentialFile.slice(0, credentialFile.lastIndexOf("/")), {
       recursive: true,
       mode: 0o700,
     });
-    await Deno.writeTextFile(credentialFile, assignment.sessionCredential);
-    await Deno.chmod(credentialFile, 0o600);
+    await writeFile(credentialFile, assignment.sessionCredential);
+    await chmod(credentialFile, 0o600);
 
     const child = new Deno.Command(Deno.execPath(), {
       args: [
@@ -143,7 +144,7 @@ Deno.test("the CLI runs with exactly the environment the worker gives a session"
     );
   } finally {
     await gateway.stop();
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
@@ -154,7 +155,7 @@ Deno.test("a session command that needs the network fails only on the network", 
   const stateDir = await Deno.makeTempDir({ prefix: "bakery-session-env-" });
   try {
     const credentialFile = join(stateDir, "credential");
-    await Deno.writeTextFile(
+    await writeFile(
       credentialFile,
       "session-credential-6f1c9a2b4d8e0f37",
     );
@@ -187,6 +188,6 @@ Deno.test("a session command that needs the network fails only on the network", 
       `the CLI reported a missing setting instead of the network: ${complained}`,
     );
   } finally {
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });

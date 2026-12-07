@@ -131,10 +131,12 @@ completion or consent.
 
 ## Description policy workflow
 
-`.github/workflows/description-policy.yml` runs with read-only token
-permissions. It checks out only default-branch code; descriptions are API data,
-never interpolated shell commands. Neither job checks out nor executes PR head
-code.
+`.github/workflows/description-policy.yml` runs on `issues` and
+`pull_request` with read-only token permissions. The `issue` job checks out the
+default branch and the `pull-request` job checks out the PR's base commit, so
+neither runs a validator from the PR head. Descriptions are API data, never
+interpolated shell commands. A PR with merge conflicts gets no run until the
+conflicts are resolved.
 
 - Issue open/edit/reopen/label events validate current metadata and fail the
   `issue` job on invalid or unreadable data. No comment is posted and no label
@@ -177,4 +179,4 @@ handling. A green CI run cannot independently certify edits to its own checks.
 See
 [GitHub issue form syntax](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms)
 and
-[workflow event security](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target).
+[workflow event security](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request).

@@ -5,6 +5,7 @@ import { ensureRegistration } from "../../apps/worker/src/registration-enrollmen
 import type { WorkerConfig } from "../../apps/worker/src/config.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import type { RegistrationStore } from "../../apps/worker/src/registration-store.ts";
+import { rm } from "node:fs/promises";
 
 async function registerWith(enrollmentToken: string) {
   const stateDir = await Deno.makeTempDir({ prefix: "bakery-link-worker-" });
@@ -50,7 +51,7 @@ async function registerWith(enrollmentToken: string) {
       client as unknown as WorkerApiClient,
     );
   } finally {
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
   return sent[0]!;
 }

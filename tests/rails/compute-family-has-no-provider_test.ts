@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import {
   COMPUTE_PROVIDERS,
@@ -18,11 +19,12 @@ Deno.test("the usage ledger names a compute kind beside model usage", () => {
 
 Deno.test("the model path names its kind and the ledger migration states no rule", async () => {
   const root = new URL("../../apps/server/src/modules/work/", import.meta.url);
-  const sql = await Deno.readTextFile(
+  const sql = await readFile(
     new URL("migrations/bakery/0351_usage_records_kind.sql", root),
+    "utf8",
   );
   assertEquals(/\bcheck\s*\(/i.test(sql), false);
-  const budget = await Deno.readTextFile(new URL("budget.ts", root));
+  const budget = await readFile(new URL("budget.ts", root), "utf8");
   assertEquals(budget.includes("provenance, kind,"), true);
   assertEquals(budget.includes("$31, 'model', now()"), true);
 });

@@ -8,6 +8,7 @@ import { createCodexJudgeTransport } from "../../apps/worker/src/codex-harness.t
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
+import { writeFile, chmod, readFile, rm } from "node:fs/promises";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -65,7 +66,7 @@ Deno.test("the judge runs on the transport of the job's harness and refuses one 
 
 async function fakeCodex(dir: string, body: string): Promise<string> {
   const executable = dir + "/fake-codex";
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 printf '%s\\n' "$@" > '${dir}/args.txt'
@@ -82,7 +83,7 @@ cat "$schema" > '${dir}/schema.json'
 ${body}
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return executable;
 }
 
@@ -119,15 +120,15 @@ exit 0`,
           costUsd: null,
         },
       });
-      const args = (await Deno.readTextFile(dir + "/args.txt")).split("\n");
+      const args = (await readFile(dir + "/args.txt", "utf8")).split("\n");
       assertEquals(args[args.indexOf("--model") + 1], "gpt-6.2-sol");
       assertEquals(args[args.indexOf("--sandbox") + 1], "read-only");
       assertEquals(
-        JSON.parse(await Deno.readTextFile(dir + "/schema.json")),
+        JSON.parse(await readFile(dir + "/schema.json", "utf8")),
         { type: "object" },
       );
     } finally {
-      await Deno.remove(dir, { recursive: true });
+      await rm(dir, { recursive: true });
     }
   },
 });
@@ -155,7 +156,7 @@ Deno.test({
         "codex finished without a JSON answer",
       );
     } finally {
-      await Deno.remove(dir, { recursive: true });
+      await rm(dir, { recursive: true });
     }
   },
 });

@@ -8,6 +8,7 @@ import {
   QueryObserver,
   type ReportedFailure,
 } from "../../apps/web/src/app/query-client.ts";
+import { readdir, readFile } from "node:fs/promises";
 
 function recorder() {
   const failures: ReportedFailure[] = [];
@@ -145,17 +146,17 @@ const webSource = new URL("../../apps/web/src/", import.meta.url);
 async function* typescriptSources(
   directory: URL,
 ): AsyncGenerator<{ path: string; source: string }> {
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const child = new URL(
-      `${entry.name}${entry.isDirectory ? "/" : ""}`,
+      `${entry.name}${entry.isDirectory() ? "/" : ""}`,
       directory,
     );
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       yield* typescriptSources(child);
     } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
       yield {
         path: child.pathname.slice(webSource.pathname.length),
-        source: await Deno.readTextFile(child),
+        source: await readFile(child, "utf8"),
       };
     }
   }

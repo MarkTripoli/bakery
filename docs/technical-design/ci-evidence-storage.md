@@ -13,16 +13,17 @@ job conclusions directly and cleans the run's handoffs and dangling volumes.
 Green candidate CI is evidence that its jobs ran; it is not independent
 authorization against a malicious edit to the CI workflow or policy.
 
-The read-only description-policy job uses the trusted default-branch workflow
-and reports its native job conclusion. It does not publish a write-scoped custom
+The read-only description-policy job runs on `pull_request`, checks out its
+validator from the pull request's base commit and reports its native job
+conclusion. It does not publish a write-scoped custom
 status. No trusted-verifier workflow or backend publisher runs in this
 repository. Until a separate controller is provisioned, no
 `Bakery / trusted verifier` or `Bakery / connected/native backend` status is
 authoritative or required for merge. An owner must manually inspect changes to
 workflows, CI policies, credentials, and required jobs, then confirm green
-exact-head candidate CI and the description-policy result before merge. This
-manual procedure is not an enforceable GitHub branch-protection rule on the
-current private plan.
+exact-head candidate CI and the description-policy result before merge. The
+ruleset on `main` requires the `pull-request` check; the rest of this procedure
+is manual.
 
 The connected/native dispatch workflow and scheduled
 Actions-artifact/Release-evidence pruning workflows are not shipped in this

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { verifyContextDocument } from "../../apps/worker/src/context-digest.ts";
 import type { ContextDocument } from "../../apps/worker/src/context-document.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
+import { mkdir, writeFile, rm } from "node:fs/promises";
 
 /** A throwaway context directory the test owns and removes. */
 async function withContextDir(
@@ -13,12 +14,12 @@ async function withContextDir(
   try {
     for (const [path, content] of Object.entries(files)) {
       const full = join(dir, path);
-      await Deno.mkdir(join(full, ".."), { recursive: true });
-      await Deno.writeTextFile(full, content);
+      await mkdir(join(full, ".."), { recursive: true });
+      await writeFile(full, content);
     }
     await run(dir);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 

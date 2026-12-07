@@ -22,11 +22,12 @@ import {
   type RunTaskKey,
   verifyDocCommentPatch,
 } from "../../apps/web/tests/helpers/m1-task.ts";
+import { readFile } from "node:fs/promises";
 
 const repositoryRoot = new URL("../../", import.meta.url);
 
 Deno.test("the M1 task names an existing file that exports an undocumented function", async () => {
-  const source = await Deno.readTextFile(new URL(M1_TASK_FILE, repositoryRoot));
+  const source = await readFile(new URL(M1_TASK_FILE, repositoryRoot), "utf8");
   const lines = source.split("\n");
   const declaration = new RegExp(
     `^export (async )?function ${M1_TASK_FUNCTION}\\b`,
@@ -123,7 +124,7 @@ function declarationCount(source: string, fn: string): number {
 }
 
 async function assertUndocumented(target: DocTarget) {
-  const source = await Deno.readTextFile(new URL(target.file, repositoryRoot));
+  const source = await readFile(new URL(target.file, repositoryRoot), "utf8");
   assertEquals(
     declarationCount(source, target.fn),
     1,

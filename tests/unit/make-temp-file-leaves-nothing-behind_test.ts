@@ -1,4 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
+import { stat, readdir, rm } from "node:fs/promises";
+import { rmSync } from "node:fs";
 
 Deno.test("a temp file is one file in the named directory and removing it leaves the directory empty", async () => {
   const dir = await Deno.makeTempDir();
@@ -7,13 +9,15 @@ Deno.test("a temp file is one file in the named directory and removing it leaves
     assert(path.startsWith(`${dir}/`));
     assert(path.endsWith(".zip"));
     assertEquals(path.slice(dir.length + 1).includes("/"), false);
-    assert((await Deno.stat(path)).isFile);
-    await Deno.remove(path);
+    assert((await stat(path)).isFile());
+    await rm(path);
     const left: string[] = [];
-    for await (const entry of Deno.readDir(dir)) left.push(entry.name);
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      left.push(entry.name);
+    }
     assertEquals(left, []);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -22,12 +26,14 @@ Deno.test("a synchronous temp file honours its prefix and directory the same way
   try {
     const path = Deno.makeTempFileSync({ dir, prefix: "probe-" });
     assert(path.startsWith(`${dir}/probe-`));
-    assert((await Deno.stat(path)).isFile);
-    Deno.removeSync(path);
+    assert((await stat(path)).isFile());
+    rmSync(path);
     const left: string[] = [];
-    for await (const entry of Deno.readDir(dir)) left.push(entry.name);
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      left.push(entry.name);
+    }
     assertEquals(left, []);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
