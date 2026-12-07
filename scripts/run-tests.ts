@@ -4,12 +4,13 @@ import {
   sweepLaneStacks,
 } from "./ci/lane-stacks.ts";
 import { spawn, spawnSync } from "node:child_process";
-import { accessSync, constants as fsConstants, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { constants as osConstants } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { dirname } from "node:path";
 import process from "node:process";
 import { allowRunFlags } from "./ci/lane-allow-run.ts";
+import { resolveOnPath } from "./node-test/spawn-allow.mjs";
 import {
   ISOLATED_HOME_LANES,
   isolatedLaneEnvironment,
@@ -83,17 +84,7 @@ function installedTypescriptCompiler(): string {
   return `${dirname(installed)}/@typescript/${platform}/lib/tsc`;
 }
 function denoBinary(): string {
-  for (const directory of (process.env.PATH ?? "").split(delimiter)) {
-    if (directory === "") continue;
-    const candidate = join(directory, "deno");
-    try {
-      accessSync(candidate, fsConstants.X_OK);
-      return candidate;
-    } catch {
-      continue;
-    }
-  }
-  return "deno";
+  return resolveOnPath("deno", process.env.PATH ?? "") ?? "deno";
 }
 function serverLauncher(name: string): string {
   return new URL(`../infra/server-exec/${name}`, import.meta.url).pathname;
