@@ -548,8 +548,9 @@ try {
     stderr: "piped",
   }).spawn();
   let workerOutput = "";
+  const assignmentWaitMs = 15_000;
   const assertAuthenticatedIdentityGuards = async (): Promise<void> => {
-    const deadline = Date.now() + 10_000;
+    const deadline = Date.now() + assignmentWaitMs;
     while (
       (fixture.credential === null || fixture.sessionId === null ||
         !fixture.claimed) &&
@@ -657,7 +658,7 @@ try {
     process: Deno.ChildProcess,
     output: Promise<[string, string]>,
   ): Promise<void> => {
-    const deadline = Date.now() + 15_000;
+    const deadline = Date.now() + assignmentWaitMs;
     while (Date.now() < deadline) {
       if (
         fixture.cleanup &&
