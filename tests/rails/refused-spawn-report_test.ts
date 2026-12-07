@@ -13,26 +13,25 @@ import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 const repository = new URL("../../", import.meta.url).pathname;
 const decoder = new TextDecoder();
 
-// Deno 2.9 creates $DENO_DIR/node_compat_bin and puts it in front of its own
-// PATH when it cannot find `node` on the PATH it starts with. A hosted runner
-// keeps node in its tool cache, not in /usr/bin (#330), so a fixture that builds
-// its PATH by hand would see "the PATH changed since start" for a reason that
-// has nothing to do with the spawn under test. These fixtures give their PATH a
-// directory where `node` resolves, so what they assert does not depend on where
-// the host keeps node.
-function withNode(path: string): string {
-  const hasNode = (directory: string) => {
+function withLaneTools(path: string): string {
+  const hasTool = (directory: string, tool: string) => {
     try {
-      return Deno.statSync(join(directory, "node")).isFile;
+      return Deno.statSync(join(directory, tool)).isFile;
     } catch {
       return false;
     }
   };
-  if (path.split(":").some(hasNode)) return path;
-  const found = (Deno.env.get("PATH") ?? "").split(":").find(hasNode);
-  return found === undefined ? path : `${path}:${found}`;
+  return ["node", "deno"].reduce((current, tool) => {
+    if (current.split(":").some((directory) => hasTool(directory, tool))) {
+      return current;
+    }
+    const found = (Deno.env.get("PATH") ?? "").split(":").find((directory) =>
+      hasTool(directory, tool)
+    );
+    return found === undefined ? current : `${current}:${found}`;
+  }, path);
 }
-const FIXTURE_PATH = withNode("/usr/bin");
+const FIXTURE_PATH = withLaneTools("/usr/bin");
 
 const FIXTURE = `
 const [mode, shadow, method] = Deno.args;
@@ -187,7 +186,7 @@ Deno.test("a program the grant never named is reported too, and the PATH is said
 });
 
 Deno.test("the lane runner hands the test process its startup PATH and its --allow-run grant", async () => {
-  const marker = withNode("/usr/bin:/bin:/bakery-lane-probe-marker");
+  const marker = withLaneTools("/usr/bin:/bin:/bakery-lane-probe-marker");
   const run = await new Deno.Command("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
