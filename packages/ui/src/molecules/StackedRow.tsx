@@ -5,6 +5,8 @@ import "../data.css";
 export type StackedRowProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLElement>, "title">>
   & {
+    leading?: ReactNode;
+    linked?: boolean;
     /** Detail lines under the head, each a short text or a link. */
     children?: ReactNode;
     /** Status shown at the end of the head line. */
@@ -31,6 +33,8 @@ export function StackedRow(
   {
     children,
     flush = false,
+    leading,
+    linked = false,
     selected = false,
     status,
     title,
@@ -43,17 +47,22 @@ export function StackedRow(
       className="ui-stacked-row"
       {...props}
       data-inset={flush ? "none" : undefined}
+      data-leading={leading ? "true" : undefined}
+      data-linked={linked ? "true" : undefined}
       data-selected={selected ? "true" : undefined}
       data-state="default"
       data-title-lines={titleLines === "one" ? undefined : titleLines}
       data-ui-component="stackedRow"
       data-variant="default"
     >
-      <div className="ui-stacked-row__head">
-        <span className="ui-stacked-row__title">{title}</span>
-        {status}
+      {leading}
+      <div className="ui-stacked-row__body">
+        <div className="ui-stacked-row__head">
+          <span className="ui-stacked-row__title">{title}</span>
+          {status}
+        </div>
+        {children}
       </div>
-      {children}
     </article>
   );
 }

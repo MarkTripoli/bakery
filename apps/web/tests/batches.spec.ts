@@ -191,6 +191,25 @@ for (
         .not.toBeChecked();
       await expect(page.getByRole("radio", { name: "Ask me first" }))
         .not.toBeChecked();
+      const outline = await page.getByRole("radio", { name: "Ask me first" })
+        .evaluate((radio) => {
+          const probe = document.createElement("span");
+          probe.style.color = "var(--border-input)";
+          radio.parentElement!.append(probe);
+          const colours = {
+            drawn: getComputedStyle(radio).borderTopColor,
+            token: getComputedStyle(probe).color,
+          };
+          probe.remove();
+          return colours;
+        });
+      expect(outline.drawn).toBe(outline.token);
+      const fieldLabel = await page.locator(
+        "label[data-ui-component='combobox']",
+      )
+        .filter({ has: page.locator("#batch-repository") })
+        .getByText("Repository", { exact: true }).boundingBox();
+      expect(fieldLabel!.height).toBeLessThanOrEqual(1);
       const plan = page.getByTestId("batch-plan");
       await expect(plan).toContainText(
         "Stop starting new issues after 5 are merged or after 8 hours.",

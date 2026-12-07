@@ -527,12 +527,36 @@ for (
       const bandWidth = Number(await band.getAttribute("width"));
       const plot = await chart.locator("svg").boundingBox();
       expect(bandWidth).toBeGreaterThan(plot!.width / 4);
+      const fills = await band.evaluate((rect) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--bg-subtle)";
+        rect.closest("figure")!.append(probe);
+        const colours = {
+          drawn: getComputedStyle(rect).fill,
+          opacity: getComputedStyle(rect).fillOpacity,
+          token: getComputedStyle(probe).color,
+        };
+        probe.remove();
+        return colours;
+      });
+      expect(fills.drawn).toBe(fills.token);
+      expect(fills.opacity).toBe("1");
       if (viewport.name === "phone") {
         await expect(chart.getByText(/^No data, /)).toHaveCount(0);
         await expect(page.getByText(/\(Nov 3, 2026\)/))
           .toBeVisible();
       } else {
         await expect(chart.getByText("No data, Nov 3, 2026")).toBeVisible();
+        const [bandBox, labelBox] = await Promise.all([
+          band.boundingBox(),
+          chart.getByText("No data, Nov 3, 2026").boundingBox(),
+        ]);
+        expect(
+          Math.abs(
+            labelBox!.y + labelBox!.height / 2 -
+              (bandBox!.y + bandBox!.height / 2),
+          ),
+        ).toBeLessThan(3);
         await expect(
           page.getByText("No data for 1 day. A gap is not zero."),
         ).toBeVisible();

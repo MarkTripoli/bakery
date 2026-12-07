@@ -352,6 +352,7 @@ export function BatchesListPage() {
         <UI.PageHeader
           variant="list"
           flush
+          actionsLayout="inline"
           title={translate("batches.title" as never)}
           subtitle={translate("batches.description" as never)}
           actions={startButton !== null && phone ? startButton : null}

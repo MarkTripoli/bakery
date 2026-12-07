@@ -5454,6 +5454,7 @@
   "issues.noMatch.title": "No issues match",
   "issues.noMatch.description": "Try another repository or clear the search.",
   "issues.noMatch.clear": "Clear filters",
+  "issues.noMatch.clearSearch": "Clear search",
   "issues.hint.text": "Missing an issue? Check that it has the repository's start label on GitHub. It shows here after Bakery next reads GitHub.",
   "issues.hint.link": "Repository connection",
   "issues.updatedNow": "Updated from GitHub just now",

@@ -251,15 +251,21 @@ function StorageFilesPage({ path }: { readonly path: string }) {
 
   const isVideo = (item: StorageFolderItem) =>
     item.kind === "file" && item.mediaType?.startsWith("video/") === true;
-  const named = (item: StorageFolderItem) =>
-    isVideo(item)
-      ? (
-        <UI.Inline gap="compact" data-line="media">
-          <UI.MediaPoster />
-          {name(item)}
-        </UI.Inline>
-      )
-      : name(item);
+  const poster = (item: StorageFolderItem) => (
+    <UI.MediaPoster
+      kind={isVideo(item)
+        ? "video"
+        : item.kind === "folder"
+        ? "folder"
+        : "file"}
+    />
+  );
+  const named = (item: StorageFolderItem) => (
+    <UI.Inline gap="compact" data-line="media">
+      {poster(item)}
+      {name(item)}
+    </UI.Inline>
+  );
   const size = (item: StorageFolderItem) => {
     if (item.kind === "folder" || item.sizeBytes === null) {
       return translate("files.size.none");
@@ -381,6 +387,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           <UI.PageHeader
             variant="list"
             flush
+            phoneTitle="hidden"
             title={translate("files.title")}
             subtitle={translate("files.description")}
           />
@@ -443,6 +450,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           <UI.PageHeader
             variant="list"
             flush
+            phoneTitle={phoneFolder === undefined ? "hidden" : undefined}
+            actionsLayout="inline"
             title={phoneFolder === undefined
               ? translate("files.title")
               : nameOf(phoneFolder)}
@@ -599,7 +608,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                           data-entry-id={row.id}
                         >
                           <UI.StackedRow
-                            title={named(row)}
+                            leading={poster(row)}
+                            title={name(row)}
                             titleLines="clamp"
                             status={savedBadge(row)}
                           >
@@ -659,7 +669,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             id: "name",
                             width: "34%",
                             header: translate("files.table.name"),
-                            cell: name,
+                            cell: named,
                           },
                           {
                             id: "what",

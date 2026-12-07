@@ -88,22 +88,28 @@ for (
       ).toBe(
         await ink(page.getByRole("heading", { name: "Issues", level: 1 })),
       );
-      // One control per row: Start work on what can start, Open on the rest.
+      // One control per row on a wide screen; on a phone the row itself opens.
       await expect(
         row(page, 201).getByRole("button", {
           name: "Start work on #201 Add invoice export",
         }),
       ).toBeVisible();
-      // The one primary action must look primary beside the quiet Open buttons.
-      const fill = (name: string, number: number) =>
-        row(page, number).getByRole("button", { name }).evaluate((node) =>
-          getComputedStyle(node).backgroundColor
-        );
-      expect(await fill("Start work on #201 Add invoice export", 201))
-        .not.toBe(await fill("Open #202 Show the export button", 202));
+      if (viewport.name === "desktop") {
+        const fill = (name: string, number: number) =>
+          row(page, number).getByRole("button", { name }).evaluate((node) =>
+            getComputedStyle(node).backgroundColor
+          );
+        expect(await fill("Start work on #201 Add invoice export", 201))
+          .not.toBe(await fill("Open #202 Show the export button", 202));
+      }
       for (const number of [202, 203, 204, 205]) {
-        await expect(row(page, number).getByRole("button")).toHaveCount(1);
-        await expect(row(page, number).getByRole("button")).toHaveText("Open");
+        if (viewport.name === "phone") {
+          await expect(row(page, number).getByRole("button")).toHaveCount(0);
+        } else {
+          await expect(row(page, number).getByRole("button")).toHaveCount(1);
+          await expect(row(page, number).getByRole("button"))
+            .toHaveText("Open");
+        }
       }
       // The pointer rests away from the rail, so no item looks hovered.
       await page.mouse.move(700, 700);
@@ -441,7 +447,9 @@ for (
       await expect(page.getByRole("button", { name: /^Start work on/ }))
         .toHaveCount(0);
       await expect(
-        page.getByRole("button", { name: "Open #201 Add invoice export" }),
+        viewport.name === "phone"
+          ? row(page, 201).getByRole("link")
+          : page.getByRole("button", { name: "Open #201 Add invoice export" }),
       ).toBeVisible();
       await shot(page, "issues-repository-off");
       seen.firstSourceOff = false;
@@ -721,7 +729,46 @@ for (
       await expect(row(page, 202)).toHaveCount(0);
     });
 
-    test("a search with no match says so, and Clear filters brings the list back on the same filter", async ({ page }) => {
+    if (viewport.name === "phone") {
+      test("on a phone the header holds the title, the actions share one line and a tap anywhere on a row opens it", async ({ page }) => {
+        await issuesFixture(page);
+        await page.goto("/issues");
+        await chooseFilter(page, "All open");
+        const title = await page.getByRole("heading", {
+          name: "Issues",
+          level: 1,
+        }).boundingBox();
+        expect(title!.height).toBeLessThanOrEqual(1);
+        const [refresh, choose] = await Promise.all([
+          page.getByRole("button", { name: "Refresh" }).boundingBox(),
+          page.getByRole("button", { name: "Choose repositories" })
+            .boundingBox(),
+        ]);
+        expect(refresh!.y).toBe(choose!.y);
+        expect(refresh!.width + choose!.width).toBeLessThan(
+          viewport.width - 32,
+        );
+        const box = (await row(page, 202).boundingBox())!;
+        await page.mouse.click(
+          box.x + box.width - 24,
+          box.y + box.height - 8,
+        );
+        await expect(page).toHaveURL(new RegExp(`/issues/${uuid(202)}$`));
+      });
+    }
+
+    test("a search with a repository chosen and no match offers Clear filters", async ({ page }) => {
+      await issuesFixture(page, { secondSource: true });
+      await page.goto(`/issues?repository=${uuid(903)}`);
+      await chooseFilter(page, "All open");
+      await page.getByRole("searchbox", { name: "Search issues" }).fill("zzzz");
+      await expect(page.getByRole("button", { name: "Clear filters" }))
+        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Clear search" }))
+        .toHaveCount(0);
+    });
+
+    test("a search with no match says so, and Clear search brings the list back on the same filter", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/issues");
       await chooseFilter(page, "All open");
@@ -729,8 +776,9 @@ for (
       await search.fill("zzzz");
       await expect(page.getByRole("heading", { name: "No issues match" }))
         .toBeVisible();
+      await expectScene(page.getByTestId("issues-page"), "empty-search");
       await still(page, "issues-no-match");
-      await page.getByRole("button", { name: "Clear filters" }).click();
+      await page.getByRole("button", { name: "Clear search" }).click();
       await expect(search).toHaveValue("");
       await expect(row(page, 202)).toBeVisible();
       await expect(page.getByRole("radio", { name: "All open" }))

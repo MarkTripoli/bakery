@@ -627,6 +627,7 @@ export function BatchStartPage() {
                 label={translate(
                   "batches.start.repository.label" as never,
                 )}
+                labelHidden
                 aria-describedby="batch-repository-note"
                 aria-invalid={repositoryProblem !== null || undefined}
                 value={form.repositoryId}

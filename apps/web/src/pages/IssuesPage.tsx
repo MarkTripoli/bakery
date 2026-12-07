@@ -322,6 +322,7 @@ export function IssuesPage() {
           <UI.PageHeader
             variant="list"
             flush
+            phoneTitle="hidden"
             title={translate("issues.title" as never)}
             subtitle={translate("issues.description" as never)}
           />
@@ -341,6 +342,8 @@ export function IssuesPage() {
         <UI.PageHeader
           variant="list"
           flush
+          phoneTitle="hidden"
+          actionsLayout="inline"
           title={translate("issues.title" as never)}
           subtitle={translate("issues.description" as never)}
           actions={headerActions !== null && phone ? headerActions : null}
@@ -565,6 +568,7 @@ export function IssuesPage() {
                     description={translate(
                       "issues.noMatch.description" as never,
                     )}
+                    scene="empty-search"
                     action={
                       <UI.Button
                         variant="secondary"
@@ -574,7 +578,11 @@ export function IssuesPage() {
                           setSourceId("");
                         }}
                       >
-                        {translate("issues.noMatch.clear" as never)}
+                        {translate(
+                          (sourceId === ""
+                            ? "issues.noMatch.clearSearch"
+                            : "issues.noMatch.clear") as never,
+                        )}
                       </UI.Button>
                     }
                     variant="filtered"

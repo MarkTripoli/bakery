@@ -195,6 +195,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         <UI.PageHeader
           description={translate("delivery.description")}
           flush
+          phoneTitle="hidden"
           title={translate("delivery.title")}
           variant="list"
         />
@@ -208,6 +209,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
       <UI.PageHeader
         description={translate("delivery.description")}
         flush
+        phoneTitle="hidden"
         title={translate("delivery.title")}
         variant="list"
       />

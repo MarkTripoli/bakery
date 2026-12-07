@@ -1675,6 +1675,29 @@ test.describe("a video in Files", () => {
     await still(page, "files-video-row");
   });
 
+  test("every row has the same leading slot, so names line up and details sit beside it", async ({ page }) => {
+    await filesFixture(page);
+    await page.goto("/files/projects/web-app");
+    const rows = page.locator("[data-entry-id]");
+    await expect(rows.first()).toBeVisible();
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(1);
+    await expect(
+      page.locator('[data-entry-id] [data-ui-component="mediaPoster"]'),
+    ).toHaveCount(count);
+    const starts = await rows.locator('[data-name="true"]').evaluateAll(
+      (names) =>
+        names.map((name) => Math.round(name.getBoundingClientRect().x)),
+    );
+    expect(new Set(starts).size).toBe(1);
+    if ((page.viewportSize()?.width ?? 1280) < 744) {
+      const caption = await rows.first().locator(".ui-text").boundingBox();
+      expect(Math.round(caption!.x)).toBe(starts[0]);
+    }
+    await page.mouse.move(5, 5);
+    await still(page, "files-rows");
+  });
+
   test("its details state how long it plays, and a row drops a fact it lacks (#442)", async ({ page }) => {
     await filesFixture(page, {
       tree: TREE.map((entry) =>

@@ -203,6 +203,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           <UI.PageHeader
             variant="list"
             flush
+            phoneTitle="hidden"
             title={translate("files.title")}
             subtitle={translate("files.description")}
           />
@@ -219,6 +220,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
         <UI.PageHeader
           variant="list"
           flush
+          phoneTitle="hidden"
           title={translate("files.title")}
           subtitle={translate("files.description")}
         />
