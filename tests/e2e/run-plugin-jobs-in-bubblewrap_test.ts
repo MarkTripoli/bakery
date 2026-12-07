@@ -313,6 +313,35 @@ bwrapTest(
 );
 
 bwrapTest(
+  "the default job command runs a TypeScript entry and its imports",
+  async () => {
+    const codeDir = await Deno.makeTempDir();
+    const typed =
+      'import { label } from "./label.ts";\nconst said: string = label;\nconsole.log(said)';
+    try {
+      await Deno.writeTextFile(`${codeDir}/main.ts`, typed);
+      await Deno.writeTextFile(
+        `${codeDir}/label.ts`,
+        'export const label: string = "typed job ran"',
+      );
+      const job = await createBwrapRuntime({ env: ENV }).start({
+        name: "typed-command",
+        codeDir,
+        command: jobCommand({}, "main.ts", MOUNT),
+        limits: DEFAULT_PLUGIN_JOB_LIMITS,
+      });
+      const lines = await Array.fromAsync(job.lines);
+      assertEquals((await job.exited).code, 0);
+      assertEquals(lines, ["typed job ran"]);
+      await job.kill();
+      assertEquals(await Deno.readTextFile(`${codeDir}/main.ts`), typed);
+    } finally {
+      await Deno.remove(codeDir, { recursive: true });
+    }
+  },
+);
+
+bwrapTest(
   "the default job command runs a JavaScript entry inside the default limits",
   async () => {
     const codeDir = await Deno.makeTempDir();
