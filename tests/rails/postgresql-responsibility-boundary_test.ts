@@ -1,11 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   assertStructuralMigration,
   migrationRoots,
   splitStatements,
 } from "../../scripts/lib/postgresql-boundary.ts";
-import { readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 

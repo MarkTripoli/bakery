@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { extname, join, relative } from "node:path";
-import { readdir } from "node:fs/promises";
 import { test } from "node:test";
 
 /**

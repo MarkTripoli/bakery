@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { assert, assertThrows } from "../helpers/assert.ts";
-import { readdir } from "node:fs/promises";
 import { test } from "node:test";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
