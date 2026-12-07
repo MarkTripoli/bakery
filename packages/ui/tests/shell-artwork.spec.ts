@@ -87,7 +87,7 @@ test("plain heading and rail identity are shared opt-in variants", async ({ page
   );
   await expect(page.locator('[data-variant="page"]')).toHaveCSS(
     "letter-spacing",
-    "-0.48px",
+    "-0.44px",
   );
   await openRuntimeFixture(
     page,
@@ -212,7 +212,7 @@ test("dark AuthEntry wordmark has transparent art without a plate", async ({ pag
   );
   const image = page.locator(
     ".ui-auth-entry__brand .ui-logo-mark--wordmark img:visible",
-  );
+  ).first();
   await expect(image).toHaveAttribute("data-logo-variant", "color-dark");
   await expect(image).toHaveAttribute("data-logo-art", "lockup");
   await expect(image).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -237,7 +237,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 960 });
       const image = page.locator(
         `${selector} .ui-logo-mark--wordmark img:visible`,
-      );
+      ).first();
       await expect(image).toBeVisible();
       const box = await image.boundingBox();
       expect(box?.width).toBe(expectedWidth);

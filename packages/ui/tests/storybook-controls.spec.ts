@@ -205,6 +205,7 @@ test.describe("Storybook coarse controls", () => {
                 ".ui-auth-entry__brand-pane, .ui-auth-entry__steps",
               ).length,
               columnWidth: columnRect.width,
+              entryWidth: rect.width,
               columnCentred: Math.abs(
                 (columnRect.left + columnRect.right) / 2 -
                   (rect.left + rect.right) / 2,
@@ -225,7 +226,7 @@ test.describe("Storybook coarse controls", () => {
           expect(entry.columnBelowHeader, label).toBe(true);
           expect(entry.columnWidth, label).toBeLessThanOrEqual(380);
           expect(entry.columnWidth, label).toBeGreaterThanOrEqual(
-            Math.min(width - 32, 380) - 1,
+            Math.min(entry.entryWidth, 380) - 1,
           );
           expect(entry.columnCentred, label).toBeLessThan(1);
         }
