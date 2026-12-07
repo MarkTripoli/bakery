@@ -13,8 +13,8 @@ profile bakery-server flags=(attach_disconnected,mediate_deleted) {
   ptrace (trace,read,tracedby,readby) peer=bakery-server,
 
   userns,
-  mount options in (silent, ro, rw, remount, bind, rbind, nosuid, nodev, noexec, relatime, norelatime, strictatime, noatime, nodiratime, nosymfollow, rslave, slave, private, rprivate) -> /,
-  mount options in (silent, ro, rw, remount, bind, rbind, nosuid, nodev, noexec, relatime, norelatime, strictatime, noatime, nodiratime, nosymfollow, rslave, slave, private, rprivate) -> /**,
+  mount options in (silent, ro, rw, remount, bind, rbind, nosuid, nodev, noexec, relatime, rslave, slave, private, rprivate) -> /,
+  mount options in (silent, ro, rw, remount, bind, rbind, nosuid, nodev, noexec, relatime, rslave, slave, private, rprivate) -> /**,
   mount fstype=devpts -> /**,
   mount fstype=tmpfs -> /**,
   mount fstype=proc -> /**,

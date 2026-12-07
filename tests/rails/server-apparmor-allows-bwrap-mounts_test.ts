@@ -6,14 +6,19 @@ const profile = await Deno.readTextFile(
 
 const BWRAP_MOUNT_OPTIONS = [
   "silent",
-  "relatime",
-  "rslave",
-  "rbind",
-  "bind",
-  "remount",
   "ro",
+  "rw",
+  "remount",
+  "bind",
+  "rbind",
   "nosuid",
   "nodev",
+  "noexec",
+  "relatime",
+  "rslave",
+  "slave",
+  "private",
+  "rprivate",
 ] as const;
 
 function mountOptionsFor(target: string): string[] {
@@ -26,12 +31,11 @@ function mountOptionsFor(target: string): string[] {
   );
 }
 
-Deno.test("the server profile allows the mount options bwrap uses on / and below", () => {
+Deno.test("the server profile allows exactly the mount options bwrap uses on / and below", () => {
   for (const target of ["/", "/**"]) {
-    const allowed = mountOptionsFor(target);
     assertEquals(
-      BWRAP_MOUNT_OPTIONS.filter((option) => !allowed.includes(option)),
-      [],
+      mountOptionsFor(target).toSorted(),
+      [...BWRAP_MOUNT_OPTIONS].toSorted(),
       target,
     );
   }
