@@ -142,6 +142,8 @@ Deno.test("a refusal after a PATH change names the file and line that changed it
     assertStringIncludes(err, "PATH changes in this process: 1");
     assert(/set by \S*fixture\.ts:\d+/.test(err), err);
     assert(!err.includes("is refused"), err);
+    assertStringIncludes(err, `, node ${process.version}, cwd`);
+    assert(!err.includes("deno 2"), err);
   });
 });
 
