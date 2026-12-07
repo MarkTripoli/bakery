@@ -15,6 +15,7 @@ import {
 } from "../helpers/review-repair/run-fixture.ts";
 import { fingerprintOf } from "../helpers/review-repair/fixtures.ts";
 import { type Stack, upStack } from "./helpers/stack.ts";
+import { nodeTestArgs } from "../helpers/node-child.ts";
 
 // Issue #94 (B10.03). Two proofs share this file.
 //
@@ -368,9 +369,7 @@ Deno.test("a real worker runs the checks and the server records and decides the 
         `--setenv=TMPDIR=${temporaryDirectory}`,
         `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
         Deno.execPath(),
-        "test",
-        "--allow-all",
-        childPath,
+        ...nodeTestArgs(childPath),
       ],
       // Progress lines stream live on stderr; stdout carries the confirmation.
       stdout: "piped",

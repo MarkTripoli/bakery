@@ -5,7 +5,8 @@ import { transform } from "esbuild";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 
-const root = process.env.BAKERY_ROOT ?? process.cwd();
+const root = process.env.BAKERY_ROOT ??
+  fileURLToPath(new URL("../../", import.meta.url));
 const denoConfig = JSON.parse(readFileSync(join(root, "deno.json"), "utf8"));
 const rootUrl = pathToFileURL(join(root, "/"));
 const jsrParent = process.env.BAKERY_JSR_HOME === undefined

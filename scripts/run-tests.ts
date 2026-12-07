@@ -305,6 +305,8 @@ const NODE_RUNNER_LANES = [
   "contract",
   "unit",
   "rails",
+  "e2e",
+  "r2",
 ];
 const NET_GUARDED_LANES = ["provider", "rails", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
@@ -312,6 +314,7 @@ const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
   ? "(none)"
   : "(all)";
 const STACK_TEST_TIMEOUT_MS = 600_000;
+const STACK_FILE_TIMEOUT_MS = 2_400_000;
 const TEMP_CLEANUP_PRELOAD = "tests/helpers/temp-cleanup-preload.ts";
 const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
@@ -324,6 +327,14 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     ...(lane === "unit" ? ["--progress", "--compile-cache"] : []),
     ...(lane === "security"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
+      : []),
+    ...(lane === "e2e"
+      ? [
+        "--progress",
+        `--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
+        `--idle-ms=${STACK_FILE_TIMEOUT_MS}`,
+        `--test-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
+      ]
       : []),
     ...nodeRunnerFiles,
   ]]

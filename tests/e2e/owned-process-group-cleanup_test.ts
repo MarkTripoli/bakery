@@ -7,6 +7,7 @@ import {
   startOwnedSystemdUnit,
   stopOwnedSystemdUnit,
 } from "../helpers/owned-process-group.ts";
+import { nodeEvalArgs } from "../helpers/node-child.ts";
 
 async function startOwnedProcess(
   source: string,
@@ -19,7 +20,7 @@ async function startOwnedProcess(
 ) {
   return await startOwnedSystemdUnit({
     command: Deno.execPath(),
-    args: ["eval", source],
+    args: nodeEvalArgs(source),
     environment: options.environment,
     workerShutdownReceipt: options.workerShutdownReceipt,
     gracefulTimeoutMs: options.gracefulTimeoutMs ?? 1_000,
@@ -180,6 +181,7 @@ Deno.test("owned systemd unit drains and reaps a graceful process", async () => 
       setTimeout(() => Deno.exit(0), 25);
     });
     console.log("OWNED_PROCESS_READY");
+    setInterval(() => {}, 1_000);
     await new Promise(() => {});
   `);
   const output = () => ownedSystemdUnitOutput(unit);
@@ -203,6 +205,7 @@ Deno.test("owned systemd unit rejects status 143 without a worker receipt", asyn
       `
         Deno.addSignalListener("SIGTERM", () => Deno.exit(143));
         console.log("OWNED_PROCESS_READY");
+        setInterval(() => {}, 1_000);
         await new Promise(() => {});
       `,
       {
@@ -254,6 +257,7 @@ Deno.test("owned systemd unit accepts status 143 only with a matching shutdown r
           }, 25);
         });
         console.log("OWNED_PROCESS_READY");
+        setInterval(() => {}, 1_000);
         await new Promise(() => {});
       `,
       {
@@ -305,6 +309,7 @@ Deno.test("owned systemd unit rejects a receipt for another launch", async () =>
           Deno.exit(143);
         });
         console.log("OWNED_PROCESS_READY");
+        setInterval(() => {}, 1_000);
         await new Promise(() => {});
       `,
       {
@@ -405,16 +410,18 @@ Deno.test("owned systemd unit force-cleans an owned descendant", async () => {
   const descendant = `
     Deno.addSignalListener("SIGTERM", () => {});
     console.log("OWNED_DESCENDANT_READY");
+    setInterval(() => {}, 1_000);
     await new Promise(() => {});
   `;
   const unit = await startOwnedProcess(
     `
       new Deno.Command(${JSON.stringify(Deno.execPath())}, {
-        args: ["eval", ${JSON.stringify(descendant)}],
+        args: ${JSON.stringify(nodeEvalArgs(descendant))},
         stdout: "inherit",
         stderr: "inherit",
       }).spawn();
       Deno.addSignalListener("SIGTERM", () => Deno.exit(0));
+      setInterval(() => {}, 1_000);
       await new Promise(() => {});
     `,
     { gracefulTimeoutMs: 50 },
@@ -460,8 +467,7 @@ Deno.test(
       await waitForOutput(output, "OWNED_LAUNCHER_READY");
       const launcherPid = (await Deno.readTextFile(pidPath)).trim();
       sentinel = new Deno.Command(Deno.execPath(), {
-        args: [
-          "eval",
+        args: nodeEvalArgs(
           `
             const pipe = await Deno.open(${
             JSON.stringify(
@@ -480,7 +486,7 @@ Deno.test(
             await write("UNRELATED_SENTINEL_CLEAN");
             pipe.close();
           `,
-        ],
+        ),
         stdout: "null",
         stderr: "null",
       }).spawn();
@@ -517,6 +523,7 @@ Deno.test("owned systemd unit cleanup runs after a test exception", async () => 
       Deno.exit(0);
     });
     console.log("EXCEPTION_CLEANUP_READY");
+    setInterval(() => {}, 1_000);
     await new Promise(() => {});
   `);
   const output = () => ownedSystemdUnitOutput(unit);

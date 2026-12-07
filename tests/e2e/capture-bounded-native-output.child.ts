@@ -34,6 +34,7 @@ import { supervisorConfig } from "../helpers/worker-execution/recovery-support.t
 import {
   openRepositoryInspectionHarness,
 } from "../helpers/repository-inspection.ts";
+import { nodeEvalArgs } from "../helpers/node-child.ts";
 
 const secret = "native-synthetic-secret";
 const reportPath = Deno.env.get("BAKERY_NATIVE_OUTPUT_REPORT")?.trim();
@@ -519,7 +520,7 @@ async function runMainFailureScenario(
     actions: [{
       action: "harness.implement",
       executable: Deno.execPath(),
-      args: ["eval", actionScript],
+      args: nodeEvalArgs(actionScript),
     }],
   });
   const executor: WorkerExecutor = mode === "total-drain"
@@ -831,7 +832,7 @@ async function startReplacementRuntime(
     actions: [{
       action: "harness.implement",
       executable: Deno.execPath(),
-      args: ["eval", actionScript],
+      args: nodeEvalArgs(actionScript),
     }],
   });
   const client = new WorkerApiClient({

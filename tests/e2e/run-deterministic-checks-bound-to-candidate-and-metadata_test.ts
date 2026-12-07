@@ -13,6 +13,7 @@ import {
 } from "../helpers/deterministic-checks/run-fixture.ts";
 import { SHA256_A } from "../helpers/deterministic-checks/observations.ts";
 import { type Stack, upStack } from "./helpers/stack.ts";
+import { nodeTestArgs } from "../helpers/node-child.ts";
 
 // Two proofs share this file.
 //
@@ -217,9 +218,7 @@ Deno.test("a real worker runs the fixed checks and the server records only what 
         `--setenv=TMPDIR=${temporaryDirectory}`,
         `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
         Deno.execPath(),
-        "test",
-        "--allow-all",
-        childPath,
+        ...nodeTestArgs(childPath),
       ],
       // Progress lines stream live on stderr; stdout carries the confirmation.
       stdout: "piped",
