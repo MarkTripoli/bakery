@@ -6,8 +6,10 @@ import {
 } from "@std/assert";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
 import {
   HOST_PROFILE_SKIP_REASON,
+  LAUNCH_TESTS_SKIPPED,
   launcherReportsMissingProfile,
   reportSkip,
 } from "../../scripts/ci/native-worker-host-profile.ts";
@@ -16,7 +18,29 @@ const cgroupRoot = Deno.env.get("BAKERY_TEST_CGROUP_ROOT")?.trim();
 const WORKER_ROOT = new URL("../../apps/worker/", import.meta.url).pathname;
 const STARTED = "WORKER_SUPERVISOR_STARTUP_REACHED";
 const profileMissing = Boolean(cgroupRoot) && launcherReportsMissingProfile();
-if (profileMissing) reportSkip(HOST_PROFILE_SKIP_REASON);
+if (profileMissing) {
+  reportSkip(HOST_PROFILE_SKIP_REASON, { check: LAUNCH_TESTS_SKIPPED });
+}
+
+const restrictsNamespaces = (() => {
+  try {
+    return readFileSync(
+      "/proc/sys/kernel/apparmor_restrict_unprivileged_userns",
+      "utf8",
+    ).trim() === "1";
+  } catch {
+    return false;
+  }
+})();
+
+Deno.test({
+  name:
+    "on a host that lets the launcher run, the probe does not report a missing profile",
+  ignore: restrictsNamespaces,
+  fn: () => {
+    assertEquals(launcherReportsMissingProfile(), false);
+  },
+});
 
 Deno.test({
   name: "a worker launched by run-worker.sh reaches its supervisor",

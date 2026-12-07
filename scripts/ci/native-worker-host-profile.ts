@@ -20,22 +20,45 @@ export function isHostProfileMissing(
     output.includes("this host restricts user namespaces");
 }
 
-export function skipReport(reason: string): readonly string[] {
+export type SkippedCheck = Readonly<{ title: string; untested: string }>;
+
+export const SMOKE_SKIPPED: SkippedCheck = {
+  title: "Native worker smoke skipped",
+  untested: "Nothing was tested on this runner",
+};
+
+export const LAUNCH_TESTS_SKIPPED: SkippedCheck = {
+  title: "Native run-worker launch tests skipped",
+  untested:
+    "The two run-worker.sh launch tests did not run on this runner; the other native tests still ran",
+};
+
+export function skipReport(
+  reason: string,
+  check: SkippedCheck = SMOKE_SKIPPED,
+): readonly string[] {
   return [
     `NATIVE_WORKER_SMOKE_SKIPPED: ${reason}`,
-    `::warning title=Native worker smoke skipped::Nothing was tested on this runner: ${reason}`,
+    `::warning title=${check.title}::${check.untested}: ${reason}`,
   ];
 }
 
 export function reportSkip(
   reason: string,
-  summaryPath: string | undefined = process.env.GITHUB_STEP_SUMMARY,
+  options: Readonly<{
+    check?: SkippedCheck;
+    summaryPath?: string;
+    write?: (line: string) => void;
+  }> = {},
 ): void {
-  for (const line of skipReport(reason)) console.log(line);
+  const check = options.check ?? SMOKE_SKIPPED;
+  const write = options.write ?? ((line: string) => console.log(line));
+  const summaryPath = options.summaryPath ?? process.env.GITHUB_STEP_SUMMARY;
+  for (const line of skipReport(reason, check)) write(line);
   if (summaryPath) {
     appendFileSync(
       summaryPath,
-      `### Native worker smoke skipped\n\nNothing was tested on this runner: ${reason}.\n`,
+      `### ${check.title}\n\n${check.untested}: ${reason}.\n`,
     );
   }
 }
