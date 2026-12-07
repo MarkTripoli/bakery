@@ -818,7 +818,6 @@ Deno.test("neither the caller's environment nor the repository's config can run 
   const repo = await bareRepository();
   try {
     const marker = `${repo.root}/ran`;
-    // Repository config that would run a command if git honoured it here.
     await appendFile(
       `${repo.dir}/config`,
       `\n[core]\n\tpager = touch ${marker}-pager\n\tfsmonitor = touch ${marker}-fsmonitor\n` +

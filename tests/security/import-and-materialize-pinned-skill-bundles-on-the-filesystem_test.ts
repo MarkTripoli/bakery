@@ -218,7 +218,10 @@ for (const swap of ["before-link", "after-link"] as const) {
         objectKey,
         "published bytes stay private",
       ]);
-      assertEquals(await readFile(externalDestination), externalBytes);
+      assertEquals(
+        new Uint8Array(await readFile(externalDestination)),
+        externalBytes,
+      );
       const movedDestination = `${movedParent}/${
         basename(externalDestination)
       }`;
@@ -232,7 +235,10 @@ for (const swap of ["before-link", "after-link"] as const) {
         }
         assertEquals(exists, false);
       } else {
-        assertEquals(await readFile(movedDestination), content);
+        assertEquals(
+          new Uint8Array(await readFile(movedDestination)),
+          content,
+        );
       }
       const metadata = await context.fixture.pgDatabase.query<{
         versions: number;

@@ -30,12 +30,6 @@ import {
 import { serve as serveHttp } from "../../apps/server/src/platform/http-serve.ts";
 import process from "node:process";
 
-// #18 (B08.06), security: what a hostile network, a hostile release origin, a
-// hostile Bakery, a planted link in the install root or a habit from another
-// tool can and cannot do to the installer. Real loopback servers, a real file
-// system and, where an install must activate (a symlink the lane does not allow
-// in-process), the real command line as its own process.
-
 const SECRET = "bk_setup_8f3a1c5e9d7b2a4f";
 const DAY = 24 * 60 * 60 * 1000;
 const SCRIPT = new TextEncoder().encode(
