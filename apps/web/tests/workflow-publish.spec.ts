@@ -6,7 +6,7 @@ import {
   uuid,
 } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -487,6 +487,7 @@ test.describe("workflow editor: what publishing changes", () => {
       await expect(
         message.getByRole("button", { name: "Use this version" }),
       ).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await windowStill(page, `publish-message-${width}`);
     });
   }
 

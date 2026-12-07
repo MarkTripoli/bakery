@@ -258,7 +258,7 @@
 }
 .ui-toast .ui-button {
   background: transparent;
-  border-color: var(--cmd-border);
+  border-color: transparent;
 }
 .ui-toast .ui-button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--cmd-selected);
