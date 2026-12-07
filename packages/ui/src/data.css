@@ -2192,12 +2192,18 @@
   appearance: none;
   box-sizing: border-box;
   color: var(--ink-primary);
-  font: var(--type-field);
+  font: var(--text-body);
   inline-size: 100%;
   min-block-size: max(var(--size-field), var(--target-min));
-  padding-block: var(--space-2);
-  padding-inline: var(--space-3) var(--space-8);
+  padding-block: var(--space-1-5);
+  padding-inline: var(--space-2-5) var(--space-8);
   text-overflow: ellipsis;
+}
+@media (max-width: 743px) {
+  .ui-combobox--field select {
+    font: var(--text-field-narrow);
+    min-block-size: var(--target-coarse);
+  }
 }
 /* A combobox that failed validation has the same destructive border as a text field. */
 .ui-combobox select[aria-invalid="true"] {

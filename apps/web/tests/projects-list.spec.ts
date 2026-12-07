@@ -640,6 +640,10 @@ for (
 
     test("the main navigation names Projects, and a phone's top bar says so", async ({ page }) => {
       await open(page);
+      await expect(section(page, "Payments")).toBeVisible();
+      if (viewport.name === "phone") {
+        await page.getByRole("button", { name: "More", exact: true }).click();
+      }
       await expect(
         page.getByRole("link", { name: "Projects", exact: true })
           .first(),
@@ -648,6 +652,7 @@ for (
       await expect(page.getByText("Applications", { exact: true }))
         .toHaveCount(0);
       if (viewport.name === "phone") {
+        await page.keyboard.press("Escape");
         await expect(
           page.getByRole("banner").getByText("Projects", { exact: true }),
         ).toBeVisible();
@@ -674,9 +679,14 @@ for (
         level: 2,
       }).boundingBox())!;
       const row = (await payments.boundingBox())!;
-      const standard = (await payments.getByRole("button", { name: /^Set up/ })
-        .first().boundingBox())!;
-      expect(box.height).toBe(standard.height);
+      const standard = await page.evaluate(() => {
+        const style = getComputedStyle(document.documentElement);
+        return Math.max(
+          parseFloat(style.getPropertyValue("--size-field")),
+          parseFloat(style.getPropertyValue("--target-min")),
+        );
+      });
+      expect(box.height).toBe(standard);
       expect(box.width).toBeLessThan(row.width / 2);
       // At the end of the heading's row, level with the heading.
       expect(Math.abs(box.x + box.width - (row.x + row.width)))
