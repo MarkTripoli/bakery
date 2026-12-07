@@ -26,7 +26,7 @@ umask 077
 drill="$root/background/scripts/deploy/restore-drill.ts"
 missing=""
 command -v node > /dev/null 2>&1 || missing="node (install Node.js 24 and put it on the PATH)"
-[[ -f "$drill" ]] || missing+="${missing:+; }the release checkout $root/background (install or enable a release)"
+[[ -f "$drill" && -f "$root/background/scripts/deploy/net-fence.mjs" ]] || missing+="${missing:+; }the release checkout $root/background (install or enable a release)"
 if [[ -n "$missing" ]]; then
   echo "restore-drill.sh cannot run; missing: $missing. Nothing was restored." >&2
   exit 70
@@ -61,8 +61,10 @@ else
   passed_names+='|BAKERY_API_URL|BAKERY_BACKUP_RUNNER_TOKEN'
 fi
 passed_names+=')$'
+api_host=$(printf '%s' "${BAKERY_API_URL:-}" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')
+fence="$root/background/scripts/deploy/net-fence.mjs"
 passed_environment=()
 while IFS= read -r name; do
   [[ "$name" =~ $passed_names ]] && passed_environment+=("$name=${!name}")
 done < <(compgen -e)
-exec env -i "${passed_environment[@]}" node "${permissions[@]}" "$drill" "${args[@]}"
+exec env -i "${passed_environment[@]}" "BAKERY_NET_ALLOW=*.r2.cloudflarestorage.com${api_host:+,$api_host}" "NODE_OPTIONS=--import=$fence" node "${permissions[@]}" "$drill" "${args[@]}"

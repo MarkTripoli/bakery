@@ -365,7 +365,7 @@ Deno.test("a remote object that is missing or holds other bytes fails the refere
     );
     assert(
       skill.detail!.includes(
-        "node scripts/storage/skill-objects.ts verify r2 copied.json",
+        "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/storage/skill-objects.ts verify r2 copied.json",
       ),
       skill.detail!,
     );
