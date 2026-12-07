@@ -268,7 +268,8 @@ test("no tasks at all offers one primary New task button", async ({ page }) => {
   const title = (await empty.getByRole("heading").boundingBox())!;
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
   expect(Math.round(art.width)).toBe(phone ? 128 : 160);
-  expect(Math.abs(art.x - title.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(art.x + art.width / 2 - (title.x + title.width / 2)))
+    .toBeLessThanOrEqual(1);
   expect(art.y + art.height).toBeLessThanOrEqual(title.y);
   await still(page, "work-empty");
   await empty.getByRole("button", { name: "New task", exact: true }).click();

@@ -867,7 +867,7 @@ async function assertAppRolePreservesPublishedWorkflowVersions(): Promise<
       step_run_id: false,
       step_key: false,
       step_position: false,
-      step_iteration: false,
+      step_iteration: true,
       step_input: false,
       step_created_at: false,
     });

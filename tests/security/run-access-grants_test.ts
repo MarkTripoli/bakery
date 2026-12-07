@@ -225,7 +225,9 @@ Deno.test("a grant-holder cannot do anything with the run they can see", async (
     );
     // Controls, steers, notes and takeover.
     await refused("POST", `/v1/runs/${run}/controls`, { action: "cancel" });
-    await refused("POST", `/v1/runs/${run}/retries`, {});
+    await refused("POST", `/v1/runs/${run}/retries`, {
+      fromStepId: step.rows[0].id,
+    });
     await refused("POST", `/v1/runs/${run}/steps/build/notes`, {
       body: "hello",
     });

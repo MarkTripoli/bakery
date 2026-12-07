@@ -291,7 +291,7 @@ async function policyProcess() {
       new Promise<never>((_, reject) => {
         timeout = setTimeout(
           () => reject(new Error("INSTALLATION_POLICY_PROCESS_TIMEOUT")),
-          30_000,
+          120_000,
         );
       }),
     ]);

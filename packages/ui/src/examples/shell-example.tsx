@@ -108,8 +108,16 @@ export function PaperSidebar(
           variant={compact ? "compact" : "full"}
         />
       }
-      homeHref="/"
-      homeLabel="Bakery home"
+      collapse={compact ? undefined : (
+        <UI.IconButton
+          label="Collapse sidebar"
+          variant="compact"
+        >
+          <UI.IconGlyph name="chevron-left" size="small" />
+        </UI.IconButton>
+      )}
+      newTask={{ hint: "C", label: "New task", onSelect: () => undefined }}
+      search={{ hint: "Ctrl+K", label: "Search", onSelect: () => undefined }}
       navigation={
         <UI.ApplicationRail
           currentPath="/"
@@ -121,7 +129,6 @@ export function PaperSidebar(
       }
       note="Design v1 · Synthetic data"
       onNavigate={preventNavigation}
-      productName="Bakery"
       recent={{
         ...paperRecentSessions,
         label: `${paperRecentSessions.label}${labelSuffix}`,
@@ -134,6 +141,7 @@ export function PaperSidebar(
             { id: "example", label: "Example team" },
           ]}
           label="Switch workspace"
+          product="Bakery"
           variant={compact ? "compact" : "full"}
           workspace="Alex’s workspace"
         />

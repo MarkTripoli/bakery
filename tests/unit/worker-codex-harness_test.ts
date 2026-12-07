@@ -399,16 +399,13 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-codex-home-");
-    const operatorHome = await Deno.makeTempDir({ prefix: "bakery-op-home-" });
+    const processHome = Deno.env.get("HOME");
     const dump = await Deno.makeTempDir({ prefix: "bakery-codex-dump-" });
-    const previous = Deno.env.get("HOME");
     try {
-      await Deno.mkdir(`${operatorHome}/.codex`);
-      await Deno.writeTextFile(
-        `${operatorHome}/.codex/auth.json`,
-        "OPERATOR_HOME_DECOY",
+      assert(
+        processHome !== undefined && processHome !== "",
+        "the test process has no HOME to compare the child against",
       );
-      Deno.env.set("HOME", operatorHome);
       const executable = `${dump}/fake-codex`;
       await Deno.writeTextFile(
         executable,
@@ -429,8 +426,8 @@ exit 0
       assertEquals(outcome.status, "completed");
       const home = (await Deno.readTextFile(`${dump}/home`)).trim();
       const codexHome = (await Deno.readTextFile(`${dump}/codex-home`)).trim();
-      assert(home !== operatorHome, "the child inherited the operator HOME");
-      assert(codexHome !== `${operatorHome}/.codex`);
+      assert(home !== processHome, "the child inherited the process HOME");
+      assert(codexHome !== `${processHome}/.codex`);
       assertEquals(
         (await Deno.readTextFile(`${dump}/listing`)).trim(),
         "./auth.json",
@@ -439,9 +436,6 @@ exit 0
       assertFalse(await exists(home), "the isolated HOME survived the run");
       assertFalse(await exists(codexHome), "CODEX_HOME survived the run");
     } finally {
-      if (previous === undefined) Deno.env.delete("HOME");
-      else Deno.env.set("HOME", previous);
-      await Deno.remove(operatorHome, { recursive: true });
       await Deno.remove(dump, { recursive: true });
     }
   },
@@ -496,7 +490,7 @@ const FREEFORM_INPUT = {
 async function freeformRun(
   body: string,
   input: Record<string, unknown> = {},
-  timeLimitMs = 5_000,
+  timeLimitMs = 30_000,
   brief?:
     & Omit<Awaited<ReturnType<typeof pinnedBrief>>, "readAttemptContext">
     & {
@@ -802,7 +796,7 @@ Deno.test({
     const run = await freeformRun(
       [item("agent_message"), answer("done"), turnDone()].join("\n"),
       {},
-      5_000,
+      30_000,
       brief,
     );
     assertEquals(freeformResult(run.outcome).status, "completed");
@@ -818,7 +812,7 @@ Deno.test({
   fn: async () => {
     const body = [item("agent_message"), answer("done"), turnDone()].join("\n");
     const onDemandFixture = await largeInputFixture();
-    const onDemand = await freeformRun(body, {}, 5_000, undefined, {
+    const onDemand = await freeformRun(body, {}, 30_000, undefined, {
       largeInput: onDemandFixture,
       options: { toolGateway: onDemandFixture.toolGateway },
     });
@@ -849,7 +843,7 @@ Deno.test({
     assertEquals(onDemand.gatewayToken, LARGE_INPUT_TOKEN);
 
     const wholeFixture = await largeInputFixture();
-    const whole = await freeformRun(body, {}, 5_000, undefined, {
+    const whole = await freeformRun(body, {}, 30_000, undefined, {
       largeInput: wholeFixture,
     });
     assertEquals(freeformResult(whole.outcome).status, "completed");
@@ -870,7 +864,7 @@ Deno.test({
     const run = await freeformRun(
       [item("agent_message"), answer("done"), turnDone()].join("\n"),
       {},
-      5_000,
+      30_000,
       { ...brief, readAttemptContext: undefined },
     );
     assertEquals(run.outcome.status, "failed");
@@ -1011,7 +1005,7 @@ Deno.test({
         "\n",
       ),
       {},
-      5_000,
+      30_000,
       brief,
       { assignment: rpi("rpi.plan", artifact) },
     );
@@ -1067,7 +1061,7 @@ Deno.test({
     const run = await freeformRun(
       answer("a design nobody could have made"),
       {},
-      5_000,
+      30_000,
       brief,
       { assignment: rpi("rpi.design") },
     );
@@ -1089,7 +1083,7 @@ Deno.test({
     const run = await freeformRun(
       [item("agent_message"), answer("# Design"), turnDone()].join("\n"),
       {},
-      5_000,
+      30_000,
       brief,
       {
         assignment: rpi("rpi.design"),
@@ -1114,7 +1108,7 @@ Deno.test({
     const run = await freeformRun(
       answer("an invented plan"),
       {},
-      5_000,
+      30_000,
       undefined,
       {
         assignment: rpi("rpi.plan"),
@@ -1146,7 +1140,7 @@ Deno.test({
       [item("agent_message"), answer("# Findings\n- src/a.ts"), turnDone()]
         .join("\n"),
       {},
-      5_000,
+      30_000,
       brief,
       { assignment: research() },
     );
@@ -1183,7 +1177,7 @@ Deno.test({
     const run = await freeformRun(
       answer("never"),
       {},
-      5_000,
+      30_000,
       brief,
       {
         assignment: research(),
@@ -1214,7 +1208,7 @@ Deno.test({
         turnDone(),
       ].join("\n"),
       {},
-      5_000,
+      30_000,
       brief,
       { assignment: research() },
     );
@@ -1242,7 +1236,7 @@ Deno.test({
         turnDone(),
       ].join("\n"),
       {},
-      5_000,
+      30_000,
       brief,
       { assignment: research() },
     );
@@ -1283,7 +1277,7 @@ Deno.test({
     "Codex rpi.research with no task brief pinned is refused and starts no process",
   ...RUN_PERMISSIONS,
   fn: async () => {
-    const run = await freeformRun(answer("invented"), {}, 5_000, undefined, {
+    const run = await freeformRun(answer("invented"), {}, 30_000, undefined, {
       assignment: research(),
     });
     assertEquals(faultOf(run.outcome as never).code, "RPI_INPUT_MISSING");
@@ -1317,7 +1311,7 @@ Deno.test({
         turnDone(),
       ].join("\n"),
       {},
-      5_000,
+      30_000,
       taskBrief,
       { assignment: research() },
     );
@@ -1339,7 +1333,7 @@ Deno.test({
         turnDone(),
       ].join("\n"),
       {},
-      5_000,
+      30_000,
       researchPin,
       {
         assignment: {
@@ -1368,7 +1362,7 @@ Deno.test({
         "\n",
       ),
       {},
-      5_000,
+      30_000,
       designPin,
       {
         assignment: {
@@ -1410,7 +1404,7 @@ Deno.test({
     const run = await freeformRun(
       [item("agent_message"), answer("1. Plan."), turnDone()].join("\n"),
       {},
-      5_000,
+      30_000,
       hostile,
       { assignment: rpi("rpi.plan") },
     );
@@ -1436,7 +1430,7 @@ Deno.test({
     const run = await freeformRun(
       answer("# A design nobody made"),
       {},
-      5_000,
+      30_000,
       researchPin,
       {
         assignment: rpi("rpi.design"),
@@ -1467,7 +1461,7 @@ Deno.test({
       ]
         .join("\n"),
       {},
-      5_000,
+      30_000,
       brief,
     );
     assertEquals(

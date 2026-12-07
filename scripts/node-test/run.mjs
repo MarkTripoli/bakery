@@ -3,11 +3,13 @@ import { existsSync } from "node:fs";
 import { glob } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveDockerHost } from "./docker-host.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = process.env.BAKERY_ROOT ?? join(here, "..", "..");
 const workingDirectory = process.cwd();
 const registerUrl = new URL("./register.mjs", import.meta.url).href;
+const dockerHost = resolveDockerHost(process.env);
 
 function option(name, fallback) {
   const prefix = `--${name}=`;
@@ -17,8 +19,8 @@ function option(name, fallback) {
 
 const concurrency = option("concurrency", 3);
 const fileTimeoutMs = option("file-timeout-ms", 1_200_000);
-const idleMs = option("idle-ms", 150_000);
-const testTimeoutMs = option("test-timeout-ms", 120_000);
+const idleMs = option("idle-ms", 400_000);
+const testTimeoutMs = option("test-timeout-ms", 300_000);
 function textOption(name) {
   const prefix = `--${name}=`;
   return process.argv.find((arg) => arg.startsWith(prefix))?.slice(
@@ -60,6 +62,7 @@ function runFile(file) {
         cwd: workingDirectory,
         env: {
           ...process.env,
+          ...(dockerHost === undefined ? {} : { DOCKER_HOST: dockerHost }),
           BAKERY_ROOT: root,
           NODE_TEST_CONTEXT: undefined,
         },

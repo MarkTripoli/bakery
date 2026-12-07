@@ -73,6 +73,10 @@ const chosenProtocols = new WeakMap<IncomingMessage, string>();
 
 const SHUTDOWN_GRACE_MS = 1_000;
 
+export const KEEP_ALIVE_TIMEOUT_MS = 65_000;
+
+const HEADERS_TIMEOUT_MS = KEEP_ALIVE_TIMEOUT_MS + 1_000;
+
 const CONNECTING = 0;
 const OPEN = 1;
 const CLOSING = 2;
@@ -431,6 +435,8 @@ export function serve(
       .then((response) => writeResponse(response, outgoing))
       .catch(() => outgoing.destroy());
   });
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
   const upgradeSockets = new Set<Duplex>();
   const openSockets = new Set<NodeSocket>();
   server.on("upgrade", (incoming: IncomingMessage, socket, head: Buffer) => {
