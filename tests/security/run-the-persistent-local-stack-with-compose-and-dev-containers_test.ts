@@ -84,6 +84,7 @@ Deno.test("dispatcher child keeps the private Inngest suffix without leaking sec
 
 const readCompose = async (
   overrides: Record<string, string | undefined> = {},
+  extraFiles: string[] = [],
 ): Promise<Record<string, unknown>> => {
   const environment: Record<string, string> = {
     ...Deno.env.toObject(),
@@ -100,6 +101,7 @@ const readCompose = async (
       "worker",
       "-f",
       "infra/compose.yaml",
+      ...extraFiles.flatMap((file) => ["-f", file]),
       "config",
       "--format",
       "json",
@@ -357,4 +359,13 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assert(serverCommand.includes("URI-safe"));
   assert(serverCommand.includes("exec bash scripts/run-main.sh"));
   assert(!serverCommand.includes("deno"));
+});
+
+Deno.test("the dev container server builds its own image, not a stage of the server image", async () => {
+  const config = await readCompose({}, [
+    ".devcontainer/docker-compose.override.yml",
+  ]) as { services: { server: { build: Record<string, string> } } };
+  const { build } = config.services.server;
+  assert(build.context.endsWith("/.devcontainer"), build.context);
+  assertEquals(build.target, undefined);
 });
