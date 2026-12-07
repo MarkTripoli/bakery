@@ -21,7 +21,7 @@ import { cleanupAuthFixture, signSessionCookie } from "../helpers/auth.ts";
 function settledHeap(): number {
   const gc = (globalThis as { gc?: () => void }).gc;
   if (gc === undefined) {
-    throw new Error("the load lane must run with --v8-flags=--expose-gc");
+    throw new Error("the load lane must run with --expose-gc");
   }
   gc();
   gc();
