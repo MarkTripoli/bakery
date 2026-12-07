@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { Writable } from "node:stream";
 import { join } from "node:path";
 import { arch, platform } from "node:os";
+import { spawnRefusal } from "./spawn-allow.mjs";
 
 class NotFound extends Error {
   name = "NotFound";
@@ -252,6 +253,11 @@ function tempFilePath(options) {
   return join(options?.dir ?? tmpdir(), name);
 }
 
+function assertMayRun(command) {
+  const refusal = spawnRefusal(command);
+  if (refusal !== undefined) throw new NotCapable(refusal);
+}
+
 class Command {
   constructor(command, options = {}) {
     const lowered = nodeCommand(command, options);
@@ -272,6 +278,7 @@ class Command {
     });
   }
   #spawnChecked() {
+    assertMayRun(this.command);
     const child = this.#spawn();
     child.on("error", () => {});
     if (child.pid === undefined) {
@@ -288,6 +295,7 @@ class Command {
     return await new ChildProcess(this.#spawnChecked()).output();
   }
   outputSync() {
+    assertMayRun(this.command);
     const { options } = this;
     const result = spawnSync(this.command, options.args ?? [], {
       cwd: options.cwd,

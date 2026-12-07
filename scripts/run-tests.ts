@@ -304,7 +304,9 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
 const allowRunFlag = permissions.find((flag) =>
   flag === "--allow-run" || flag.startsWith("--allow-run=")
 );
-const laneAllowRun = allowRunFlag === undefined
+const laneAllowRun = lane === "native"
+  ? "(all)"
+  : allowRunFlag === undefined
   ? "(none)"
   : allowRunFlag === "--allow-run"
   ? "(all)"
