@@ -34,8 +34,10 @@ function transactionAnswering(
 
 Deno.test("a fetch stopped by its deadline or an abort is a dependency outage, and git ends before its folder goes", async () => {
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  const connected = Promise.withResolvers<void>();
   const accepted = (async () => {
     const connection = await listener.accept();
+    connected.resolve();
     const buffer = new Uint8Array(4096);
     while ((await connection.read(buffer)) !== null) continue;
     connection.close();
@@ -56,7 +58,7 @@ Deno.test("a fetch stopped by its deadline or an abort is a dependency outage, a
         ),
       StandardError,
     );
-    setTimeout(() => controller.abort(), 1_000);
+    void connected.promise.then(() => controller.abort());
     const error = await refusal;
     assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
     const rejectedAt = Date.now();
