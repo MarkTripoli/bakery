@@ -99,8 +99,11 @@ for (
       await batchesFixture(page, { batches: [] });
       await page.goto("/issues/batches");
       await expect(page.getByText("No batches yet")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Start a batch" }).first())
-        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Start a batch" }))
+        .toHaveCount(1);
+      await expect(page.getByText(
+        "A batch works through several ready issues in a row, within limits you set.",
+      )).toHaveCount(1);
       await still(page, "batches-empty");
 
       const failing = await page.context().newPage();
@@ -165,8 +168,10 @@ for (
     test("the Issues page links to Batches for someone who may read them", async ({ page }) => {
       await batchesFixture(page);
       await page.goto("/issues");
-      await page.getByRole("button", { name: "Batches" }).click();
+      await page.getByRole("tab", { name: "Batches" }).click();
       await expect(page).toHaveURL(/\/issues\/batches$/);
+      await page.getByRole("tab", { name: "Issues" }).click();
+      await expect(page).toHaveURL(/\/issues$/);
     });
 
     test("the start page begins with five issues, eight hours, no spend and no choice, and the summary follows the fields", async ({ page }) => {
@@ -186,6 +191,25 @@ for (
         .not.toBeChecked();
       await expect(page.getByRole("radio", { name: "Ask me first" }))
         .not.toBeChecked();
+      const outline = await page.getByRole("radio", { name: "Ask me first" })
+        .evaluate((radio) => {
+          const probe = document.createElement("span");
+          probe.style.color = "var(--border-input)";
+          radio.parentElement!.append(probe);
+          const colours = {
+            drawn: getComputedStyle(radio).borderTopColor,
+            token: getComputedStyle(probe).color,
+          };
+          probe.remove();
+          return colours;
+        });
+      expect(outline.drawn).toBe(outline.token);
+      const fieldLabel = await page.locator(
+        "label[data-ui-component='combobox']",
+      )
+        .filter({ has: page.locator("#batch-repository") })
+        .getByText("Repository", { exact: true }).boundingBox();
+      expect(fieldLabel!.height).toBeLessThanOrEqual(1);
       const plan = page.getByTestId("batch-plan");
       await expect(plan).toContainText(
         "Stop starting new issues after 5 are merged or after 8 hours.",

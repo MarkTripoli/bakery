@@ -63,7 +63,7 @@ try {
 `,
     );
     try {
-      const success = await new Deno.Command(Deno.execPath(), {
+      const success = await new Deno.Command("deno", {
         args: [
           "run",
           "--no-config",
@@ -89,7 +89,7 @@ try {
         true,
         new TextDecoder().decode(success.stderr),
       );
-      const denied = await new Deno.Command(Deno.execPath(), {
+      const denied = await new Deno.Command("deno", {
         args: [
           "run",
           "--no-config",

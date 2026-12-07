@@ -7,9 +7,14 @@ export type MediaPosterProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLSpanElement>, "children">>
   & {
     label?: string;
+    kind?: "video" | "folder" | "file";
   };
 
-export function MediaPoster({ label, ...props }: MediaPosterProps) {
+const glyphs = { video: "film", folder: "folder", file: "file" } as const;
+
+export function MediaPoster(
+  { kind = "video", label, ...props }: MediaPosterProps,
+) {
   return (
     <span
       {...props}
@@ -18,10 +23,10 @@ export function MediaPoster({ label, ...props }: MediaPosterProps) {
       aria-label={label}
       aria-hidden={label ? undefined : true}
       data-ui-component="mediaPoster"
-      data-variant="default"
+      data-variant={kind}
       data-state="default"
     >
-      <IconGlyph name="film" size="large" />
+      <IconGlyph name={glyphs[kind]} size="large" />
     </span>
   );
 }
