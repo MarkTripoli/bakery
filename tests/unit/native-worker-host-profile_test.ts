@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   HOST_PROFILE_SKIP_REASON,
   isHostProfileMissing,
+  launcherReportsMissingProfile,
   reportSkip,
   skipReport,
 } from "../../scripts/ci/native-worker-host-profile.ts";
@@ -42,4 +43,24 @@ Deno.test("a skipped smoke raises a warning and writes the job summary, so the g
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+const restrictsNamespaces = (() => {
+  try {
+    return readFileSync(
+      "/proc/sys/kernel/apparmor_restrict_unprivileged_userns",
+      "utf8",
+    ).trim() === "1";
+  } catch {
+    return false;
+  }
+})();
+
+Deno.test({
+  name:
+    "on a host that lets the launcher run, the probe does not report a missing profile",
+  ignore: restrictsNamespaces,
+  fn: () => {
+    assertEquals(launcherReportsMissingProfile(), false);
+  },
 });
