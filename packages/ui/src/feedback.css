@@ -273,6 +273,7 @@
     grid-column: 1;
     grid-row: 2;
     justify-self: start;
+    margin-inline-start: calc(-1 * var(--space-3));
   }
   .ui-toast:has(> .ui-toast__action) > .ui-feedback-dismiss {
     grid-column: 2;
@@ -280,7 +281,6 @@
   }
   .ui-toast > .ui-toast__action .ui-button {
     border-inline-width: var(--border-none);
-    padding-inline: var(--space-0);
   }
 }
 

@@ -480,10 +480,15 @@ test.describe("workflow editor: what publishing changes", () => {
       }).boundingBox())!;
       const action = message.getByRole("button", { name: "Use this version" });
       const use = (await action.boundingBox())!;
-      expect(Math.abs(use.x - words.x)).toBeLessThan(1);
+      const labelStart = await action.evaluate((button) => {
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        return label.getBoundingClientRect().x;
+      });
+      expect(Math.abs(labelStart - words.x)).toBeLessThan(1);
       expect(use.height).toBeGreaterThanOrEqual(isMobile ? 44 : 34);
       await expect(action).toHaveCSS("font-weight", "600");
-      await expect(action).toHaveCSS("padding-left", "0px");
+      await expect(action).toHaveCSS("padding-left", "12px");
       expect(dismiss.x).toBeGreaterThanOrEqual(words.x + words.width);
       expect(dismiss.y).toBeLessThan(words.y + words.height);
       expect(use.y).toBeGreaterThanOrEqual(words.y + words.height);
