@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import process from "node:process";
 
 // #229: scripts/run-tests.ts hands the test process the PATH the lane started
 // with and its --allow-run grant, so a refused spawn can say how they differ
@@ -11,14 +12,14 @@ import { assert, assertEquals } from "@std/assert";
 Deno.test({
   name:
     "the lane hands the test process its startup PATH and its --allow-run grant",
-  ignore: Deno.env.get("BAKERY_TEST_LANE_PROBE") !== "1",
+  ignore: process.env.BAKERY_TEST_LANE_PROBE !== "1",
   fn() {
     assertEquals(
-      Deno.env.get("BAKERY_TEST_STARTUP_PATH"),
-      Deno.env.get("BAKERY_TEST_EXPECT_PATH"),
+      process.env.BAKERY_TEST_STARTUP_PATH,
+      process.env.BAKERY_TEST_EXPECT_PATH,
       "the startup PATH is the PATH the runner itself had",
     );
-    const grant = (Deno.env.get("BAKERY_TEST_ALLOW_RUN") ?? "").split(",");
+    const grant = (process.env.BAKERY_TEST_ALLOW_RUN ?? "").split(",");
     for (const entry of ["git", "/usr/bin/git"]) {
       assert(grant.includes(entry), `the unit lane's grant names ${entry}`);
     }

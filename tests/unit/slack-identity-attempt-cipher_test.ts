@@ -11,6 +11,7 @@ import {
   encryptSlackIdentityNonce,
   loadSecretKey,
 } from "../../apps/server/src/modules/secrets/crypto.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 // #12 slice 3: the nonce of a Slack identity attempt is stored as AES-GCM
 // ciphertext under its own associated data, the way a GitHub attempt's PKCE
@@ -22,10 +23,10 @@ async function withKey(run: (key: CryptoKey) => Promise<void>) {
   const directory = await Deno.makeTempDir();
   try {
     const file = `${directory}/key`;
-    await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
+    await writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
     await run(await loadSecretKey({ file, keyId: KEY_ID }));
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }
 

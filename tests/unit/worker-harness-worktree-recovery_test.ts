@@ -19,6 +19,7 @@ import {
   prepareScratchRepository,
   type ScratchRepository,
 } from "../helpers/harness.ts";
+import { mkdir, writeFile, stat, chmod, readFile, rm } from "node:fs/promises";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -77,7 +78,7 @@ type Fixture = {
 async function fixture(prefix: string): Promise<Fixture> {
   const scratch = await prepareScratchRepository(prefix);
   const stateDir = `${scratch.dir}/state`;
-  await Deno.mkdir(stateDir, { recursive: true });
+  await mkdir(stateDir, { recursive: true });
   return { scratch, stateDir };
 }
 
@@ -86,7 +87,7 @@ async function writeMarker(
   worktree: string,
   baseSha: string,
 ): Promise<void> {
-  await Deno.writeTextFile(
+  await writeFile(
     harnessRestoreMarkerPath(stateDir, worktree),
     JSON.stringify({ worktree, baseSha }),
   );
@@ -94,7 +95,7 @@ async function writeMarker(
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch {
     return false;
@@ -107,11 +108,11 @@ async function porcelain(dir: string): Promise<string> {
 
 /** Leaves the clone the way a SIGKILLed run does: edits, untracked file, commit. */
 async function wedgeClone(scratch: ScratchRepository): Promise<void> {
-  await Deno.writeTextFile(scratch.notesPath, "half edit\n");
-  await Deno.writeTextFile(`${scratch.dir}/agent-new.txt`, "orphan\n");
+  await writeFile(scratch.notesPath, "half edit\n");
+  await writeFile(`${scratch.dir}/agent-new.txt`, "orphan\n");
   await gitText(scratch.dir, ["add", "agent-new.txt"]);
   await gitText(scratch.dir, ["commit", "-m", "agent commit"]);
-  await Deno.writeTextFile(`${scratch.dir}/orphan-untracked.txt`, "orphan\n");
+  await writeFile(`${scratch.dir}/orphan-untracked.txt`, "orphan\n");
 }
 
 function unusedPublish(): never {
@@ -199,8 +200,8 @@ for (const variant of VARIANTS) {
       const { scratch, stateDir } = await fixture(
         `bakery-wt-${variant.name}-nomarker-`,
       );
-      await Deno.writeTextFile(`${scratch.dir}/operator-edit.txt`, "keep\n");
-      await Deno.writeTextFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
+      await writeFile(`${scratch.dir}/operator-edit.txt`, "keep\n");
+      await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
       const executor = variant.build(scratch.dir, stateDir);
 
       await executor.initialize!();
@@ -220,7 +221,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const { scratch, stateDir } = await fixture("bakery-wt-codex-guard-");
-    await Deno.writeTextFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
+    await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
     const executor = VARIANTS[0].build(scratch.dir, stateDir);
     await executor.initialize!();
     const outcome = await executor.execute(
@@ -266,7 +267,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const { scratch, stateDir } = await fixture("bakery-wt-foreign-");
-    await Deno.writeTextFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
+    await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
     await writeMarker(stateDir, "/somewhere/else", scratch.baseSha);
     const executor = VARIANTS[0].build(scratch.dir, stateDir);
     await executor.initialize!();
@@ -284,7 +285,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const { scratch, stateDir } = await fixture("bakery-wt-busy-");
-    await Deno.writeTextFile(`${scratch.dir}/mid-run-edit.txt`, "editing\n");
+    await writeFile(`${scratch.dir}/mid-run-edit.txt`, "editing\n");
     const busy = createHarnessBusyLatch();
     assert(busy.acquire());
     const check = await harnessWorktreeCheck(
@@ -311,7 +312,7 @@ Deno.test({
       prefix: "bakery-wt-unreadable-",
     });
     const missing = `${stateDir}/not-a-repository`;
-    await Deno.mkdir(missing);
+    await mkdir(missing);
     const check = await harnessWorktreeCheck(
       { repository: missing, stateDir },
       createHarnessBusyLatch(),
@@ -327,7 +328,7 @@ async function fakeExecutor(
   body: string,
 ): Promise<string> {
   const executable = `${dir}/fake-codex`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
@@ -336,7 +337,7 @@ while [ ! -e '${releaseFile}' ]; do sleep 0.05; done
 exit 0
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return executable;
 }
 
@@ -385,7 +386,7 @@ Deno.test({
     );
     await waitFor(() => exists(`${scratch.dir}/fake-started`));
     const marker = JSON.parse(
-      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir, scratch.dir)),
+      await readFile(harnessRestoreMarkerPath(stateDir, scratch.dir), "utf8"),
     );
     assertEquals(marker, { worktree: scratch.dir, baseSha: scratch.baseSha });
     // Readiness mid-run neither inspects nor resets the live clone.
@@ -408,7 +409,7 @@ Deno.test({
   fn: async () => {
     const { scratch, stateDir } = await fixture("bakery-wt-completed-");
     const release = `${scratch.dir}/fake-release`;
-    await Deno.writeTextFile(release, "");
+    await writeFile(release, "");
     const executable = await fakeExecutor(scratch.dir, release, ":");
     const executor = codexWithState(scratch.dir, executable, stateDir);
     const outcome = await executor.execute(
@@ -426,7 +427,7 @@ Deno.test({
   fn: async () => {
     const { scratch, stateDir } = await fixture("bakery-wt-runs-");
     const release = `${scratch.dir}/fake-release`;
-    await Deno.writeTextFile(release, "");
+    await writeFile(release, "");
     const executable = await fakeExecutor(scratch.dir, release, ":");
     await wedgeClone(scratch);
     await writeMarker(stateDir, scratch.dir, scratch.baseSha);
@@ -468,7 +469,7 @@ Deno.test({
   fn: async () => {
     const { scratch, stateDir } = await fixture("bakery-wt-start-in-pass-");
     const release = `${scratch.dir}/fake-release`;
-    await Deno.writeTextFile(release, "");
+    await writeFile(release, "");
     const executable = await fakeExecutor(scratch.dir, release, ":");
     // A restorable wedge makes the readiness pass do real git work.
     await wedgeClone(scratch);
@@ -492,8 +493,8 @@ Deno.test({
   fn: async () => {
     const dir = await Deno.makeTempDir({ prefix: "bakery-restore-deadline-" });
     const slowGit = `${dir}/slow-git`;
-    await Deno.writeTextFile(slowGit, "#!/bin/sh\nsleep 30\n");
-    await Deno.chmod(slowGit, 0o755);
+    await writeFile(slowGit, "#!/bin/sh\nsleep 30\n");
+    await chmod(slowGit, 0o755);
     const logged: string[] = [];
     const original = console.error;
     console.error = (...args: unknown[]) => {
@@ -506,7 +507,7 @@ Deno.test({
       });
     } finally {
       console.error = original;
-      await Deno.remove(dir, { recursive: true });
+      await rm(dir, { recursive: true });
     }
     assertEquals(logged.length, 1, logged.join("\n"));
     const entry = JSON.parse(logged[0]!);

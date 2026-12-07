@@ -25,6 +25,7 @@ import {
 } from "../../apps/server/src/modules/catalog/s3-store.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { skillObjectStoreContract } from "../helpers/skill-object-store-contract.ts";
+import { mkdir, writeFile, rm, stat } from "node:fs/promises";
 
 const stored = {
   accountId: "a".repeat(32),
@@ -281,17 +282,17 @@ Deno.test("the S3 store holds blob keys as it holds skill keys and sends no othe
 Deno.test("filesystem obeys the shared immutable object contract", async () => {
   const root = await Deno.makeTempDir();
   try {
-    await Deno.mkdir(`${root}/.bakery-source-scratch`, { mode: 0o700 });
-    await Deno.writeTextFile(
+    await mkdir(`${root}/.bakery-source-scratch`, { mode: 0o700 });
+    await writeFile(
       `${root}/.bakery-source-scratch/checkout`,
       "unpublished source checkout",
     );
     await skillObjectStoreContract(
       new SkillFileStore(root),
-      (key, bytes) => Deno.writeFile(`${root}/${key}`, bytes),
+      (key, bytes) => writeFile(`${root}/${key}`, bytes),
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -415,7 +416,7 @@ Deno.test("the resolving store rebuilds only on a strictly newer settings versio
   };
   const landed = async (key: string, version: number) => {
     try {
-      await Deno.stat(`${roots.get(version)}/${key}`);
+      await stat(`${roots.get(version)}/${key}`);
       return true;
     } catch {
       return false;
@@ -440,7 +441,7 @@ Deno.test("the resolving store rebuilds only on a strictly newer settings versio
   } finally {
     store.close();
     for (const root of roots.values()) {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }
 });

@@ -1,8 +1,10 @@
 import { assert } from "@std/assert";
 import { WORKER_RUNTIME_ENVIRONMENT_NAMES } from "../../apps/worker/src/config.ts";
+import { readFile } from "node:fs/promises";
 
-const script = await Deno.readTextFile(
+const script = await readFile(
   new URL("../../apps/worker/scripts/run-worker.sh", import.meta.url),
+  "utf8",
 );
 
 Deno.test("every worker runtime variable passes the launch env allowlist", () => {

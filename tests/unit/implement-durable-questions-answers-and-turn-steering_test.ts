@@ -10,6 +10,8 @@ import {
   createScriptedCoordinatorExecutor,
 } from "../../apps/server/src/modules/conversation/coordinator.ts";
 import { parseAdapterCapabilities } from "../../apps/worker/src/config.ts";
+import process from "node:process";
+import { writeFile, rm } from "node:fs/promises";
 
 const attempt = {
   attemptStatus: "running",
@@ -133,10 +135,10 @@ Deno.test("question effect accepts options, audience and expiry and rejects unkn
 
 Deno.test("scripted coordinator returns question effects from a script file", async () => {
   const directory = await Deno.makeTempDir({
-    dir: Deno.env.get("TMPDIR") ?? undefined,
+    dir: process.env.TMPDIR ?? undefined,
   });
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       `${directory}/default.json`,
       JSON.stringify({
         effects: [{
@@ -153,6 +155,6 @@ Deno.test("scripted coordinator returns question effects from a script file", as
     assert(result.status === "completed");
     assertEquals(result.effects[0].type, "question");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

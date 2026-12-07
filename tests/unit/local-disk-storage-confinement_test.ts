@@ -15,6 +15,8 @@ import {
   unlink,
   utimes,
   writeFile,
+  rm,
+  stat as statPath,
 } from "node:fs/promises";
 import {
   readRuntimeConfig,
@@ -55,8 +57,8 @@ async function withRoot(
     await writeFile(root + "/sibling.txt", "sibling");
     await work(root, folder, outside);
   } finally {
-    await Deno.remove(root, { recursive: true });
-    await Deno.remove(outside, { recursive: true });
+    await rm(root, { recursive: true });
+    await rm(outside, { recursive: true });
   }
 }
 
@@ -143,7 +145,7 @@ Deno.test("a symbolic link that leaves the folder is neither listed nor followed
     });
     assertEquals(written, { kind: "conflict", current: null });
     assertEquals(
-      await Deno.stat(outside + "/planted.txt").then(() => true, () => false),
+      await statPath(outside + "/planted.txt").then(() => true, () => false),
       false,
     );
     const feed = await port.changes({ since: null, limit: 50, ctx });
@@ -450,7 +452,7 @@ Deno.test("a file deleted while its folder is listed or walked is skipped, not a
           names.includes(event.path.slice("/many/".length))
         ),
       );
-      await Deno.remove(folder + "/many", { recursive: true });
+      await rm(folder + "/many", { recursive: true });
     }
   }));
 

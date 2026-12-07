@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { isExcluded } from "../../scripts/ci/precommit-guard.ts";
+import { readFile } from "node:fs/promises";
 
 Deno.test("directory entry excludes nested files", () => {
   const excludes = ["docs/x/"];
@@ -37,7 +38,7 @@ Deno.test("non-excluded paths are kept", () => {
 
 Deno.test("dprint.json excludes paper-source files and keeps the guard", async () => {
   const config = JSON.parse(
-    await Deno.readTextFile(new URL("../../dprint.json", import.meta.url)),
+    await readFile(new URL("../../dprint.json", import.meta.url), "utf8"),
   ) as { excludes: string[] };
   const excludes = config.excludes;
   assertEquals(

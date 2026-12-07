@@ -1,7 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFileSync } from "node:fs";
 
-const css = Deno.readTextFileSync(
+const css = readFileSync(
   new URL("../../apps/desktop/web/panel.css", import.meta.url),
+  "utf8",
 ).replace(/\/\*[\s\S]*?\*\//g, "");
 
 type Rule = { selector: string; body: string };

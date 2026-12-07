@@ -26,6 +26,7 @@ import {
   SIGNAL_JOB_NAME,
   SIGNAL_TITLE,
 } from "../../scripts/ci/nightly-signal.ts";
+import { readFile } from "node:fs/promises";
 
 type Call =
   | { readonly op: "create"; readonly title: string; readonly body: string }
@@ -434,7 +435,7 @@ Deno.test("the signal's own job is never one of the run's failures, so a green r
 });
 
 Deno.test("the signal job is named in the workflow exactly as the script excludes it", async () => {
-  const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
+  const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   assert(
     workflow.split("\n").some((line) =>
       line.trim() === `name: ${SIGNAL_JOB_NAME}`

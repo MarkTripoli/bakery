@@ -28,6 +28,7 @@ import {
   readWorkerConfig,
   readWorkerLaunchPermissions,
 } from "../../apps/worker/src/config.ts";
+import process from "node:process";
 
 const DIGEST = "a".repeat(64);
 
@@ -72,17 +73,17 @@ Deno.test("only an exact allowlisted digest runs outside the sandbox", () => {
 function withEnv<T>(values: Record<string, string>, fn: () => T): T {
   const previous = new Map<string, string | undefined>();
   for (const name of Object.keys(values)) {
-    previous.set(name, Deno.env.get(name));
+    previous.set(name, process.env[name]);
   }
   try {
     for (const [name, value] of Object.entries(values)) {
-      Deno.env.set(name, value);
+      process.env[name] = value;
     }
     return fn();
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 }

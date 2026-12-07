@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import { readReleasePresence } from "../../scripts/ci/native-worker-release-diagnostics.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 Deno.test("native failure preserves field-presence diagnostics before deleting owned state", async () => {
   const directory = await Deno.makeTempDir({ prefix: "native-presence-" });
@@ -8,7 +9,7 @@ Deno.test("native failure preserves field-presence diagnostics before deleting o
   const credential = "private-credential-must-never-appear";
   let diagnostic = "";
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       path,
       JSON.stringify({
         workerCredential: credential,
@@ -28,7 +29,7 @@ Deno.test("native failure preserves field-presence diagnostics before deleting o
           diagnostic = JSON.stringify(
             await readReleasePresence(path, attemptId),
           );
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
         }
       },
       Error,
@@ -47,7 +48,7 @@ Deno.test("native failure preserves field-presence diagnostics before deleting o
       state: "unreadable",
     });
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -63,12 +64,12 @@ Deno.test("native presence diagnostics never echo malformed state or read errors
         '{"activeAssignments":"private-credential"}',
       ]
     ) {
-      await Deno.writeTextFile(path, contents);
+      await writeFile(path, contents);
       assertEquals(await readReleasePresence(path, "private-attempt"), {
         state: "unreadable",
       });
     }
-    await Deno.writeTextFile(path, "{}");
+    await writeFile(path, "{}");
     assertEquals(await readReleasePresence(path, "private-attempt"), {
       state: "readable",
       activeAssignments: false,
@@ -76,7 +77,7 @@ Deno.test("native presence diagnostics never echo malformed state or read errors
       releaseMarkers: false,
     });
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -92,7 +93,7 @@ Deno.test("native diagnostics identify each surviving release field without cred
         "terminationEvidence",
         "releaseMarkers",
       ] as const;
-      await Deno.writeTextFile(
+      await writeFile(
         path,
         JSON.stringify({
           workerCredential: credential,
@@ -117,6 +118,6 @@ Deno.test("native diagnostics identify each surviving release field without cred
       assertEquals(output.includes("privateValue"), false);
     }
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

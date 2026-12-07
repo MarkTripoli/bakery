@@ -3,6 +3,8 @@
 // removes its own temp dir in its own unload handler with no try/catch, as a
 // test may (#253). The rail expects a clean run.
 
+import { rmSync } from "node:fs";
+
 Deno.test("the wrapped temp calls keep their name and length", () => {
   const deno = Deno as unknown as Record<
     string,
@@ -29,6 +31,6 @@ Deno.test("a test can remove its own temp dir in its own unload handler", () => 
   const dir = Deno.makeTempDirSync({ prefix: "bakery-fixture-own-unload-" });
   // No try/catch: it throws if the preload already removed the directory.
   globalThis.addEventListener("unload", () => {
-    Deno.removeSync(dir, { recursive: true });
+    rmSync(dir, { recursive: true });
   });
 });

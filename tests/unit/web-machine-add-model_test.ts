@@ -6,6 +6,7 @@ import {
   commandInput,
   initialAddAnswers,
 } from "../../apps/web/src/pages/machine-add.ts";
+import { readFile } from "node:fs/promises";
 
 const ready = {
   connectivity: "online",
@@ -114,7 +115,7 @@ Deno.test("the time left reads as minutes and seconds", () => {
 
 Deno.test("no add-a-machine string names a processor", async () => {
   const strings = JSON.parse(
-    await Deno.readTextFile("packages/i18n/locales/en.json"),
+    await readFile("packages/i18n/locales/en.json", "utf8"),
   ) as Record<string, string>;
   const mine = Object.entries(strings).filter(([key]) =>
     key.startsWith("machines.add.")

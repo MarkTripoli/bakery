@@ -4,6 +4,7 @@
 import { assertEquals } from "@std/assert";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { hasUnsafeCharacter } from "../../packages/worker-bootstrap/src/pairing.ts";
+import { readFile } from "node:fs/promises";
 
 type Field = { name: string; bounds?: { pattern?: string } };
 
@@ -17,11 +18,12 @@ const FIELDS: Record<string, string[]> = {
 
 async function patterns(): Promise<string[]> {
   const source = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../docs/technical-design/transport-schemas.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   );
   const found: string[] = [];

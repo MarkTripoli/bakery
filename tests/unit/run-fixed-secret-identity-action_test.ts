@@ -2,6 +2,7 @@ import { assert, assertEquals, assertRejects } from "@std/assert";
 import { readRuntimeConfig } from "@bakery/config";
 import { createSecretIdentityProviderFixtureFetch } from "../../apps/server/src/main.ts";
 import { registerSecretIdentityContractTests } from "../helpers/secret-identity-contract.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 registerSecretIdentityContractTests("unit fixed secret identity");
 
@@ -10,7 +11,7 @@ Deno.test("controlled provider fixture is local-only and preserves the fixed req
     prefix: "bakery-provider-fixture-",
   });
   const file = `${directory}/identity.json`;
-  await Deno.writeTextFile(
+  await writeFile(
     file,
     JSON.stringify({ id: 12345, login: "fixture-user" }),
   );
@@ -53,6 +54,6 @@ Deno.test("controlled provider fixture is local-only and preserves the fixed req
     );
     assertEquals(production.secretIdentityProviderFixture, undefined);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

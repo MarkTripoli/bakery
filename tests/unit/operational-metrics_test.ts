@@ -7,6 +7,7 @@ import {
   stopSamplingThenCloseTelemetry,
 } from "../../apps/server/src/platform/operational-metrics.ts";
 import { createServerTelemetry } from "../../apps/server/src/platform/telemetry.ts";
+import { readFile } from "node:fs/promises";
 
 /**
  * The operational metric producers (#23).
@@ -465,8 +466,9 @@ Deno.test("the server entry point starts sampling and stops it on shutdown", asy
   // existing and the server using it are different facts, and the defect this
   // issue began with was a component that was built and never called. So this
   // reads the entry point.
-  const main = await Deno.readTextFile(
+  const main = await readFile(
     new URL("../../apps/server/src/main.ts", import.meta.url),
+    "utf8",
   );
   assert(
     /startOperationalMetricSampling\(\{/.test(main),
