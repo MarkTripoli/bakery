@@ -3,9 +3,14 @@ import {
   parseLaneStacks,
   sweepLaneStacks,
 } from "./ci/lane-stacks.ts";
+import { spawn, spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { constants as osConstants } from "node:os";
 import { dirname } from "node:path";
 import process from "node:process";
 import { allowRunFlags } from "./ci/lane-allow-run.ts";
+import { resolveOnPath } from "./node-test/spawn-allow.mjs";
 import {
   ISOLATED_HOME_LANES,
   isolatedLaneEnvironment,
@@ -13,7 +18,7 @@ import {
   pinnedCaches,
 } from "./ci/lane-environment.ts";
 
-const requestedLane = Deno.args[0];
+const requestedLane = process.argv[2];
 // The load lane (#48) runs the bounded-load acceptance under tests/load with
 // exactly the integration lane's grants: it is the same kind of test, a real
 // database and an in-process server, only heavier, so it runs nightly instead
@@ -37,15 +42,15 @@ if (!requestedLane || !knownLanes.has(requestedLane)) {
   console.error(
     "Expected one of: rails, unit, provider, contract, integration, recovery, security, load",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 
-const requested = Deno.args.slice(1).filter((argument) => argument !== "--");
+const requested = process.argv.slice(3).filter((argument) => argument !== "--");
 const root = `tests/${requestedLane}`;
 const paths = requested.length > 0 ? requested : [root];
-const temporaryDirectory = Deno.env.get("TMPDIR") ??
-  Deno.env.get("TMP") ??
-  Deno.env.get("TEMP") ??
+const temporaryDirectory = process.env.TMPDIR ??
+  process.env.TMP ??
+  process.env.TEMP ??
   "/tmp";
 const validPath = (path: string): boolean =>
   (path === root || path.startsWith(`${root}/`)) &&
@@ -53,33 +58,33 @@ const validPath = (path: string): boolean =>
   /^[A-Za-z0-9._/-]+$/.test(path);
 if (paths.some((path) => !validPath(path))) {
   console.error("Test paths must stay within the selected lane");
-  Deno.exit(2);
+  process.exit(2);
 }
 if (lane === "connected" || lane === "native" || lane === "r2") {
-  const preflight = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-env",
-      "--allow-read",
+  const preflight = spawnSync(
+    process.execPath,
+    [
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/ci/preflight.ts",
       lane,
     ],
-    stdout: "inherit",
-    stderr: "inherit",
-  }).spawn();
-  const result = await preflight.status;
-  if (!result.success) Deno.exit(result.code);
+    { stdio: "inherit" },
+  );
+  if (preflight.status !== 0) process.exit(preflight.status ?? 1);
 }
 function installedTypescriptCompiler(): string {
   const link = new URL("../node_modules/typescript", import.meta.url).pathname;
   let installed: string;
   try {
-    installed = Deno.realPathSync(link);
+    installed = realpathSync(link);
   } catch {
     installed = link;
   }
   const platform = `typescript-${process.platform}-${process.arch}`;
   return `${dirname(installed)}/@typescript/${platform}/lib/tsc`;
+}
+function denoBinary(): string {
+  return resolveOnPath("deno", process.env.PATH ?? "") ?? "deno";
 }
 function serverLauncher(name: string): string {
   return new URL(`../infra/server-exec/${name}`, import.meta.url).pathname;
@@ -95,7 +100,7 @@ const permissions = lane === "native" ? ["--allow-all"] : [
   // What each lane may spawn is decided in scripts/ci/lane-allow-run.ts, where
   // a test pins every list (#259).
   ...allowRunFlags(lane, {
-    execPath: Deno.execPath(),
+    execPath: denoBinary(),
     serverLauncher,
     workerLaunchers: [
       new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,
@@ -103,7 +108,7 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ],
     typescriptCompiler: installedTypescriptCompiler(),
     providerRealCli:
-      (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "").trim().length > 0,
+      (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0,
   }),
   // Provider conformance runs fixtures only: no --allow-net, so a stray network
   // call fails the lane.
@@ -116,7 +121,7 @@ const permissions = lane === "native" ? ["--allow-all"] : [
   // Owner opt-in only (BAKERY_PROVIDER_REAL_CLI): a real harness CLI needs to
   // reach its model provider. CI never sets the variable.
   ...(lane === "provider" &&
-      (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "").trim().length > 0
+      (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0
     ? ["--allow-net"]
     : []),
   ...(lane === "contract" ? [`--allow-write=${temporaryDirectory}`] : []),
@@ -163,45 +168,36 @@ const parallel = lane === "unit" ? ["--parallel"] : [];
 // afterwards was left by a killed worker or a call the wrapper cannot see, and
 // is reported and removed. BAKERY_TEST_TMP_STRICT=1 turns a non-empty root into
 // a failed run, which is how the temp hygiene rail checks the lane.
-const rootTool = async (...args: string[]) => {
-  const output = await new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-read",
-      `--allow-write=${temporaryDirectory}`,
+const rootTool = (...args: string[]) => {
+  const output = spawnSync(
+    process.execPath,
+    [
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/ci/test-temp-root.ts",
       ...args,
     ],
-    stdin: "null",
-    stdout: "piped",
-    stderr: "inherit",
-  }).output();
+    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+  );
   return {
-    code: output.code,
-    text: new TextDecoder().decode(output.stdout).trim(),
+    code: output.status ?? 1,
+    text: (output.stdout ?? "").trim(),
   };
 };
-const dockerRun: DockerRun = async (args) => {
-  try {
-    const output = await new Deno.Command("docker", {
-      args: [...args],
-      stdin: "null",
-      stdout: "piped",
-      stderr: "null",
-      signal: AbortSignal.timeout(180_000),
-    }).output();
-    return {
-      code: output.code,
-      text: new TextDecoder().decode(output.stdout),
-    };
-  } catch {
-    return { code: 127, text: "" };
+const dockerRun: DockerRun = (args) => {
+  const output = spawnSync("docker", [...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 180_000,
+  });
+  if (output.error !== undefined || output.status === null) {
+    return Promise.resolve({ code: 127, text: "" });
   }
+  return Promise.resolve({ code: output.status, text: output.stdout });
 };
 async function removeLaneStacks(registry: string): Promise<void> {
   let names: string[];
   try {
-    names = parseLaneStacks(await Deno.readTextFile(registry));
+    names = parseLaneStacks(await readFile(registry, "utf8"));
   } catch {
     return; // No fixture registered a stack.
   }
@@ -225,9 +221,9 @@ async function removeLaneStacks(registry: string): Promise<void> {
 // once there is one; a signal that comes before the test process starts means
 // it never starts. Either way the run reaches the sweep below.
 let received: "SIGINT" | "SIGTERM" | undefined;
-let testProcess: Deno.ChildProcess | undefined;
+let testProcess: ReturnType<typeof spawn> | undefined;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  Deno.addSignalListener(signal, () => {
+  process.on(signal, () => {
     received ??= signal;
     try {
       testProcess?.kill(signal);
@@ -238,7 +234,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 let laneRoot: string | undefined;
 if (lane === "unit") {
-  const created = await rootTool("create", temporaryDirectory);
+  const created = rootTool("create", temporaryDirectory);
   if (created.code === 0 && created.text.length > 0) laneRoot = created.text;
   else {console.error(
       "test temp root: could not create one; using the system temp dir",
@@ -252,37 +248,36 @@ if (lane === "unit") {
 let isolatedRoot: string | undefined;
 let isolatedEnv: Record<string, string> | undefined;
 if (ISOLATED_HOME_LANES.includes(lane)) {
-  const created = await rootTool("create", temporaryDirectory);
+  const created = rootTool("create", temporaryDirectory);
   if (created.code !== 0 || created.text.length === 0) {
     console.error(
       "lane HOME: could not create an isolated root; refusing to run",
     );
-    Deno.exit(3);
+    process.exit(3);
   }
   isolatedRoot = created.text;
-  const made = await rootTool("skeleton", temporaryDirectory, isolatedRoot);
+  const made = rootTool("skeleton", temporaryDirectory, isolatedRoot);
   if (made.code !== 0) {
     // The root exists but is not a home: it goes, and nothing runs in it.
-    await rootTool("sweep", temporaryDirectory, isolatedRoot);
+    rootTool("sweep", temporaryDirectory, isolatedRoot);
     console.error(
       "lane HOME: could not prepare the isolated home; refusing to run",
     );
-    Deno.exit(3);
+    process.exit(3);
   }
-  const operator = Deno.env.toObject();
+  const operator: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined) operator[name] = value;
+  }
   const askDeno = (operator.DENO_DIR ?? "").length === 0;
   const pinned = pinnedCaches({
     environment: operator,
     denoInfoDir: askDeno
       ? JSON.parse(
-        new TextDecoder().decode(
-          (await new Deno.Command(Deno.execPath(), {
-            args: ["info", "--json"],
-            stdin: "null",
-            stdout: "piped",
-            stderr: "null",
-          }).output()).stdout,
-        ),
+        spawnSync(denoBinary(), ["info", "--json"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).stdout,
       ).denoDir
       : undefined,
   });
@@ -300,7 +295,9 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
 const allowRunFlag = permissions.find((flag) =>
   flag === "--allow-run" || flag.startsWith("--allow-run=")
 );
-const laneAllowRun = allowRunFlag === undefined
+const laneAllowRun = lane === "native"
+  ? "(all)"
+  : allowRunFlag === undefined
   ? "(none)"
   : allowRunFlag === "--allow-run"
   ? "(all)"
@@ -320,7 +317,7 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
       : []),
     ...nodeRunnerFiles,
   ]]
-  : [Deno.execPath(), [
+  : [denoBinary(), [
     "test",
     "--preload",
     "tests/helpers/temp-cleanup-preload.ts",
@@ -329,45 +326,51 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     ...parallel,
     ...paths,
   ]];
-const command = new Deno.Command(program, {
-  args: programArguments,
-  ...(isolatedEnv !== undefined
+const startupPath = process.env.PATH ?? "";
+const lanePath = {
+  BAKERY_TEST_STARTUP_PATH: startupPath,
+  BAKERY_TEST_ALLOW_RUN: laneAllowRun,
+};
+const childEnvironment: Record<string, string | undefined> =
+  isolatedEnv !== undefined
     // The isolated lanes (#246) run with exactly this environment, plus the
     // two diagnostics of #229 that tell the test process which PATH and
     // --allow-run it was started with.
-    ? {
-      clearEnv: true,
-      env: {
-        ...isolatedEnv,
-        BAKERY_TEST_STARTUP_PATH: Deno.env.get("PATH") ?? "",
-        BAKERY_TEST_ALLOW_RUN: laneAllowRun,
-      },
-    }
+    ? { ...isolatedEnv, ...lanePath }
     : {
-      env: {
-        ...(laneRoot === undefined ? {} : { TMPDIR: laneRoot }),
-        BAKERY_TEST_STARTUP_PATH: Deno.env.get("PATH") ?? "",
-        BAKERY_TEST_ALLOW_RUN: laneAllowRun,
-      },
-    }),
-  stdout: "inherit",
-  stderr: "inherit",
-});
+      ...process.env,
+      ...(laneRoot === undefined ? {} : { TMPDIR: laneRoot }),
+      ...lanePath,
+    };
+const exitCodeOf = (
+  status: number | null,
+  signal: NodeJS.Signals | null,
+): number =>
+  status ?? 128 + (signal === null ? 1 : osConstants.signals[signal] ?? 1);
 let code: number;
 if (received !== undefined) {
   // Terminated before the tests started: they do not, and the roots go.
   code = received === "SIGINT" ? 130 : 143;
 } else {
-  testProcess = command.spawn();
+  testProcess = spawn(program, programArguments, {
+    env: childEnvironment,
+    stdio: "inherit",
+  });
   // A signal between the check above and the process existing.
   if (received !== undefined) testProcess.kill(received);
-  code = (await testProcess.status).code;
+  code = await new Promise<number>((resolve) => {
+    testProcess?.once(
+      "exit",
+      (status, signal) => resolve(exitCodeOf(status, signal)),
+    );
+    testProcess?.once("error", () => resolve(127));
+  });
 }
 if (isolatedRoot !== undefined) {
   // The compose stacks the lane's fixtures registered and left up (#246): a test
   // process that was killed cannot tear its own down, so the runner does, by name.
   await removeLaneStacks(laneEnvPaths(isolatedRoot).stacks);
-  const swept = await rootTool("sweep", temporaryDirectory, isolatedRoot);
+  const swept = rootTool("sweep", temporaryDirectory, isolatedRoot);
   try {
     const {
       anomaly,
@@ -412,7 +415,7 @@ if (isolatedRoot !== undefined) {
   }
 }
 if (laneRoot !== undefined) {
-  const swept = await rootTool("sweep", temporaryDirectory, laneRoot);
+  const swept = rootTool("sweep", temporaryDirectory, laneRoot);
   try {
     const { anomaly, anomalyTarget, leaked, prefixes, removeError } = JSON
       .parse(swept.text) as {
@@ -422,7 +425,7 @@ if (laneRoot !== undefined) {
         prefixes: Record<string, number>;
         removeError?: string;
       };
-    const strict = Deno.env.get("BAKERY_TEST_TMP_STRICT") === "1";
+    const strict = process.env.BAKERY_TEST_TMP_STRICT === "1";
     if (anomaly !== undefined) {
       // A lane root swapped for a link or a file: what a link points at is
       // neither swept nor listed, and the swap is never a clean run.
@@ -452,4 +455,4 @@ if (laneRoot !== undefined) {
     );
   }
 }
-Deno.exit(code);
+process.exit(code);

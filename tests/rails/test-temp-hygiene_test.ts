@@ -18,12 +18,9 @@ const SUBSET = [
 Deno.test("a unit lane run leaves nothing behind in the temp dir", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
-    const run = await new Deno.Command(Deno.execPath(), {
+    const run = await new Deno.Command("node", {
       args: [
-        "run",
-        "--allow-env",
-        "--allow-read",
-        "--allow-run",
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         "scripts/run-tests.ts",
         "unit",
         ...SUBSET,
@@ -113,12 +110,9 @@ Deno.test("the root tool sweeps only a lane root it made, and refuses anything e
 async function runUnitLane(files: string[], strict: boolean) {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
-    const run = await new Deno.Command(Deno.execPath(), {
+    const run = await new Deno.Command("node", {
       args: [
-        "run",
-        "--allow-env",
-        "--allow-read",
-        "--allow-run",
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         "scripts/run-tests.ts",
         "unit",
         ...files,
@@ -394,12 +388,9 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
     const base = await Deno.makeTempDir({ prefix: "bkl-" });
     let pid = 0;
     try {
-      const runner = new Deno.Command(Deno.execPath(), {
+      const runner = new Deno.Command("node", {
         args: [
-          "run",
-          "--allow-env",
-          "--allow-read",
-          "--allow-run",
+          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
           "scripts/run-tests.ts",
           "unit",
           "tests/unit/fixtures/wait-for-signal.fixture.ts",
