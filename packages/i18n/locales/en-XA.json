@@ -9767,7 +9767,16 @@
   "tasks.run.retry.forStep": "⟦{label}: {step} ŧëš⟧",
   "tasks.run.retry.refused": "⟦Ɓàķëŕÿ çàñ'ŧ ŧŕÿ ŧĥïš šŧëþ àĝàïñ. Šŧàŕŧ à ñëŵ ŕûñ ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.run.retry.worked": "⟦{step} ŵôŕķëð ŧĥïš ŧïɱë. ŧëšŧ ç⟧",
-  "auth.invitation.signInTitle": "⟦Šïĝñ ïñ ŧô ĵôïñ {organization} ŧëšŧ çôþ⟧",
+  "shell.navigation.collapseSidebar": "⟦Çôļļàþšë šïðëƀàŕ ŧëš⟧",
+  "shell.navigation.commandActions": "⟦Àçŧïôñš…⟧",
+  "shell.navigation.commandEmpty": "⟦Ñôŧĥïñĝ ɱàŧçĥëš \"{query}\". ŧëšŧ çô⟧",
+  "shell.navigation.commandGoTo": "⟦Ĝô ŧô⟧",
+  "shell.navigation.commandLabel": "⟦Šëàŕçĥ çôɱɱàñðš ôŕ šçŕëëñš… ŧëšŧ çô⟧",
+  "shell.navigation.expandSidebar": "⟦Ëẋþàñð šïðëƀàŕ ŧë⟧",
+  "shell.navigation.newShort": "⟦Ñëŵ⟧",
+  "shell.navigation.search": "⟦Šëàŕçĥ…⟧",
+  "shell.navigation.searchCommands": "⟦Šëàŕçĥ çôɱɱàñðš ŧëš⟧",
+  "shell.navigation.inbox": "⟦Ïñƀôẋ⟧",
   "auth.invitation.lead": "⟦{inviter} ïñṽïŧëð {email} àš {role}. {summary} ŧëšŧ çôþÿ ŧëšŧ⟧",
   "auth.invitation.leadWithoutInviter": "⟦{email} ïš ïñṽïŧëð àš {role}. {summary} ŧëšŧ çôþÿ ŧ⟧",
   "auth.invitation.signInLead": "⟦{inviter} ïñṽïŧëð ÿôû àš {role}. Šïĝñ ïñ ŵïŧĥ ŧĥë ïñṽïŧëð ëɱàïļ ŧô àççëþŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
@@ -9778,5 +9787,6 @@
   "auth.signIn.passkeyPending": "⟦Ƒôļļôŵ ÿôûŕ ðëṽïçë’š þŕôɱþŧ… ŧëšŧ çô⟧",
   "auth.signIn.passwordDivider": "⟦ôŕ ŵïŧĥ ÿôûŕ þàššŵôŕð ŧëšŧŧ⟧",
   "auth.signIn.passkeyUnsupported": "⟦Ŧĥïš ƀŕôŵšëŕ çàñ’ŧ ûšë à þàššķëÿ. Šïĝñ ïñ ŵïŧĥ ÿôûŕ þàššŵôŕð ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "auth.signIn.passkeyFailed": "⟦Ŧĥàŧ þàššķëÿ ðïðñ’ŧ šïĝñ ÿôû ïñ. Ŧŕÿ àĝàïñ ôŕ ûšë ÿôûŕ þàššŵôŕð. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "auth.signIn.passkeyFailed": "⟦Ŧĥàŧ þàššķëÿ ðïðñ’ŧ šïĝñ ÿôû ïñ. Ŧŕÿ àĝàïñ ôŕ ûšë ÿôûŕ þàššŵôŕð. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "auth.invitation.signInTitle": "⟦Šïĝñ ïñ ŧô ĵôïñ {organization} ŧëšŧ çôþ⟧"
 }

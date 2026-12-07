@@ -18,6 +18,7 @@ export type ApplicationRailItem = {
    */
   disabled?: boolean;
   disabledHint?: ReactNode;
+  badge?: ReactNode;
   /**
    * Names a run of items that belong to someone else, such as the pages a
    * plugin adds: consecutive items with the same `group` sit under one small
@@ -64,8 +65,7 @@ export function ApplicationRail({
 }: ApplicationRailProps) {
   const renderItem = (item: ApplicationRailItem) => {
     const iconOnly = variant === "compact" && item.icon ? "true" : undefined;
-    const tooltip = variant === "compact" && item.group !== undefined &&
-        typeof item.label === "string"
+    const tooltip = variant === "compact" && typeof item.label === "string"
       ? item.label
       : undefined;
     if (item.disabled) {
@@ -75,6 +75,7 @@ export function ApplicationRail({
             aria-disabled="true"
             className="bakery-application-rail__link"
             data-icon-only={iconOnly}
+            title={tooltip}
           >
             <span className="bakery-application-rail__lead">
               {item.icon}
@@ -108,6 +109,13 @@ export function ApplicationRail({
         >
           {item.icon}
           <span className="bakery-application-rail__label">{item.label}</span>
+          {item.badge
+            ? (
+              <span className="bakery-application-rail__hint">
+                {item.badge}
+              </span>
+            )
+            : null}
         </a>
       </li>
     );

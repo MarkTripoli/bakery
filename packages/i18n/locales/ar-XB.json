@@ -9767,7 +9767,16 @@
   "tasks.run.retry.forStep": "⟪{label}: {step}⟫",
   "tasks.run.retry.refused": "⟪Bakery can't try this step again. Start a new run instead.⟫",
   "tasks.run.retry.worked": "⟪{step} worked this time.⟫",
-  "auth.invitation.signInTitle": "⟪Sign in to join {organization}⟫",
+  "shell.navigation.collapseSidebar": "⟪Collapse sidebar⟫",
+  "shell.navigation.commandActions": "⟪Actions⟫",
+  "shell.navigation.commandEmpty": "⟪Nothing matches \"{query}\".⟫",
+  "shell.navigation.commandGoTo": "⟪Go to⟫",
+  "shell.navigation.commandLabel": "⟪Search commands or screens…⟫",
+  "shell.navigation.expandSidebar": "⟪Expand sidebar⟫",
+  "shell.navigation.newShort": "⟪New⟫",
+  "shell.navigation.search": "⟪Search⟫",
+  "shell.navigation.searchCommands": "⟪Search commands⟫",
+  "shell.navigation.inbox": "⟪Inbox⟫",
   "auth.invitation.lead": "⟪{inviter} invited {email} as {role}. {summary}⟫",
   "auth.invitation.leadWithoutInviter": "⟪{email} is invited as {role}. {summary}⟫",
   "auth.invitation.signInLead": "⟪{inviter} invited you as {role}. Sign in with the invited email to accept.⟫",
@@ -9778,5 +9787,6 @@
   "auth.signIn.passkeyPending": "⟪Follow your device’s prompt…⟫",
   "auth.signIn.passwordDivider": "⟪or with your password⟫",
   "auth.signIn.passkeyUnsupported": "⟪This browser can’t use a passkey. Sign in with your password instead.⟫",
-  "auth.signIn.passkeyFailed": "⟪That passkey didn’t sign you in. Try again or use your password.⟫"
+  "auth.signIn.passkeyFailed": "⟪That passkey didn’t sign you in. Try again or use your password.⟫",
+  "auth.invitation.signInTitle": "⟪Sign in to join {organization}⟫"
 }

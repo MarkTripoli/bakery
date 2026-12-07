@@ -29,6 +29,7 @@ import {
 } from "../helpers/funded-model-job.ts";
 import { implement, plan } from "../helpers/real-inngest-plan.ts";
 import { registerLaneStack } from "../helpers/lane-stack-registry.ts";
+import { SERVER_DISPATCH_IN_CONTAINER } from "../helpers/server-dispatch.ts";
 
 export type SeededWorkflow = {
   organizationId: string;
@@ -1695,7 +1696,7 @@ export function createRealInngestStack(
         "sh",
         "-eu",
         "-c",
-        'export BAKERY_APP_DATABASE_URL="postgres://bakery_app:$BAKERY_LOCAL_APP_PASSWORD@postgres:5432/bakery"; exec deno run --allow-env --allow-net apps/server/src/dispatch.ts',
+        SERVER_DISPATCH_IN_CONTAINER,
       ]);
       await waitDispatchReady();
     },

@@ -22,12 +22,9 @@ async function moduleCache(): Promise<string> {
 }
 
 async function runLane(lane: string, env: Record<string, string>) {
-  const run = await new Deno.Command(Deno.execPath(), {
+  const run = await new Deno.Command("node", {
     args: [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-run",
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",
       lane,
       `tests/${lane}/lane-home-is-isolated_test.ts`,
@@ -86,7 +83,8 @@ for (const lane of ["security", "integration", "e2e"]) {
 Deno.test("the lane runner isolates exactly the lanes the module names", async () => {
   const source = await Deno.readTextFile("scripts/run-tests.ts");
   assert(source.includes("ISOLATED_HOME_LANES.includes(lane)"));
-  assert(source.includes("clearEnv: true"));
+  assert(source.includes("isolatedEnv !== undefined"));
+  assert(source.includes("...isolatedEnv, ...lanePath"));
   assert(source.includes("isolatedLaneEnvironment("));
 });
 
@@ -131,12 +129,9 @@ async function waitFor(
 Deno.test("a lane that writes into its HOME is told how many entries it wrote", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
   try {
-    const run = await new Deno.Command(Deno.execPath(), {
+    const run = await new Deno.Command("node", {
       args: [
-        "run",
-        "--allow-env",
-        "--allow-read",
-        "--allow-run",
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         "scripts/run-tests.ts",
         "security",
         `${FIXTURES}/writes-home.fixture.ts`,
@@ -165,12 +160,9 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
     const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
     const marker = join(tmp, "marker");
     try {
-      const child = new Deno.Command(Deno.execPath(), {
+      const child = new Deno.Command("node", {
         args: [
-          "run",
-          "--allow-env",
-          "--allow-read",
-          "--allow-run",
+          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
           "scripts/run-tests.ts",
           "security",
           `${FIXTURES}/sleeps.fixture.ts`,
@@ -211,12 +203,9 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
 }
 
 Deno.test("the runner refuses to run when it cannot make an isolated root", async () => {
-  const run = await new Deno.Command(Deno.execPath(), {
+  const run = await new Deno.Command("node", {
     args: [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-run",
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",
       "security",
       `${FIXTURES}/writes-home.fixture.ts`,
@@ -387,7 +376,7 @@ Deno.test("the runner sweeps the root of a skeleton it could not make before it 
   );
   assert(
     branch.indexOf('rootTool("sweep"') > 0 &&
-      branch.indexOf('rootTool("sweep"') < branch.indexOf("Deno.exit(3)"),
+      branch.indexOf('rootTool("sweep"') < branch.indexOf("process.exit(3)"),
   );
 });
 

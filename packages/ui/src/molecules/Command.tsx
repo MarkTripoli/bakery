@@ -1,4 +1,11 @@
-import { Fragment, type ReactNode, useId, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 import "../data.css";
 
@@ -15,6 +22,8 @@ export type CommandProps = {
   inputLabel: string;
   items: CommandItem[];
   onRun?: (id: string) => void;
+  onClose?: () => void;
+  overlay?: boolean;
   onQueryChange?: (query: string) => void;
   open?: boolean;
   query?: string;
@@ -28,8 +37,10 @@ export function Command(
     inputLabel,
     items,
     onRun,
+    onClose,
     onQueryChange,
     open = true,
+    overlay = false,
     query,
     scope,
     variant = "global",
@@ -38,6 +49,15 @@ export function Command(
   const [internalSearch, setInternalSearch] = useState("");
   const [focusWithin, setFocusWithin] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!overlay || !open) return;
+    const opener = document.activeElement;
+    inputRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [overlay, open]);
   const instanceId = useId();
   const listId = `${instanceId}-list`;
   const rowId = (id: string) => `${instanceId}-row-${id}`;
@@ -83,9 +103,10 @@ export function Command(
       />
     );
   }
-  return (
+  const panel = (
     <section
       aria-label={scope ? `${scope} commands` : "Commands"}
+      aria-modal={overlay || undefined}
       className={`ui-command ui-command--${variant}`}
       data-state={resolvedState}
       data-variant={variant}
@@ -98,7 +119,23 @@ export function Command(
       }}
       onFocusCapture={() => setFocusWithin(true)}
       onKeyDown={(event) => {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (overlay && event.key === "Escape") {
+          event.preventDefault();
+          onClose?.();
+        } else if (overlay && event.key === "Tab") {
+          const focusable = event.currentTarget.querySelectorAll<HTMLElement>(
+            "input, button:not(:disabled)",
+          );
+          const first = focusable.item(0);
+          const last = focusable.item(focusable.length - 1);
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
           moveActive(
             event.key === "ArrowDown" ? 1 : -1,
@@ -123,6 +160,7 @@ export function Command(
           aria-label={inputLabel}
           placeholder={inputLabel}
           autoComplete="off"
+          ref={inputRef}
           onChange={(event) => {
             const next = event.currentTarget.value;
             setActiveId(null);
@@ -169,4 +207,16 @@ export function Command(
       </ul>
     </section>
   );
+  return overlay
+    ? (
+      <div
+        className="ui-command-overlay"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose?.();
+        }}
+      >
+        {panel}
+      </div>
+    )
+    : panel;
 }

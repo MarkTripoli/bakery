@@ -7,10 +7,9 @@
   .bakery-application-rail__link[data-icon-only="true"]
   .bakery-application-rail__label,
 .bakery-application-rail--compact .bakery-application-rail__hint,
-.bakery-sidebar--compact .bakery-sidebar__product,
 .bakery-page-header--tabsOnly .ui-heading,
 .bakery-user-menu--compact .bakery-user-menu__name,
-.bakery-workspace-switcher--compact .bakery-workspace-switcher__name {
+.bakery-workspace-switcher--compact .bakery-workspace-switcher__text {
   block-size: 1px;
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
@@ -43,13 +42,13 @@
   align-items: center;
   border-radius: var(--radius-sm);
   box-sizing: border-box;
-  color: inherit;
+  color: var(--ink-secondary);
   display: flex;
   flex-wrap: wrap;
-  font: var(--text-body);
-  gap: var(--space-0-5) var(--space-3);
-  min-block-size: var(--size-field);
-  padding-block: var(--space-1-5);
+  font: var(--text-list);
+  gap: var(--space-0-5) var(--space-2-5);
+  min-block-size: calc(var(--space-6) + var(--space-1-5));
+  padding-block: var(--space-1);
   padding-inline: var(--space-2-5);
   text-decoration: none;
 }
@@ -95,7 +94,7 @@
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: var(--space-0-5) var(--space-3);
+  gap: var(--space-0-5) var(--space-2-5);
   min-inline-size: 0;
 }
 
@@ -116,7 +115,8 @@
 }
 
 a.bakery-application-rail__link:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-hover);
+  color: var(--ink-primary);
 }
 
 .bakery-application-rail__link[aria-disabled="true"] {
@@ -133,7 +133,7 @@ a.bakery-application-rail__link:hover {
 
 .bakery-application-rail__link[aria-current="page"] {
   background: var(--bg-selected);
-  color: var(--accent);
+  color: var(--ink-primary);
   font: var(--text-list);
 }
 
@@ -170,14 +170,14 @@ a.bakery-application-rail__link:hover {
   min-block-size: 100%;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  padding: var(--space-4) var(--space-3);
+  padding: calc(var(--space-3) + var(--space-0-5)) var(--space-2-5);
 }
 
 .bakery-sidebar--compact {
   align-items: stretch;
-  inline-size: auto;
+  inline-size: var(--layout-sidebar-collapsed);
   min-inline-size: var(--layout-sidebar-collapsed);
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1-5);
 }
 
 .bakery-sidebar--drawer {
@@ -187,49 +187,99 @@ a.bakery-application-rail__link:hover {
   padding: var(--space-0);
 }
 
-.bakery-sidebar__brand {
+.bakery-sidebar__top {
   align-items: center;
-  border-radius: var(--radius-sm);
-  color: var(--ink-primary);
   display: flex;
-  flex: none;
-  gap: var(--space-3);
-  min-block-size: var(--space-10);
-  padding-inline: var(--space-2);
-  text-decoration: none;
+  gap: var(--space-1-5);
+  justify-content: space-between;
 }
 
-.bakery-sidebar--compact .bakery-sidebar__brand {
-  justify-content: center;
-}
-
-.bakery-sidebar__brand .ui-logo-mark--compact {
-  flex: none;
-}
-
-.bakery-sidebar__brand .ui-logo-mark--compact img {
-  block-size: 28px; /* 5J-0 brand mark */
-  inline-size: 28px;
-}
-
-.bakery-sidebar__product {
-  font: var(--type-brand-small);
-  white-space: nowrap;
-}
-
-.bakery-sidebar--labelled .bakery-sidebar__brand,
-.bakery-sidebar--drawer .bakery-sidebar__brand {
-  container: bakery-brand / inline-size;
-}
-
-@container bakery-brand (max-width: 104px) {
-  .bakery-sidebar__product {
-    display: none;
-  }
+.bakery-sidebar--compact .bakery-sidebar__top {
+  flex-direction: column;
 }
 
 .bakery-sidebar__workspace {
-  padding-block: var(--space-1);
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.bakery-sidebar__actions {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.bakery-sidebar__action {
+  align-items: center;
+  background: transparent;
+  border: var(--border-none);
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+  color: var(--ink-muted);
+  cursor: pointer;
+  display: flex;
+  font: var(--text-list);
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: calc(var(--space-6) + var(--space-1-5));
+  padding-inline: var(--space-2-5);
+  text-align: start;
+}
+
+.bakery-sidebar__action:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.bakery-sidebar__action--primary {
+  background: var(--bg-subtle);
+  color: var(--ink-strong);
+}
+
+.bakery-sidebar__action--primary:hover {
+  background: var(--bg-hover-strong);
+  color: var(--ink-strong);
+}
+
+.bakery-sidebar__action:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+.bakery-sidebar__action-label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bakery-sidebar__action-hint {
+  color: var(--ink-muted);
+  flex: none;
+  font: var(--text-small);
+  font-family: var(--font-mono);
+}
+
+.bakery-sidebar--compact .bakery-sidebar__action {
+  justify-content: center;
+  padding-inline: var(--space-0);
+}
+
+.bakery-sidebar--compact .bakery-sidebar__action-label,
+.bakery-sidebar--compact .bakery-sidebar__action-hint {
+  display: none;
+}
+
+.bakery-sidebar__footer .ui-inline {
+  flex-wrap: nowrap;
+}
+
+.bakery-sidebar--compact .bakery-sidebar__footer .ui-stack {
+  align-items: center;
+}
+
+.bakery-sidebar__footer .bakery-user-menu {
+  flex: 1 1 auto;
 }
 
 .bakery-sidebar--labelled .bakery-sidebar__workspace,
@@ -239,14 +289,9 @@ a.bakery-application-rail__link:hover {
   container: bakery-account / inline-size;
 }
 
-.bakery-workspace-switcher__narrow-glyph {
-  display: none;
-  flex: none;
-}
-
 @container bakery-account (max-width: 104px) {
   .bakery-user-menu__name,
-  .bakery-workspace-switcher__name {
+  .bakery-workspace-switcher__text {
     block-size: 1px;
     clip: rect(0 0 0 0);
     clip-path: inset(50%);
@@ -254,10 +299,6 @@ a.bakery-application-rail__link:hover {
     overflow: hidden;
     position: absolute;
     white-space: nowrap;
-  }
-
-  .bakery-workspace-switcher__narrow-glyph {
-    display: flex;
   }
 
   .bakery-user-menu__trigger,
@@ -365,13 +406,43 @@ a.bakery-application-rail__link:hover {
   flex: none;
 }
 
-.bakery-workspace-switcher__name {
+.bakery-workspace-switcher__badge {
+  align-items: center;
+  background: var(--ink-primary);
+  block-size: calc(var(--space-5) + var(--space-0-5));
+  border-radius: var(--radius-sm);
+  color: var(--bg-workspace);
+  display: flex;
+  flex: none;
+  inline-size: calc(var(--space-5) + var(--space-0-5));
+  justify-content: center;
+}
+
+.bakery-workspace-switcher__text {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.bakery-workspace-switcher__name {
+  color: var(--ink-primary);
   font: var(--text-list);
+  font-weight: var(--weight-semibold);
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.bakery-workspace-switcher__product {
+  color: var(--ink-muted);
+  font: var(--text-small);
+  white-space: nowrap;
+}
+
+.bakery-workspace-switcher__trigger:hover {
+  background: var(--bg-hover);
 }
 
 /* 5J-0 footer avatar: neutral initials disc, not the selection tint. */
@@ -568,7 +639,7 @@ a.bakery-application-rail__link:hover {
 /* Bottom tab bar: ruled above, 4px/12px padding, 52px items with an 18px
    icon over an 11/20 label (E8-0). */
 .bakery-bottom-nav {
-  background: var(--bg-workspace);
+  background: var(--bg-panel);
   border-block-start: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   min-inline-size: 0;
@@ -599,13 +670,13 @@ a.bakery-application-rail__link:hover {
   cursor: pointer;
   font: inherit;
   border-radius: var(--radius-sm);
-  color: var(--ink-secondary);
+  color: var(--ink-muted);
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-1);
   justify-content: center;
-  min-block-size: 52px; /* E8-0 tab item */
+  min-block-size: calc(var(--space-10) + var(--space-2) + var(--space-0-5));
   min-inline-size: 0;
   padding: var(--space-0);
   text-decoration: none;
@@ -620,7 +691,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-bottom-nav__link[aria-current="page"] {
-  color: var(--accent);
+  color: var(--ink-primary);
 }
 
 .bakery-bottom-nav__link[aria-disabled="true"] {
@@ -1259,7 +1330,7 @@ a.bakery-application-rail__link:hover {
   .bakery-application-rail__link,
   .bakery-section-navigation__link,
   .bakery-section-navigation__summary,
-  .bakery-sidebar__brand {
+  .bakery-sidebar__action {
     min-block-size: var(--target-min);
     min-inline-size: var(--target-min);
   }

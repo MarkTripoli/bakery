@@ -363,10 +363,14 @@ test(
   async ({ page }, testInfo) => {
     await mockComposer(page);
     await page.goto("/tasks");
-    await page.getByRole("banner").getByRole("link", {
-      name: "New task",
-      exact: true,
-    }).click();
+    await (testInfo.project.name === "mobile"
+      ? page.locator(".bakery-bottom-nav").getByRole("button", {
+        name: "New",
+        exact: true,
+      })
+      : page.locator(".bakery-sidebar").getByRole("button", {
+        name: "New task",
+      })).click();
     await expect(page).toHaveURL(/\/tasks\/new$/);
     await expect(form(page)).toBeVisible();
     if (testInfo.project.name === "mobile") {
@@ -1201,33 +1205,27 @@ test(
   },
 );
 
-for (const width of [390, 1024]) {
-  test(
-    `active New task action retains its button frame at ${width}px coarse`,
-    async ({ page }, testInfo) => {
-      test.skip(
-        testInfo.project.name !== "mobile",
-        "Coarse pointer project only",
-      );
-      await page.setViewportSize({ width, height: 844 });
-      await mockComposer(page);
-      await page.goto("/tasks/new");
-      await expect(form(page)).toBeVisible();
-      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
-        .toBe(true);
-      // The top bar's action; the empty list offers its own New task link too.
-      const action = page.getByRole("banner").getByRole("link", {
-        name: "New task",
-        exact: true,
-      });
-      await expect(action).toHaveAttribute("aria-current", "page");
-      await expect(action).toHaveClass(/ui-link--primary(?:Button|Icon)/);
-      const box = await action.boundingBox();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-    },
-  );
-}
+test(
+  "the phone New tab is a touch-sized button on the Work screen",
+  async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "mobile",
+      "Coarse pointer project only",
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockComposer(page);
+    await page.goto("/tasks");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
+      .toBe(true);
+    const tab = page.locator(".bakery-bottom-nav").getByRole("button", {
+      name: "New",
+      exact: true,
+    });
+    const box = await tab.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  },
+);
 
 test("reduced motion removes composer transitions", async ({ page }) => {
   await mockComposer(page);
