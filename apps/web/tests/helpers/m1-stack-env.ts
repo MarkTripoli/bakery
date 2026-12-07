@@ -163,14 +163,6 @@ export function stateScriptEnvironment(
   return environment;
 }
 
-/**
- * The child environment for the owner-database helper
- * (`tests/helpers/m1-stack-db.ts`): the allow-listed ambient variables, any
- * `DENO_*` variable the Deno CLI needs (`DENO_DIR`), and the owner
- * `DATABASE_URL`. `readDatabaseConfig(env, "owner")` reads that one key, so
- * nothing else of the spec's environment (the owner password, the auth
- * secret, a stray proof variable) reaches the helper.
- */
 export function databaseHelperEnvironment(
   ambient: Readonly<Record<string, string | undefined>>,
   databaseUrl: string,
@@ -178,10 +170,9 @@ export function databaseHelperEnvironment(
   const environment: Record<string, string> = {};
   for (const [name, value] of Object.entries(ambient)) {
     if (value === undefined) continue;
-    if (
-      (AMBIENT_ENV_NAMES as readonly string[]).includes(name) ||
-      name.startsWith("DENO_")
-    ) environment[name] = value;
+    if ((AMBIENT_ENV_NAMES as readonly string[]).includes(name)) {
+      environment[name] = value;
+    }
   }
   environment.DATABASE_URL = databaseUrl;
   return environment;

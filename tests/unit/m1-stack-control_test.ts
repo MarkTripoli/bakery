@@ -441,7 +441,6 @@ Deno.test("the owner-database child never receives the spec's secrets (review F1
     BAKERY_REAL_API_M1: "1",
     PATH: "/usr/bin:/bin",
     HOME: "/home/proof",
-    DENO_DIR: "/home/proof/.cache/deno",
     BETTER_AUTH_SECRET: "AMBIENT-AUTH-SECRET",
     BAKERY_SCRIPTED_COORDINATOR_DIR: "/ambient/scripted",
   };
@@ -454,7 +453,6 @@ Deno.test("the owner-database child never receives the spec's secrets (review F1
     for (const call of calls) {
       assertEquals(Object.keys(call.env).sort(), [
         "DATABASE_URL",
-        "DENO_DIR",
         "HOME",
         "PATH",
       ]);

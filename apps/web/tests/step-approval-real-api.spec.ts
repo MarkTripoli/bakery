@@ -12,7 +12,11 @@ const shotDirectory = process.env.BAKERY_W1_SHOTS ?? "";
 const helper = (name: string) =>
   fileURLToPath(new URL(`../../../tests/helpers/${name}.ts`, import.meta.url));
 
-function deno(file: string, args: string[], env: Record<string, string> = {}) {
+function helperScript(
+  file: string,
+  args: string[],
+  env: Record<string, string> = {},
+) {
   return runScript(helper(file), [...args], { env: env });
 }
 
@@ -158,7 +162,7 @@ async function waiting(page: Page): Promise<{ task: Task; runId: string }> {
     workflowVersionId: versionId,
     executionMode: "cloud_only",
   });
-  deno("web-step-approval-seed", [run.id, SIGN_OFF, PROMPT]);
+  helperScript("web-step-approval-seed", [run.id, SIGN_OFF, PROMPT]);
   await page.goto(`/tasks/${task.id}`);
   return { task, runId: run.id };
 }
@@ -179,9 +183,10 @@ async function approvals(page: Page, taskId: string) {
 test.describe.configure({ mode: "serial" });
 test.beforeAll(() => {
   if (!realApi) return;
-  deno("web-auth-seed", [email], { WEB_AUTH_SEED_PASSWORD: password });
+  helperScript("web-auth-seed", [email], { WEB_AUTH_SEED_PASSWORD: password });
   seeded = JSON.parse(
-    deno("web-conversation-seed", [email]).trim().split("\n").at(-1) ?? "null",
+    helperScript("web-conversation-seed", [email]).trim().split("\n").at(-1) ??
+      "null",
   ) as Seeded;
 });
 

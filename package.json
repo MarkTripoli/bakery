@@ -28,7 +28,7 @@
     "test:load": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts load",
     "test:recovery": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts recovery",
     "test:browser": "playwright test --config tests/browser/playwright.config.ts",
-    "verify:backend": "deno run --allow-env --allow-read --allow-write --allow-run scripts/verify-backend.ts",
+    "verify:backend": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-backend.ts",
     "test:security": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts security",
     "contracts:generate": "deno run --allow-env --allow-read --allow-write --allow-run=git scripts/generate-contracts.ts",
     "contracts:check": "deno run --allow-env --allow-read --allow-run=git scripts/generate-contracts.ts --check",
