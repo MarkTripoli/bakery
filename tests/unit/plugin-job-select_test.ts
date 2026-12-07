@@ -1,4 +1,9 @@
 import { assertEquals } from "@std/assert";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import {
   jobCommand,
   PLUGIN_JOB_CAPABILITY,
@@ -101,12 +106,11 @@ Deno.test("only the exact flag value 1 enables a runtime", async () => {
   }
 });
 
-Deno.test("the job command is the configured runner, or a locked-down deno, then the entry under /code", () => {
+Deno.test("the job command is the configured runner, or a locked-down node, then the entry under /code", () => {
   assertEquals(jobCommand({}, "jobs/a.js"), [
-    "deno",
-    "run",
-    "--no-prompt",
-    "--no-remote",
+    "node",
+    "--permission",
+    "--allow-fs-read=/code",
     "/code/jobs/a.js",
   ]);
   assertEquals(
@@ -115,8 +119,30 @@ Deno.test("the job command is the configured runner, or a locked-down deno, then
   );
   assertEquals(
     jobCommand({ BAKERY_PLUGIN_JOB_COMMAND: "   " }, "x.js")[0],
-    "deno",
+    "node",
   );
+});
+
+Deno.test("the default job command runs the entry and lets it read only its own code", async () => {
+  const root = await mkdtemp(join(tmpdir(), "plugin-command-"));
+  try {
+    const mount = join(root, "code");
+    await mkdir(mount);
+    await writeFile(join(root, "outside.txt"), "outside");
+    await writeFile(
+      join(mount, "main.js"),
+      `let outside = "read";
+try { require("node:fs").readFileSync(${
+        JSON.stringify(join(root, "outside.txt"))
+      }); } catch (error) { outside = error.code; }
+console.log("job ran, outside " + outside);`,
+    );
+    const [program, ...args] = jobCommand({}, "main.js", mount);
+    const { stdout } = await promisify(execFile)(program, args);
+    assertEquals(stdout.trim(), "job ran, outside ERR_ACCESS_DENIED");
+  } finally {
+    await rm(root, { recursive: true });
+  }
 });
 
 Deno.test("the capability a worker advertises is the one the action requires", async () => {

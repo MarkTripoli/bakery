@@ -57,10 +57,6 @@ export async function selectPluginRuntime(
   return { kind: "none", reasons };
 }
 
-/**
- * The command that runs a job's entry inside the boundary; the entry sits under
- * the directory the runtime mounts the code at.
- */
 export function jobCommand(
   env: Readonly<Record<string, string | undefined>>,
   entry: string,
@@ -69,7 +65,7 @@ export function jobCommand(
   const configured = (env.BAKERY_PLUGIN_JOB_COMMAND ?? "").trim();
   const base = configured.length > 0
     ? configured.split(/\s+/)
-    : ["deno", "run", "--no-prompt", "--no-remote"];
+    : ["node", "--permission", `--allow-fs-read=${mount}`];
   return [...base, `${mount}/${entry}`];
 }
 
