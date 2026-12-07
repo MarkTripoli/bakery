@@ -30,6 +30,9 @@ import {
   storagePath,
   verifyStorage,
 } from "../helpers/skill-storage-settings.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
 
 const ACCESS_CANARY = "AKIA-access-canary-0123456789";
 const SECRET_CANARY = "secret-canary-abcdefghijklmnopqrstuvwxyz";
@@ -263,7 +266,7 @@ Deno.test("no input or stored value redirects the S3 client; the endpoint stays 
     crypto.randomUUID(),
     "0".repeat(64),
   );
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   try {
     // The contract has no endpoint, backend or host field.
     for (
@@ -340,12 +343,12 @@ Deno.test("no input or stored value redirects the S3 client; the endpoint stays 
   } finally {
     await fake.close();
     await storage.finish();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("an unreadable credential fails closed with fixed codes and no content", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const storage = await openSkillStorageFixture({ skillFileRoot: root });
   const key = skillObjectKey(
     crypto.randomUUID(),
@@ -356,9 +359,9 @@ Deno.test("an unreadable credential fails closed with fixed codes and no content
     await savedStorage(storage, storageBody({ accessKeyId: ACCESS_CANARY }));
     await pointStorage(storage, { backend: "r2" });
     // A different key cannot open the stored version.
-    const otherDirectory = await Deno.makeTempDir();
+    const otherDirectory = await makeTempDir();
     const otherFile = `${otherDirectory}/key`;
-    await Deno.writeFile(
+    await writeFile(
       otherFile,
       crypto.getRandomValues(new Uint8Array(32)),
       {
@@ -387,16 +390,16 @@ Deno.test("an unreadable credential fails closed with fixed codes and no content
         store.close();
       }
     } finally {
-      await Deno.remove(otherDirectory, { recursive: true });
+      await rm(otherDirectory, { recursive: true });
     }
   } finally {
     await storage.finish();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("worker config excludes storage references and provider failures cannot expose credentials", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   try {
     // Legacy variables an operator might still export are never forwarded.
     const env = {
@@ -405,7 +408,7 @@ Deno.test("worker config excludes storage references and provider failures canno
     };
     const services = createStackServices({
       mode: "dev",
-      root: Deno.cwd() + "/",
+      root: process.cwd() + "/",
       inherited: {
         ...env,
         PATH: "/usr/bin",
@@ -427,7 +430,7 @@ Deno.test("worker config excludes storage references and provider failures canno
     const worker = JSON.stringify(readRuntimeConfig(env, "worker"));
     assertEquals(worker.includes(root), false);
     assertEquals(worker.includes("r2Storage"), false);
-    const workerLauncher = await Deno.readTextFile("apps/worker/package.json");
+    const workerLauncher = await readFile("apps/worker/package.json", "utf8");
     for (const prefix of legacyStoragePrefixes) {
       assertEquals(workerLauncher.includes(prefix), false);
     }
@@ -477,6 +480,6 @@ Deno.test("worker config excludes storage references and provider failures canno
       client.destroy();
     }
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

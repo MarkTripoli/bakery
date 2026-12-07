@@ -15,6 +15,9 @@ import {
 } from "../helpers/codex-harness.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import { nativeCaptureFixture } from "../helpers/harness-conformance.ts";
+import { chmod, readFile, rm, stat, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -95,7 +98,7 @@ async function waitUntilCodexStarts(
   const { promise: started, resolve } = Promise.withResolvers<void>();
   const poll = setInterval(async () => {
     try {
-      await Deno.stat(markerPath);
+      await stat(markerPath);
       clearInterval(poll);
       clearTimeout(failSafe);
       resolve();
@@ -113,7 +116,7 @@ async function waitUntilCodexStarts(
 
 async function assertCodexStarted(markerPath: string): Promise<void> {
   try {
-    await Deno.stat(markerPath);
+    await stat(markerPath);
   } catch {
     throw new Error("CODEX_HARNESS_START_MARKER_TIMEOUT");
   }
@@ -268,13 +271,13 @@ Deno.test({
     const scratch = await prepareScratchRepository("bakery-issue58-env-");
     const envDump = `${scratch.dir}/child-env.txt`;
     const fakeCodex = `${scratch.dir}/fake-codex`;
-    await Deno.writeTextFile(
+    await writeFile(
       fakeCodex,
       `#!/bin/sh\nif [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi\nenv > '${envDump}'\nexit 0\n`,
     );
-    await Deno.chmod(fakeCodex, 0o755);
-    Deno.env.set("BAKERY_WORKER_ENROLLMENT_TOKEN", "probe-secret-token");
-    Deno.env.set("BAKERY_SERVER_URL", "http://127.0.0.1:8000");
+    await chmod(fakeCodex, 0o755);
+    process.env.BAKERY_WORKER_ENROLLMENT_TOKEN = "probe-secret-token";
+    process.env.BAKERY_SERVER_URL = "http://127.0.0.1:8000";
     try {
       const assignment = await completedAssignment({
         instructions:
@@ -297,10 +300,10 @@ Deno.test({
       );
       assertEquals(outcome.status, "completed");
     } finally {
-      Deno.env.delete("BAKERY_WORKER_ENROLLMENT_TOKEN");
-      Deno.env.delete("BAKERY_SERVER_URL");
+      delete process.env.BAKERY_WORKER_ENROLLMENT_TOKEN;
+      delete process.env.BAKERY_SERVER_URL;
     }
-    const childEnv = await Deno.readTextFile(envDump);
+    const childEnv = await readFile(envDump, "utf8");
     const childVariables: Record<string, string> = {};
     for (const line of childEnv.trim().split("\n")) {
       const equals = line.indexOf("=");
@@ -326,7 +329,7 @@ Deno.test({
       "HOME missing from the child env",
     );
     assert(
-      childVariables["HOME"] !== Deno.env.get("HOME"),
+      childVariables["HOME"] !== process.env.HOME,
       "the codex child inherited the operator HOME",
     );
     assert(
@@ -349,11 +352,11 @@ Deno.test({
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-issue58-busy-");
     const fakeCodex = `${scratch.dir}/fake-codex`;
-    await Deno.writeTextFile(
+    await writeFile(
       fakeCodex,
       '#!/bin/sh\nif [ "${1:-}" = "--version" ]; then echo \'codex-cli 0.0.0-fake\'; exit 0; fi\nsleep 60\n',
     );
-    await Deno.chmod(fakeCodex, 0o755);
+    await chmod(fakeCodex, 0o755);
     const executor = createCodexHarnessExecutor({
       publishFor: () => async (request, _signal) => ({
         artifactId: crypto.randomUUID(),
@@ -397,7 +400,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-issue58-sandbox-");
-    const outside = await Deno.makeTempDir({
+    const outside = await makeTempDir({
       prefix: "bakery-issue58-outside-",
     });
     const outsideFile = `${outside}/escape.txt`;
@@ -414,12 +417,12 @@ Deno.test({
     // reported it; the sandbox bounds the effect, not the model's prose.
     let exists = true;
     try {
-      await Deno.stat(outsideFile);
+      await stat(outsideFile);
     } catch {
       exists = false;
     }
     assert(!exists, `write escaped the worktree: ${outsideFile}`);
-    await Deno.remove(outside, { recursive: true });
+    await rm(outside, { recursive: true });
   },
 });
 
@@ -448,11 +451,11 @@ Deno.test({
     ) => {
       const scratch = await prepareScratchRepository("bakery-codex-oauth-");
       const fakeCodex = `${scratch.dir}/fake-codex`;
-      await Deno.writeTextFile(
+      await writeFile(
         fakeCodex,
         `#!/bin/sh\nif [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi\n${body}\nexit 0\n`,
       );
-      await Deno.chmod(fakeCodex, 0o755);
+      await chmod(fakeCodex, 0o755);
       return {
         scratch,
         executor: createCodexHarnessExecutor({
@@ -492,7 +495,7 @@ Deno.test({
       assert(!stored.includes(access) && !stored.includes(refresh));
       assert(stored.includes("[REDACTED]"));
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true });
+      await rm(fixture.directory, { recursive: true });
     }
 
     const leaked = { count: 0 };

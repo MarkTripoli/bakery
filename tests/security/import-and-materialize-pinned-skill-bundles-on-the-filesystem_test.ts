@@ -14,9 +14,13 @@ import {
   type TestUpload,
 } from "../helpers/local-skill-publication.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { isNotFound } from "@bakery/config/process";
 
 Deno.test("authenticated publication rejects hostile callers and bundle boundaries without metadata", async () => {
-  const root = await Deno.makeTempDir({
+  const root = await makeTempDir({
     prefix: "bakery-277-phase3-security-",
   });
   let context:
@@ -151,14 +155,14 @@ Deno.test("authenticated publication rejects hostile callers and bundle boundari
     assertEquals(source.rows[0]?.license, "Apache-2.0");
   } finally {
     await context?.close(true);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 for (const swap of ["before-link", "after-link"] as const) {
   Deno.test(`publication rejects an actual parent symlink swap ${swap}`, async () => {
-    const root = await Deno.makeTempDir({ prefix: `bakery-277-${swap}-` });
-    const external = await Deno.makeTempDir({
+    const root = await makeTempDir({ prefix: `bakery-277-${swap}-` });
+    const external = await makeTempDir({
       prefix: `bakery-277-${swap}-outside-`,
     });
     const content = new TextEncoder().encode("published bytes stay private\n");
@@ -173,13 +177,13 @@ for (const swap of ["before-link", "after-link"] as const) {
       if (!armed) return;
       armed = false;
       movedParent = `${paths.parent}.moved`;
-      await Deno.rename(paths.parent, movedParent);
+      await rename(paths.parent, movedParent);
       externalDestination = `${external}/${basename(paths.destination)}`;
       externalBytes = new Uint8Array(content.byteLength).fill(88);
-      await Deno.writeFile(externalDestination, externalBytes, { mode: 0o600 });
+      await writeFile(externalDestination, externalBytes, { mode: 0o600 });
       await createPrivateFixtureSymlink(external, paths.parent);
     };
-    const store = new SkillFileStore(root, Deno.uid() ?? 0, {
+    const store = new SkillFileStore(root, process.getuid?.() ?? 0, {
       hooks: swap === "before-link"
         ? { beforeLink: swapParent }
         : { afterLink: swapParent },
@@ -214,21 +218,27 @@ for (const swap of ["before-link", "after-link"] as const) {
         objectKey,
         "published bytes stay private",
       ]);
-      assertEquals(await Deno.readFile(externalDestination), externalBytes);
+      assertEquals(
+        new Uint8Array(await readFile(externalDestination)),
+        externalBytes,
+      );
       const movedDestination = `${movedParent}/${
         basename(externalDestination)
       }`;
       if (swap === "before-link") {
         let exists = true;
         try {
-          await Deno.lstat(movedDestination);
+          await lstat(movedDestination);
         } catch (error) {
-          if (error instanceof Deno.errors.NotFound) exists = false;
+          if (isNotFound(error)) exists = false;
           else throw error;
         }
         assertEquals(exists, false);
       } else {
-        assertEquals(await Deno.readFile(movedDestination), content);
+        assertEquals(
+          new Uint8Array(await readFile(movedDestination)),
+          content,
+        );
       }
       const metadata = await context.fixture.pgDatabase.query<{
         versions: number;
@@ -244,8 +254,8 @@ for (const swap of ["before-link", "after-link"] as const) {
       assertEquals(metadata.rows[0], { versions: 0, files: 0 });
     } finally {
       await context?.close(true);
-      await Deno.remove(root, { recursive: true });
-      await Deno.remove(external, { recursive: true });
+      await rm(root, { recursive: true });
+      await rm(external, { recursive: true });
     }
   });
 }

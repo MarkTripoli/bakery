@@ -11,8 +11,22 @@ import {
   SERVER_GIT_LAUNCHER,
   UnsupportedGitInvocationError,
 } from "../../apps/server/src/platform/server-exec.ts";
-
-const decoder = new TextDecoder();
+import { makeTempDir } from "../helpers/temp.ts";
+import {
+  appendFile,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { text as readText } from "node:stream/consumers";
+import { promisify } from "node:util";
+import { serve as serveHttp } from "../../apps/server/src/platform/http-serve.ts";
+import process from "node:process";
 
 function fetchBlobs(objects: string[]) {
   return [
@@ -38,60 +52,61 @@ function fetchBlobs(objects: string[]) {
   ];
 }
 
+async function runLauncher(
+  args: string[],
+  env: Record<string, string> = {},
+  stdin?: string,
+) {
+  const child = spawn(SERVER_GIT_LAUNCHER, args, {
+    env,
+    stdio: [stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+  });
+  child.stdin?.end(stdin);
+  const [[code], stdout, stderr] = await Promise.all([
+    once(child, "close"),
+    readText(child.stdout!),
+    readText(child.stderr!),
+  ]);
+  return { code, stdout, stderr };
+}
+
 async function launch(
   args: string[],
   options: { env?: Record<string, string>; stdin?: string } = {},
 ) {
-  const child = new Deno.Command(SERVER_GIT_LAUNCHER, {
-    args,
-    clearEnv: true,
-    env: options.env ?? {},
-    stdin: options.stdin === undefined ? "null" : "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  if (options.stdin !== undefined) {
-    const writer = child.stdin.getWriter();
-    await writer.write(new TextEncoder().encode(options.stdin));
-    await writer.close();
-  }
-  const output = await child.output();
-  return { code: output.code, stdout: decoder.decode(output.stdout).trim() };
+  const { code, stdout } = await runLauncher(args, options.env, options.stdin);
+  return { code, stdout: stdout.trim() };
 }
 
 async function launchForErrors(args: string[]) {
-  const output = await new Deno.Command(SERVER_GIT_LAUNCHER, {
-    args,
-    clearEnv: true,
-    env: {},
-    stdin: "null",
-    stdout: "null",
-    stderr: "piped",
-  }).output();
-  return { code: output.code, stderr: decoder.decode(output.stderr) };
+  const { code, stderr } = await runLauncher(args);
+  return { code, stderr };
 }
 
 async function git(cwd: string, ...args: string[]) {
-  const output = await new Deno.Command("/usr/bin/git", {
-    args,
+  const { stdout } = await promisify(execFile)("/usr/bin/git", [
+    "-c",
+    "maintenance.auto=false",
+    ...args,
+  ], {
     cwd,
     env: {
+      ...process.env,
       GIT_AUTHOR_NAME: "t",
       GIT_AUTHOR_EMAIL: "t@example.test",
       GIT_COMMITTER_NAME: "t",
       GIT_COMMITTER_EMAIL: "t@example.test",
     },
-  }).output();
-  assertEquals(output.code, 0, decoder.decode(output.stderr));
-  return decoder.decode(output.stdout).trim();
+  });
+  return stdout.trim();
 }
 
 /** A bare repository with one commit holding `f` = "hi\n". */
 async function bareRepository() {
-  const root = await Deno.makeTempDir({ prefix: "bakery-git-launcher-" });
-  await Deno.mkdir(`${root}/w`);
+  const root = await makeTempDir({ prefix: "bakery-git-launcher-" });
+  await mkdir(`${root}/w`);
   await git(`${root}/w`, "init", "-q", "-b", "main");
-  await Deno.writeTextFile(`${root}/w/f`, "hi\n");
+  await writeFile(`${root}/w/f`, "hi\n");
   await git(`${root}/w`, "add", "f");
   await git(`${root}/w`, "commit", "-qm", "m");
   await git(root, "clone", "-q", "--bare", "w", "r.git");
@@ -117,9 +132,12 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
     ]);
     assert(missing.code !== 0);
     assert(missing.stderr.includes("not our ref"));
-    const closed = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-    const deadPort = (closed.addr as Deno.NetAddr).port;
-    closed.close();
+    const closed = await serveHttp(
+      { hostname: "127.0.0.1", port: 0 },
+      () => new Response(),
+    );
+    const deadPort = closed.port;
+    await closed.shutdown();
     const unreachable = await launchForErrors([
       "fetch",
       repo.dir,
@@ -131,16 +149,22 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
     assert(!unreachable.stderr.includes("not our ref"));
   } finally {
     await refusing.close();
-    await Deno.remove(repo.root, { recursive: true });
+    await rm(repo.root, { recursive: true });
   }
 });
 
 async function objectFiles(gitDirectory: string) {
   const names: string[] = [];
-  for await (const folder of Deno.readDir(`${gitDirectory}/objects`)) {
-    if (!folder.isDirectory) continue;
-    for await (
-      const entry of Deno.readDir(`${gitDirectory}/objects/${folder.name}`)
+  for (
+    const folder of await readdir(`${gitDirectory}/objects`, {
+      withFileTypes: true,
+    })
+  ) {
+    if (!folder.isDirectory()) continue;
+    for (
+      const entry of await readdir(`${gitDirectory}/objects/${folder.name}`, {
+        withFileTypes: true,
+      })
     ) {
       names.push(`${folder.name}/${entry.name}`);
     }
@@ -149,14 +173,14 @@ async function objectFiles(gitDirectory: string) {
 }
 
 Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-git-blob-limit-" });
+  const root = await makeTempDir({ prefix: "bakery-git-blob-limit-" });
   const served = serveGitRepositories(`${root}/served`, null);
   try {
-    await Deno.mkdir(`${root}/w`);
-    await Deno.mkdir(`${root}/served`);
+    await mkdir(`${root}/w`);
+    await mkdir(`${root}/served`);
     await git(`${root}/w`, "init", "-q", "-b", "main");
-    await Deno.writeFile(`${root}/w/exact`, new Uint8Array(1048576).fill(97));
-    await Deno.writeFile(`${root}/w/over`, new Uint8Array(1048577).fill(98));
+    await writeFile(`${root}/w/exact`, new Uint8Array(1048576).fill(97));
+    await writeFile(`${root}/w/over`, new Uint8Array(1048577).fill(98));
     await git(`${root}/w`, "add", ".");
     await git(`${root}/w`, "commit", "-qm", "m");
     await git(root, "clone", "-q", "--bare", "w", "served/r.git");
@@ -166,12 +190,12 @@ Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byt
       "uploadpack.allowFilter",
       "true",
     );
-    const blobOf = async (name: string) =>
-      (await new Deno.Command("git", {
-        args: ["-C", `${root}/w`, "rev-parse", `HEAD:${name}`],
-      }).output()).stdout;
-    const exact = decoder.decode(await blobOf("exact")).trim();
-    const over = decoder.decode(await blobOf("over")).trim();
+    const blobOf = (name: string) =>
+      execFileSync("git", ["-C", `${root}/w`, "rev-parse", `HEAD:${name}`], {
+        encoding: "utf8",
+      }).trim();
+    const exact = blobOf("exact");
+    const over = blobOf("over");
     const destination = `${root}/fetched.git`;
     assertEquals((await launch(["init-bare", destination])).code, 0);
     const fetched = await launch([
@@ -186,19 +210,19 @@ Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byt
     assert((await launch(["cat-file-size", destination, over])).code !== 0);
   } finally {
     await served.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-git-maintenance-" });
+  const root = await makeTempDir({ prefix: "bakery-git-maintenance-" });
   const served = serveGitRepositories(`${root}/served`, null);
   try {
-    await Deno.mkdir(`${root}/w`);
-    await Deno.mkdir(`${root}/served`);
+    await mkdir(`${root}/w`);
+    await mkdir(`${root}/served`);
     await git(`${root}/w`, "init", "-q", "-b", "main");
     for (const value of ["938", "1151", "1199"]) {
-      await Deno.writeTextFile(`${root}/w/demo-${value}`, `demo ${value}\n`);
+      await writeFile(`${root}/w/demo-${value}`, `demo ${value}\n`);
     }
     await git(`${root}/w`, "add", ".");
     await git(`${root}/w`, "commit", "-qm", "m");
@@ -219,7 +243,7 @@ Deno.test("a snapshot fetch leaves its objects in place: git does not repack the
     assertEquals(await objectFiles(destination), afterFetch);
   } finally {
     await served.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -236,7 +260,7 @@ Deno.test("a remote written as a bracketed address reaches git with its pin", as
     assert(pinned.code !== 0 && pinned.code !== 64);
     assert(pinned.stderr.includes("::1"));
   } finally {
-    await Deno.remove(repo.root, { recursive: true });
+    await rm(repo.root, { recursive: true });
   }
 });
 
@@ -447,7 +471,7 @@ Deno.test("the git launcher runs the server's reads against a real repository", 
     assertEquals((await launch(["init-bare", fresh])).code, 0);
     assertEquals((await launch(["is-bare", fresh])).stdout, "true");
   } finally {
-    await Deno.remove(repo.root, { recursive: true });
+    await rm(repo.root, { recursive: true });
   }
 });
 
@@ -786,7 +810,7 @@ Deno.test("the git launcher refuses every argument list it does not define", asy
       assertEquals((await launch(args)).code, 64, JSON.stringify(args));
     }
   } finally {
-    await Deno.remove(repo.root, { recursive: true });
+    await rm(repo.root, { recursive: true });
   }
 });
 
@@ -794,12 +818,10 @@ Deno.test("neither the caller's environment nor the repository's config can run 
   const repo = await bareRepository();
   try {
     const marker = `${repo.root}/ran`;
-    // Repository config that would run a command if git honoured it here.
-    await Deno.writeTextFile(
+    await appendFile(
       `${repo.dir}/config`,
       `\n[core]\n\tpager = touch ${marker}-pager\n\tfsmonitor = touch ${marker}-fsmonitor\n` +
         `\thooksPath = ${repo.root}\n[alias]\n\tx = !touch ${marker}-alias\n`,
-      { append: true },
     );
     const result = await launch(["cat-file", repo.dir, "blob", repo.blob], {
       env: {
@@ -812,18 +834,18 @@ Deno.test("neither the caller's environment nor the repository's config can run 
     });
     assertEquals(result, { code: 0, stdout: "hi" });
     const ran: string[] = [];
-    for await (const entry of Deno.readDir(repo.root)) {
+    for (const entry of await readdir(repo.root, { withFileTypes: true })) {
       if (entry.name.startsWith("ran")) ran.push(entry.name);
     }
     assertEquals(ran, []);
   } finally {
-    await Deno.remove(repo.root, { recursive: true });
+    await rm(repo.root, { recursive: true });
   }
 });
 
 Deno.test("the git launcher is an executable file with no caller-chosen command", async () => {
-  const source = await Deno.readTextFile(SERVER_GIT_LAUNCHER);
-  assert(((await Deno.stat(SERVER_GIT_LAUNCHER)).mode! & 0o111) !== 0);
+  const source = await readFile(SERVER_GIT_LAUNCHER, "utf8");
+  assert(((await stat(SERVER_GIT_LAUNCHER)).mode! & 0o111) !== 0);
   const launcher = await import(new URL(`file://${SERVER_GIT_LAUNCHER}`).href);
   assertEquals(source.match(/\bspawn\(/g)?.length, 1);
   assert(!/shell\s*:|execSync|execFile|eval\(/.test(source));
