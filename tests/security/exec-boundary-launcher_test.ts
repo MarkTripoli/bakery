@@ -250,48 +250,72 @@ Deno.test("--proc hides host processes, gives a fresh /proc and returns the exit
   );
 });
 
-Deno.test("--proc runs a nested bwrap, which a read-only host /proc would refuse", () => {
-  const nested = launch([
-    "--ro-root",
-    "--proc",
-    "--",
-    "/usr/bin/bwrap",
-    "--unshare-user",
-    "--unshare-pid",
-    "--proc",
-    "/proc",
-    "--ro-bind",
-    "/usr",
-    "/usr",
-    "--symlink",
-    "usr/lib",
-    "/lib",
-    "--symlink",
-    "usr/lib",
-    "/lib64",
-    "--symlink",
-    "usr/bin",
-    "/bin",
-    "--",
-    CAT,
-    "/proc/self/comm",
-  ]);
-  assertEquals(nested.code, 0, nested.err);
-  assertEquals(nested.out.trim(), "cat");
-  const withoutProc = launch([
-    "--ro-root",
-    "--",
-    "/usr/bin/bwrap",
-    "--unshare-user",
-    "--proc",
-    "/proc",
-    "--ro-bind",
-    "/usr",
-    "/usr",
-    "--",
-    CAT,
-  ]);
-  assert(withoutProc.code !== 0);
+const NESTED_USER_NAMESPACE_PROBE = spawnSync("/usr/bin/bwrap", [
+  "--unshare-user",
+  "--unshare-pid",
+  "--dev-bind",
+  "/",
+  "/",
+  "--proc",
+  "/proc",
+  "--",
+  "/usr/bin/bwrap",
+  "--unshare-user",
+  "--ro-bind",
+  "/",
+  "/",
+  "--",
+  "/usr/bin/true",
+], { env: {}, encoding: "utf8" });
+const hostNestsUserNamespaces = NESTED_USER_NAMESPACE_PROBE.status === 0;
+Deno.test({
+  name: hostNestsUserNamespaces
+    ? "--proc runs a nested bwrap, which a read-only host /proc would refuse"
+    : `--proc runs a nested bwrap: not run, HOST_CANNOT_NEST_USER_NAMESPACES (bwrap inside bwrap fails on this host without the launcher: ${NESTED_USER_NAMESPACE_PROBE.stderr.trim()})`,
+  ignore: !hostNestsUserNamespaces,
+  fn() {
+    const nested = launch([
+      "--ro-root",
+      "--proc",
+      "--",
+      "/usr/bin/bwrap",
+      "--unshare-user",
+      "--unshare-pid",
+      "--proc",
+      "/proc",
+      "--ro-bind",
+      "/usr",
+      "/usr",
+      "--symlink",
+      "usr/lib",
+      "/lib",
+      "--symlink",
+      "usr/lib",
+      "/lib64",
+      "--symlink",
+      "usr/bin",
+      "/bin",
+      "--",
+      CAT,
+      "/proc/self/comm",
+    ]);
+    assertEquals(nested.code, 0, nested.err);
+    assertEquals(nested.out.trim(), "cat");
+    const withoutProc = launch([
+      "--ro-root",
+      "--",
+      "/usr/bin/bwrap",
+      "--unshare-user",
+      "--proc",
+      "/proc",
+      "--ro-bind",
+      "/usr",
+      "/usr",
+      "--",
+      CAT,
+    ]);
+    assert(withoutProc.code !== 0);
+  },
 });
 
 Deno.test("--proc forwards TERM to the command so it can drain, and returns its status", async () => {
