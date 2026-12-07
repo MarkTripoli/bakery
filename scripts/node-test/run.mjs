@@ -182,6 +182,11 @@ async function worker() {
     for (const key of Object.keys(totals)) {
       totals[key] += count(result.output, key);
     }
+    for (const line of result.output.split("\n")) {
+      if (line.includes("# SKIP")) {
+        process.stdout.write(`skipped in ${result.file}: ${line.trim()}\n`);
+      }
+    }
     if (result.hung !== undefined) {
       hungFiles.push(result.file);
       process.stdout.write(

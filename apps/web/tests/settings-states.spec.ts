@@ -514,21 +514,15 @@ test.describe("security suite keyboard-only completion", () => {
     await open(page, "password", "default");
     const current = page.getByLabel("Current password");
     const next = page.getByLabel("New password", { exact: true });
-    // Focus order inside the page: current field + reveal, new field + reveal,
-    // confirmation field + reveal, Cancel, Save.
-    const order: string[] = [];
-    for (let presses = 0; presses < 40 && order.length < 8; presses += 1) {
-      await page.keyboard.press("Tab");
-      const label = await page.evaluate(() => {
+    const focusedName = () =>
+      page.evaluate(() => {
         const element = document.activeElement as HTMLElement | null;
         if (!element || !element.closest("main")) return null;
         return element.getAttribute("aria-label") ||
           (element as HTMLInputElement).labels?.[0]?.textContent?.trim() ||
           element.textContent?.trim() || null;
       });
-      if (label !== null) order.push(label);
-    }
-    expect(order).toEqual([
+    const pageOrder = [
       "Current password",
       "Show password",
       "New password",
@@ -537,8 +531,18 @@ test.describe("security suite keyboard-only completion", () => {
       "Show password",
       "Cancel",
       "Save password",
-    ]);
+    ];
     await tabTo(page, current);
+    const order = [await focusedName()];
+    while (order.length < pageOrder.length) {
+      await page.keyboard.press("Tab");
+      order.push(await focusedName());
+    }
+    expect(order).toEqual(pageOrder);
+    for (let step = 1; step < pageOrder.length; step += 1) {
+      await page.keyboard.press("Shift+Tab");
+    }
+    await expect(current).toBeFocused();
     await page.keyboard.type("old-password");
     await page.keyboard.press("Tab");
     await expect(
