@@ -233,6 +233,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         : state === "noRepository"
         ? (
           <UI.EmptyState
+            layout="centered"
             action={
               <UI.Link
                 href={props.connectHref}
@@ -372,6 +373,7 @@ function Ready(props: DeliveryScreenProps) {
         <FreshnessNotice {...props} />
         <OfflineLine {...props} />
         <UI.EmptyState
+          layout="centered"
           action={
             <UI.Button onClick={props.onShowLast30Days} variant="secondary">
               {translate("delivery.empty.period.action")}

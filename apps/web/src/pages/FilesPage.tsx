@@ -520,6 +520,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             : missing
             ? (
               <UI.EmptyState
+                layout="centered"
                 title={translate("files.notFound.title")}
                 description={translate("files.notFound.description")}
                 action={
@@ -531,12 +532,14 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             )
             : failed
             ? (
-              <UI.AlertBanner tone="error">
-                {translate("files.error")}{" "}
-                <UI.Button variant="secondary" onClick={retry}>
-                  {translate("files.retry")}
-                </UI.Button>
-              </UI.AlertBanner>
+              <UI.ErrorState
+                title={translate("files.error")}
+                action={
+                  <UI.Button variant="secondary" onClick={retry}>
+                    {translate("files.retry")}
+                  </UI.Button>
+                }
+              />
             )
             : loading
             ? (
@@ -570,6 +573,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             : rows.length === 0
             ? waiting.length > 0 ? null : (
               <UI.EmptyState
+                layout="centered"
                 title={translate("files.empty.title")}
                 description={translate(
                   dropFiles === null

@@ -418,6 +418,7 @@ export function IssuesPage() {
         {noSources && !connected
           ? (
             <UI.EmptyState
+              layout="centered"
               title={translate("issues.noGithub.title" as never)}
               description={translate("issues.noGithub.description" as never)}
               action={
@@ -437,6 +438,7 @@ export function IssuesPage() {
           : sources.isSuccess && enabledSources.length === 0
           ? (
             <UI.EmptyState
+              layout="centered"
               title={translate("issues.notTaking.title" as never)}
               description={translate(
                 (isAdmin
@@ -554,6 +556,7 @@ export function IssuesPage() {
                 : visible.length === 0 && !loading && neverRead
                 ? refresh.isPending ? null : (
                   <UI.EmptyState
+                    layout="centered"
                     title={translate("issues.neverRead.title" as never)}
                     description={translate(
                       (isAdmin
@@ -566,6 +569,7 @@ export function IssuesPage() {
                 : visible.length === 0 && !loading && needle !== ""
                 ? (
                   <UI.EmptyState
+                    layout="centered"
                     title={translate("issues.noMatch.title" as never)}
                     description={translate(
                       "issues.noMatch.description" as never,
@@ -588,6 +592,7 @@ export function IssuesPage() {
                 : visible.length === 0 && !loading
                 ? (
                   <UI.EmptyState
+                    layout="centered"
                     scene={filter !== "canStart" || sourceId !== ""
                       ? "empty-search"
                       : undefined}

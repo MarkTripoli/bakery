@@ -228,6 +228,7 @@ export function BatchesListPage() {
   } else if (batches.length === 0) {
     body = (
       <UI.EmptyState
+        layout="centered"
         variant="firstUse"
         title={translate("batches.empty.title" as never)}
         description={translate("batches.empty.description" as never)}
