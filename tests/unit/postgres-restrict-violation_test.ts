@@ -2,6 +2,7 @@ import { assert, assertEquals, assertRejects } from "@std/assert";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { boundedPostgresMutation } from "../../apps/server/src/platform/bounded-mutation.ts";
 import { isPostgresForeignKeyRefusal } from "../../apps/server/src/platform/postgres-errors.ts";
+import { readdir, readFile } from "node:fs/promises";
 
 const postgresError = (code: string) =>
   Object.assign(new Error("database refused"), { code });
@@ -45,13 +46,13 @@ Deno.test("only 23503 and 23001 read as a refused reference (#1009)", () => {
 Deno.test("no server module names a foreign-key refusal code itself, so none can miss 23001 (#1009)", async () => {
   const offenders: string[] = [];
   const walk = async (dir: string) => {
-    for await (const entry of Deno.readDir(dir)) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
       const path = `${dir}/${entry.name}`;
-      if (entry.isDirectory) await walk(path);
+      if (entry.isDirectory()) await walk(path);
       else if (
         entry.name.endsWith(".ts") &&
         !path.endsWith("platform/postgres-errors.ts") &&
-        /"23503"|'23503'|"23001"|'23001'/.test(await Deno.readTextFile(path))
+        /"23503"|'23503'|"23001"|'23001'/.test(await readFile(path, "utf8"))
       ) offenders.push(path);
     }
   };

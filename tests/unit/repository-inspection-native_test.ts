@@ -1,6 +1,15 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { chmod, lstat, readdir } from "node:fs/promises";
-import { isAlreadyExists } from "@bakery/config/process";
+import {
+  chmod,
+  lstat,
+  readdir,
+  rm,
+  mkdir,
+  writeFile,
+  readFile,
+  stat,
+} from "node:fs/promises";
+import { isAlreadyExists, isNotFound } from "@bakery/config/process";
 import { REPOSITORY_INSPECTION_LIMITS as LIMITS } from "../../packages/config/src/env.ts";
 import {
   deriveRepositoryInspectionConfig,
@@ -31,6 +40,9 @@ import type {
   RepositoryInspectionSourceChunk,
   RepositoryInspectionSourceEnvelope,
 } from "../../packages/contracts/src/repository-inspection.ts";
+import process from "node:process";
+import { execFile, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -57,24 +69,12 @@ async function git(
   args: string[],
   input?: Uint8Array,
 ): Promise<string> {
-  const child = new Deno.Command("/usr/bin/git", {
-    args,
+  const running = promisify(execFile)("/usr/bin/git", args, {
     cwd,
-    clearEnv: true,
     env: { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
-    stdin: input ? "piped" : "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const output = child.output();
-  if (input) {
-    const writer = child.stdin.getWriter();
-    await writer.write(input);
-    await writer.close();
-  }
-  const result = await output;
-  assertEquals(result.code, 0, new TextDecoder().decode(result.stderr));
-  return new TextDecoder().decode(result.stdout).trim();
+  });
+  running.child.stdin?.end(input);
+  return (await running).stdout.trim();
 }
 /**
  * The inspector refuses a repository that anyone but its owner can write. git
@@ -173,7 +173,7 @@ Deno.test("inspection rejects an oversized commit and a snapshot that is not a c
     );
     assertEquals(invalid.code, "source_invalid");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -279,7 +279,7 @@ Deno.test("inspection of a large repository reads only manifests and the files t
       },
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -498,9 +498,9 @@ for (const [name, mutation] of sourceRejections) {
       prefix: "inspection-source-rejection-",
     });
     try {
-      await Deno.mkdir(`${host}/sibling`);
-      await Deno.writeTextFile(`${host}/sibling/keep.js`, "const keep = 1;\n");
-      await Deno.writeTextFile(`${host}/package.json`, '{"type":"module"}\n');
+      await mkdir(`${host}/sibling`);
+      await writeFile(`${host}/sibling/keep.js`, "const keep = 1;\n");
+      await writeFile(`${host}/package.json`, '{"type":"module"}\n');
       const { options } = await sourceFixture({
         "deno.json": '{"tasks":{"syntax":"node --check check.js"}}',
         "check.js": "const valid = 1;\n",
@@ -512,16 +512,15 @@ for (const [name, mutation] of sourceRejections) {
           signal: new AbortController().signal,
         })
       );
-      await assertRejects(
-        () => Deno.lstat(`${host}/inspection`),
-        Deno.errors.NotFound,
+      assert(
+        isNotFound(await assertRejects(() => lstat(`${host}/inspection`))),
       );
       assertEquals(
-        await Deno.readTextFile(`${host}/sibling/keep.js`),
+        await readFile(`${host}/sibling/keep.js`, "utf8"),
         "const keep = 1;\n",
       );
       assertEquals(
-        await Deno.readTextFile(`${host}/package.json`),
+        await readFile(`${host}/package.json`, "utf8"),
         '{"type":"module"}\n',
       );
     } finally {
@@ -535,9 +534,9 @@ Deno.test("materialization path collision removes partial source and neutral pac
     prefix: "inspection-partial-materialization-",
   });
   try {
-    await Deno.mkdir(`${host}/sibling`);
-    await Deno.writeTextFile(`${host}/sibling/keep.js`, "const keep = 1;\n");
-    await Deno.writeTextFile(`${host}/package.json`, '{"type":"module"}\n');
+    await mkdir(`${host}/sibling`);
+    await writeFile(`${host}/sibling/keep.js`, "const keep = 1;\n");
+    await writeFile(`${host}/package.json`, '{"type":"module"}\n');
     // All transport/file/manifest identities are intact. Lexical order writes
     // check.js before trying to create that same path as a nested directory.
     const { options } = await sourceFixture({
@@ -553,16 +552,13 @@ Deno.test("materialization path collision removes partial source and neutral pac
       })
     );
     assert(isAlreadyExists(collision));
-    await assertRejects(
-      () => Deno.lstat(`${host}/inspection`),
-      Deno.errors.NotFound,
-    );
+    assert(isNotFound(await assertRejects(() => lstat(`${host}/inspection`))));
     assertEquals(
-      await Deno.readTextFile(`${host}/sibling/keep.js`),
+      await readFile(`${host}/sibling/keep.js`, "utf8"),
       "const keep = 1;\n",
     );
     assertEquals(
-      await Deno.readTextFile(`${host}/package.json`),
+      await readFile(`${host}/package.json`, "utf8"),
       '{"type":"module"}\n',
     );
   } finally {
@@ -570,30 +566,25 @@ Deno.test("materialization path collision removes partial source and neutral pac
   }
 });
 
-async function syntax(sourceDirectory: string): Promise<number> {
-  const result = await new Deno.Command("node", {
-    args: ["--check", "check.js"],
+function syntax(sourceDirectory: string): number | null {
+  return spawnSync("node", ["--check", "check.js"], {
     cwd: sourceDirectory,
-    clearEnv: true,
-    env: { PATH: Deno.env.get("PATH") ?? "" },
-    stdin: "null",
-    stdout: "null",
-    stderr: "null",
-  }).output();
-  return result.code;
+    env: { PATH: process.env.PATH ?? "" },
+    stdio: "ignore",
+  }).status;
 }
 
 Deno.test("materialized Node syntax cannot inherit a hostile host package type", async () => {
   const host = await Deno.makeTempDir({ prefix: "inspection-host-package-" });
   try {
-    await Deno.writeTextFile(`${host}/package.json`, '{"type":"module"}\n');
+    await writeFile(`${host}/package.json`, '{"type":"module"}\n');
     const files = {
       "deno.json": '{"tasks":{"syntax":"node --check check.js"}}',
       "check.js": "const await = 1;\n",
     };
     const hostile = await load(`${host}/owned-hostile`, files);
     const hostileExit = await syntax(hostile.loaded.sourceDirectory);
-    await Deno.writeTextFile(`${host}/package.json`, "{}\n");
+    await writeFile(`${host}/package.json`, "{}\n");
     const neutral = await load(`${host}/owned-neutral`, files);
     assertEquals(hostileExit, 0);
     assertEquals(await syntax(neutral.loaded.sourceDirectory), 0);
@@ -601,19 +592,22 @@ Deno.test("materialized Node syntax cannot inherit a hostile host package type",
       for (const entry of envelope.entries) {
         assertEquals(
           await sha256Hex(
-            await Deno.readTextFile(`${loaded.sourceDirectory}/${entry.path}`),
+            await readFile(`${loaded.sourceDirectory}/${entry.path}`, "utf8"),
           ),
           entry.sha256,
         );
       }
-      await assertRejects(
-        () => Deno.stat(`${loaded.sourceDirectory}/package.json`),
-        Deno.errors.NotFound,
+      assert(
+        isNotFound(
+          await assertRejects(() =>
+            stat(`${loaded.sourceDirectory}/package.json`)
+          ),
+        ),
       );
     }
     await removeRepositoryInspectionDirectory(`${host}/owned-hostile`);
     await removeRepositoryInspectionDirectory(`${host}/owned-neutral`);
-    assertEquals(await Deno.readTextFile(`${host}/package.json`), "{}\n");
+    assertEquals(await readFile(`${host}/package.json`, "utf8"), "{}\n");
   } finally {
     await removeRepositoryInspectionDirectory(host);
   }
@@ -624,7 +618,7 @@ Deno.test("owned neutral scope preserves repository root and nearest nested pack
     prefix: "inspection-repository-package-",
   });
   try {
-    await Deno.writeTextFile(`${host}/package.json`, '{"type":"commonjs"}\n');
+    await writeFile(`${host}/package.json`, '{"type":"commonjs"}\n');
     for (
       const [name, files, path, expected] of [
         [
@@ -661,7 +655,7 @@ Deno.test("owned neutral scope preserves repository root and nearest nested pack
       assertEquals(await syntax(`${loaded.sourceDirectory}${path}`), expected);
       for (const entry of envelope.entries) {
         assertEquals(
-          await Deno.readTextFile(`${loaded.sourceDirectory}/${entry.path}`),
+          await readFile(`${loaded.sourceDirectory}/${entry.path}`, "utf8"),
           files[entry.path as keyof typeof files],
         );
       }
@@ -715,7 +709,7 @@ Deno.test("an oversized package file is named and blocks even after eight other 
       ["source.integrity", "tool.git", "manifest.unreadable"],
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -741,7 +735,7 @@ Deno.test("a package file a snapshot fetch left out for its size reads as too la
       () => inspectTrustedRepositorySource(scope, mapping(directory, snapshot)),
       RepositoryInspectionError,
     );
-    await Deno.writeTextFile(`${directory}/shallow`, `${snapshot}\n`);
+    await writeFile(`${directory}/shallow`, `${snapshot}\n`);
     await ownerOnlyWritable(directory);
     const envelope = await inspectTrustedRepositorySource(
       scope,
@@ -761,6 +755,6 @@ Deno.test("a package file a snapshot fetch left out for its size reads as too la
       ),
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

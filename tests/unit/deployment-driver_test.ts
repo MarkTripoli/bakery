@@ -18,6 +18,8 @@ import {
   type ReleaseAdapter,
   ReleaseRefused,
 } from "../../apps/server/src/modules/delivery/release-adapter.ts";
+import { readFile, writeFile, stat } from "node:fs/promises";
+import { isNotFound } from "@bakery/config/process";
 
 /**
  * #43 slice 2: the delivery adapter over a local directory, and the driver that
@@ -127,7 +129,7 @@ async function harness(
   const evidence: HealthEvidence[] = [];
   const served = async (): Promise<string | null> => {
     try {
-      return JSON.parse(await Deno.readTextFile(join(root, "current.json")))
+      return JSON.parse(await readFile(join(root, "current.json"), "utf8"))
         .commitSha;
     } catch {
       return null;
@@ -365,7 +367,7 @@ Deno.test("a changed artifact, a missing build and a tampered release never reac
     headSha: SHA_A,
     profileRevision: 1,
   });
-  await Deno.writeTextFile(
+  await writeFile(
     join(staged.root, "releases", prepared.releaseId, "artifact.bin"),
     "edited",
   );
@@ -524,9 +526,6 @@ Deno.test("a deployment whose digest is not sha256:<64 hex> fails before anythin
   h.rows.set(queued.id, { ...queued, artifactDigest: "sha256:short" });
   const outcome = await driver.deploy(queued.id, { profileRevision: 1 });
   assertEquals(outcome.deployment.status, "failed");
-  await assertRejects(
-    () => Deno.stat(join(h.root, "releases")),
-    Deno.errors.NotFound,
-  );
+  assert(isNotFound(await assertRejects(() => stat(join(h.root, "releases")))));
   assertEquals(await h.served(), null);
 });

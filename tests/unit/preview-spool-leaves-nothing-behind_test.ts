@@ -13,6 +13,7 @@ import {
   spoolBlob,
   SpoolUnavailableError,
 } from "../../apps/server/src/modules/knowledge/spool.ts";
+import { chmod, rm, readdir, stat, readFile } from "node:fs/promises";
 
 async function withSpoolDir(
   run: (dir: string) => Promise<void>,
@@ -21,18 +22,20 @@ async function withSpoolDir(
   const root = await Deno.makeTempDir({ prefix: "bakery-spool-" });
   const dir = join(root, "spool");
   await ensureSpoolDir(dir);
-  if (options.mode !== undefined) await Deno.chmod(dir, options.mode);
+  if (options.mode !== undefined) await chmod(dir, options.mode);
   try {
     await run(dir);
   } finally {
-    await Deno.chmod(dir, 0o700).catch(() => {});
-    await Deno.remove(root, { recursive: true });
+    await chmod(dir, 0o700).catch(() => {});
+    await rm(root, { recursive: true });
   }
 }
 
 async function entries(dir: string): Promise<string[]> {
   const names: string[] = [];
-  for await (const entry of Deno.readDir(dir)) names.push(entry.name);
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    names.push(entry.name);
+  }
   return names.sort();
 }
 
@@ -43,12 +46,11 @@ Deno.test("a successful probe leaves no copy behind", async () => {
       bytes: new Uint8Array([1, 2, 3, 4]),
       maxBytes: 1024,
     });
-    // Readable while it is alive: the sandbox's whole reason for it.
     assertEquals(
-      await Deno.readFile(spooled.path),
+      new Uint8Array(await readFile(spooled.path)),
       new Uint8Array([1, 2, 3, 4]),
     );
-    assertEquals((await Deno.stat(spooled.path)).mode! & 0o777, 0o600);
+    assertEquals((await stat(spooled.path)).mode! & 0o777, 0o600);
     await spooled.release();
     assertEquals(await entries(dir), []);
     // A second release is a no-op, not an error: cleanup runs in a `finally`.
@@ -149,7 +151,7 @@ Deno.test("a missing spool fails closed", async () => {
       "PROBE_SPOOL_MISSING",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

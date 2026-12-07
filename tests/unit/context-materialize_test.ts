@@ -9,7 +9,7 @@
  */
 
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { readdir, rm } from "node:fs/promises";
+import { readdir, rm, readFile } from "node:fs/promises";
 import {
   type ContextDocument,
   type ContextInputEntry,
@@ -19,6 +19,7 @@ import {
   type PinnedInputBytes,
 } from "../../apps/worker/src/context-materialize.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
+import { readdirSync } from "node:fs";
 
 const encoder = new TextEncoder();
 
@@ -75,19 +76,19 @@ Deno.test("a clean materialisation writes every byte and the index last", async 
     );
     assertEquals(result.faults, []);
     assertEquals(
-      await Deno.readTextFile(`${dir}/brief`),
+      await readFile(`${dir}/brief`, "utf8"),
       "the brief",
     );
     assertEquals(
-      await Deno.readTextFile(`${dir}/docs/notes.md`),
+      await readFile(`${dir}/docs/notes.md`, "utf8"),
       "some notes",
     );
     // The index exists, and it is the one that names these files.
-    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    const index = await readFile(`${dir}/CONTEXT.md`, "utf8");
     assert(index.includes("brief"));
     assert(index.includes("docs/notes.md"));
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -137,9 +138,9 @@ Deno.test("bytes that do not match the pin write nothing at all", async () => {
     // Nothing was written: not the good input, and not the index. A directory
     // holding half a step's inputs is worse than one holding none, because the
     // step cannot tell which half it is missing.
-    assertEquals([...Deno.readDirSync(dir)], []);
+    assertEquals([...readdirSync(dir, { withFileTypes: true })], []);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -157,9 +158,9 @@ Deno.test("a path that could leave the context directory is refused", async () =
       slot: "brief",
       path: "../escape",
     }]);
-    assertEquals([...Deno.readDirSync(dir)], []);
+    assertEquals([...readdirSync(dir, { withFileTypes: true })], []);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -182,11 +183,13 @@ Deno.test("two slots cannot share one path", async () => {
     // because no index was published, so nothing claims the directory is
     // complete. What must not exist is CONTEXT.md.
     assertEquals(
-      Deno.readDirSync(dir).some((entry) => entry.name === "CONTEXT.md"),
+      readdirSync(dir, { withFileTypes: true }).some((entry) =>
+        entry.name === "CONTEXT.md"
+      ),
       false,
     );
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -199,9 +202,9 @@ Deno.test("a step with no inputs still gets an index", async () => {
       [],
     );
     assertEquals(result.faults, []);
-    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    const index = await readFile(`${dir}/CONTEXT.md`, "utf8");
     assert(index.includes("implement"));
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });

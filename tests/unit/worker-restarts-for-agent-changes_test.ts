@@ -14,6 +14,8 @@ import {
 } from "../../apps/worker/src/supervisor-readiness.ts";
 import { createSupervisorState } from "../../apps/worker/src/supervisor-state.ts";
 import type { WorkerInventoryComponent } from "../../apps/worker/src/types.ts";
+import { writeFileSync, chmodSync, rmSync } from "node:fs";
+import process from "node:process";
 
 type StateOptions = Parameters<typeof createSupervisorState>[0];
 
@@ -23,8 +25,8 @@ function emptyDirectory(): string {
 
 function install(directory: string, program: string): void {
   const path = join(directory, program);
-  Deno.writeTextFileSync(path, "#!/bin/sh\nexit 0\n");
-  Deno.chmodSync(path, 0o755);
+  writeFileSync(path, "#!/bin/sh\nexit 0\n");
+  chmodSync(path, 0o755);
 }
 
 function linkedWorker(path: string): Record<string, string> {
@@ -54,13 +56,13 @@ Deno.test("the launch may look for each agent that is not installed yet", () => 
   try {
     const permissions = readWorkerLaunchPermissions(
       linkedWorker(bin),
-      Deno.cwd(),
+      process.cwd(),
     );
     for (const program of ["claude", "codex", "pi"]) {
       assert(permissions.read.includes(join(bin, program)), program);
     }
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -85,7 +87,7 @@ Deno.test("installing an agent restarts an idle worker once the change settles",
     assert(restart);
     assertEquals(waits, 4);
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -94,13 +96,13 @@ Deno.test("removing an agent changes what the worker found", () => {
   try {
     install(bin, "claude");
     const installation = readWorkerConfig(linkedWorker(bin)).agentInstallation!;
-    Deno.removeSync(join(bin, "claude"));
+    rmSync(join(bin, "claude"));
     assert(
       installationOf(installation.searchPath, installation.programs) !==
         installation.found,
     );
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -166,7 +168,7 @@ async function reportsFrom(
     await refresh(state);
     return { reports, checks, detections };
   } finally {
-    Deno.removeSync(stateDir, { recursive: true });
+    rmSync(stateDir, { recursive: true });
   }
 }
 
@@ -218,7 +220,7 @@ Deno.test("git is reported as installed, missing or unreadable by what the file 
     );
     assertEquals(absent.reason, "Git is not installed on this machine.");
   } finally {
-    Deno.removeSync(directory, { recursive: true });
+    rmSync(directory, { recursive: true });
   }
 });
 
@@ -227,11 +229,11 @@ Deno.test("a worker with no agent installed may read the git it reports on", () 
   try {
     const permissions = readWorkerLaunchPermissions(
       linkedWorker(bin),
-      Deno.cwd(),
+      process.cwd(),
     );
     assert(permissions.read.includes("/usr/bin/git"));
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 

@@ -4,6 +4,11 @@ import {
   statusAfterRestarts,
 } from "../../scripts/run-stack.ts";
 import { AGENTS_CHANGED_EXIT_CODE } from "../../apps/worker/src/config.ts";
+import process from "node:process";
+import { writeFile, readFile, rm } from "node:fs/promises";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { text } from "node:stream/consumers";
 
 const exits = (code: number) => ({
   status: Promise.resolve({ success: code === 0, code, signal: null }),
@@ -56,7 +61,7 @@ Deno.test("a worker that cannot be started again ends the run with its own exit"
 Deno.test("only the worker service is restarted for agent changes", () => {
   const services = createStackServices({
     mode: "dev",
-    root: `${Deno.cwd()}/`,
+    root: `${process.cwd()}/`,
     inherited: {
       PATH: "/usr/bin",
       HOME: "/tmp/bakery-stack-home",
@@ -92,24 +97,22 @@ Deno.test("a running stack restarts the worker and stops cleanly on SIGTERM", as
         restartExitCode: 75,
       },
     ];
-    await Deno.writeTextFile(
+    await writeFile(
       `${directory}/stack.ts`,
       `import { runStack } from "${runner}";
 await runStack("dev", () => (${JSON.stringify(services)}));
 `,
     );
-    const stack = new Deno.Command("node", {
-      args: [
-        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-        `${directory}/stack.ts`,
-      ],
-      env: { BAKERY_WORKER_PROFILE: "" },
-      stdout: "null",
-      stderr: "piped",
-    }).spawn();
-    const output = stack.output();
+    const stack = spawn("node", [
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+      `${directory}/stack.ts`,
+    ], {
+      env: { ...process.env, BAKERY_WORKER_PROFILE: "" },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    const output = Promise.all([once(stack, "exit"), text(stack.stderr)]);
     const started = () =>
-      Deno.readTextFile(starts).then(
+      readFile(starts, "utf8").then(
         (text) => text.split("\n").length - 1,
         () => 0,
       );
@@ -118,11 +121,11 @@ await runStack("dev", () => (${JSON.stringify(services)}));
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     const reached = await started();
-    stack.kill("SIGTERM");
-    const { code, stderr } = await output;
+    spawnSync("/usr/bin/kill", ["-TERM", String(stack.pid)]);
+    const [[code], stderr] = await output;
     assertEquals(reached, 3);
-    assertEquals([code, new TextDecoder().decode(stderr)], [0, ""]);
+    assertEquals([code, stderr], [0, ""]);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

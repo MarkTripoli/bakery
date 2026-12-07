@@ -14,6 +14,8 @@ import {
   pinnedCaches,
 } from "../../scripts/ci/lane-environment.ts";
 import { homeNamesOf } from "../../scripts/ci/test-temp-root.ts";
+import { statSync } from "node:fs";
+import process from "node:process";
 
 // #246, defense in depth for the owner-account rule (#207): the security,
 // integration and e2e lanes run with an empty HOME, no CODEX_HOME and no
@@ -129,7 +131,7 @@ Deno.test("the minimal git config names a committer and nothing else of the oper
 // isolated lane deliberately empties.
 const GIT = ["/usr/bin/git", "/bin/git"].find((path) => {
   try {
-    return Deno.statSync(path).isFile;
+    return statSync(path).isFile();
   } catch {
     return false;
   }
@@ -161,7 +163,7 @@ Deno.test("a child process in the isolated environment cannot see a sentinel hom
     for (const dir of paths.directories) await mkdir(dir, { recursive: true });
     await writeFile(paths.gitconfig, MINIMAL_GIT_CONFIG);
     const base = {
-      PATH: Deno.env.get("PATH") ?? "",
+      PATH: process.env.PATH ?? "",
       HOME: sentinel,
       CODEX_HOME: join(sentinel, ".codex"),
       BAKERY_CODEX_AUTH_SOURCE_DIR: join(sentinel, ".codex"),
@@ -367,7 +369,7 @@ Deno.test("git reads the minimal config as a committer on main, with signing off
     await writeFile(file, MINIMAL_GIT_CONFIG);
     const read = (key: string) =>
       run(GIT, ["config", "--file", file, "--get", key], {
-        PATH: Deno.env.get("PATH") ?? "",
+        PATH: process.env.PATH ?? "",
       });
     assertEquals(await read("user.name"), "Bakery Test");
     assertEquals(await read("user.email"), "test@example.test");
@@ -377,7 +379,7 @@ Deno.test("git reads the minimal config as a committer on main, with signing off
     // And nothing else: five keys, the whole of it.
     assertEquals(
       (await run(GIT, ["config", "--file", file, "--list"], {
-        PATH: Deno.env.get("PATH") ?? "",
+        PATH: process.env.PATH ?? "",
       })).split("\n").length,
       5,
     );
