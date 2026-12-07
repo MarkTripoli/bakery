@@ -207,19 +207,25 @@ export function TaskComposerForm(
   const noticeId = `${id}-notice`;
   const setupRef = useRef<HTMLDivElement>(null);
   const Heading = `h${headingLevel}` as "h1" | "h2" | "h3";
+  const invalid = [
+    repositoryError ? "repository" : null,
+    titleError ? "title" : null,
+    descriptionError ? "description" : null,
+  ].filter((field) => field !== null).join(" ");
+  const refusals = repositoryRefusals + titleRefusals + descriptionRefusals;
+  const announced = useRef({ invalid: "", refusals: 0 });
   useEffect(() => {
-    if (titleError) document.getElementById(`${id}-title`)?.focus();
-  }, [id, titleError, titleRefusals]);
-  useEffect(() => {
-    if (repositoryError && !titleError) {
-      document.getElementById(`${id}-repository`)?.focus();
+    const before = announced.current;
+    announced.current = { invalid, refusals };
+    const fields = invalid.split(" ").filter(Boolean);
+    const refusedAgain = refusals !== before.refusals;
+    const newlyInvalid = fields.some((field) =>
+      !before.invalid.includes(field)
+    );
+    if (refusedAgain || newlyInvalid) {
+      document.getElementById(`${id}-${fields[0]}`)?.focus();
     }
-  }, [id, repositoryError, repositoryRefusals, titleError]);
-  useEffect(() => {
-    if (descriptionError && !titleError && !repositoryError) {
-      document.getElementById(`${id}-description`)?.focus();
-    }
-  }, [id, descriptionError, descriptionRefusals, repositoryError, titleError]);
+  }, [id, invalid, refusals]);
   const planning = planFirst?.checked === true;
   const chosen = presets.find((preset) => preset.id === values.presetId);
   const withWorkflow = !planning && chosen !== undefined;

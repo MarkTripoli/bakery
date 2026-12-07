@@ -682,18 +682,22 @@ export function NewTaskComposer(
     if (targetFile.state === "ready" && !targetFile.textual) {
       return refuseType();
     }
-    if (values.title.trim() === "") {
+    const untitled = values.title.trim() === "";
+    const unchosen = !repositoryFree && repository === undefined;
+    const undescribed = values.description.trim() === "";
+    if (untitled) {
       setTitleRefusals((count) => count + 1);
-      return setTitleMissing(true);
+      setTitleMissing(true);
     }
-    if (!repositoryFree && repository === undefined) {
+    if (unchosen) {
       setRepositoryRefusals((count) => count + 1);
-      return setRepositoryMissing(true);
+      setRepositoryMissing(true);
     }
-    if (values.description.trim() === "") {
+    if (undescribed) {
       setDescriptionRefusals((count) => count + 1);
-      return setBriefMissing(true);
+      setBriefMissing(true);
     }
+    if (untitled || unchosen || undescribed) return;
     if (submitBlock !== undefined) return;
     setTargetProblem(null);
     if (repositoryFree && media !== undefined) {

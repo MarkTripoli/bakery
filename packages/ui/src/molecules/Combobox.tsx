@@ -40,8 +40,8 @@ export type ComboboxProps =
     variant?: "single" | "multiple";
   };
 
-export function Combobox(
-  {
+export function Combobox(declared: ComboboxProps) {
+  const {
     appearance = "field",
     label,
     labelHidden = false,
@@ -54,8 +54,7 @@ export function Combobox(
     state,
     variant,
     ...unsafeProps
-  }: ComboboxProps,
-) {
+  } = declared;
   const errorId = useId();
   const props = withoutSemanticOwnerProps(unsafeProps);
   const isMultiple = variant === "multiple" || multiple;
@@ -131,11 +130,17 @@ export function Combobox(
         <span className="ui-combobox__help">{help}</span>
       </div>
     );
-  if (!error) return helped;
+  if (!("error" in declared)) return helped;
   return (
     <div className="ui-combobox-field" data-ui-component="comboboxField">
       {helped}
-      <span id={errorId} className="ui-field__error" role="alert">{error}</span>
+      {error
+        ? (
+          <span id={errorId} className="ui-field__error" role="alert">
+            {error}
+          </span>
+        )
+        : null}
     </div>
   );
 }
