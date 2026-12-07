@@ -21,7 +21,10 @@
  *     outcome instead of throwing, and the caller reports it without failing.
  */
 
+import { readFileSync } from "node:fs";
+import process from "node:process";
 import { parsePolicy } from "./evaluate.ts";
+import { runCommand } from "./run-command.ts";
 
 /** The issue title. Stable and undated: a dated title cannot be found again. */
 export const SIGNAL_TITLE = "nightly red: scheduled CI";
@@ -68,7 +71,7 @@ export type Job = {
 export const SIGNAL_JOB_NAME = "nightly / red signal";
 
 export const INFORMATIONAL_JOB_NAMES: readonly string[] = parsePolicy(
-  Deno.readTextFileSync(new URL("./required-checks.json", import.meta.url)),
+  readFileSync(new URL("./required-checks.json", import.meta.url), "utf8"),
 ).lanes
   .filter((lane) => lane.informational === true)
   .map((lane) => lane.job)
@@ -262,12 +265,13 @@ export type GhSpawn = (
 ) => Promise<GhResult>;
 
 const spawnGh: GhSpawn = async (args, token) => {
-  const result = await new Deno.Command("gh", {
-    args: [...args],
-    env: { ...Deno.env.toObject(), GH_TOKEN: token },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined) env[name] = value;
+  }
+  const result = await runCommand("gh", args, {
+    env: { ...env, GH_TOKEN: token },
+  });
   return {
     success: result.success,
     stdout: result.stdout,
@@ -358,11 +362,11 @@ export function ghRunner(
 }
 
 if (import.meta.main) {
-  const repo = Deno.env.get("REPO");
-  const runId = Deno.env.get("RUN_ID");
-  const serverUrl = Deno.env.get("SERVER_URL");
-  const token = Deno.env.get("GH_TOKEN");
-  const eventName = Deno.env.get("GITHUB_EVENT_NAME");
+  const repo = process.env["REPO"];
+  const runId = process.env["RUN_ID"];
+  const serverUrl = process.env["SERVER_URL"];
+  const token = process.env["GH_TOKEN"];
+  const eventName = process.env["GITHUB_EVENT_NAME"];
   if (!repo || !runId || !serverUrl || !token) {
     // A missing variable is a wiring defect in this workflow, not a condition
     // the signal was asked to handle. Exiting 0 would hide it for good: the job
@@ -380,7 +384,7 @@ if (import.meta.main) {
     console.error(
       `::error::nightly signal: ${missing} missing from the workflow environment`,
     );
-    Deno.exit(1);
+    process.exit(1);
   }
   // The workflow only reaches this step for a schedule or a maintainer
   // dispatch, so anything else is a wiring mistake worth failing on rather than
@@ -389,7 +393,7 @@ if (import.meta.main) {
     console.error(
       `::error::nightly signal: unexpected event ${eventName}; this step runs for schedule and workflow_dispatch only`,
     );
-    Deno.exit(1);
+    process.exit(1);
   }
   const outcome = await runNightlySignal(ghRunner(repo, token), {
     runId,

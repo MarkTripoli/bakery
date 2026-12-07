@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import {
   closeDatabase,
   closePgDatabase,
@@ -33,7 +35,7 @@ const USAGE =
   "Usage: inventory manifest.json | copy|verify|switch filesystem|r2 manifest.json | copy filesystem|r2 manifest.json --from filesystem|r2";
 
 async function main(): Promise<void> {
-  const [command, ...args] = Deno.args;
+  const [command, ...args] = process.argv.slice(2);
   const fromAt = args.indexOf("--from");
   const fromName = fromAt === -1 ? undefined : args[fromAt + 1];
   const rest = fromAt === -1 ? args : args.toSpliced(fromAt, 2);
@@ -50,7 +52,7 @@ async function main(): Promise<void> {
       (command !== "copy" || !isSkillStorageBackend(fromName) ||
         fromName === targetName))
   ) throw new Error(USAGE);
-  const env = Deno.env.toObject();
+  const env = process.env;
   const url = env.DATABASE_URL;
   if (!url) throw new Error("SKILL_STORAGE_OWNER_REQUIRED");
   const options = {
@@ -79,7 +81,7 @@ async function main(): Promise<void> {
       const active = settings?.backend ?? SkillStorageBackend.Filesystem;
       if (command === "verify") {
         const inventory = SkillInventorySchema.parse(
-          JSON.parse(await Deno.readTextFile(manifestPath)),
+          JSON.parse(await readFile(manifestPath, "utf8")),
         );
         await assertReferencedInventory(database, inventory);
         await verifySkillInventory(
@@ -94,10 +96,10 @@ async function main(): Promise<void> {
       const filling = fromAt !== -1;
       if (!filling) await assertReferencedInventory(database, inventory);
       if (command === "inventory") {
-        await Deno.writeTextFile(
+        await writeFile(
           manifestPath,
           JSON.stringify(inventory, null, 2) + "\n",
-          { mode: 0o600, createNew: true },
+          { mode: 0o600, flag: "wx" },
         );
         return;
       }
@@ -110,10 +112,10 @@ async function main(): Promise<void> {
       } else await verifySkillInventory(target, inventory);
       const written = filling ? await collectSkillInventory(target) : inventory;
       if (filling) await assertReferencedInventory(database, written);
-      await Deno.writeTextFile(
+      await writeFile(
         manifestPath,
         JSON.stringify(written, null, 2) + "\n",
-        { mode: 0o600, createNew: true },
+        { mode: 0o600, flag: "wx" },
       );
       if (command === "switch") {
         if (settings === null) {
@@ -152,6 +154,6 @@ if (import.meta.main) {
     console.error(
       `SKILL_STORAGE_OPERATION_FAILED${cause}: keep writers stopped; verify configuration, pause and inventory.`,
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 }

@@ -131,7 +131,7 @@ export function SetupInstructions(
         })}
       </UI.Text>
       <Numbered
-        n={++n}
+        n={n + 1}
         text={translate("machines.wizard.install.start.linux" as never)}
       />
       {startCommand

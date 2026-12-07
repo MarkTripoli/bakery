@@ -1,3 +1,4 @@
+import process from "node:process";
 export type RunJob = Readonly<{
   name: string;
   status: string;
@@ -106,17 +107,17 @@ async function githubJson(url: string, token: string): Promise<unknown> {
 }
 
 async function run(): Promise<void> {
-  const api = Deno.env.get("GITHUB_API_URL") ?? "https://api.github.com";
-  const repository = Deno.env.get("GITHUB_REPOSITORY");
-  const token = Deno.env.get("GITHUB_TOKEN");
-  const head = Deno.env.get("HEAD_SHA");
-  const currentRunId = Number(Deno.env.get("GITHUB_RUN_ID"));
-  const workflowId = Deno.env.get("WORKFLOW_FILE") ?? "ci.yml";
+  const api = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
+  const repository = process.env["GITHUB_REPOSITORY"];
+  const token = process.env["GITHUB_TOKEN"];
+  const head = process.env["HEAD_SHA"];
+  const currentRunId = Number(process.env["GITHUB_RUN_ID"]);
+  const workflowId = process.env["WORKFLOW_FILE"] ?? "ci.yml";
   if (!repository || !token || !head || !Number.isSafeInteger(currentRunId)) {
     console.error(
       "prior gate verdict: missing repository, token, head or run id",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
   const readRuns = async (): Promise<PriorRun[]> => {
     const listed = await githubJson(
@@ -158,7 +159,7 @@ async function run(): Promise<void> {
       console.log(`prior gate verdict: waiting, ${pending.reason}`),
   });
   console.log(`prior gate verdict: ${verdict.reason}`);
-  if (!verdict.ok) Deno.exit(1);
+  if (!verdict.ok) process.exit(1);
 }
 
 if (import.meta.main) await run();

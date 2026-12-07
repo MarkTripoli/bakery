@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { runCommand } from "./run-command.ts";
 import {
   classifyStatement,
   migrationRoots,
@@ -181,11 +184,7 @@ function answerOfType<T extends NoulAnswer["type"] | ChoiceAnswer["type"]>(
 }
 
 async function gitOutput(args: readonly string[]): Promise<string> {
-  const result = await new Deno.Command("git", {
-    args: [...args],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const result = await runCommand("git", args);
   if (result.code !== 0) {
     const detail = new TextDecoder().decode(result.stderr).trim();
     throw new Error(detail || "git command failed");
@@ -209,7 +208,7 @@ async function changedMigrationFiles(
   ]);
   const files = output.split("\0").filter((file) => file.endsWith(".sql"));
   return await Promise.all(
-    files.map(async (file) => ({ file, sql: await Deno.readTextFile(file) })),
+    files.map(async (file) => ({ file, sql: await readFile(file, "utf8") })),
   );
 }
 
@@ -304,13 +303,14 @@ async function annotate(
   );
 }
 async function main(): Promise<void> {
-  const [mode, base, head] = Deno.args;
-  if (mode !== "--commit-range" || !base || !head || Deno.args.length !== 3) {
+  const args = process.argv.slice(2);
+  const [mode, base, head] = args;
+  if (mode !== "--commit-range" || !base || !head || args.length !== 3) {
     console.error(
       "Usage: annotate-migration-boundary.ts --commit-range <base> <head>",
     );
     // Advisory wiring errors stay visible as exit 2 despite continue-on-error.
-    Deno.exit(2);
+    process.exit(2);
   }
 
   const apiKey = readTypeSafeApiKey();

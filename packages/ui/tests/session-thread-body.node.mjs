@@ -93,11 +93,11 @@ function colorsOf(selector) {
 
 test("a folded turn's failed reason stays danger tone; no later rule mutes it", () => {
   assert.deepEqual(colorsOf(".ui-session-thread__reason"), [
-    "var(--color-destructive)",
+    "var(--status-red)",
   ]);
   assert.deepEqual(
     colorsOf(".ui-session-thread__end .ui-session-thread__reason"),
-    ["var(--color-fg-muted)"],
+    ["var(--ink-secondary)"],
   );
 });
 
@@ -134,7 +134,7 @@ test("jump to latest sits on a solid band at the visible bottom, its button 16px
   const [jump] = rulesOf(".ui-session-thread__jump");
   assert.match(jump, /position: sticky;/);
   assert.match(jump, /padding-block: var\(--space-4\);/);
-  assert.match(jump, /background: var\(--color-surface\);/);
+  assert.match(jump, /background: var\(--bg-workspace\);/);
   assert.match(jump, /justify-content: center;/);
   assert.doesNotMatch(jump, /pointer-events: none;/);
   assert.doesNotMatch(jump, /block-size: 0;/);
@@ -182,7 +182,7 @@ test("jump to latest sits on a solid band at the visible bottom, its button 16px
     [],
   );
   const [button] = rulesOf(".ui-session-thread__jump .ui-button");
-  assert.match(button, /box-shadow: var\(--shadow-overlay\);/);
+  assert.match(button, /box-shadow: var\(--shadow-popover\);/);
   assert.match(button, /min-block-size: var\(--target-min\);/);
   const source = readFileSync(
     new URL("../src/organisms/SessionThread.tsx", import.meta.url),

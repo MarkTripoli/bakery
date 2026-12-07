@@ -17,6 +17,10 @@ const context = {
   execPath: EXEC,
   serverLauncher: launcher,
   typescriptCompiler: TSC,
+  workerLaunchers: [
+    "/repo/apps/worker/scripts/run-worker.sh",
+    "/repo/infra/exec-boundary/launch.sh",
+  ],
 };
 // Written out, not read from the module: dropping or adding a bare-grant lane
 // there must fail here.
@@ -64,6 +68,8 @@ Deno.test("each lane's --allow-run is pinned exactly", () => {
       "/repo/infra/server-exec/draft-systemd.mjs",
       "/repo/infra/server-exec/dispatch.sh",
       TSC,
+      "/repo/apps/worker/scripts/run-worker.sh",
+      "/repo/infra/exec-boundary/launch.sh",
       EXEC,
     ],
   });

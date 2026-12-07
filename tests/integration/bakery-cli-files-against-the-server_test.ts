@@ -70,10 +70,10 @@ Deno.test("every bakery files command works against a real server with a real ac
       }),
       201,
     );
-    let plan = await seeded(
+    const plan = await seeded(
       await put(fixture, "/shared/plan.md", "first draft"),
     );
-    plan = await seeded(
+    await seeded(
       await put(
         fixture,
         "/shared/plan.md",

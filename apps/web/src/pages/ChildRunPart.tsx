@@ -57,7 +57,7 @@ export function ChildRunPart(
     if (scope.organizationId === null) return;
     setCanceling(true);
     setCancelFailed(false);
-    let accepted = false;
+    let accepted;
     try {
       const result = await api.controlRun({
         organizationId: scope.organizationId,

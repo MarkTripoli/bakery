@@ -313,7 +313,9 @@ export async function finalizeOrDenyQualityCheck(
       },
     });
     if (inserted !== 1) {
-      throw new Error("CHECK_RUNS_DENIAL_AUDIT_INSERT_FAILED");
+      throw new Error("CHECK_RUNS_DENIAL_AUDIT_INSERT_FAILED", {
+        cause: error,
+      });
     }
     return error;
   }

@@ -124,7 +124,7 @@ async function call(
     })
   );
   const text = await response.text();
-  let body: unknown = null;
+  let body: unknown;
   try {
     body = text === "" ? null : JSON.parse(text);
   } catch {
@@ -256,8 +256,7 @@ test.describe("organization access against the real API", () => {
       "the fixture default only applies when BAKERY_ENV=test",
   );
 
-  test.beforeEach(() => {
-    const testInfo = test.info();
+  test.beforeEach(({}, testInfo) => {
     test.skip(
       testInfo.project.name !== "desktop-shared-admin",
       "one shared admin and shared auth rate-limit buckets: `desktop-shared-admin` only",
@@ -266,8 +265,7 @@ test.describe("organization access against the real API", () => {
 
   let organizationA: string;
 
-  test.beforeAll(() => {
-    const workerInfo = test.info();
+  test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
     const output = runScript(seedScriptPath, [ADMIN_EMAIL], {
       env: { WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },

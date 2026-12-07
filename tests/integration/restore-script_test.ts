@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
-import { installDenoWrapper } from "../helpers/backup-sandbox-release.ts";
+import { installNodeWrapper } from "../helpers/backup-sandbox-release.ts";
 
 /**
  * #64 slice E2: restore.sh in a sandbox. The script's own control flow is the
@@ -49,7 +49,7 @@ async function withSandbox(
         etc,
       ]
     ) await Deno.mkdir(path, { recursive: true });
-    await installDenoWrapper(bin);
+    await installNodeWrapper(bin);
     // The script's own `node` calls run the host's real Node.
     const node = (Deno.env.get("PATH") ?? "").split(":")
       .map((directory) => join(directory, "node"))

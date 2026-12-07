@@ -336,6 +336,7 @@ export async function implementJobId(
     );
     throw new Error(
       `${(error as Error).message}:${JSON.stringify(state)}`,
+      { cause: error },
     );
   }
 }

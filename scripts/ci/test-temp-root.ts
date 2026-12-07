@@ -18,7 +18,10 @@
  *
  * Run with `--allow-read --allow-write=<base>`; it touches nothing else.
  */
+import { mkdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtemp } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
+import process from "node:process";
 import { laneEnvPaths, MINIMAL_GIT_CONFIG } from "./lane-environment.ts";
 import { entriesOf, kindOf, removeTreeSync } from "./temp-tree.ts";
 
@@ -93,14 +96,14 @@ export function prefixesOf(names: readonly string[]): Record<string, number> {
 }
 
 if (import.meta.main) {
-  const [command, base, root] = Deno.args;
+  const [command, base, root] = process.argv.slice(2);
   if (!base || !isAbsolute(base)) {
     console.error("test-temp-root: <base> must be an absolute path");
-    Deno.exit(2);
+    process.exit(2);
   }
   if (command === "create") {
     console.log(
-      await Deno.makeTempDir({ dir: base, prefix: LANE_ROOT_PREFIX }),
+      await mkdtemp(join(base, LANE_ROOT_PREFIX)),
     );
   } else if (command === "skeleton" || command === "sweep") {
     // Only ever a root this tool made, directly under the base it was given.
@@ -111,14 +114,14 @@ if (import.meta.main) {
       console.error(
         `test-temp-root: refusing to ${command} a path that is not a lane root`,
       );
-      Deno.exit(2);
+      process.exit(2);
     }
     if (command === "skeleton") {
       const paths = laneEnvPaths(root);
       for (const directory of paths.directories) {
-        Deno.mkdirSync(directory, { recursive: true });
+        mkdirSync(directory, { recursive: true });
       }
-      Deno.writeTextFileSync(paths.gitconfig, MINIMAL_GIT_CONFIG);
+      writeFileSync(paths.gitconfig, MINIMAL_GIT_CONFIG);
     } else {
       const kind = kindOf(root);
       if (kind !== "directory") {
@@ -128,7 +131,7 @@ if (import.meta.main) {
         let anomalyTarget: string | undefined;
         if (kind === "symlink") {
           try {
-            anomalyTarget = Deno.readLinkSync(root).slice(0, 200);
+            anomalyTarget = readlinkSync(root).slice(0, 200);
           } catch {
             // Reported without a target.
           }
@@ -136,7 +139,7 @@ if (import.meta.main) {
         let removeError: string | undefined;
         if (kind !== "missing") {
           try {
-            Deno.removeSync(root);
+            rmSync(root, { force: false });
           } catch (error) {
             removeError = errorCodeOf(error);
           }
@@ -150,7 +153,7 @@ if (import.meta.main) {
             ...(removeError === undefined ? {} : { removeError }),
           }),
         );
-        Deno.exit(0);
+        process.exit(0);
       }
       const paths = laneEnvPaths(root);
       const isolated = entriesOf(root).includes("env");
@@ -192,6 +195,6 @@ if (import.meta.main) {
     console.error(
       "usage: test-temp-root.ts create <base> | skeleton <base> <root> | sweep <base> <root>",
     );
-    Deno.exit(2);
+    process.exit(2);
   }
 }

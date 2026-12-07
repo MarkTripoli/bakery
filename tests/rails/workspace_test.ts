@@ -13,6 +13,8 @@ import transportSchemas from "../../docs/technical-design/transport-schemas.json
 import { runContractQuality } from "../../packages/lint/src/run-plugin.ts";
 import { createStackServices } from "../../scripts/run-stack.ts";
 import { dispatchEnvironment } from "../../apps/server/scripts/run-dispatch.ts";
+import { BOOTSTRAP_ENVIRONMENT_NAMES } from "../../apps/server/scripts/bootstrap-database.ts";
+import { authEnvironmentNames } from "../../apps/server/src/platform/auth-task-config.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
 const read = async (path: string) => await Deno.readTextFile(`${root}${path}`);
@@ -85,17 +87,19 @@ Deno.test("lint gate names every workspace package directory", async () => {
     }
   }
   assert(directories.length >= 5);
-  // The Deno directory walk only descends into a nested directory that carries
-  // its own deno.json, so every workspace directory must be named explicitly or
-  // its files silently leave the format and lint gate.
-  for (const script of ["fmt", "lint"]) {
-    const command = rootPackage.scripts[script] as string;
-    for (const directory of directories) {
-      assert(
-        command.includes(`${directory} `),
-        `${script} must name ${directory}`,
-      );
-    }
+  const formatterIncludes = JSON.parse(await read("dprint.json"))
+    .includes as string[];
+  const lintRoots = (rootPackage.scripts["lint:code"] as string).split(" ");
+  assertEquals(rootPackage.scripts.lint.includes("pnpm lint:code"), true);
+  for (const directory of directories) {
+    assert(
+      formatterIncludes.some((pattern) => pattern.startsWith(`${directory}/`)),
+      `dprint.json must include ${directory}`,
+    );
+    assert(
+      lintRoots.some((root) => directory.startsWith(`${root}/`)),
+      `lint:code must cover ${directory}`,
+    );
   }
 });
 
@@ -115,7 +119,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
 
   assert(stackRunner.includes('args: ["scripts/run-worker.sh"]'));
   assert(!stackRunner.includes("src/main.ts"));
-  assert(stackRunner.includes("clearEnv: service.clearEnv"));
+  assert(stackRunner.includes("service.clearEnv"));
   assert(stackRunner.includes('command: "bash"'));
   assert(stackRunner.includes('args: ["scripts/run-main.sh"]'));
   assert(
@@ -126,7 +130,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     !stackRunner.includes('"INNGEST_URL"'),
     "worker allowlist must not include Inngest credentials",
   );
-  assert(stackRunner.includes('args: ["-0", String(parentPid)]'));
+  assert(stackRunner.includes("process.kill(parentPid, 0)"));
   const workerPackage = JSON.parse(await read("apps/worker/package.json"));
   assert(workerPackage.scripts.start.includes("env -i"));
   assert(workerPackage.scripts.start.includes(
@@ -151,12 +155,32 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     "worker package must not embed a broad write grant",
   );
   const workerLauncher = await read("apps/worker/scripts/run-worker.sh");
-  assert(workerLauncher.includes("deno run --no-prompt --allow-env="));
+  assert(workerLauncher.includes("infra/exec-boundary/launch.sh"));
+  assert(workerLauncher.includes("infra/exec-boundary/egress.sh"));
+  assertEquals(
+    (workerLauncher.match(/"\$\{egress_command\[@\]\}"/g) ?? []).length,
+    2,
+  );
   assert(workerLauncher.includes("BAKERY_WORKER_OUTPUT_REDACTION_SECRETS"));
   assert(workerLauncher.includes("BAKERY_WORKER_LAUNCH_ID"));
-  assert(workerLauncher.includes("exec deno run \\"));
-  assertEquals((workerLauncher.match(/deno run/g) ?? []).length, 3);
-  assertEquals((workerLauncher.match(/--no-prompt/g) ?? []).length, 3);
+  assert(!workerLauncher.includes("deno"));
+  assert(!workerLauncher.includes("--allow-net"));
+  assert(!workerLauncher.includes("--allow-run"));
+  assertEquals(
+    (workerLauncher.match(/"\$\{node_flags\[@\]\}"/g) ?? []).length,
+    3,
+  );
+  for (
+    const flag of [
+      "--no-addons",
+      "--disable-sigusr1",
+      "--import ./src/net-guard-bootstrap.ts",
+    ]
+  ) {
+    assert(workerLauncher.includes(flag), flag);
+  }
+  assert(!workerLauncher.includes("--allow-worker"));
+  assert(workerLauncher.includes("--env BAKERY_WORKER_RUN_ALLOW"));
   for (
     const script of [workerPackage.scripts.dev, workerPackage.scripts.start]
   ) {
@@ -165,16 +189,9 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
       assert(script.includes(`${variable}="\${${variable}:-}"`), variable);
     }
   }
-  assert(workerLauncher.includes('"--allow-read=${worker_grants[0]}"'));
-  assert(workerLauncher.includes('"--allow-write=${worker_grants[1]}"'));
-  assert(workerLauncher.includes('"--allow-net=${worker_grants[2]}"'));
-  assert(workerLauncher.includes('"--allow-run=${worker_grants[3]}"'));
-  assert(workerLauncher.includes('"--allow-sys=${worker_grants[4]}"'));
-  assert(!workerLauncher.includes("--allow-sys=hostname"));
   assert(workerLauncher.includes("BAKERY_WORKER_NATIVE_SMOKE"));
   assert(workerLauncher.includes("BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE"));
   assert(workerLauncher.includes("PATH"));
-  assert(workerLauncher.includes("DENO_DIR"));
   assert(workerLauncher.includes("TMPDIR"));
   const workerCompose = await read("infra/compose.yaml");
   const workerStart = workerCompose.indexOf("\n  worker:");
@@ -214,7 +231,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     "BAKERY_WORKER_CGROUP_ROOT: /sys/fs/cgroup/bakery-worker-pair",
   ));
   assert(workerCompose.includes(
-    "../node_modules/zod:/workspace/node_modules/zod:ro",
+    "../node_modules:/workspace/node_modules:ro",
   ));
   assert(workerCompose.includes(
     "../docs/technical-design/api-catalog.json:/workspace/docs/technical-design/api-catalog.json:ro",
@@ -246,7 +263,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     overridePairStart,
   );
   const workerOverridePair = workerOverride.slice(overridePairStart);
-  assert(workerOverride.includes("exec bash scripts/run-worker.sh"));
+  assert(workerOverride.includes("--clear-groups bash scripts/run-worker.sh"));
   assert(workerOverride.includes("BAKERY_WORKER_CGROUP_ROOT"));
   assert(workerOverride.includes("cgroup.kill"));
   assert(workerOverride.includes('profiles: ["worker"]'));
@@ -297,12 +314,12 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
       "BAKERY_TRUSTED_PROXY_CIDRS",
       "BAKERY_RETURNED_FILE_INLINE_MAX_BYTES",
       "BAKERY_RETURNED_FILE_FETCH_MAX_BYTES",
-      "DENO_DIR",
     ]
   ) {
     assert(allowedLauncherNames.has(name), `${name} missing from run-main.sh`);
   }
   assert(!allowedLauncherNames.has("BAKERY_SECRETS_KEY_B64"));
+  assert(!allowedLauncherNames.has("DENO_DIR"));
   assert(rootPackage.scripts["auth:migrations:generate"]);
   assert(rootPackage.scripts.createsuperuser);
   assertEquals(
@@ -334,34 +351,60 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     }
   }
   const browserConfig = await read("tests/browser/playwright.config.ts");
-  assert(browserConfig.includes("tests/browser/server.ts"));
-  assert(!browserConfig.includes("deno run"));
   assert(
-    serverPackage.scripts["auth:migrations:generate"].includes(
-      "--allow-write=src/modules/auth/migrations/provider",
+    browserConfig.includes("tests/browser/server.ts") &&
+      !browserConfig.includes("deno run"),
+    "the browser web server starts on node, which reads the migration sources unrestricted",
+  );
+  const authMigrationsGenerate = serverPackage
+    .scripts["auth:migrations:generate"] as string;
+  assert(authMigrationsGenerate.includes("node --permission "));
+  assertEquals(
+    authMigrationsGenerate.split(/\s+/).filter((argument) =>
+      argument.startsWith("--allow-fs-write=")
     ),
+    ["--allow-fs-write=src/modules/auth/migrations/provider"],
   );
   const createsuperuser = serverPackage.scripts.createsuperuser as string;
-  assert(createsuperuser.includes("FORCE_COLOR=0 deno run"));
+  assert(createsuperuser.startsWith("FORCE_COLOR=0 node --permission "));
   assert(createsuperuser.includes("src/tasks.ts createsuperuser"));
-  assert(createsuperuser.includes("--allow-env=DATABASE_URL,"));
-  assert(createsuperuser.includes("--allow-net"));
-  assert(!createsuperuser.includes("--allow-all"));
-  assert(!createsuperuser.includes("--allow-run"));
+  assert(authEnvironmentNames.includes("DATABASE_URL"));
+  for (
+    const argument of [
+      "--allow-all",
+      "--allow-child-process",
+      "--allow-fs-write",
+      "--allow-addons",
+      "--allow-wasi",
+      "--allow-worker",
+    ]
+  ) {
+    assert(!createsuperuser.includes(argument), `${argument} not allowed`);
+  }
   const bootstrapDatabase = serverPackage.scripts["bootstrap:database"] as
     | string
     | undefined;
   assert(bootstrapDatabase, "bootstrap:database script missing");
-  assert(bootstrapDatabase.startsWith("deno run "));
+  assert(bootstrapDatabase.startsWith("node --permission "));
   assert(bootstrapDatabase.endsWith(" scripts/bootstrap-database.ts"));
   const bootstrapPermissions = bootstrapDatabase.split(/\s+/).filter(
     (argument) => argument.startsWith("-"),
   );
-  assertEquals(bootstrapPermissions.length, 2);
-  assert(bootstrapPermissions.includes("--allow-net"));
-  const bootstrapEnvironment =
-    bootstrapPermissions.find((argument) => argument.startsWith("--allow-env="))
-      ?.slice("--allow-env=".length).split(",") ?? [];
+  assertEquals(bootstrapPermissions, [
+    "--permission",
+    "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+    "--allow-fs-read=.",
+    "--allow-fs-read=../../packages",
+    "--allow-fs-read=../../node_modules",
+    "--allow-fs-read=../../docs/technical-design/api-catalog.json",
+    "--allow-fs-read=../../scripts/deploy/release-contract.mjs",
+  ]);
+  const bootstrapEnvironment: readonly string[] = BOOTSTRAP_ENVIRONMENT_NAMES;
+  const bootstrapSource = await read(
+    "apps/server/scripts/bootstrap-database.ts",
+  );
+  assert(!bootstrapSource.includes("process.env"));
+  assert(!bootstrapSource.includes("Deno."));
   for (
     const name of [
       "BAKERY_BOOTSTRAP_DATABASE_URL",
@@ -386,7 +429,13 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     assert(!bootstrapEnvironment.includes(name), `${name} must stay denied`);
   }
   for (
-    const argument of ["--allow-all", "-A", "--allow-run", "--allow-read"]
+    const argument of [
+      "--allow-all",
+      "-A",
+      "--allow-child-process",
+      "--allow-fs-write",
+      "--allow-worker",
+    ]
   ) {
     assert(!bootstrapDatabase.includes(argument), `${argument} not allowed`);
   }
@@ -397,7 +446,6 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   );
   assert(!dispatch.includes("src/tasks.ts"));
   const expectedDispatchEnvironment = [
-    "DENO_DIR",
     "BAKERY_PUBLIC_BASE_URL",
     "BAKERY_SERVER_SENTRY_DSN",
     "BAKERY_SENTRY_ENABLED",
@@ -444,6 +492,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     "SENTRY_AUTH_TOKEN",
     "BETTER_AUTH_SECRET",
     "BAKERY_SECRETS_KEY_B64",
+    "DENO_DIR",
   ];
   const childEnvironment = dispatchEnvironment(
     Object.fromEntries(
@@ -468,7 +517,6 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
       "INNGEST_URL",
       "INNGEST_EVENT_KEY",
       "BAKERY_SENTRY_RELEASE",
-      "DENO_DIR",
     ]
   ) {
     assertEquals(childEnvironment[name], "x", `${name} missing from dispatch`);

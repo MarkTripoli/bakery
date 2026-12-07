@@ -65,7 +65,7 @@ Deno.test("a probe that fails still leaves no copy behind", async () => {
     });
     // This is the `try/finally` a caller writes around the probe: the refusal
     // throws, and the spool is removed anyway.
-    let threw = false;
+    let threw;
     try {
       try {
         throw new Error("PROBE_REFUSED");

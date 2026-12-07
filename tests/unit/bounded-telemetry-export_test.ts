@@ -884,7 +884,6 @@ const reporters: Array<[string, () => unknown]> = [
   })],
   ["a class with an async then that throws", () =>
     new (class {
-      // deno-lint-ignore require-await
       async then() {
         throw new Error("async then");
       }

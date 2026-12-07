@@ -1085,7 +1085,9 @@ export async function executeAssignment(
         if (
           !state.registration?.terminationEvidence?.[assignment.attemptId]
         ) {
-          throw new Error("WORKER_TERMINATION_EVIDENCE_SAVE_MISSING");
+          throw new Error("WORKER_TERMINATION_EVIDENCE_SAVE_MISSING", {
+            cause: error,
+          });
         }
         return;
       }
@@ -1596,7 +1598,9 @@ async function flushOnceInternal(
             await state.spool.discardAttempt(record.attemptId);
             return true;
           }
-          throw new Error("WORKER_REPLAY_REGISTRATION_REQUIRED");
+          throw new Error("WORKER_REPLAY_REGISTRATION_REQUIRED", {
+            cause: error,
+          });
         }
       }
       await releaseAttemptForFlush(

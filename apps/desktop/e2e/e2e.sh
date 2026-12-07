@@ -43,7 +43,7 @@ trap 'exit 130' INT TERM HUP
 
 # Build outside the slot: the compile must not hold the shared lock.
 if [ -z "${SLOT_FAIR_HELD:-}" ]; then
-  (cd "$REPO" && deno run --allow-read --allow-write apps/desktop/scripts/sync-foundations.ts) || exit 1
+  (cd "$REPO" && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/desktop/scripts/sync-foundations.ts) || exit 1
   docker run --rm -e CARGO_TARGET_DIR=/cache/target-desktop -v "$APP:/app" \
     -v "$CACHE/target-desktop:/cache/target-desktop" -v "$CACHE/registry:/opt/rust/cargo/registry" \
     -v "$CACHE/git:/opt/rust/cargo/git" -w /app "$IMAGE" cargo build -p bakery-desktop --offline 2>&1 | tail -1
@@ -107,7 +107,7 @@ if [ -n "${E2E_WEB:-}" ]; then
 fi
 
 EMAIL="e2e-admin@example.test"; PASSWORD="E2e-Admin-Passw0rd-1"
-WEB_AUTH_SEED_PASSWORD="$PASSWORD" deno run --allow-env --allow-net --allow-read \
+WEB_AUTH_SEED_PASSWORD="$PASSWORD" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   tests/helpers/web-auth-seed.ts "$EMAIL" 2>&1 | tail -1 | cut -c1-100
 
 # The scenario asks the host to stop the server and to start it again.

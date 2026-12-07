@@ -61,8 +61,8 @@ async function snapshot(page: Page, events: PageHealthEvents) {
  * one bounded `page-health` snapshot. Separates a slow first render from a
  * blank or stuck page. The afterEach never throws and waits at most 2 s.
  */
-export function registerPageHealth<T extends { page: Page }, W extends object>(
-  test: TestType<T, W>,
+export function registerPageHealth(
+  test: TestType<any, any>,
 ): void {
   const events = new WeakMap<Page, PageHealthEvents>();
   test.beforeEach(({ page }) => {

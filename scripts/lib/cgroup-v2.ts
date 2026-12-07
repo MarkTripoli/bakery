@@ -1,3 +1,6 @@
+import { execFile, spawn } from "node:child_process";
+import process from "node:process";
+
 export type CgroupLease = {
   readonly root: string;
   readonly release: () => Promise<void>;
@@ -15,34 +18,40 @@ function failure(): Error {
   return new Error("WORKER_CGROUP_DELEGATION_REQUIRED");
 }
 
+type CommandOutput = { readonly success: boolean; readonly stdout: string };
+
 async function run(
   command: string,
   args: readonly string[],
-): Promise<Deno.CommandOutput | null> {
-  return await new Deno.Command(command, {
-    args: [...args],
-    stdout: "piped",
-    stderr: "null",
-  }).output().catch(() => null);
+): Promise<CommandOutput | null> {
+  return await new Promise<CommandOutput | null>((resolve) => {
+    execFile(
+      command,
+      [...args],
+      { encoding: "utf8" },
+      (error, stdout) => {
+        if (error && typeof error.code !== "number") resolve(null);
+        else resolve({ success: !error, stdout });
+      },
+    );
+  });
 }
 
 async function readFile(path: string): Promise<string> {
   const result = await run(CAT, [path]);
   if (!result?.success) throw failure();
-  return new TextDecoder().decode(result.stdout);
+  return result.stdout;
 }
 
 async function writeFile(path: string, content: string): Promise<void> {
-  const process = new Deno.Command(TEE, {
-    args: [path],
-    stdin: "piped",
-    stdout: "null",
-    stderr: "null",
-  }).spawn();
-  const writer = process.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(content));
-  await writer.close();
-  if (!(await process.status).success) throw failure();
+  const child = spawn(TEE, [path], { stdio: ["pipe", "ignore", "ignore"] });
+  const exited = new Promise<boolean>((resolve) => {
+    child.once("error", () => resolve(false));
+    child.once("close", (code) => resolve(code === 0));
+  });
+  child.stdin.on("error", () => {});
+  child.stdin.end(content);
+  if (!(await exited)) throw failure();
 }
 
 function cgroupPathFromMembership(membership: string): string {
@@ -125,7 +134,7 @@ async function removeEmpty(path: string): Promise<void> {
 export async function provisionDelegatedCgroupV2(
   prefix = CGROUP_PREFIX,
 ): Promise<CgroupLease> {
-  if (Deno.build.os !== "linux") throw failure();
+  if (process.platform !== "linux") throw failure();
   const membership = await readFile("/proc/self/cgroup");
   const parent = await findDelegatedParent(
     cgroupPathFromMembership(membership),

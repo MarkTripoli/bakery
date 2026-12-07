@@ -213,7 +213,7 @@ export function createBrowserSessionMiddleware(options: {
       const secret = bearerAccessTokenSecret(authorization);
       let live: Awaited<
         ReturnType<NonNullable<typeof options.store.findLiveAccessToken>>
-      > = null;
+      >;
       try {
         live = secret === null || !options.acceptAccessTokens ||
             !options.store.findLiveAccessToken

@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
-import { installDenoWrapper } from "../helpers/backup-sandbox-release.ts";
+import { installNodeWrapper } from "../helpers/backup-sandbox-release.ts";
 
 /**
  * #80 P2: restore-to-time.sh in a sandbox. Its control flow is under test, so
@@ -56,7 +56,7 @@ async function withSandbox(
         etc,
       ]
     ) await Deno.mkdir(path, { recursive: true });
-    await installDenoWrapper(bin);
+    await installNodeWrapper(bin);
     const node = (Deno.env.get("PATH") ?? "").split(":")
       .map((directory) => join(directory, "node"))
       .find((candidate) => {

@@ -264,7 +264,7 @@ async function upOwnedStack(
     environment.INNGEST_JOB_COMPLETION_TIMEOUT = jobCompletionTimeout;
   }
   let origin = "";
-  let ownerDatabaseUrl = "";
+  let ownerDatabaseUrl;
   const ownedNetworks = new Set<string>();
   try {
     await createOwnedComposeNetworks(project, environment, ownedNetworks);
@@ -276,6 +276,7 @@ async function upOwnedStack(
       throw new AggregateError(
         [error, cleanupError],
         "DURABLE_CORE_NETWORK_CREATE_AND_CLEANUP_FAILED",
+        { cause: cleanupError },
       );
     }
     throw error;
@@ -515,6 +516,7 @@ async function upOwnedStack(
       throw new AggregateError(
         [error, cleanupError],
         "DURABLE_CORE_STACK_START_AND_CLEANUP_FAILED",
+        { cause: cleanupError },
       );
     }
     throw error;
@@ -695,6 +697,7 @@ export async function upDurableCoreStack(
         throw new AggregateError(
           [error, cleanupError],
           "DURABLE_CORE_STACK_START_AND_CLEANUP_FAILED",
+          { cause: cleanupError },
         );
       }
     }

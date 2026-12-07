@@ -46,7 +46,6 @@ export function isSafeRelativePath(path: string): boolean {
     return false;
   }
   // Control characters have no place in a file name.
-  // deno-lint-ignore no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(path)) return false;
   return path.split("/").every((segment) =>
     segment.length > 0 && segment !== "." && segment !== ".."

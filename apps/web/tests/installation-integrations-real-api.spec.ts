@@ -177,16 +177,14 @@ test.describe("installation integrations against the real API", () => {
       "the fixture default only applies when BAKERY_ENV=test",
   );
 
-  test.beforeEach(() => {
-    const testInfo = test.info();
+  test.beforeEach(({}, testInfo) => {
     test.skip(
       testInfo.project.name !== "desktop-shared-admin",
       "one shared admin and shared auth rate-limit buckets: `desktop-shared-admin` only",
     );
   });
 
-  test.beforeAll(() => {
-    const workerInfo = test.info();
+  test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
     helperScript("web-auth-seed", [ADMIN_EMAIL], {
       WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD,

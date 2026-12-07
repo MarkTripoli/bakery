@@ -106,11 +106,6 @@ export function matching(
     );
 }
 
-function isControlOrSpace(character: string): boolean {
-  const code = character.codePointAt(0) ?? 0;
-  return code <= 0x20 || code === 0x7f;
-}
-
 /**
  * Whether a typed branch is a name Git accepts (the rules of
  * `git check-ref-format --branch`): no leading dash or slash, no `..` or `//`,
@@ -128,8 +123,7 @@ export function branchProblem(
     name.endsWith("/") || name.endsWith(".") || name.endsWith(".lock") ||
     name.includes("..") || name.includes("//") || name.includes("@{") ||
     name === "@" || name === "HEAD" ||
-    [...name].some(isControlOrSpace) ||
-    /[~^:?*[\\]/.test(name) ||
+    /[\u0000-\u0020\u007f~^:?*[\\]/.test(name) ||
     name.split("/").some((part) =>
       part.startsWith(".") || part.endsWith(".lock")
     );

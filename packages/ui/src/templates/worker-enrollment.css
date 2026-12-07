@@ -1,8 +1,8 @@
 /* Enrollment composes AppShell slots; geometry and colors use the shared contract.
    Source controls are static artwork in a visibly labelled synthetic prototype. */
 .ui-worker-enrollment {
-  color: var(--color-fg);
-  font: var(--type-body);
+  color: var(--ink-primary);
+  font: var(--text-body);
   overflow-wrap: anywhere;
 }
 .ui-worker-enrollment *,
@@ -14,7 +14,7 @@
   grid-template-rows: var(--layout-header) minmax(0, 1fr);
 }
 .ui-worker-enrollment .bakery-app-shell__rail {
-  border-inline-end: var(--border-default) solid var(--color-border);
+  border-inline-end: var(--border-default) solid var(--border-hairline);
 }
 .ui-worker-enrollment .bakery-app-shell__header {
   padding-inline: var(--space-6);
@@ -46,7 +46,7 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-3) var(--space-2);
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-worker-enrollment__navigation {
   list-style: none;
@@ -59,18 +59,18 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: var(--size-control);
+  min-block-size: var(--size-field);
   padding-inline: var(--space-2-5);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
 }
 .ui-worker-enrollment__navigation [data-selected] {
-  background: var(--color-selection-surface);
-  color: var(--color-selection);
-  font: var(--type-control);
+  background: var(--bg-selected);
+  color: var(--accent);
+  font: var(--text-list);
 }
 .ui-worker-enrollment__rail > .ui-text {
   padding: var(--space-6) var(--space-2) var(--space-2);
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-worker-enrollment__identity {
   margin-block-start: auto;
@@ -81,13 +81,13 @@
 }
 .ui-worker-enrollment__identity > span {
   border-radius: var(--radius-circle);
-  background: var(--color-border);
+  background: var(--border-hairline);
   padding: var(--space-1);
-  font: var(--type-meta);
+  font: var(--text-small);
 }
 .ui-worker-enrollment__identity > .ui-text {
   flex: 1;
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 .ui-worker-enrollment__rail > .ui-text:last-child {
   padding: var(--space-1) var(--space-2);
@@ -100,24 +100,24 @@
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
-  font: var(--type-hint);
-  color: var(--color-fg-tertiary);
+  font: var(--text-small);
+  color: var(--ink-muted);
 }
 .ui-worker-enrollment__desktop-header > .ui-text:last-of-type {
-  font: var(--type-label);
-  color: var(--color-fg);
+  font: var(--text-small-medium);
+  color: var(--ink-primary);
 }
 .ui-worker-enrollment__search {
   margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   font: var(--type-time);
 }
 .ui-worker-enrollment__search kbd {
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-control);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-2);
   font: inherit;
 }
@@ -164,16 +164,17 @@
   inline-size: var(--size-dismiss);
   block-size: var(--size-dismiss);
   flex-shrink: 0;
-  border: var(--border-default) solid var(--color-control-border);
+  border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-circle);
-  font: var(--type-hint);
+  font: var(--text-small);
 }
-.ui-worker-enrollment__step:not(:last-child) .ui-worker-enrollment__track::after {
+.ui-worker-enrollment__step:not(:last-child)
+  .ui-worker-enrollment__track::after {
   content: "";
   inline-size: var(--border-default);
   min-block-size: var(--space-4);
   flex: 1;
-  background: var(--color-border);
+  background: var(--border-hairline);
 }
 .ui-worker-enrollment__step-body {
   display: flex;
@@ -197,8 +198,8 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-surface);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-md);
 }
 .ui-worker-enrollment__token-row {
   display: flex;
@@ -216,35 +217,35 @@
   gap: var(--space-3);
 }
 .ui-worker-enrollment__status[data-panel="listening"] {
-  background: var(--color-selection-surface);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-overlay);
+  background: var(--bg-selected);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
   padding: calc(var(--space-3) + var(--space-1) / 2) var(--space-4);
 }
 .ui-worker-enrollment__listening-title {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--color-selection);
+  color: var(--accent);
 }
 .ui-worker-enrollment__listening-title > strong {
   font: var(--type-status-emphasis);
 }
 .ui-worker-enrollment__status[data-panel="connected"] {
-  background: var(--color-status-success-surface);
-  border-radius: var(--radius-overlay);
+  background: var(--bg-success-soft);
+  border-radius: var(--radius-lg);
   padding: var(--space-4);
 }
 .ui-worker-enrollment__badge {
   justify-self: start;
   border-radius: var(--radius-circle);
   padding: var(--space-1) var(--space-2);
-  color: var(--color-status-success);
-  font: var(--type-status);
+  color: var(--status-green);
+  font: var(--text-small-medium);
 }
 .ui-worker-enrollment__summary {
   flex: 0 0 var(--layout-inspector);
-  border-inline-start: var(--border-default) solid var(--color-border);
+  border-inline-start: var(--border-default) solid var(--border-hairline);
   padding-inline-start: var(--space-6);
   display: grid;
   gap: var(--space-5);
@@ -303,11 +304,11 @@
     align-items: center;
     gap: var(--space-2-5);
     min-block-size: calc(var(--space-12) + var(--space-1));
-    border-block-end: var(--border-default) solid var(--color-border);
+    border-block-end: var(--border-default) solid var(--border-hairline);
     padding-inline: var(--space-4);
   }
   .ui-worker-enrollment__mobile-header strong {
-    font: var(--type-heading-subsection);
+    font: var(--text-title);
   }
   .ui-worker-enrollment__phone-status > span {
     display: flex;
@@ -329,13 +330,18 @@
   }
 }
 
-.ui-worker-enrollment__navigation + .ui-text + .ui-worker-enrollment__navigation {
-  font: var(--type-hint);
+.ui-worker-enrollment__navigation
+  + .ui-text
+  + .ui-worker-enrollment__navigation {
+  font: var(--text-small);
 }
 
-.ui-worker-enrollment__navigation + .ui-text + .ui-worker-enrollment__navigation li {
+.ui-worker-enrollment__navigation
+  + .ui-text
+  + .ui-worker-enrollment__navigation
+  li {
   padding-inline: var(--space-2);
 }
 .ui-worker-enrollment__navigation [data-selected] > .ui-icon {
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }

@@ -177,8 +177,14 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
     assertEquals(set.size, 1, `${name} must use one digest across images`);
   }
   const devcontainer = await read(".devcontainer/Dockerfile");
-  const deno = [...digests.get("denoland/deno")!][0];
-  assert(devcontainer.includes(deno), "Deno digest must match .devcontainer");
+  const nodeVersion = /^FROM node:([0-9.]+)-/m.exec(
+    await read("apps/server/Dockerfile"),
+  )?.[1];
+  assert(nodeVersion);
+  assert(
+    devcontainer.includes(`NODE_VERSION=${nodeVersion}`),
+    "the Node version of the images must match .devcontainer",
+  );
   const railwayInngest = await read("infra/railway/inngest.Dockerfile");
   const hostedImage = /^FROM (inngest\/inngest:\S+)$/m.exec(railwayInngest)
     ?.[1];
@@ -227,6 +233,20 @@ Deno.test("the pnpm installer the server image runs needs no Deno", async () => 
   const installer = await Deno.readTextFile(".devcontainer/install-pnpm.sh");
   assertEquals(/\bdeno\b|\bDeno\b/.test(installer), false);
   assert(installer.includes("node --input-type=module --eval"));
+});
+
+Deno.test("the server image gives the skill file root the private mode the server requires", async () => {
+  const dockerfile = await Deno.readTextFile("apps/server/Dockerfile");
+  assert(
+    dockerfile.includes(
+      "install -d -o 1000 -g 1000 -m 0700 /var/lib/bakery/skills",
+    ),
+  );
+  assertEquals(
+    /-m 07[0-7][0-7] [^\n]*\/var\/lib\/bakery\/skills/.exec(dockerfile)?.[0]
+      .includes("0700"),
+    true,
+  );
 });
 
 Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, and requires the release marker", async () => {
@@ -417,10 +437,9 @@ Deno.test("the web image declares every browser telemetry build argument and shi
       ...SENTRY_WEB_ENVIRONMENT_NAMES.filter((n) =>
         n !== "VITE_SENTRY_RELEASE"
       ),
-      // Upload declaration, target and token: the same rail, because an
-      // undeclared SENTRY_UPLOAD_SOURCEMAPS reaches the build as absent and
-      // an instrumented build with no declaration fails rather than guessing.
-      ...SENTRY_WEB_BUILD_ENVIRONMENT_NAMES,
+      ...SENTRY_WEB_BUILD_ENVIRONMENT_NAMES.filter((n) =>
+        n !== "SENTRY_AUTH_TOKEN"
+      ),
     ]
   ) {
     assert(declared.includes(name), `apps/web/Dockerfile needs ARG ${name}`);
@@ -429,6 +448,16 @@ Deno.test("the web image declares every browser telemetry build argument and shi
       `ARG ${name} must be declared before the build that reads it`,
     );
   }
+  assert(
+    !declared.includes("SENTRY_AUTH_TOKEN") &&
+      !/^ENV\s+SENTRY_AUTH_TOKEN/m.test(build),
+    "the auth token must not be an ARG or ENV: it would land in the image history",
+  );
+  assertMatch(
+    build,
+    /RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,required=false/,
+    "the auth token must come from an optional build secret mount",
+  );
   assert(
     !declared.includes("VITE_SENTRY_RELEASE"),
     "the release must not be a build argument: a stale one would name a different bundle",

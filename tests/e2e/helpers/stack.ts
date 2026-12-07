@@ -278,6 +278,7 @@ export async function upPostgresStack(label: string): Promise<PostgresStack> {
       throw new AggregateError(
         [error, cleanupError],
         "E2E_COMPOSE_START_AND_CLEANUP_FAILED",
+        { cause: cleanupError },
       );
     }
     throw error;

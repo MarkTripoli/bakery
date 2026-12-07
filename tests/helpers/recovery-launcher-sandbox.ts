@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { join } from "node:path";
-import { installDenoWrapper } from "./backup-sandbox-release.ts";
+import { installNodeWrapper } from "./backup-sandbox-release.ts";
 
 /**
  * #50 AC3: a sandbox for scripts/deploy/recovery-launcher.sh. As in the
@@ -84,7 +84,7 @@ export async function withLauncherSandbox(
         target,
       ]
     ) await Deno.mkdir(path, { recursive: true });
-    await installDenoWrapper(bin);
+    await installNodeWrapper(bin);
     for (const name of ["node", "psql", "curl"]) {
       await Deno.writeTextFile(
         join(bin, name),

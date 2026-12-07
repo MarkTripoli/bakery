@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 /**
  * Deterministic pseudo-locale generator. Fills only the rows a pseudo catalog
  * is missing, never rewrites an existing key:
@@ -134,10 +136,8 @@ export function fillMissingRows(
 }
 
 if (import.meta.main) {
-  const { readFile, writeFile } = await import("node:fs/promises");
-  const { argv, exit } = await import("node:process");
   const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
-  const checkOnly = argv.includes("--check");
+  const checkOnly = process.argv.slice(2).includes("--check");
   const read = async (locale: string) =>
     JSON.parse(
       await readFile(`${root}locales/${locale}.json`, "utf8"),
@@ -166,5 +166,5 @@ if (import.meta.main) {
       }.`,
     );
   }
-  if (checkOnly && missingTotal > 0) exit(1);
+  if (checkOnly && missingTotal > 0) process.exit(1);
 }

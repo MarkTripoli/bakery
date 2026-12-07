@@ -14,6 +14,7 @@ for (
     permissions.net,
     permissions.run,
     permissions.sys,
+    permissions.egress,
   ]
 ) {
   console.log(grant.join(","));

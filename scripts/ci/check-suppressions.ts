@@ -1,3 +1,7 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { runCommand } from "./run-command.ts";
+
 const CODE_EXTENSIONS = new Set([
   ".ts",
   ".tsx",
@@ -21,6 +25,7 @@ const TS_EXPECT_ERROR_PATTERN = new RegExp(
   `${TS_EXPECT_ERROR}\\b:?(\\s*(\\S.*))?`,
 );
 const BARE_DENO_LINT_IGNORE = /\/\/\s*deno-lint-ignore(?:-file)?\s*$/;
+const ESLINT_DIRECTIVE = /(?:\/\/|\/\*)\s*eslint-(?:disable|enable)\b/;
 
 /**
  * Rules that guard the integration boundaries (chapter 09 section 12.8, rail B4).
@@ -115,6 +120,17 @@ export function findSuppressionViolations(
       continue;
     }
 
+    if (ESLINT_DIRECTIVE.test(line)) {
+      violations.push({
+        path,
+        line: lineNumber,
+        reason:
+          "inline eslint directives are banned; set the rule in packages/lint/eslint.config.mjs",
+        text: trimmed,
+      });
+      continue;
+    }
+
     if (BARE_DENO_LINT_IGNORE.test(line)) {
       violations.push({
         path,
@@ -145,15 +161,11 @@ function isCodePath(path: string): boolean {
 }
 
 async function trackedFiles(): Promise<string[]> {
-  const output = await new Deno.Command("git", {
-    args: ["ls-files", "-z"],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const output = await runCommand("git", ["ls-files", "-z"]);
   if (output.code !== 0) {
     const message = new TextDecoder().decode(output.stderr).trim();
     console.error(message || "git ls-files failed");
-    Deno.exit(1);
+    process.exit(1);
   }
   return new TextDecoder()
     .decode(output.stdout)
@@ -162,7 +174,9 @@ async function trackedFiles(): Promise<string[]> {
 }
 
 async function main(): Promise<void> {
-  const requested = Deno.args.filter((argument) => argument !== "--");
+  const requested = process.argv.slice(2).filter((argument) =>
+    argument !== "--"
+  );
   const candidates = requested.length > 0 ? requested : await trackedFiles();
   const files = candidates.filter(isCodePath).filter((path) =>
     path !== SELF_PATH
@@ -172,7 +186,7 @@ async function main(): Promise<void> {
   for (const file of files) {
     let text: string;
     try {
-      text = await Deno.readTextFile(file);
+      text = await readFile(file, "utf8");
     } catch {
       continue;
     }
@@ -191,7 +205,7 @@ async function main(): Promise<void> {
   console.error(
     'See docs/engineering-rules.md "Local validation contract" for the allowed forms.',
   );
-  Deno.exit(1);
+  process.exit(1);
 }
 
 if (import.meta.main) {

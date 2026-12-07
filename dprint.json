@@ -1,0 +1,77 @@
+{
+  "$schema": "https://dprint.dev/schemas/v0.json",
+  "lineWidth": 80,
+  "indentWidth": 2,
+  "useTabs": false,
+  "newLineKind": "lf",
+  "typescript": {
+    "quoteStyle": "preferDouble",
+    "bracePosition": "sameLine",
+    "binaryExpression.operatorPosition": "maintain",
+    "conditionalExpression.preferSingleLine": true,
+    "functionExpression.spaceAfterFunctionKeyword": true,
+    "module.sortExportDeclarations": "maintain",
+    "module.sortImportDeclarations": "maintain",
+    "exportDeclaration.sortNamedExports": "maintain",
+    "importDeclaration.sortNamedImports": "maintain"
+  },
+  "json": {},
+  "markdown": {
+    "textWrap": "maintain"
+  },
+  "includes": [
+    "apps/server/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "apps/worker/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "apps/web/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "apps/desktop/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/config/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/contracts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/i18n/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/integration-linear/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/integration-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/integration-slack/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/lint/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/persistence/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/ui/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/worker-bootstrap/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/workflow-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/cli/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "scripts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "tests/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}"
+  ],
+  "excludes": [
+    "apps/web/public/theme-bootstrap.js",
+    "apps/web/public/favicon.svg",
+    "packages/contracts/src/catalog-literals.ts",
+    "packages/contracts/generated/client-manifest.ts",
+    "packages/contracts/generated/transport-schemas.ts",
+    "packages/worker-bootstrap/generated/link-bundle.ts",
+    "docs/technical-design/enterprise-mocks/paper-source/",
+    "docs/technical-design/enterprise-mocks/site/",
+    "docs/technical-design/settings-mocks/source/",
+    "docs/technical-design/settings-mocks/site/",
+    "docs/technical-design/entitlements-mocks/source/",
+    "docs/technical-design/entitlements-mocks/site/",
+    "docs/technical-design/artifacts-mocks/source/",
+    "docs/technical-design/artifacts-mocks/site/",
+    "docs/technical-design/redesign-mocks/site/",
+    "apps/desktop/web/foundations/",
+    "apps/desktop/web/fonts/",
+    "**/node_modules",
+    "**/pnpm-lock.yaml",
+    "scripts/deploy/unavailable.html",
+    "packages/ui/src/foundations/tokens.css",
+    "packages/ui/src/foundations/theme.css"
+  ],
+  "plugins": [
+    "./node_modules/@dprint/typescript/plugin.wasm",
+    "./node_modules/@dprint/json/plugin.wasm",
+    "./node_modules/@dprint/markdown/plugin.wasm",
+    "./node_modules/dprint-plugin-malva/plugin.wasm",
+    "./node_modules/dprint-plugin-markup/plugin.wasm"
+  ],
+  "malva": {},
+  "markup": {
+    "doctypeKeywordCase": "lower"
+  }
+}

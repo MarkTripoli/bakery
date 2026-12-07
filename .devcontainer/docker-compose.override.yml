@@ -34,8 +34,10 @@ services:
           test -f "$$root/cgroup.events"
           test -f "$$root/cgroup.procs"
           test -f "$$root/cgroup.kill"
+          chown -R 1000:1000 "$$root" /var/lib/bakery-worker
+          chown 1000:1000 /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/cgroup.subtree_control
           cd apps/worker
-          exec bash scripts/run-worker.sh
+          exec setpriv --reuid=1000 --regid=1000 --clear-groups bash scripts/run-worker.sh
     environment:
       BAKERY_WORKER_CGROUP_ROOT: /sys/fs/cgroup/bakery-worker
   worker-pair:

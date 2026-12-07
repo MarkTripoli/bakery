@@ -100,8 +100,9 @@ function bytesUuid(bytes: Uint8Array): string {
   }-${hex.slice(20)}`;
 }
 
-/** Encodes one binary collaboration frame (52-byte big-endian header + payload). */
-export function encodeBinaryFrame(frame: BinaryFrame): Uint8Array {
+export function encodeBinaryFrame(
+  frame: BinaryFrame,
+): Uint8Array<ArrayBuffer> {
   const output = new Uint8Array(BINARY_HEADER_BYTES + frame.payload.length);
   const view = new DataView(output.buffer);
   view.setUint8(0, BINARY_VERSION);
@@ -781,8 +782,11 @@ export function createCollaborationSocketHandler(
     );
   }
 
-  /** Sends draft bytes; a peer over the buffer budget is closed to resynchronize. */
-  function sendBinary(connection: Connection, frame: Frame, bytes: Uint8Array) {
+  function sendBinary(
+    connection: Connection,
+    frame: Frame,
+    bytes: Uint8Array<ArrayBuffer>,
+  ) {
     if (connection.closed) return;
     if (connection.socket.bufferedAmount > limits.maxBufferedBytes) {
       connection.close(1008, "backpressure");
@@ -1089,7 +1093,7 @@ export function createCollaborationSocketHandler(
     room: Room,
     mutationId: string,
     committed: Frame,
-    relayed: Uint8Array,
+    relayed: Uint8Array<ArrayBuffer>,
   ): Promise<void> {
     const failed = await verifyPeers(room, peers);
     for (const peer of peers) {

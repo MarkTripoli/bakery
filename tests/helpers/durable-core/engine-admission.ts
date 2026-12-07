@@ -922,6 +922,7 @@ async function handoffRecoveryProbe(
       `DURABLE_CORE_HANDOFF_APP_QUERY_FAILED:${
         error instanceof Error ? error.message : String(error)
       }`,
+      { cause: error },
     );
   }
   if (appRows.length > 1) {
@@ -1387,7 +1388,6 @@ async function waitForEngineAdmission(
             Boolean,
           ).length;
           if (provenSources > 1) {
-            source = "ambiguous";
             throw new Error(
               `DURABLE_CORE_ENGINE_SUCCESSOR_SOURCE_AMBIGUOUS:${
                 JSON.stringify({

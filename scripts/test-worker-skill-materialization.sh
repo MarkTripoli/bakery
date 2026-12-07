@@ -51,7 +51,7 @@ cleanup() {
 trap cleanup EXIT INT TERM HUP
 
 allocate_port() {
-  deno eval \
+  BAKERY_ROOT="$PWD" node --no-warnings --import ./scripts/node-test/register.mjs --input-type=module -e \
     'import { reserveUniqueLoopbackPort } from "./tests/fixtures/loopback-port-allocation.ts"; console.log(reserveUniqueLoopbackPort(new Set()));'
 }
 

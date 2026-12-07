@@ -5,7 +5,7 @@
   max-inline-size: 760px; /* one settings column width: SettingsContent's measure */
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 .ui-access-settings[data-state="loading"],
 .ui-access-settings[data-state="error"] {
@@ -30,8 +30,8 @@
 }
 .ui-access-settings__heading p {
   margin: var(--space-0);
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
 }
 .ui-access-settings__summary {
   position: absolute;
@@ -62,8 +62,8 @@
 /* A form's Save and Cancel keep one height and their own width. */
 .ui-access-settings [data-form-actions] .ui-button {
   box-sizing: border-box;
-  font: var(--type-control);
-  min-block-size: max(var(--size-control), var(--target-min));
+  font: var(--text-list);
+  min-block-size: max(var(--size-field), var(--target-min));
   padding: var(--space-2) var(--space-3);
 }
 .ui-access-settings__section {
@@ -80,11 +80,11 @@
 }
 .ui-access-settings__section-head h2 {
   margin: var(--space-0);
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
 }
 .ui-access-settings__aside {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-access-settings__before {
   padding-block-end: var(--space-4);
@@ -102,13 +102,13 @@
 .ui-access-settings__row--head {
   border-block-start: var(--border-none);
   padding-block: var(--space-1);
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
 }
 .ui-access-settings__row--head .ui-access-settings__identity,
 .ui-access-settings__row--head .ui-access-settings__cell,
 .ui-access-settings__row--head .ui-access-settings__action {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-access-settings__title-help {
   flex: none;
@@ -136,7 +136,7 @@
   flex-direction: column;
   margin: var(--space-0);
   padding: var(--space-0);
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   list-style: none;
 }
 .ui-access-settings__rows[data-callout="true"] {
@@ -148,21 +148,21 @@
   align-items: center;
   gap: var(--space-4);
   padding-block: var(--space-2-5);
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
 }
 .ui-access-settings__identity {
   flex: 1;
   min-inline-size: 0;
-  font: var(--type-body);
+  font: var(--text-body);
 }
 .ui-access-settings__identity[data-emphasis="true"] {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-access-settings__cell {
   flex: none;
   inline-size: 180px;
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-access-settings__cell + .ui-access-settings__cell {
   inline-size: 160px;
@@ -196,8 +196,8 @@
   white-space: nowrap;
 }
 .ui-access-settings__action[data-tone="destructive"] .ui-button {
-  border-color: var(--color-destructive);
-  color: var(--color-destructive);
+  border-color: var(--status-red);
+  color: var(--status-red);
 }
 
 /* A phone reads the same lines the wide screen splits into columns. */
@@ -205,12 +205,12 @@
   display: none;
 }
 .ui-access-settings__phone-line {
-  font: var(--type-row-title);
+  font: var(--text-body);
 }
 
 .ui-access-settings__empty {
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
 }
 
 @media (max-width: 743px) {
@@ -218,7 +218,7 @@
     gap: var(--space-4);
   }
   .ui-access-settings__heading h1 {
-    font: var(--type-heading-page);
+    font: var(--text-heading);
   }
   .ui-access-settings__title-detail {
     position: absolute;
@@ -253,7 +253,7 @@
   .ui-access-settings .ui-button--primary {
     inline-size: 100%;
     min-block-size: var(--target-coarse);
-    font: var(--type-control);
+    font: var(--text-list);
   }
   /* On a phone they share the line equally. */
   .ui-access-settings [data-form-actions] {
@@ -295,7 +295,7 @@
     min-block-size: 56px;
     box-sizing: border-box;
     padding-block: var(--space-2);
-    font: var(--type-row-title);
+    font: var(--text-body);
   }
   /* A phone reads each row as its own labelled block, so a header row above
      them would name columns that no longer line up (issue 233, fix 3). */
@@ -306,17 +306,19 @@
     display: block;
   }
   .ui-access-settings__row:last-child {
-    border-block-end: var(--border-default) solid var(--color-border);
+    border-block-end: var(--border-default) solid var(--border-hairline);
   }
-  .ui-access-settings__rows[data-columns] :is(.ui-access-settings__identity, .ui-access-settings__cell, .ui-access-settings__action) {
+  .ui-access-settings__rows[data-columns]
+    :is(.ui-access-settings__identity, .ui-access-settings__cell, .ui-access-settings__action) {
     inline-size: auto;
     min-inline-size: 0;
   }
   .ui-access-settings__cell {
     display: inline-block;
-    font: var(--type-row-title);
+    font: var(--text-body);
   }
-  .ui-access-settings__rows[data-columns] .ui-access-settings__cell[data-phone-hidden="true"] {
+  .ui-access-settings__rows[data-columns]
+    .ui-access-settings__cell[data-phone-hidden="true"] {
     position: absolute;
     inset-inline-start: 0;
     inline-size: 1px;
@@ -336,7 +338,8 @@
   .ui-access-settings__phone-cells {
     display: block;
   }
-  .ui-access-settings__row[data-has-phone-cells="true"] > .ui-access-settings__cell {
+  .ui-access-settings__row[data-has-phone-cells="true"]
+    > .ui-access-settings__cell {
     display: none;
   }
   /* `block` puts the row's one action on its own full-width line under it. */
@@ -345,23 +348,25 @@
      so the row and the button keep their positions. */
   .ui-access-settings__rows[data-phone="block"] .ui-access-settings__row {
     padding-block-end: calc(
-      var(--space-2-5) + (var(--space-5) + 2 * var(--border-default) -
-      var(--target-min)) / 2
+      var(--space-2-5) +
+        (var(--space-5) + 2 * var(--border-default) - var(--target-min)) / 2
     );
   }
   .ui-access-settings__rows[data-phone="block"] .ui-access-settings__action {
     display: flex;
     inline-size: 100%;
     margin-block: calc(
-      var(--space-3) + (var(--space-5) + 2 * var(--border-default) -
-      var(--target-min)) / 2
+      var(--space-3) +
+        (var(--space-5) + 2 * var(--border-default) - var(--target-min)) / 2
     ) var(--space-0);
   }
-  .ui-access-settings__rows[data-phone="block"] .ui-access-settings__action .ui-button {
+  .ui-access-settings__rows[data-phone="block"]
+    .ui-access-settings__action
+    .ui-button {
     inline-size: 100%;
     margin-block: var(--space-0);
     min-block-size: var(--target-coarse);
-    font: var(--type-control);
+    font: var(--text-list);
   }
   .ui-access-settings__rows[data-phone="overlay"] .ui-access-settings__action {
     position: absolute;
@@ -369,14 +374,18 @@
     inline-size: auto;
     margin-block: var(--space-0);
   }
-  .ui-access-settings__rows[data-phone="overlay"] .ui-access-settings__action .ui-button {
+  .ui-access-settings__rows[data-phone="overlay"]
+    .ui-access-settings__action
+    .ui-button {
     position: absolute;
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
     color: transparent;
   }
-  .ui-access-settings__rows[data-phone="overlay"] .ui-access-settings__action .ui-button::after {
+  .ui-access-settings__rows[data-phone="overlay"]
+    .ui-access-settings__action
+    .ui-button::after {
     display: none;
   }
   .ui-access-settings__rows[data-phone="inline"] .ui-access-settings__row {
@@ -392,13 +401,17 @@
     flex: none;
   }
   .ui-access-settings__rows[data-phone="inline"] .ui-access-settings__cell {
-    font: var(--type-control);
-    color: var(--color-fg);
+    font: var(--text-list);
+    color: var(--ink-primary);
   }
-  .ui-access-settings__rows[data-phone="inline"] .ui-access-settings__cell code {
+  .ui-access-settings__rows[data-phone="inline"]
+    .ui-access-settings__cell
+    code {
     font: inherit;
   }
-  .ui-access-settings__rows[data-phone="inline"] .ui-access-settings__cell[data-phone-hidden="true"] + .ui-access-settings__cell::before {
+  .ui-access-settings__rows[data-phone="inline"]
+    .ui-access-settings__cell[data-phone-hidden="true"]
+    + .ui-access-settings__cell::before {
     content: " · ";
     white-space: pre;
   }
@@ -406,8 +419,8 @@
      the overhang the button used to hang into, so the row keeps its height. */
   .ui-access-settings__rows[data-phone="inline"] .ui-access-settings__row {
     padding-block: calc(
-      var(--space-2-5) + (var(--space-5) + 2 * var(--border-default) -
-      var(--target-min)) / 2
+      var(--space-2-5) +
+        (var(--space-5) + 2 * var(--border-default) - var(--target-min)) / 2
     );
   }
   .ui-access-settings__rows[data-phone="inline"] .ui-access-settings__action {
@@ -417,21 +430,26 @@
   .ui-access-settings__rows[data-phone="stacked"] .ui-access-settings__action {
     display: inline;
     inline-size: auto;
-    font: var(--type-row-title);
+    font: var(--text-body);
   }
-  .ui-access-settings__rows[data-phone="stacked"] .ui-access-settings__action::before {
+  .ui-access-settings__rows[data-phone="stacked"]
+    .ui-access-settings__action::before {
     content: " · ";
-    color: var(--color-fg-muted);
+    color: var(--ink-secondary);
   }
   /* Paper's phone frames end the detail line with the action in the same
      muted tone ("Expires 17 Oct · Cancel"); the label names what it does. */
-  .ui-access-settings__rows[data-phone="stacked"] .ui-access-settings__action .ui-button {
+  .ui-access-settings__rows[data-phone="stacked"]
+    .ui-access-settings__action
+    .ui-button {
     display: inline;
     font: var(--type-control-preview-compact);
     line-height: var(--space-5);
-    color: var(--color-fg-muted);
+    color: var(--ink-secondary);
   }
-  .ui-access-settings__rows[data-phone="stacked"] .ui-access-settings__action .ui-button::after {
+  .ui-access-settings__rows[data-phone="stacked"]
+    .ui-access-settings__action
+    .ui-button::after {
     display: none;
   }
 }
@@ -443,8 +461,8 @@
 }
 .ui-access-settings__loading p {
   margin: var(--space-0);
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   line-height: var(--space-4);
 }
 .ui-access-settings__skeleton-line {
@@ -452,8 +470,8 @@
   inline-size: 260px;
   max-inline-size: 100%;
   block-size: var(--space-4);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
 }
 .ui-access-settings__skeleton {
   display: flex;
@@ -462,8 +480,8 @@
 }
 .ui-access-settings__skeleton span {
   block-size: var(--space-10);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
 }
 .ui-access-settings__panel {
   display: flex;
@@ -472,8 +490,8 @@
   gap: var(--space-2);
   box-sizing: border-box;
   padding: var(--space-4);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-overlay);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
 }
 .ui-access-settings__panel-copy {
   display: flex;
@@ -486,27 +504,27 @@
 }
 .ui-access-settings__panel p {
   margin: var(--space-0);
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-access-settings__panel[data-tone="error"] {
-  background: var(--color-destructive-surface);
+  background: var(--bg-danger-soft);
 }
 .ui-access-settings__panel[data-tone="error"] h2 {
-  color: var(--color-destructive);
+  color: var(--status-red);
 }
 .ui-access-settings__panel[data-tone="empty"] {
   padding: var(--space-8);
   border-style: dashed;
-  border-color: var(--color-control-border);
+  border-color: var(--border-input);
 }
 .ui-access-settings__panel[data-tone="empty"] h2 {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
   line-height: var(--space-5);
 }
 .ui-access-settings__panel[data-tone="empty"] p {
   max-inline-size: 520px;
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
 }
 .ui-access-settings__panel .ui-button {
   box-sizing: border-box;
@@ -541,7 +559,7 @@
   .ui-access-settings__skeleton span {
     block-size: 56px;
   }
-  .ui-access-settings__skeleton span:nth-child(n + 4) {
+  .ui-access-settings__skeleton span:nth-child(n+4) {
     display: none;
   }
   .ui-access-settings__panel,
@@ -556,21 +574,23 @@
   .ui-access-settings__panel-copy {
     box-sizing: border-box;
     padding: var(--space-4);
-    border: var(--border-default) solid var(--color-border);
-    border-radius: var(--radius-overlay);
+    border: var(--border-default) solid var(--border-hairline);
+    border-radius: var(--radius-lg);
   }
-  .ui-access-settings__panel[data-tone="error"] .ui-access-settings__panel-copy {
-    background: var(--color-destructive-surface);
+  .ui-access-settings__panel[data-tone="error"]
+    .ui-access-settings__panel-copy {
+    background: var(--bg-danger-soft);
   }
-  .ui-access-settings__panel[data-tone="empty"] .ui-access-settings__panel-copy {
+  .ui-access-settings__panel[data-tone="empty"]
+    .ui-access-settings__panel-copy {
     padding: var(--space-5);
     border-style: dashed;
-    border-color: var(--color-control-border);
+    border-color: var(--border-input);
   }
   .ui-access-settings__panel .ui-button--primary {
     inline-size: 100%;
     min-block-size: var(--target-coarse);
-    font: var(--type-control);
+    font: var(--text-list);
   }
   .ui-access-settings__panel p[data-short="false"] {
     position: absolute;
@@ -595,10 +615,10 @@
   justify-content: space-between;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-overlay);
-  background: var(--color-status-success-surface);
-  font: var(--type-hint);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-success-soft);
+  font: var(--text-small);
 }
 .ui-access-settings code {
   font: var(--type-data);
@@ -613,8 +633,8 @@
   min-block-size: var(--target-fine);
   padding: var(--space-0);
   border: var(--border-none);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  background: var(--bg-workspace);
   color: inherit;
   font: var(--type-dismiss);
   cursor: pointer;
@@ -702,7 +722,7 @@
   min-inline-size: 0;
 }
 .ui-access-settings .ui-checkbox .ui-data-text {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   inline-size: auto;
   margin-inline-start: var(--space-2);
 }
@@ -719,7 +739,7 @@
   padding: var(--space-0);
 }
 .ui-access-settings fieldset[data-group="plain"] > legend {
-  font: var(--type-control);
+  font: var(--text-list);
   margin-block-end: var(--space-2);
   padding: var(--space-0);
 }
@@ -731,6 +751,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ui-access-settings .ui-data-table:not(.ui-data-table--ruled) button.ui-data-table__select {
+.ui-access-settings
+  .ui-data-table:not(.ui-data-table--ruled)
+  button.ui-data-table__select {
   justify-content: flex-start;
 }

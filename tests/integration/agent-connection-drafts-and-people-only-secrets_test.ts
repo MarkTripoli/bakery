@@ -144,8 +144,6 @@ async function sessionResult(response: Response): Promise<Json> {
   return body.result;
 }
 
-type Grant = { id: string; version: number };
-
 /** The named reason of a refusal, from the problem body. */
 async function reason(response: Response): Promise<string | undefined> {
   const body = JSON.parse(await response.text()) as {

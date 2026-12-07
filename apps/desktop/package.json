@@ -4,7 +4,7 @@
   "license": "AGPL-3.0-only",
   "version": "0.0.0",
   "scripts": {
-    "sync": "deno run --allow-read --allow-write scripts/sync-foundations.ts",
-    "typecheck": "deno check scripts/sync-foundations.ts"
+    "sync": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sync-foundations.ts",
+    "typecheck": "tsc --noEmit --pretty false"
   }
 }

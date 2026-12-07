@@ -94,7 +94,7 @@ export class M1Api {
       data,
     });
     const text = await response.text();
-    let body: Record<string, unknown> = {};
+    let body: Record<string, unknown>;
     try {
       body = text === "" ? {} : JSON.parse(text) as Record<string, unknown>;
     } catch {

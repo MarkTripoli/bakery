@@ -1,3 +1,6 @@
+import { writeFileSync } from "node:fs";
+import process from "node:process";
+import { runCommand } from "./run-command.ts";
 export type ChangeEntry = {
   status: string;
   paths: readonly string[];
@@ -400,12 +403,12 @@ export function routeForEventAction(
 }
 
 async function run(): Promise<void> {
-  const event = Deno.env.get("GITHUB_EVENT_NAME");
-  const base = Deno.env.get("BASE_SHA");
-  const head = Deno.env.get("HEAD_SHA");
-  const outputPath = Deno.env.get("GITHUB_OUTPUT");
+  const event = process.env["GITHUB_EVENT_NAME"];
+  const base = process.env["BASE_SHA"];
+  const head = process.env["HEAD_SHA"];
+  const outputPath = process.env["GITHUB_OUTPUT"];
   const emit = (route: Exclude<Route, "gate">, reason: string): void => {
-    const action = Deno.env.get("GITHUB_EVENT_ACTION");
+    const action = process.env["GITHUB_EVENT_ACTION"];
     const routed = routeForEventAction(
       routeForEvent(route, event),
       event,
@@ -413,7 +416,7 @@ async function run(): Promise<void> {
     );
     console.error(`ci routing: ${routed} (${reason})`);
     if (outputPath) {
-      Deno.writeTextFileSync(outputPath, `route=${routed}\n`);
+      writeFileSync(outputPath, `route=${routed}\n`);
     }
   };
   const full = (reason: string): void => emit("full", reason);
@@ -428,20 +431,15 @@ async function run(): Promise<void> {
   const baseSha = required(base, "immutable base SHA") as string;
   const headSha = required(head, "immutable head SHA") as string;
   const output = required(outputPath, "GITHUB_OUTPUT") as string;
-  const command = new Deno.Command("git", {
-    args: [
-      "diff",
-      "--no-ext-diff",
-      "--name-status",
-      "-z",
-      "--find-renames",
-      baseSha,
-      headSha,
-    ],
-    stdout: "piped",
-    stderr: "piped",
-  });
-  const result = await command.output();
+  const result = await runCommand("git", [
+    "diff",
+    "--no-ext-diff",
+    "--name-status",
+    "-z",
+    "--find-renames",
+    baseSha,
+    headSha,
+  ]);
   if (!result.success) {
     full("base-to-head diff failed");
     return;
@@ -450,7 +448,7 @@ async function run(): Promise<void> {
   const route = classifyNameStatusZ(decoded);
   if (route !== "full") {
     const routed = routeForEvent(route, event);
-    Deno.writeTextFileSync(
+    writeFileSync(
       output,
       `route=${routed}\nlanes=[]\n`,
     );
@@ -469,7 +467,7 @@ async function run(): Promise<void> {
     return;
   }
   const routed = routeForEvent(classifiedRoute, event);
-  Deno.writeTextFileSync(
+  writeFileSync(
     output,
     `route=${routed}\nlanes=${JSON.stringify(lanes)}\n`,
   );

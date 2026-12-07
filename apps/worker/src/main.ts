@@ -28,6 +28,7 @@ import {
   readWorkerConfig,
   type WorkerConfig,
 } from "./config.ts";
+import { netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
 import {
   createClaudeJudgeTransport,
@@ -124,7 +125,7 @@ function nativeEvalArgs(body: string): string[] {
 export async function main(
   options: WorkerMainOptions = {},
 ): Promise<{ restartForAgentChange: boolean }> {
-  let restartForAgentChange = false;
+  let restartForAgentChange;
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);
@@ -749,6 +750,7 @@ if (import.meta.main) {
   let failed = false;
   let restartForAgentChange = false;
   try {
+    if (!netGuardInstalled()) throw new Error("WORKER_NET_GUARD_MISSING");
     const config = readWorkerConfig();
     monitoring = await initializeNodeMonitoring(
       config.sentry,

@@ -1,4 +1,9 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { readdir, stat } from "node:fs/promises";
+import { constants } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
+import type { Readable } from "node:stream";
 import type { Cutoff } from "../../../apps/server/src/modules/backups/cutoff-rules.ts";
 import type { FailureCode } from "./api.ts";
 import { describeProblems, verifyBackupDirectory } from "./manifest.ts";
@@ -78,10 +83,10 @@ export async function readArtifact(
   }
   const directory = join(root, name);
   const files: ArtifactFile[] = [];
-  for await (const entry of Deno.readDir(directory)) {
-    if (!entry.isFile || !SET_FILE.test(entry.name)) continue;
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile() || !SET_FILE.test(entry.name)) continue;
     const path = join(directory, entry.name);
-    files.push({ name: entry.name, path, size: (await Deno.stat(path)).size });
+    files.push({ name: entry.name, path, size: (await stat(path)).size });
   }
   if (files.length === 0) {
     throw new StepError("runner_error", "The finished backup set is empty.");
@@ -126,58 +131,45 @@ export async function runBackupScript(
   const signal = options.signal
     ? AbortSignal.any([options.signal, timeout])
     : timeout;
-  let child: Deno.ChildProcess;
-  try {
-    child = new Deno.Command(options.script, {
-      // Merged into the inherited environment: the added variables are the
-      // cutoff and the point-in-time switch, neither of them secret.
-      env: {
-        ...(options.cutoff
-          ? { BAKERY_BACKUP_CUTOFF: JSON.stringify(options.cutoff) }
-          : {}),
-        ...(options.pointInTime ? { BAKERY_POINT_IN_TIME: "1" } : {}),
-      },
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-  } catch (error) {
+  const child = spawn(options.script, [], {
+    env: {
+      ...process.env,
+      ...(options.cutoff
+        ? { BAKERY_BACKUP_CUTOFF: JSON.stringify(options.cutoff) }
+        : {}),
+      ...(options.pointInTime ? { BAKERY_POINT_IN_TIME: "1" } : {}),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const exited = exitCodeOf(child);
+  const failedToStart = await new Promise<Error | null>((resolve) => {
+    child.once("spawn", () => resolve(null));
+    child.once("error", resolve);
+  });
+  if (failedToStart !== null) {
     throw new StepError(
       "runner_error",
       redact(
-        `The backup script could not start: ${(error as Error).message}`,
+        `The backup script could not start: ${failedToStart.message}`,
         options.secrets,
       ),
     );
   }
-  // Both streams are read bounded, keeping only the end: the set's name is the
-  // last stdout line, and the cause of a failure is in the last stderr lines.
   const stdoutTail = readTail(child.stdout, STDOUT_TAIL_BYTES);
   const stderrTail = readTail(child.stderr, STDERR_TAIL_BYTES);
-  // Cancelling asks the script to stop (its EXIT trap removes the half-written
-  // set). Children it started may outlive it and hold the pipes open, so after
-  // the script itself has gone the pipes are abandoned, not waited for.
   let killTimer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
-    try {
-      child.kill("SIGTERM");
-    } catch { /* already gone */ }
-    killTimer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL");
-      } catch { /* already gone */ }
-    }, 10_000);
+    child.kill("SIGTERM");
+    killTimer = setTimeout(() => child.kill("SIGKILL"), 10_000);
   };
   if (signal.aborted) stop();
   else signal.addEventListener("abort", stop, { once: true });
-  const status = await child.status;
+  const status = { code: await exited };
   clearTimeout(killTimer);
   signal.removeEventListener("abort", stop);
   if (signal.aborted) {
-    await Promise.allSettled([
-      child.stdout.cancel(),
-      child.stderr.cancel(),
-    ]);
+    child.stdout.destroy();
+    child.stderr.destroy();
     throw new StepError(
       "runner_error",
       "The backup did not finish in time or was cancelled.",
@@ -238,19 +230,25 @@ export async function runBackupScript(
   return artifact;
 }
 
-/** Reads a stream to its end, keeping only the last `max` bytes. */
-async function readTail(
-  stream: ReadableStream<Uint8Array>,
-  max: number,
-): Promise<Uint8Array> {
+function exitCodeOf(child: ChildProcess): Promise<number> {
+  return new Promise((resolve) => {
+    child.once("exit", (code, signal) => {
+      resolve(code ?? 128 + (signal ? constants.signals[signal] : 0));
+    });
+  });
+}
+
+async function readTail(stream: Readable, max: number): Promise<Uint8Array> {
   let tail = new Uint8Array(0);
   try {
-    for await (const chunk of stream) {
+    for await (const chunk of stream as AsyncIterable<Uint8Array>) {
       const joined = new Uint8Array(tail.length + chunk.length);
       joined.set(tail);
       joined.set(chunk, tail.length);
       tail = joined.length > max ? joined.slice(joined.length - max) : joined;
     }
-  } catch { /* cancelled or closed */ }
+  } catch {
+    return tail;
+  }
   return tail;
 }

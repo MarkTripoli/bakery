@@ -171,6 +171,7 @@ export async function retryOnPortCollision<T>(
       throw new AggregateError(
         [collision, cleanupError],
         "LOOPBACK_PORT_COLLISION_CLEANUP_FAILED",
+        { cause: cleanupError },
       );
     }
   }

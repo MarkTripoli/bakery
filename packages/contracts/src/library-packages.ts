@@ -331,7 +331,6 @@ function memberDefects(
 export function unsafePackagePath(path: string): boolean {
   if (path.length === 0 || path.length > 500) return true;
   if (path.startsWith("/") || path.includes("\\")) return true;
-  // deno-lint-ignore no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(path)) return true;
   if (/^[A-Za-z]:/.test(path)) return true;
   return path.split("/").some((segment) =>

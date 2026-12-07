@@ -226,7 +226,6 @@ Deno.test("the resolver names the part that is gone and the document's address",
               organizationId: fixture.organizationId,
               recipientId: fixture.principalId,
             },
-            // deno-lint-ignore no-explicit-any
             row as any,
           ),
       );

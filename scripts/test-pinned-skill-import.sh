@@ -72,7 +72,7 @@ run_stack_test() {
     "$lane" "$project" "$root" "$available_kib" "$DOCKER_HOST"
   BAKERY_IMPORT_STACK_PROJECT="$project" \
   BAKERY_IMPORT_STACK_ROOT="$root" \
-  timeout 900s deno test -A "$file"
+  timeout 900s node scripts/node-test/run.mjs "$file"
 }
 
 case ${1:-all} in

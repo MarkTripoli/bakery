@@ -77,9 +77,9 @@ const InlineModesStory: StoryObj = {
 
 export const Contract: StoryObj = {
   render: (args, context) => (
-    <>
+    <Stack>
       {BaseContract.render?.(args, context)}
       {InlineModesStory.render?.(args, context)}
-    </>
+    </Stack>
   ),
 };

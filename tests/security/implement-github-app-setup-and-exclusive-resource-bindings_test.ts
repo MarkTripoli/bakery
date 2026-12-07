@@ -249,7 +249,7 @@ Deno.test("secrets never appear in responses, logs, audit rows or attempt rows",
       };
     }
     let bodies = "";
-    let secrets: string[] = [];
+    let secrets: string[];
     try {
       const startResponse = await begin(f);
       bodies += await startResponse.clone().text();

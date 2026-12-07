@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 export type LaneStatus =
   | "success"
   | "failure"
@@ -205,7 +207,7 @@ export async function evaluateEvidence(
   const currentAttempt = positiveRunAttempt(runAttempt);
   for (const lane of required) {
     const path = `${directory}/${lane}.txt`;
-    const text = await Deno.readTextFile(path).catch(() => "");
+    const text = await readFile(path, "utf8").catch(() => "");
     const values = new Map<string, string>();
     let duplicate = false;
     for (const line of text.split("\n")) {
@@ -297,10 +299,10 @@ export const ROUTE_LEDGER_DEFAULT_PATH =
   "docs/technical-design/ui-baselines/route-references.json";
 
 export async function readTrustedRouteLedger(): Promise<unknown> {
-  const path = Deno.env.get("ROUTE_REFERENCE_LEDGER") ??
+  const path = process.env["ROUTE_REFERENCE_LEDGER"] ??
     ROUTE_LEDGER_DEFAULT_PATH;
   try {
-    return JSON.parse(await Deno.readTextFile(path));
+    return JSON.parse(await readFile(path, "utf8"));
   } catch {
     return null;
   }
@@ -315,10 +317,10 @@ export const ENTERPRISE_BASELINES_DEFAULT_PATH =
   "docs/technical-design/ui-baselines/enterprise-baselines.json";
 
 export async function readTrustedEnterpriseBaselines(): Promise<unknown> {
-  const path = Deno.env.get("ENTERPRISE_BASELINES") ??
+  const path = process.env["ENTERPRISE_BASELINES"] ??
     ENTERPRISE_BASELINES_DEFAULT_PATH;
   try {
-    return JSON.parse(await Deno.readTextFile(path));
+    return JSON.parse(await readFile(path, "utf8"));
   } catch {
     return null;
   }
@@ -502,7 +504,7 @@ export async function evaluateArtifacts(
   let notSelectableIds: ReadonlySet<string> | null = null;
   let debtIds: ReadonlySet<string> | null = null;
   for (const lane of lanes) {
-    const text = await Deno.readTextFile(`${evidenceDir}/${lane.lane}.txt`)
+    const text = await readFile(`${evidenceDir}/${lane.lane}.txt`, "utf8")
       .catch(() => "");
     const declaration = text.split("\n").find((line) =>
       line.startsWith("artifacts=")
@@ -528,7 +530,7 @@ export async function evaluateArtifacts(
     const documents = new Map<ArtifactVerifier, unknown>();
     for (const artifact of lane.artifacts) {
       const declaredDigest = declared.get(artifact.path)!;
-      const bytes = await Deno.readFile(`${artifactDir}/${artifact.path}`)
+      const bytes = await readFile(`${artifactDir}/${artifact.path}`)
         .catch(() => null);
       const actualDigest = bytes ? await sha256Hex(bytes) : null;
       if (!bytes || actualDigest !== declaredDigest) {
@@ -607,49 +609,49 @@ export async function evaluateArtifacts(
 }
 
 if (import.meta.main) {
-  const policyPath = Deno.env.get("REQUIRED_CHECKS_POLICY") ??
+  const policyPath = process.env["REQUIRED_CHECKS_POLICY"] ??
     "scripts/ci/required-checks.json";
-  const reasonPath = Deno.env.get("VERIFIER_REASON_PATH");
+  const reasonPath = process.env["VERIFIER_REASON_PATH"];
   let policy: RequiredChecksPolicy;
   try {
-    policy = parsePolicy(await Deno.readTextFile(policyPath));
+    policy = parsePolicy(await readFile(policyPath, "utf8"));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(message);
-    if (reasonPath) await Deno.writeTextFile(reasonPath, `${message}\n`);
-    Deno.exit(1);
+    if (reasonPath) await writeFile(reasonPath, `${message}\n`);
+    process.exit(1);
   }
-  const judged = lanesJudgedFor(policy, Deno.env.get("GITHUB_EVENT_NAME"));
+  const judged = lanesJudgedFor(policy, process.env["GITHUB_EVENT_NAME"]);
   const required = judged.map((lane) => lane.lane);
   const lanes: Record<string, LaneStatus | undefined> = {};
   for (const name of required) {
-    lanes[name] = Deno.env.get(`LANE_${name.toUpperCase()}`) as
+    lanes[name] = process.env[`LANE_${name.toUpperCase()}`] as
       | LaneStatus
       | undefined;
   }
   const result = evaluateLaneExpectations(
     lanes,
     policy,
-    Deno.env.get("GITHUB_EVENT_NAME"),
+    process.env["GITHUB_EVENT_NAME"],
   );
   const successful = judged.filter((lane) => lanes[lane.lane] === "success");
   const successfulNames = successful.map((lane) => lane.lane);
-  const evidenceDir = Deno.env.get("EVIDENCE_DIR") ?? "evidence";
+  const evidenceDir = process.env["EVIDENCE_DIR"] ?? "evidence";
   const evidenceFailures = successfulNames.length === 0
     ? []
     : await evaluateEvidence(
       evidenceDir,
       successfulNames,
-      Deno.env.get("CANDIDATE_SHA") ?? "",
-      Deno.env.get("BASE_SHA") ?? "",
-      Deno.env.get("EXPECTED_WORKFLOW_SHA") ?? "",
-      Deno.env.get("EXPECTED_RUN_ID") ?? "",
-      Deno.env.get("EXPECTED_RUN_ATTEMPT") ?? "",
+      process.env["CANDIDATE_SHA"] ?? "",
+      process.env["BASE_SHA"] ?? "",
+      process.env["EXPECTED_WORKFLOW_SHA"] ?? "",
+      process.env["EXPECTED_RUN_ID"] ?? "",
+      process.env["EXPECTED_RUN_ATTEMPT"] ?? "",
       policy.dependencies,
     );
   const artifactFailures = await evaluateArtifacts(
     evidenceDir,
-    Deno.env.get("ARTIFACT_DIR") ?? "candidate-artifacts",
+    process.env["ARTIFACT_DIR"] ?? "candidate-artifacts",
     successful,
   );
   result.failures.push(...evidenceFailures, ...artifactFailures);
@@ -665,10 +667,10 @@ if (import.meta.main) {
     }),
   );
   if (reasonPath) {
-    await Deno.writeTextFile(
+    await writeFile(
       reasonPath,
       `${result.failures[0] ?? "all required evidence accepted"}\n`,
     );
   }
-  if (!result.ok) Deno.exit(1);
+  if (!result.ok) process.exit(1);
 }

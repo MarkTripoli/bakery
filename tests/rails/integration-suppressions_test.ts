@@ -21,6 +21,9 @@ const fileDirective = (rules: string) =>
   `${slashes} ${lintIgnoreFile} ${rules}`;
 const tsIgnore = `${slashes} @ts${["", "ignore"].join("-")}`;
 const tsNoCheck = `${slashes} @ts${["", "nocheck"].join("-")}`;
+const eslintDirective = `${slashes} eslint-${
+  ["dis", "able"].join("")
+}-next-line no-undef`;
 const tsExpectError = `${slashes} @ts${["", "expect", "error"].join("-")}`;
 
 Deno.test("a boundary rule may never be suppressed (rail B4)", () => {
@@ -165,3 +168,16 @@ async function* codeFiles(directory: string): AsyncGenerator<string> {
     }
   }
 }
+
+Deno.test("an inline eslint directive is banned", () => {
+  const violations = findSuppressionViolations(
+    path,
+    `${eslintDirective}\nconst x = 1;`,
+  );
+  assertEquals(violations.length, 1);
+  assertEquals(violations[0]!.line, 1);
+  assertEquals(
+    violations[0]!.reason.includes("inline eslint directives are banned"),
+    true,
+  );
+});

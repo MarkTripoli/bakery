@@ -2,8 +2,8 @@
 // docs/technical-design/transport-schemas.json.
 // Do not edit by hand; run `pnpm catalog:literals`.
 //
-// A deep `as const` mirror of the canonical JSON. Deno's
-// `with { type: "json" }` import widens field literals (enum strings,
+// A deep `as const` mirror of the canonical JSON. A JSON module
+// import (`with { type: "json" }`) widens field literals (enum strings,
 // names, bounds) to their general type, which defeats the field-level
 // literal inference the contract type machinery in contracts.ts
 // depends on. Plain TypeScript module source lets `as const` preserve

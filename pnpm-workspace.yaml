@@ -3,6 +3,7 @@ packages:
   - packages/*
 
 allowBuilds:
+  dprint: false
   esbuild: false
   protobufjs: false
 minimumReleaseAgeStrict: true

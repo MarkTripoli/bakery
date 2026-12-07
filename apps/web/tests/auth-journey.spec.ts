@@ -151,8 +151,9 @@ test.describe("auth journey", () => {
       "BAKERY_ENV=test",
   );
 
-  test.beforeEach(() => {
-    const testInfo = test.info();
+  // Playwright requires an object destructuring pattern here to recognise
+  // the hook's fixture parameter.
+  test.beforeEach(({}, testInfo) => {
     test.skip(
       testInfo.project.name !== AUTH_BOOTSTRAP_PROJECT,
       "this file owns one shared bootstrap admin and shares Better Auth's " +
@@ -256,6 +257,7 @@ test.describe("auth journey", () => {
         ?.toString().trim() ?? "";
       throw new Error(
         `web-auth-seed exited ${status}${stderr ? `: ${stderr}` : ""}`,
+        { cause: error },
       );
     }
     const lastLine = output.trim().split("\n").filter(Boolean).pop();
@@ -273,8 +275,7 @@ test.describe("auth journey", () => {
     organizationId = seeded.organizationId;
   });
 
-  test.afterAll(() => {
-    const workerInfo = test.info();
+  test.afterAll(({}, workerInfo) => {
     if (workerInfo.project.name !== AUTH_BOOTSTRAP_PROJECT) return;
     // Best-effort: an interrupted assertion 8 could leave the admin's
     // two-factor state enabled; clear it so the next run's plain

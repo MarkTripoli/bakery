@@ -3615,7 +3615,7 @@ type InventoryFieldType<
   : string
   : never;
 type InventoryField<F> = F extends {
-  name: infer Name extends string;
+  name: string;
   type: infer Type extends string;
 }
   ? InventoryFieldType<Type, F> extends infer Value
@@ -3818,7 +3818,7 @@ type InputShape<Definition> = Definition extends {
   ? Variants extends readonly (infer Variant)[]
     ? VariantArrayShape<Definition, Variant>
   : Variants extends Record<string, infer Variant>
-    ? Variant extends Record<string, { type: infer Type extends string }>
+    ? Variant extends Record<string, { type: string }>
       ? VariantObjectShape<Variant>
     : never
   : never

@@ -21,6 +21,7 @@ const LISTEN_BACKLOG = 511;
 
 const pendingUpgrades = new WeakMap();
 const acceptedUpgrades = new WeakMap();
+const chosenProtocols = new WeakMap();
 
 function loadWebSocketServer() {
   const root = process.env.BAKERY_ROOT ?? process.cwd();
@@ -344,7 +345,10 @@ export function serve(...args) {
   const socketsOf = () =>
     sockets ??= new (loadWebSocketServer())({
       noServer: true,
-      handleProtocols: (protocols) => protocols.values().next().value ?? false,
+      handleProtocols: (protocols, incoming) => {
+        const chosen = chosenProtocols.get(incoming);
+        return chosen !== undefined && protocols.has(chosen) ? chosen : false;
+      },
     });
   const answer = async (request, incoming) => {
     try {
@@ -383,6 +387,7 @@ export function serve(...args) {
         return;
       }
       acceptedUpgrades.delete(response);
+      chosenProtocols.set(pending.incoming, upgraded.protocol);
       socketsOf().handleUpgrade(
         pending.incoming,
         pending.socket,
