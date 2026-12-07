@@ -2781,6 +2781,7 @@ a.bakery-application-rail__link:hover {
     overflow: hidden;
     position: absolute;
     white-space: nowrap;
+    zoom: 1;
   }
   .bakery-page-header--list .bakery-page-header__actions[data-layout="inline"] {
     display: flex;
