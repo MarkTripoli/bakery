@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { COORDINATOR_TURN_ACTION } from "../../packages/contracts/src/coordinator-turn.ts";
 import { CLAUDE_HARNESS_SUPPORTED_ACTIONS } from "../../apps/worker/src/claude-harness.ts";
@@ -17,7 +17,6 @@ import {
   EVALUATION_SCORE_ACTION,
 } from "../../apps/worker/src/evaluation-executor.ts";
 import { test } from "node:test";
-import { readdir } from "node:fs/promises";
 
 /**
  * The worker action table is what a worker may be asked to run. An action that
