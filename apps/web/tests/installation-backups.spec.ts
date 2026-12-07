@@ -324,6 +324,12 @@ async function accessible(page: Page) {
   expect(results.violations.map((violation) => violation.id)).toEqual([]);
 }
 
+async function badgeKeepsItsOwnWidth(row: Locator) {
+  const badge = await row.locator("[data-ui-component='badge']").boundingBox();
+  const cell = await row.getByRole("cell").last().boundingBox();
+  expect(badge!.width).toBeLessThan(cell!.width / 2);
+}
+
 for (
   const viewport of [
     { name: "desktop", width: 1440, height: 900 },
@@ -488,6 +494,9 @@ for (
         "Not taken · Not taken",
       );
       await datesStayReadable(page);
+      if (viewport.name !== "phone") {
+        await badgeKeepsItsOwnWidth(page.locator("[data-run]").nth(1));
+      }
       await expect.poll(() => said(page.locator("[data-run]").nth(1)))
         .toContain("Not copied off-site");
       await expect.poll(() => said(page.locator("[data-run]").nth(1)))
@@ -737,6 +746,7 @@ for (
       await expect.poll(() => said(page.locator("[data-drill]").nth(1)))
         .toContain("Backup was 2 hours old");
       await noOverflow(page);
+      if (viewport.name !== "phone") await badgeKeepsItsOwnWidth(failed);
       await page.mouse.move(5, 5);
       await still(page, "backups-drill-failed");
     });

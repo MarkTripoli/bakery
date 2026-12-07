@@ -661,9 +661,11 @@ function RunList(props: InstallationBackupsScreenProps) {
                   const outcome = runResult(run);
                   return (
                     <UI.Stack gap="tight">
-                      <UI.Badge tone={outcome.tone}>
-                        {translate(outcome.key)}
-                      </UI.Badge>
+                      <UI.Inline gap="compact">
+                        <UI.Badge tone={outcome.tone}>
+                          {translate(outcome.key)}
+                        </UI.Badge>
+                      </UI.Inline>
                       {outcome.cause === null
                         ? null
                         : (
@@ -701,13 +703,15 @@ function DrillList(props: InstallationBackupsScreenProps) {
     const result = drillResult(drill);
     return (
       <UI.Stack gap="tight">
-        <UI.Badge tone={result.passed ? "success" : "danger"}>
-          {translate(
-            result.passed
-              ? "installation.backups.drills.passed"
-              : "installation.backups.drills.failed",
-          )}
-        </UI.Badge>
+        <UI.Inline gap="compact">
+          <UI.Badge tone={result.passed ? "success" : "danger"}>
+            {translate(
+              result.passed
+                ? "installation.backups.drills.passed"
+                : "installation.backups.drills.failed",
+            )}
+          </UI.Badge>
+        </UI.Inline>
         {result.cause === null
           ? null
           : <UI.Text variant="caption">{translate(result.cause)}</UI.Text>}
