@@ -77,7 +77,7 @@
   background: var(--bg-hover);
 }
 .ui-command-overlay {
-  background: var(--color-overlay-backdrop);
+  background: color-mix(in srgb, var(--color-dark-surface) 56%, transparent);
   box-sizing: border-box;
   display: grid;
   grid-template-rows: 1fr 4fr;
@@ -113,6 +113,9 @@
   font: var(--text-body);
   min-block-size: var(--size-icon-button);
   padding: var(--space-3) var(--space-4);
+}
+.ui-command input::-webkit-search-cancel-button {
+  appearance: none;
 }
 .ui-command input::placeholder {
   color: var(--cmd-muted);
