@@ -144,6 +144,9 @@ export function NotificationRow(
           className="ui-notification-row__destination"
           data-rail="truncation-allowed"
           data-ui-part="notificationDestination"
+          id={action === undefined
+            ? undefined
+            : `notification-${id}-destination`}
         >
           {destination}
         </span>

@@ -1838,15 +1838,9 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content:has(> .ui-form-content) > .ui-auth-heading {
   max-inline-size: 520px; /* auth.css:10 .settings-content>.form-content */
 }
-/* auth.css:8 `.btn.secondary` as a link: the frame is the full 44px target,
-   control-border stroke, 14/500/22 label (the shared Paper E-0 frame is 36px). */
 .ui-settings-content .ui-link--button {
-  font: var(--type-auth-button);
-  margin-block: var(--space-0); /* the frame is already the 44px target */
-}
-.ui-settings-content .ui-link--button::before {
-  border-color: var(--border-input);
-  inset: var(--space-0);
+  font: var(--text-list);
+  gap: var(--space-2);
 }
 .ui-settings-content .ui-description-item .ui-link {
   min-inline-size: 0; /* auth.css:8 .text-link has no minimum width */

@@ -591,51 +591,31 @@ input.ui-password-input__field {
   color: var(--ink-secondary);
   font: var(--text-small);
 }
-/* Navigation with a secondary-button frame (Paper 5J-0 "Open session"). The
-   frame is 36px; the anchor overhangs it to keep a 44px target where the
-   surrounding surface sets --target-min. */
 .ui-link--button,
 .ui-link--primaryButton {
   align-items: center;
-  color: var(--ink-primary);
+  border: var(--border-default) solid transparent;
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
   display: flex;
   font: var(--text-list);
   gap: var(--space-2);
-  isolation: isolate;
   justify-content: center;
-  margin-block: calc(
-    (var(--size-field) - max(var(--size-field), var(--target-min))) / 2
-  );
   min-block-size: max(var(--size-field), var(--target-min));
   padding-inline: var(--space-3);
-  position: relative;
   text-decoration: none;
 }
-.ui-link--button::before,
-.ui-link--primaryButton::before {
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  content: "";
-  inset: calc(
-    (max(var(--size-field), var(--target-min)) - var(--size-field)) / 2
-  ) var(--space-0);
-  position: absolute;
-  z-index: var(--layer-behind);
+.ui-link--button {
+  background: var(--bg-subtle);
+  color: var(--ink-strong);
 }
-/* The primary frame is the anchor's own background (not a pseudo-element) so
-   the fill is a real, measurable background, and axe resolves the label contrast
-   against it instead of the surface behind the pseudo-element. Like
-   `.ui-button`, the frame is as tall as the target (36px fine, 44px coarse). */
+.ui-link--button:hover {
+  background: var(--bg-hover-strong);
+}
 .ui-link--primaryButton {
   background: var(--accent-fill);
-  border: var(--border-default) solid var(--accent-fill);
-  border-radius: var(--radius-sm);
+  border-color: var(--accent-fill);
   color: var(--accent-ink);
-  margin-block: var(--space-0);
-}
-.ui-link--primaryButton::before {
-  content: none;
 }
 .ui-link--button:focus-visible,
 .ui-link--primaryButton:focus-visible {

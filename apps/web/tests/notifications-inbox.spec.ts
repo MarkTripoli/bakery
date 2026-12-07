@@ -46,6 +46,24 @@ for (
         `/notifications?open=${inboxRowId(0)}&r=1`,
       );
       await expect(open).toHaveAccessibleDescription(/mentioned you/);
+      const destination = await card.locator(
+        '[data-ui-part="notificationDestination"]',
+      ).innerText();
+      await expect(open).toHaveAccessibleDescription(
+        new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+      );
+      const secondary = page.getByRole("button", { name: "Mark all read" });
+      for (
+        const property of ["background-color", "border-top-color", "font"]
+      ) {
+        await expect(open).toHaveCSS(
+          property,
+          await secondary.evaluate(
+            (element, name) => getComputedStyle(element).getPropertyValue(name),
+            property,
+          ),
+        );
+      }
       expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(page.locator(inboxRowSelector(1)).getByRole("link"))
         .toHaveCount(0);
@@ -53,6 +71,41 @@ for (
         page.getByRole("button", { name: /Approve|Answer|Dismiss/ }),
       ).toHaveCount(0);
       await still(page, "notifications-cards");
+    });
+
+    test("unread headlines are heavier, and Mark all read leaving does not move the views", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      const weight = (state: "true" | "false") =>
+        page.locator(
+          `[data-appearance="card"][data-unread="${state}"] .ui-notification-row__headline`,
+        ).first().evaluate((element) =>
+          Number(getComputedStyle(element).fontWeight)
+        );
+      expect(await weight("true")).toBe(600);
+      expect(await weight("false")).toBe(400);
+      const views = page.getByRole("radio", { name: "Mentions" });
+      const before = (await views.boundingBox())!.y;
+      await page.getByRole("button", { name: "Mark all read" }).click();
+      await expect(page.getByRole("button", { name: "Mark all read" }))
+        .toHaveCount(0);
+      expect(Math.abs((await views.boundingBox())!.y - before))
+        .toBeLessThanOrEqual(1);
+    });
+
+    test("at 320px no headline is clipped", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      const headlines = page.locator(".ui-notification-row__headline");
+      await expect(headlines.first()).toBeVisible();
+      expect(
+        await headlines.evaluateAll((elements) =>
+          elements.filter((element) =>
+            element.scrollHeight > element.clientHeight
+          ).length
+        ),
+      ).toBe(0);
     });
 
     test("a list that never loaded says the inbox could not load and offers Try again", async ({ page }) => {

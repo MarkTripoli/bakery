@@ -2423,6 +2423,7 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   justify-content: space-between;
+  min-block-size: max(var(--size-field), var(--target-min));
 }
 
 /* The page's list and day groups. */
@@ -2471,6 +2472,10 @@
 .ui-notification-row[data-appearance="card"] .ui-notification-row__headline {
   font: var(--text-title);
 }
+.ui-notification-row[data-appearance="card"][data-unread="false"]
+  .ui-notification-row__headline {
+  font-weight: normal;
+}
 .ui-notification-row__action {
   display: flex;
   flex-basis: 100%;
@@ -2480,6 +2485,18 @@
   .ui-notification-row__action {
     flex-direction: column;
     padding-inline-start: var(--space-0);
+  }
+}
+@container (max-width: 317px) {
+  .ui-notification-row[data-appearance="card"] .ui-notification-row__link {
+    grid-template-columns:
+      var(--space-2)
+      var(--size-avatar-small)
+      minmax(0, 1fr);
+  }
+  .ui-notification-row[data-appearance="card"] .ui-notification-row__time {
+    grid-column: 3;
+    justify-self: start;
   }
 }
 

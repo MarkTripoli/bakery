@@ -113,7 +113,7 @@ export function NotificationsList(
         action={appearance === "card" && href !== null
           ? (
             <UI.Link
-              aria-describedby={`notification-${row.id}-headline`}
+              aria-describedby={`notification-${row.id}-headline notification-${row.id}-destination`}
               href={href}
               onClick={open}
               variant="button"
