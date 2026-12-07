@@ -1,10 +1,11 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   scopeCopy,
   wordableScopes,
 } from "../../apps/web/src/app/connected-clients.ts";
 
-Deno.test("the three Bakery scopes have consent copy and anything else has none", () => {
+test("the three Bakery scopes have consent copy and anything else has none", () => {
   assertEquals(
     scopeCopy("bakery:read")?.title,
     "auth.consent.scope.read.title",
@@ -23,7 +24,7 @@ Deno.test("the three Bakery scopes have consent copy and anything else has none"
   assertEquals(scopeCopy("__proto__"), null);
 });
 
-Deno.test("a grant lists the plain description of its wordable scopes in grant order and drops the rest", () => {
+test("a grant lists the plain description of its wordable scopes in grant order and drops the rest", () => {
   assertEquals(
     wordableScopes(["bakery:operate", "openid", "bakery:read"]),
     [

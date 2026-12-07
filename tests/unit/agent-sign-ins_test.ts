@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   agentNameKey,
   changeLine,
@@ -13,33 +14,33 @@ const ME = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
 const date = (value: string) => value.slice(0, 10);
 
-Deno.test("the status filter maps to the server status and 'all' sends none", () => {
+test("the status filter maps to the server status and 'all' sends none", () => {
   assertEquals(statusOfFilter("all"), undefined);
   assertEquals(statusOfFilter("attention"), "signed_out");
   assertEquals(statusOfFilter("off"), "off");
 });
 
-Deno.test("search text is trimmed, capped and empty means no search", () => {
+test("search text is trimmed, capped and empty means no search", () => {
   assertEquals(searchText("   "), undefined);
   assertEquals(searchText("  ana  "), "ana");
   assertEquals(searchText("x".repeat(500))?.length, SIGN_IN_SEARCH_MAX);
 });
 
-Deno.test("agent names resolve for known agents and are absent for others", () => {
+test("agent names resolve for known agents and are absent for others", () => {
   assertEquals(agentNameKey("claude_code"), "machines.agent.claude");
   assertEquals(agentNameKey("codex"), "machines.agent.codex");
   assertEquals(agentNameKey("pi"), "machines.agent.pi");
   assertEquals(agentNameKey("other"), null);
 });
 
-Deno.test("the plan label names the provider family and the plan", () => {
+test("the plan label names the provider family and the plan", () => {
   assertEquals(planLabel({ provider: "anthropic", plan: "max" }), "Claude Max");
   assertEquals(planLabel({ provider: "openai", plan: "pro" }), "ChatGPT Pro");
   assertEquals(planLabel({ provider: "acme", plan: "team" }), "Acme Team");
   assertEquals(planLabel({ provider: "anthropic", plan: null }), null);
 });
 
-Deno.test("an admin gets turn off and sign out on someone else's row", () => {
+test("an admin gets turn off and sign out on someone else's row", () => {
   assertEquals(signInMenu({ mine: false, status: "signed_in" }), [
     "turnOff",
     "signOut",
@@ -50,19 +51,19 @@ Deno.test("an admin gets turn off and sign out on someone else's row", () => {
   ]);
 });
 
-Deno.test("a turned-off row offers turn on instead of turn off", () => {
+test("a turned-off row offers turn on instead of turn off", () => {
   assertEquals(signInMenu({ mine: false, status: "off" }), [
     "turnOn",
     "signOut",
   ]);
 });
 
-Deno.test("an admin's own row has no admin actions", () => {
+test("an admin's own row has no admin actions", () => {
   assertEquals(signInMenu({ mine: true, status: "signed_in" }), []);
   assertEquals(signInMenu({ mine: true, status: "off" }), []);
 });
 
-Deno.test("the change line says who and when, and 'you' for the viewer", () => {
+test("the change line says who and when, and 'you' for the viewer", () => {
   const base = { changedAt: "2026-11-30T10:00:00Z" };
   assertEquals(
     changeLine(
@@ -98,7 +99,7 @@ Deno.test("the change line says who and when, and 'you' for the viewer", () => {
   );
 });
 
-Deno.test("no change line without a change or without a known actor", () => {
+test("no change line without a change or without a known actor", () => {
   assertEquals(
     changeLine(
       {

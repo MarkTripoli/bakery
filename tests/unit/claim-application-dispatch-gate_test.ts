@@ -2,7 +2,8 @@
 // gate (host status, desired mode, heartbeat connectivity, fresh checks)
 // without a database. The repository is a recording fake whose
 // readinessGate runs the real pure dispatchGate over the fake host.
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "@bakery/persistence";
 import type { ClaimsRepository } from "../../packages/persistence/src/claims.ts";
 import {
@@ -144,7 +145,7 @@ const REFUSED: Array<[string, FakeHost, string | null]> = [
 ];
 
 for (const [name, host, reason] of REFUSED) {
-  Deno.test(`claim is refused before job lookup: ${name}`, async () => {
+  test(`claim is refused before job lookup: ${name}`, async () => {
     const { result, calls, gateOf } = claimWith(host);
     assertEquals(await result, { status: 204, replayed: false });
     assertEquals(calls.jobLookups, 0);
@@ -154,7 +155,7 @@ for (const [name, host, reason] of REFUSED) {
   });
 }
 
-Deno.test("claim proceeds to job lookup on a fresh accepting host", async () => {
+test("claim proceeds to job lookup on a fresh accepting host", async () => {
   const { result, calls } = claimWith({
     status: "online",
     desiredMode: "accepting",
@@ -164,7 +165,7 @@ Deno.test("claim proceeds to job lookup on a fresh accepting host", async () => 
   assertEquals(calls.jobLookups, 1);
 });
 
-Deno.test("a full slot refuses before the gate is consulted", async () => {
+test("a full slot refuses before the gate is consulted", async () => {
   const { result, calls } = claimWith({
     status: "online",
     desiredMode: "accepting",
@@ -177,7 +178,7 @@ Deno.test("a full slot refuses before the gate is consulted", async () => {
   assertEquals(calls.jobLookups, 0);
 });
 
-Deno.test("a capability-only failure refuses just that capability", async () => {
+test("a capability-only failure refuses just that capability", async () => {
   const { result, calls } = claimWith({
     status: "online",
     desiredMode: "accepting",

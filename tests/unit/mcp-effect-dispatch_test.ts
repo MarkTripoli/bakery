@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   confirmMcpEffect,
   dispatchMcpEffect,
@@ -50,7 +51,7 @@ function port(
 
 const LIMITS = { deadlineMs: 1000 };
 
-Deno.test("a write the server answers is confirmed with what it said", async () => {
+test("a write the server answers is confirmed with what it said", async () => {
   const { fake } = port(
     "write_opaque",
     () =>
@@ -64,7 +65,7 @@ Deno.test("a write the server answers is confirmed with what it said", async () 
   });
 });
 
-Deno.test("a send refused before anything left, or answered with a definite error, is failed, or retried when the refusal says so", async () => {
+test("a send refused before anything left, or answered with a definite error, is failed, or retried when the refusal says so", async () => {
   const cases: [McpWriteResult, unknown][] = [
     [{ kind: "not_sent", retryable: false }, {
       kind: "failed",
@@ -98,7 +99,7 @@ Deno.test("a send refused before anything left, or answered with a definite erro
   }
 });
 
-Deno.test("an unproven send stays uncertain for a reconcilable or opaque tool and is retried for an idempotent one", async () => {
+test("an unproven send stays uncertain for a reconcilable or opaque tool and is retried for an idempotent one", async () => {
   for (
     const [effectClass, expected] of [
       ["write_opaque", "uncertain"],
@@ -125,7 +126,7 @@ Deno.test("an unproven send stays uncertain for a reconcilable or opaque tool an
   );
 });
 
-Deno.test("a send that outlives its deadline may have arrived: uncertain, and retried only for an idempotent tool", async () => {
+test("a send that outlives its deadline may have arrived: uncertain, and retried only for an idempotent tool", async () => {
   const never = () => new Promise<McpWriteResult>(() => {});
   const opaque = port("write_opaque", never);
   const timed = await dispatchMcpEffect(
@@ -145,7 +146,7 @@ Deno.test("a send that outlives its deadline may have arrived: uncertain, and re
   );
 });
 
-Deno.test("an idempotent tool stops being retried once the generations are spent", async () => {
+test("an idempotent tool stops being retried once the generations are spent", async () => {
   const { fake } = port(
     "write_idempotent",
     () => Promise.resolve({ kind: "unknown" }),
@@ -160,7 +161,7 @@ Deno.test("an idempotent tool stops being retried once the generations are spent
   });
 });
 
-Deno.test("a write whose authority is gone, or that cannot be read, is never sent", async () => {
+test("a write whose authority is gone, or that cannot be read, is never sent", async () => {
   let writes = 0;
   const refused: McpEffectPort = {
     admit: () => Promise.resolve({ ok: false, failureCode: "adapter_changed" }),
@@ -191,7 +192,7 @@ Deno.test("a write whose authority is gone, or that cannot be read, is never sen
   assertEquals(writes, 0);
 });
 
-Deno.test("a confirmation proves the write, or leaves it uncertain, and never sends it for a tool that is not idempotent", async () => {
+test("a confirmation proves the write, or leaves it uncertain, and never sends it for a tool that is not idempotent", async () => {
   const proven = port(
     "write_reconcilable",
     () => Promise.reject(new Error("must not send")),
@@ -233,7 +234,7 @@ Deno.test("a confirmation proves the write, or leaves it uncertain, and never se
   );
 });
 
-Deno.test("an accepted async submit stays uncertain under its operation key and is never retried", async () => {
+test("an accepted async submit stays uncertain under its operation key and is never retried", async () => {
   const { fake, calls } = port(
     "write_async",
     () => Promise.resolve({ kind: "accepted", operationKey: "run:step:0" }),
@@ -248,7 +249,7 @@ Deno.test("an accepted async submit stays uncertain under its operation key and 
   );
 });
 
-Deno.test("a poll answer maps to confirmed, still running or a fixed failure, and nothing else", () => {
+test("a poll answer maps to confirmed, still running or a fixed failure, and nothing else", () => {
   assertEquals(pollVerdict({ state: "pending" }), { status: "unconfirmed" });
   assertEquals(pollVerdict({ state: "not_found" }), { status: "unconfirmed" });
   assertEquals(pollVerdict({ state: "succeeded", result: { id: 1 } }), {
@@ -280,7 +281,7 @@ Deno.test("a poll answer maps to confirmed, still running or a fixed failure, an
   });
 });
 
-Deno.test("a failed poll fails the confirmation with its code and sends no write", async () => {
+test("a failed poll fails the confirmation with its code and sends no write", async () => {
   const { fake, calls } = port(
     "write_async",
     () => Promise.resolve({ kind: "done", output: null }),

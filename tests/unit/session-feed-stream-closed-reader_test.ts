@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   openSessionFeedStream,
   sessionFeedStreamTiming,
@@ -17,7 +18,7 @@ function feedContext(): StreamOptions["context"] {
   } as unknown as StreamOptions["context"];
 }
 
-Deno.test("a reader that closes the session feed stops the reads and reports no problem", async () => {
+test("a reader that closes the session feed stops the reads and reports no problem", async () => {
   let reads = 0;
   const registry = {
     execute: () => Promise.resolve({ items: [{ sequence: String(++reads) }] }),

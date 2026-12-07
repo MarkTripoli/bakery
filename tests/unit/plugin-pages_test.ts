@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   parsePluginManifest,
   parsePluginPages,
@@ -40,7 +46,7 @@ function refusal(fn: () => unknown): string {
   return (error as PluginManifestError).code;
 }
 
-Deno.test("a manifest names its pages and the parsed manifest carries them", () => {
+test("a manifest names its pages and the parsed manifest carries them", () => {
   const manifest = parsePluginManifest({
     name: "release-helper",
     requestedCapabilities: ["ui.page"],
@@ -54,7 +60,7 @@ Deno.test("a manifest names its pages and the parsed manifest carries them", () 
   );
 });
 
-Deno.test("pages without ui.page are refused, as is a non-list", () => {
+test("pages without ui.page are refused, as is a non-list", () => {
   assertEquals(
     refusal(() => parsePluginPages([page], [])),
     "PAGES_WITHOUT_UI_PAGE",
@@ -66,7 +72,7 @@ Deno.test("pages without ui.page are refused, as is a non-list", () => {
   assertEquals(parsePluginPages([], []), []);
 });
 
-Deno.test("a page file cannot leave the bundle or be anything but html", () => {
+test("a page file cannot leave the bundle or be anything but html", () => {
   for (
     const file of [
       "../secret.html",
@@ -90,7 +96,7 @@ Deno.test("a page file cannot leave the bundle or be anything but html", () => {
   }
 });
 
-Deno.test("page ids, titles, keys and counts are bounded", () => {
+test("page ids, titles, keys and counts are bounded", () => {
   const caps = ["ui.page"];
   assertEquals(
     refusal(() => parsePluginPages([{ ...page, id: "Bad Id" }], caps)),
@@ -128,7 +134,7 @@ Deno.test("page ids, titles, keys and counts are bounded", () => {
   assertEquals(refusal(() => parsePluginPages(many, caps)), "PAGES_TOO_MANY");
 });
 
-Deno.test("a stored manifest with bad pages reads as no pages, not a failure", () => {
+test("a stored manifest with bad pages reads as no pages, not a failure", () => {
   assertEquals(storedManifestPages(null), []);
   assertEquals(storedManifestPages({ pages: [page] }), []);
   assertEquals(
@@ -150,7 +156,7 @@ async function bundle(entries: Record<string, string>) {
   ));
 }
 
-Deno.test("publication refuses a page whose file the bundle does not carry", async () => {
+test("publication refuses a page whose file the bundle does not carry", async () => {
   const manifest = { requestedCapabilities: ["ui.page"], pages: [page] };
   await assertVersionPagesInBundle(
     manifest,
@@ -191,7 +197,7 @@ Deno.test("publication refuses a page whose file the bundle does not carry", asy
   );
 });
 
-Deno.test("a page document is always served sealed", () => {
+test("a page document is always served sealed", () => {
   const headers = pluginPageDocumentHeaders({
     locale: "ar-EG",
     length: 3,
@@ -218,7 +224,7 @@ Deno.test("a page document is always served sealed", () => {
   assertEquals(headers.get("X-Content-Type-Options"), "nosniff");
 });
 
-Deno.test("the pages cursor keeps the install time, id and page position", async () => {
+test("the pages cursor keeps the install time, id and page position", async () => {
   const secret = "x".repeat(48);
   const binding: CursorBinding = {
     action: "pluginPages.list",

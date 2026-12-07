@@ -7,7 +7,8 @@
  * detected must beat the name the upload declared, and a described file over the
  * display limit is still too large to show.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   declaredPreviewState,
   PREVIEW_IMAGE_LIMIT_BYTES,
@@ -26,11 +27,11 @@ const probeSaying = (
   ...over,
 } as ArtifactProbeResult);
 
-Deno.test("no answer yet is a skeleton, not a state", () => {
+test("no answer yet is a skeleton, not a state", () => {
   assertEquals(previewState(null), { kind: "pending" });
 });
 
-Deno.test("a described kind decides the preview, not the declared type", () => {
+test("a described kind decides the preview, not the declared type", () => {
   assertEquals(previewState(probeSaying({ kind: "image" })), { kind: "image" });
   assertEquals(previewState(probeSaying({ kind: "text" })), { kind: "text" });
   assertEquals(previewState(probeSaying({ kind: "video" })), { kind: "video" });
@@ -49,7 +50,7 @@ Deno.test("a described kind decides the preview, not the declared type", () => {
   );
 });
 
-Deno.test("a host that could not check a file never says the file is broken", () => {
+test("a host that could not check a file never says the file is broken", () => {
   for (const code of ["timeout", "memory"] as const) {
     assertEquals(
       previewState({ status: "refused", code }),
@@ -71,7 +72,7 @@ Deno.test("a host that could not check a file never says the file is broken", ()
   }
 });
 
-Deno.test("too large names the limit that was hit", () => {
+test("too large names the limit that was hit", () => {
   assertEquals(
     previewState({ status: "refused", code: "too-large", limit: 25_000_000 }),
     { kind: "too-large", limit: 25_000_000 },
@@ -83,7 +84,7 @@ Deno.test("too large names the limit that was hit", () => {
   );
 });
 
-Deno.test("a described file over the display limit is still too large", () => {
+test("a described file over the display limit is still too large", () => {
   assertEquals(
     previewState(probeSaying({
       kind: "image",
@@ -116,7 +117,7 @@ Deno.test("a described file over the display limit is still too large", () => {
   );
 });
 
-Deno.test("a digest mismatch outranks every other answer", () => {
+test("a digest mismatch outranks every other answer", () => {
   assertEquals(previewState(null, { mismatch: true }), { kind: "mismatch" });
   assertEquals(
     previewState(probeSaying({ kind: "image" }), { mismatch: true }),
@@ -124,7 +125,7 @@ Deno.test("a digest mismatch outranks every other answer", () => {
   );
 });
 
-Deno.test("a declared name can only justify a kind, never a refusal", () => {
+test("a declared name can only justify a kind, never a refusal", () => {
   // A name is weaker evidence than bytes: it may say "show it as an image", but
   // it may never claim the file is damaged, too large, or that a host failed.
   assertEquals(declaredPreviewState("image/png"), { kind: "image" });

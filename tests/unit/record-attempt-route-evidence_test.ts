@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   classifyAttemptFault,
   recordAttemptRouteEvidence,
@@ -70,7 +71,7 @@ const attempt = (
   observedAt: NOW,
 });
 
-Deno.test("exhausted quota and an invalid credential are classified; nothing else is", () => {
+test("exhausted quota and an invalid credential are classified; nothing else is", () => {
   assertEquals(classifyAttemptFault({ code: "quota_exceeded" }), {
     reason: "quota_exhausted",
     severity: "outage",
@@ -111,7 +112,7 @@ Deno.test("exhausted quota and an invalid credential are classified; nothing els
   }
 });
 
-Deno.test("an attempt that proves nothing reads no route and writes nothing", async () => {
+test("an attempt that proves nothing reads no route and writes nothing", async () => {
   for (
     const input of [
       attempt("canceled"),
@@ -125,7 +126,7 @@ Deno.test("an attempt that proves nothing reads no route and writes nothing", as
   }
 });
 
-Deno.test("routes are matched on the job's whole pin, account included, inside the organization", async () => {
+test("routes are matched on the job's whole pin, account included, inside the organization", async () => {
   const { transaction, recorded } = stand({ routes: [] });
   assertEquals(
     await recordAttemptRouteEvidence(transaction, attempt("completed")),
@@ -145,7 +146,7 @@ Deno.test("routes are matched on the job's whole pin, account included, inside t
   ) assert(sql.includes(clause), clause);
 });
 
-Deno.test("exhausted quota opens an incident on the matched route with the attempt as evidence", async () => {
+test("exhausted quota opens an incident on the matched route with the attempt as evidence", async () => {
   const { transaction, recorded } = stand({
     routes: [matched],
     route: activeRoute(),
@@ -168,7 +169,7 @@ Deno.test("exhausted quota opens an incident on the matched route with the attem
   ]);
 });
 
-Deno.test("a completed attempt is the proven inference that closes an open incident", async () => {
+test("a completed attempt is the proven inference that closes an open incident", async () => {
   const { transaction, recorded } = stand({
     routes: [matched],
     route: activeRoute({ health: "open", incident_id: INCIDENT }),

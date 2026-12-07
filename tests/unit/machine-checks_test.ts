@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   checkRows,
   groupCheckRows,
@@ -18,7 +19,7 @@ const reported = (
   observedAt: at,
 });
 
-Deno.test("each reported check is one row, with the agent its component names", () => {
+test("each reported check is one row, with the agent its component names", () => {
   const rows = checkRows([
     reported("capability:model", "pass", "harness.claude"),
     reported("capability:model", "fail", "harness.codex"),
@@ -32,7 +33,7 @@ Deno.test("each reported check is one row, with the agent its component names", 
   assertEquals(new Set(rows.map((row) => row.key)).size, 3);
 });
 
-Deno.test("a failure the machine never reported is still listed, with no time", () => {
+test("a failure the machine never reported is still listed, with no time", () => {
   const rows = checkRows([reported("disk_threshold", "pass")], [
     { checkId: "disk_threshold", reason: "stale copy" },
     { checkId: "spool_access", reason: "denied" },
@@ -43,7 +44,7 @@ Deno.test("a failure the machine never reported is still listed, with no time", 
   );
 });
 
-Deno.test("rows are grouped as the page lists them", () => {
+test("rows are grouped as the page lists them", () => {
   const sections = groupCheckRows(checkRows([
     reported("capability:git", "pass"),
     reported("mystery", "pass"),

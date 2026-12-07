@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   installProblemErrorReporter,
   StandardError,
   toProblem,
 } from "../../packages/contracts/src/http.ts";
 
-Deno.test("handled unexpected errors reach monitoring without changing safe problem responses", () => {
+test("handled unexpected errors reach monitoring without changing safe problem responses", () => {
   const error = new Error("private content");
   const options = {
     requestId: "test-request",
@@ -30,7 +31,7 @@ Deno.test("handled unexpected errors reach monitoring without changing safe prob
   }
 });
 
-Deno.test("a failed telemetry observer preserves the original problem response", () => {
+test("a failed telemetry observer preserves the original problem response", () => {
   const error = new Error("private content");
   const options = {
     requestId: "test-request",
@@ -48,7 +49,7 @@ Deno.test("a failed telemetry observer preserves the original problem response",
   }
 });
 
-Deno.test("a server problem is logged even when monitoring is a no-op", () => {
+test("a server problem is logged even when monitoring is a no-op", () => {
   const options = {
     requestId: "test-request",
     traceId: "test-trace",

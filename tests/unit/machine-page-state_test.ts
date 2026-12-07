@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   bannerFix,
   checkInfo,
@@ -11,7 +12,7 @@ import {
 
 // #70 part C1: the machine page's mode control, problem banner and checks.
 
-Deno.test("the mode control writes the status the server calls it, and a retired machine has no mode", () => {
+test("the mode control writes the status the server calls it, and a retired machine has no mode", () => {
   assertEquals(MACHINE_MODES.map(modeStatus), [
     "online",
     "offline",
@@ -23,7 +24,7 @@ Deno.test("the mode control writes the status the server calls it, and a retired
   assertEquals(controlMode("revoked"), null);
 });
 
-Deno.test("a problem banner offers the one fix that exists for it", () => {
+test("a problem banner offers the one fix that exists for it", () => {
   assertEquals(bannerFix({ kind: "paused" }), "takeWork");
   assertEquals(bannerFix({ kind: "finishing" }), "takeWork");
   assertEquals(bannerFix({ kind: "checkFailed", count: 2 }), "seeChecks");
@@ -34,7 +35,7 @@ Deno.test("a problem banner offers the one fix that exists for it", () => {
   assertEquals(bannerFix({ kind: "needsAttention" }), null);
 });
 
-Deno.test("the five whole-machine checks are named and explained, and stop the whole machine", () => {
+test("the five whole-machine checks are named and explained, and stop the whole machine", () => {
   for (
     const id of [
       "protocol_compatible",
@@ -54,7 +55,7 @@ Deno.test("the five whole-machine checks are named and explained, and stop the w
   }
 });
 
-Deno.test("a capability check is about what the machine can do, and names its agent when the id does", () => {
+test("a capability check is about what the machine can do, and names its agent when the id does", () => {
   assertEquals(checkInfo("capability:model"), {
     group: "capability",
     nameKey: "machines.check.name.capability.model",
@@ -74,7 +75,7 @@ Deno.test("a capability check is about what the machine can do, and names its ag
   assertEquals(stopsWholeMachine("capability:model"), false);
 });
 
-Deno.test("an id nobody named is shown as it is with no advice made up for it", () => {
+test("an id nobody named is shown as it is with no advice made up for it", () => {
   for (
     const id of [
       "capability:docker",
@@ -93,7 +94,7 @@ Deno.test("an id nobody named is shown as it is with no advice made up for it", 
   }
 });
 
-Deno.test("failed checks are grouped This machine, What it can do, then the rest, each in its own order", () => {
+test("failed checks are grouped This machine, What it can do, then the rest, each in its own order", () => {
   assertEquals(
     groupChecks([
       "capability:model",

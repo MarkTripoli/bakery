@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -62,7 +63,7 @@ function fixtureContext(
   } as ActionContext;
 }
 
-Deno.test("task list applies bounded filters and preserves tenant keyset pagination", async () => {
+test("task list applies bounded filters and preserves tenant keyset pagination", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createTaskQueryHandlers("task-filter-secret");
   const result = await handlers.list(fixtureContext(queries), {
@@ -96,7 +97,7 @@ Deno.test("task list applies bounded filters and preserves tenant keyset paginat
   ]);
 });
 
-Deno.test("task list escapes ILIKE wildcards and the escape character", async () => {
+test("task list escapes ILIKE wildcards and the escape character", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createTaskQueryHandlers("task-literal-search-secret");
   await handlers.list(fixtureContext(queries), {
@@ -110,7 +111,7 @@ Deno.test("task list escapes ILIKE wildcards and the escape character", async ()
   assert(query.sql.includes("escape E'\\\\'"));
 });
 
-Deno.test("task list cursor is bound to every filter and principal", async () => {
+test("task list cursor is bound to every filter and principal", async () => {
   const firstQueries: CapturedQuery[] = [];
   const handlers = createTaskQueryHandlers("task-cursor-secret");
   const first = await handlers.list(fixtureContext(firstQueries), { limit: 1 });
@@ -130,7 +131,7 @@ Deno.test("task list cursor is bound to every filter and principal", async () =>
   assertEquals(changedFilterQueries.length, 0);
 });
 
-Deno.test("task list keeps unfiltered callers compatible and fetches one lookahead row", async () => {
+test("task list keeps unfiltered callers compatible and fetches one lookahead row", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createTaskQueryHandlers("task-compat-secret");
   const result = await handlers.list(fixtureContext(queries), {});
@@ -141,7 +142,7 @@ Deno.test("task list keeps unfiltered callers compatible and fetches one lookahe
   assertEquals(queries[0].values, [organizationId, null, null, 26]);
 });
 
-Deno.test("task list requires authorization context", async () => {
+test("task list requires authorization context", async () => {
   const handlers = createTaskQueryHandlers("task-auth-secret");
   const error = await assertRejects(
     () => handlers.list({} as ActionContext, {}),
@@ -150,7 +151,7 @@ Deno.test("task list requires authorization context", async () => {
   assertEquals(error.code, "AUTH_FORBIDDEN");
 });
 
-Deno.test("TaskCursorQuery validates bounded filters while retaining cursor-only callers", () => {
+test("TaskCursorQuery validates bounded filters while retaining cursor-only callers", () => {
   assert(
     contractSchemas.TaskCursorQuery.safeParse({ cursor: "x", limit: 100 })
       .success,

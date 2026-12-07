@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   allocateContext,
   ContextDecision,
@@ -35,7 +36,7 @@ function envelope(
   return { modelContextTokens, counts, reserved };
 }
 
-Deno.test("measured and estimated counts and every reservation reduce the available budget", () => {
+test("measured and estimated counts and every reservation reduce the available budget", () => {
   const result = resolveContextEnvelope(envelope({
     conversation: { state: "measured", tokens: 6_800 },
     instructions: { state: "measured", tokens: 2_100 },
@@ -47,7 +48,7 @@ Deno.test("measured and estimated counts and every reservation reduce the availa
   assertEquals(result.decision, ContextDecision.Ready);
 });
 
-Deno.test("an unknown unbounded count blocks admission and is never counted as zero (AC1)", () => {
+test("an unknown unbounded count blocks admission and is never counted as zero (AC1)", () => {
   const result = resolveContextEnvelope(envelope({
     conversation: { state: "measured", tokens: 1_000 },
     harnessOverhead: { state: "unknown", tokens: null, boundTokens: null },
@@ -57,7 +58,7 @@ Deno.test("an unknown unbounded count blocks admission and is never counted as z
   assertEquals(result.countedInputTokens, 1_000);
 });
 
-Deno.test("a bounded unknown is counted at its bound", () => {
+test("a bounded unknown is counted at its bound", () => {
   const result = resolveContextEnvelope(envelope({
     harnessOverhead: { state: "unknown", tokens: null, boundTokens: 4_000 },
   }));
@@ -65,7 +66,7 @@ Deno.test("a bounded unknown is counted at its bound", () => {
   assertEquals(result.decision, ContextDecision.Ready);
 });
 
-Deno.test("content already over the budget needs bounding before any slice is admitted", () => {
+test("content already over the budget needs bounding before any slice is admitted", () => {
   const result = resolveContextEnvelope(envelope({
     conversation: { state: "measured", tokens: 95_000 },
   }));
@@ -73,7 +74,7 @@ Deno.test("content already over the budget needs bounding before any slice is ad
   assertEquals(result.decision, ContextDecision.NeedsBounding);
 });
 
-Deno.test("allocation keeps required items, selects optional ones by priority and omits oversized or unknown ones", () => {
+test("allocation keeps required items, selects optional ones by priority and omits oversized or unknown ones", () => {
   const allocation = allocateContext({
     envelope: {
       modelContextTokens: 100_000,
@@ -131,7 +132,7 @@ Deno.test("allocation keeps required items, selects optional ones by priority an
   ]);
 });
 
-Deno.test("required content over the budget hands off and selects nothing", () => {
+test("required content over the budget hands off and selects nothing", () => {
   const allocation = allocateContext({
     envelope: envelope({}),
     items: [
@@ -147,7 +148,7 @@ Deno.test("required content over the budget hands off and selects nothing", () =
   assertEquals(allocation.selected, []);
 });
 
-Deno.test("a required unknown unbounded item blocks the step rather than counting as zero", () => {
+test("a required unknown unbounded item blocks the step rather than counting as zero", () => {
   const allocation = allocateContext({
     envelope: envelope({}),
     items: [
@@ -163,14 +164,14 @@ Deno.test("a required unknown unbounded item blocks the step rather than countin
   assertEquals(allocation.selected, []);
 });
 
-Deno.test("reservations survive a retry: the same inputs give the same envelope", () => {
+test("reservations survive a retry: the same inputs give the same envelope", () => {
   const input = envelope({
     conversation: { state: "measured", tokens: 20_000 },
   });
   assertEquals(resolveContextEnvelope(input), resolveContextEnvelope(input));
 });
 
-Deno.test("malformed counts and duplicate item ids are rejected", () => {
+test("malformed counts and duplicate item ids are rejected", () => {
   assertThrows(() =>
     resolveContextEnvelope(envelope({
       // Unknown cannot carry a token count.
@@ -216,7 +217,7 @@ const entry = (mediaType: string, sizeBytes: number | null = 1_000) => ({
   sizeBytes,
 });
 
-Deno.test("text and log windows carry an exact byte-range citation and an estimated count", () => {
+test("text and log windows carry an exact byte-range citation and an estimated count", () => {
   const text = "line one\nline two ✓\n";
   const bytes = new TextEncoder().encode(text).byteLength;
   for (
@@ -247,7 +248,7 @@ Deno.test("text and log windows carry an exact byte-range citation and an estima
   }
 });
 
-Deno.test("images, PDFs and unknown binaries are references: no bytes enter context (AC3)", () => {
+test("images, PDFs and unknown binaries are references: no bytes enter context (AC3)", () => {
   for (
     const [mediaType, kind] of [
       ["image/png", "image_reference"],
@@ -274,7 +275,7 @@ Deno.test("images, PDFs and unknown binaries are references: no bytes enter cont
   }
 });
 
-Deno.test("text with no extracted window falls back to a reference, never to whole content (AC3)", () => {
+test("text with no extracted window falls back to a reference, never to whole content (AC3)", () => {
   const projection = projectArtifactVersion(
     entry("text/plain", 9_000_000),
     null,
@@ -283,7 +284,7 @@ Deno.test("text with no extracted window falls back to a reference, never to who
   assertEquals(projection.citation.location, null);
 });
 
-Deno.test("an oversized or inconsistent window is refused", () => {
+test("an oversized or inconsistent window is refused", () => {
   const big = "x".repeat(MAX_PROJECTION_BYTES + 1);
   assertThrows(() =>
     projectArtifactVersion(entry("text/plain"), {
@@ -304,7 +305,7 @@ Deno.test("an oversized or inconsistent window is refused", () => {
   );
 });
 
-Deno.test("unindexed content is unknown and unbounded, so allocation omits it instead of counting zero (AC1)", () => {
+test("unindexed content is unknown and unbounded, so allocation omits it instead of counting zero (AC1)", () => {
   const allocation = allocateContext({
     envelope: envelope({}),
     items: [
@@ -324,7 +325,7 @@ Deno.test("unindexed content is unknown and unbounded, so allocation omits it in
   assertEquals(allocation.selectedTokens, 5);
 });
 
-Deno.test("a citation or cached extract is reused only while digest, extractor and live access hold (AC2)", async () => {
+test("a citation or cached extract is reused only while digest, extractor and live access hold (AC2)", async () => {
   const citation = projectArtifactVersion(entry("text/plain"), {
     startByte: 0,
     endByteExclusive: 5,
@@ -365,7 +366,7 @@ Deno.test("a citation or cached extract is reused only while digest, extractor a
   );
 });
 
-Deno.test("inconsistent citations are refused at the schema and by verifyCitation (AC2)", () => {
+test("inconsistent citations are refused at the schema and by verifyCitation (AC2)", () => {
   const ranged = {
     artifactId: entry("text/plain").artifactId,
     versionId: entry("text/plain").versionId,
@@ -397,7 +398,7 @@ Deno.test("inconsistent citations are refused at the schema and by verifyCitatio
   assertEquals(verifyCitation(ranged, live), { valid: true });
 });
 
-Deno.test("an unauthorized caller learns nothing about the version", () => {
+test("an unauthorized caller learns nothing about the version", () => {
   const citation = projectArtifactVersion(entry("text/plain"), {
     startByte: 0,
     endByteExclusive: 5,
@@ -412,7 +413,7 @@ Deno.test("an unauthorized caller learns nothing about the version", () => {
   }
 });
 
-Deno.test("a required unindexed item blocks dispatch instead of being omitted (AC1)", () => {
+test("a required unindexed item blocks dispatch instead of being omitted (AC1)", () => {
   const allocation = allocateContext({
     envelope: envelope({}),
     items: [unboundedItem("u", { required: true })],
@@ -421,7 +422,7 @@ Deno.test("a required unindexed item blocks dispatch instead of being omitted (A
   assertEquals(allocation.selected, []);
 });
 
-Deno.test("references are never free and media types normalize", () => {
+test("references are never free and media types normalize", () => {
   assert(REFERENCE_TOKENS > 0);
   const window = (text: string) => ({
     startByte: 0,
@@ -446,7 +447,7 @@ Deno.test("references are never free and media types normalize", () => {
   }
 });
 
-Deno.test("a window of exactly the maximum size is accepted", () => {
+test("a window of exactly the maximum size is accepted", () => {
   const text = "x".repeat(MAX_PROJECTION_BYTES);
   const projection = projectArtifactVersion(entry("text/plain"), {
     startByte: 0,
@@ -465,7 +466,7 @@ Deno.test("a window of exactly the maximum size is accepted", () => {
   );
 });
 
-Deno.test("maxInputTokens caps input below what the window minus reserves allows (#154)", () => {
+test("maxInputTokens caps input below what the window minus reserves allows (#154)", () => {
   // The doc 19 specimen: window 100k, input cap 60k, reserves 30k.
   const policy = {
     modelContextTokens: 100_000,
@@ -551,7 +552,7 @@ Deno.test("maxInputTokens caps input below what the window minus reserves allows
   );
 });
 
-Deno.test("an overflowing base wins over required items: needs_bounding, not handoff_required (#155)", () => {
+test("an overflowing base wins over required items: needs_bounding, not handoff_required (#155)", () => {
   const allocation = allocateContext({
     envelope: envelope({ conversation: { state: "measured", tokens: 95_000 } }),
     items: [
@@ -567,7 +568,7 @@ Deno.test("an overflowing base wins over required items: needs_bounding, not han
   assertEquals(allocation.selected, []);
 });
 
-Deno.test("verifyCitation parses its input: malformed citations are never valid", () => {
+test("verifyCitation parses its input: malformed citations are never valid", () => {
   const good = projectArtifactVersion(entry("text/plain"), {
     startByte: 0,
     endByteExclusive: 5,
@@ -596,7 +597,7 @@ Deno.test("verifyCitation parses its input: malformed citations are never valid"
   assertEquals(verifyCitation(good, live), { valid: true });
 });
 
-Deno.test("verifyCitation fails closed unless authorization is exactly true (#186)", () => {
+test("verifyCitation fails closed unless authorization is exactly true (#186)", () => {
   const good = projectArtifactVersion(entry("text/plain"), {
     startByte: 0,
     endByteExclusive: 5,
@@ -623,7 +624,7 @@ Deno.test("verifyCitation fails closed unless authorization is exactly true (#18
   });
 });
 
-Deno.test("verifyCitation decides authorization before it parses the citation (#186)", () => {
+test("verifyCitation decides authorization before it parses the citation (#186)", () => {
   // A caller refused for authorization learns nothing about the citation, so a
   // malformed one is reported as not_authorized, not as a parse failure.
   for (const authorized of [false, "yes"] as unknown[]) {
@@ -642,7 +643,7 @@ Deno.test("verifyCitation decides authorization before it parses the citation (#
   );
 });
 
-Deno.test("verifyCitation accepts an empty window of an authorized version (#186)", () => {
+test("verifyCitation accepts an empty window of an authorized version (#186)", () => {
   const empty = projectArtifactVersion(entry("text/plain"), {
     startByte: 0,
     endByteExclusive: 0,

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   compareRules,
   runRulesFacts,
@@ -17,11 +18,11 @@ const check = (
   createdAt: string,
 ) => ({ policyDigest, checkerDigest, runStepId, createdAt });
 
-Deno.test("no check rows record no rules and no checks", () => {
+test("no check rows record no rules and no checks", () => {
   assertEquals(runRulesFacts([]), { rules: [], checks: null });
 });
 
-Deno.test("one fingerprint across many rows is one fingerprint, with the newest checks fingerprint", () => {
+test("one fingerprint across many rows is one fingerprint, with the newest checks fingerprint", () => {
   const facts = runRulesFacts([
     check(A, B, STEP_1, "2026-11-18T10:00:00.000Z"),
     check(A, C, STEP_1, "2026-11-18T10:05:00.000Z"),
@@ -31,7 +32,7 @@ Deno.test("one fingerprint across many rows is one fingerprint, with the newest 
   assertEquals(facts.checks, C);
 });
 
-Deno.test("a run that holds two rules fingerprints lists the newest first, each with the step it first applied to", () => {
+test("a run that holds two rules fingerprints lists the newest first, each with the step it first applied to", () => {
   const facts = runRulesFacts([
     check(A, null, STEP_1, "2026-11-18T10:00:00.000Z"),
     check(B, null, STEP_2, "2026-11-18T11:00:00.000Z"),
@@ -44,7 +45,7 @@ Deno.test("a run that holds two rules fingerprints lists the newest first, each 
   assertEquals(facts.checks, null);
 });
 
-Deno.test("the comparison uses the newest fingerprint and never says same without evidence", () => {
+test("the comparison uses the newest fingerprint and never says same without evidence", () => {
   const facts = runRulesFacts([
     check(A, null, STEP_1, "2026-11-18T10:00:00.000Z"),
     check(B, null, STEP_2, "2026-11-18T11:00:00.000Z"),

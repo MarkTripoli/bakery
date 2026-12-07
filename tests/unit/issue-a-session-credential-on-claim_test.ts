@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readScopesForSession,
   sessionCredentialForClaim,
@@ -33,7 +34,7 @@ const base = {
   now: new Date("2026-01-01T00:00:00Z"),
 };
 
-Deno.test("a claim gets a credential bound to its attempt, fence and principal", () => {
+test("a claim gets a credential bound to its attempt, fence and principal", () => {
   const credential = sessionCredentialForClaim(base);
   assertEquals(credential.claim.attemptId, ATTEMPT);
   assertEquals(credential.claim.fence, 7n);
@@ -43,7 +44,7 @@ Deno.test("a claim gets a credential bound to its attempt, fence and principal",
   assert(credential.token.length > 20, "the token is too short to be secret");
 });
 
-Deno.test("a credential never outlives the lease it was minted under", () => {
+test("a credential never outlives the lease it was minted under", () => {
   // The lease is what bounds the credential's life, so an expiry past it would
   // make "dies with the lease" a comment rather than a fact.
   const shortLease = new Date("2026-01-01T00:00:30Z");
@@ -54,7 +55,7 @@ Deno.test("a credential never outlives the lease it was minted under", () => {
   assertEquals(credential.claim.expiresAt.getTime(), shortLease.getTime());
 });
 
-Deno.test("an attempt with no person to act for cannot be minted", () => {
+test("an attempt with no person to act for cannot be minted", () => {
   // O50: the audit names the principal the agent acted for. A credential with
   // no principal would produce audit rows nobody can attribute, so it is a
   // refusal rather than a credential with a null in it.
@@ -71,7 +72,7 @@ Deno.test("an attempt with no person to act for cannot be minted", () => {
   assert(threw, "a claim with no principal was given a credential");
 });
 
-Deno.test("a session gets read scopes and no write scope", () => {
+test("a session gets read scopes and no write scope", () => {
   // AC3: read operations first. A write tool appears only where a definition
   // granted the scope, and no definition grants one yet - so minting a write
   // scope here would hand every session an authority nobody granted.
@@ -87,7 +88,7 @@ Deno.test("a session gets read scopes and no write scope", () => {
   assertEquals(new Set(scopes).size, scopes.length, "scopes repeat");
 });
 
-Deno.test("the claim response carries the token and the wire type accepts it", () => {
+test("the claim response carries the token and the wire type accepts it", () => {
   // The token has to reach the worker through the assignment it already parses,
   // or the credential exists and nobody can present it - the same "built and
   // never called" shape that had to be fixed for the gateway itself.
@@ -144,7 +145,7 @@ Deno.test("the claim response carries the token and the wire type accepts it", (
   );
 });
 
-Deno.test("the token is returned once and never stored in the clear", () => {
+test("the token is returned once and never stored in the clear", () => {
   // Only the digest is stored, so a leak of the table is not a leak of live
   // credentials. Asserted on the claim the store writes, not on a log line.
   const credential = sessionCredentialForClaim(base);

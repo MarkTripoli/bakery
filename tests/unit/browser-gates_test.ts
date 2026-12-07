@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 
-Deno.test("browser selection, core reporter and workflow coverage contract", () => {
+test("browser selection, core reporter and workflow coverage contract", () => {
   const result = spawnSync("node", [
     "--test",
     "tests/unit/browser-gates.node.mjs",

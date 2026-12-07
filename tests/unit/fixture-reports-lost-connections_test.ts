@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { reportLostConnections } from "../helpers/lost-connections.ts";
 
 test("a dropped database connection is reported, not thrown over the test's own error", () => {

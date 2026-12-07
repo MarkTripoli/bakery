@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   armDeadline,
   createPinnedHttpsTransport,
@@ -37,11 +38,11 @@ function lookup(
   return answer;
 }
 
-Deno.test("the lookup answers from the checked addresses", () => {
+test("the lookup answers from the checked addresses", () => {
   assertEquals(lookup(["93.184.216.34"], {}).addresses, ["93.184.216.34"]);
 });
 
-Deno.test("the lookup answers every checked address when asked for all", () => {
+test("the lookup answers every checked address when asked for all", () => {
   assertEquals(
     lookup(["93.184.216.34", "93.184.216.35"], { all: true })
       .addresses,
@@ -49,19 +50,19 @@ Deno.test("the lookup answers every checked address when asked for all", () => {
   );
 });
 
-Deno.test("the lookup never answers an address that was not checked", () => {
+test("the lookup never answers an address that was not checked", () => {
   const answer = lookup(["10.0.0.1"], {});
   assertEquals(answer.addresses, ["10.0.0.1"]);
   assertEquals(answer.error, null);
 });
 
-Deno.test("an empty checked set fails the connection instead of resolving", () => {
+test("an empty checked set fails the connection instead of resolving", () => {
   const answer = lookup([], {});
   assertEquals(answer.addresses, []);
   assertEquals(answer.error instanceof Error, true);
 });
 
-Deno.test("the lookup reports the family of an ipv6 address", () => {
+test("the lookup reports the family of an ipv6 address", () => {
   let family: number | undefined;
   pinnedLookup(["2606:2800:220:1:248:1893:25c8:1946"])(
     "receiver.example.test",
@@ -73,7 +74,7 @@ Deno.test("the lookup reports the family of an ipv6 address", () => {
   assertEquals(family, 6);
 });
 
-Deno.test("a 3xx is refused, not retried", () => {
+test("a 3xx is refused, not retried", () => {
   assertEquals(outcomeFor(301), { kind: "refused", status: 301 });
   assertEquals(outcomeFor(302), { kind: "refused", status: 302 });
   assertEquals(outcomeFor(204), { kind: "acknowledged", status: 204 });
@@ -81,7 +82,7 @@ Deno.test("a 3xx is refused, not retried", () => {
   assertEquals(outcomeFor(500), { kind: "uncertain", reason: "server_error" });
 });
 
-Deno.test("a server that never answers cannot hold the send", async () => {
+test("a server that never answers cannot hold the send", async () => {
   let expired = 0;
   const started = Date.now();
   const disarm = armDeadline(30, () => {
@@ -101,7 +102,7 @@ Deno.test("a server that never answers cannot hold the send", async () => {
   disarm();
 });
 
-Deno.test("a receiver streaming forever is cut off at the byte cap", () => {
+test("a receiver streaming forever is cut off at the byte cap", () => {
   const outcomes: unknown[] = [];
   let destroyed = false;
   const listeners: Record<string, ((chunk?: unknown) => void)[]> = {};
@@ -132,7 +133,7 @@ Deno.test("a receiver streaming forever is cut off at the byte cap", () => {
   assertEquals(RESPONSE_DRAIN_LIMIT <= 64 * 1024, true);
 });
 
-Deno.test("the transport refuses an empty pinned set instead of resolving", async () => {
+test("the transport refuses an empty pinned set instead of resolving", async () => {
   const transport = createPinnedHttpsTransport({ timeoutMs: 100 });
   const outcome = await transport.send({
     origin: "https://receiver.invalid",

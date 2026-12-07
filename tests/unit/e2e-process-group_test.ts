@@ -1,10 +1,11 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   stopAfter,
   terminateProcessGroup,
 } from "../e2e/helpers/process-group.ts";
 
-Deno.test("owned teardown waits for children after the launcher exits", async () => {
+test("owned teardown waits for children after the launcher exits", async () => {
   const signals: string[] = [];
   let pauses = 0;
   await terminateProcessGroup({
@@ -22,7 +23,7 @@ Deno.test("owned teardown waits for children after the launcher exits", async ()
   assertEquals(pauses, 3);
 });
 
-Deno.test("owned teardown escalates lingering children even when the launcher exited", async () => {
+test("owned teardown escalates lingering children even when the launcher exited", async () => {
   const signals: string[] = [];
   let alive = true;
   let pauses = 0;
@@ -42,7 +43,7 @@ Deno.test("owned teardown escalates lingering children even when the launcher ex
   assertEquals(pauses, 100);
 });
 
-Deno.test("owned teardown fails closed when its process group survives escalation", async () => {
+test("owned teardown fails closed when its process group survives escalation", async () => {
   const signals: string[] = [];
   await assertRejects(
     () =>
@@ -61,13 +62,13 @@ Deno.test("owned teardown fails closed when its process group survives escalatio
   assertEquals(signals, ["TERM", "KILL"]);
 });
 
-Deno.test("a failing cleanup does not replace the test's own error", async () => {
+test("a failing cleanup does not replace the test's own error", async () => {
   const stop = () => Promise.reject(new Error("CLEANUP_FAILED"));
   assertEquals(await stopAfter(true, stop), undefined);
   await assertRejects(() => stopAfter(false, stop), Error, "CLEANUP_FAILED");
 });
 
-Deno.test("owned teardown still awaits the launcher exit after its group drains", async () => {
+test("owned teardown still awaits the launcher exit after its group drains", async () => {
   let resolveExit!: () => void;
   const exited = new Promise<void>((resolve) => {
     resolveExit = resolve;

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import english from "../../packages/i18n/locales/en.json" with { type: "json" };
 import {
   DISPATCH_BLOCK_REASONS,
@@ -7,7 +8,7 @@ import {
   readinessReasonKey,
 } from "../../apps/web/src/pages/machine-dispatch-reason.ts";
 
-Deno.test("every dispatch block reason maps to an English catalog row", () => {
+test("every dispatch block reason maps to an English catalog row", () => {
   const catalog = english as Record<string, string>;
   for (const reason of DISPATCH_BLOCK_REASONS) {
     const key = dispatchBlockedKey(reason);
@@ -16,7 +17,7 @@ Deno.test("every dispatch block reason maps to an English catalog row", () => {
   }
 });
 
-Deno.test("every readiness reason maps to an English catalog row", () => {
+test("every readiness reason maps to an English catalog row", () => {
   const catalog = english as Record<string, string>;
   for (const reason of READINESS_REASONS) {
     const key = readinessReasonKey(reason);
@@ -25,7 +26,7 @@ Deno.test("every readiness reason maps to an English catalog row", () => {
   }
 });
 
-Deno.test("null and unknown reasons have no key", () => {
+test("null and unknown reasons have no key", () => {
   assertEquals(dispatchBlockedKey(null), null);
   assertEquals(dispatchBlockedKey(undefined), null);
   assertEquals(readinessReasonKey(null), null);

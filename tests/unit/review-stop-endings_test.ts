@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   FROM_DECISION_STOP_OUTCOME,
   normalizeWorkflowStop,
@@ -11,14 +12,14 @@ import {
 const chosen = (reason: string) =>
   normalizeWorkflowStop({ outcome: FROM_DECISION_STOP_OUTCOME, reason });
 
-Deno.test("every reason a review can stop a run on has an outcome and a sentence; a clean review has none (#429)", () => {
+test("every reason a review can stop a run on has an outcome and a sentence; a clean review has none (#429)", () => {
   for (const reason of DELIVERY_DECISION_REASONS) {
     const ending = deliveryStopEnding(reason);
     assertEquals(ending === undefined, reason === "clean", reason);
   }
 });
 
-Deno.test("a stop chosen from the ruling takes the outcome and sentence of its reason (#429)", () => {
+test("a stop chosen from the ruling takes the outcome and sentence of its reason (#429)", () => {
   assertEquals(
     [
       "repeated_blocker",
@@ -41,7 +42,7 @@ Deno.test("a stop chosen from the ruling takes the outcome and sentence of its r
   );
 });
 
-Deno.test("a stop cannot take its ending from a reason that stops nothing (#429)", () => {
+test("a stop cannot take its ending from a reason that stops nothing (#429)", () => {
   for (const reason of ["clean", "The plan is too big."]) {
     assertThrows(
       () => chosen(reason),

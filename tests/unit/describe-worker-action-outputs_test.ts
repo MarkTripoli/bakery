@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
 function descriptionsIn(node: unknown, found: string[] = []): string[] {
@@ -20,14 +21,14 @@ const generated = descriptionsIn(JSON.parse(
   ),
 ));
 
-Deno.test("no generated description says the same sentence twice in a row", () => {
+test("no generated description says the same sentence twice in a row", () => {
   assertEquals(
     generated.filter((text) => /^(.{20,}?\.) \1/.test(text)),
     [],
   );
 });
 
-Deno.test("an optional action output keeps its meaning before the omission note", () => {
+test("an optional action output keeps its meaning before the omission note", () => {
   assert(
     generated.some((text) =>
       text.startsWith("Version of Claude Code that ran the session") &&

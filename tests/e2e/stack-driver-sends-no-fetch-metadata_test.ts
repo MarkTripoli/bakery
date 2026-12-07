@@ -1,6 +1,6 @@
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { test } from "node:test";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { driverFor } from "./helpers/stack-driver.ts";
 
 test("the stack driver sends only the request's headers and follows no redirect", async () => {

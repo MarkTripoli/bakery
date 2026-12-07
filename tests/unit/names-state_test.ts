@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   archiveInput,
   changed,
@@ -26,7 +27,7 @@ const binding = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as never;
 
-Deno.test("a repository's names are its own, active ones first, each group by name", () => {
+test("a repository's names are its own, active ones first, each group by name", () => {
   const list = [
     binding({ id: "1", role: "z" }),
     binding({ id: "2", role: "b", archivedAt: "2026-01-01T00:00:00.000Z" }),
@@ -39,7 +40,7 @@ Deno.test("a repository's names are its own, active ones first, each group by na
   );
 });
 
-Deno.test("a name is required and each field is bounded", () => {
+test("a name is required and each field is bounded", () => {
   const ok = { name: "api", others: "", note: "" };
   assertEquals(nameProblem(ok), null);
   assertEquals(nameProblem({ ...ok, name: "  " }), "empty");
@@ -47,12 +48,12 @@ Deno.test("a name is required and each field is bounded", () => {
   assertEquals(nameProblem({ ...ok, note: "x".repeat(200) }), null);
 });
 
-Deno.test("other names split on commas, trimmed, without blanks or repeats", () => {
+test("other names split on commas, trimmed, without blanks or repeats", () => {
   assertEquals(otherNames("web, api, , Web ,api"), ["web", "api"]);
   assertEquals(otherNames("  "), []);
 });
 
-Deno.test("adding writes the name, then each other name as a name of its own", () => {
+test("adding writes the name, then each other name as a name of its own", () => {
   const writes = createInputs("a", "r1", {
     name: " api ",
     others: "web, API, core",
@@ -75,7 +76,7 @@ Deno.test("adding writes the name, then each other name as a name of its own", (
   );
 });
 
-Deno.test("editing keeps a saved alias and writes only the other names not yet saved", () => {
+test("editing keeps a saved alias and writes only the other names not yet saved", () => {
   const { update, creates } = editInputs(binding({ alias: "backend" }), {
     name: "api",
     others: "backend, core",
@@ -98,7 +99,7 @@ Deno.test("editing keeps a saved alias and writes only the other names not yet s
   );
 });
 
-Deno.test("an other name the server would refuse is found before anything is sent", () => {
+test("an other name the server would refuse is found before anything is sent", () => {
   const ok = { name: "api", others: "web", note: "" };
   assertEquals(refusedOther(ok), null);
   assertEquals(
@@ -108,7 +109,7 @@ Deno.test("an other name the server would refuse is found before anything is sen
   assertEquals(refusedOther({ ...ok, others: "-web" }), "-web");
 });
 
-Deno.test("archive and restore switch the same name off and on, carrying the version", () => {
+test("archive and restore switch the same name off and on, carrying the version", () => {
   const now = new Date("2026-02-03T04:05:06.000Z");
   assertEquals(archiveInput(binding(), now), {
     expectedVersion: 3,
@@ -120,7 +121,7 @@ Deno.test("archive and restore switch the same name off and on, carrying the ver
   );
 });
 
-Deno.test("a name is changed only when a value differs from what is saved", () => {
+test("a name is changed only when a value differs from what is saved", () => {
   const saved = binding({ alias: "backend", provenance: "from the wiki" });
   assertEquals(changed(saved, valuesOf(saved)), false);
   assertEquals(changed(saved, { ...valuesOf(saved), note: "other" }), true);

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { verificationLockPath } from "../../scripts/evidence/prove-m1.ts";
 
 // The orchestrator's lock was /run/user/1000/..., which exists for one user only.
@@ -6,7 +7,7 @@ import { verificationLockPath } from "../../scripts/evidence/prove-m1.ts";
 const none = () => false;
 const exists = (path: string) => path === "/run/user/2003";
 
-Deno.test("an explicit lock path wins over everything", () => {
+test("an explicit lock path wins over everything", () => {
   assertEquals(
     verificationLockPath(
       {
@@ -20,14 +21,14 @@ Deno.test("an explicit lock path wins over everything", () => {
   );
 });
 
-Deno.test("the lock goes in the user's runtime directory, with a trailing slash ignored", () => {
+test("the lock goes in the user's runtime directory, with a trailing slash ignored", () => {
   assertEquals(
     verificationLockPath({ XDG_RUNTIME_DIR: "/run/user/2003/" }, 2003, none),
     "/run/user/2003/bakery-verification.lock",
   );
 });
 
-Deno.test("without a runtime directory variable it uses /run/user/<uid> when that exists", () => {
+test("without a runtime directory variable it uses /run/user/<uid> when that exists", () => {
   assertEquals(
     verificationLockPath({}, 2003, exists),
     "/run/user/2003/bakery-verification.lock",
@@ -38,7 +39,7 @@ Deno.test("without a runtime directory variable it uses /run/user/<uid> when tha
   );
 });
 
-Deno.test("with no runtime directory at all it falls back to the temporary directory", () => {
+test("with no runtime directory at all it falls back to the temporary directory", () => {
   assertEquals(
     verificationLockPath({}, 2003, none),
     "/tmp/bakery-verification.lock",
@@ -49,7 +50,7 @@ Deno.test("with no runtime directory at all it falls back to the temporary direc
   );
 });
 
-Deno.test("another user's id never produces the path of user 1000", () => {
+test("another user's id never produces the path of user 1000", () => {
   for (const uid of [0, 1001, 2003]) {
     const path = verificationLockPath(
       {},

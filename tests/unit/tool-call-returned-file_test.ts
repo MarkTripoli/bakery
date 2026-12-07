@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { readReturnedFileLimits } from "@bakery/config";
 import {
@@ -35,7 +36,7 @@ async function reasonOf(promise: Promise<unknown>): Promise<unknown> {
   return (error as StandardError).params?.reason;
 }
 
-Deno.test("a 200 KB inline file is split from the tool's result and read back byte for byte (#442)", async () => {
+test("a 200 KB inline file is split from the tool's result and read back byte for byte (#442)", async () => {
   const content = bytesOf(200 * 1024);
   const split = splitReturnedFile({
     costUsd: 0.6,
@@ -52,7 +53,7 @@ Deno.test("a 200 KB inline file is split from the tool's result and read back by
   assertEquals(read.content, content);
 });
 
-Deno.test("an inline file is kept aside when the tool answers, so the answer stays small, and only its own organization reads it back (#442)", async () => {
+test("an inline file is kept aside when the tool answers, so the answer stays small, and only its own organization reads it back (#442)", async () => {
   const content = bytesOf(200 * 1024);
   const hold = createFileHold();
   const lifted = await liftReturnedFile(
@@ -82,7 +83,7 @@ Deno.test("an inline file is kept aside when the tool answers, so the answer sta
   assertEquals((await readReturnedFile(file, context)).content, content);
 });
 
-Deno.test("an inline file over the configured ceiling is refused by name (#442)", async () => {
+test("an inline file over the configured ceiling is refused by name (#442)", async () => {
   const limits = { inlineMaxBytes: 1024, fetchMaxBytes: 512 * 1024 };
   const inline = {
     mediaType: "video/mp4",
@@ -106,7 +107,7 @@ Deno.test("an inline file over the configured ceiling is refused by name (#442)"
   );
 });
 
-Deno.test("a file over the inline ceiling is delivered by link, fetched and read back (#442)", async () => {
+test("a file over the inline ceiling is delivered by link, fetched and read back (#442)", async () => {
   const content = bytesOf(300 * 1024);
   const asked: string[] = [];
   const fileFetch = ((input: string | URL | Request) => {
@@ -128,7 +129,7 @@ Deno.test("a file over the inline ceiling is delivered by link, fetched and read
   assertEquals(read.content, content);
 });
 
-Deno.test("a linked file over the fetch ceiling, at a refused address, or answered with an error is refused by name (#442)", async () => {
+test("a linked file over the fetch ceiling, at a refused address, or answered with an error is refused by name (#442)", async () => {
   const linked = fileOf({
     file: { mediaType: "video/mp4", url: "https://media.example.com/cut" },
   });
@@ -173,7 +174,7 @@ Deno.test("a linked file over the fetch ceiling, at a refused address, or answer
   }
 });
 
-Deno.test("a returned file without a media type is refused, and no file is missing (#442)", () => {
+test("a returned file without a media type is refused, and no file is missing (#442)", () => {
   assertEquals(
     splitReturnedFile({ file: { contentBase64: base64Of(bytesOf(3)) } }),
     "refused",
@@ -186,7 +187,7 @@ Deno.test("a returned file without a media type is refused, and no file is missi
   assertEquals(splitReturnedFile(null), "missing");
 });
 
-Deno.test("the returned-file ceilings default to 16 MiB inline and 256 MiB fetched, and read from the configuration (#442)", () => {
+test("the returned-file ceilings default to 16 MiB inline and 256 MiB fetched, and read from the configuration (#442)", () => {
   assertEquals(readReturnedFileLimits({}), {
     inlineMaxBytes: 16 * 1024 * 1024,
     fetchMaxBytes: 256 * 1024 * 1024,
@@ -209,7 +210,7 @@ Deno.test("the returned-file ceilings default to 16 MiB inline and 256 MiB fetch
   }
 });
 
-Deno.test("an approval may continue the run on request changes, and nothing else (#442)", () => {
+test("an approval may continue the run on request changes, and nothing else (#442)", () => {
   assert(
     HumanApprovalInputSchema.safeParse({
       prompt: "Watch the cut.",
@@ -255,7 +256,7 @@ async function heldFile(hold: ReturnType<typeof createFileHold>, seed: number) {
   return { content, file: fileOf(lifted) };
 }
 
-Deno.test("an unsaved inline file is never evicted by later answers (#1349 R4)", async () => {
+test("an unsaved inline file is never evicted by later answers (#1349 R4)", async () => {
   const hold = createFileHold();
   const first = await heldFile(hold, 0);
   for (let seed = 1; seed <= 20; seed++) await heldFile(hold, seed);
@@ -277,7 +278,7 @@ Deno.test("an unsaved inline file is never evicted by later answers (#1349 R4)",
   );
 });
 
-Deno.test("an inline file kept in blob storage is read back by another process, and only by its organization (#1349 R4)", async () => {
+test("an inline file kept in blob storage is read back by another process, and only by its organization (#1349 R4)", async () => {
   const blobStore = memoryBlobStore();
   const kept = await heldFile(createFileHold(blobStore), 3);
   const other = createFileHold(blobStore);
@@ -295,7 +296,7 @@ Deno.test("an inline file kept in blob storage is read back by another process, 
   );
 });
 
-Deno.test("a tool cannot name a kept file itself (#1349 R4)", async () => {
+test("a tool cannot name a kept file itself (#1349 R4)", async () => {
   const blobStore = memoryBlobStore();
   const kept = await heldFile(createFileHold(blobStore), 4);
   const forged = await liftReturnedFile(
@@ -307,7 +308,7 @@ Deno.test("a tool cannot name a kept file itself (#1349 R4)", async () => {
   assertEquals(splitReturnedFile(forged), "refused");
 });
 
-Deno.test("a linked file whose body breaks mid-read fails the step by name (#1349 R12)", async () => {
+test("a linked file whose body breaks mid-read fails the step by name (#1349 R12)", async () => {
   const broken = new ReadableStream({
     pull(controller) {
       controller.error(new TypeError("connection reset"));

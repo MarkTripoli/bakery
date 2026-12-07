@@ -40,6 +40,7 @@ const preloadImport = preload === undefined
   : ["--import", pathToFileURL(resolvePath(workingDirectory, preload)).href];
 const afterRed = textOption("after-red");
 const showProgress = process.argv.includes("--progress");
+const exposeGc = process.argv.includes("--expose-gc");
 const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const ownCompileCache = process.argv.includes("--compile-cache") &&
     process.env.NODE_COMPILE_CACHE === undefined
@@ -75,6 +76,7 @@ function runFile(file) {
         "--no-concurrent-sparkplug",
         "--experimental-transform-types",
         "--no-warnings",
+        ...(exposeGc ? ["--expose-gc"] : []),
         "--import",
         registerUrl,
         "--import",

@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   ActionAuthorizationError,
@@ -49,7 +55,7 @@ const metadata = {
 };
 const expectedMetadata = { ...metadata };
 
-Deno.test("command runner receives validated metadata after authorization", async () => {
+test("command runner receives validated metadata after authorization", async () => {
   const calls: string[] = [];
   const registry = new ActionRegistry(undefined, {
     run: async ({ input, metadata: receivedMetadata, invokeAndEncode }) => {
@@ -90,7 +96,7 @@ Deno.test("command runner receives validated metadata after authorization", asyn
   assertEquals(new TextDecoder().decode(result.body), '{"message":"accepted"}');
 });
 
-Deno.test("command UUID canonicalization follows contract types", async () => {
+test("command UUID canonicalization follows contract types", async () => {
   const applicationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const connectionId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const providerRepoId = applicationId.toUpperCase();
@@ -144,7 +150,7 @@ Deno.test("command UUID canonicalization follows contract types", async () => {
   assertEquals(result.status, 201);
 });
 
-Deno.test("query execution remains on the direct handler path", async () => {
+test("query execution remains on the direct handler path", async () => {
   let runnerCalls = 0;
   const registry = new ActionRegistry(undefined, {
     run: () => {
@@ -168,7 +174,7 @@ Deno.test("query execution remains on the direct handler path", async () => {
   assertEquals(runnerCalls, 0);
 });
 
-Deno.test("authorization rejects before command metadata validation or runner access", async () => {
+test("authorization rejects before command metadata validation or runner access", async () => {
   let runnerCalls = 0;
   let metadataCalls = 0;
   const registry = new ActionRegistry(undefined, {
@@ -209,7 +215,7 @@ Deno.test("authorization rejects before command metadata validation or runner ac
   assertEquals(metadataCalls, 0);
 });
 
-Deno.test("strong If-Match and bounded idempotency keys are normalized", async () => {
+test("strong If-Match and bounded idempotency keys are normalized", async () => {
   assertEquals(parseIdempotencyKey("  command-1  "), "command-1");
   assertEquals(parseStrongIfMatch('"task-v3"'), 3);
   assertEquals(parseStrongIfMatch('"3"'), 3);
@@ -287,7 +293,7 @@ Deno.test("strong If-Match and bounded idempotency keys are normalized", async (
   }
 });
 
-Deno.test("recipient natural keys include each validated invitation", () => {
+test("recipient natural keys include each validated invitation", () => {
   const acceptAction = {
     name: "organizationInvitations.recipientAccept" as CatalogActionName,
     method: HttpMethod.Post,
@@ -349,7 +355,7 @@ Deno.test("recipient natural keys include each validated invitation", () => {
   );
   assertEquals(explicit.idempotencyKey, "explicit-recipient-key");
 });
-Deno.test("natural keys canonicalize UUID route identities", () => {
+test("natural keys canonicalize UUID route identities", () => {
   const taskId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const dependencyId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const action = {
@@ -383,7 +389,7 @@ Deno.test("natural keys canonicalize UUID route identities", () => {
   );
 });
 
-Deno.test("natural identity fields fail closed", () => {
+test("natural identity fields fail closed", () => {
   const action = {
     name: "phase1.natural" as CatalogActionName,
     method: HttpMethod.Post,
@@ -499,7 +505,7 @@ Deno.test("natural identity fields fail closed", () => {
   );
 });
 
-Deno.test("task titles reject whitespace-only transport values", () => {
+test("task titles reject whitespace-only transport values", () => {
   assertEquals(
     contractSchemas.TaskCreate.safeParse({
       applicationId: id,
@@ -518,7 +524,7 @@ Deno.test("task titles reject whitespace-only transport values", () => {
   );
 });
 
-Deno.test("encoded success validation preserves bytes and rejects non-stable headers", () => {
+test("encoded success validation preserves bytes and rejects non-stable headers", () => {
   const registry = new ActionRegistry().register({
     name: "phase1.encoded" as CatalogActionName,
     method: HttpMethod.Post,

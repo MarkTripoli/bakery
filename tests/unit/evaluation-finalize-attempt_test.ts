@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { normalizeEvaluationOutcome } from "../../apps/server/src/modules/evaluations/finalize-attempt.ts";
 
 // #44 slice 2: the server re-validates every evaluation report and fails closed
@@ -15,7 +16,7 @@ const input = {
   },
 };
 
-Deno.test("a judge answer that matches the output schema is recorded as measured", () => {
+test("a judge answer that matches the output schema is recorded as measured", () => {
   assertEquals(
     normalizeEvaluationOutcome("evaluation.score", {
       state: "passed",
@@ -27,7 +28,7 @@ Deno.test("a judge answer that matches the output schema is recorded as measured
   );
 });
 
-Deno.test("malformed judge output becomes unscored with a reason", () => {
+test("malformed judge output becomes unscored with a reason", () => {
   for (
     const judgeOutput of [{ verdict: 3 }, {}, "good", [1], null]
   ) {
@@ -43,7 +44,7 @@ Deno.test("malformed judge output becomes unscored with a reason", () => {
   }
 });
 
-Deno.test("a report that breaks the action output contract becomes unscored", () => {
+test("a report that breaks the action output contract becomes unscored", () => {
   for (
     const payload of [
       { state: "passed", score: 1, reason: null },
@@ -70,7 +71,7 @@ Deno.test("a report that breaks the action output contract becomes unscored", ()
   );
 });
 
-Deno.test("a measured state needs a score in 0..1", () => {
+test("a measured state needs a score in 0..1", () => {
   for (const score of [null, -0.1, 1.5]) {
     assertEquals(
       normalizeEvaluationOutcome("evaluation.check", {
@@ -91,7 +92,7 @@ Deno.test("a measured state needs a score in 0..1", () => {
   );
 });
 
-Deno.test("an unmeasured report keeps its state, drops any score and always has a reason", () => {
+test("an unmeasured report keeps its state, drops any score and always has a reason", () => {
   assertEquals(
     normalizeEvaluationOutcome("evaluation.score", {
       state: "unscored",

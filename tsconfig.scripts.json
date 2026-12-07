@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false
+  },
+  "files": [
+    "scripts/run-stack.ts",
+    "scripts/run-tests.ts",
+    "scripts/verify-backend.ts"
+  ]
+}

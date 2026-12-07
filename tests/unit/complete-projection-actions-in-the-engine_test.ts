@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   ENGINE_PROJECTION_ACTIONS,
   isEngineProjectionAction,
@@ -32,7 +33,7 @@ const evidence = (over: Record<string, unknown> = {}) => ({
 const reasonOf = (error: unknown) =>
   error instanceof StandardError ? error.params?.reason : undefined;
 
-Deno.test("the engine completes exactly the actions the registry declares projection_only, and today that is one", () => {
+test("the engine completes exactly the actions the registry declares projection_only, and today that is one", () => {
   const declared = Object.entries(WORKFLOW_ACTION_METADATA)
     .filter(([, metadata]) => metadata.effectPolicy === "projection_only")
     .map(([name]) => name).sort();
@@ -48,7 +49,7 @@ Deno.test("the engine completes exactly the actions the registry declares projec
   assertEquals(isEngineProjectionAction("not.registered"), false);
 });
 
-Deno.test("a projection action declares no capability and cancels at once", () => {
+test("a projection action declares no capability and cancels at once", () => {
   for (const name of ENGINE_PROJECTION_ACTIONS) {
     const metadata = WORKFLOW_ACTION_METADATA[name];
     assertEquals(metadata.capabilities, []);
@@ -57,7 +58,7 @@ Deno.test("a projection action declares no capability and cancels at once", () =
   }
 });
 
-Deno.test("admission knows a projection action has no capability, and still refuses an action nobody can run", () => {
+test("admission knows a projection action has no capability, and still refuses an action nobody can run", () => {
   assertEquals(executionActionCapabilities("delivery.candidate_evidence"), []);
   // A projection takes no declared requirement: nothing runs it on a host.
   const declared = assertThrows(() =>
@@ -77,7 +78,7 @@ Deno.test("admission knows a projection action has no capability, and still refu
   assertEquals(reasonOf(unavailable), "workflow_action_unavailable");
 });
 
-Deno.test("the output of a projection is its validated input, unchanged", () => {
+test("the output of a projection is its validated input, unchanged", () => {
   const input = evidence({
     checksPassed: false,
     failedCheckIds: [crypto.randomUUID()],
@@ -89,7 +90,7 @@ Deno.test("the output of a projection is its validated input, unchanged", () => 
   assertEquals(projectionOutputOf("delivery.candidate_evidence", input), input);
 });
 
-Deno.test("an input that is not the action's own shape is refused, and an action that is not a projection has no output to make", () => {
+test("an input that is not the action's own shape is refused, and an action that is not a projection has no output to make", () => {
   for (
     const bad of [
       evidence({ blockingFindings: "none" }),
@@ -109,7 +110,7 @@ Deno.test("an input that is not the action's own shape is refused, and an action
   assert(true);
 });
 
-Deno.test("an engine-settled delivery action may redeclare the capability its registry entry holds, and nothing else (#43)", () => {
+test("an engine-settled delivery action may redeclare the capability its registry entry holds, and nothing else (#43)", () => {
   for (
     const name of ["delivery.prepare", "delivery.deploy", "delivery.health"]
   ) {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import { FIX_LOOP_MAX_TRIES } from "../../packages/contracts/src/deliver-templates.ts";
 import {
@@ -22,7 +23,7 @@ const preset = (id: string) => {
 
 const translate = (key: never) => `t:${key}`;
 
-Deno.test("a preset's repair loop is drawn as one Fix until it passes block with its limit", () => {
+test("a preset's repair loop is drawn as one Fix until it passes block with its limit", () => {
   const tree = treeOf(preset("fixed-coding-reviewed"));
   assertEquals(
     tree.nodes.map((node) =>
@@ -39,7 +40,7 @@ Deno.test("a preset's repair loop is drawn as one Fix until it passes block with
   assertEquals(tree.stepCount, 7);
 });
 
-Deno.test("a Deliver template draws its phase loop by name, and its repair block as rounds of a phase (#429)", () => {
+test("a Deliver template draws its phase loop by name, and its repair block as rounds of a phase (#429)", () => {
   const groups = (nodes: readonly TreeNode[]): TreeGroup[] =>
     nodes.flatMap((node) =>
       node.kind === "group" ? [node, ...groups(node.children)] : []
@@ -67,13 +68,13 @@ Deno.test("a Deliver template draws its phase loop by name, and its repair block
   assertEquals(coding.some((group) => group.perPhase), false);
 });
 
-Deno.test("a flat preset is the same straight line it always was", () => {
+test("a flat preset is the same straight line it always was", () => {
   const tree = treeOf(preset("fixed-coding"));
   assertEquals(tree.nodes.map((node) => node.kind), ["step", "step"]);
   assertEquals(tree.stepCount, 2);
 });
 
-Deno.test("every built-in draws every step it runs: none dropped, none unreadable (#429)", () => {
+test("every built-in draws every step it runs: none dropped, none unreadable (#429)", () => {
   for (const { id, spec } of WORKFLOW_PRESETS) {
     const tree = treeOf(spec);
     assertEquals(tree.unreadable, false, id);
@@ -84,7 +85,7 @@ Deno.test("every built-in draws every step it runs: none dropped, none unreadabl
   }
 });
 
-Deno.test("the row counts the cards the diagram draws: the Deliver templates are 17, 20, 23 and 23 (#429)", () => {
+test("the row counts the cards the diagram draws: the Deliver templates are 17, 20, 23 and 23 (#429)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
@@ -93,7 +94,7 @@ Deno.test("the row counts the cards the diagram draws: the Deliver templates are
   );
 });
 
-Deno.test("a plan review's stop is one card with its own name (#429)", () => {
+test("a plan review's stop is one card with its own name (#429)", () => {
   const check = stepsOfTree(treeOf(preset("deliver-lean"))).find((step) =>
     step.id === "outline_review_verdict"
   );
@@ -103,7 +104,7 @@ Deno.test("a plan review's stop is one card with its own name (#429)", () => {
   ]);
 });
 
-Deno.test("the small change's phase check is one card with its own name, not a Yes and an Otherwise arm (#429)", () => {
+test("the small change's phase check is one card with its own name, not a Yes and an Otherwise arm (#429)", () => {
   const tree = treeOf(preset("deliver-oneshot"));
   const check = stepsOfTree(tree).find((step) => step.id === "plan_size");
   assertEquals([check?.uses, check?.name, check?.end], [
@@ -117,7 +118,7 @@ Deno.test("the small change's phase check is one card with its own name, not a Y
   );
 });
 
-Deno.test("the failed-phase check is one card with its own name in every Deliver template (#429)", () => {
+test("the failed-phase check is one card with its own name in every Deliver template (#429)", () => {
   for (
     const id of [
       "deliver-oneshot",
@@ -137,7 +138,7 @@ Deno.test("the failed-phase check is one card with its own name in every Deliver
   }
 });
 
-Deno.test("a sign-off on gates: plan is one approval card, and the run's last stop is the End marker (#429)", () => {
+test("a sign-off on gates: plan is one approval card, and the run's last stop is the End marker (#429)", () => {
   for (
     const id of [
       "deliver-oneshot",
@@ -164,7 +165,7 @@ Deno.test("a sign-off on gates: plan is one approval card, and the run's last st
   }
 });
 
-Deno.test("a branch that is not that exact sign-off keeps its Yes and Otherwise arms", () => {
+test("a branch that is not that exact sign-off keeps its Yes and Otherwise arms", () => {
   const tree = treeOf({
     steps: [
       {
@@ -193,7 +194,7 @@ Deno.test("a branch that is not that exact sign-off keeps its Yes and Otherwise 
   ]);
 });
 
-Deno.test("a stop in the middle is a card and is counted; only the last one is the End marker", () => {
+test("a stop in the middle is a card and is counted; only the last one is the End marker", () => {
   const tree = treeOf({
     steps: [
       { id: "a", uses: "task.brief" },
@@ -212,7 +213,7 @@ Deno.test("a stop in the middle is a card and is counted; only the last one is t
   assertEquals(tree.stepCount, 3);
 });
 
-Deno.test("no Deliver writer is left as a Custom agent task: each has its own name and line (#429)", () => {
+test("no Deliver writer is left as a Custom agent task: each has its own name and line (#429)", () => {
   for (
     const id of [
       "deliver-oneshot",
@@ -236,7 +237,7 @@ Deno.test("no Deliver writer is left as a Custom agent task: each has its own na
   }
 });
 
-Deno.test("a card's name and line are the step's own, else its action's; a reviewer is a shield", () => {
+test("a card's name and line are the step's own, else its action's; a reviewer is a shield", () => {
   const [own, plain, reviewer] = stepsOfTree(treeOf({
     steps: [
       {
@@ -263,7 +264,7 @@ Deno.test("a card's name and line are the step's own, else its action's; a revie
   assertEquals(stepGlyph(reviewer!), "shield");
 });
 
-Deno.test("a document with no list of steps stays unreadable, and an unknown node is kept as a step", () => {
+test("a document with no list of steps stays unreadable, and an unknown node is kept as a step", () => {
   assertEquals(treeOf(undefined).unreadable, true);
   assertEquals(treeOf({ steps: "nope" }).unreadable, true);
   const kept = treeOf({ steps: [{ id: "odd", somethingNew: {} }] });
@@ -271,7 +272,7 @@ Deno.test("a document with no list of steps stays unreadable, and an unknown nod
   assertEquals(stepsOfTree(kept)[0]!.id, "odd");
 });
 
-Deno.test("every step a built-in runs has a glyph, so no step shows an empty box (#442)", () => {
+test("every step a built-in runs has a glyph, so no step shows an empty box (#442)", () => {
   for (const builtIn of WORKFLOW_PRESETS) {
     for (const step of stepsOfTree(treeOf(builtIn.spec as unknown))) {
       assert(stepGlyph(step), `${builtIn.id} ${step.uses}`);

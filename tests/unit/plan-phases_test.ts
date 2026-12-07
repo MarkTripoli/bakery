@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { implementPrompt } from "../../apps/worker/src/implement-prompt.ts";
 import {
   BUILT_IN_ARTIFACT_KINDS,
@@ -22,7 +23,7 @@ const encoder = new TextEncoder();
 const titles = (text: string) =>
   documentPhases(text)?.map((phase) => phase.title);
 
-Deno.test("a plan lists its phases by numbered headings, ignoring headings inside code (#429)", () => {
+test("a plan lists its phases by numbered headings, ignoring headings inside code (#429)", () => {
   assertEquals(
     documentPhases(
       "# Plan\n\n## Phase 1: Retry uploads\n\n```md\n## Phase 9: not a phase\n```\n\n## Phase 2: Show retries ##\n",
@@ -35,14 +36,14 @@ Deno.test("a plan lists its phases by numbered headings, ignoring headings insid
   assertEquals(titles("## Phase 1: Only"), ["Only"]);
 });
 
-Deno.test("a title keeps a # that is part of its last word; only a spaced run of # closes the heading (#429)", () => {
+test("a title keeps a # that is part of its last word; only a spaced run of # closes the heading (#429)", () => {
   assertEquals(titles("## Phase 1: Port the parser to C#"), [
     "Port the parser to C#",
   ]);
   assertEquals(titles("## Phase 1: Move to F# ##"), ["Move to F#"]);
 });
 
-Deno.test("a fence line with an info string does not close a code block, so a phase inside it stays out (#429)", () => {
+test("a fence line with an info string does not close a code block, so a phase inside it stays out (#429)", () => {
   const text = [
     "## Phase 1: Real",
     "```md",
@@ -54,7 +55,7 @@ Deno.test("a fence line with an info string does not close a code block, so a ph
   assertEquals(titles(text), ["Real", "After the example"]);
 });
 
-Deno.test("a plan with no, gapped or too many numbered phases lists none (#429)", () => {
+test("a plan with no, gapped or too many numbered phases lists none (#429)", () => {
   const thirteen = Array.from(
     { length: 13 },
     (_, at) => `## Phase ${at + 1}: Step`,
@@ -70,7 +71,7 @@ Deno.test("a plan with no, gapped or too many numbered phases lists none (#429)"
   ) assertEquals(documentPhases(text), null, text.slice(0, 40));
 });
 
-Deno.test("published phases come from the document, never from what the publisher claims (#429)", () => {
+test("published phases come from the document, never from what the publisher claims (#429)", () => {
   const claimed = {
     source: "test",
     documentPhases: [{ number: 1, total: 1, title: "Claimed" }],
@@ -118,7 +119,7 @@ const planRow = (extra: Partial<PlanStepRow>): PlanStepRow => ({
   ...extra,
 });
 
-Deno.test("a step's output carries the phases the server read, and drops any the worker sent (#429)", () => {
+test("a step's output carries the phases the server read, and drops any the worker sent (#429)", () => {
   const slots = new Map([["plan", "plan"]]);
   const output = (row: PlanStepRow) => {
     const record = recordsFromRows([row], slots).get("plan");
@@ -132,7 +133,7 @@ Deno.test("a step's output carries the phases the server read, and drops any the
   });
 });
 
-Deno.test("a run whose plan step listed no phases fails instead of skipping the build (#429)", async () => {
+test("a run whose plan step listed no phases fails instead of skipping the build (#429)", async () => {
   const runtime = await snapshot();
   const error = assertThrows(
     () =>
@@ -146,7 +147,7 @@ Deno.test("a run whose plan step listed no phases fails instead of skipping the 
   assertEquals(error.code, "plan_phases_missing");
 });
 
-Deno.test("a small-change run stops before the build when its plan has more than one phase (#429)", async () => {
+test("a small-change run stops before the build when its plan has more than one phase (#429)", async () => {
   const runtime = await snapshot();
   const next = (count: number) =>
     JSON.stringify(nextPlanStep(runtime, {
@@ -173,7 +174,7 @@ Deno.test("a small-change run stops before the build when its plan has more than
   assert(!next(1).includes("stop_before_building"), next(1));
 });
 
-Deno.test("a run whose build step failed stops before verification and never completes (#429)", async () => {
+test("a run whose build step failed stops before verification and never completes (#429)", async () => {
   const runtime = await snapshot();
   const next = JSON.stringify(nextPlanStep(runtime, {
     inputs: { gates: "none", repositoryId: crypto.randomUUID(), brief: {} },
@@ -198,7 +199,7 @@ Deno.test("a run whose build step failed stops before verification and never com
   assert(next.includes(UNBUILT_PHASE_STOP_SENTENCE), next);
 });
 
-Deno.test("the coding prompt names the one phase to build (#429)", () => {
+test("the coding prompt names the one phase to build (#429)", () => {
   const middle = implementPrompt("artifact-1", {
     phase: { number: 2, total: 3, title: "Show retries" },
     instructions: "Keep it small.",

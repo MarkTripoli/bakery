@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   DELIVER_TEMPLATE_AUDIT_GAPS,
   DELIVER_TEMPLATE_IDS,
@@ -54,7 +55,7 @@ const keysOf = (value: unknown, found = new Set<string>()): Set<string> => {
   return found;
 };
 
-Deno.test("each Deliver template compiles in the published grammar with its own digest (#429)", async () => {
+test("each Deliver template compiles in the published grammar with its own digest (#429)", async () => {
   const digests = new Set<string>();
   for (const id of DELIVER_TEMPLATE_IDS) {
     const compiled = await compile(deliverTemplateDefinition(id));
@@ -63,7 +64,7 @@ Deno.test("each Deliver template compiles in the published grammar with its own 
   assertEquals(digests.size, 4);
 });
 
-Deno.test("a pasted copy of a template is the same workflow: same semantic digest (#429)", async () => {
+test("a pasted copy of a template is the same workflow: same semantic digest (#429)", async () => {
   for (const id of DELIVER_TEMPLATE_IDS) {
     const original = await compile(deliverTemplateDefinition(id));
     const pasted = await compile(
@@ -77,7 +78,7 @@ Deno.test("a pasted copy of a template is the same workflow: same semantic diges
   }
 });
 
-Deno.test("the template audit: only public primitives, no private engine path (#429, 5.7)", () => {
+test("the template audit: only public primitives, no private engine path (#429, 5.7)", () => {
   const PUBLIC = new Set([
     "task.brief",
     "agent.freeform",
@@ -119,7 +120,7 @@ function stopsOf(
   return found;
 }
 
-Deno.test("every stop a template makes short of done is one Bakery announces (#429)", () => {
+test("every stop a template makes short of done is one Bakery announces (#429)", () => {
   for (const id of DELIVER_TEMPLATE_IDS) {
     const silent = stopsOf(deliverTemplateDefinition(id))
       .filter((stop) =>
@@ -131,7 +132,7 @@ Deno.test("every stop a template makes short of done is one Bakery announces (#4
   }
 });
 
-Deno.test("the variants differ only in their planning prefix and share the build and finish tail (#429)", () => {
+test("the variants differ only in their planning prefix and share the build and finish tail (#429)", () => {
   const tailOf = (id: DeliverTemplateId) => {
     const steps = deliverTemplateDefinition(id).steps as readonly {
       id: string;
@@ -159,7 +160,7 @@ Deno.test("the variants differ only in their planning prefix and share the build
   assertEquals(new Set(prefixIds).size, 4);
 });
 
-Deno.test("every sign-off is a branch on gates: plan, so the steps after it run whichever arm is taken (#429)", () => {
+test("every sign-off is a branch on gates: plan, so the steps after it run whichever arm is taken (#429)", () => {
   for (const id of DELIVER_TEMPLATE_IDS) {
     const steps = deliverTemplateDefinition(id).steps as readonly Record<
       string,
@@ -194,7 +195,7 @@ Deno.test("every sign-off is a branch on gates: plan, so the steps after it run 
   }
 });
 
-Deno.test("each Deliver preset's digest is the digest of its definition, so an edited template cannot keep a stale one (#429)", async () => {
+test("each Deliver preset's digest is the digest of its definition, so an edited template cannot keep a stale one (#429)", async () => {
   const { WORKFLOW_PRESETS } = await import(
     "../../packages/contracts/src/workflow-presets.ts"
   );
@@ -217,7 +218,7 @@ Deno.test("each Deliver preset's digest is the digest of its definition, so an e
   }
 });
 
-Deno.test("a template hands a step only the brief or a document an earlier writer published under its slot (#429)", () => {
+test("a template hands a step only the brief or a document an earlier writer published under its slot (#429)", () => {
   const slotSources = (value: unknown, found: string[] = []): string[] => {
     if (Array.isArray(value)) value.forEach((v) => slotSources(v, found));
     else if (value !== null && typeof value === "object") {
@@ -246,7 +247,7 @@ Deno.test("a template hands a step only the brief or a document an earlier write
   }
 });
 
-Deno.test("every model step of a template reads what people decided in the run (#429)", () => {
+test("every model step of a template reads what people decided in the run (#429)", () => {
   const modelSteps = [
     "agent.freeform",
     "review.independent",
@@ -281,7 +282,7 @@ Deno.test("every model step of a template reads what people decided in the run (
   }
 });
 
-Deno.test("the build step reads the approved plan's document, not only the brief (#429)", async () => {
+test("the build step reads the approved plan's document, not only the brief (#429)", async () => {
   const planStepOf: Record<DeliverTemplateId, string> = {
     "deliver-oneshot": "plan",
     "deliver-lean": "outline",
@@ -318,7 +319,7 @@ Deno.test("the build step reads the approved plan's document, not only the brief
   }
 });
 
-Deno.test("each phase review reads the brief and plan, and a rereview also reads the fix report (#429)", async () => {
+test("each phase review reads the brief and plan, and a rereview also reads the fix report (#429)", async () => {
   type Node = { id?: string; uses?: string; inputs?: { name: string }[] };
   const reviewsOf = (value: unknown, found: Node[] = []): Node[] => {
     if (value === null || typeof value !== "object") return found;
@@ -342,7 +343,7 @@ Deno.test("each phase review reads the brief and plan, and a rereview also reads
   }
 });
 
-Deno.test("every Deliver template pushes its run branch and opens the pull request after verification, then ends (#429 G4)", () => {
+test("every Deliver template pushes its run branch and opens the pull request after verification, then ends (#429 G4)", () => {
   const tailOf = (id: DeliverTemplateId) => {
     const steps = (deliverTemplateDefinition(id) as unknown as {
       steps: Record<string, unknown>[];
@@ -422,7 +423,7 @@ const withFixLoopMax = (id: DeliverTemplateId, max: number): unknown => {
   return document;
 };
 
-Deno.test("the fix loop allows three tries, raises to seven by a limit decision, and an eighth cannot fit the seven day clock (#429)", async () => {
+test("the fix loop allows three tries, raises to seven by a limit decision, and an eighth cannot fit the seven day clock (#429)", async () => {
   assertEquals(FIX_LOOP_ALLOWED_TRIES, 3);
   assertEquals(FIX_LOOP_MAX_TRIES, 7);
   const withFixLoop = DELIVER_TEMPLATE_IDS.filter((id) =>
@@ -477,7 +478,7 @@ function sharedStepsOf(id: DeliverTemplateId): string {
   );
 }
 
-Deno.test("the four templates share the same build and finish steps, so none can drift from the others (#429, G14)", () => {
+test("the four templates share the same build and finish steps, so none can drift from the others (#429, G14)", () => {
   const [first, ...others] = DELIVER_TEMPLATE_IDS;
   const expected = sharedStepsOf(first);
   assert(expected.includes("$step.PLAN.outputs.PLAN"));
@@ -561,7 +562,7 @@ const VARIANT_CHAINS: Readonly<
   },
 };
 
-Deno.test("each variant runs one chain of steps, each needing the one before it, and builds from the document its own sign-off approves (#429)", () => {
+test("each variant runs one chain of steps, each needing the one before it, and builds from the document its own sign-off approves (#429)", () => {
   for (const id of DELIVER_TEMPLATE_IDS) {
     const expected = VARIANT_CHAINS[id];
     const steps = deliverTemplateDefinition(id).steps as readonly Record<
@@ -607,7 +608,7 @@ Deno.test("each variant runs one chain of steps, each needing the one before it,
   }
 });
 
-Deno.test("the audit names each gap with its design reference and what stands in for it (#429)", () => {
+test("the audit names each gap with its design reference and what stands in for it (#429)", () => {
   assert(DELIVER_TEMPLATE_AUDIT_GAPS.length > 0);
   for (const gap of DELIVER_TEMPLATE_AUDIT_GAPS) {
     assert(gap.construct.length > 0 && gap.stand_in.length > 0);
@@ -624,7 +625,7 @@ const RUN_TIME_VALUES: ReadonlyMap<string, string> = new Map([
   ["$delivery.headSha", "a".repeat(40)],
 ]);
 
-Deno.test("every freeform step of a built-in template fits the input its worker action accepts (#429)", () => {
+test("every freeform step of a built-in template fits the input its worker action accepts (#429)", () => {
   const accepts = registeredWorkerActionInputSchema("agent.freeform");
   let checked = 0;
   const visit = (value: unknown) => {
@@ -653,7 +654,7 @@ Deno.test("every freeform step of a built-in template fits the input its worker 
   assert(checked > 0);
 });
 
-Deno.test("every document a Deliver template writes names one of Bakery's kinds (#429)", () => {
+test("every document a Deliver template writes names one of Bakery's kinds (#429)", () => {
   const kinds: string[] = [];
   const visit = (value: unknown) => {
     if (Array.isArray(value)) return value.forEach(visit);
@@ -681,7 +682,7 @@ Deno.test("every document a Deliver template writes names one of Bakery's kinds 
   }
 });
 
-Deno.test("an output slot may name a kebab-case kind key, and a trailing or doubled hyphen is refused (#429)", () => {
+test("an output slot may name a kebab-case kind key, and a trailing or doubled hyphen is refused (#429)", () => {
   for (const kind of ["render-cut", "bakery-plan", "outline_review", "plan"]) {
     assert(OUTPUT_SLOT_KIND.test(kind), kind);
   }

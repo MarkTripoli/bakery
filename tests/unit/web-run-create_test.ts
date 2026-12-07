@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createBakeryApiClient,
   type RunCreate,
@@ -61,7 +62,7 @@ const run: RunResponse = {
   },
 };
 
-Deno.test("run creation treats malformed or mismatched admission receipts as unknown", async () => {
+test("run creation treats malformed or mismatched admission receipts as unknown", async () => {
   for (
     const response of [
       {},
@@ -84,7 +85,7 @@ Deno.test("run creation treats malformed or mismatched admission receipts as unk
   }
 });
 
-Deno.test("run creation preserves bounded Problems without automatic mutation retries", async () => {
+test("run creation preserves bounded Problems without automatic mutation retries", async () => {
   for (
     const [status, code, retryable] of [
       [403, "AUTH_FORBIDDEN", false],
@@ -125,7 +126,7 @@ Deno.test("run creation preserves bounded Problems without automatic mutation re
   }
 });
 
-Deno.test("run creation preserves an ambiguous lost response and the explicit retry key", async () => {
+test("run creation preserves an ambiguous lost response and the explicit retry key", async () => {
   const requests: Request[] = [];
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -152,7 +153,7 @@ Deno.test("run creation preserves an ambiguous lost response and the explicit re
   assertEquals(await requests[0].json(), await requests[1].json());
 });
 
-Deno.test("run creation rejects a late receipt after observation was aborted", async () => {
+test("run creation rejects a late receipt after observation was aborted", async () => {
   const controller = new AbortController();
   const client = createBakeryApiClient({
     fetchImpl: (() => {
@@ -169,7 +170,7 @@ Deno.test("run creation rejects a late receipt after observation was aborted", a
   );
 });
 
-Deno.test("cloud-only run creation does not invent a repository profile", async () => {
+test("cloud-only run creation does not invent a repository profile", async () => {
   const cloudInput: RunCreate = {
     workflowVersionId,
     executionMode: "cloud_only",
@@ -206,7 +207,7 @@ const presetOptions = {
   idempotencyKey: "caller-owned-intent:run",
 };
 
-Deno.test("preset run creation sends presetId only and records the materialized version", async () => {
+test("preset run creation sends presetId only and records the materialized version", async () => {
   const requests: Request[] = [];
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -233,7 +234,7 @@ Deno.test("preset run creation sends presetId only and records the materialized 
   assertEquals(body.budgetLimitUsd, "5.00");
 });
 
-Deno.test("preset run creation still rejects receipts for another task or profile", async () => {
+test("preset run creation still rejects receipts for another task or profile", async () => {
   for (
     const response of [
       { ...run, taskId: otherId },
@@ -255,7 +256,7 @@ Deno.test("preset run creation still rejects receipts for another task or profil
   }
 });
 
-Deno.test("preset run retry after a lost response replays the same key and body", async () => {
+test("preset run retry after a lost response replays the same key and body", async () => {
   const requests: Request[] = [];
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -279,7 +280,7 @@ Deno.test("preset run retry after a lost response replays the same key and body"
   assertEquals(await requests[0].json(), await requests[1].json());
 });
 
-Deno.test("preset listing sends the repository filter and nothing else", async () => {
+test("preset listing sends the repository filter and nothing else", async () => {
   const requests: Request[] = [];
   const page = { items: [], nextCursor: null };
   const client = createBakeryApiClient({

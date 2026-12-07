@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   channelCapability,
   classifySlackInstallation,
@@ -45,7 +46,7 @@ function install(
 
 const expectedApp = "A0APP123";
 
-Deno.test("a workspace installation is accepted and keeps the verified team, the app and the bot, and never the token", () => {
+test("a workspace installation is accepted and keeps the verified team, the app and the bot, and never the token", () => {
   const result = classifySlackInstallation(install(), expectedApp);
   assert(result.ok);
   assertEquals(result.installation, {
@@ -59,7 +60,7 @@ Deno.test("a workspace installation is accepted and keeps the verified team, the
   assert(!JSON.stringify(result).includes("xoxb"));
 });
 
-Deno.test("a workspace inside an Enterprise Grid organization keeps the enterprise id", () => {
+test("a workspace inside an Enterprise Grid organization keeps the enterprise id", () => {
   const result = classifySlackInstallation(
     install({ enterprise: { id: "E0ENT1234", name: "Acme Org" } }),
     expectedApp,
@@ -69,7 +70,7 @@ Deno.test("a workspace inside an Enterprise Grid organization keeps the enterpri
   assertEquals(result.installation.kind, "workspace");
 });
 
-Deno.test("an organization-wide installation is refused, however it is flagged", () => {
+test("an organization-wide installation is refused, however it is flagged", () => {
   // The documented flag.
   assertEquals(
     classifySlackInstallation(
@@ -108,7 +109,7 @@ Deno.test("an organization-wide installation is refused, however it is flagged",
   assert(!classifySlackInstallation(noTeam, expectedApp).ok);
 });
 
-Deno.test("a response that is not a clean bot installation of this app is refused", () => {
+test("a response that is not a clean bot installation of this app is refused", () => {
   const cases: Array<[string, Record<string, unknown>, string]> = [
     ["not ok", install({ ok: false, error: "invalid_code" }), "not_ok"],
     ["ok as a string", install({ ok: "true" }), "not_ok"],
@@ -176,7 +177,7 @@ Deno.test("a response that is not a clean bot installation of this app is refuse
   });
 });
 
-Deno.test("scopes are de-duplicated, sorted and bounded, and a refusal never contains the token", () => {
+test("scopes are de-duplicated, sorted and bounded, and a refusal never contains the token", () => {
   // Whitespace around a scope is not tolerated: it would be a different string.
   for (
     const scope of [
@@ -216,7 +217,7 @@ Deno.test("scopes are de-duplicated, sorted and bounded, and a refusal never con
   }
 });
 
-Deno.test("a feature is on only when every scope it needs was granted, and an unknown scope switches nothing on", () => {
+test("a feature is on only when every scope it needs was granted, and an unknown scope switches nothing on", () => {
   const all = Object.values(SLACK_FEATURE_SCOPES).flat();
   const features = (scopes: string[]) => slackFeaturesFor(scopes).sort();
   assertEquals(features([]), []);
@@ -251,7 +252,7 @@ const selection = (ids: string[], privateParticipation = false) => ({
   privateParticipation,
 });
 
-Deno.test("a channel is available only when the admin selected it and the bot is in it", () => {
+test("a channel is available only when the admin selected it and the bot is in it", () => {
   const picked = selection(["C0PUBLIC1", "C0PUBLIC2"]);
   assertEquals(
     channelCapability(picked, {
@@ -287,7 +288,7 @@ Deno.test("a channel is available only when the admin selected it and the bot is
   );
 });
 
-Deno.test("a private channel needs private participation to be switched on as well as selected", () => {
+test("a private channel needs private participation to be switched on as well as selected", () => {
   const channel = { id: "G0PRIVATE1", isPrivate: true, botIsMember: true };
   assertEquals(channelCapability(selection(["G0PRIVATE1"]), channel), {
     available: false,
@@ -311,7 +312,7 @@ Deno.test("a private channel needs private participation to be switched on as we
   );
 });
 
-Deno.test("anything that is not clearly a selected channel is unavailable, not guessed at", () => {
+test("anything that is not clearly a selected channel is unavailable, not guessed at", () => {
   const picked = selection(["C0PUBLIC1"], true);
   const good = { id: "C0PUBLIC1", isPrivate: false, botIsMember: true };
   const malformed: unknown[] = [
@@ -365,7 +366,7 @@ const link = (
   ...overrides,
 });
 
-Deno.test("an installation without a link never acts as a Bakery member", async () => {
+test("an installation without a link never acts as a Bakery member", async () => {
   // The bot is installed and a user sends a protected command; nothing links them.
   const actor = await resolveSlackActor(
     subject,
@@ -379,7 +380,7 @@ Deno.test("an installation without a link never acts as a Bakery member", async 
   assert(!("principalId" in actor));
 });
 
-Deno.test("a link counts only while it is active and its principal is a current member", async () => {
+test("a link counts only while it is active and its principal is a current member", async () => {
   assertEquals(
     await resolveSlackActor(subject, () => Promise.resolve(link())),
     {
@@ -438,7 +439,7 @@ Deno.test("a link counts only while it is active and its principal is a current 
   }
 });
 
-Deno.test("the lookup is keyed by the stable ids and nothing a person can choose", async () => {
+test("the lookup is keyed by the stable ids and nothing a person can choose", async () => {
   const seen: unknown[] = [];
   const spy = (key: unknown) => {
     seen.push(key);
@@ -463,7 +464,7 @@ Deno.test("the lookup is keyed by the stable ids and nothing a person can choose
   assert(!JSON.stringify(seen).includes("alice"));
 });
 
-Deno.test("a subject that is not a real workspace and user never reaches the lookup", async () => {
+test("a subject that is not a real workspace and user never reaches the lookup", async () => {
   let calls = 0;
   const lookup = () => {
     calls += 1;
@@ -494,7 +495,7 @@ Deno.test("a subject that is not a real workspace and user never reaches the loo
   assertEquals(calls, 0);
 });
 
-Deno.test("a lookup that fails is a service identity, never a guess at a person", async () => {
+test("a lookup that fails is a service identity, never a guess at a person", async () => {
   const boom = () => Promise.reject(new Error("database down"));
   const sync = () => {
     throw new Error("sync boom");
@@ -524,7 +525,7 @@ Deno.test("a lookup that fails is a service identity, never a guess at a person"
   });
 });
 
-Deno.test("a service identity can never be made to look like a human", async () => {
+test("a service identity can never be made to look like a human", async () => {
   const actor = await resolveSlackActor(
     subject,
     () => Promise.resolve(undefined),
@@ -534,7 +535,7 @@ Deno.test("a service identity can never be made to look like a human", async () 
   assertEquals(Object.keys(actor).sort(), ["kind", "reason", "verifiedHuman"]);
 });
 
-Deno.test("the scope limit is the count and not the shape: exactly the limit is accepted and one more is not", () => {
+test("the scope limit is the count and not the shape: exactly the limit is accepted and one more is not", () => {
   // Letters only, because a scope with a digit fails the shape check, which
   // would make the refusal look like a count limit it is not.
   const name = (i: number) =>
@@ -555,7 +556,7 @@ Deno.test("the scope limit is the count and not the shape: exactly the limit is 
   );
 });
 
-Deno.test("a feature that needs several scopes is on only when every one of them was granted", () => {
+test("a feature that needs several scopes is on only when every one of them was granted", () => {
   const table = { combo: ["alpha:read", "beta:write"], solo: ["gamma"] };
   assertEquals(slackFeaturesFor(["alpha:read"], table), []);
   assertEquals(slackFeaturesFor(["beta:write"], table), []);
@@ -569,7 +570,7 @@ Deno.test("a feature that needs several scopes is on only when every one of them
   assertEquals(slackFeaturesFor(["gamma"], table), ["solo"]);
 });
 
-Deno.test("a channel whose id is not an id is unavailable even when the selection names that very string", () => {
+test("a channel whose id is not an id is unavailable even when the selection names that very string", () => {
   for (
     const id of [
       "c0public1",
@@ -591,7 +592,7 @@ Deno.test("a channel whose id is not an id is unavailable even when the selectio
   }
 });
 
-Deno.test("a selection that only looks like a set cannot make every channel available", () => {
+test("a selection that only looks like a set cannot make every channel available", () => {
   const everything = { has: () => true, size: 1 };
   const lookalike = {
     selectedChannelIds: everything,
@@ -647,7 +648,7 @@ const REAL_SCOPES = [
   "workflow.steps:execute",
 ];
 
-Deno.test("every real Slack bot scope shape is accepted, singly and all together", () => {
+test("every real Slack bot scope shape is accepted, singly and all together", () => {
   for (const scope of REAL_SCOPES) {
     const result = classifySlackInstallation(install({ scope }), expectedApp);
     assert(result.ok, `refused a real scope: ${scope}`);
@@ -661,7 +662,7 @@ Deno.test("every real Slack bot scope shape is accepted, singly and all together
   assertEquals(all.installation.scopes, [...REAL_SCOPES].sort());
 });
 
-Deno.test("a feature still switches on when its scope arrives alongside the dotted and hyphenated ones", () => {
+test("a feature still switches on when its scope arrives alongside the dotted and hyphenated ones", () => {
   const result = classifySlackInstallation(
     install({
       scope: "chat:write,chat:write.public,incoming-webhook,commands",
@@ -682,7 +683,7 @@ Deno.test("a feature still switches on when its scope arrives alongside the dott
   assertEquals(slackFeaturesFor(only.installation.scopes), []);
 });
 
-Deno.test("what is not a scope is still refused: empty parts, case, space, control characters, odd punctuation and non-ASCII", () => {
+test("what is not a scope is still refused: empty parts, case, space, control characters, odd punctuation and non-ASCII", () => {
   const refused = [
     "Chat:write",
     "CHAT:WRITE",
@@ -752,7 +753,7 @@ Deno.test("what is not a scope is still refused: empty parts, case, space, contr
   assertEquals(none.installation.scopes, []);
 });
 
-Deno.test("a scope has a length limit, and an enormous scope string is refused before it is split or matched", () => {
+test("a scope has a length limit, and an enormous scope string is refused before it is split or matched", () => {
   const name = (length: number) => `a${"b".repeat(length - 1)}`;
   assert(
     classifySlackInstallation(install({ scope: name(128) }), expectedApp).ok,
@@ -788,7 +789,7 @@ Deno.test("a scope has a length limit, and an enormous scope string is refused b
   assert(performance.now() - once < 50, "a 128-character near miss is cheap");
 });
 
-Deno.test("the total size of the scope string is bounded by the count and the length together", () => {
+test("the total size of the scope string is bounded by the count and the length together", () => {
   const scope = (count: number, length: number) =>
     Array.from(
       { length: count },
@@ -809,7 +810,7 @@ Deno.test("the total size of the scope string is bounded by the count and the le
   );
 });
 
-Deno.test("digits are allowed after the first character of a part, and nowhere else is case allowed", () => {
+test("digits are allowed after the first character of a part, and nowhere else is case allowed", () => {
   for (
     const scope of [
       "a1",
@@ -848,7 +849,7 @@ Deno.test("digits are allowed after the first character of a part, and nowhere e
   }
 });
 
-Deno.test("a scope string over the size limit is refused without being split or matched", () => {
+test("a scope string over the size limit is refused without being split or matched", () => {
   const realSplit = String.prototype.split;
   const splitLengths: number[] = [];
   String.prototype.split = function (this: string, ...args: unknown[]) {
@@ -890,7 +891,7 @@ Deno.test("a scope string over the size limit is refused without being split or 
   }
 });
 
-Deno.test("the app id travels to the lookup when the subject names one, and a malformed one never reaches it", async () => {
+test("the app id travels to the lookup when the subject names one, and a malformed one never reaches it", async () => {
   const seen: unknown[] = [];
   const spy = (key: unknown) => {
     seen.push(key);
@@ -926,7 +927,7 @@ Deno.test("the app id travels to the lookup when the subject names one, and a ma
   assertEquals(seen, [], "a malformed app id never reaches the lookup");
 });
 
-Deno.test("a Slack Enterprise Grid organization id is E followed by 2 to 31 capitals or digits, as a plain string, and nothing else", () => {
+test("a Slack Enterprise Grid organization id is E followed by 2 to 31 capitals or digits, as a plain string, and nothing else", () => {
   for (const good of ["E0ENT1234", "EABC", `E${"A".repeat(31)}`, "E12"]) {
     assert(isSlackEnterpriseId(good), good);
   }

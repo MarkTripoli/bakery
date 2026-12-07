@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type ProbeOutcome,
   recordProbeResult,
@@ -111,7 +112,7 @@ const openWorld = (severity = "outage"): World => ({
   incident: { id: INCIDENT, generation: 3, severity },
 });
 
-Deno.test("an unknown route and a withdrawn route are ignored and write nothing", async () => {
+test("an unknown route and a withdrawn route are ignored and write nothing", async () => {
   for (
     const world of [
       { route: null },
@@ -126,7 +127,7 @@ Deno.test("an unknown route and a withdrawn route are ignored and write nothing"
   }
 });
 
-Deno.test("a result under any generation but the current one is stale and writes nothing", async () => {
+test("a result under any generation but the current one is stale and writes nothing", async () => {
   // The route is at generation 3: an older probe (2) and a newer one (4) are
   // both refused, for every outcome, including the one that would close.
   for (const generation of [2, 4]) {
@@ -145,14 +146,14 @@ Deno.test("a result under any generation but the current one is stale and writes
   }
 });
 
-Deno.test("the same evidence applied twice is a duplicate and counts once", async () => {
+test("the same evidence applied twice is a duplicate and counts once", async () => {
   const { transaction, recorded } = stand(openWorld());
   const result = await probe(transaction, 3, failure("w-old"));
   assertEquals(result, { kind: "duplicate", generation: 3 });
   assertEquals(writes(recorded), []);
 });
 
-Deno.test("a failure on a route with no incident opens the next generation", async () => {
+test("a failure on a route with no incident opens the next generation", async () => {
   const { transaction, recorded } = stand({
     route: route({ incident_generation: 2 }),
   });
@@ -178,7 +179,7 @@ Deno.test("a failure on a route with no incident opens the next generation", asy
   assertEquals(healthUpsert.values[4], 1);
 });
 
-Deno.test("a degraded failure shows the route as degraded, not open", async () => {
+test("a degraded failure shows the route as degraded, not open", async () => {
   const { transaction, recorded } = stand({ route: route() });
   await probe(transaction, 0, failure("w1", "degraded"));
   const routeUpdate = writes(recorded).find(({ sql }) =>
@@ -187,7 +188,7 @@ Deno.test("a degraded failure shows the route as degraded, not open", async () =
   assertEquals(routeUpdate.values[2], "degraded");
 });
 
-Deno.test("a failure on an open incident extends it and never opens a second", async () => {
+test("a failure on an open incident extends it and never opens a second", async () => {
   const { transaction, recorded } = stand(openWorld());
   const result = await probe(transaction, 3, failure("w-new"));
   assertEquals(result, {
@@ -206,7 +207,7 @@ Deno.test("a failure on an open incident extends it and never opens a second", a
   assertEquals(healthUpsert.values[4], 3);
 });
 
-Deno.test("an incident escalates to outage and a quieter probe never de-escalates it", async () => {
+test("an incident escalates to outage and a quieter probe never de-escalates it", async () => {
   const { transaction, recorded } = stand(openWorld("outage"));
   await probe(transaction, 3, failure("w-new", "degraded"));
   const update = writes(recorded).find(({ sql }) =>
@@ -226,7 +227,7 @@ Deno.test("an incident escalates to outage and a quieter probe never de-escalate
   assertEquals(escalated.values[2], "outage");
 });
 
-Deno.test("an answered health read keeps the incident open and proves nothing", async () => {
+test("an answered health read keeps the incident open and proves nothing", async () => {
   const { transaction, recorded } = stand(openWorld());
   const result = await probe(transaction, 3, {
     kind: "reachable",
@@ -252,7 +253,7 @@ Deno.test("an answered health read keeps the incident open and proves nothing", 
   assertEquals(healthUpsert.values[4], 0);
 });
 
-Deno.test("a proven inference closes the incident, marks the route healthy and records the proof", async () => {
+test("a proven inference closes the incident, marks the route healthy and records the proof", async () => {
   const { transaction, recorded } = stand(openWorld());
   const result = await probe(transaction, 3, {
     kind: "inference_proven",
@@ -277,7 +278,7 @@ Deno.test("a proven inference closes the incident, marks the route healthy and r
   assertEquals(routeUpdate.values[6], true);
 });
 
-Deno.test("a proven inference on a route with no incident marks it healthy without closing anything", async () => {
+test("a proven inference on a route with no incident marks it healthy without closing anything", async () => {
   const { transaction, recorded } = stand({ route: route() });
   const result = await probe(transaction, 0, {
     kind: "inference_proven",
@@ -289,7 +290,7 @@ Deno.test("a proven inference on a route with no incident marks it healthy witho
   );
 });
 
-Deno.test("every statement is scoped to the organization and the route is locked first", async () => {
+test("every statement is scoped to the organization and the route is locked first", async () => {
   const { transaction, recorded } = stand(openWorld());
   await probe(transaction, 3, failure("w-new"));
   assert(/for update/.test(recorded[0]!.sql));
@@ -299,7 +300,7 @@ Deno.test("every statement is scoped to the organization and the route is locked
   }
 });
 
-Deno.test("the caller's next probe time is written to the route, its health row and the open incident", async () => {
+test("the caller's next probe time is written to the route, its health row and the open incident", async () => {
   const { transaction, recorded } = stand(openWorld());
   await probe(transaction, 3, failure("w-new"));
   const mine = writes(recorded);
@@ -317,7 +318,7 @@ Deno.test("the caller's next probe time is written to the route, its health row 
   assert(onIncident.values.includes(NEXT));
 });
 
-Deno.test("a null next probe time stops probing on all three", async () => {
+test("a null next probe time stops probing on all three", async () => {
   const { transaction, recorded } = stand({ route: route() });
   await recordProbeResult(transaction as never, {
     organizationId: ORG,
@@ -355,7 +356,7 @@ const probeOff = (
     outcome,
   });
 
-Deno.test("with incidents off, an unreachable probe opens no incident and leaves the route's circuit alone", async () => {
+test("with incidents off, an unreachable probe opens no incident and leaves the route's circuit alone", async () => {
   for (
     const outcome of [
       failure("w1"),
@@ -384,7 +385,7 @@ Deno.test("with incidents off, an unreachable probe opens no incident and leaves
   }
 });
 
-Deno.test("with incidents off, a failure is still counted, explained and scheduled", async () => {
+test("with incidents off, a failure is still counted, explained and scheduled", async () => {
   const { transaction, recorded } = stand({
     route: route(),
     health: { evidence_watermark: "w-old", consecutive_failures: 2 },
@@ -400,7 +401,7 @@ Deno.test("with incidents off, a failure is still counted, explained and schedul
   assert(healthUpsert.values.includes(NEXT));
 });
 
-Deno.test("with incidents off, a failure on a route that already has an open incident does not extend it", async () => {
+test("with incidents off, a failure on a route that already has an open incident does not extend it", async () => {
   const { transaction, recorded } = stand(openWorld());
   const result = await probeOff(transaction, 3, failure("w-new"));
   assertEquals(result.kind, "updated");
@@ -419,7 +420,7 @@ Deno.test("with incidents off, a failure on a route that already has an open inc
   assertEquals(routeUpdate.values[4], 3);
 });
 
-Deno.test("with incidents off, the fence and duplicate rules still apply", async () => {
+test("with incidents off, the fence and duplicate rules still apply", async () => {
   const stale = stand(openWorld());
   assertEquals(
     await probeOff(stale.transaction, 2, failure("w1")),
@@ -434,7 +435,7 @@ Deno.test("with incidents off, the fence and duplicate rules still apply", async
   assertEquals(writes(duplicate.recorded), []);
 });
 
-Deno.test("with incidents off, reachable and a proven inference behave as before", async () => {
+test("with incidents off, reachable and a proven inference behave as before", async () => {
   const reachable = stand(openWorld());
   assertEquals(
     (await probeOff(reachable.transaction, 3, {
@@ -472,7 +473,7 @@ const redirect = (
     outcome: { kind: "redirected", evidenceWatermark: "w-redirect" },
   });
 
-Deno.test("a redirect makes a healthy route read unverified, and touches nothing else about it", async () => {
+test("a redirect makes a healthy route read unverified, and touches nothing else about it", async () => {
   for (const mode of ["on", "off"] as const) {
     const { transaction, recorded } = stand({
       route: route({ health: "healthy", inference_verified_at: PROVEN }),
@@ -510,7 +511,7 @@ Deno.test("a redirect makes a healthy route read unverified, and touches nothing
   }
 });
 
-Deno.test("a redirect on a route with an open incident does not soften it", async () => {
+test("a redirect on a route with an open incident does not soften it", async () => {
   const { transaction, recorded } = stand(openWorld());
   await redirect(transaction, 3);
   const routeUpdate = writes(recorded).find(({ sql }) =>
@@ -523,7 +524,7 @@ Deno.test("a redirect on a route with an open incident does not soften it", asyn
   );
 });
 
-Deno.test("reachable after a redirect returns a route that had proven inference to healthy", async () => {
+test("reachable after a redirect returns a route that had proven inference to healthy", async () => {
   const proven = stand({
     route: route({ health: "unverified", inference_verified_at: PROVEN }),
     health: { evidence_watermark: "w-redirect", consecutive_failures: 0 },
@@ -545,7 +546,7 @@ Deno.test("reachable after a redirect returns a route that had proven inference 
   assert(/when excluded\.reason is null then null/.test(healthWrite.sql));
 });
 
-Deno.test("reachable never makes a route healthy that has not proven inference", async () => {
+test("reachable never makes a route healthy that has not proven inference", async () => {
   const never = stand({
     route: route({ health: "unverified", inference_verified_at: null }),
   });
@@ -577,7 +578,7 @@ Deno.test("reachable never makes a route healthy that has not proven inference",
   assertEquals(openUpdate.values[2], "open");
 });
 
-Deno.test("the since-time moves only when the reason changes", () => {
+test("the since-time moves only when the reason changes", () => {
   // The SQL carries the rule, so it is pinned by the statement itself: a new
   // reason restarts the clock, the same reason keeps it, and no reason clears it.
   const { transaction, recorded } = stand({ route: route() });
@@ -595,7 +596,7 @@ Deno.test("the since-time moves only when the reason changes", () => {
   });
 });
 
-Deno.test("a redirect still obeys the fence and the duplicate rule", async () => {
+test("a redirect still obeys the fence and the duplicate rule", async () => {
   const stale = stand(openWorld());
   assertEquals(
     await recordProbeResult(stale.transaction as never, {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { loadAdditionalPaperBaselines } from "../../scripts/ui-paper-manifests.ts";
 import {
   type PaperBaselineManifest,
@@ -68,7 +69,7 @@ async function fixture() {
   };
 }
 
-Deno.test("Paper bindings accept artifacts alongside existing settings and enterprise bindings", async () => {
+test("Paper bindings accept artifacts alongside existing settings and enterprise bindings", async () => {
   const data = await fixture();
 
   const errors = data.validate();
@@ -76,7 +77,7 @@ Deno.test("Paper bindings accept artifacts alongside existing settings and enter
   assertEquals(errors, []);
 });
 
-Deno.test("Paper bindings reject unknown IDs across configured manifests", async () => {
+test("Paper bindings reject unknown IDs across configured manifests", async () => {
   const data = await fixture();
   data.runtimeCase.paperBaselineId = "unknown-artifact";
 
@@ -88,7 +89,7 @@ Deno.test("Paper bindings reject unknown IDs across configured manifests", async
 });
 
 for (const field of ["catalogId", "requiredStoryCase"] as const) {
-  Deno.test(`Paper bindings reject artifacts with mismatched ${field}`, async () => {
+  test(`Paper bindings reject artifacts with mismatched ${field}`, async () => {
     const data = await fixture();
     data.artifact[field] = "unrelated";
 
@@ -100,7 +101,7 @@ for (const field of ["catalogId", "requiredStoryCase"] as const) {
   });
 }
 
-Deno.test("Paper bindings allow a cropped content-box render narrower than its artboard", async () => {
+test("Paper bindings allow a cropped content-box render narrower than its artboard", async () => {
   const data = await fixture();
   const cropped = data.baselines.cases.find((item) =>
     item.reference === "design" && item.comparisonRegion !== undefined
@@ -117,7 +118,7 @@ Deno.test("Paper bindings allow a cropped content-box render narrower than its a
   assertEquals(errors, []);
 });
 
-Deno.test("Paper bindings reject a cropped content-box render wider than its artboard", async () => {
+test("Paper bindings reject a cropped content-box render wider than its artboard", async () => {
   const data = await fixture();
   const cropped = data.baselines.cases.find((item) =>
     item.reference === "design" && item.comparisonRegion !== undefined
@@ -138,7 +139,7 @@ Deno.test("Paper bindings reject a cropped content-box render wider than its art
   ]);
 });
 
-Deno.test("Paper bindings reject duplicate IDs across manifests", async () => {
+test("Paper bindings reject duplicate IDs across manifests", async () => {
   const data = await fixture();
   const existing = data.baselines.cases[0];
   assert(existing);
@@ -149,7 +150,7 @@ Deno.test("Paper bindings reject duplicate IDs across manifests", async () => {
   assertEquals(errors, [`Paper baseline ${existing.id} is duplicated`]);
 });
 
-Deno.test("Paper bindings reject artifact IDs bound more than once", async () => {
+test("Paper bindings reject artifact IDs bound more than once", async () => {
   const data = await fixture();
   data.runtime.cases.push({ ...data.runtimeCase, id: "duplicate-binding" });
 
@@ -160,7 +161,7 @@ Deno.test("Paper bindings reject artifact IDs bound more than once", async () =>
   ]);
 });
 
-Deno.test("Paper bindings reject unsupported additional manifest versions", async () => {
+test("Paper bindings reject unsupported additional manifest versions", async () => {
   const data = await fixture();
   data.additional[0].schemaVersion = 99;
 

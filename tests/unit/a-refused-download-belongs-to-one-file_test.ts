@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { ApiProblemError } from "@bakery/contracts/client";
 import type { ArtifactProbeResult } from "@bakery/contracts/artifact-probe";
 import { mismatchSubject } from "../../apps/web/src/pages/files/mismatch-selection.ts";
@@ -16,7 +17,7 @@ function problem(code: string, status: number) {
   });
 }
 
-Deno.test("a refused download is the file's fault", () => {
+test("a refused download is the file's fault", () => {
   // The panel and the preview must answer the same question the same way: a
   // read the server refused as a mismatch is a mismatch, not a failed download.
   assertEquals(
@@ -25,14 +26,14 @@ Deno.test("a refused download is the file's fault", () => {
   );
 });
 
-Deno.test("a download that merely failed is a failed download", () => {
+test("a download that merely failed is a failed download", () => {
   // Keeping this distinction is the whole point of the helper: blaming the file
   // for a network fault would tell someone their intact file is damaged.
   assertEquals(refusedDownload(new Error("offline")), "failed");
   assertEquals(refusedDownload(problem("SERVICE_UNAVAILABLE", 503)), "failed");
 });
 
-Deno.test("a refusal shown by the panel becomes the preview's state", () => {
+test("a refusal shown by the panel becomes the preview's state", () => {
   // FileDetails sets downloadRefused from the same refusal; the preview folds it
   // into the state it draws, or the panel would say "does not match" while the
   // preview still showed a player.
@@ -41,7 +42,7 @@ Deno.test("a refusal shown by the panel becomes the preview's state", () => {
   });
 });
 
-Deno.test("without that refusal the same probe is played", () => {
+test("without that refusal the same probe is played", () => {
   // The mirror of the test above: drop the flag and the state must go back to the
   // player, which is what makes the fold a fold rather than a permanent state.
   assertEquals(previewState(sampleProbe(), { mismatch: false }), {
@@ -49,7 +50,7 @@ Deno.test("without that refusal the same probe is played", () => {
   });
 });
 
-Deno.test("the refusal is read on the frame that draws it", () => {
+test("the refusal is read on the frame that draws it", () => {
   // The preview derives its state from the refusal directly, not from state an
   // effect sets afterwards: a frame in between showed "The preview did not load."
   // before the banner replaced it (#437 review).
@@ -70,7 +71,7 @@ Deno.test("the refusal is read on the frame that draws it", () => {
   );
 });
 
-Deno.test("a refusal stays on the file and version that was refused", () => {
+test("a refusal stays on the file and version that was refused", () => {
   const refused = mismatchSubject("file-a", undefined);
   // The same file and version is the same subject: re-rendering the panel must
   // not clear the state.
@@ -81,7 +82,7 @@ Deno.test("a refusal stays on the file and version that was refused", () => {
   assert(mismatchSubject("file-a", 3) !== refused);
 });
 
-Deno.test("the current version is not the same subject as a named one", () => {
+test("the current version is not the same subject as a named one", () => {
   // A refusal on an older copy says nothing about the current file, and the
   // reverse, so the two must never collide.
   assert(mismatchSubject("file-a", undefined) !== mismatchSubject("file-a", 1));

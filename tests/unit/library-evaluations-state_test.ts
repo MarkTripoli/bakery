@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   attemptCostKind,
   candidateLink,
@@ -46,11 +47,11 @@ function batch(
   };
 }
 
-Deno.test("the Library opens the Evaluations tab when asked", () => {
+test("the Library opens the Evaluations tab when asked", () => {
   assertEquals(libraryTab("evaluations"), "evaluations");
 });
 
-Deno.test("a run that finished with gaps is a warning, never a success", () => {
+test("a run that finished with gaps is a warning, never a success", () => {
   const gaps = runBadge(batch("completed_with_errors", "cannot_be_judged", {
     passed: 7,
     missing: 3,
@@ -60,7 +61,7 @@ Deno.test("a run that finished with gaps is a warning, never a success", () => {
   assertEquals(gaps.words.values, { measured: 7, required: 10 });
 });
 
-Deno.test("a finished run is green only when its gate is met, red when it is not met", () => {
+test("a finished run is green only when its gate is met, red when it is not met", () => {
   const met = runBadge(batch("completed", "met", { passed: 9, failed: 1 }, 10));
   const notMet = runBadge(
     batch("completed", "not_met", { passed: 5, failed: 5 }, 10),
@@ -70,7 +71,7 @@ Deno.test("a finished run is green only when its gate is met, red when it is not
   assertEquals(notMet.words.values, { passed: 5, required: 10 });
 });
 
-Deno.test("waiting, running, stopped and failed runs read as their own states", () => {
+test("waiting, running, stopped and failed runs read as their own states", () => {
   assertEquals(
     runBadge(batch("queued", "cannot_be_judged")).words.key,
     "library.evaluations.badge.queued",
@@ -86,7 +87,7 @@ Deno.test("waiting, running, stopped and failed runs read as their own states", 
   assertEquals(runBadge(batch("failed", "cannot_be_judged")).tone, "danger");
 });
 
-Deno.test("the gate is judged when the run ends while it is live", () => {
+test("the gate is judged when the run ends while it is live", () => {
   assertEquals(
     gateLine(batch("running", "cannot_be_judged")).key,
     "library.evaluations.gate.line.pending",
@@ -103,7 +104,7 @@ Deno.test("the gate is judged when the run ends while it is live", () => {
   assertEquals(gateCard(batch("completed", "met")).icon, undefined);
 });
 
-Deno.test("a gate that cannot be judged is grey and says it is not a pass, and offers the unmeasured results", () => {
+test("a gate that cannot be judged is grey and says it is not a pass, and offers the unmeasured results", () => {
   const card = gateCard(batch("completed_with_errors", "cannot_be_judged", {
     passed: 7,
     missing: 3,
@@ -118,7 +119,7 @@ Deno.test("a gate that cannot be judged is grey and says it is not a pass, and o
   assertEquals(card.spread, null);
 });
 
-Deno.test("an error and a result never scored are one group, so one state button names both", () => {
+test("an error and a result never scored are one group, so one state button names both", () => {
   const card = gateCard(batch("completed_with_errors", "cannot_be_judged", {
     passed: 7,
     error: 1,
@@ -128,7 +129,7 @@ Deno.test("an error and a result never scored are one group, so one state button
   assertEquals(card.spread, null);
 });
 
-Deno.test("unmeasured results in several states get no button, and the card lists them", () => {
+test("unmeasured results in several states get no button, and the card lists them", () => {
   const card = gateCard(batch("completed_with_errors", "cannot_be_judged", {
     passed: 7,
     missing: 2,
@@ -147,7 +148,7 @@ Deno.test("unmeasured results in several states get no button, and the card list
   ]);
 });
 
-Deno.test("a gate that is not met is a warning that shows the failed results", () => {
+test("a gate that is not met is a warning that shows the failed results", () => {
   const notMet = batch("completed", "not_met", { passed: 6, failed: 4 }, 10);
   const card = gateCard({
     ...notMet,
@@ -167,7 +168,7 @@ Deno.test("a gate that is not met is a warning that shows the failed results", (
   );
 });
 
-Deno.test("the six counts always add up to the required count", () => {
+test("the six counts always add up to the required count", () => {
   const lines = countLines({
     passed: 4,
     failed: 2,
@@ -189,7 +190,7 @@ Deno.test("the six counts always add up to the required count", () => {
   assertEquals(lines[2].count, 2);
 });
 
-Deno.test(
+test(
   "only kinds of result that have any get a chip, in a fixed order; the two scoring states share one",
   () => {
     assertEquals(
@@ -212,7 +213,7 @@ Deno.test(
   },
 );
 
-Deno.test("a pin is read as a kind, an id and a version, and anything else is other", () => {
+test("a pin is read as a kind, an id and a version, and anything else is other", () => {
   assertEquals(candidatePin({ kind: "agentVersion", id: "x", version: 2 }), {
     kind: "agent",
     id: "x",
@@ -230,7 +231,7 @@ Deno.test("a pin is read as a kind, an id and a version, and anything else is ot
   assertEquals(candidatePin(null).version, null);
 });
 
-Deno.test("a run's title uses the definition's name the server gives, else the kind and the version", () => {
+test("a run's title uses the definition's name the server gives, else the kind and the version", () => {
   assertEquals(
     pinTitle({ kind: "agentVersion", id: "a1", version: 5 }, {
       name: "Reviewer",
@@ -263,7 +264,7 @@ Deno.test("a run's title uses the definition's name the server gives, else the k
   );
 });
 
-Deno.test("an error or unscored result is never a score of zero, and a missing one says it was not run", () => {
+test("an error or unscored result is never a score of zero, and a missing one says it was not run", () => {
   assertEquals(
     resultWords({ state: "error", reason: "The model timed out." }, false),
     {
@@ -294,7 +295,7 @@ Deno.test("an error or unscored result is never a score of zero, and a missing o
   );
 });
 
-Deno.test("results group by test case on the candidate side only, in server order", () => {
+test("results group by test case on the candidate side only, in server order", () => {
   const row = (id: string, caseId: string, role: "candidate" | "baseline") => ({
     id,
     batchId: "b",
@@ -324,7 +325,7 @@ Deno.test("results group by test case on the candidate side only, in server orde
   assertEquals(groups[0].results.map((result) => result.id), ["1", "4"]);
 });
 
-Deno.test("an interrupted attempt reads as not scored, with its reason", () => {
+test("an interrupted attempt reads as not scored, with its reason", () => {
   assertEquals(
     resultWords({ state: "interrupted", reason: "The worker stopped." }, false),
     {
@@ -340,7 +341,7 @@ Deno.test("an interrupted attempt reads as not scored, with its reason", () => {
 
 const BUDGET = { settledUsd: "0", estimatedUsd: "0", unknownCount: 0 };
 
-Deno.test("the line under Spent says what is known about the cost, with an unknown cost first", () => {
+test("the line under Spent says what is known about the cost, with an unknown cost first", () => {
   // A cost that is not known is never worded as zero or as reported.
   assertEquals(costDetail({ ...BUDGET, unknownCount: 2 }), "unknown");
   assertEquals(
@@ -362,14 +363,14 @@ Deno.test("the line under Spent says what is known about the cost, with an unkno
   assertEquals(costDetail({ ...BUDGET, settledUsd: "0.000001" }), "reported");
 });
 
-Deno.test("an attempt's cost reads as the measurement it carries, and a check has none", () => {
+test("an attempt's cost reads as the measurement it carries, and a check has none", () => {
   assertEquals(attemptCostKind(null), null);
   assertEquals(attemptCostKind({ measurement: "reported" }), "reported");
   assertEquals(attemptCostKind({ measurement: "estimated" }), "estimated");
   assertEquals(attemptCostKind({ measurement: "unknown" }), "unknown");
 });
 
-Deno.test("the sampled scorers of a run are the pinned ones outside its quality gate", () => {
+test("the sampled scorers of a run are the pinned ones outside its quality gate", () => {
   const pin = (slug: string, required: boolean) => ({
     scorerId: "00000000-0000-4000-8000-0000000000" + (required ? "01" : "02"),
     slug,
@@ -390,7 +391,7 @@ Deno.test("the sampled scorers of a run are the pinned ones outside its quality 
   assertEquals(sampledScorers({ scorers: [] }), []);
 });
 
-Deno.test("a missing result never repeats its state as the reason", () => {
+test("a missing result never repeats its state as the reason", () => {
   assertEquals(
     resultWords({ state: "missing", reason: "Not run yet." }, true).key,
     "library.evaluations.result.notRunYet",
@@ -405,7 +406,7 @@ Deno.test("a missing result never repeats its state as the reason", () => {
   );
 });
 
-Deno.test("a pin with no readable version still says its kind, never 'not named'", () => {
+test("a pin with no readable version still says its kind, never 'not named'", () => {
   assertEquals(
     pinTitle({ kind: "agentVersion" }, null).key,
     "library.evaluations.title.agentUnversioned",
@@ -420,7 +421,7 @@ Deno.test("a pin with no readable version still says its kind, never 'not named'
   );
 });
 
-Deno.test("repeats are summarised per scorer, and a single result is not", () => {
+test("repeats are summarised per scorer, and a single result is not", () => {
   const summary = repeatSummaries([
     { scorerId: "a", state: "passed" },
     { scorerId: "a", state: "failed" },
@@ -430,7 +431,7 @@ Deno.test("repeats are summarised per scorer, and a single result is not", () =>
   assertEquals([...summary], [["a", { passed: 2, total: 3 }]]);
 });
 
-Deno.test("an unmeasured result of a scorer read by a model says Bakery cannot run it, never that it is not run yet", () => {
+test("an unmeasured result of a scorer read by a model says Bakery cannot run it, never that it is not run yet", () => {
   for (const live of [true, false]) {
     assertEquals(
       resultWords(
@@ -457,7 +458,7 @@ Deno.test("an unmeasured result of a scorer read by a model says Bakery cannot r
   );
 });
 
-Deno.test("a measured result of a scorer read by a model keeps its own words", () => {
+test("a measured result of a scorer read by a model keeps its own words", () => {
   assertEquals(
     resultWords({ state: "passed", reason: null }, false, true).key,
     "library.evaluations.result.passed",
@@ -469,7 +470,7 @@ Deno.test("a measured result of a scorer read by a model keeps its own words", (
   );
 });
 
-Deno.test("what a run measured links to its workflow or agent, and nothing else does", () => {
+test("what a run measured links to its workflow or agent, and nothing else does", () => {
   assertEquals(
     candidateLink({ kind: "workflowVersion", id: "w1", version: 5 }),
     {

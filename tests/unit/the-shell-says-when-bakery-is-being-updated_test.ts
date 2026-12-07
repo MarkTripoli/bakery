@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   advanceUpdateWatch,
   claimUpdatedToast,
@@ -30,30 +31,30 @@ function play(events: readonly UpdateWatchEvent[]) {
   return { state, outcomes };
 }
 
-Deno.test("a pause seen while the server answers is only the bar", () => {
+test("a pause seen while the server answers is only the bar", () => {
   const { state } = play([answered(false), answered(true)]);
   assertEquals(state.phase, "answering");
   assertEquals(state.paused, true);
 });
 
-Deno.test("the server going away after a pause is an update, from that moment", () => {
+test("the server going away after a pause is an update, from that moment", () => {
   const { state } = play([answered(true), away(1_000), away(6_000)]);
   assertEquals(state.phase, "updating");
   assertEquals(state.since, 1_000);
 });
 
-Deno.test("the server going away with no pause seen is not an update", () => {
+test("the server going away with no pause seen is not an update", () => {
   const { state } = play([answered(false), away(1_000)]);
   assertEquals(state.phase, "unreachable");
   assertEquals(state.since, null);
 });
 
-Deno.test("a pause that was released before the server went away is not an update", () => {
+test("a pause that was released before the server went away is not an update", () => {
   const { state } = play([answered(true), answered(false), away(1_000)]);
   assertEquals(state.phase, "unreachable");
 });
 
-Deno.test("back on another release: the update went through, said once", () => {
+test("back on another release: the update went through, said once", () => {
   const { state, outcomes } = play([
     answered(true, "r1"),
     away(1_000),
@@ -69,7 +70,7 @@ Deno.test("back on another release: the update went through, said once", () => {
   });
 });
 
-Deno.test("back on the same release: the update did not go through", () => {
+test("back on the same release: the update did not go through", () => {
   const { outcomes } = play([
     answered(true, "r1"),
     away(1_000),
@@ -78,7 +79,7 @@ Deno.test("back on the same release: the update did not go through", () => {
   assertEquals(outcomes, [null, null, "notUpdated"]);
 });
 
-Deno.test("back after being unreachable without a pause says nothing", () => {
+test("back after being unreachable without a pause says nothing", () => {
   const { outcomes } = play([
     answered(false, "r1"),
     away(1_000),
@@ -87,7 +88,7 @@ Deno.test("back after being unreachable without a pause says nothing", () => {
   assertEquals(outcomes, [null, null, null]);
 });
 
-Deno.test("an unknown release cannot tell an update from a return", () => {
+test("an unknown release cannot tell an update from a return", () => {
   const { outcomes } = play([
     answered(true, null),
     away(1_000),
@@ -96,14 +97,14 @@ Deno.test("an unknown release cannot tell an update from a return", () => {
   assertEquals(outcomes, [null, null, null]);
 });
 
-Deno.test("after ten minutes the page says it takes longer than usual", () => {
+test("after ten minutes the page says it takes longer than usual", () => {
   const { state } = play([answered(true), away(0)]);
   assertEquals(updatingTooLong(state, UPDATING_LONGER_MS - 1), false);
   assertEquals(updatingTooLong(state, UPDATING_LONGER_MS), true);
   assertEquals(updatingTooLong(initialUpdateWatch, UPDATING_LONGER_MS), false);
 });
 
-Deno.test("the countdown runs from 5 to 1 between reads", () => {
+test("the countdown runs from 5 to 1 between reads", () => {
   assertEquals(secondsUntilNextCheck(0, 0), 5);
   assertEquals(secondsUntilNextCheck(0, 1), 5);
   assertEquals(secondsUntilNextCheck(0, 4_001), 1);
@@ -118,7 +119,7 @@ function memory(): Pick<Storage, "getItem" | "setItem"> {
   };
 }
 
-Deno.test("Bakery was updated is told once per person for each release", () => {
+test("Bakery was updated is told once per person for each release", () => {
   const kept = memory();
   assertEquals(claimUpdatedToast(kept, "ada", "r2"), true);
   assertEquals(claimUpdatedToast(kept, "ada", "r2"), false);
@@ -126,7 +127,7 @@ Deno.test("Bakery was updated is told once per person for each release", () => {
   assertEquals(claimUpdatedToast(kept, "ada", "r3"), true);
 });
 
-Deno.test("a browser that keeps nothing still tells the person", () => {
+test("a browser that keeps nothing still tells the person", () => {
   const broken = {
     getItem: () => {
       throw new Error("denied");

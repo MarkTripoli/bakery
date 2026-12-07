@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(
@@ -9,7 +10,7 @@ const migration = await readFile(
   "utf8",
 );
 
-Deno.test("the notification dedupe key cannot be defeated by a null source", () => {
+test("the notification dedupe key cannot be defeated by a null source", () => {
   // A unique index compares nulls as distinct, so a nullable source_event_id
   // would let one logical event insert two rows and show two badges. The column
   // is required for exactly that reason; this test fails if that is undone.
@@ -23,7 +24,7 @@ Deno.test("the notification dedupe key cannot be defeated by a null source", () 
   );
 });
 
-Deno.test("the notification rows are read by recipient, newest first, on one index", () => {
+test("the notification rows are read by recipient, newest first, on one index", () => {
   // The inbox read and its cursor are only fast and stable when a matching
   // index exists; without it a keyset page falls back to a sort of the whole
   // inbox.
@@ -35,7 +36,7 @@ Deno.test("the notification rows are read by recipient, newest first, on one ind
   );
 });
 
-Deno.test("mark-all-read can find unread rows without scanning the inbox", () => {
+test("mark-all-read can find unread rows without scanning the inbox", () => {
   assert(
     migration.includes("create index notifications_unread_idx") &&
       migration.includes("where read_at is null"),
@@ -43,14 +44,14 @@ Deno.test("mark-all-read can find unread rows without scanning the inbox", () =>
   );
 });
 
-Deno.test("business vocabulary lives in TypeScript, not in CHECK constraints", () => {
+test("business vocabulary lives in TypeScript, not in CHECK constraints", () => {
   // The repository's PostgreSQL boundary rail forbids CHECK constraints in new
   // migrations; the kind and target_kind vocabularies are owned by the contract
   // schemas and the target resolver.
   assertEquals(migration.includes("check ("), false);
 });
 
-Deno.test("the app role can read and insert notifications but only update read state", () => {
+test("the app role can read and insert notifications but only update read state", () => {
   assert(
     migration.includes(
       "grant select, insert on bakery.notifications to bakery_app",

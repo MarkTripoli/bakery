@@ -7,7 +7,8 @@
  * liveness behaviour is proved against a real database in the integration lane.
  */
 
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   callSessionTool,
   classifySessionFailure,
@@ -16,7 +17,7 @@ import {
 import { SessionOperationError } from "../../apps/server/src/modules/execution/session-credential.ts";
 import { SessionToolError } from "../../apps/server/src/modules/execution/session-tools.ts";
 
-Deno.test("every typed refusal is recorded as a denial, not a shrug", () => {
+test("every typed refusal is recorded as a denial, not a shrug", () => {
   // The list is asserted as data rather than described, because "the typed
   // refusals" is how one gets missed - and one was: SESSION_CREDENTIAL_INVALID
   // is raised by resolution rather than by an explicit check, so it is the
@@ -32,7 +33,7 @@ Deno.test("every typed refusal is recorded as a denial, not a shrug", () => {
   ]);
 });
 
-Deno.test("SESSION_TOOL_UNKNOWN is a denial despite its name", () => {
+test("SESSION_TOOL_UNKNOWN is a denial despite its name", () => {
   // The name says unknown and the semantics are the opposite: the operation
   // decided that no such tool exists. An implementer matching on the word would
   // write "unknown" and every reviewer skimming the mapping would nod, so this
@@ -43,7 +44,7 @@ Deno.test("SESSION_TOOL_UNKNOWN is a denial despite its name", () => {
   );
 });
 
-Deno.test("a credential that does not resolve is a denial", () => {
+test("a credential that does not resolve is a denial", () => {
   assertEquals(
     classifySessionFailure(
       new SessionOperationError("SESSION_CREDENTIAL_INVALID"),
@@ -52,7 +53,7 @@ Deno.test("a credential that does not resolve is a denial", () => {
   );
 });
 
-Deno.test("every policy refusal code classifies as denied", () => {
+test("every policy refusal code classifies as denied", () => {
   for (const code of sessionPolicyRefusalCodes()) {
     const error = code.startsWith("SESSION_TOOL_")
       ? new SessionToolError(code as "SESSION_TOOL_UNKNOWN", "x")
@@ -63,7 +64,7 @@ Deno.test("every policy refusal code classifies as denied", () => {
   }
 });
 
-Deno.test("an ordinary failure is unknown, never denied", () => {
+test("an ordinary failure is unknown, never denied", () => {
   // The audit must not claim policy when it was a crash: if "denied" can also
   // mean "the database was down", a reviewer can no longer tell an agent
   // probing its scope from a broken platform, and the record stops being
@@ -80,7 +81,7 @@ Deno.test("an ordinary failure is unknown, never denied", () => {
   assertEquals(classifySessionFailure(undefined), "unknown");
 });
 
-Deno.test("classification reads the code, not the message", () => {
+test("classification reads the code, not the message", () => {
   // A message rewrite must not reclassify a denial. This constructs a refusal
   // whose text says nothing about policy and asserts it still lands as denied.
   const error = new SessionOperationError("SESSION_SCOPE_DENIED");
@@ -88,7 +89,7 @@ Deno.test("classification reads the code, not the message", () => {
   assertEquals(classifySessionFailure(error), "denied");
 });
 
-Deno.test("a refusal is not swallowed by the classifier", () => {
+test("a refusal is not swallowed by the classifier", () => {
   // The classifier must never be used to decide whether to rethrow: a denial
   // that becomes a 200 because the audit table was unwritable is the worst
   // failure mode on this surface.
@@ -102,7 +103,7 @@ Deno.test("a refusal is not swallowed by the classifier", () => {
   }, SessionToolError);
 });
 
-Deno.test("a credential that never resolves still leaves a refusal record", async () => {
+test("a credential that never resolves still leaves a refusal record", async () => {
   // The audit's key is the credential, so this path cannot use it. The refusal
   // table exists so the call is not simply unrecorded: what is known is the
   // organization, the attempt asked about, and the hash of the token presented.

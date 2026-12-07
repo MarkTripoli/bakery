@@ -1,10 +1,16 @@
+import { test } from "node:test";
 import {
   closePgDatabase,
   openPgDatabase,
 } from "../../packages/persistence/src/postgres.ts";
 import { collectArtifactVersion } from "../../apps/server/src/modules/knowledge/retention/collector.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 async function* walk(path: string): AsyncGenerator<{ path: string }> {
   for (const entry of await readdir(path, { withFileTypes: true })) {
     const child = `${path}/${entry.name}`;
@@ -29,7 +35,7 @@ import { assertStructuralMigration } from "../../scripts/lib/postgresql-boundary
 import { readdir, readFile } from "node:fs/promises";
 import process from "node:process";
 
-Deno.test("publication source determines expiry independently of submitted metadata", () => {
+test("publication source determines expiry independently of submitted metadata", () => {
   const published = new Date("2026-01-01T00:00:00Z");
   assertEquals(
     retentionExpiry(publicationRetention("worker", "log"), published)
@@ -44,7 +50,7 @@ Deno.test("publication source determines expiry independently of submitted metad
   assertEquals(publicationRetention("archive", "plan"), "transient");
   assertEquals(publicationRetention("worker", "plan"), "evidence");
 });
-Deno.test("capacity thresholds include reserved blocks and reject unavailable measurements", () => {
+test("capacity thresholds include reserved blocks and reject unavailable measurements", () => {
   const config = readArtifactStorageConfig({});
   assertEquals(config.collectionEnabled, false);
   assertEquals(capacityFromBlocks(100, 26, 4096, config).state, "normal");
@@ -60,7 +66,7 @@ Deno.test("capacity thresholds include reserved blocks and reject unavailable me
     readArtifactStorageConfig({ BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT: "91" })
   );
 });
-Deno.test("all migration roots classify every artifact-version foreign key", async () => {
+test("all migration roots classify every artifact-version foreign key", async () => {
   let found = 0;
   for await (const entry of walk("apps/server/src")) {
     if (!entry.path.includes("migrations/")) continue;
@@ -103,7 +109,7 @@ Deno.test("all migration roots classify every artifact-version foreign key", asy
   );
 });
 
-Deno.test("expired-content and retryable-capacity problems preserve machine semantics", async () => {
+test("expired-content and retryable-capacity problems preserve machine semantics", async () => {
   const { StandardError, toProblem } = await import(
     "../../packages/contracts/src/http.ts"
   );
@@ -130,7 +136,7 @@ Deno.test("expired-content and retryable-capacity problems preserve machine sema
   assertEquals(Reflect.get(paused, "retryAfterSeconds"), 60);
 });
 
-Deno.test("unset capacity path allows publication as unmonitored", async () => {
+test("unset capacity path allows publication as unmonitored", async () => {
   const config = readArtifactStorageConfig({});
   assertEquals(config.dataDirectory, undefined);
   const capacity = await readStorageCapacity(config);
@@ -143,7 +149,7 @@ Deno.test("unset capacity path allows publication as unmonitored", async () => {
   assertArtifactWriteCapacity(capacity);
 });
 
-Deno.test("configured missing capacity path fails closed", async () => {
+test("configured missing capacity path fails closed", async () => {
   const capacity = await readStorageCapacity(readArtifactStorageConfig({
     BAKERY_ARTIFACT_DATA_DIRECTORY:
       `${process.cwd()}/missing-capacity-${crypto.randomUUID()}`,
@@ -153,7 +159,7 @@ Deno.test("configured missing capacity path fails closed", async () => {
 });
 
 for (const code of ["40P01", "55P03", "XX000"]) {
-  Deno.test(`collector maps PostgreSQL ${code} without hiding unrelated failures`, async () => {
+  test(`collector maps PostgreSQL ${code} without hiding unrelated failures`, async () => {
     const database = openPgDatabase(
       "postgres://unused:unused@127.0.0.1:1/unused",
     );

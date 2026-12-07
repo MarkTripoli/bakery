@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type CatalogActionName,
   contractSchemas,
@@ -45,7 +46,7 @@ async function observed(
   }
 }
 
-Deno.test("a read the caller cancels ends as 499 and reports no problem", async () => {
+test("a read the caller cancels ends as 499 and reports no problem", async () => {
   const caller = new AbortController();
   const router = stalledRouter(60_000, () => caller.abort());
   const { response, logged, reported } = await observed(() =>
@@ -61,7 +62,7 @@ Deno.test("a read the caller cancels ends as 499 and reports no problem", async 
   assertEquals(reported, 0);
 });
 
-Deno.test("a read cancelled before routing ends as 499 without running", async () => {
+test("a read cancelled before routing ends as 499 without running", async () => {
   let runs = 0;
   const router = stalledRouter(60_000, () => runs++);
   const { response, logged } = await observed(() =>
@@ -78,7 +79,7 @@ Deno.test("a read cancelled before routing ends as 499 without running", async (
   assertEquals(runs, 0);
 });
 
-Deno.test("a read that outlives the deadline is still a logged timeout", async () => {
+test("a read that outlives the deadline is still a logged timeout", async () => {
   const router = stalledRouter(5);
   const { response, logged, reported } = await observed(() =>
     Promise.resolve(router.request("http://localhost/v1/stall"))

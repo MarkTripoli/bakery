@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import {
   draftIsolationOptionsFor,
@@ -14,7 +15,7 @@ const server = {
   BETTER_AUTH_SECRET: "s".repeat(32),
 };
 
-Deno.test("the server config carries the draft isolation launcher", () => {
+test("the server config carries the draft isolation launcher", () => {
   assertEquals(
     readRuntimeConfig(server, "server").draftIsolationLauncher,
     "systemd",
@@ -28,7 +29,7 @@ Deno.test("the server config carries the draft isolation launcher", () => {
   );
 });
 
-Deno.test("an unknown launcher fails start-up instead of falling back", () => {
+test("an unknown launcher fails start-up instead of falling back", () => {
   assertThrows(
     () =>
       readRuntimeConfig(
@@ -40,7 +41,7 @@ Deno.test("an unknown launcher fails start-up instead of falling back", () => {
   );
 });
 
-Deno.test("a worker config has no draft isolation launcher", () => {
+test("a worker config has no draft isolation launcher", () => {
   assertEquals(
     readRuntimeConfig({ BAKERY_DRAFT_ISOLATION: "process" }, "worker")
       .draftIsolationLauncher,
@@ -48,7 +49,7 @@ Deno.test("a worker config has no draft isolation launcher", () => {
   );
 });
 
-Deno.test("the app's isolation takes its launcher from the config, systemd when unset", () => {
+test("the app's isolation takes its launcher from the config, systemd when unset", () => {
   assertEquals(
     draftIsolationOptionsFor(
       readRuntimeConfig(
@@ -67,7 +68,7 @@ Deno.test("the app's isolation takes its launcher from the config, systemd when 
   assertEquals(draftIsolationOptionsFor({}), { launcher: "systemd" });
 });
 
-Deno.test("createApp builds its one isolation from the config, through draftIsolationOptionsFor", async () => {
+test("createApp builds its one isolation from the config, through draftIsolationOptionsFor", async () => {
   // The behaviour of the process launcher can't be observed portably here
   // (its fixed path exists only in the container), so this rail pins the
   // hand-off itself: one isolation, built from the app's config. Ignoring
@@ -83,7 +84,7 @@ Deno.test("createApp builds its one isolation from the config, through draftIsol
   assertEquals(/Deno\.env|process\.env/.test(source), false);
 });
 
-Deno.test("one configured worker pool size is one limiter, and another size is another (#322)", () => {
+test("one configured worker pool size is one limiter, and another size is another (#322)", () => {
   // The limiter holds the live slot count, so a fresh instance per call would
   // be a second pool in the same process.
   const two = sharedWorkerLimiterFor(2);

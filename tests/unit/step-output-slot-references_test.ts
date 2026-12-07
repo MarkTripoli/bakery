@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   documentOutputSlot,
@@ -58,7 +59,7 @@ async function diagnose(steps: Step[]) {
   return result.ok ? [] : result.diagnostics.map(({ code }) => code);
 }
 
-Deno.test("the slot is bound only by an action that publishes one document, with exactly one slot", () => {
+test("the slot is bound only by an action that publishes one document, with exactly one slot", () => {
   const one = [{ name: "plan" }];
   assertEquals(documentOutputSlot("agent.freeform", one), "plan");
   assertEquals(documentOutputSlot("agent.freeform", undefined), undefined);
@@ -70,7 +71,7 @@ Deno.test("the slot is bound only by an action that publishes one document, with
   assertEquals(documentOutputSlot("workflow.noop", one), undefined);
 });
 
-Deno.test("a read of the declared slot compiles, and so do its reference fields", async () => {
+test("a read of the declared slot compiles, and so do its reference fields", async () => {
   for (
     const from of [
       "$step.plan.outputs.plan",
@@ -83,7 +84,7 @@ Deno.test("a read of the declared slot compiles, and so do its reference fields"
   }
 });
 
-Deno.test("a read the engine could not resolve is refused when the workflow compiles", async () => {
+test("a read the engine could not resolve is refused when the workflow compiles", async () => {
   const refused = async (from: string, steps: Step[]) => {
     const codes = await diagnose(steps);
     assert(codes.length > 0, `${from} compiled`);
@@ -150,7 +151,7 @@ function ask(
   });
 }
 
-Deno.test("the reader's dispatch carries the document its writer published", async () => {
+test("the reader's dispatch carries the document its writer published", async () => {
   const document = await compiled([
     writer(),
     reader("$step.plan.outputs.plan"),
@@ -164,7 +165,7 @@ Deno.test("the reader's dispatch carries the document its writer published", asy
   assertEquals(step.inputs, [{ slot: "plan", value: ARTIFACT }]);
 });
 
-Deno.test("a field of the document is read the same way", async () => {
+test("a field of the document is read the same way", async () => {
   const document = await compiled([
     writer(),
     reader("$step.plan.outputs.plan.versionId"),
@@ -178,7 +179,7 @@ Deno.test("a field of the document is read the same way", async () => {
   ]);
 });
 
-Deno.test("the stored row is not rewritten, and a step that published nothing binds null", async () => {
+test("the stored row is not rewritten, and a step that published nothing binds null", async () => {
   const document = await compiled([
     writer(),
     reader("$step.plan.outputs.plan"),

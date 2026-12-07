@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   deriveRepositoryInspectionConfig,
 } from "../../apps/server/src/modules/projects/repository-inspect.ts";
@@ -85,7 +86,7 @@ const unreadable = (...paths: string[]) => ({
   required: true,
 });
 
-Deno.test("inspection lists every manifest with an unknown package script or Deno task in one optional unsupported check", async () => {
+test("inspection lists every manifest with an unknown package script or Deno task in one optional unsupported check", async () => {
   const scripts = {
     build: "npm run build",
     clean: "rm -rf dist",
@@ -118,7 +119,7 @@ Deno.test("inspection lists every manifest with an unknown package script or Den
   ]);
 });
 
-Deno.test("inspection admits only pinned syntax files and dependency-free Deno files relative to each manifest", async () => {
+test("inspection admits only pinned syntax files and dependency-free Deno files relative to each manifest", async () => {
   const config = deriveRepositoryInspectionConfig(
     baseline,
     await source({
@@ -179,7 +180,7 @@ Deno.test("inspection admits only pinned syntax files and dependency-free Deno f
   );
 });
 
-Deno.test("inspection rejects argv expansions, flags, whitespace variants, absent files and unsupported extensions", async () => {
+test("inspection rejects argv expansions, flags, whitespace variants, absent files and unsupported extensions", async () => {
   const commands = [
     "node --check main.js other.js",
     "node --check missing.js",
@@ -225,7 +226,7 @@ Deno.test("inspection rejects argv expansions, flags, whitespace variants, absen
   }
 });
 
-Deno.test("inspection never admits unsafe path arguments even when an entry has that exact name", async () => {
+test("inspection never admits unsafe path arguments even when an entry has that exact name", async () => {
   const paths = [
     "../escape.js",
     "/etc/config.js",
@@ -264,7 +265,7 @@ Deno.test("inspection never admits unsafe path arguments even when an entry has 
   assertEquals(manifestChecks(nested), [scriptsNotRun("tools/deno.json")]);
 });
 
-Deno.test("inspection denies Deno dependency and compiler directive escapes instead of resolving them", async () => {
+test("inspection denies Deno dependency and compiler directive escapes instead of resolving them", async () => {
   const contents = [
     'import "./local.ts";',
     'import "/outside.ts";',
@@ -301,7 +302,7 @@ Deno.test("inspection denies Deno dependency and compiler directive escapes inst
   }
 });
 
-Deno.test("inspection preserves baseline context across v1 and observed v2 while deriving a fresh policy", async () => {
+test("inspection preserves baseline context across v1 and observed v2 while deriving a fresh policy", async () => {
   const initial = structuredClone(baseline);
   const prior = deriveRepositoryInspectionConfig(
     initial,
@@ -345,7 +346,7 @@ Deno.test("inspection preserves baseline context across v1 and observed v2 while
   assertEquals(prior, priorSnapshot);
 });
 
-Deno.test("inspection blocks malformed manifest command maps and unparsed JSONC", async () => {
+test("inspection blocks malformed manifest command maps and unparsed JSONC", async () => {
   for (
     const [path, content] of [
       ["package.json", '{"scripts": null}'],
@@ -375,7 +376,7 @@ Deno.test("inspection blocks malformed manifest command maps and unparsed JSONC"
   }
 });
 
-Deno.test("inspection records a manifest's unsupported scripts as one optional check and turns supported-check overflow into one required unsupported check", async () => {
+test("inspection records a manifest's unsupported scripts as one optional check and turns supported-check overflow into one required unsupported check", async () => {
   const unsupportedScripts = Object.fromEntries(
     Array.from({ length: 200 }, (_, index) => [`check${index}`, "npm test"]),
   );
@@ -419,7 +420,7 @@ Deno.test("inspection records a manifest's unsupported scripts as one optional c
   assertEquals(manifestChecks(overflow).length, 60);
 });
 
-Deno.test("inspection blocks Deno compiler settings for tasks and inherited package scripts without disabling Node checks", async () => {
+test("inspection blocks Deno compiler settings for tasks and inherited package scripts without disabling Node checks", async () => {
   const settings = [
     { compilerOptions: { noUnusedLocals: true } },
     { compilerOptions: { types: ["file:///outside.d.ts"] } },
@@ -459,7 +460,7 @@ Deno.test("inspection blocks Deno compiler settings for tasks and inherited pack
   }
 });
 
-Deno.test("inspection uses the nearest Deno config and leaves unrelated formatting and sibling settings alone", async () => {
+test("inspection uses the nearest Deno config and leaves unrelated formatting and sibling settings alone", async () => {
   const config = deriveRepositoryInspectionConfig(
     baseline,
     await source({
@@ -500,7 +501,7 @@ Deno.test("inspection uses the nearest Deno config and leaves unrelated formatti
   ]);
 });
 
-Deno.test("inspection cannot bypass an ancestor workspace compiler policy with an empty member config", async () => {
+test("inspection cannot bypass an ancestor workspace compiler policy with an empty member config", async () => {
   const config = deriveRepositoryInspectionConfig(
     baseline,
     await source({
@@ -517,7 +518,7 @@ Deno.test("inspection cannot bypass an ancestor workspace compiler policy with a
   assertEquals(manifestChecks(config), [scriptsNotRun("tools/deno.json")]);
 });
 
-Deno.test("inspection blocks package Deno scripts when their nearest JSONC config cannot be safely interpreted", async () => {
+test("inspection blocks package Deno scripts when their nearest JSONC config cannot be safely interpreted", async () => {
   const config = deriveRepositoryInspectionConfig(
     baseline,
     await source({
@@ -578,7 +579,7 @@ function readinessWhenEveryRunnableCheckPasses(
   );
 }
 
-Deno.test("a repository whose only unknown script is build: tsc reads ready once its supported checks pass", async () => {
+test("a repository whose only unknown script is build: tsc reads ready once its supported checks pass", async () => {
   const config = deriveRepositoryInspectionConfig(
     baseline,
     await source({
@@ -600,7 +601,7 @@ Deno.test("a repository whose only unknown script is build: tsc reads ready once
   assertEquals(readinessWhenEveryRunnableCheckPasses(config), "eligible");
 });
 
-Deno.test("a package file the source read skipped for its size or a limit is a required check naming it, so the repository does not read ready", async () => {
+test("a package file the source read skipped for its size or a limit is a required check naming it, so the repository does not read ready", async () => {
   const envelope = await source({
     "package.json": JSON.stringify({
       scripts: { check: "node --check main.js" },
@@ -629,7 +630,7 @@ Deno.test("a package file the source read skipped for its size or a limit is a r
   assertEquals(readinessWhenEveryRunnableCheckPasses(config), "blocked");
 });
 
-Deno.test("a script whose file the source read skipped names that file in its own optional row, not the package file", async () => {
+test("a script whose file the source read skipped names that file in its own optional row, not the package file", async () => {
   const envelope = await source({
     "package.json": JSON.stringify({
       scripts: {
@@ -669,7 +670,7 @@ Deno.test("a script whose file the source read skipped names that file in its ow
   assertEquals(readinessWhenEveryRunnableCheckPasses(config), "eligible");
 });
 
-Deno.test("a script pointing at a file that is simply missing still marks its package file as not runnable", async () => {
+test("a script pointing at a file that is simply missing still marks its package file as not runnable", async () => {
   const config = deriveRepositoryInspectionConfig(
     baseline,
     await source({
@@ -685,7 +686,7 @@ Deno.test("a script pointing at a file that is simply missing still marks its pa
   assertEquals(manifestChecks(config), [scriptsNotRun("package.json")]);
 });
 
-Deno.test("seventy-five package files with scripts Bakery cannot run make one optional row counting all of them", async () => {
+test("seventy-five package files with scripts Bakery cannot run make one optional row counting all of them", async () => {
   const files: Record<string, string> = {};
   for (let index = 0; index < 75; index++) {
     files[`packages/p${String(index).padStart(2, "0")}/package.json`] = JSON
@@ -710,7 +711,7 @@ Deno.test("seventy-five package files with scripts Bakery cannot run make one op
   assertEquals(readinessWhenEveryRunnableCheckPasses(config), "eligible");
 });
 
-Deno.test("long package paths in both groups stop at the byte budget and the config still fits the inspection budget", async () => {
+test("long package paths in both groups stop at the byte budget and the config still fits the inspection budget", async () => {
   const deep = Array.from({ length: 14 }, () => "d".repeat(30)).join("/");
   const files: Record<string, string> = {};
   for (let index = 0; index < 75; index++) {

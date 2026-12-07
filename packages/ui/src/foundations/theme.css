@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 4b35009654e58998fede6b0e2433613f9e781c308a40074521ff09c51cd230ef. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 31cdfc93cd578dd2b5ebd7cbf1e9832c25cfb243a9903770d51eefa7dd9c5495. */
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -94,9 +94,9 @@
   --shadow-card: none;
   --shadow-cmd: 0 18px 42px rgba(8, 9, 11, 0.14), 0 4px 12px rgba(8, 9, 11, 0.06);
   --shadow-popover: 0 10px 28px rgba(8, 9, 11, 0.07);
-  --status-amber: #B45309;
-  --status-green: #137A46;
-  --status-red: #B93819;
+  --status-amber: #9E4806;
+  --status-green: #117040;
+  --status-red: #A93216;
 }
 
 [data-theme="dark"] {

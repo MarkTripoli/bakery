@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { resolveDockerHost } from "../../scripts/node-test/docker-host.mjs";
 
-Deno.test("a configured DOCKER_HOST is kept and docker is not asked", () => {
+test("a configured DOCKER_HOST is kept and docker is not asked", () => {
   let asked = 0;
   const host = resolveDockerHost({
     DOCKER_HOST: " unix:///run/user/1001/docker.sock ",
@@ -13,7 +14,7 @@ Deno.test("a configured DOCKER_HOST is kept and docker is not asked", () => {
   assertEquals(asked, 0);
 });
 
-Deno.test("with no DOCKER_HOST the docker context answers", () => {
+test("with no DOCKER_HOST the docker context answers", () => {
   assertEquals(
     resolveDockerHost({}, () => "unix:///var/run/docker.sock"),
     "unix:///var/run/docker.sock",
@@ -27,6 +28,6 @@ Deno.test("with no DOCKER_HOST the docker context answers", () => {
   );
 });
 
-Deno.test("with no DOCKER_HOST and no docker the host stays unset", () => {
+test("with no DOCKER_HOST and no docker the host stays unset", () => {
   assertEquals(resolveDockerHost({}, () => undefined), undefined);
 });

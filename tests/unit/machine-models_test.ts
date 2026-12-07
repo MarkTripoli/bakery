@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type AgentRow,
   agentRows,
@@ -61,7 +62,7 @@ const binding = (over: Partial<BindingFacts> = {}): BindingFacts => ({
 const rows = (bindings: BindingFacts[] = [binding()]): AgentRow[] =>
   agentRows(["claude", "codex"], bindings, []);
 
-Deno.test("a model's state is one word from its status and health", () => {
+test("a model's state is one word from its status and health", () => {
   assertEquals(modelState(route()), "working");
   assertEquals(modelState(route({ health: "degraded" })), "havingTrouble");
   assertEquals(modelState(route({ health: "open" })), "stopped");
@@ -75,7 +76,7 @@ Deno.test("a model's state is one word from its status and health", () => {
   assertEquals(modelState(route({ status: "revoked" })), "revoked");
 });
 
-Deno.test("only a working model is green and only a stopped one is red", () => {
+test("only a working model is green and only a stopped one is red", () => {
   assertEquals(modelTone("working"), "success");
   assertEquals(modelTone("havingTrouble"), "warning");
   assertEquals(modelTone("stopped"), "danger");
@@ -84,7 +85,7 @@ Deno.test("only a working model is green and only a stopped one is red", () => {
   assertEquals(modelTone("revoked"), "neutral");
 });
 
-Deno.test("a coding agent and its harness name each other, and one has no agent", () => {
+test("a coding agent and its harness name each other, and one has no agent", () => {
   assertEquals(agentOfHarness("claude_code"), "claude");
   assertEquals(agentOfHarness("codex"), "codex");
   assertEquals(agentOfHarness("pi"), "pi");
@@ -92,7 +93,7 @@ Deno.test("a coding agent and its harness name each other, and one has no agent"
   assertEquals(harnessOfAgent("claude"), "claude_code");
 });
 
-Deno.test("a machine's models are the ones tied to its own sign-ins", () => {
+test("a machine's models are the ones tied to its own sign-ins", () => {
   const mine = route();
   const theirs = route({ id: "x2", workerBindingId: OTHER_BINDING });
   const nobodys = route({ id: "x3", workerBindingId: null });
@@ -105,7 +106,7 @@ Deno.test("a machine's models are the ones tied to its own sign-ins", () => {
   assertEquals(modelsForMachine([mine], new Set()), []);
 });
 
-Deno.test("a model that is not in use is muted, and a revoked one says why it stays off", () => {
+test("a model that is not in use is muted, and a revoked one says why it stays off", () => {
   assertEquals(modelMuted(route()), false);
   assertEquals(modelMuted(route({ status: "disabled" })), true);
   assertEquals(modelMuted(route({ status: "revoked" })), true);
@@ -117,12 +118,12 @@ Deno.test("a model that is not in use is muted, and a revoked one says why it st
   });
 });
 
-Deno.test("a switch turns an active model off and a turned-off one on", () => {
+test("a switch turns an active model off and a turned-off one on", () => {
   assertEquals(statusAfterSwitch(route()), "disabled");
   assertEquals(statusAfterSwitch(route({ status: "disabled" })), "active");
 });
 
-Deno.test("a reason is shown only for a model in trouble, and unknown reasons stay unknown", () => {
+test("a reason is shown only for a model in trouble, and unknown reasons stay unknown", () => {
   assertEquals(reasonCode("rate_limited"), "rateLimited");
   assertEquals(
     reasonCode("reachable_inference_unverified"),
@@ -139,7 +140,7 @@ Deno.test("a reason is shown only for a model in trouble, and unknown reasons st
   );
 });
 
-Deno.test("the muted line under a model says why it is in trouble, or when it last answered", () => {
+test("the muted line under a model says why it is in trouble, or when it last answered", () => {
   const trouble = route({ health: "degraded" });
   assertEquals(
     modelNote(trouble, {
@@ -166,7 +167,7 @@ Deno.test("the muted line under a model says why it is in trouble, or when it la
   });
 });
 
-Deno.test("more than ten models get a search and a filter by coding agent", () => {
+test("more than ten models get a search and a filter by coding agent", () => {
   assertEquals(needsFilters(10), false);
   assertEquals(needsFilters(11), true);
   const list = [
@@ -189,7 +190,7 @@ Deno.test("more than ten models get a search and a filter by coding agent", () =
   );
 });
 
-Deno.test("the notice under the table is for a model turned off, not a revoked one", () => {
+test("the notice under the table is for a model turned off, not a revoked one", () => {
   assertEquals(
     turnedOffNotice([route(), route({ id: "d", status: "disabled" })])?.id,
     "d",
@@ -198,7 +199,7 @@ Deno.test("the notice under the table is for a model turned off, not a revoked o
   assertEquals(turnedOffNotice([]), null);
 });
 
-Deno.test("an empty list asks for a sign-in first when no coding agent is signed in", () => {
+test("an empty list asks for a sign-in first when no coding agent is signed in", () => {
   assertEquals(modelsEmpty(rows(), 0), "none");
   assertEquals(modelsEmpty(rows([]), 0), "signInFirst");
   assertEquals(
@@ -212,7 +213,7 @@ Deno.test("an empty list asks for a sign-in first when no coding agent is signed
   assertEquals(modelsEmpty(rows(), 2), null);
 });
 
-Deno.test("an agent can be chosen only while it is signed in here", () => {
+test("an agent can be chosen only while it is signed in here", () => {
   const list = rows();
   assertEquals(agentChoosable(list.find((r) => r.agent === "claude")!), true);
   assertEquals(agentChoosable(list.find((r) => r.agent === "codex")!), false);
@@ -235,7 +236,7 @@ const filled = (over: Partial<ModelDraft> = {}): ModelDraft => ({
   ...over,
 });
 
-Deno.test("a complete form sends the agent's own sign-in, and a harness, never a typed one", () => {
+test("a complete form sends the agent's own sign-in, and a harness, never a typed one", () => {
   const result = validateDraft(filled({ region: " eu-west " }), rows());
   assertEquals(result.ok, true);
   if (result.ok) {
@@ -255,7 +256,7 @@ Deno.test("a complete form sends the agent's own sign-in, and a harness, never a
   assertEquals(bare.ok && "region" in bare.input, false);
 });
 
-Deno.test("another provider is the typed one", () => {
+test("another provider is the typed one", () => {
   const result = validateDraft(
     filled({ provider: "", otherProvider: " newco " }),
     rows(),
@@ -267,7 +268,7 @@ Deno.test("another provider is the typed one", () => {
   );
 });
 
-Deno.test("a form that is plainly wrong says which field and why", () => {
+test("a form that is plainly wrong says which field and why", () => {
   const empty = validateDraft(EMPTY_DRAFT, rows());
   assertEquals(empty.ok, false);
   if (!empty.ok) {
@@ -297,12 +298,12 @@ Deno.test("a form that is plainly wrong says which field and why", () => {
   );
 });
 
-Deno.test("an agent that is not signed in cannot be the one a model is added for", () => {
+test("an agent that is not signed in cannot be the one a model is added for", () => {
   const result = validateDraft(filled({ agent: "codex" }), rows());
   assertEquals(!result.ok && result.errors.agent, "required");
 });
 
-Deno.test("the server's refusal of an address lands under the address field", () => {
+test("the server's refusal of an address lands under the address field", () => {
   assertEquals(
     createRefusal({ status: 422, issueCodes: ["provider_endpoint_invalid"] }),
     { kind: "field", field: "endpoint", error: "address" },
@@ -326,7 +327,7 @@ Deno.test("the server's refusal of an address lands under the address field", ()
   assertEquals(createRefusal(null), { kind: "failed" });
 });
 
-Deno.test("a refused switch says someone else changed the model, or that it failed", () => {
+test("a refused switch says someone else changed the model, or that it failed", () => {
   assertEquals(updateRefusal({ status: 412 }), "changed");
   assertEquals(
     updateRefusal({ status: 409, code: "STATE_CONFLICT" }),

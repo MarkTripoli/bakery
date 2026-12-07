@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   pointInTimeProjection,
   type StoredPointInTime,
@@ -15,7 +16,7 @@ const stored = (over: Partial<StoredPointInTime> = {}): StoredPointInTime => ({
   ...over,
 });
 
-Deno.test("before any save the switch reads off with no window", () => {
+test("before any save the switch reads off with no window", () => {
   assertEquals(pointInTimeProjection(null), {
     enabled: false,
     earliestRestorableAt: null,
@@ -26,13 +27,13 @@ Deno.test("before any save the switch reads off with no window", () => {
   });
 });
 
-Deno.test("on, with both bounds reported, the window is shown", () => {
+test("on, with both bounds reported, the window is shown", () => {
   const view = pointInTimeProjection(stored());
   assertEquals(view.earliestRestorableAt, "2026-11-20T03:00:00.000Z");
   assertEquals(view.latestRestorableAt, "2026-11-21T09:59:00.000Z");
 });
 
-Deno.test("off, or with a bound unknown, or inverted, there is no window: never a guess", () => {
+test("off, or with a bound unknown, or inverted, there is no window: never a guess", () => {
   for (
     const over of [
       { enabled: false },

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   cookieAttributeName,
   safeSetCookies,
@@ -10,7 +11,7 @@ function through(...cookies: string[]): string[] {
   return safeSetCookies(headers);
 }
 
-Deno.test("an attribute's name is what a browser reads: before the first =, trimmed of space and tabs, lower-cased", () => {
+test("an attribute's name is what a browser reads: before the first =, trimmed of space and tabs, lower-cased", () => {
   assertEquals(cookieAttributeName("Domain=x"), "domain");
   assertEquals(cookieAttributeName(" Domain =x"), "domain");
   assertEquals(cookieAttributeName("  domain= x"), "domain");
@@ -22,7 +23,7 @@ Deno.test("an attribute's name is what a browser reads: before the first =, trim
   assertEquals(cookieAttributeName("Subdomain=1"), "subdomain");
 });
 
-Deno.test("a cookie that names a Domain, in any spelling, never leaves the preview's own origin", () => {
+test("a cookie that names a Domain, in any spelling, never leaves the preview's own origin", () => {
   const dropped = [
     "a=1; Domain=localhost",
     "a=1; Domain =localhost",
@@ -43,7 +44,7 @@ Deno.test("a cookie that names a Domain, in any spelling, never leaves the previ
   ]);
 });
 
-Deno.test("every other cookie and attribute passes through exactly as the app sent it", () => {
+test("every other cookie and attribute passes through exactly as the app sent it", () => {
   const kept = [
     "mine=1; Path=/; HttpOnly; Secure; SameSite=Lax",
     "a=b; path=/x; max-age=5",

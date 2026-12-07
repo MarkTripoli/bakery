@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { DRAFT_WORKER_LAUNCHER } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
 import { readFile, stat } from "node:fs/promises";
@@ -6,7 +7,7 @@ import { readFile, stat } from "node:fs/promises";
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => readFile(new URL(path, root), "utf8");
 
-Deno.test("the launcher pins the worker module, cache and limits the server expects", async () => {
+test("the launcher pins the worker module, cache and limits the server expects", async () => {
   const script = await read("infra/draft-worker/launch.sh");
   // The server's constant is where the repository is mounted in the image.
   assertEquals(
@@ -84,7 +85,7 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
   );
 });
 
-Deno.test("the container starts the server through run-main.sh and grants nothing to run on its own", async () => {
+test("the container starts the server through run-main.sh and grants nothing to run on its own", async () => {
   const compose = await read("infra/compose.yaml");
   assert(
     compose.includes(
@@ -95,7 +96,7 @@ Deno.test("the container starts the server through run-main.sh and grants nothin
   assert(!/--allow-all|\s-A\s/.test(compose), "--allow-all");
 });
 
-Deno.test("the launcher runs the worker under the exec boundary with no network and its own host name", async () => {
+test("the launcher runs the worker under the exec boundary with no network and its own host name", async () => {
   const script = await read("infra/draft-worker/launch.sh");
   assertEquals(
     /^WORKER_BOUNDARY=(.+)$/m.exec(script)?.[1],
@@ -116,7 +117,7 @@ Deno.test("the launcher runs the worker under the exec boundary with no network 
   assert(!script.includes("unshare"), "a second namespace path");
 });
 
-Deno.test("the server container runs as the configured uid, default 1000, under the exec boundary's seccomp profile with every capability dropped", async () => {
+test("the server container runs as the configured uid, default 1000, under the exec boundary's seccomp profile with every capability dropped", async () => {
   const compose = await read("infra/compose.yaml");
   const start = compose.indexOf("\n  server:\n");
   assert(start >= 0, "no server service");

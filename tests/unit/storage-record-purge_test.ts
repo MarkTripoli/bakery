@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { PgDatabase } from "@bakery/persistence";
 import {
   completeStoragePurgeRequests,
@@ -6,7 +7,7 @@ import {
   validPurgeBatchSize,
 } from "../../apps/server/src/modules/knowledge/storage-record-purge.ts";
 
-Deno.test("purge batch sizes are bounded positive integers", () => {
+test("purge batch sizes are bounded positive integers", () => {
   assertEquals(
     [1, STORAGE_PURGE_MAX_REQUESTS, 10_000].map(validPurgeBatchSize),
     [true, true, true],
@@ -17,7 +18,7 @@ Deno.test("purge batch sizes are bounded positive integers", () => {
   );
 });
 
-Deno.test("an invalid batch size is refused before any query", async () => {
+test("an invalid batch size is refused before any query", async () => {
   const database = {
     query: () => {
       throw new Error("must not query");

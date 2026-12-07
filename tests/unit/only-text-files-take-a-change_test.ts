@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { takesTextChange } from "../../packages/contracts/src/task-target-types.ts";
 
-Deno.test("only text and Markdown files take a change (#446)", () => {
+test("only text and Markdown files take a change (#446)", () => {
   assertEquals(
     [
       "text/markdown",

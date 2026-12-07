@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   formatIpAddress,
   parseIpAddress,
@@ -21,7 +22,7 @@ function xff(...lines: string[]): Headers {
 
 const trusted = parseTrustedProxyCidrs("10.0.0.0/8, 192.168.1.7, fd00::/8");
 
-Deno.test("an unset trusted list or an untrusted peer yields the peer and ignores the header", () => {
+test("an unset trusted list or an untrusted peer yields the peer and ignores the header", () => {
   const remote = peer("203.0.113.9");
   const spoof = xff("198.51.100.1");
   assertEquals(resolveClientAddress(remote, spoof, undefined), remote);
@@ -31,14 +32,14 @@ Deno.test("an unset trusted list or an untrusted peer yields the peer and ignore
   assertEquals(resolveClientAddress(unparsable, spoof, trusted), unparsable);
 });
 
-Deno.test("a trusted peer with an absent or blank header yields the peer", () => {
+test("a trusted peer with an absent or blank header yields the peer", () => {
   const proxy = peer("10.1.2.3");
   assertEquals(resolveClientAddress(proxy, new Headers(), trusted), proxy);
   assertEquals(resolveClientAddress(proxy, xff(""), trusted), proxy);
   assertEquals(resolveClientAddress(proxy, xff("   "), trusted), proxy);
 });
 
-Deno.test("a malformed entry anywhere in the chain yields the peer", () => {
+test("a malformed entry anywhere in the chain yields the peer", () => {
   const proxy = peer("10.1.2.3");
   for (
     const line of [
@@ -60,7 +61,7 @@ Deno.test("a malformed entry anywhere in the chain yields the peer", () => {
   }
 });
 
-Deno.test("the walk takes the first untrusted entry from the right and ignores spoofed entries left of it", () => {
+test("the walk takes the first untrusted entry from the right and ignores spoofed entries left of it", () => {
   const proxy = peer("10.1.2.3");
   assertEquals(
     resolveClientAddress(proxy, xff("198.51.100.1"), trusted).hostname,
@@ -87,7 +88,7 @@ Deno.test("the walk takes the first untrusted entry from the right and ignores s
   );
 });
 
-Deno.test("a chain made only of trusted addresses resolves to the leftmost entry", () => {
+test("a chain made only of trusted addresses resolves to the leftmost entry", () => {
   const proxy = peer("10.1.2.3");
   assertEquals(
     resolveClientAddress(proxy, xff("10.0.0.5, 10.0.0.6"), trusted).hostname,
@@ -100,7 +101,7 @@ Deno.test("a chain made only of trusted addresses resolves to the leftmost entry
   );
 });
 
-Deno.test("multiple header lines are joined and walked as one chain", () => {
+test("multiple header lines are joined and walked as one chain", () => {
   const proxy = peer("10.1.2.3");
   assertEquals(
     resolveClientAddress(
@@ -122,7 +123,7 @@ Deno.test("multiple header lines are joined and walked as one chain", () => {
   );
 });
 
-Deno.test("IPv6 peers and clients resolve in canonical form", () => {
+test("IPv6 peers and clients resolve in canonical form", () => {
   const proxy = peer("fd00::1");
   assertEquals(
     resolveClientAddress(
@@ -143,7 +144,7 @@ Deno.test("IPv6 peers and clients resolve in canonical form", () => {
   );
 });
 
-Deno.test("IPv4-mapped IPv6 addresses are normalised for peers, entries and ranges", () => {
+test("IPv4-mapped IPv6 addresses are normalised for peers, entries and ranges", () => {
   // Mapped peer matches the IPv4 range.
   assertEquals(
     resolveClientAddress(peer("::ffff:10.1.2.3"), xff("198.51.100.1"), trusted)
@@ -190,7 +191,7 @@ Deno.test("IPv4-mapped IPv6 addresses are normalised for peers, entries and rang
   );
 });
 
-Deno.test("address parsing and formatting follow the canonical forms", () => {
+test("address parsing and formatting follow the canonical forms", () => {
   assertEquals(parseIpAddress("10.0.0.1")?.family, 4);
   assertEquals(parseIpAddress("::ffff:10.0.0.1"), parseIpAddress("10.0.0.1"));
   assertEquals(parseIpAddress("2001:db8::1")?.family, 6);
@@ -210,7 +211,7 @@ Deno.test("address parsing and formatting follow the canonical forms", () => {
   }
 });
 
-Deno.test("trusted proxy parsing masks host bits and rejects junk, bad prefixes and long lists", () => {
+test("trusted proxy parsing masks host bits and rejects junk, bad prefixes and long lists", () => {
   assertEquals(parseTrustedProxyCidrs("10.1.2.3/8"), [
     { family: 4, network: 10n << 24n, prefix: 8 },
   ]);
@@ -256,7 +257,7 @@ Deno.test("trusted proxy parsing masks host bits and rejects junk, bad prefixes 
   );
 });
 
-Deno.test("runtime config exposes trusted proxies for the server only and flags invalid values", () => {
+test("runtime config exposes trusted proxies for the server only and flags invalid values", () => {
   const base = {
     BAKERY_ENV: "test",
     BAKERY_APP_DATABASE_URL: "postgres://u:p@db.test:5432/bakery",

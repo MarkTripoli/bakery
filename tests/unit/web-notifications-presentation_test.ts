@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   bellAccessibleName,
   bellStatusOf,
@@ -27,7 +28,7 @@ const KINDS = [
   "document_version",
 ] as const;
 
-Deno.test("an unknown count is never drawn as zero", () => {
+test("an unknown count is never drawn as zero", () => {
   // The bell's hollow ring exists for exactly this: a confident 0 that later
   // turns out wrong is worse than admitting the number is not known yet.
   assertEquals(bellStatusOf(null), { state: "unknown" });
@@ -39,7 +40,7 @@ Deno.test("an unknown count is never drawn as zero", () => {
   assertEquals(bellStatusOf(128), { state: "unread", count: 128 });
 });
 
-Deno.test("every kind has wording, and every string exists in the catalog", () => {
+test("every kind has wording, and every string exists in the catalog", () => {
   assertEquals(Object.keys(NOTIFICATION_COPY).sort(), [...KINDS].sort());
   for (const kind of KINDS) {
     const copy = NOTIFICATION_COPY[kind];
@@ -59,7 +60,7 @@ Deno.test("every kind has wording, and every string exists in the catalog", () =
   }
 });
 
-Deno.test("the kinds with no person behind them draw an event tile", () => {
+test("the kinds with no person behind them draw an event tile", () => {
   // A person caused the first three; the rest are the system reporting itself,
   // so the actor lane must not pretend there is an avatar.
   for (const kind of ["mention", "comment_mention", "comment"] as const) {
@@ -81,14 +82,14 @@ Deno.test("the kinds with no person behind them draw an event tile", () => {
   }
 });
 
-Deno.test("only the two mention kinds reach the Mentions view", () => {
+test("only the two mention kinds reach the Mentions view", () => {
   assertEquals(
     KINDS.filter(isMentionKind),
     ["mention", "comment_mention"],
   );
 });
 
-Deno.test("the views are exactly the contract's three spellings", () => {
+test("the views are exactly the contract's three spellings", () => {
   assertEquals([...NOTIFICATION_VIEWS], ["all", "unread", "mentions"]);
   for (const view of NOTIFICATION_VIEWS) assert(isNotificationView(view));
   for (const other of ["", "archived", "ALL", null, 3, undefined]) {
@@ -96,7 +97,7 @@ Deno.test("the views are exactly the contract's three spellings", () => {
   }
 });
 
-Deno.test("day groups follow the viewer's calendar, not the server's", () => {
+test("day groups follow the viewer's calendar, not the server's", () => {
   // A date built at local midnight must land in that local day whatever the
   // host time zone is, which is why this is compared as a group and not as a
   // raw timestamp.
@@ -116,7 +117,7 @@ Deno.test("day groups follow the viewer's calendar, not the server's", () => {
   assertEquals(dayGroupOf(daysAgo(-1), now), "today");
 });
 
-Deno.test("grouping keeps newest-first order and drops empty headings", () => {
+test("grouping keeps newest-first order and drops empty headings", () => {
   const now = new Date();
   const at = (n: number, id: string) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
@@ -142,7 +143,7 @@ Deno.test("grouping keeps newest-first order and drops empty headings", () => {
   ]);
 });
 
-Deno.test("the bell's name carries the true count, not the drawn cap", () => {
+test("the bell's name carries the true count, not the drawn cap", () => {
   // The badge is a drawn cap ("99+"), so the name is the only place the real
   // number survives. Both ways the bell reaches the screen take the name from
   // here, so a screen reader hears the count on a phone and on a desktop
@@ -188,7 +189,7 @@ Deno.test("the bell's name carries the true count, not the drawn cap", () => {
   );
 });
 
-Deno.test("a stopped row keeps the first sentence of the stored reason (#429)", () => {
+test("a stopped row keeps the first sentence of the stored reason (#429)", () => {
   assertEquals(
     firstSentence(
       "The plan needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.",

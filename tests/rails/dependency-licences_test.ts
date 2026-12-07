@@ -1,5 +1,10 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   checkReport,
   type Entry,
@@ -62,7 +67,7 @@ const gate = (entries: Entry[], policy: Policy, extra: Locked[] = []) =>
     rescan: null,
   });
 
-Deno.test("committed report passes the offline gate (set parity and policy)", async () => {
+test("committed report passes the offline gate (set parity and policy)", async () => {
   const lockText = await readFile(`${root}pnpm-lock.yaml`, "utf8");
   const denoText = await readFile(`${root}deno.lock`, "utf8");
   const result = checkReport({
@@ -77,7 +82,7 @@ Deno.test("committed report passes the offline gate (set parity and policy)", as
   assertStringIncludes(result.notes.join("\n"), "re-scan skipped");
 });
 
-Deno.test("report holds no home path, absolute path or email address", async () => {
+test("report holds no home path, absolute path or email address", async () => {
   const report = await loadReport();
   const text = JSON.stringify(report);
   assert(!text.includes("/home/"), "report contains /home/");
@@ -106,26 +111,26 @@ Deno.test("report holds no home path, absolute path or email address", async () 
   }
 });
 
-Deno.test("email pattern ignores package specs but catches addresses", () => {
+test("email pattern ignores package specs but catches addresses", () => {
   assert(!emailPattern.test("@scope/name@1.2.3"));
   assert(!emailPattern.test("name@1.2.3"));
   assert(emailPattern.test("a@b.example"));
 });
 
-Deno.test("allowed entry passes silently", () => {
+test("allowed entry passes silently", () => {
   const result = gate([entry("ok", "MIT", "allowed")], basePolicy);
   assert(result.ok);
   assertEquals(result.pending, []);
 });
 
-Deno.test("OR passes with one allowed option, AND needs every term", () => {
+test("OR passes with one allowed option, AND needs every term", () => {
   assert(gate([entry("a", "(MIT OR GPL-3.0-only)", "allowed")], basePolicy).ok);
   assert(
     !gate([entry("b", "(MIT AND GPL-3.0-only)", "allowed")], basePolicy).ok,
   );
 });
 
-Deno.test("exception entry passes silently", () => {
+test("exception entry passes silently", () => {
   const policy: Policy = {
     ...basePolicy,
     exceptions: [{
@@ -140,7 +145,7 @@ Deno.test("exception entry passes silently", () => {
   assertEquals(result.pending, []);
 });
 
-Deno.test("pendingOwnerDecision entry passes and is printed", () => {
+test("pendingOwnerDecision entry passes and is printed", () => {
   const policy: Policy = {
     ...basePolicy,
     pendingOwnerDecision: [{
@@ -160,13 +165,13 @@ Deno.test("pendingOwnerDecision entry passes and is printed", () => {
   ]);
 });
 
-Deno.test("unlisted non-allowed licence fails and names policy.json", () => {
+test("unlisted non-allowed licence fails and names policy.json", () => {
   const result = gate([entry("bad", "GPL-3.0-only", "unresolved")], basePolicy);
   assert(!result.ok);
   assertStringIncludes(result.failures.join("\n"), "policy.json");
 });
 
-Deno.test("a different version of a pending package is not covered", () => {
+test("a different version of a pending package is not covered", () => {
   const policy: Policy = {
     ...basePolicy,
     pendingOwnerDecision: [{
@@ -183,7 +188,7 @@ Deno.test("a different version of a pending package is not covered", () => {
   assert(!result.ok);
 });
 
-Deno.test("extra lockfile name@version fails and names pnpm licences:audit", () => {
+test("extra lockfile name@version fails and names pnpm licences:audit", () => {
   const result = gate([entry("ok", "MIT", "allowed")], basePolicy, [
     { ecosystem: "pnpm", name: "new-dep", version: "9.9.9" },
   ]);
@@ -192,7 +197,7 @@ Deno.test("extra lockfile name@version fails and names pnpm licences:audit", () 
   assertStringIncludes(result.failures.join("\n"), "new-dep@9.9.9");
 });
 
-Deno.test("same name@version set with different lockfile bytes passes", async () => {
+test("same name@version set with different lockfile bytes passes", async () => {
   const text = await readFile(`${root}pnpm-lock.yaml`, "utf8");
   const changed = text.replace(
     "lockfileVersion: '9.0'",
@@ -202,7 +207,7 @@ Deno.test("same name@version set with different lockfile bytes passes", async ()
   assertEquals(parsePnpmLock(changed), parsePnpmLock(text));
 });
 
-Deno.test("the licence inventory includes dependencies from both pnpm lockfile documents", () => {
+test("the licence inventory includes dependencies from both pnpm lockfile documents", () => {
   const lock = [
     "---",
     "lockfileVersion: '9.0'",
@@ -223,7 +228,7 @@ Deno.test("the licence inventory includes dependencies from both pnpm lockfile d
   ]);
 });
 
-Deno.test("a package key that does not parse fails instead of being skipped", () => {
+test("a package key that does not parse fails instead of being skipped", () => {
   const lock = [
     "lockfileVersion: '9.0'",
     "",

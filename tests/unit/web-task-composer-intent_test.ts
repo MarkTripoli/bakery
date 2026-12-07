@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   classifyFailure,
   clearIntent,
@@ -50,7 +51,7 @@ const submission: ComposerSubmission = {
   },
 };
 
-Deno.test("composer intent keys are scoped to organization and principal", () => {
+test("composer intent keys are scoped to organization and principal", () => {
   assertEquals(
     composerIntentKey(organizationId, principalId),
     `bakery.taskComposer.intent:${organizationId}:${principalId}`,
@@ -69,12 +70,12 @@ Deno.test("composer intent keys are scoped to organization and principal", () =>
   );
 });
 
-Deno.test("task and run idempotency keys derive from one intent", () => {
+test("task and run idempotency keys derive from one intent", () => {
   assertEquals(taskIdempotencyKey(firstIntent), `${firstIntent}:task`);
   assertEquals(runIdempotencyKey(firstIntent), `${firstIntent}:run`);
 });
 
-Deno.test("an intent is minted once and survives a reload with its frozen bodies", () => {
+test("an intent is minted once and survives a reload with its frozen bodies", () => {
   const store = new MemoryStore();
   const key = composerIntentKey(organizationId, principalId);
   const first = loadIntent<ComposerSubmission>(store, key, () => firstIntent);
@@ -98,7 +99,7 @@ Deno.test("an intent is minted once and survives a reload with its frozen bodies
   assertEquals(reloaded, { intent: firstIntent, submission });
 });
 
-Deno.test("another principal or organization gets its own intent", () => {
+test("another principal or organization gets its own intent", () => {
   const store = new MemoryStore();
   const mine = loadIntent(
     store,
@@ -115,7 +116,7 @@ Deno.test("another principal or organization gets its own intent", () => {
   assertEquals(store.values.size, 2);
 });
 
-Deno.test("clearing on success or discard makes the next draft mint a new intent", () => {
+test("clearing on success or discard makes the next draft mint a new intent", () => {
   const store = new MemoryStore();
   const key = composerIntentKey(organizationId, principalId);
   loadIntent(store, key, () => firstIntent);
@@ -128,7 +129,7 @@ Deno.test("clearing on success or discard makes the next draft mint a new intent
   );
 });
 
-Deno.test("a damaged or foreign stored value is replaced, not trusted", () => {
+test("a damaged or foreign stored value is replaced, not trusted", () => {
   const store = new MemoryStore();
   const key = composerIntentKey(organizationId, principalId);
   for (
@@ -148,7 +149,7 @@ Deno.test("a damaged or foreign stored value is replaced, not trusted", () => {
   }
 });
 
-Deno.test("blocked or missing storage degrades to an in-memory intent", () => {
+test("blocked or missing storage degrades to an in-memory intent", () => {
   const blocked: IntentStore = {
     getItem() {
       throw new DOMException("denied", "SecurityError");
@@ -170,7 +171,7 @@ Deno.test("blocked or missing storage degrades to an in-memory intent", () => {
   clearIntent(undefined, key);
 });
 
-Deno.test("failures that leave the outcome open are replayed; the rest are definitive", () => {
+test("failures that leave the outcome open are replayed; the rest are definitive", () => {
   const problem = (status: number, code: string, retryable = false) => ({
     kind: "problem" as const,
     problem: { status, code, retryable },

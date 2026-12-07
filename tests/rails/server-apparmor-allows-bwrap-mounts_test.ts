@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 const profile = await readFile(
   new URL("../../infra/exec-boundary/apparmor/bakery-server", import.meta.url),
@@ -33,7 +34,7 @@ function mountOptionsFor(target: string): string[] {
   );
 }
 
-Deno.test("the server profile allows exactly the mount options bwrap uses on / and below", () => {
+test("the server profile allows exactly the mount options bwrap uses on / and below", () => {
   for (const target of ["/", "/**"]) {
     assertEquals(
       mountOptionsFor(target).toSorted(),
@@ -43,7 +44,7 @@ Deno.test("the server profile allows exactly the mount options bwrap uses on / a
   }
 });
 
-Deno.test("the server profile allows bwrap's devpts mount", () => {
+test("the server profile allows bwrap's devpts mount", () => {
   assert(
     profile.split("\n").some((line) =>
       line.trim() === "mount fstype=devpts -> /**,"

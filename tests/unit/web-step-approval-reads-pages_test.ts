@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { stepsUntilWaiting } from "../../apps/web/src/pages/task-step-approval/steps-until-waiting.ts";
 
 type Step = { stepKey: string; status: string };
@@ -26,7 +27,7 @@ const readerOf =
     return Promise.resolve(pages[cursor ?? "first"]!);
   };
 
-Deno.test("the approval page reads on to the page that holds the waiting step and names a lean sign-off from every page it read (#429)", async () => {
+test("the approval page reads on to the page that holds the waiting step and names a lean sign-off from every page it read (#429)", async () => {
   const cursors: (string | undefined)[] = [];
   const read = await stepsUntilWaiting(readerOf(cursors));
   assertEquals(cursors, [undefined, "second"]);
@@ -37,7 +38,7 @@ Deno.test("the approval page reads on to the page that holds the waiting step an
   );
 });
 
-Deno.test("the approval page stops reading once a page holds a waiting step (#429)", async () => {
+test("the approval page stops reading once a page holds a waiting step (#429)", async () => {
   const cursors: (string | undefined)[] = [];
   const read = await stepsUntilWaiting((cursor) => {
     cursors.push(cursor);

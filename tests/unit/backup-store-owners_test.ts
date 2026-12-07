@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -152,7 +153,7 @@ function storeCovering(path: string): StoreDefinition | undefined {
   );
 }
 
-Deno.test("every store names at least one owner, each a real module", () => {
+test("every store names at least one owner, each a real module", () => {
   for (const store of STORES) {
     const owners = store.owners;
     assert(owners.length > 0, `${store.id} names no owner`);
@@ -170,7 +171,7 @@ Deno.test("every store names at least one owner, each a real module", () => {
   }
 });
 
-Deno.test("every module that writes Postgres tables owns a Postgres store", () => {
+test("every module that writes Postgres tables owns a Postgres store", () => {
   const modules = [
     ...migrationModules("apps"),
     ...migrationModules("packages"),
@@ -187,7 +188,7 @@ Deno.test("every module that writes Postgres tables owns a Postgres store", () =
   }
 });
 
-Deno.test("every host state path is in a store or left out on purpose", () => {
+test("every host state path is in a store or left out on purpose", () => {
   const paths = hostStatePaths();
   assertEquals(paths, [
     "/var/lib/bakery/backup-runner",
@@ -227,7 +228,7 @@ Deno.test("every host state path is in a store or left out on purpose", () => {
   );
 });
 
-Deno.test("state paths are found through literals, state variables and mounts", () => {
+test("state paths are found through literals, state variables and mounts", () => {
   assertEquals(
     statePathsIn(
       'dir=/var/lib/bakery\nmkdir -p "$dir/attachments" "${dir}/a/b.json"\ncp /var/lib/bakery/{x,y} "$dir"/z/*\nmktemp /var/lib/bakery/w/.p-XX $dir/q-$stamp',
@@ -245,7 +246,7 @@ Deno.test("state paths are found through literals, state variables and mounts", 
   assert(composeHostPaths().includes("/var/lib/bakery/redis"));
 });
 
-Deno.test("every store path is a host path the product writes", () => {
+test("every store path is a host path the product writes", () => {
   const written = new Set(hostStatePaths());
   for (const store of STORES) {
     for (const path of store.paths) {

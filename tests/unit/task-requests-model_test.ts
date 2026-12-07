@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   actionOf,
   orderedRequests,
@@ -36,7 +37,7 @@ const request = (
   ...extra,
 });
 
-Deno.test("each open request has the action its target allows", () => {
+test("each open request has the action its target allows", () => {
   const id = "00000000-0000-4000-8000-000000000009";
   assertEquals(
     [
@@ -51,7 +52,7 @@ Deno.test("each open request has the action its target allows", () => {
   );
 });
 
-Deno.test("a closed request offers nothing", () => {
+test("a closed request offers nothing", () => {
   for (const status of ["answered", "handled", "expired", "withdrawn"]) {
     assertEquals(
       actionOf(request({ status: status as RunRequestResponse["status"] })),
@@ -61,7 +62,7 @@ Deno.test("a closed request offers nothing", () => {
   }
 });
 
-Deno.test("what needs doing comes first, then news, then closed", () => {
+test("what needs doing comes first, then news, then closed", () => {
   const ids = orderedRequests([
     request({ id: "news", createdAt: "2026-01-04T00:00:00.000Z" }),
     request({
@@ -85,7 +86,7 @@ Deno.test("what needs doing comes first, then news, then closed", () => {
   assertEquals(ids, ["new-open", "old-open", "news", "closed"]);
 });
 
-Deno.test("every open request shows and only the latest closed ones", () => {
+test("every open request shows and only the latest closed ones", () => {
   const open = Array.from(
     { length: 8 },
     (_, at) => request({ id: `open-${at}` }),
@@ -99,7 +100,7 @@ Deno.test("every open request shows and only the latest closed ones", () => {
   assertEquals(shown.length, 13);
 });
 
-Deno.test("the closed ones kept are the ones closed last", () => {
+test("the closed ones kept are the ones closed last", () => {
   const closed = Array.from({ length: 6 }, (_, at) =>
     request({
       id: `closed-${at}`,

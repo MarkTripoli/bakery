@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createInput,
   EMPTY_START_FORM,
@@ -43,7 +44,7 @@ const refusal = (
   },
 });
 
-Deno.test("a subject value reads back as its kind and id, and nothing else does", () => {
+test("a subject value reads back as its kind and id, and nothing else does", () => {
   assertEquals(subjectOf(subjectValue({ kind: "agent", id: "a1" })), {
     kind: "agent",
     id: "a1",
@@ -53,7 +54,7 @@ Deno.test("a subject value reads back as its kind and id, and nothing else does"
   assertEquals(subjectOf("workflow:"), null);
 });
 
-Deno.test("only a check that is turned on can be chosen; a scorer read by a model never can", () => {
+test("only a check that is turned on can be chosen; a scorer read by a model never can", () => {
   assertEquals(isCheck({ evaluatorType: "deterministic" }), true);
   assertEquals(isCheck({ evaluatorType: "model" }), false);
   assertEquals(
@@ -67,11 +68,11 @@ Deno.test("only a check that is turned on can be chosen; a scorer read by a mode
   assertEquals(isUsable({ evaluatorType: "model", enabled: true }), false);
 });
 
-Deno.test("a complete form has no problems", () => {
+test("a complete form has no problems", () => {
   assertEquals(startProblems(filled, checks), {});
 });
 
-Deno.test("each empty choice is named under its own field", () => {
+test("each empty choice is named under its own field", () => {
   assertEquals(startProblems(EMPTY_START_FORM, checks), {
     subject: "chooseSubject",
     dataset: "chooseDataset",
@@ -83,7 +84,7 @@ Deno.test("each empty choice is named under its own field", () => {
   assertEquals(startProblems(filled, []), { scorers: "noChecks" });
 });
 
-Deno.test("repeats are a whole number from 1 to 5", () => {
+test("repeats are a whole number from 1 to 5", () => {
   assertEquals(repeatsOf({ ...filled, repeats: "5" }), 5);
   assertEquals(repeatsOf({ ...filled, repeats: "6" }), null);
   assertEquals(repeatsOf({ ...filled, repeats: "0" }), null);
@@ -94,7 +95,7 @@ Deno.test("repeats are a whole number from 1 to 5", () => {
   );
 });
 
-Deno.test("a share gate needs a whole percent from 1 to 100, and is not checked for the every-result gate", () => {
+test("a share gate needs a whole percent from 1 to 100, and is not checked for the every-result gate", () => {
   assertEquals(startProblems({ ...filled, rate: "abc" }, checks), {});
   assertEquals(
     startProblems({ ...filled, gate: "rate", rate: "0" }, checks).rate,
@@ -110,7 +111,7 @@ Deno.test("a share gate needs a whole percent from 1 to 100, and is not checked 
   );
 });
 
-Deno.test("a spending limit is empty or an amount above 0 and up to 200 dollars", () => {
+test("a spending limit is empty or an amount above 0 and up to 200 dollars", () => {
   assertEquals(startProblems({ ...filled, stopAt: "" }, checks), {});
   assertEquals(startProblems({ ...filled, stopAt: "12.50" }, checks), {});
   assertEquals(startProblems({ ...filled, stopAt: "200" }, checks), {});
@@ -122,7 +123,7 @@ Deno.test("a spending limit is empty or an amount above 0 and up to 200 dollars"
   }
 });
 
-Deno.test("the request names the exact version, every result passing by default, and omits an empty limit", () => {
+test("the request names the exact version, every result passing by default, and omits an empty limit", () => {
   assertEquals(createInput(filled), {
     datasetId: "d1",
     candidate: { kind: "workflowVersion", id: "w1", version: 6 },
@@ -132,7 +133,7 @@ Deno.test("the request names the exact version, every result passing by default,
   });
 });
 
-Deno.test("an agent is pinned as an agent version, a share gate sends a fraction, and a limit is sent as typed", () => {
+test("an agent is pinned as an agent version, a share gate sends a fraction, and a limit is sent as typed", () => {
   assertEquals(
     createInput({
       ...filled,
@@ -155,7 +156,7 @@ Deno.test("an agent is pinned as an agent version, a share gate sends a fraction
   );
 });
 
-Deno.test("the measurement count multiplies the factors and the summary leaves out a factor of one", () => {
+test("the measurement count multiplies the factors and the summary leaves out a factor of one", () => {
   assertEquals(measurementCount({ cases: 5, scorers: 2, repeats: 3 }), 30);
   assertEquals(
     summaryFactors({ cases: 5, scorers: 1, repeats: 1 }).map((factor) =>
@@ -178,7 +179,7 @@ const known = {
   knownScorerIds: ["s1"],
 };
 
-Deno.test("a refusal is read from the server's issue path and code", () => {
+test("a refusal is read from the server's issue path and code", () => {
   assertEquals(
     startRefusal(
       refusal(422, [{ path: "/datasetId", message: "batch_too_large" }]),
@@ -205,7 +206,7 @@ Deno.test("a refusal is read from the server's issue path and code", () => {
   assertEquals(startRefusal(new Error("boom"), known), { field: null });
 });
 
-Deno.test("a 404 lands on whichever list no longer holds the chosen id", () => {
+test("a 404 lands on whichever list no longer holds the chosen id", () => {
   assertEquals(
     startRefusal(refusal(404), { ...known, knownDatasetIds: ["d2"] }),
     { field: "dataset", problem: "datasetGone", reload: true },
@@ -225,7 +226,7 @@ Deno.test("a 404 lands on whichever list no longer holds the chosen id", () => {
   assertEquals(startRefusal(refusal(404), known), { field: null });
 });
 
-Deno.test("only a run that is waiting or running has measurements still to make", () => {
+test("only a run that is waiting or running has measurements still to make", () => {
   const batch = (
     state: string,
     requiredCount: number,
@@ -242,7 +243,7 @@ Deno.test("only a run that is waiting or running has measurements still to make"
   assertEquals(pendingMeasurements(batch("running", 10, 12)), 0);
 });
 
-Deno.test("the next batch is at most what one call measures", () => {
+test("the next batch is at most what one call measures", () => {
   assertEquals(nextBatchSize(4), 4);
   assertEquals(nextBatchSize(2000), 2000);
   assertEquals(nextBatchSize(5000), 2000);
@@ -258,7 +259,7 @@ const run = {
 };
 const sets = [{ id: "d1" }];
 
-Deno.test("Run again fills the form from the run: what, version, set, checks, gate, repeats", () => {
+test("Run again fills the form from the run: what, version, set, checks, gate, repeats", () => {
   assertEquals(startFormFrom(run, sets, [{ id: "s1" }]), {
     subject: subjectValue({ kind: "workflow", id: "w1" }),
     version: "6",
@@ -271,7 +272,7 @@ Deno.test("Run again fills the form from the run: what, version, set, checks, ga
   });
 });
 
-Deno.test("Run again keeps a share gate and its percent, and every pass when the run sets no rate", () => {
+test("Run again keeps a share gate and its percent, and every pass when the run sets no rate", () => {
   const gate = (minPassRate: number | null) => {
     const form = startFormFrom({ ...run, minPassRate }, sets, [{ id: "s1" }]);
     return [form.gate, form.rate];
@@ -281,20 +282,20 @@ Deno.test("Run again keeps a share gate and its percent, and every pass when the
   assertEquals(gate(null), ["all", "80"]);
 });
 
-Deno.test("Run again drops a scorer that can no longer be used and a set that no longer exists", () => {
+test("Run again drops a scorer that can no longer be used and a set that no longer exists", () => {
   assertEquals(startFormFrom(run, sets, []).scorerIds, []);
   const gone = startFormFrom(run, [], [{ id: "s1" }]);
   assertEquals([gone.datasetId, gone.repeats], ["", "3"]);
 });
 
-Deno.test("Run again reads repeats from the run and leaves 1 for a count outside 1 to 5", () => {
+test("Run again reads repeats from the run and leaves 1 for a count outside 1 to 5", () => {
   const repeats = (repetitions: number) =>
     startFormFrom({ ...run, repetitions }, sets, [{ id: "s1" }]).repeats;
   assertEquals([repeats(1), repeats(2), repeats(5)], ["1", "2", "5"]);
   assertEquals([repeats(0), repeats(6), repeats(2.5)], ["1", "1", "1"]);
 });
 
-Deno.test("Run again carries the spending limit without trailing zeros, and nothing when there was none", () => {
+test("Run again carries the spending limit without trailing zeros, and nothing when there was none", () => {
   const stopAt = (limitUsd: string | null) =>
     startFormFrom({ ...run, budget: { limitUsd } }, sets, [{ id: "s1" }])
       .stopAt;
@@ -305,7 +306,7 @@ Deno.test("Run again carries the spending limit without trailing zeros, and noth
   ]);
 });
 
-Deno.test("Run again leaves what and version empty for a pin it cannot read", () => {
+test("Run again leaves what and version empty for a pin it cannot read", () => {
   const form = startFormFrom({ ...run, candidate: { kind: "x" } }, sets, [{
     id: "s1",
   }]);

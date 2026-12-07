@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { stepPassesOf } from "../../apps/server/src/modules/workflow-adapter/step-passes.ts";
 
 const action = (id: string) => ({
@@ -38,7 +39,7 @@ const frozen = {
   },
 };
 
-Deno.test("a step key reads back as the loops the frozen plan puts it in", () => {
+test("a step key reads back as the loops the frozen plan puts it in", () => {
   const passes = stepPassesOf(frozen);
   assertEquals(passes("files@2.fixes@3.repair"), [
     { loop: "forEach", pass: 2, max: 5 },
@@ -50,7 +51,7 @@ Deno.test("a step key reads back as the loops the frozen plan puts it in", () =>
   assertEquals(passes("team@3.writer"), [{ loop: "route", pass: 3, max: 4 }]);
 });
 
-Deno.test("the turn a step was sent to decide on says so, whichever turn that is", () => {
+test("the turn a step was sent to decide on says so, whichever turn that is", () => {
   const passes = stepPassesOf(frozen, {
     deciding: new Set(["team@2.writer", "files@2.fixes@3.repair"]),
   });
@@ -64,7 +65,7 @@ Deno.test("the turn a step was sent to decide on says so, whichever turn that is
   ]);
 });
 
-Deno.test("a turn the gates sent the work to names what it was heading for", () => {
+test("a turn the gates sent the work to names what it was heading for", () => {
   const passes = stepPassesOf(frozen, {
     deciding: new Set(["team@3.writer"]),
     gatedFor: new Map([["team@2.writer", "done"], ["team@3.writer", "done"]]),
@@ -91,7 +92,7 @@ Deno.test("a turn the gates sent the work to names what it was heading for", () 
   assertEquals(passes("team@1.writer"), [{ loop: "route", pass: 1, max: 4 }]);
 });
 
-Deno.test("a key outside every loop, or one the plan cannot place, has no passes", () => {
+test("a key outside every loop, or one the plan cannot place, has no passes", () => {
   assertEquals(stepPassesOf(frozen)("publish"), []);
   assertEquals(stepPassesOf(frozen)(null), []);
   assertEquals(stepPassesOf(frozen)("gone@1.writer"), []);
@@ -99,7 +100,7 @@ Deno.test("a key outside every loop, or one the plan cannot place, has no passes
   assertEquals(stepPassesOf(null)("team@1.writer"), []);
 });
 
-Deno.test("a loop over plan phases names every step of a time round with the phase it builds (#429)", () => {
+test("a loop over plan phases names every step of a time round with the phase it builds (#429)", () => {
   const retries = { number: 2, total: 4, title: "Show retries" };
   const passes = stepPassesOf(frozen, {
     builtPhases: new Map([["files@2.fixes@0.draft", retries]]),
@@ -113,7 +114,7 @@ Deno.test("a loop over plan phases names every step of a time round with the pha
   ]);
 });
 
-Deno.test("a team turn says what stands behind it when the seat has stopped before", () => {
+test("a team turn says what stands behind it when the seat has stopped before", () => {
   const passes = stepPassesOf(frozen, {
     stuck: new Map([
       ["team@2.writer", { extraTurn: true as const, ifStuck: "fail" as const }],

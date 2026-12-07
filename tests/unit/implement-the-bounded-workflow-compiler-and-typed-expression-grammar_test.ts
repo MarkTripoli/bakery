@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   allocateStepKey,
   canonicalJson,
@@ -85,7 +86,7 @@ const parseReferenceText = (
   ...args: Parameters<typeof rawParseReferenceText>
 ) => recordCodes(rawParseReferenceText(...args));
 
-Deno.test("parseDuration converts bounded literals to milliseconds", () => {
+test("parseDuration converts bounded literals to milliseconds", () => {
   const table: [string, number | null][] = [
     ["0s", 0],
     ["500ms", 500],
@@ -112,7 +113,7 @@ Deno.test("parseDuration converts bounded literals to milliseconds", () => {
   assertEquals(WORKFLOW_COMPILER_LIMITS.durationMaxMs, 86_400_000);
 });
 
-Deno.test("pointerOf escapes segments and truncates at the first unsafe one", () => {
+test("pointerOf escapes segments and truncates at the first unsafe one", () => {
   assertEquals(pointerOf([]), "");
   assertEquals(
     pointerOf(["steps", 2, "with", "arguments"]),
@@ -131,7 +132,7 @@ Deno.test("pointerOf escapes segments and truncates at the first unsafe one", ()
   assertEquals(pointerOf(["x".repeat(65)]), "");
 });
 
-Deno.test("diagnostic collector dedupes and caps with a truncation marker", () => {
+test("diagnostic collector dedupes and caps with a truncation marker", () => {
   const collector = createDiagnosticCollector();
   collector.add("/a", "field_invalid");
   collector.add("/a", "field_invalid");
@@ -145,7 +146,7 @@ Deno.test("diagnostic collector dedupes and caps with a truncation marker", () =
   assert(collector.truncated);
 });
 
-Deno.test("message table covers exactly the closed code set", () => {
+test("message table covers exactly the closed code set", () => {
   assertEquals(
     Object.keys(WORKFLOW_COMPILER_MESSAGES).sort(),
     [...WORKFLOW_COMPILER_DIAGNOSTIC_CODES].sort(),
@@ -156,7 +157,7 @@ Deno.test("message table covers exactly the closed code set", () => {
   );
 });
 
-Deno.test("decoder accepts JSON and rejects syntax errors with one diagnostic", () => {
+test("decoder accepts JSON and rejects syntax errors with one diagnostic", () => {
   const ok = decodeWorkflowJson('{"b":[1,2,{"c":null}],"a":"x\\u0041\\n"}');
   assert(ok.ok);
   assertEquals(canonicalJson(ok.value), '{"a":"xA\\n","b":[1,2,{"c":null}]}');
@@ -187,7 +188,7 @@ Deno.test("decoder accepts JSON and rejects syntax errors with one diagnostic", 
   }
 });
 
-Deno.test("decoder rejects duplicate members at the container", () => {
+test("decoder rejects duplicate members at the container", () => {
   const result = decodeWorkflowJson('{"steps":[{"id":"aa","id":"bb"}]}');
   assert(!result.ok);
   assertEquals(result.diagnostics, [{
@@ -201,7 +202,7 @@ Deno.test("decoder rejects duplicate members at the container", () => {
   assertEquals(root.diagnostics[0]?.path, "");
 });
 
-Deno.test("number exactness table", () => {
+test("number exactness table", () => {
   const accepted = [
     "0",
     "-0",
@@ -234,7 +235,7 @@ Deno.test("number exactness table", () => {
   for (const token of rejected) assert(!isExactNumberText(token), token);
 });
 
-Deno.test("decoder and snapshot reject non-exact and non-safe numbers", () => {
+test("decoder and snapshot reject non-exact and non-safe numbers", () => {
   for (
     const text of [
       "9007199254740993",
@@ -276,7 +277,7 @@ Deno.test("decoder and snapshot reject non-exact and non-safe numbers", () => {
   assert(Object.is((negativeZero.value as number[])[0], 0));
 });
 
-Deno.test("snapshot rejects non-JSON values with fixed diagnostics", () => {
+test("snapshot rejects non-JSON values with fixed diagnostics", () => {
   const cases: unknown[] = [
     { a: undefined },
     { a: 1n },
@@ -295,7 +296,7 @@ Deno.test("snapshot rejects non-JSON values with fixed diagnostics", () => {
   }
 });
 
-Deno.test("snapshot returns a frozen null-prototype copy", () => {
+test("snapshot returns a frozen null-prototype copy", () => {
   const source = { a: [1, { b: "x" }], c: null };
   const result = snapshotWorkflowValue(source);
   assert(result.ok);
@@ -307,7 +308,7 @@ Deno.test("snapshot returns a frozen null-prototype copy", () => {
   assertEquals(canonicalJson(value), canonicalJson(source));
 });
 
-Deno.test("snapshot reports at the nearest safe ancestor and honours opaque containers", () => {
+test("snapshot reports at the nearest safe ancestor and honours opaque containers", () => {
   const unsafe = snapshotWorkflowValue({
     steps: [{ with: { "bad key": 2 ** 60 } }],
   });
@@ -321,7 +322,7 @@ Deno.test("snapshot reports at the nearest safe ancestor and honours opaque cont
   assertEquals(opaque.diagnostics[0]?.path, "/steps/0/with/arguments");
 });
 
-Deno.test("size and value count ceilings", () => {
+test("size and value count ceilings", () => {
   const big = decodeWorkflowJson(JSON.stringify("x".repeat(100_001)));
   assert(!big.ok);
   assertEquals(big.diagnostics[0]?.code, "definition_too_large");
@@ -338,7 +339,7 @@ Deno.test("size and value count ceilings", () => {
   assertEquals(multibyte.diagnostics[0]?.code, "definition_too_large");
 });
 
-Deno.test("canonical JSON equals the server helper", async () => {
+test("canonical JSON equals the server helper", async () => {
   const fixtures: unknown[] = [
     null,
     true,
@@ -360,7 +361,7 @@ Deno.test("canonical JSON equals the server helper", async () => {
   );
 });
 
-Deno.test("semantic document schema accepts a minimal document", () => {
+test("semantic document schema accepts a minimal document", () => {
   const parsed = WorkflowSemanticDocumentSchema.safeParse({
     compilerVersion: 2,
     registryVersion: 1,
@@ -404,7 +405,7 @@ const lit = (value: string | number | boolean | null) => ({
   value,
 });
 
-Deno.test("expression precedence and associativity table", () => {
+test("expression precedence and associativity table", () => {
   const a = ref("a");
   const b = ref("b");
   const c = ref("c");
@@ -486,7 +487,7 @@ Deno.test("expression precedence and associativity table", () => {
   });
 });
 
-Deno.test("parentheses override precedence and redundant ones vanish", () => {
+test("parentheses override precedence and redundant ones vanish", () => {
   assertEquals(
     astOf("($input.a || $input.b) && $input.c"),
     {
@@ -524,7 +525,7 @@ Deno.test("parentheses override precedence and redundant ones vanish", () => {
   );
 });
 
-Deno.test("comparison is non-associative", () => {
+test("comparison is non-associative", () => {
   assertEquals(codeOf("$input.a == 1 == 2"), "expression_syntax_invalid");
   assertEquals(codeOf("1 < 2 < 3"), "expression_syntax_invalid");
   assertEquals(codeOf("$input.a in [1] in [2]"), "expression_syntax_invalid");
@@ -532,7 +533,7 @@ Deno.test("comparison is non-associative", () => {
   assert(parseWorkflowExpression("($input.a == 1) == true").ok);
 });
 
-Deno.test("expression literals are exact JSON scalars", () => {
+test("expression literals are exact JSON scalars", () => {
   assertEquals(astOf('"a\\u0041\\n\\"b"'), lit('aA\n"b'));
   assertEquals(astOf("-0"), lit(0));
   assertEquals(astOf("1.0"), lit(1));
@@ -555,7 +556,7 @@ Deno.test("expression literals are exact JSON scalars", () => {
   });
 });
 
-Deno.test("every expression code is reachable", () => {
+test("every expression code is reachable", () => {
   const cases: [unknown, string][] = [
     ["", "expression_syntax_invalid"],
     ["   ", "expression_syntax_invalid"],
@@ -646,7 +647,7 @@ Deno.test("every expression code is reachable", () => {
   assert(parseWorkflowExpression(" ".repeat(1023) + "1").ok);
 });
 
-Deno.test("expression diagnostics carry fixed prose and work counters", () => {
+test("expression diagnostics carry fixed prose and work counters", () => {
   const result = parseWorkflowExpression("$input.a &&");
   assert(!result.ok);
   assertEquals(
@@ -659,7 +660,7 @@ Deno.test("expression diagnostics carry fixed prose and work counters", () => {
   assertEquals(good.work, { tokens: 4, nodes: 3, maxDepth: 0 });
 });
 
-Deno.test("parseReferenceText reads whole reference tokens", () => {
+test("parseReferenceText reads whole reference tokens", () => {
   assertEquals(parseReferenceText("$step.repair.outcome"), {
     ok: true,
     root: "step",
@@ -793,7 +794,7 @@ async function runCases(cases: Case[]): Promise<void> {
   }
 }
 
-Deno.test("a minimal workflow normalizes with defaults applied", async () => {
+test("a minimal workflow normalizes with defaults applied", async () => {
   const result = await accepted(workflow([noop("first")]));
   assertEquals(result.document.compilerVersion, 2);
   assertEquals(result.document.limits, {
@@ -816,7 +817,7 @@ Deno.test("a minimal workflow normalizes with defaults applied", async () => {
   );
 });
 
-Deno.test("root and structural diagnostics carry exact paths", async () => {
+test("root and structural diagnostics carry exact paths", async () => {
   await runCases([
     ["non-object root", [], [{ path: "", code: "field_invalid" }]],
     [
@@ -902,7 +903,7 @@ Deno.test("root and structural diagnostics carry exact paths", async () => {
   ]);
 });
 
-Deno.test("identifier diagnostics cover invalid, duplicate, reserved, depth and count", async () => {
+test("identifier diagnostics cover invalid, duplicate, reserved, depth and count", async () => {
   await runCases([
     [
       "uppercase id",
@@ -1025,7 +1026,7 @@ Deno.test("identifier diagnostics cover invalid, duplicate, reserved, depth and 
   await accepted(workflow(many.slice(0, 200)));
 });
 
-Deno.test("workflow inputs reject bad names, types and secrets at the container", async () => {
+test("workflow inputs reject bad names, types and secrets at the container", async () => {
   const withInputs = (inputs: unknown) => ({
     ...workflow([noop("first")]),
     inputs,
@@ -1095,7 +1096,7 @@ Deno.test("workflow inputs reject bad names, types and secrets at the container"
   assertEquals(enumerated.document.inputs["mode"]?.enum, ["a", "b"]);
 });
 
-Deno.test("limits, durations, agents and step agent versions", async () => {
+test("limits, durations, agents and step agent versions", async () => {
   const withLimits = (limits: unknown) => ({
     ...workflow([noop("first")]),
     limits,
@@ -1209,7 +1210,7 @@ Deno.test("limits, durations, agents and step agent versions", async () => {
   }
 });
 
-Deno.test("action fields: requires, checks, limits, retry and needs", async () => {
+test("action fields: requires, checks, limits, retry and needs", async () => {
   const check = (extra: Def): Def => ({
     id: "check",
     uses: "quality.check",
@@ -1324,7 +1325,7 @@ Deno.test("action fields: requires, checks, limits, retry and needs", async () =
   }
 });
 
-Deno.test("tagged values: references, literals, escapes and ambiguity", async () => {
+test("tagged values: references, literals, escapes and ambiguity", async () => {
   const withValue = (value: unknown, key = "a") =>
     workflow([{ ...noop("first"), with: { [key]: value } }]);
   await runCases([
@@ -1434,7 +1435,7 @@ Deno.test("tagged values: references, literals, escapes and ambiguity", async ()
   assertEquals(step.with.fields["mixed"]?.kind, "object");
 });
 
-Deno.test("effect keys need a reference part and bounded literal parts", async () => {
+test("effect keys need a reference part and bounded literal parts", async () => {
   const withKey = (effectKey: unknown) =>
     workflow([{ id: "merge", uses: "delivery.merge", effectKey }]);
   await runCases([
@@ -1494,7 +1495,7 @@ Deno.test("effect keys need a reference part and bounded literal parts", async (
   if (many?.kind === "action") assertEquals(many.effectKey?.parts.length, 3);
 });
 
-Deno.test("conditions compile to data nodes and report parser codes", async () => {
+test("conditions compile to data nodes and report parser codes", async () => {
   await runCases([
     [
       "if with a syntax error",
@@ -1543,7 +1544,7 @@ Deno.test("conditions compile to data nodes and report parser codes", async () =
   });
 });
 
-Deno.test("repeat: seed forms, outputs and max", async () => {
+test("repeat: seed forms, outputs and max", async () => {
   const seedCases: Case[] = [
     [
       "mixed seed forms",
@@ -1696,7 +1697,7 @@ Deno.test("repeat: seed forms, outputs and max", async () => {
   assert(mapping.digest !== sequence.digest);
 });
 
-Deno.test("branch outputs and export-name conflicts", async () => {
+test("branch outputs and export-name conflicts", async () => {
   await runCases([
     [
       "branch output name not matching the pattern",
@@ -1820,7 +1821,7 @@ Deno.test("branch outputs and export-name conflicts", async () => {
   }
 });
 
-Deno.test("wait and parallel shapes", async () => {
+test("wait and parallel shapes", async () => {
   const waitNode = (wait: unknown): Def => ({ id: "pause", wait });
   const lane = (id: string, extra: Def = {}): Def => ({
     id,
@@ -2013,7 +2014,7 @@ Deno.test("wait and parallel shapes", async () => {
   }
 });
 
-Deno.test("presentation keys are stripped only at the root, node and lane levels", async () => {
+test("presentation keys are stripped only at the root, node and lane levels", async () => {
   const presentation = {
     name: "n",
     description: "d",
@@ -2088,7 +2089,7 @@ Deno.test("presentation keys are stripped only at the root, node and lane levels
   }
 });
 
-Deno.test("JSON text input is decoded with duplicate rejection", async () => {
+test("JSON text input is decoded with duplicate rejection", async () => {
   const text = JSON.stringify(workflow([noop("first")]));
   assert((await compileWorkflowDocument(text)).ok);
   const duplicated = text.replace(
@@ -2105,7 +2106,7 @@ Deno.test("JSON text input is decoded with duplicate rejection", async () => {
   }]);
 });
 
-Deno.test("semantic document digest ignores key order and pins a fixture", async () => {
+test("semantic document digest ignores key order and pins a fixture", async () => {
   const definition = workflow([
     { ...noop("first"), with: { b: 2, a: 1 } },
     repeatNode(),
@@ -2131,7 +2132,7 @@ Deno.test("semantic document digest ignores key order and pins a fixture", async
   );
 });
 
-Deno.test("the compiler invariant error is a distinct error type", () => {
+test("the compiler invariant error is a distinct error type", () => {
   const error = new WorkflowCompilerInvariantError("x");
   assert(error instanceof Error);
   assertEquals(error.name, "WorkflowCompilerInvariantError");
@@ -2141,7 +2142,7 @@ Deno.test("the compiler invariant error is a distinct error type", () => {
 // Phase 5a: catalog, value types and action resolution.
 // ---------------------------------------------------------------------------
 
-Deno.test("JSON Schema subset converts to value types", () => {
+test("JSON Schema subset converts to value types", () => {
   const convert = (schema: unknown) => schemaToValueType(schema);
   assertEquals(convert(uuid()), {
     kind: "string",
@@ -2187,7 +2188,7 @@ Deno.test("JSON Schema subset converts to value types", () => {
   });
 });
 
-Deno.test("unsupported schema constructs stay unresolved instead of widening", () => {
+test("unsupported schema constructs stay unresolved instead of widening", () => {
   const cases: [string, unknown][] = [
     ["empty schema", {}],
     ["non-object", "string"],
@@ -2225,7 +2226,7 @@ Deno.test("unsupported schema constructs stay unresolved instead of widening", (
   assertEquals(schemaToValueType(deep), undefined, "depth bound");
 });
 
-Deno.test("identical-shape unions collapse and differing shapes do not", () => {
+test("identical-shape unions collapse and differing shapes do not", () => {
   const repair = schemaToValueType(designSchemas["RepairInput"]);
   assertEquals(repair?.kind, "object");
   if (repair?.kind === "object") {
@@ -2256,7 +2257,7 @@ Deno.test("identical-shape unions collapse and differing shapes do not", () => {
   assertEquals(schemaToValueType(optionality), undefined);
 });
 
-Deno.test("a catalog pattern that is not valid regex still resolves", () => {
+test("a catalog pattern that is not valid regex still resolves", () => {
   const broken = "([unclosed";
   assertEquals(
     (() => {
@@ -2273,7 +2274,7 @@ Deno.test("a catalog pattern that is not valid regex still resolves", () => {
   assertEquals(type, { kind: "string", constraints: { pattern: broken } });
 });
 
-Deno.test("assignability and literal checks never coerce", () => {
+test("assignability and literal checks never coerce", () => {
   const uuidType = schemaToValueType(uuid()) as ValueType;
   const stringType: ValueType = { kind: "string" };
   const intType: ValueType = { kind: "number", integer: true };
@@ -2311,7 +2312,7 @@ Deno.test("assignability and literal checks never coerce", () => {
   assert(!literalMatches({ a: "x", c: 1 }, closed));
 });
 
-Deno.test("the design catalog resolves every registered action", () => {
+test("the design catalog resolves every registered action", () => {
   const catalog = createDesignCatalog();
   for (const name of WORKFLOW_ACTION_NAMES) {
     assert(catalog.resolveAction(name), name);
@@ -2345,7 +2346,7 @@ async function diagnoseWith(
   return result.diagnostics.map(({ path, code }) => ({ path, code }));
 }
 
-Deno.test("every Phase 5a code reports its exact path", async () => {
+test("every Phase 5a code reports its exact path", async () => {
   const cases: [string, unknown, { path: string; code: string }[]][] = [
     [
       "unknown check name against the design set",
@@ -2463,7 +2464,7 @@ Deno.test("every Phase 5a code reports its exact path", async () => {
   }
 });
 
-Deno.test("a design catalog accepts well-formed action steps and events", async () => {
+test("a design catalog accepts well-formed action steps and events", async () => {
   const result = await compileWorkflowDocument(
     plain(workflow([
       CHECK,
@@ -2482,11 +2483,11 @@ Deno.test("a design catalog accepts well-formed action steps and events", async 
   assertEquals(bare.digest, result.digest);
 });
 
-Deno.test("catalog-less compiles keep ignoring action inputs", async () => {
+test("catalog-less compiles keep ignoring action inputs", async () => {
   await accepted(workflow([{ ...noop("first"), with: { anything: 1 } }]));
 });
 
-Deno.test("pattern-only check names use the source pattern", async () => {
+test("pattern-only check names use the source pattern", async () => {
   const catalog = createDesignCatalog({ checkNames: null });
   const ok = await compileWorkflowDocument(
     plain(workflow([{ ...CHECK, checks: ["lint", "custom:check_1"] }])),
@@ -2502,7 +2503,7 @@ Deno.test("pattern-only check names use the source pattern", async () => {
   );
 });
 
-Deno.test("the live default catalog resolves the implemented actions", async () => {
+test("the live default catalog resolves the implemented actions", async () => {
   const catalog = defaultWorkflowCompilerCatalog();
   assert(defaultWorkflowCompilerCatalog() === catalog, "built once");
   assertEquals(catalog.checkNames, null);
@@ -2567,7 +2568,7 @@ Deno.test("the live default catalog resolves the implemented actions", async () 
   assert(mixed.ok, mixed.ok ? "" : JSON.stringify(mixed.diagnostics));
 });
 
-Deno.test("the live catalog reports the schemas missing from the contracts", () => {
+test("the live catalog reports the schemas missing from the contracts", () => {
   const catalog = defaultWorkflowCompilerCatalog();
   const unresolved = WORKFLOW_ACTION_NAMES.filter((name) =>
     !catalog.resolveAction(name)
@@ -2599,7 +2600,7 @@ Deno.test("the live catalog reports the schemas missing from the contracts", () 
   }
 });
 
-Deno.test("the doc 06 specimen resolves cleanly against the design catalog", async () => {
+test("the doc 06 specimen resolves cleanly against the design catalog", async () => {
   const specimen = await specimenDefinition();
   const result = await compileWorkflowDocument(plain(specimen), {
     catalog: createDesignCatalog(),
@@ -2623,7 +2624,7 @@ Deno.test("the doc 06 specimen resolves cleanly against the design catalog", asy
   );
 });
 
-Deno.test("a catalog built from a lazy schema lookup resolves on demand", () => {
+test("a catalog built from a lazy schema lookup resolves on demand", () => {
   const asked: string[] = [];
   const catalog = createWorkflowCompilerCatalog({
     schemas: (name) => {
@@ -2720,7 +2721,7 @@ function fixLoop(extra: Def = {}, body: Def = {}): Def {
   };
 }
 
-Deno.test("reference flow: ordering, self reads and guards", async () => {
+test("reference flow: ordering, self reads and guards", async () => {
   await flowCases([
     [
       "reading a later sibling",
@@ -2787,7 +2788,7 @@ Deno.test("reference flow: ordering, self reads and guards", async () => {
   ]));
 });
 
-Deno.test("reference resolution: inputs, steps, task and typed fields", async () => {
+test("reference resolution: inputs, steps, task and typed fields", async () => {
   await flowCases([
     [
       "undeclared input",
@@ -2880,7 +2881,7 @@ Deno.test("reference resolution: inputs, steps, task and typed fields", async ()
   ]));
 });
 
-Deno.test("optional inputs and fields read as nullable", async () => {
+test("optional inputs and fields read as nullable", async () => {
   const inputs = {
     repositoryId: { type: "uuid", required: true },
     target: { type: "string", required: false },
@@ -2910,7 +2911,7 @@ Deno.test("optional inputs and fields read as nullable", async () => {
   );
 });
 
-Deno.test("repeat results, candidates and scopes", async () => {
+test("repeat results, candidates and scopes", async () => {
   // Repeat results are addressed as $step.<id>.{iterations,currentCandidate,outcome}.
   await flowAccepted(workflow([
     chk("verify"),
@@ -3035,7 +3036,7 @@ Deno.test("repeat results, candidates and scopes", async () => {
   ]);
 });
 
-Deno.test("repeat seed scopes: sequence seeds, body reads and outer candidates", async () => {
+test("repeat seed scopes: sequence seeds, body reads and outer candidates", async () => {
   const sequenceSeed = (extra: Def = {}): Def =>
     fixLoop({}, {
       seed: {
@@ -3137,7 +3138,7 @@ Deno.test("repeat seed scopes: sequence seeds, body reads and outer candidates",
   ]));
 });
 
-Deno.test("branch outputs and arm scoping", async () => {
+test("branch outputs and arm scoping", async () => {
   const branch = (body: Def = {}, extra: Def = {}): Def => ({
     id: "choose",
     branch: {
@@ -3253,7 +3254,7 @@ Deno.test("branch outputs and arm scoping", async () => {
   ]);
 });
 
-Deno.test("parallel exports, lane scope and prerequisite lanes", async () => {
+test("parallel exports, lane scope and prerequisite lanes", async () => {
   const group = (
     laneB: Def = {},
     outputs: Def = {
@@ -3380,7 +3381,7 @@ Deno.test("parallel exports, lane scope and prerequisite lanes", async () => {
   ]) as [string, unknown, Found[]][]);
 });
 
-Deno.test("lane exports follow prerequisite order, not authored order", async () => {
+test("lane exports follow prerequisite order, not authored order", async () => {
   // lane_a needs lane_b although it is written first.
   await flowAccepted(workflow([
     chk("verify"),
@@ -3405,7 +3406,7 @@ Deno.test("lane exports follow prerequisite order, not authored order", async ()
   ]));
 });
 
-Deno.test("needs: unknown, forward, self and lane cycles", async () => {
+test("needs: unknown, forward, self and lane cycles", async () => {
   await flowCases([
     [
       "needs an unknown sibling",
@@ -3483,7 +3484,7 @@ Deno.test("needs: unknown, forward, self and lane cycles", async () => {
   await flowAccepted(workflow([lanes(["lane_b"], ["lane_c"], [])]));
 });
 
-Deno.test("conditions: boolean results and operand typing", async () => {
+test("conditions: boolean results and operand typing", async () => {
   const guard = (condition: string): unknown =>
     workflow([{ ...noop("first"), if: condition }]);
   await flowCases([
@@ -3556,7 +3557,7 @@ Deno.test("conditions: boolean results and operand typing", async () => {
   }
 });
 
-Deno.test("with values are type checked without coercion", async () => {
+test("with values are type checked without coercion", async () => {
   await flowCases([
     [
       "number where a string is required",
@@ -3646,7 +3647,7 @@ Deno.test("with values are type checked without coercion", async () => {
   ]));
 });
 
-Deno.test("wait outputs are typed by outcome and payload", async () => {
+test("wait outputs are typed by outcome and payload", async () => {
   const waits = (condition: string): unknown =>
     workflow([
       { id: "hold", wait: { event: "question.answered", timeout: "1h" } },
@@ -3691,7 +3692,7 @@ Deno.test("wait outputs are typed by outcome and payload", async () => {
   ]);
 });
 
-Deno.test("effect keys need typed, non-empty parts", async () => {
+test("effect keys need typed, non-empty parts", async () => {
   const deploy = (key: unknown, schemas: Record<string, unknown> = {}): [
     unknown,
     ReturnType<typeof createDesignCatalog>,
@@ -3767,7 +3768,7 @@ Deno.test("effect keys need typed, non-empty parts", async () => {
   );
 });
 
-Deno.test("sensitive outputs and unresolved actions", async () => {
+test("sensitive outputs and unresolved actions", async () => {
   const sensitive = createDesignCatalog({
     schemas: {
       CheckOutput: obj({
@@ -3826,7 +3827,7 @@ Deno.test("sensitive outputs and unresolved actions", async () => {
   );
 });
 
-Deno.test("compiling without a catalog still checks needs and reference flow", async () => {
+test("compiling without a catalog still checks needs and reference flow", async () => {
   const unknown = await compileWorkflowDocument(
     plain(workflow([{ ...noop("first"), needs: ["ghost"] }])),
   );
@@ -3859,7 +3860,7 @@ async function worstOf(steps: unknown[], extra: Def = {}) {
   return result.plan.worstCase;
 }
 
-Deno.test("worst case follows the documented formulas", async () => {
+test("worst case follows the documented formulas", async () => {
   // Retry: attempts, time = timeout x attempts + backoff x (attempts - 1).
   assertEquals(
     await worstOf([{
@@ -3945,7 +3946,7 @@ Deno.test("worst case follows the documented formulas", async () => {
   );
 });
 
-Deno.test("expansion bounds report workflow-level diagnostics", async () => {
+test("expansion bounds report workflow-level diagnostics", async () => {
   const three = [fast("aa"), fast("bb"), fast("cc")];
   assertEquals(
     await diagnose(workflow(three, { limits: { maxAttempts: 2 } })),
@@ -4004,7 +4005,7 @@ Deno.test("expansion bounds report workflow-level diagnostics", async () => {
   );
 });
 
-Deno.test("parallel join and failure policy must be explicit", async () => {
+test("parallel join and failure policy must be explicit", async () => {
   for (const key of ["join", "failurePolicy", "maxConcurrency"]) {
     const node = parallelNode();
     delete (node["parallel"] as Def)[key];
@@ -4025,7 +4026,7 @@ Deno.test("parallel join and failure policy must be explicit", async () => {
   );
 });
 
-Deno.test("diagnostics stop at the cap with one truncation marker", async () => {
+test("diagnostics stop at the cap with one truncation marker", async () => {
   const steps = Array.from({ length: 120 }, (_, index) => ({
     id: `step_${index}`,
     uses: "workflow.noop",
@@ -4040,7 +4041,7 @@ Deno.test("diagnostics stop at the cap with one truncation marker", async () => 
   assertEquals(result.diagnostics.at(-1)?.code, "diagnostics_truncated");
 });
 
-Deno.test("nested repeat, parallel and repeat steps get unique round-trip keys", async () => {
+test("nested repeat, parallel and repeat steps get unique round-trip keys", async () => {
   const inner = repeatNode({ id: "inner" }, {
     max: 3,
     seed: {
@@ -4093,7 +4094,7 @@ Deno.test("nested repeat, parallel and repeat steps get unique round-trip keys",
   assert(keys.includes("outer@5.fan.lane_b.inner@0.prep"));
 });
 
-Deno.test("allocateStepKey rejects a wrong depth or range and parseStepKey rejects junk", async () => {
+test("allocateStepKey rejects a wrong depth or range and parseStepKey rejects junk", async () => {
   const result = await accepted(workflow([
     repeatNode({ id: "fix" }, {
       max: 3,
@@ -4146,7 +4147,7 @@ Deno.test("allocateStepKey rejects a wrong depth or range and parseStepKey rejec
   });
 });
 
-Deno.test("expandStepKeys refuses to exceed the step limit", async () => {
+test("expandStepKeys refuses to exceed the step limit", async () => {
   const result = await accepted(workflow([repeatNode({}, { max: 2 })]));
   const [step] = result.plan.steps;
   assert(step);
@@ -4172,7 +4173,7 @@ Deno.test("expandStepKeys refuses to exceed the step limit", async () => {
   assert(thrown);
 });
 
-Deno.test("decoder reports forbidden keys and excessive depth", () => {
+test("decoder reports forbidden keys and excessive depth", () => {
   const forbidden = decodeWorkflowJson('{"a":{"__proto__":1}}');
   assert(!forbidden.ok);
   assertEquals(forbidden.diagnostics[0]?.code, "definition_key_forbidden");
@@ -4184,7 +4185,7 @@ Deno.test("decoder reports forbidden keys and excessive depth", () => {
   assertEquals(snapshot.diagnostics[0]?.code, "definition_key_forbidden");
 });
 
-Deno.test("the YAML decoder reaches each of its own codes (full cases: ship-locked-workflows suite)", () => {
+test("the YAML decoder reaches each of its own codes (full cases: ship-locked-workflows suite)", () => {
   const expected: Record<string, string> = {
     "- a\nb: 1\n": "yaml_syntax_invalid",
     "a: [1, 2\n": "yaml_bracket_unclosed",
@@ -4209,7 +4210,7 @@ Deno.test("the YAML decoder reaches each of its own codes (full cases: ship-lock
 // #403 adds step skills, roles and named slots. Each new code is exercised
 // here as well as in its own suite, because the closed-code guard below reads
 // this suite's recorded codes and a code no test reaches is a dead branch.
-Deno.test("step skills, roles and slots each report their own code", async () => {
+test("step skills, roles and slots each report their own code", async () => {
   const cases: Array<[Def, string]> = [
     [{ ...noop("aa"), skills: ["not-a-uuid"] }, "action_skills_invalid"],
     [{ ...noop("aa"), role: "NotARole" }, "action_role_invalid"],
@@ -4266,7 +4267,7 @@ Deno.test("step skills, roles and slots each report their own code", async () =>
   assertEquals(badSection.diagnostics[0]?.code, "workflow_tools_invalid");
 });
 
-Deno.test("a block that repairs must review its own result, and nothing merges before a review", async () => {
+test("a block that repairs must review its own result, and nothing merges before a review", async () => {
   const repair: Def = { id: "repair", uses: "harness.repair" };
   const review: Def = { id: "review", uses: "review.independent" };
   const project: Def = { id: "project", uses: "delivery.candidate_evidence" };
@@ -4334,7 +4335,7 @@ const BUILD = {
   with: { repositoryId: "$input.repositoryId", planArtifact: ARTIFACT },
 };
 
-Deno.test("a forEach normalizes to a bounded loop whose steps run max times at worst", async () => {
+test("a forEach normalizes to a bounded loop whose steps run max times at worst", async () => {
   const result = await accepted(workflow([
     noop("prepare"),
     forEachNode(),
@@ -4379,7 +4380,7 @@ Deno.test("a forEach normalizes to a bounded loop whose steps run max times at w
   assert(parsed.success, parsed.success ? "" : parsed.error.message);
 });
 
-Deno.test("every forEach shape and scope code reports its exact path", async () => {
+test("every forEach shape and scope code reports its exact path", async () => {
   const loopAt = "/steps/1/forEach";
   await runCases([
     [
@@ -4571,7 +4572,7 @@ const writes = (name: string): Def => ({
 });
 const reads = (name: string): Def => ({ workspace: { name, access: "read" } });
 
-Deno.test("two parallel lanes cannot both write one named workspace, but may read it or write others (#438)", async () => {
+test("two parallel lanes cannot both write one named workspace, but may read it or write others (#438)", async () => {
   const lanes = (a: Def, b: Def, extra: Def = {}): Def =>
     parallelNode({}, {
       branches: [
@@ -4631,7 +4632,7 @@ Deno.test("two parallel lanes cannot both write one named workspace, but may rea
   ]));
 });
 
-Deno.test("a parallel forEach refuses a named workspace write (#438)", async () => {
+test("a parallel forEach refuses a named workspace write (#438)", async () => {
   const body = (workspace: Def) =>
     workflow([
       BUILD,
@@ -4660,7 +4661,7 @@ Deno.test("a parallel forEach refuses a named workspace write (#438)", async () 
   assert(reader.ok);
 });
 
-Deno.test("a parallel forEach refuses workspace writes", async () => {
+test("a parallel forEach refuses workspace writes", async () => {
   const result = await compileWorkflowDocument(
     plain(workflow([
       BUILD,
@@ -4682,7 +4683,7 @@ Deno.test("a parallel forEach refuses workspace writes", async () => {
   );
 });
 
-Deno.test("a forEach is typed: its items must be a list and $each has the item's type", async () => {
+test("a forEach is typed: its items must be a list and $each has the item's type", async () => {
   const catalog = createDesignCatalog();
   // A list of artifact references feeds a step that takes one.
   await flowAccepted(
@@ -4792,7 +4793,7 @@ Deno.test("a forEach is typed: its items must be a list and $each has the item's
   ], catalog);
 });
 
-Deno.test("a forEach's worst case is max times its body and counts against the limits", async () => {
+test("a forEach's worst case is max times its body and counts against the limits", async () => {
   assertEquals(
     await worstOf([
       noop("prepare"),
@@ -4817,7 +4818,7 @@ Deno.test("a forEach's worst case is max times its body and counts against the l
   );
 });
 
-Deno.test("a lane names a workspace alias, or none (#438)", async () => {
+test("a lane names a workspace alias, or none (#438)", async () => {
   const document = (await accepted(workflow([parallelNode({}, {
     branches: [
       { id: "lane_a", steps: [{ ...noop("work_a"), files: READ_ONLY_FILES }] },
@@ -4830,7 +4831,7 @@ Deno.test("a lane names a workspace alias, or none (#438)", async () => {
   assert(!("workspace" in node.lanes[0]!));
 });
 
-Deno.test("a lane that names no workspace may be writing any of them (#438)", async () => {
+test("a lane that names no workspace may be writing any of them (#438)", async () => {
   const refused = [{
     path: "/steps/0/parallel/branches/1/steps/0/files",
     code: "parallel_lanes_workspace_write",
@@ -4847,7 +4848,7 @@ Deno.test("a lane that names no workspace may be writing any of them (#438)", as
   assertEquals(await diagnose(group({}, { workspace: "main" })), refused);
 });
 
-Deno.test("two parallel lanes that can run at once cannot both write the workspace (#430)", async () => {
+test("two parallel lanes that can run at once cannot both write the workspace (#430)", async () => {
   await runCases([
     [
       "a step with no files section writes the workspace",
@@ -4907,7 +4908,7 @@ Deno.test("two parallel lanes that can run at once cannot both write the workspa
   })]));
 });
 
-Deno.test("a step declares a named workspace and later steps read its revision", async () => {
+test("a step declares a named workspace and later steps read its revision", async () => {
   const declared: Def = {
     ...noop("edit"),
     workspace: { name: "project", access: "write" },
@@ -5001,7 +5002,7 @@ Deno.test("a step declares a named workspace and later steps read its revision",
   assertEquals(none.diagnostics[0]?.code, "reference_workspace_unknown");
 });
 
-Deno.test("a workspace declared inside any container can be read later (#438)", async () => {
+test("a workspace declared inside any container can be read later (#438)", async () => {
   const declaring = (name: string): Def => ({
     ...noop("inner"),
     workspace: { name, access: "write" },
@@ -5056,7 +5057,7 @@ Deno.test("a workspace declared inside any container can be read later (#438)", 
   }
 });
 
-Deno.test("a literal outside an action's numeric range does not compile", async () => {
+test("a literal outside an action's numeric range does not compile", async () => {
   const session = (overrides: Def) =>
     workflow([{
       id: "write",
@@ -5097,7 +5098,7 @@ Deno.test("a literal outside an action's numeric range does not compile", async 
   ], catalog);
 });
 
-Deno.test("every closed diagnostic code is exercised by this suite", () => {
+test("every closed diagnostic code is exercised by this suite", () => {
   // Collector-only codes are exercised through the collector directly.
   const collector = createDiagnosticCollector(1);
   collector.add("/a", "field_invalid");
@@ -5162,7 +5163,7 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
 // Review fixes: catalog-free flow rules, authored indexes, enums, costs.
 // ---------------------------------------------------------------------------
 
-Deno.test("a compile without a catalog still rejects flow and scope violations", async () => {
+test("a compile without a catalog still rejects flow and scope violations", async () => {
   const definition = workflow([
     { ...noop("aa"), if: "$step.bb.x == 1" },
     { ...noop("bb"), if: "$repeat.currentCandidate.x == 1" },
@@ -5180,7 +5181,7 @@ Deno.test("a compile without a catalog still rejects flow and scope violations",
   ]));
 });
 
-Deno.test("needs and checks diagnostics point at the authored index", async () => {
+test("needs and checks diagnostics point at the authored index", async () => {
   assertEquals(
     await diagnose(
       workflow([noop("aa"), { ...noop("bb"), needs: ["zz", "aa"] }]),
@@ -5206,7 +5207,7 @@ Deno.test("needs and checks diagnostics point at the authored index", async () =
   );
 });
 
-Deno.test("input enums are duplicate-free string sets with sorted members", async () => {
+test("input enums are duplicate-free string sets with sorted members", async () => {
   const withInput = (entry: unknown) =>
     workflow([noop("aa")], { inputs: { mode: entry } });
   assertEquals(
@@ -5240,7 +5241,7 @@ Deno.test("input enums are duplicate-free string sets with sorted members", asyn
   assertEquals(left.digest, right.digest);
 });
 
-Deno.test("literals compared with an enum-typed operand must be members", async () => {
+test("literals compared with an enum-typed operand must be members", async () => {
   const gated = (condition: string) =>
     workflow([
       { id: "ww", wait: { event: "task.status", timeout: "1h" } },
@@ -5283,7 +5284,7 @@ Deno.test("literals compared with an enum-typed operand must be members", async 
   );
 });
 
-Deno.test("ordering comparisons skip the enum-literal membership rule", async () => {
+test("ordering comparisons skip the enum-literal membership rule", async () => {
   const gated = (condition: string) =>
     workflow([
       { id: "ww", wait: { event: "task.status", timeout: "1h" } },
@@ -5301,7 +5302,7 @@ Deno.test("ordering comparisons skip the enum-literal membership rule", async ()
   );
 });
 
-Deno.test("cost ceilings must be whole micro-dollars", async () => {
+test("cost ceilings must be whole micro-dollars", async () => {
   const paid = (id: string, cost: number) =>
     fast(id, { limits: { maxCostUsd: cost } });
   await accepted(workflow([paid("aa", 0.000001)]));
@@ -5317,7 +5318,7 @@ Deno.test("cost ceilings must be whole micro-dollars", async () => {
   );
 });
 
-Deno.test("worst-case cost compares at micro-dollar scale", async () => {
+test("worst-case cost compares at micro-dollar scale", async () => {
   const paid = (id: string, cost: number) =>
     fast(id, { limits: { maxCostUsd: cost } });
   await accepted(
@@ -5335,7 +5336,7 @@ Deno.test("worst-case cost compares at micro-dollar scale", async () => {
   );
 });
 
-Deno.test("event payload fields with secret names are sensitive", async () => {
+test("event payload fields with secret names are sensitive", async () => {
   const catalog = createWorkflowCompilerCatalog({
     schemas: designSchemas,
     events: {
@@ -5363,7 +5364,7 @@ Deno.test("event payload fields with secret names are sensitive", async () => {
   assert(ok.ok, JSON.stringify(ok));
 });
 
-Deno.test("the default catalog is importable by package specifier", async () => {
+test("the default catalog is importable by package specifier", async () => {
   const module = await import(
     "@bakery/contracts/workflow-compiler/default-catalog"
   );
@@ -5373,7 +5374,7 @@ Deno.test("the default catalog is importable by package specifier", async () => 
   );
 });
 
-Deno.test("cost ceilings that are not exact micro-dollars are rejected", async () => {
+test("cost ceilings that are not exact micro-dollars are rejected", async () => {
   const paid = (id: string, cost: number) =>
     fast(id, { limits: { maxCostUsd: cost } });
   for (const cost of [0.0000010000004, 4e-13]) {
@@ -5387,7 +5388,7 @@ Deno.test("cost ceilings that are not exact micro-dollars are rejected", async (
   await accepted(workflow([paid("aa", 9999.999999)]));
 });
 
-Deno.test("secret names match plurals, acronym runs and flattened forms", async () => {
+test("secret names match plurals, acronym runs and flattened forms", async () => {
   const { isSecretName } = await import(
     "../../packages/contracts/src/workflow-compiler/secrets.ts"
   );
@@ -5415,7 +5416,7 @@ Deno.test("secret names match plurals, acronym runs and flattened forms", async 
   }
 });
 
-Deno.test("author-built types past the node ceiling report type_mismatch", async () => {
+test("author-built types past the node ceiling report type_mismatch", async () => {
   const steps: unknown[] = [];
   for (let level = 0; level < 20; level += 1) {
     const prev = level === 0 ? { n: 1 } : `$step.b${level - 1}.xx`;

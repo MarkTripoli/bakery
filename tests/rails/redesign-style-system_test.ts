@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 type Role = {
   cssVariable: string;
@@ -48,7 +49,9 @@ const mockupDark = mockupBlock('[data-theme="dark"] {');
 
 const deviations: Record<string, { light?: string; dark?: string }> = {
   "--ink-muted": { light: "#646872", dark: "#8D929E" },
-  "--status-green": { light: "#137A46" },
+  "--status-green": { light: "#117040" },
+  "--status-amber": { light: "#9E4806" },
+  "--status-red": { light: "#A93216" },
   "--bg-success-soft": { light: "rgba(19, 122, 70, 0.06)" },
 };
 
@@ -107,7 +110,7 @@ function normal(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ");
 }
 
-Deno.test("the style system tokens equal the approved mockup except the recorded contrast fixes", () => {
+test("the style system tokens equal the approved mockup except the recorded contrast fixes", () => {
   for (const name of sameAsMockup) {
     const mockupName = mockupNames[name] ?? name;
     for (const theme of ["light", "dark"] as const) {
@@ -149,7 +152,7 @@ const allSurfaces = [
   "--bg-selected",
 ];
 
-Deno.test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes", () => {
+test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes", () => {
   for (const theme of ["light", "dark"] as const) {
     for (
       const ink of [
@@ -189,7 +192,41 @@ Deno.test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both t
   }
 });
 
-Deno.test("the accent keeps 4.5:1 on the page surfaces and the primary fill keeps 4.5:1 for its text", () => {
+function tinted(tint: string, surface: string): string {
+  const [r, g, b, alpha] = tint.match(/[\d.]+/g)!.map(Number);
+  const under = parseInt(surface.slice(1), 16);
+  const channels = [r, g, b].map((channel, index) =>
+    Math.round(
+      alpha * channel + (1 - alpha) * ((under >> (16 - index * 8)) & 255),
+    )
+  );
+  return `#${
+    channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")
+  }`;
+}
+
+test("a soft status badge keeps 4.5:1 on every light surface", () => {
+  for (
+    const [ink, soft] of [
+      ["--status-green", "--bg-success-soft"],
+      ["--status-amber", "--bg-amber-soft"],
+      ["--status-red", "--bg-danger-soft"],
+    ]
+  ) {
+    for (const surface of allSurfaces) {
+      const ratio = contrast(
+        value(ink, "light"),
+        tinted(value(soft, "light"), value(surface, "light")),
+      );
+      assert(
+        ratio >= 4.5,
+        `${ink} on ${soft} over ${surface} is ${ratio.toFixed(2)}`,
+      );
+    }
+  }
+});
+
+test("the accent keeps 4.5:1 on the page surfaces and the primary fill keeps 4.5:1 for its text", () => {
   for (const theme of ["light", "dark"] as const) {
     for (const surface of pageSurfaces) {
       const ratio = contrast(value("--accent", theme), value(surface, theme));
@@ -223,7 +260,7 @@ function listFiles(directory: string, extensions: string[]): string[] {
   return found;
 }
 
-Deno.test("fonts are self-hosted: every face points at a committed file and no stylesheet or page names a font service", () => {
+test("fonts are self-hosted: every face points at a committed file and no stylesheet or page names a font service", () => {
   const faces = readFileSync(
     join(root, "packages/ui/src/foundations/index.css"),
     "utf8",
