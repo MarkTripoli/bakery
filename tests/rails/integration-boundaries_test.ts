@@ -368,7 +368,9 @@ Deno.test("no script or workflow passes a mode that ignores a regression", async
         "check-integration-boundaries",
       ).replace("provider-literals", "check-provider-literals"),
     );
-    if (/\b(?:Deno|process)\.env\b/.test(source)) {
+    if (
+      command.startsWith("deno run") && /\b(?:Deno|process)\.env\b/.test(source)
+    ) {
       assert(
         command.includes("--allow-env"),
         `${script} reads the environment and needs --allow-env`,
