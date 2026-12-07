@@ -110,18 +110,18 @@ for (
       await shot(page, "issues-list");
     });
 
-    test("the title starts where the filters below it start", async ({ page }) => {
+    test("the title starts where the search below it starts", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/issues");
       const title = page.getByRole("heading", { name: "Issues", level: 1 });
       await expect(title).toBeVisible();
       await expect(page.getByRole("radio", { name: "Can start" }))
         .toBeAttached();
-      const [titleBox, filterBox] = await Promise.all([
+      const [titleBox, searchBox] = await Promise.all([
         title.boundingBox(),
-        page.locator("fieldset").first().boundingBox(),
+        page.getByRole("searchbox", { name: "Search issues" }).boundingBox(),
       ]);
-      expect(Math.round(titleBox!.x)).toBe(Math.round(filterBox!.x));
+      expect(Math.round(titleBox!.x)).toBe(Math.round(searchBox!.x));
     });
 
     test("In progress shows what Bakery is working on, and Closed asks for closed issues", async ({ page }) => {
