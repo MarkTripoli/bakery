@@ -644,7 +644,7 @@ for (
       await expect(body).toContainText(
         "Ana Duarte or someone on the task removed it. Nothing here can be opened.",
       );
-      await expect(page.getByRole("button", { name: "Back to notifications" }))
+      await expect(page.getByRole("button", { name: "Back to inbox" }))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Mark read" }))
         .toBeVisible();
@@ -676,7 +676,7 @@ for (
         "This document is no longer shared with you",
       );
       await expect(body).toContainText("Ask Ana Duarte if you still need it.");
-      await expect(page.getByRole("button", { name: "Back to notifications" }))
+      await expect(page.getByRole("button", { name: "Back to inbox" }))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Mark read" }))
         .toBeVisible();
@@ -736,7 +736,7 @@ for (
         await page.getByRole("button", { name: "Mark read" }).click();
         await expect.poll(() => reads.length).toBe(1);
         await still(page, `opening-${reason}`);
-        await page.getByRole("button", { name: "Back to notifications" })
+        await page.getByRole("button", { name: "Back to inbox" })
           .click();
         await expect(page).toHaveURL(/\/notifications$/);
       });

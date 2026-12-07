@@ -3541,7 +3541,6 @@
   "notifications.empty.mentions.sentence": "⟦When someone mentions you, it appears here. — ŧëšŧ çôþÿ⟧",
   "notifications.unavailable.title": "⟦This item is no longer available — ŧëšŧ çôþÿ⟧",
   "notifications.unavailable.sentence": "⟦It was deleted or moved, or you no longer have access to it. — ŧëšŧ çôþÿ⟧",
-  "notifications.unavailable.back": "⟦Back to notifications — ŧëšŧ çôþÿ⟧",
   "notifications.kind.mention": "⟦{actor} mentioned you — ŧëšŧ çôþÿ⟧",
   "notifications.kind.commentMention": "⟦{actor} mentioned you in a comment — ŧëšŧ çôþÿ⟧",
   "notifications.kind.comment": "⟦{actor} commented — ŧëšŧ çôþÿ⟧",
@@ -8145,7 +8144,6 @@
   "machines.accounts.signOut.offline": "⟦{machine} ïš ôƒƒļïñë, šô ŧĥïš ƒïñïšĥëš ŵĥëñ ïŧ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.accounts.signOut.failed": "⟦Ɓàķëŕÿ çôûļð ñôŧ šïĝñ ŧĥïš ôûŧ. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "machines.accounts.signOut.confirm": "⟦Šïĝñ ôûŧ…⟧",
-  "shared.backToInbox": "⟦Ɓàçķ ŧô ñôŧïƒïçàŧïôñš ŧëšŧŧ⟧",
   "shared.document.notice": "⟦Ÿôû çàñ ŕëàð ŧĥïš ðôçûɱëñŧ àñð çôɱɱëñŧ ôñ ïŧ. Ŧĥë ŕëšŧ ôƒ ŧĥë ŧàšķ ïš ñôŧ šĥàŕëð ŵïŧĥ ÿôû. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "shared.document.sharedBy": "⟦{name} šĥàŕëð ŧĥïš ðôçûɱëñŧ ŵïŧĥ ÿôû ôñ {date}. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "shared.document.showComments": "⟦Šĥôŵ çôɱɱëñŧš ({count}) ŧëšŧ ç⟧",
@@ -9796,5 +9794,10 @@
   "shell.navigation.newShort": "⟦Ñëŵ⟧",
   "shell.navigation.search": "⟦Šëàŕçĥ…⟧",
   "shell.navigation.searchCommands": "⟦Šëàŕçĥ çôɱɱàñðš ŧëš⟧",
-  "shell.navigation.inbox": "⟦Ïñƀôẋ⟧"
+  "shell.navigation.inbox": "⟦Ïñƀôẋ⟧",
+  "notifications.row.open": "⟦Ôþëñ⟧",
+  "notifications.row.openTask": "⟦Ôþëñ ŧàšķ ŧ⟧",
+  "notifications.page.failed": "⟦Ÿôûŕ ïñƀôẋ çôûļð ñôŧ ļôàð. ŧëšŧ çô⟧",
+  "shared.backToInbox": "⟦Ɓàçķ ŧô ïñƀôẋ ŧë⟧",
+  "notifications.unavailable.back": "⟦Ɓàçķ ŧô ïñƀôẋ ŧë⟧"
 }

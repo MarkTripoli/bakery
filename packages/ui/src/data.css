@@ -2444,6 +2444,44 @@
   margin: 0;
   padding: 0;
 }
+.ui-notification-group__rows:has(> [data-appearance="card"]) {
+  gap: var(--space-3);
+}
+
+.ui-notification-row[data-appearance="card"] {
+  align-items: flex-start;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  flex-wrap: wrap;
+  padding-block: var(--space-4);
+  padding-inline: var(--space-5);
+}
+.ui-notification-row[data-appearance="card"] .ui-notification-row__link {
+  align-items: start;
+  padding: var(--space-0);
+}
+.ui-notification-row[data-appearance="card"] .ui-notification-row__link:hover {
+  background: transparent;
+}
+.ui-notification-row[data-appearance="card"]
+  a:hover
+  .ui-notification-row__headline {
+  text-decoration: underline;
+}
+.ui-notification-row[data-appearance="card"] .ui-notification-row__headline {
+  font: var(--text-title);
+}
+.ui-notification-row__action {
+  display: flex;
+  flex-basis: 100%;
+  padding-inline-start: calc(var(--size-avatar-small) + 3 * var(--space-2));
+}
+@container (max-width: 480px) {
+  .ui-notification-row__action {
+    flex-direction: column;
+    padding-inline-start: var(--space-0);
+  }
+}
 
 /* ExpandableText: a clamped summary with a control that shows the whole text,
    directly under it and start-aligned. Kept last so its control rules win over

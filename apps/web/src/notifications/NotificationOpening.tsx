@@ -95,7 +95,9 @@ export function NotificationOpening(
     };
   return (
     <UI.Stack gap="spacious">
-      <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
+      <UI.Heading level="page">
+        {translate("shell.navigation.inbox")}
+      </UI.Heading>
       {target.isError && !missing
         ? (
           <UI.InlineNotice
@@ -106,7 +108,7 @@ export function NotificationOpening(
               </UI.Button>
             }
           >
-            {translate("notifications.failed")}
+            {translate("notifications.page.failed")}
           </UI.InlineNotice>
         )
         : gone

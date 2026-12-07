@@ -34,15 +34,49 @@ for (
       );
     });
 
+    test("each card opens its item from one button, and a gone item has none", async ({ page }) => {
+      await inboxFixture(page, { unavailable: [1] });
+      await page.goto("/notifications");
+      await expect(page.getByRole("heading", { level: 1, name: "Inbox" }))
+        .toBeVisible();
+      const card = page.locator(inboxRowSelector(0));
+      const open = card.getByRole("link", { name: "Open task", exact: true });
+      await expect(open).toHaveAttribute(
+        "href",
+        `/notifications?open=${inboxRowId(0)}&r=1`,
+      );
+      await expect(open).toHaveAccessibleDescription(/mentioned you/);
+      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(page.locator(inboxRowSelector(1)).getByRole("link"))
+        .toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: /Approve|Answer|Dismiss/ }),
+      ).toHaveCount(0);
+      await still(page, "notifications-cards");
+    });
+
+    test("a list that never loaded says the inbox could not load and offers Try again", async ({ page }) => {
+      await inboxFixture(page, { failList: true });
+      await page.goto("/notifications");
+      await expect(page.getByRole("alert")).toContainText(
+        "Your inbox could not load.",
+      );
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toBeVisible();
+      await still(page, "notifications-load-failed");
+    });
+
     test("marking a row read changes it and the Unread count at once", async ({ page }) => {
       const { calls } = await inboxFixture(page);
       await page.goto("/notifications");
-      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Unread (3)" }))
+        .toBeVisible();
       await page.locator(inboxRowSelector(0)).getByRole("button", {
         name: "More for this notification",
       }).click();
       await page.getByRole("button", { name: "Mark read" }).click();
-      await expect(page.getByRole("tab", { name: "Unread (2)" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Unread (2)" }))
+        .toBeVisible();
       expect(calls.patches).toHaveLength(1);
     });
 
@@ -142,14 +176,15 @@ for (
       await page.goto("/notifications");
       await page.getByRole("button", { name: "Mark all read" }).click();
       await expect(page.getByText("Marked 3 read.")).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Unread", exact: true }))
+      await expect(page.getByRole("radio", { name: "Unread", exact: true }))
         .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "notifications-undo-toast");
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.getByText("Restored 3 notifications to unread."))
         .toBeVisible();
-      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Unread (3)" }))
+        .toBeVisible();
       expect(calls.undo).toHaveLength(1);
     });
 
@@ -162,7 +197,8 @@ for (
       await expect(
         page.getByText("That could not be saved. Try again."),
       ).toHaveCount(0);
-      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Unread (3)" }))
+        .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "notifications-mark-all-failed");
       await page.getByRole("button", { name: "Try again" }).click();
@@ -212,10 +248,10 @@ for (
       await still(page, "notifications-all");
     });
 
-    test("an item that is gone puts Back to notifications first, with Mark read beside it", async ({ page }) => {
+    test("an item that is gone puts Back to inbox first, with Mark read beside it", async ({ page }) => {
       const { calls } = await inboxFixture(page, { targetGone: true });
       await page.goto(`/notifications?open=${inboxRowId(0)}&r=1`);
-      const back = page.getByRole("button", { name: "Back to notifications" });
+      const back = page.getByRole("button", { name: "Back to inbox" });
       await expect(back).toBeVisible();
       const markRead = page.getByRole("button", { name: "Mark read" });
       await expect(markRead).toBeVisible();
@@ -262,7 +298,7 @@ for (
       const before = await page.evaluate(() => globalThis.scrollY);
       await row.getByRole("link").first().click();
       await expect(
-        page.getByRole("button", { name: "Back to notifications" }),
+        page.getByRole("button", { name: "Back to inbox" }),
       ).toBeVisible();
       await page.goBack();
       await expect(rowsOf(page)).toHaveCount(60);

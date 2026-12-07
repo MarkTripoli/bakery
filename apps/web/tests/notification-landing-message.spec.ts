@@ -331,7 +331,7 @@ test("Back from a landed message returns to the filtered inbox", async ({ page }
   await inboxFixture(page);
   const { reads } = await world(page, { [inboxRowId(0)]: 4 }, { inbox: true });
   await page.goto("/notifications");
-  await page.getByRole("tab", { name: /^Mentions/ }).click();
+  await page.getByText("Mentions", { exact: true }).click();
   const rows = page.locator("[data-ui-component=notificationRow]");
   await expect(rows.first()).toBeVisible();
   const before = await rows.count();
@@ -339,9 +339,6 @@ test("Back from a landed message returns to the filtered inbox", async ({ page }
   await expect(messageOf(page, 4)).toHaveAttribute("data-landed", "true");
   await expect.poll(() => reads.length).toBe(1);
   await page.goBack();
-  await expect(page.getByRole("tab", { name: /^Mentions/ })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("radio", { name: /^Mentions/ })).toBeChecked();
   await expect(rows).toHaveCount(before);
 });

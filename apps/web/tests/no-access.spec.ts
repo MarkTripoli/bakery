@@ -148,7 +148,7 @@ const MORE = [
   { path: "/machines/new", name: "Machines" },
   { path: "/settings/organization/plugins", name: "Plugins" },
   { path: "/issues/settings", name: "Issue settings" },
-  { path: "/notifications", name: "Notifications" },
+  { path: "/notifications", name: "Inbox" },
   { path: `/library/workflows/${ID}/edit`, name: "Library" },
   { path: "/issues/batches/new", name: "Batches" },
   { path: `/library/skills/${ID}`, name: "Library" },

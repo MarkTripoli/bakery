@@ -40,6 +40,8 @@ export type NotificationRowProps = {
   readonly href: string | null;
   /** The row menu button, drawn in its own lane so it never collides with text. */
   readonly menu?: ReactNode;
+  readonly appearance?: "row" | "card";
+  readonly action?: ReactNode;
   /** The notification id, used as the row's DOM id so a link can anchor to it. */
   readonly id: string;
   /** Outlines the row once when it was arrived at from `/notifications?item=`. */
@@ -83,7 +85,9 @@ const TILE_TONE: Record<NotificationRowTile, string> = {
  */
 export function NotificationRow(
   {
+    action,
     actor,
+    appearance = "row",
     destination,
     exactTime,
     headline,
@@ -131,6 +135,7 @@ export function NotificationRow(
         <span
           className="ui-notification-row__headline"
           data-rail="truncation-allowed"
+          id={action === undefined ? undefined : `notification-${id}-headline`}
         >
           {unread ? <VisuallyHidden>{unreadLabel}</VisuallyHidden> : null}
           {headline}
@@ -157,6 +162,7 @@ export function NotificationRow(
   return (
     <li
       className="ui-notification-row"
+      data-appearance={appearance}
       data-highlighted={highlighted ? "true" : undefined}
       data-state={state ?? (highlighted
         ? "highlighted"
@@ -184,6 +190,9 @@ export function NotificationRow(
       {menu === undefined
         ? null
         : <span className="ui-notification-row__menu">{menu}</span>}
+      {action === undefined
+        ? null
+        : <div className="ui-notification-row__action">{action}</div>}
     </li>
   );
 }

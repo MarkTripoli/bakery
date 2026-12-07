@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type MouseEvent, useState } from "react";
 import type { NotificationResponse } from "../api/client.ts";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -21,6 +21,7 @@ export type NotificationsListProps = {
   readonly onOpened?: () => void;
   readonly onToggleRead?: (row: NotificationResponse) => void;
   readonly onOpenRow?: (row: NotificationResponse) => void;
+  readonly appearance?: "row" | "card";
   readonly showMenu?: boolean;
   readonly showGroups?: boolean;
   readonly pendingReadIds?: ReadonlySet<string>;
@@ -34,6 +35,7 @@ export type NotificationsListProps = {
  */
 export function NotificationsList(
   {
+    appearance = "row",
     highlightId = null,
     menuLabel,
     onOpenRow,
@@ -91,10 +93,39 @@ export function NotificationsList(
         version,
       })
       : destinationTitle;
+    const href = row.destination.available
+      ? `/notifications?open=${row.id}&r=${row.revision}`
+      : null;
+    const open = (event: MouseEvent<HTMLAnchorElement>) => {
+      onOpened?.();
+      if (
+        onOpenRow === undefined || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+      ) return;
+      event.preventDefault();
+      onOpenRow(row);
+    };
     return (
       <UI.NotificationRow
         key={row.id}
         id={row.id}
+        appearance={appearance}
+        action={appearance === "card" && href !== null
+          ? (
+            <UI.Link
+              aria-describedby={`notification-${row.id}-headline`}
+              href={href}
+              onClick={open}
+              variant="button"
+            >
+              {translate(
+                row.taskId
+                  ? "notifications.row.openTask"
+                  : "notifications.row.open",
+              )}
+            </UI.Link>
+          )
+          : undefined}
         unread={!row.read}
         unreadLabel={unreadLabel}
         headline={headline}
@@ -106,21 +137,11 @@ export function NotificationsList(
             src: row.actor?.avatarUrl ?? null,
           }
           : { kind: "event", tile: copy.tile ?? "check" }}
-        href={row.destination.available
-          ? `/notifications?open=${row.id}&r=${row.revision}`
-          : null}
+        href={href}
         relativeTime={relativeTime(row.createdAt, serverNow)}
         exactTime={new Date(row.createdAt).toLocaleString()}
         highlighted={row.id === highlightId}
-        onSelect={(event) => {
-          onOpened?.();
-          if (
-            onOpenRow === undefined || event.button !== 0 ||
-            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-          ) return;
-          event.preventDefault();
-          onOpenRow(row);
-        }}
+        onSelect={open}
         menu={showMenu && onToggleRead
           ? (
             <UI.Popover

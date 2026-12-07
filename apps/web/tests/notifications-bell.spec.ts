@@ -107,13 +107,13 @@ test.describe("desktop: bell and popover", () => {
     const { rows } = await inboxFixture(page);
     const stream = await inboxStream(page);
     await page.goto("/notifications");
-    await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Unread (3)" })).toBeVisible();
     expect(stream.subscribes[0]?.scopes).toEqual([
       { type: "inbox", id: INBOX_PRINCIPAL_ID },
     ]);
     rows[10].read = false;
     stream.push();
-    await expect(page.getByRole("tab", { name: "Unread (4)" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Unread (4)" })).toBeVisible();
     await expect(bell(page, "Notifications, 4 unread")).toBeVisible();
   });
 });

@@ -467,12 +467,12 @@ test.describe("Opening a notification", () => {
       anchor: null,
     });
     await open(page);
-    await expect(page.getByRole("heading", { name: "Notifications" }))
+    await expect(page.getByRole("heading", { name: "Inbox" }))
       .toBeVisible();
     await expect(page.getByText("This item is no longer available"))
       .toBeVisible();
     expect(reads).toEqual([]);
-    await page.getByRole("button", { name: "Back to notifications" }).click();
+    await page.getByRole("button", { name: "Back to inbox" }).click();
     await expect(page).toHaveURL(/\/notifications$/);
   });
 });

@@ -167,22 +167,19 @@ export function NotificationsPage(
     [client, refresh, scope.organizationId, translate],
   );
 
-  const tabs = [
-    { id: "all", content: null },
-    { id: "unread", content: null },
-    { id: "mentions", content: null },
-  ].map((tab) => ({
-    ...tab,
-    label: tab.id === "all"
-      ? translate("notifications.views.all")
-      : tab.id === "unread"
-      ? hasUnread
+  const title = translate("shell.navigation.inbox");
+  const views = [
+    { value: "all", label: translate("notifications.views.all") },
+    {
+      value: "unread",
+      label: hasUnread
         ? translate("notifications.views.unreadWithCount", {
           count: unreadCount,
         })
-        : translate("notifications.views.unread")
-      : translate("notifications.views.mentions"),
-  }));
+        : translate("notifications.views.unread"),
+    },
+    { value: "mentions", label: translate("notifications.views.mentions") },
+  ];
 
   const empty = rows.length === 0 && !list.isPending && !list.isError;
   const refuses = useAccessRefusal();
@@ -208,152 +205,154 @@ export function NotificationsPage(
 
   if (refused) {
     return (
-      <UI.Stack gap="spacious">
-        <UI.NotificationPageHeader>
-          <UI.Heading level="page">
-            {translate("notifications.title")}
-          </UI.Heading>
-        </UI.NotificationPageHeader>
-        <NoAccess page={translate("notifications.title")} />
-      </UI.Stack>
+      <UI.SettingsContent variant="form">
+        <UI.Stack gap="spacious">
+          <UI.NotificationPageHeader>
+            <UI.Heading level="page">{title}</UI.Heading>
+          </UI.NotificationPageHeader>
+          <NoAccess page={title} />
+        </UI.Stack>
+      </UI.SettingsContent>
     );
   }
 
   return (
-    <UI.Stack gap="spacious">
-      <UI.NotificationPageHeader>
-        <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
-        {hasUnread
+    <UI.SettingsContent variant="form">
+      <UI.Stack gap="spacious">
+        <UI.NotificationPageHeader>
+          <UI.Heading level="page">{title}</UI.Heading>
+          {hasUnread
+            ? (
+              <UI.Button
+                disabled={marking}
+                onClick={() => void markAllRead()}
+                variant="secondary"
+              >
+                {marking
+                  ? translate("notifications.markAllRead.running")
+                  : translate("notifications.markAllRead")}
+              </UI.Button>
+            )
+            : null}
+        </UI.NotificationPageHeader>
+        <UI.SegmentedControl
+          aria-label={title}
+          name="notification-view"
+          onChange={(next) => {
+            if (isNotificationView(next)) onViewChange(next);
+          }}
+          options={views}
+          value={view}
+        />
+        <MarkAllReadToast surface="page" />
+        {markAllToast !== null || toast === null ? null : (
+          <UI.Toast
+            onDismiss={() => setToast(null)}
+            tone={toast.tone}
+          >
+            {toast.message}
+          </UI.Toast>
+        )}
+        {missingNotice
           ? (
-            <UI.Button
-              disabled={marking}
-              onClick={() => void markAllRead()}
-              variant="secondary"
-            >
-              {marking
-                ? translate("notifications.markAllRead.running")
-                : translate("notifications.markAllRead")}
-            </UI.Button>
+            <UI.InlineNotice tone="information">
+              {translate("notifications.missing")}
+            </UI.InlineNotice>
           )
           : null}
-      </UI.NotificationPageHeader>
-      <UI.Tabs
-        aria-label={translate("notifications.title")}
-        onSelect={(id) => {
-          if (isNotificationView(id)) onViewChange(id);
-        }}
-        selectedId={view}
-        tabs={tabs}
-      />
-      <MarkAllReadToast surface="page" />
-      {markAllToast !== null || toast === null ? null : (
-        <UI.Toast
-          onDismiss={() => setToast(null)}
-          tone={toast.tone}
-        >
-          {toast.message}
-        </UI.Toast>
-      )}
-      {missingNotice
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate("notifications.missing")}
-          </UI.InlineNotice>
-        )
-        : null}
-      {offline && !(disconnected && list.isPending)
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate("notifications.offline")}
-          </UI.InlineNotice>
-        )
-        : null}
-      {markAllFailed
-        ? (
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button onClick={() => void markAllRead()} variant="quiet">
-                {translate("notifications.tryAgain")}
-              </UI.Button>
-            }
-          >
-            {translate("notifications.markAll.failed")}
-          </UI.InlineNotice>
-        )
-        : null}
-      {list.isError && rows.length > 0
-        ? (
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button onClick={() => void refresh()} variant="quiet">
-                {translate("notifications.tryAgain")}
-              </UI.Button>
-            }
-          >
-            {translate("notifications.failed")}
-          </UI.InlineNotice>
-        )
-        : null}
-      {list.isPending
-        ? (
-          <LoadingArea page>
-            <UI.Stack gap="compact">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <UI.Skeleton key={index} shape="text" />
-              ))}
-            </UI.Stack>
-          </LoadingArea>
-        )
-        : list.isError && rows.length === 0
-        ? (
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button onClick={() => void refresh()} variant="quiet">
-                {translate("notifications.tryAgain")}
-              </UI.Button>
-            }
-          >
-            {translate("notifications.failed")}
-          </UI.InlineNotice>
-        )
-        : empty
-        ? (
-          <UI.EmptyState
-            title={emptyKey().title}
-            description={emptyKey().sentence}
-            variant="filtered"
-          />
-        )
-        : (
-          <>
-            <NotificationsList
-              rows={rows}
-              highlightId={outlined}
-              unreadLabel={translate("notifications.row.unread")}
-              menuLabel={translate("notifications.row.menu")}
-              untitledLabel={translate("notifications.row.untitled")}
-              someoneLabel={translate("notifications.row.someone")}
-              unavailableLabel={translate("notifications.row.unavailable")}
-              onOpenRow={onOpenRow === undefined ? undefined : openRow}
-              onToggleRead={(row) => void toggleRead(row)}
-              pendingReadIds={pendingReadIds}
-            />
-            {list.hasNextPage
-              ? (
-                <UI.Button
-                  loading={list.isFetchingNextPage}
-                  onClick={() => void list.fetchNextPage()}
-                  variant="secondary"
-                >
-                  {translate("notifications.showMore")}
+        {offline && !(disconnected && list.isPending)
+          ? (
+            <UI.InlineNotice tone="information">
+              {translate("notifications.offline")}
+            </UI.InlineNotice>
+          )
+          : null}
+        {markAllFailed
+          ? (
+            <UI.InlineNotice
+              tone="error"
+              action={
+                <UI.Button onClick={() => void markAllRead()} variant="quiet">
+                  {translate("notifications.tryAgain")}
                 </UI.Button>
-              )
-              : null}
-          </>
-        )}
-    </UI.Stack>
+              }
+            >
+              {translate("notifications.markAll.failed")}
+            </UI.InlineNotice>
+          )
+          : null}
+        {list.isError && rows.length > 0
+          ? (
+            <UI.InlineNotice
+              tone="error"
+              action={
+                <UI.Button onClick={() => void refresh()} variant="quiet">
+                  {translate("notifications.tryAgain")}
+                </UI.Button>
+              }
+            >
+              {translate("notifications.page.failed")}
+            </UI.InlineNotice>
+          )
+          : null}
+        {list.isPending
+          ? (
+            <LoadingArea page>
+              <UI.Stack gap="compact">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <UI.Skeleton key={index} shape="row" />
+                ))}
+              </UI.Stack>
+            </LoadingArea>
+          )
+          : list.isError && rows.length === 0
+          ? (
+            <UI.ErrorState
+              title={translate("notifications.page.failed")}
+              action={
+                <UI.Button onClick={() => void refresh()} variant="secondary">
+                  {translate("notifications.tryAgain")}
+                </UI.Button>
+              }
+            />
+          )
+          : empty
+          ? (
+            <UI.EmptyState
+              title={emptyKey().title}
+              description={emptyKey().sentence}
+              variant="filtered"
+            />
+          )
+          : (
+            <>
+              <NotificationsList
+                appearance="card"
+                rows={rows}
+                highlightId={outlined}
+                unreadLabel={translate("notifications.row.unread")}
+                menuLabel={translate("notifications.row.menu")}
+                untitledLabel={translate("notifications.row.untitled")}
+                someoneLabel={translate("notifications.row.someone")}
+                unavailableLabel={translate("notifications.row.unavailable")}
+                onOpenRow={onOpenRow === undefined ? undefined : openRow}
+                onToggleRead={(row) => void toggleRead(row)}
+                pendingReadIds={pendingReadIds}
+              />
+              {list.hasNextPage
+                ? (
+                  <UI.Button
+                    loading={list.isFetchingNextPage}
+                    onClick={() => void list.fetchNextPage()}
+                    variant="secondary"
+                  >
+                    {translate("notifications.showMore")}
+                  </UI.Button>
+                )
+                : null}
+            </>
+          )}
+      </UI.Stack>
+    </UI.SettingsContent>
   );
 }
