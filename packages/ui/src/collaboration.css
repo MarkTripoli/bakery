@@ -263,7 +263,7 @@
   font: var(--text-body);
   min-block-size: auto;
   min-inline-size: 0;
-  padding: var(--space-2-5) var(--space-0);
+  padding: var(--space-2-5);
 }
 .ui-task-inbox .ui-tabs__tab[aria-selected="true"] {
   font-weight: var(--weight-medium);

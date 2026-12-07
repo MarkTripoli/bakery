@@ -253,3 +253,12 @@ test("the selected Work tab label is ink-primary on the phone", async ({ page })
     ink,
   );
 });
+
+test("the selected Work tab has room around its label", async ({ page }) => {
+  await openWorkOnPhone(page);
+  const tab = page.getByRole("tab", { selected: true });
+  await expect(tab).toHaveCSS("padding-left", "10px");
+  await expect(tab).toHaveCSS("padding-right", "10px");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(tab).toHaveCSS("padding-left", "10px");
+});
