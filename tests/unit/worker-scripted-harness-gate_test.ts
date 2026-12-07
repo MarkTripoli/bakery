@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   readWorkerConfig,
   readWorkerLaunchPermissions,
@@ -11,7 +12,7 @@ const base = {
 };
 const dir = "/tmp/bakery-scripted-harness";
 
-Deno.test("the scripted harness directory is rejected outside the test environment", () => {
+test("the scripted harness directory is rejected outside the test environment", () => {
   for (const BAKERY_ENV of ["production", "development", undefined]) {
     const env = {
       ...base,
@@ -34,7 +35,7 @@ Deno.test("the scripted harness directory is rejected outside the test environme
   }
 });
 
-Deno.test("the test environment accepts the directory and grants only that path", () => {
+test("the test environment accepts the directory and grants only that path", () => {
   const env = {
     ...base,
     BAKERY_ENV: "test",
@@ -55,7 +56,7 @@ Deno.test("the test environment accepts the directory and grants only that path"
   );
 });
 
-Deno.test("a relative scripted harness directory is invalid", () => {
+test("a relative scripted harness directory is invalid", () => {
   assertThrows(
     () =>
       readWorkerConfig({

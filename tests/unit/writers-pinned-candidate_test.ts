@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   publishHarnessPatch,
   restoreHarnessWorktree,
@@ -42,7 +43,7 @@ async function publishFrom(repository: string, baseSha: string) {
   return { result, refs };
 }
 
-Deno.test("a writer put back on the pin starts from the pinned revision whatever the tree held", async () => {
+test("a writer put back on the pin starts from the pinned revision whatever the tree held", async () => {
   const repo = await prepareScratchRepository("writers-pin-");
   try {
     await writeFile(`${repo.dir}/leftover.txt`, "an earlier attempt");
@@ -69,7 +70,7 @@ Deno.test("a writer put back on the pin starts from the pinned revision whatever
   }
 });
 
-Deno.test("a writer that changed something ends on a clean commit and names baseSha and headSha", async () => {
+test("a writer that changed something ends on a clean commit and names baseSha and headSha", async () => {
   const repo = await prepareScratchRepository("writers-pin-");
   try {
     await writeFile(`${repo.dir}/feature.txt`, "new work");
@@ -96,7 +97,7 @@ Deno.test("a writer that changed something ends on a clean commit and names base
   }
 });
 
-Deno.test("a writer that changed nothing names the pin as its head and publishes no patch", async () => {
+test("a writer that changed nothing names the pin as its head and publishes no patch", async () => {
   const repo = await prepareScratchRepository("writers-pin-");
   try {
     const { result, refs } = await publishFrom(repo.dir, repo.baseSha);

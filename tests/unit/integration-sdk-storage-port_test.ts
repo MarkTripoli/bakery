@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   defineServerProvider,
   isStoragePath,
@@ -23,7 +24,7 @@ import {
 const { ctx } = fakeDriverContext();
 const decoder = new TextDecoder();
 
-Deno.test("storage paths are absolute and refuse empty, dot and control segments", () => {
+test("storage paths are absolute and refuse empty, dot and control segments", () => {
   for (const good of ["/", "/a", "/a/b.txt", "/reports/Q3 plan.pdf"]) {
     assert(isStoragePath(good), good);
     assertEquals(StoragePathSchema.safeParse(good).success, true);
@@ -33,7 +34,7 @@ Deno.test("storage paths are absolute and refuse empty, dot and control segments
   }
 });
 
-Deno.test("every storage contract schema carries descriptions", () => {
+test("every storage contract schema carries descriptions", () => {
   for (
     const schema of [
       StorageObjectSchema,
@@ -48,7 +49,7 @@ Deno.test("every storage contract schema carries descriptions", () => {
   }
 });
 
-Deno.test("the storage family is a manifest family and its port is required when claimed", () => {
+test("the storage family is a manifest family and its port is required when claimed", () => {
   const manifest: ProviderManifest = {
     ...testManifest(),
     families: ["storage"],
@@ -77,7 +78,7 @@ Deno.test("the storage family is a manifest family and its port is required when
   );
 });
 
-Deno.test("the memory port lists a folder in keyset pages with folders implied", async () => {
+test("the memory port lists a folder in keyset pages with folders implied", async () => {
   const storage = createMemoryStorage();
   storage.put("/docs/a.txt", "a");
   storage.put("/docs/b.txt", "b");
@@ -112,7 +113,7 @@ Deno.test("the memory port lists a folder in keyset pages with folders implied",
   assertEquals(second.nextCursor, null);
 });
 
-Deno.test("the memory port stats, reads a byte range and answers stale for a moved revision", async () => {
+test("the memory port stats, reads a byte range and answers stale for a moved revision", async () => {
   const storage = createMemoryStorage();
   const revision = storage.put("/f.txt", "hello world");
   const stat = await storage.port.stat({ path: "/f.txt", ctx });
@@ -148,7 +149,7 @@ Deno.test("the memory port stats, reads a byte range and answers stale for a mov
   );
 });
 
-Deno.test("the memory port writes once per key and refuses a stale If-Match", async () => {
+test("the memory port writes once per key and refuses a stale If-Match", async () => {
   const storage = createMemoryStorage();
   const bytes = new TextEncoder().encode("out");
   const first = await storage.port.write({
@@ -181,7 +182,7 @@ Deno.test("the memory port writes once per key and refuses a stale If-Match", as
   assertEquals(StorageWriteResultSchema.safeParse(conflict).success, true);
 });
 
-Deno.test("the memory port pages its change feed from a position", async () => {
+test("the memory port pages its change feed from a position", async () => {
   const storage = createMemoryStorage();
   storage.put("/a", "1");
   storage.put("/a", "2");

@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import {
   chmod,
   cp,
@@ -74,7 +75,7 @@ async function overwrite(path: string, text: string) {
   await writeFile(path, text);
 }
 
-Deno.test("every file a step is given is written read-only", async () => {
+test("every file a step is given is written read-only", async () => {
   await withSealedContext(async (contextDir, document) => {
     for (const path of ["plan.md", "notes/today.md", "CONTEXT.md"]) {
       assertEquals((await stat(join(contextDir, path))).mode & 0o777, 0o400);
@@ -83,7 +84,7 @@ Deno.test("every file a step is given is written read-only", async () => {
   });
 });
 
-Deno.test("a rewritten input or index is reported by path", async () => {
+test("a rewritten input or index is reported by path", async () => {
   await withSealedContext(async (contextDir, document) => {
     await overwrite(join(contextDir, "plan.md"), "# the PLAN\n");
     await overwrite(join(contextDir, "CONTEXT.md"), "# rewritten index\n");
@@ -94,7 +95,7 @@ Deno.test("a rewritten input or index is reported by path", async () => {
   });
 });
 
-Deno.test("a deleted input and an added file are both reported", async () => {
+test("a deleted input and an added file are both reported", async () => {
   await withSealedContext(async (contextDir, document) => {
     await rm(join(contextDir, "notes/today.md"), { force: true });
     await writeFile(join(contextDir, "extra-name.md"), "unpinned\n");
@@ -105,7 +106,7 @@ Deno.test("a deleted input and an added file are both reported", async () => {
   });
 });
 
-Deno.test("a link standing where an input was is a changed input", async () => {
+test("a link standing where an input was is a changed input", async () => {
   await withSealedContext(async (contextDir, document) => {
     const plan = join(contextDir, "plan.md");
     await rm(plan, { force: true });
@@ -116,7 +117,7 @@ Deno.test("a link standing where an input was is a changed input", async () => {
   });
 });
 
-Deno.test("inputs a step made unreadable are refused, not skipped", async () => {
+test("inputs a step made unreadable are refused, not skipped", async () => {
   await withSealedContext(async (contextDir, document) => {
     await chmod(join(contextDir, "notes"), 0o000);
     assertStringIncludes(
@@ -127,7 +128,7 @@ Deno.test("inputs a step made unreadable are refused, not skipped", async () => 
   });
 });
 
-Deno.test("a context directory the step removed is refused", async () => {
+test("a context directory the step removed is refused", async () => {
   await withSealedContext(async (contextDir, document) => {
     await rm(contextDir, { recursive: true, force: true });
     assertStringIncludes(
@@ -164,14 +165,14 @@ async function replacedByLink(
   };
 }
 
-Deno.test("a context folder swapped for a link to itself is refused", async () => {
+test("a context folder swapped for a link to itself is refused", async () => {
   const detail = await refusalAfter((contextDir, aside) =>
     replacedByLink(contextDir, aside, contextDir)
   );
   assertStringIncludes(detail, "the folder holding them was replaced");
 });
 
-Deno.test("a context folder swapped for a link to a copy of it is refused", async () => {
+test("a context folder swapped for a link to a copy of it is refused", async () => {
   const detail = await refusalAfter(async (contextDir, aside) => {
     const copy = `${contextDir}-copy`;
     await cp(contextDir, copy, { recursive: true });
@@ -180,7 +181,7 @@ Deno.test("a context folder swapped for a link to a copy of it is refused", asyn
   assertStringIncludes(detail, "the folder holding them was replaced");
 });
 
-Deno.test("a folder a step nested too deeply to read is refused", async () => {
+test("a folder a step nested too deeply to read is refused", async () => {
   const detail = await refusalAfter(async (contextDir) => {
     const chain = Array.from({ length: 12 }, () => "d".repeat(200)).join("/");
     const upper = join(contextDir, chain);
@@ -196,7 +197,7 @@ Deno.test("a folder a step nested too deeply to read is refused", async () => {
   });
   assertStringIncludes(detail, "unreadable");
 });
-Deno.test("a step that adds a very large number of files is still answered", async () => {
+test("a step that adds a very large number of files is still answered", async () => {
   await withSealedContext(async (contextDir, document) => {
     const crowd = join(contextDir, "crowd");
     await mkdir(crowd);

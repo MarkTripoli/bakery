@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { WorkerRequestError } from "../../apps/worker/src/client.ts";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
@@ -17,7 +22,7 @@ import type { JobAssignment } from "../../apps/worker/src/types.ts";
 // bound at all is refused, and a stop is always reported under a registered
 // status.
 
-Deno.test("a timeout is read from ISO 8601 or the short form and nothing else", () => {
+test("a timeout is read from ISO 8601 or the short form and nothing else", () => {
   assertEquals(parseFreeformTimeout("PT90S"), 90_000);
   assertEquals(parseFreeformTimeout("PT1H30M"), 5_400_000);
   assertEquals(parseFreeformTimeout("PT5M"), 300_000);
@@ -26,7 +31,7 @@ Deno.test("a timeout is read from ISO 8601 or the short form and nothing else", 
   assertEquals(parseFreeformTimeout("2h"), 7_200_000);
 });
 
-Deno.test("a timeout that is zero, empty, unbounded or unreadable is refused", () => {
+test("a timeout that is zero, empty, unbounded or unreadable is refused", () => {
   for (
     const text of [
       "",
@@ -47,7 +52,7 @@ Deno.test("a timeout that is zero, empty, unbounded or unreadable is refused", (
   }
 });
 
-Deno.test("each stop is reported under one of the registered statuses", () => {
+test("each stop is reported under one of the registered statuses", () => {
   assertEquals(statusOfStop(undefined), "completed");
   assertEquals(statusOfStop("timeout"), "timed_out");
   assertEquals(statusOfStop("canceled"), "canceled");
@@ -57,7 +62,7 @@ Deno.test("each stop is reported under one of the registered statuses", () => {
 
 const limits = { maxTurns: 3, maxCostUsd: 2, timeoutMs: 60_000 };
 
-Deno.test("an answer that ended on its own is published as written", () => {
+test("an answer that ended on its own is published as written", () => {
   const bytes = renderFreeformAnswer({
     answer: "The answer.",
     stop: undefined,
@@ -67,7 +72,7 @@ Deno.test("an answer that ended on its own is published as written", () => {
   assertEquals(new TextDecoder().decode(bytes), "The answer.");
 });
 
-Deno.test("a stopped session says which limit stopped it before the partial answer", () => {
+test("a stopped session says which limit stopped it before the partial answer", () => {
   const text = new TextDecoder().decode(renderFreeformAnswer({
     answer: "Half an answer.",
     stop: "max_turns",
@@ -82,7 +87,7 @@ const CUT_NOTE = "The answer was cut at the size limit.";
 const render = (answer: string) =>
   renderFreeformAnswer({ answer, stop: undefined, turns: 1, limits });
 
-Deno.test("an answer over the size limit is cut and says so, within the limit", () => {
+test("an answer over the size limit is cut and says so, within the limit", () => {
   const bytes = render("x".repeat(300 * 1024));
   const text = new TextDecoder().decode(bytes);
   assertEquals(text.endsWith(CUT_NOTE), true);
@@ -90,13 +95,13 @@ Deno.test("an answer over the size limit is cut and says so, within the limit", 
   assertEquals(bytes.byteLength <= FREEFORM_MAX_ANSWER_BYTES, true);
 });
 
-Deno.test("an answer of exactly the size limit is kept whole, with no note", () => {
+test("an answer of exactly the size limit is kept whole, with no note", () => {
   const bytes = render("x".repeat(FREEFORM_MAX_ANSWER_BYTES));
   assertEquals(bytes.byteLength, FREEFORM_MAX_ANSWER_BYTES);
   assertEquals(new TextDecoder().decode(bytes).includes(CUT_NOTE), false);
 });
 
-Deno.test("a cut never splits a multi-byte character, wherever it falls", () => {
+test("a cut never splits a multi-byte character, wherever it falls", () => {
   // Two, three and four byte characters, with 0 to 3 bytes of padding so the
   // cut lands at every offset inside a character.
   for (const character of ["é", "日", "🙂"]) {
@@ -147,7 +152,7 @@ const requestOf = (input: unknown) => {
   return request;
 };
 
-Deno.test("a team visit's prompt carries the task, the last handoff, the seat, its paths and the step notes", () => {
+test("a team visit's prompt carries the task, the last handoff, the seat, its paths and the step notes", () => {
   const request = requestOf({
     ...sessionInput,
     route,
@@ -174,7 +179,7 @@ Deno.test("a team visit's prompt carries the task, the last handoff, the seat, i
   );
 });
 
-Deno.test("the first visit names no sender, and a session outside a team keeps its prompt as written", () => {
+test("the first visit names no sender, and a session outside a team keeps its prompt as written", () => {
   const first = requestOf({
     ...sessionInput,
     route: { seat: "writer", handsTo: ["reviewer", "escalate"] },
@@ -229,7 +234,7 @@ const unprocessable = (kindRefusal?: string) =>
     kindRefusal,
   });
 
-Deno.test("only a document kind's refusal reads as a refused document", async () => {
+test("only a document kind's refusal reads as a refused document", async () => {
   const other = faultOf(await finish("Answer", { refusal: unprocessable() }));
   assertEquals(other.code, "FREEFORM_PUBLISH_FAILED");
   assertEquals(other.retryable, true);
@@ -248,7 +253,7 @@ const handoffIn = (outcome: ExecutionOutcome) => {
   return (outcome.result as { handoff?: unknown }).handoff;
 };
 
-Deno.test("a visit hands the work on with the last handoff block it wrote", async () => {
+test("a visit hands the work on with the last handoff block it wrote", async () => {
   const answer = [
     "The block looks like this:",
     named("writer", "An example."),
@@ -261,7 +266,7 @@ Deno.test("a visit hands the work on with the last handoff block it wrote", asyn
   });
 });
 
-Deno.test("a visit with no usable handoff is a retryable fault", async () => {
+test("a visit with no usable handoff is a retryable fault", async () => {
   const unusable = [
     "No block at all.",
     block("{to: done}"),
@@ -282,7 +287,7 @@ Deno.test("a visit with no usable handoff is a retryable fault", async () => {
   }
 });
 
-Deno.test("a visit that finished its handoff block before a limit stopped it still hands on", async () => {
+test("a visit that finished its handoff block before a limit stopped it still hands on", async () => {
   for (const stop of ["max_turns", "max_cost", "timeout"] as const) {
     assertEquals(handoffIn(await finish(named("done"), { route, stop })), {
       to: "done",
@@ -291,7 +296,7 @@ Deno.test("a visit that finished its handoff block before a limit stopped it sti
   }
 });
 
-Deno.test("a visit stopped by a limit before it handed on fails once and names the limit", async () => {
+test("a visit stopped by a limit before it handed on fails once and names the limit", async () => {
   const limits = {
     max_turns: "its limit of 3 turns",
     max_cost: "its limit of 1 USD",
@@ -317,7 +322,7 @@ Deno.test("a visit stopped by a limit before it handed on fails once and names t
   }
 });
 
-Deno.test("a team that handles stuck seats names why the turn stopped and does not retry the job", async () => {
+test("a team that handles stuck seats names why the turn stopped and does not retry the job", async () => {
   const judged = { ...route, ifStuck: "extra_turn" as const };
   for (
     const [answer, stop, code] of [
@@ -342,7 +347,7 @@ Deno.test("a team that handles stuck seats names why the turn stopped and does n
   ]);
 });
 
-Deno.test("an extra turn is told that the last one stopped and why", () => {
+test("an extra turn is told that the last one stopped and why", () => {
   const request = requestOf({
     ...sessionInput,
     route: {
@@ -356,7 +361,7 @@ Deno.test("an extra turn is told that the last one stopped and why", () => {
   assertStringIncludes(request.prompt, "This is one more turn.");
 });
 
-Deno.test("a time limit is said in the largest unit it fills", () => {
+test("a time limit is said in the largest unit it fills", () => {
   const said = (timeoutMs: number) =>
     new TextDecoder().decode(renderFreeformAnswer({
       answer: "",
@@ -375,14 +380,14 @@ Deno.test("a time limit is said in the largest unit it fills", () => {
   ) assertStringIncludes(said(timeoutMs), words);
 });
 
-Deno.test("a canceled visit hands nothing on", async () => {
+test("a canceled visit hands nothing on", async () => {
   const fault = faultOf(
     await finish(named("done"), { route, stop: "canceled" }),
   );
   assertEquals(fault.code, "FREEFORM_HANDOFF_INVALID");
 });
 
-Deno.test("a deciding visit is told that it has to pick how the team ends", () => {
+test("a deciding visit is told that it has to pick how the team ends", () => {
   const request = requestOf({
     ...sessionInput,
     route: { seat: "lead", handsTo: ["done", "dropped"], deciding: true },
@@ -391,7 +396,7 @@ Deno.test("a deciding visit is told that it has to pick how the team ends", () =
   assert(request.prompt.includes("one of: done, dropped."), request.prompt);
 });
 
-Deno.test("a visit the gates sent the work to is told which handoff was held back", () => {
+test("a visit the gates sent the work to is told which handoff was held back", () => {
   const request = requestOf({
     ...sessionInput,
     route: {
@@ -410,7 +415,7 @@ Deno.test("a visit the gates sent the work to is told which handoff was held bac
   );
 });
 
-Deno.test("a deciding visit reached by two seats passing back and forth is told which handoff was refused", () => {
+test("a deciding visit reached by two seats passing back and forth is told which handoff was refused", () => {
   const request = requestOf({
     ...sessionInput,
     route: {
@@ -437,11 +442,11 @@ Deno.test("a deciding visit reached by two seats passing back and forth is told 
   assert(!request.prompt.includes("used all its handoffs"), request.prompt);
 });
 
-Deno.test("a session outside a team reports no handoff, whatever it wrote", async () => {
+test("a session outside a team reports no handoff, whatever it wrote", async () => {
   assertEquals(handoffIn(await finish(named("done"), {})), undefined);
 });
 
-Deno.test("the note a person left with Request changes reaches the session's prompt (#442)", () => {
+test("the note a person left with Request changes reaches the session's prompt (#442)", () => {
   const asked = requestOf({
     ...sessionInput,
     feedback: "Cut the second scene shorter.",
@@ -482,7 +487,7 @@ const subjectHeadOf = async (input: unknown): Promise<unknown> => {
   return published.subjectHeadSha;
 };
 
-Deno.test("a document read from a checkout is stamped with the commit it judged", async () => {
+test("a document read from a checkout is stamped with the commit it judged", async () => {
   const revision = "0123456789abcdef0123456789abcdef01234567";
   const repositoryId = "44444444-4444-4444-8444-444444444444";
   assertEquals(

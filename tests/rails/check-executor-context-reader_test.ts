@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert } from "@std/assert";
+import { assert } from "../helpers/assert.ts";
 
 // #527: the check executor refuses any assignment that pins context inputs
 // when it was built without a reader, and that refusal is correct - but it is
@@ -14,7 +15,7 @@ import { assert } from "@std/assert";
 
 const MAIN = new URL("../../apps/worker/src/main.ts", import.meta.url);
 
-Deno.test("the production check executor is built with an attempt-context reader", async () => {
+test("the production check executor is built with an attempt-context reader", async () => {
   const source = await readFile(MAIN, "utf8");
   assert(
     source.includes("createCheckExecutor("),

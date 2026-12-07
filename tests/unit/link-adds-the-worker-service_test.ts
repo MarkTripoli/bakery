@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   LINK_LINUX_ROOT,
   linkServiceSpec,
@@ -62,7 +63,7 @@ function fakeRunner(codes: number[] = [], existing: readonly string[] = []) {
   return { runner, runs, files, directories, removed, moved, present };
 }
 
-Deno.test("the Linux service is one sudo script: account, root, worker, settings, unit, start", () => {
+test("the Linux service is one sudo script: account, root, worker, settings, unit, start", () => {
   const script = linuxLinkScript(BINDING, SOURCE);
   const lines = script.split("\n");
   assertEquals(lines[0], "set -eu");
@@ -114,17 +115,17 @@ Deno.test("the Linux service is one sudo script: account, root, worker, settings
   );
 });
 
-Deno.test("rerunning the script keeps the worker's registration", () => {
+test("rerunning the script keeps the worker's registration", () => {
   const script = linuxLinkScript(BINDING, SOURCE);
   assert(!script.includes("registration.json"));
 });
 
-Deno.test("a path with a quote stays one shell word", () => {
+test("a path with a quote stays one shell word", () => {
   const script = linuxLinkScript(BINDING, "/home/o'neil/root");
   assert(script.includes("'/home/o'\\''neil/root'/releases"));
 });
 
-Deno.test("a link names no coding agent, with or without an agent in its capabilities", () => {
+test("a link names no coding agent, with or without an agent in its capabilities", () => {
   for (const capabilities of [["git"], ["git", "claude"], ["git", "codex"]]) {
     const spec = linkServiceSpec(
       { ...BINDING, capabilities },
@@ -142,7 +143,7 @@ Deno.test("a link names no coding agent, with or without an agent in its capabil
   }
 });
 
-Deno.test("on Linux, link runs the script once under sudo and stops on a failure", async () => {
+test("on Linux, link runs the script once under sudo and stops on a failure", async () => {
   const ok = fakeRunner();
   await startLinkedService(BINDING, {
     target: "linux",
@@ -168,7 +169,7 @@ Deno.test("on Linux, link runs the script once under sudo and stops on a failure
   assertEquals(error.log, `${SOURCE}/service.log`);
 });
 
-Deno.test("on macOS, link writes the LaunchAgent and loads it in the user's session", async () => {
+test("on macOS, link writes the LaunchAgent and loads it in the user's session", async () => {
   const mac = { ...BINDING, os: "macos" as const };
   const fake = fakeRunner([1, 0]);
   await startLinkedService(mac, {
@@ -215,7 +216,7 @@ Deno.test("on macOS, link writes the LaunchAgent and loads it in the user's sess
   );
 });
 
-Deno.test("a Linux repair for another machine stops with its own words", async () => {
+test("a Linux repair for another machine stops with its own words", async () => {
   const fake = fakeRunner([3]);
   const error = await assertRejects(
     () =>
@@ -248,7 +249,7 @@ const MAC_HOST = {
 };
 const REPAIRED = "6c1f0c1e-4b0e-4c55-9a59-3c3e8f6b1a01";
 
-Deno.test("a macOS repair sets the old registration aside and keeps it after the agent starts", async () => {
+test("a macOS repair sets the old registration aside and keeps it after the agent starts", async () => {
   const fake = fakeRunner([0, 0], [MAC_REGISTRATION]);
   await startLinkedService(
     { ...BINDING, os: "macos" },
@@ -265,7 +266,7 @@ Deno.test("a macOS repair sets the old registration aside and keeps it after the
   );
 });
 
-Deno.test("a failed macOS repair puts the old registration back, so the same command can be run again", async () => {
+test("a failed macOS repair puts the old registration back, so the same command can be run again", async () => {
   const fake = fakeRunner([0, 5], [MAC_REGISTRATION]);
   await assertRejects(
     () =>
@@ -281,7 +282,7 @@ Deno.test("a failed macOS repair puts the old registration back, so the same com
   assertEquals(fake.removed, []);
 });
 
-Deno.test("a Linux repair keeps the old registration set aside after the service restarts", () => {
+test("a Linux repair keeps the old registration set aside after the service restarts", () => {
   const lines = linuxLinkScript(BINDING, SOURCE, REPAIRED).split("\n");
   const registration = "'/var/lib/bakery-worker/state/registration.json'";
   const setAside =

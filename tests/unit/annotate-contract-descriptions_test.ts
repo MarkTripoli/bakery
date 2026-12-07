@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import type { ScoreAnswer } from "../../scripts/lib/typesafe.ts";
 import {
   buildRequests,
@@ -31,7 +32,7 @@ function distribution(p0: number, p1: number): ScoreAnswer {
   };
 }
 
-Deno.test("verdictFor decides from level mass at the 0.5 and 0.75 boundaries", () => {
+test("verdictFor decides from level mass at the 0.5 and 0.75 boundaries", () => {
   assertEquals(verdictFor(distribution(0.5, 0.1)), "weak");
   assertEquals(verdictFor(distribution(0.49, 0.26)), "generic");
   assertEquals(verdictFor(distribution(0.49, 0.25)), null);
@@ -44,7 +45,7 @@ Deno.test("verdictFor decides from level mass at the 0.5 and 0.75 boundaries", (
   assertEquals(verdictFor(split), "weak");
 });
 
-Deno.test("collectFields walks named fields and description maps deterministically", () => {
+test("collectFields walks named fields and description maps deterministically", () => {
   const fields = collectFields({
     inputs: {
       Thing: {
@@ -89,7 +90,7 @@ Deno.test("collectFields walks named fields and description maps deterministical
   ]);
 });
 
-Deno.test("changedFields keeps additions and changed descriptions only", () => {
+test("changedFields keeps additions and changed descriptions only", () => {
   const unchanged = field("schema.unchanged", "unchanged");
   const base = [
     field("schema.changed", "old"),
@@ -109,7 +110,7 @@ Deno.test("changedFields keeps additions and changed descriptions only", () => {
   ]);
 });
 
-Deno.test("buildRequests creates batches with matching state and question ids", () => {
+test("buildRequests creates batches with matching state and question ids", () => {
   const fields = Array.from(
     { length: 17 },
     (_, index) => field(`schema.field${index}`, `Description ${index}`),
@@ -133,7 +134,7 @@ Deno.test("buildRequests creates batches with matching state and question ids", 
   }
 });
 
-Deno.test("renderSummary includes only findings and hardens hostile descriptions", () => {
+test("renderSummary includes only findings and hardens hostile descriptions", () => {
   const rows: ContractDescriptionAnnotationRow[] = [
     {
       ...field("schema.hostile", "bad | text\r\r# Forged\nsecond\\part"),
@@ -180,7 +181,7 @@ Deno.test("renderSummary includes only findings and hardens hostile descriptions
   assertEquals(summary.includes("\r"), false);
 });
 
-Deno.test("renderSummary omits the table when no fields were judged", () => {
+test("renderSummary omits the table when no fields were judged", () => {
   const summary = renderSummary([], 5, {
     capped: true,
     stopReason: "request timed out",
@@ -194,7 +195,7 @@ Deno.test("renderSummary omits the table when no fields were judged", () => {
   );
 });
 
-Deno.test("renderSummary reports an all-silent run and audit-mode wording", () => {
+test("renderSummary reports an all-silent run and audit-mode wording", () => {
   const rows: ContractDescriptionAnnotationRow[] = [
     {
       ...field("schema.a", "Specific meaning."),

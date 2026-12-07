@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   childTraceContext,
   formatTraceparent,
@@ -27,7 +28,7 @@ import {
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
 const CALLER_SPAN = "b7ad6b7169203331";
 
-Deno.test("a harness child inherits the trace context as TRACEPARENT", () => {
+test("a harness child inherits the trace context as TRACEPARENT", () => {
   // TRACEPARENT is the W3C convention for handing a context to a child process.
   // Following it is what lets a harness's own spans join the caller's trace.
   const traceparent = formatTraceparent(childTraceContext({
@@ -38,14 +39,14 @@ Deno.test("a harness child inherits the trace context as TRACEPARENT", () => {
   assertEquals(traceEnvironment({ traceparent }), { TRACEPARENT: traceparent });
 });
 
-Deno.test("an assignment without context adds no variable at all", () => {
+test("an assignment without context adds no variable at all", () => {
   // An empty map means callers can spread it unconditionally, and a harness sees
   // no TRACEPARENT rather than an empty one it would fail to parse.
   assertEquals(traceEnvironment({}), {});
   assertEquals(traceEnvironment({ traceparent: undefined }), {});
 });
 
-Deno.test("the envelope's traceparent is a child of the caller's span", () => {
+test("the envelope's traceparent is a child of the caller's span", () => {
   // A claim is one leg of work inside the caller's trace. Reusing the caller's
   // span id would make the worker's span indistinguishable from the request's,
   // so the envelope must carry the same trace id and a different span id.
@@ -61,7 +62,7 @@ Deno.test("the envelope's traceparent is a child of the caller's span", () => {
   assertEquals(parsed.sampled, true);
 });
 
-Deno.test("the generated contract refuses a malformed trace context", () => {
+test("the generated contract refuses a malformed trace context", () => {
   // The wire type is the guard: a worker that receives junk would either drop it
   // or join an unrelated trace, so the envelope cannot carry it at all. Proven
   // against the generated schema, not a copy of the regex.
@@ -106,7 +107,7 @@ Deno.test("the generated contract refuses a malformed trace context", () => {
   );
 });
 
-Deno.test("a claim continues the caller's trace in a new span", () => {
+test("a claim continues the caller's trace in a new span", () => {
   // The server path, not the helper: a head that reused the caller's span, or
   // one that ignored the header entirely, both fail here.
   const traced = parseTraceparent(
@@ -120,7 +121,7 @@ Deno.test("a claim continues the caller's trace in a new span", () => {
   assertEquals(traced.sampled, true);
 });
 
-Deno.test("a claim with no context still produces a frozen root trace", () => {
+test("a claim with no context still produces a frozen root trace", () => {
   // Refusing work over a missing tracing header would be a worse failure than a
   // broken trace, so an absent header yields a fresh root instead of an error.
   const fresh = parseTraceparent(assignmentTraceparent(new Headers()));
@@ -128,7 +129,7 @@ Deno.test("a claim with no context still produces a frozen root trace", () => {
   assertEquals(fresh.spanId.length, 16);
 });
 
-Deno.test("a malformed header is replaced, never echoed into the envelope", () => {
+test("a malformed header is replaced, never echoed into the envelope", () => {
   // The caller's bytes must not reach the worker: a junk header is dropped, and
   // what replaces it is a well-formed context of our own.
   const hostile = "00-zzzz-not-a-trace-parent-01";
@@ -140,7 +141,7 @@ Deno.test("a malformed header is replaced, never echoed into the envelope", () =
   );
 });
 
-Deno.test("every adapter launches its harness with the trace", () => {
+test("every adapter launches its harness with the trace", () => {
   // One test per adapter, because QA found that removing the spread from any
   // one of them survived: three adapters share one helper, but each has to
   // actually call it. Asserted on the value the launch would receive.
@@ -179,7 +180,7 @@ Deno.test("every adapter launches its harness with the trace", () => {
   }
 });
 
-Deno.test("the envelope continues the run's trace, not the claim's", () => {
+test("the envelope continues the run's trace, not the claim's", () => {
   // QA's finding: the claim request comes from the worker and carries no
   // context, so reading inbound headers gave every assignment a fresh root and
   // the originating request vanished at the process boundary. The durable
@@ -193,7 +194,7 @@ Deno.test("the envelope continues the run's trace, not the claim's", () => {
   assert(produced.spanId !== CALLER_SPAN, "the run's span was reused");
 });
 
-Deno.test("a run context outranks an inbound claim header", () => {
+test("a run context outranks an inbound claim header", () => {
   // The originating request is the truer parent: the worker's own header would
   // otherwise become the root for work the operator never asked for.
   const runTrace = "11111111111111111111111111111111";
@@ -206,7 +207,7 @@ Deno.test("a run context outranks an inbound claim header", () => {
   assertEquals(produced?.traceId, runTrace);
 });
 
-Deno.test("the built assignment carries the context onto the wire", () => {
+test("the built assignment carries the context onto the wire", () => {
   // QA's mutant: delete `traceparent` from the object assignmentFromJob returns
   // and every other test still passes, because they all stop at the helper. The
   // field has to be in the envelope the worker actually parses.
@@ -248,7 +249,7 @@ Deno.test("the built assignment carries the context onto the wire", () => {
   assertEquals(parsed.traceId, TRACE);
 });
 
-Deno.test("a resumed context writes only the 00 and 01 flag bytes", () => {
+test("a resumed context writes only the 00 and 01 flag bytes", () => {
   // The wire type refuses any flag but 00/01, so a context that remembered a
   // wider flag would produce a header our own parser rejects on the way back -
   // a trace that silently breaks at the process boundary. Parsing keeps only
