@@ -1,3 +1,5 @@
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { assertEquals } from "@std/assert";
 import { entriesOf, removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 
@@ -55,8 +57,8 @@ Deno.test("the root tool sweeps only a lane root it made, and refuses anything e
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const stranger = `${base}/not-a-lane-root`;
-    await Deno.mkdir(stranger);
-    await Deno.writeTextFile(`${stranger}/keep`, "keep");
+    await mkdir(stranger);
+    await writeFile(`${stranger}/keep`, "keep");
     const tool = (...args: string[]) =>
       new Deno.Command(Deno.execPath(), {
         args: [
@@ -79,8 +81,8 @@ Deno.test("the root tool sweeps only a lane root it made, and refuses anything e
     assertEquals((await tool("sweep", base, base)).code, 2);
     // The right name in the wrong place is not a lane root either.
     const decoy = `${base}/elsewhere/bakery-lane-decoy`;
-    await Deno.mkdir(decoy, { recursive: true });
-    await Deno.writeTextFile(`${decoy}/keep`, "keep");
+    await mkdir(decoy, { recursive: true });
+    await writeFile(`${decoy}/keep`, "keep");
     assertEquals((await tool("sweep", base, decoy)).code, 2);
     assertEquals(
       entriesOf(decoy),
@@ -92,7 +94,7 @@ Deno.test("the root tool sweeps only a lane root it made, and refuses anything e
     const made = new TextDecoder().decode((await tool("create", base)).stdout)
       .trim();
     assertEquals(made.startsWith(`${base}/bakery-lane-`), true, made);
-    await Deno.writeTextFile(`${made}/leftover`, "x");
+    await writeFile(`${made}/leftover`, "x");
     const swept = JSON.parse(
       new TextDecoder().decode((await tool("sweep", base, made)).stdout),
     );
@@ -181,10 +183,10 @@ Deno.test("a swapped lane root is reported, as a link and never followed, and is
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const outside = `${base}/outside`;
-    await Deno.mkdir(`${outside}/inner`, { recursive: true });
-    await Deno.writeTextFile(`${outside}/inner/keep`, "keep");
-    await Deno.chmod(`${outside}/inner`, 0o755);
-    await Deno.chmod(outside, 0o755);
+    await mkdir(`${outside}/inner`, { recursive: true });
+    await writeFile(`${outside}/inner/keep`, "keep");
+    await chmod(`${outside}/inner`, 0o755);
+    await chmod(outside, 0o755);
     const link = `${base}/bakery-lane-link`;
     // The rails lane's write grant is scoped to the temp dir, and Deno refuses a
     // symlink under a scoped grant, so the link is made by `ln`.
@@ -265,7 +267,7 @@ Deno.test("a lane root that is a file or is gone is reported by kind, not swept 
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const file = `${base}/bakery-lane-file`;
-    await Deno.writeTextFile(file, "not a directory");
+    await writeFile(file, "not a directory");
     const asFile = await sweepRoot(base, file);
     assertEquals(asFile.code, 0, asFile.stderr);
     assertEquals(asFile.report.anomaly, "root_other");
@@ -284,16 +286,16 @@ Deno.test("a sweep whose removal fails still prints its report and says why (#26
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const root = `${base}/bakery-lane-stuck`;
-    await Deno.mkdir(root);
-    await Deno.writeTextFile(`${root}/leftover`, "x");
+    await mkdir(root);
+    await writeFile(`${root}/leftover`, "x");
     // A directory that cannot be written to refuses the removal of what is in
     // it, which is how a failing removal looks to the tool.
-    await Deno.chmod(base, 0o500);
+    await chmod(base, 0o500);
     let swept;
     try {
       swept = await sweepRoot(base, root);
     } finally {
-      await Deno.chmod(base, 0o700);
+      await chmod(base, 0o700);
     }
     assertEquals(swept.code, 0, swept.stderr);
     assertEquals(swept.report.leaked, 1, "the report is lost with the removal");
@@ -376,7 +378,7 @@ Deno.test("the runner reports a lane root it could not remove, and fails a stric
 /** Whether a process with this pid is still there. */
 function alive(pid: number): boolean {
   try {
-    Deno.kill(pid, "SIGCONT");
+    process.kill(pid, "SIGCONT");
     return true;
   } catch {
     return false;
@@ -402,7 +404,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
       }).spawn();
       const output = runner.output();
       const readyPid = async (entry: string): Promise<number> => {
-        const text = await Deno.readTextFile(`${base}/${entry}/ready`)
+        const text = await readFile(`${base}/${entry}/ready`, "utf8")
           .catch(() => "");
         return /^[1-9][0-9]*$/.test(text) ? Number(text) : 0;
       };
@@ -444,7 +446,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
         `the sweep did not report what was left: ${text.slice(-800)}`,
       );
     } finally {
-      if (pid > 0 && alive(pid)) Deno.kill(pid, "SIGKILL");
+      if (pid > 0 && alive(pid)) process.kill(pid, "SIGKILL");
       removeTreeSync(base);
     }
   });
@@ -455,7 +457,7 @@ Deno.test("the root tool refuses a lane root named only by its prefix (#254)", a
   try {
     for (const name of ["bakery-lane-", "bakery-lane-a-b", "bakery-lane-.."]) {
       const root = `${base}/${name}`;
-      await Deno.mkdir(root, { recursive: true }).catch(() => {});
+      await mkdir(root, { recursive: true }).catch(() => {});
       for (const command of ["sweep", "skeleton"]) {
         const run = await new Deno.Command(Deno.execPath(), {
           args: [

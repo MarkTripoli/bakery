@@ -10,6 +10,8 @@ import {
   parseDfAvailableBytes,
 } from "../../apps/worker/src/machine-checks.ts";
 import type { WorkerInventoryCheck } from "../../apps/worker/src/types.ts";
+import { chmod, rm, writeFile, readdir, mkdir } from "node:fs/promises";
+import process from "node:process";
 
 /**
  * Issue 70: the worker reports the five machine checks the server requires,
@@ -28,17 +30,17 @@ async function withState<T>(
 ): Promise<T> {
   const directory = await Deno.makeTempDir({ prefix: "bakery-machine-check-" });
   try {
-    await Deno.chmod(directory, mode);
+    await chmod(directory, mode);
     return await work({
       stateDir: directory,
       spoolPath: `${directory}/spool.json`,
       stopping: false,
       homeDir: null,
-      uid: Deno.uid(),
+      uid: process.getuid?.() ?? null,
     }, directory);
   } finally {
-    await Deno.chmod(directory, 0o700).catch(() => undefined);
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await chmod(directory, 0o700).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -134,18 +136,20 @@ Deno.test("a missing state directory fails credential isolation with a fixed rea
 
 Deno.test("spool access probes a real write, leaves nothing behind and uses an existing spool file", () =>
   withState(async (facts, directory) => {
-    await Deno.writeTextFile(facts.spoolPath, "[]");
+    await writeFile(facts.spoolPath, "[]");
     const checks = byId(await machineChecks(facts, probes(2 ** 40)));
     assertEquals(checks.spool_access.status, "pass");
     const left = [];
-    for await (const entry of Deno.readDir(directory)) left.push(entry.name);
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      left.push(entry.name);
+    }
     assertEquals(left, ["spool.json"], "the probe file is removed");
   }));
 
 Deno.test("spool access fails when the spool directory cannot be written, or the spool is not a file", async () => {
-  if (Deno.uid() !== 0) {
+  if (process.getuid?.() !== 0) {
     await withState(async (facts, directory) => {
-      await Deno.chmod(directory, 0o500);
+      await chmod(directory, 0o500);
       const checks = byId(await machineChecks(facts, probes(2 ** 40)));
       assertEquals(checks.spool_access.status, "fail");
       assertEquals(checks.spool_access.reason, "spool_not_writable");
@@ -153,7 +157,7 @@ Deno.test("spool access fails when the spool directory cannot be written, or the
     });
   }
   await withState(async (facts) => {
-    await Deno.mkdir(facts.spoolPath);
+    await mkdir(facts.spoolPath);
     const checks = byId(await machineChecks(facts, probes(2 ** 40)));
     assertEquals(checks.spool_access.status, "fail");
     assertEquals(checks.spool_access.reason, "spool_not_a_file");
@@ -198,7 +202,7 @@ Deno.test("df is read when it may run, and an unavailable df makes the check unk
     name: "run",
     command: "/usr/bin/df",
   }).state === "granted";
-  const free = await dfFreeBytes(Deno.cwd());
+  const free = await dfFreeBytes(process.cwd());
   if (mayRun) {
     // Lanes that may spawn it read the host's real free space.
     assert(free !== null && free > 0, "the host has some free space");

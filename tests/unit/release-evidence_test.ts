@@ -34,6 +34,17 @@ import {
 import type { ReleasePruneSummary } from "../../scripts/ci/release-evidence.ts";
 import { evaluateEvidence } from "../../scripts/ci/evaluate.ts";
 import { writeEvidence } from "../../scripts/ci/write-evidence.ts";
+import process from "node:process";
+import {
+  writeFile,
+  readFile,
+  mkdir,
+  symlink,
+  rm,
+  stat,
+  chmod,
+} from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 type Manifest = {
   runId: string;
@@ -147,16 +158,16 @@ const withEnvironment = async (
 ): Promise<void> => {
   const previous = new Map<string, string | undefined>();
   for (const [key, value] of Object.entries(values)) {
-    previous.set(key, Deno.env.get(key));
-    if (value === undefined) Deno.env.delete(key);
-    else Deno.env.set(key, value);
+    previous.set(key, process.env[key]);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
   }
   try {
     await action();
   } finally {
     for (const [key, value] of previous) {
-      if (value === undefined) Deno.env.delete(key);
-      else Deno.env.set(key, value);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
   }
 };
@@ -216,7 +227,7 @@ const verifyLaneArchiveFixtures = async (
       ),
     ),
   );
-  await Deno.writeTextFile(
+  await writeFile(
     policyPath,
     JSON.stringify({
       workflow: "Bakery connected/native",
@@ -260,7 +271,7 @@ const verifyLaneArchiveFixtures = async (
       async () => await verifyRunLanesOutput(api, outputPath),
     );
     return JSON.parse(
-      (await Deno.readTextFile(outputPath)).slice("verdict=".length).trim(),
+      (await readFile(outputPath, "utf8")).slice("verdict=".length).trim(),
     ) as { status: string; failures: string[] };
   } finally {
     globalThis.fetch = originalFetch;
@@ -309,19 +320,19 @@ const zipFixture = async (
     );
     if (!evidenceFile) throw new Error("test fixture requires evidence file");
     const evidencePath = `${root}/${evidenceFile}`;
-    await Deno.mkdir(evidencePath.slice(0, evidencePath.lastIndexOf("/")), {
+    await mkdir(evidencePath.slice(0, evidencePath.lastIndexOf("/")), {
       recursive: true,
     });
-    await Deno.writeTextFile(
+    await writeFile(
       `${root}/manifest.json`,
       JSON.stringify(archiveManifest),
     );
     if (options.symlink) {
       outside = await Deno.makeTempFile();
-      await Deno.writeTextFile(outside, "outside");
-      await Deno.symlink(outside, evidencePath);
+      await writeFile(outside, "outside");
+      await symlink(outside, evidencePath);
     } else {
-      await Deno.writeTextFile(
+      await writeFile(
         evidencePath,
         options.evidenceText ?? `lane=${archiveManifest.lane}\n`,
       );
@@ -332,38 +343,33 @@ const zipFixture = async (
     ];
     for (const extraFile of extraFiles) {
       const extraPath = `${root}/${extraFile}`;
-      await Deno.mkdir(extraPath.slice(0, extraPath.lastIndexOf("/")), {
+      await mkdir(extraPath.slice(0, extraPath.lastIndexOf("/")), {
         recursive: true,
       });
-      await Deno.writeTextFile(
+      await writeFile(
         extraPath,
         options.extraFileText ?? "undeclared\n",
       );
     }
     for (let index = 0; index < (options.directoryCount ?? 0); index++) {
-      await Deno.mkdir(
+      await mkdir(
         `${root}/empty-${index}-${
           "x".repeat(options.directoryNameLength ?? 0)
         }`,
       );
     }
-    const output = await new Deno.Command("zip", {
-      args: [
-        "-q",
-        "-r",
-        ...(options.symlink ? ["-y"] : []),
-        "fixture.zip",
-        ".",
-      ],
-      cwd: root,
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    assert(output.success, new TextDecoder().decode(output.stderr));
-    return await Deno.readFile(`${root}/fixture.zip`);
+    const output = spawnSync("zip", [
+      "-q",
+      "-r",
+      ...(options.symlink ? ["-y"] : []),
+      "fixture.zip",
+      ".",
+    ], { cwd: root, encoding: "utf8" });
+    assertEquals(output.status, 0, output.stderr);
+    return await readFile(`${root}/fixture.zip`);
   } finally {
-    await Deno.remove(root, { recursive: true });
-    if (outside) await Deno.remove(outside).catch(() => undefined);
+    await rm(root, { recursive: true });
+    if (outside) await rm(outside).catch(() => undefined);
   }
 };
 const productionEvidenceArchive = async (
@@ -385,12 +391,13 @@ const productionEvidenceArchive = async (
       artifacts: "none",
     }, `${root}/evidence`);
     return await zipFixture(archiveManifest, {
-      evidenceText: await Deno.readTextFile(
+      evidenceText: await readFile(
         `${root}/evidence/${archiveManifest.lane}.txt`,
+        "utf8",
       ),
     });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 };
 
@@ -655,7 +662,7 @@ Deno.test(
     const policyPath = `${root}/required-checks.json`;
     const jobsPath =
       `/actions/runs/${manifest.runId}/attempts/${manifest.runAttempt}/jobs?per_page=100&page=1`;
-    await Deno.writeTextFile(
+    await writeFile(
       policyPath,
       JSON.stringify({
         lanes: [{ lane: manifest.lane, job: "fast / focused unit" }],
@@ -766,7 +773,7 @@ Deno.test(
       assert(!calls.some((call) => call.startsWith("DELETE ")));
     } finally {
       globalThis.fetch = originalFetch;
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -791,7 +798,7 @@ Deno.test(
     const policyPath = `${root}/required-checks.json`;
     const jobsPath =
       `/actions/runs/${manifest.runId}/attempts/${manifest.runAttempt}/jobs?per_page=100&page=1`;
-    await Deno.writeTextFile(
+    await writeFile(
       policyPath,
       JSON.stringify({
         lanes: [{ lane: manifest.lane, job: "fast / focused unit" }],
@@ -914,7 +921,7 @@ Deno.test(
       assert(calls.includes("GET /releases/assets/18"));
     } finally {
       globalThis.fetch = originalFetch;
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -963,7 +970,7 @@ Deno.test(
       assert(!calls.some((call) => call.startsWith("POST ")));
       assert(!calls.some((call) => call.startsWith("DELETE ")));
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -1039,7 +1046,7 @@ Deno.test("trusted verdict preserves identity on acquisition failure", async () 
   const root = await Deno.makeTempDir();
   const policyPath = `${root}/required-checks.json`;
   const outputPath = `${root}/github-output`;
-  await Deno.writeTextFile(
+  await writeFile(
     policyPath,
     JSON.stringify({
       workflow: "Bakery connected/native",
@@ -1071,7 +1078,7 @@ Deno.test("trusted verdict preserves identity on acquisition failure", async () 
       },
       async () => await verifyRunLanesOutput(api, outputPath),
     );
-    const line = await Deno.readTextFile(outputPath);
+    const line = await readFile(outputPath, "utf8");
     const verdict = JSON.parse(line.slice("verdict=".length).trim());
     assertEquals(verdict.version, 1);
     assertEquals(verdict.status, "failure");
@@ -1079,7 +1086,7 @@ Deno.test("trusted verdict preserves identity on acquisition failure", async () 
     assertEquals(verdict.runId, envValues.RUN_ID);
     assert(verdict.failures[0].includes("synthetic acquisition failure"));
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -1135,7 +1142,7 @@ Deno.test(
         throw new Error(`unexpected ${path}`);
       },
     };
-    await Deno.writeTextFile(
+    await writeFile(
       policyPath,
       JSON.stringify({
         workflow: "Bakery connected/native",
@@ -1156,8 +1163,8 @@ Deno.test(
         ],
       }),
     );
-    await Deno.mkdir(`${root}/evidence`, { recursive: true });
-    await Deno.writeTextFile(
+    await mkdir(`${root}/evidence`, { recursive: true });
+    await writeFile(
       `${root}/evidence/connected.txt`,
       "pre-existing connected evidence\n",
     );
@@ -1186,7 +1193,7 @@ Deno.test(
         async () => await verifyRunLanesOutput(api, outputPath),
       );
       const verdict = JSON.parse(
-        (await Deno.readTextFile(outputPath)).slice("verdict=".length).trim(),
+        (await readFile(outputPath, "utf8")).slice("verdict=".length).trim(),
       );
       assertEquals(verdict.status, "failure");
       assert(
@@ -1195,12 +1202,12 @@ Deno.test(
         ),
       );
       assertEquals(
-        await Deno.readTextFile(`${root}/evidence/connected.txt`),
+        await readFile(`${root}/evidence/connected.txt`, "utf8"),
         "pre-existing connected evidence\n",
       );
     } finally {
       globalThis.fetch = originalFetch;
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -1274,7 +1281,7 @@ Deno.test(
         throw new Error(`unexpected ${path}`);
       },
     };
-    await Deno.writeTextFile(
+    await writeFile(
       policyPath,
       JSON.stringify({
         workflow: "Bakery connected/native",
@@ -1327,7 +1334,7 @@ Deno.test(
         async () => await verifyRunLanesOutput(api, outputPath),
       );
       const verdict = JSON.parse(
-        (await Deno.readTextFile(outputPath)).slice("verdict=".length).trim(),
+        (await readFile(outputPath, "utf8")).slice("verdict=".length).trim(),
       );
       assertEquals(verdict.status, "failure");
       assert(
@@ -1335,14 +1342,14 @@ Deno.test(
           failure.includes("duplicate archive destination")
         ),
       );
-      await assertRejects(() => Deno.stat(`${root}/evidence/connected.txt`));
-      await assertRejects(() => Deno.stat(`${root}/evidence/native.txt`));
+      await assertRejects(() => stat(`${root}/evidence/connected.txt`));
+      await assertRejects(() => stat(`${root}/evidence/native.txt`));
       await assertRejects(
-        () => Deno.stat(`${root}/candidate-artifacts/shared.json`),
+        () => stat(`${root}/candidate-artifacts/shared.json`),
       );
     } finally {
       globalThis.fetch = originalFetch;
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -1375,12 +1382,12 @@ Deno.test(
           failure.includes("manifest destinations are not policy-declared")
         ),
       );
-      await assertRejects(() => Deno.stat(`${root}/evidence/native.txt`));
+      await assertRejects(() => stat(`${root}/evidence/native.txt`));
       await assertRejects(
-        () => Deno.stat(`${root}/candidate-artifacts/undeclared.json`),
+        () => stat(`${root}/candidate-artifacts/undeclared.json`),
       );
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -1432,13 +1439,13 @@ Deno.test(
           failure.includes("conflicting archive destinations")
         ),
       );
-      await assertRejects(() => Deno.stat(`${root}/evidence/connected.txt`));
-      await assertRejects(() => Deno.stat(`${root}/evidence/native.txt`));
+      await assertRejects(() => stat(`${root}/evidence/connected.txt`));
+      await assertRejects(() => stat(`${root}/evidence/native.txt`));
       await assertRejects(
-        () => Deno.stat(`${root}/candidate-artifacts/shared`),
+        () => stat(`${root}/candidate-artifacts/shared`),
       );
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -1462,9 +1469,9 @@ Deno.test("ZIP directory entries are counted before metadata buffering", async (
       Error,
       "too many archive entries",
     );
-    await assertRejects(() => Deno.stat(`${root}/evidence/fast-unit.txt`));
+    await assertRejects(() => stat(`${root}/evidence/fast-unit.txt`));
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 Deno.test("an unzip that ignores SIGTERM is still stopped when the listing breaks a limit", async () => {
@@ -1472,9 +1479,9 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
   const root = await Deno.makeTempDir();
   const bin = `${root}/bin`;
   const pidFile = `${root}/fake-unzip.pid`;
-  await Deno.mkdir(bin);
-  await Deno.writeFile(`${root}/archive.zip`, archive);
-  await Deno.writeTextFile(
+  await mkdir(bin);
+  await writeFile(`${root}/archive.zip`, archive);
+  await writeFile(
     `${bin}/unzip`,
     [
       "#!/bin/bash",
@@ -1487,7 +1494,7 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
       "",
     ].join("\n"),
   );
-  await Deno.chmod(`${bin}/unzip`, 0o755);
+  await chmod(`${bin}/unzip`, 0o755);
   const child = new Deno.Command(Deno.execPath(), {
     args: [
       "run",
@@ -1497,7 +1504,7 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
       JSON.stringify(manifest),
       root,
     ],
-    env: { PATH: `${bin}:${Deno.env.get("PATH") ?? ""}`, SCRATCH_DIR: root },
+    env: { PATH: `${bin}:${process.env.PATH ?? ""}`, SCRATCH_DIR: root },
     stdout: "piped",
     stderr: "null",
     signal: AbortSignal.timeout(60_000),
@@ -1508,15 +1515,11 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
     assertStringIncludes(said, "REJECTED");
     assertStringIncludes(said, "too many archive entries");
   } finally {
-    const pid = (await Deno.readTextFile(pidFile).catch(() => "")).trim();
+    const pid = (await readFile(pidFile, "utf8").catch(() => "")).trim();
     if (/^[0-9]+$/.test(pid)) {
-      await new Deno.Command("/usr/bin/kill", {
-        args: ["-9", pid],
-        stdout: "null",
-        stderr: "null",
-      }).output();
+      spawnSync("/usr/bin/kill", ["-9", pid], { stdio: "ignore" });
     }
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -1543,7 +1546,7 @@ Deno.test("verbose ZIP metadata is bounded before type inspection", async () => 
       "archive metadata exceeds byte limit",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -1610,7 +1613,7 @@ Deno.test(
       }
     } finally {
       clearTimeout(timeout);
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
@@ -1898,7 +1901,7 @@ Deno.test("ZIP symlinks are rejected before extraction and oversized streams are
       "exceeds byte limit",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -1926,7 +1929,7 @@ Deno.test("forged central-directory sizes are rejected before extraction writes"
       "byte count mismatch",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

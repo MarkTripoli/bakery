@@ -1,3 +1,5 @@
+import { readFile as readSourceFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { assert, assertEquals } from "@std/assert";
 import { join, posix } from "node:path";
 import { CODEX_TEST_AUTH_DIR_ENV } from "../helpers/codex-harness.ts";
@@ -23,7 +25,7 @@ Deno.test("the real gate, run with no opt-in, skips without reading the login or
   const code = `import { codexHarnessAvailable } from ${
     JSON.stringify(helper.href)
   };\nconsole.log(JSON.stringify(await codexHarnessAvailable()));`;
-  const child = new Deno.Command(Deno.execPath(), {
+  const child = new Deno.Command("deno", {
     args: [
       "run",
       `--config=${join(REPO, "deno.json")}`,
@@ -633,7 +635,7 @@ async function runChild(
 ): Promise<
   { readonly success: boolean; readonly out: string; readonly err: string }
 > {
-  const child = new Deno.Command(Deno.execPath(), {
+  const child = new Deno.Command("deno", {
     args: [
       "run",
       `--config=${join(REPO, "deno.json")}`,
@@ -759,10 +761,10 @@ Deno.test("no test file reaches the operator's Codex login except the sanctioned
     offenders.push(
       ...offendersOfSource(
         relative,
-        await Deno.readTextFile(path),
+        await readSourceFile(path, "utf8"),
         (target) => {
           try {
-            return Deno.readTextFileSync(join(REPO, target));
+            return readFileSync(join(REPO, target), "utf8");
           } catch {
             return undefined;
           }
@@ -783,8 +785,9 @@ Deno.test("no test file reaches the operator's Codex login except the sanctioned
 
 Deno.test("the sanctioned provider test keeps its own opt-in", async () => {
   const source = withoutComments(
-    await Deno.readTextFile(
+    await readSourceFile(
       join(REPO, "tests/provider/real-cli-conformance_test.ts"),
+      "utf8",
     ),
   );
   assert(
@@ -801,7 +804,9 @@ Deno.test("each real-Codex test file gates on the credential check and uses only
       "tests/e2e/run-one-real-bounded-codex-harness-through-the-worker_test.ts",
     ]
   ) {
-    const source = withoutComments(await Deno.readTextFile(join(REPO, file)));
+    const source = withoutComments(
+      await readSourceFile(join(REPO, file), "utf8"),
+    );
     assert(/await codexHarnessAvailable\(\)/.test(source), `${file}: no gate`);
     assert(
       /dedicatedCodexTestAuthSource\(\)/.test(source),

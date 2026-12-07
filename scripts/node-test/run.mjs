@@ -10,6 +10,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = process.env.BAKERY_ROOT ?? join(here, "..", "..");
 const workingDirectory = process.cwd();
 const registerUrl = new URL("./register.mjs", import.meta.url).href;
+const forgetTestContextUrl = new URL(
+  "./forget-test-context.mjs",
+  import.meta.url,
+).href;
 const dockerHost = resolveDockerHost(process.env);
 
 function option(name, fallback) {
@@ -73,6 +77,8 @@ function runFile(file) {
         "--no-warnings",
         "--import",
         registerUrl,
+        "--import",
+        forgetTestContextUrl,
         ...preloadImport,
         "--test",
         "--test-force-exit",

@@ -10,6 +10,7 @@
  * So the server asks the one question with an answer, before it names a file: can
  * a canary be created? These tests pin the fail-closed reading of every answer.
  */
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import {
   forgetSandboxPreflight,
@@ -39,7 +40,7 @@ Deno.test("a writable sandbox refuses before a file is named", async () => {
     probe: `printf 'probed' >> '${dir}/probe-ran'; printf '%s' '${PNG_FRAME}'`,
   });
   const result = await probeArtifactBytes(input, { launcherPath: launcher });
-  const probed = await Deno.readTextFile(`${dir}/probe-ran`).then(() => true)
+  const probed = await readFile(`${dir}/probe-ran`, "utf8").then(() => true)
     .catch(
       () => false,
     );

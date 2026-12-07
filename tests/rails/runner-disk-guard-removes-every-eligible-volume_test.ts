@@ -1,3 +1,4 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
@@ -78,30 +79,30 @@ async function onStubHost(
 ) {
   const root = Deno.makeTempDirSync({ prefix: "bakery-disk-guard-" });
   try {
-    Deno.mkdirSync(join(root, "bin"));
-    Deno.mkdirSync(join(root, "state/containers"), { recursive: true });
-    Deno.mkdirSync(join(root, "state/volumes"));
-    Deno.writeTextFileSync(join(root, "bin/docker"), STUB_DOCKER, {
+    mkdirSync(join(root, "bin"));
+    mkdirSync(join(root, "state/containers"), { recursive: true });
+    mkdirSync(join(root, "state/volumes"));
+    writeFileSync(join(root, "bin/docker"), STUB_DOCKER, {
       mode: 0o755,
     });
     for (const [name, script] of Object.entries(extra.bins ?? {})) {
-      Deno.writeTextFileSync(join(root, "bin", name), script, { mode: 0o755 });
+      writeFileSync(join(root, "bin", name), script, { mode: 0o755 });
     }
     await extra.prepare?.(root);
     for (const volume of host.volumes) {
-      Deno.writeTextFileSync(
+      writeFileSync(
         join(root, "state/volumes", volume.name),
         hoursAgoIso(volume.ageHours),
       );
       if (volume.refuseRemoval) {
-        Deno.writeTextFileSync(
+        writeFileSync(
           join(root, "state/volumes", `${volume.name}.refuse`),
           "",
         );
       }
     }
     for (const container of host.containers ?? []) {
-      Deno.writeTextFileSync(
+      writeFileSync(
         join(root, "state/containers", container.name),
         `state=${container.state}\ncreated=${
           hoursAgoEpoch(container.ageHours)
@@ -135,7 +136,7 @@ async function onStubHost(
         .sort();
     const read = (file: string) => {
       try {
-        return Deno.readTextFileSync(join(root, file));
+        return readFileSync(join(root, file), "utf8");
       } catch {
         return "";
       }
@@ -252,7 +253,7 @@ const OTHER_RUNNER_UID = "1002";
 
 async function bothUsersHaveADocker(root: string) {
   for (const uid of [THIS_RUNNER_UID, OTHER_RUNNER_UID]) {
-    Deno.mkdirSync(join(root, "run", uid), { recursive: true });
+    mkdirSync(join(root, "run", uid), { recursive: true });
     const made = await new Deno.Command("python3", {
       args: [
         "-c",
@@ -305,8 +306,9 @@ Deno.test("the guard prunes only this project's runner user, never another proje
 
 Deno.test("no runner hook cleans with a zero age, so it never deletes a running job's files", () => {
   for (const hook of ["runner-job-started.sh", "runner-job-completed.sh"]) {
-    const text = Deno.readTextFileSync(
+    const text = readFileSync(
       join(repository, "scripts/runner-host", hook),
+      "utf8",
     );
     const ages = [...text.matchAll(/runner-job-cleanup\.sh\s+(\d+)/g)].map((
       m,
@@ -319,8 +321,9 @@ Deno.test("no runner hook cleans with a zero age, so it never deletes a running 
 });
 
 Deno.test("the git guard only ever touches the ci-runner checkout", async () => {
-  const text = Deno.readTextFileSync(
+  const text = readFileSync(
     join(repository, "scripts/runner-host/runner-git-guard.sh"),
+    "utf8",
   );
   assertEquals(
     text.includes("/home/"),
@@ -335,14 +338,14 @@ Deno.test("the git guard only ever touches the ci-runner checkout", async () => 
 
   const root = Deno.makeTempDirSync({ prefix: "bakery-git-guard-" });
   try {
-    Deno.mkdirSync(join(root, "bin"));
-    Deno.writeTextFileSync(
+    mkdirSync(join(root, "bin"));
+    writeFileSync(
       join(root, "bin/logger"),
       "#!/usr/bin/env bash\nexit 0\n",
       { mode: 0o755 },
     );
     const checkout = join(root, "_work/bakery/bakery");
-    Deno.mkdirSync(join(checkout, ".git"), { recursive: true });
+    mkdirSync(join(checkout, ".git"), { recursive: true });
     const out = await new Deno.Command("bash", {
       args: [join(repository, "scripts/runner-host/runner-git-guard.sh")],
       env: {
@@ -403,23 +406,23 @@ async function onStackHost(
         "state/networks",
       ]
     ) {
-      Deno.mkdirSync(join(root, dir), { recursive: true });
+      mkdirSync(join(root, dir), { recursive: true });
     }
-    Deno.writeTextFileSync(join(root, "bin/docker"), STACK_STUB_DOCKER, {
+    writeFileSync(join(root, "bin/docker"), STACK_STUB_DOCKER, {
       mode: 0o755,
     });
     for (const stack of stacks) {
       stack.containerAgesHours.forEach((age, index) => {
-        Deno.writeTextFileSync(
+        writeFileSync(
           join(root, "state/containers", `${stack.project}-${index}`),
           `project=${stack.project}\ncreated=${hoursAgoIso(age)}\n`,
         );
       });
-      Deno.writeTextFileSync(
+      writeFileSync(
         join(root, "state/volumes", `${stack.project}_postgres-data`),
         stack.project,
       );
-      Deno.writeTextFileSync(
+      writeFileSync(
         join(root, "state/networks", `${stack.project}_default`),
         stack.project,
       );
@@ -443,7 +446,7 @@ async function onStackHost(
         .sort();
     let log = "";
     try {
-      log = Deno.readTextFileSync(logFile);
+      log = readFileSync(logFile, "utf8");
     } catch {
       log = "";
     }

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { extname, join, relative } from "node:path";
 
@@ -104,7 +105,7 @@ Deno.test("integration handler invoke is only called by the effect ledger door",
       violations.push(
         ...integrationDoorViolations(
           repositoryPath,
-          await Deno.readTextFile(path),
+          await readFile(path, "utf8"),
         ),
       );
     }
@@ -115,7 +116,7 @@ Deno.test("integration handler invoke is only called by the effect ledger door",
 
 Deno.test("door files still contain the handler invoke the rail allows", async () => {
   for (const path of doorFiles) {
-    const source = await Deno.readTextFile(join(root, path));
+    const source = await readFile(join(root, path), "utf8");
     assertEquals(
       /\.handler\.invoke\(/.test(stripComments(source)),
       true,

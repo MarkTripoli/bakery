@@ -4,6 +4,7 @@ import {
   shardFiles,
   testFilePattern,
 } from "../../scripts/ci/test-shard.ts";
+import { readFile } from "node:fs/promises";
 
 const file = (name: string, bytes: number): ShardFile => ({
   path: `tests/lane/${name}`,
@@ -104,9 +105,9 @@ Deno.test("shard discovery matches Deno's default test file pattern", () => {
 });
 
 Deno.test("the live gate shards the contract and unit lanes", async () => {
-  const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
+  const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   const policy = JSON.parse(
-    await Deno.readTextFile("scripts/ci/required-checks.json"),
+    await readFile("scripts/ci/required-checks.json", "utf8"),
   ) as { lanes: Array<{ lane: string; job: string }> };
   // The contract suite is heavy-tailed on the gate runner (one file is 66s
   // against a mass of seconds), so it takes three shards; the unit lane two.

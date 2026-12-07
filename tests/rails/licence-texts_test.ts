@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
@@ -11,7 +12,7 @@ const apacheSha256 =
 const sha256Hex = async (path: string): Promise<string> => {
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    await Deno.readFile(path),
+    await readFile(path),
   );
   return Array.from(
     new Uint8Array(digest),
@@ -90,7 +91,7 @@ Deno.test("each permissive package carries the verbatim Apache-2.0 text", async 
 Deno.test("every workspace manifest declares its license", async () => {
   for (const manifest of await workspaceManifests()) {
     const { license } = JSON.parse(
-      await Deno.readTextFile(`${root}${manifest}`),
+      await readFile(`${root}${manifest}`, "utf8"),
     );
     const expected = permissive.some((name) =>
         manifest === `packages/${name}/package.json`
@@ -105,7 +106,7 @@ Deno.test("permissive packages import nothing under the AGPL", async () => {
   const refused: string[] = [];
   for (const name of permissive) {
     for await (const path of sources(`${root}packages/${name}`)) {
-      const text = await Deno.readTextFile(path);
+      const text = await readFile(path, "utf8");
       for (
         const match of text.matchAll(
           /(?:from\s+|import\s*\(\s*|^\s*import\s+)"([^"]+)"/gm,
@@ -127,7 +128,7 @@ Deno.test("the repository carries one root licence file", async () => {
 });
 
 Deno.test("NOTICE names both licenses and the commercial contact", async () => {
-  const notice = await Deno.readTextFile(`${root}NOTICE`);
+  const notice = await readFile(`${root}NOTICE`, "utf8");
   assert(notice.includes('"LICENSE"'), "NOTICE must name the root LICENSE");
   assert(notice.includes("AGPL-3.0-only"));
   assert(notice.includes("Apache License, Version 2.0"));

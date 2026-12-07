@@ -4,6 +4,7 @@ import {
   KNOWN_TARGETS,
   SUPPORTED_TARGETS,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import { readFile, stat } from "node:fs/promises";
 
 // #52 (B15.06) AC1: a worker target is advertised only when the support
 // matrix records it as verified on a real host of that OS and architecture.
@@ -40,11 +41,12 @@ const Matrix = z.object({
 
 const matrix = Matrix.parse(
   JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../docs/backend-delivery/native-support-matrix.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ),
 );
@@ -78,8 +80,8 @@ Deno.test("a verified row names test files that exist", async () => {
     assert(row.evidence.length > 0, `${row.id} has no evidence`);
     for (const path of row.evidence) {
       assert(/^tests\/[A-Za-z0-9._/-]+$/.test(path), path);
-      const info = await Deno.stat(new URL(`../../${path}`, import.meta.url));
-      assert(info.isFile, `${row.id}: ${path}`);
+      const info = await stat(new URL(`../../${path}`, import.meta.url));
+      assert(info.isFile(), `${row.id}: ${path}`);
     }
   }
 });

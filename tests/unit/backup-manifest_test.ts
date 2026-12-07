@@ -17,6 +17,7 @@ import {
   writeChecksums,
 } from "../../scripts/deploy/backup-runner/manifest.ts";
 import type { Cutoff } from "../../apps/server/src/modules/backups/cutoff-rules.ts";
+import { writeFile, readFile, rm, readdir } from "node:fs/promises";
 
 /**
  * #64 slice A: the completeness manifest. A backup set is complete only when
@@ -38,7 +39,7 @@ async function makeSet(
     const body = store.file === "release.json"
       ? JSON.stringify({ format: 1, active: { sha: SHA }, migrations: {} })
       : `encrypted bytes of ${store.id}`;
-    await Deno.writeTextFile(join(directory, store.file), body);
+    await writeFile(join(directory, store.file), body);
   }
   return directory;
 }
@@ -112,7 +113,7 @@ Deno.test("a complete set gets a manifest and checksums, and verifies", async ()
     assertEquals(incoming.status, "excluded");
     assert(incoming.reason && incoming.reason.length > 0);
     // The checksum file covers the manifest and the release journal too.
-    const sums = await Deno.readTextFile(join(directory, CHECKSUMS_FILE));
+    const sums = await readFile(join(directory, CHECKSUMS_FILE), "utf8");
     assert(sums.includes("./manifest.json"));
     assert(sums.includes("./release.json"));
     assert(!sums.includes("SHA256SUMS"));
@@ -124,7 +125,7 @@ Deno.test("a complete set gets a manifest and checksums, and verifies", async ()
       problems: [],
     });
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -132,7 +133,7 @@ Deno.test("the plaintext manifest holds no secret and no object key", async () =
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));
-    const text = await Deno.readTextFile(join(directory, MANIFEST_FILE));
+    const text = await readFile(join(directory, MANIFEST_FILE), "utf8");
     // Only the key's id is recorded; its material is never in the manifest.
     assert(text.includes("key-2026"));
     for (
@@ -147,7 +148,7 @@ Deno.test("the plaintext manifest holds no secret and no object key", async () =
     }
     assert(text.includes("operator holds it"));
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -164,18 +165,20 @@ Deno.test("a missing required store makes the set incomplete and writes no manif
     assert(describeProblems(error.problems).includes("redis"));
     // Nothing that could pass as a complete set is left behind.
     const names: string[] = [];
-    for await (const entry of Deno.readDir(directory)) names.push(entry.name);
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      names.push(entry.name);
+    }
     assert(!names.includes(MANIFEST_FILE));
     assert(!names.includes(CHECKSUMS_FILE));
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
 Deno.test("an empty file, a reported failure and a bad key each name their store", async () => {
   const directory = await makeSet();
   try {
-    await Deno.writeTextFile(join(directory, "inngest.dump.age"), "");
+    await writeFile(join(directory, "inngest.dump.age"), "");
     const empty = await assertRejects(
       () =>
         writeBackupManifest({
@@ -194,7 +197,7 @@ Deno.test("an empty file, a reported failure and a bad key each name their store
     );
     assertEquals(byStore.size, 3);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -222,7 +225,7 @@ Deno.test("no configured secrets key is an explicit exclusion, an invalid key id
       IncompleteBackup,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -232,13 +235,13 @@ Deno.test("verifying names a changed file, a short file, a missing file and an u
     await writeBackupManifest(baseInput(directory));
     // Same size, different bytes.
     const same = "encrypted bytes of postgres-bakery".replace("a", "b");
-    await Deno.writeTextFile(join(directory, "bakery.dump.age"), same);
+    await writeFile(join(directory, "bakery.dump.age"), same);
     // Shorter file.
-    await Deno.writeTextFile(join(directory, "redis.rdb.age"), "x");
+    await writeFile(join(directory, "redis.rdb.age"), "x");
     // Missing file.
-    await Deno.remove(join(directory, "files.tar.gz.age"));
+    await rm(join(directory, "files.tar.gz.age"));
     // A file nobody listed.
-    await Deno.writeTextFile(join(directory, "stray.age"), "stray");
+    await writeFile(join(directory, "stray.age"), "stray");
     const result = await verifyBackupDirectory(directory);
     assertEquals(result.complete, false);
     const kinds = new Map<string, string[]>();
@@ -255,7 +258,7 @@ Deno.test("verifying names a changed file, a short file, a missing file and an u
     // SHA256SUMS disagrees too, so `sha256sum --check` would fail as well.
     assert(result.problems.some((p) => p.kind === "checksums_mismatch"));
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -263,10 +266,10 @@ Deno.test("a tampered manifest, a bad format and missing checksums are incomplet
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));
-    const original = await Deno.readTextFile(join(directory, MANIFEST_FILE));
+    const original = await readFile(join(directory, MANIFEST_FILE), "utf8");
     // A required store dropped from the manifest.
     const manifest = JSON.parse(original) as Manifest;
-    await Deno.writeTextFile(
+    await writeFile(
       join(directory, MANIFEST_FILE),
       JSON.stringify({
         ...manifest,
@@ -280,7 +283,7 @@ Deno.test("a tampered manifest, a bad format and missing checksums are incomplet
       ),
     );
     // A required store marked excluded does not count as captured.
-    await Deno.writeTextFile(
+    await writeFile(
       join(directory, MANIFEST_FILE),
       JSON.stringify({
         ...manifest,
@@ -297,12 +300,12 @@ Deno.test("a tampered manifest, a bad format and missing checksums are incomplet
       ),
     );
     // Not JSON, and a wrong format.
-    await Deno.writeTextFile(join(directory, MANIFEST_FILE), "{nope");
+    await writeFile(join(directory, MANIFEST_FILE), "{nope");
     assertEquals(
       (await verifyBackupDirectory(directory)).problems[0].kind,
       "manifest_invalid",
     );
-    await Deno.writeTextFile(
+    await writeFile(
       join(directory, MANIFEST_FILE),
       JSON.stringify({ ...manifest, format: 99 }),
     );
@@ -311,13 +314,13 @@ Deno.test("a tampered manifest, a bad format and missing checksums are incomplet
       "manifest_invalid",
     );
     // Restore the manifest; losing the checksum file is a problem on its own.
-    await Deno.writeTextFile(join(directory, MANIFEST_FILE), original);
-    await Deno.remove(join(directory, CHECKSUMS_FILE));
+    await writeFile(join(directory, MANIFEST_FILE), original);
+    await rm(join(directory, CHECKSUMS_FILE));
     const noSums = await verifyBackupDirectory(directory);
     assertEquals(noSums.complete, false);
     assertEquals(noSums.problems.map((p) => p.kind), ["checksums_mismatch"]);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -335,7 +338,7 @@ Deno.test("a set from before manifests is legacy and never complete", async () =
     assertEquals(allowed.complete, false);
     assertEquals(allowed.legacy, true);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -388,8 +391,8 @@ Deno.test("the manifest records the key id and fingerprint and no key bytes", as
       btoa(KEY_BYTES),
       [...raw].map((b) => b.toString(16).padStart(2, "0")).join(""),
     ];
-    for await (const entry of Deno.readDir(directory)) {
-      const text = await Deno.readTextFile(join(directory, entry.name));
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const text = await readFile(join(directory, entry.name), "utf8");
       for (const needle of needles) {
         assert(!text.includes(needle), `${entry.name} holds the key`);
       }
@@ -404,7 +407,7 @@ Deno.test("the manifest records the key id and fingerprint and no key bytes", as
       IncompleteBackup,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -413,12 +416,12 @@ Deno.test("a key file is checked against the recorded fingerprint, and read only
   try {
     await writeBackupManifest(baseInput(directory));
     const keyFile = join(directory, "..", `key-${crypto.randomUUID()}`);
-    await Deno.writeTextFile(keyFile, KEY_BYTES);
+    await writeFile(keyFile, KEY_BYTES);
     try {
       const good = await verifyBackupDirectory(directory, { keyFile });
       assertEquals(good.complete, true);
       // The wrong key, an unreadable file and a manifest with no key all fail.
-      await Deno.writeTextFile(keyFile, "a different key entirely");
+      await writeFile(keyFile, "a different key entirely");
       const wrong = await verifyBackupDirectory(directory, { keyFile });
       assertEquals(wrong.problems.map((p) => p.kind), ["key_mismatch"]);
       assert(wrong.problems[0].detail.includes("fingerprint differs"));
@@ -428,7 +431,7 @@ Deno.test("a key file is checked against the recorded fingerprint, and read only
       });
       assertEquals(missing.problems.map((p) => p.kind), ["key_mismatch"]);
     } finally {
-      await Deno.remove(keyFile);
+      await rm(keyFile);
     }
     const none = await makeSet();
     try {
@@ -441,10 +444,10 @@ Deno.test("a key file is checked against the recorded fingerprint, and read only
       });
       assertEquals(result.problems.map((p) => p.kind), ["key_mismatch"]);
     } finally {
-      await Deno.remove(none, { recursive: true });
+      await rm(none, { recursive: true });
     }
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -452,7 +455,7 @@ Deno.test("a set that declares itself incomplete is refused first, and no flag e
   const directory = await makeSet();
   try {
     // backup.sh writes this marker (and no manifest) when it cannot build one.
-    await Deno.writeTextFile(
+    await writeFile(
       join(directory, INCOMPLETE_FILE),
       JSON.stringify({
         format: 1,
@@ -479,7 +482,7 @@ Deno.test("a set that declares itself incomplete is refused first, and no flag e
       ["declared_incomplete"],
     );
     // An unreadable marker still marks the set.
-    await Deno.writeTextFile(join(directory, INCOMPLETE_FILE), "{broken");
+    await writeFile(join(directory, INCOMPLETE_FILE), "{broken");
     const broken = await verifyBackupDirectory(directory);
     assertEquals(broken.problems.map((p) => p.kind), ["declared_incomplete"]);
     assertEquals(
@@ -487,7 +490,7 @@ Deno.test("a set that declares itself incomplete is refused first, and no flag e
       false,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -512,8 +515,8 @@ async function rewriteManifest(
   change: (manifest: Record<string, unknown>) => Record<string, unknown>,
 ) {
   const path = join(directory, MANIFEST_FILE);
-  const manifest = JSON.parse(await Deno.readTextFile(path));
-  await Deno.writeTextFile(path, JSON.stringify(change(manifest)));
+  const manifest = JSON.parse(await readFile(path, "utf8"));
+  await writeFile(path, JSON.stringify(change(manifest)));
   await writeChecksums(directory);
 }
 
@@ -529,7 +532,7 @@ Deno.test("a database cutoff is recorded with its census, verified, and reported
     // The old host-clock field is gone from a format 2 manifest.
     assertEquals("cutoffAt" in manifest, false);
     const onDisk = JSON.parse(
-      await Deno.readTextFile(join(directory, MANIFEST_FILE)),
+      await readFile(join(directory, MANIFEST_FILE), "utf8"),
     );
     assertEquals(onDisk.cutoff, databaseCutoff);
     const result = await verifyBackupDirectory(directory, {
@@ -538,13 +541,13 @@ Deno.test("a database cutoff is recorded with its census, verified, and reported
     assertEquals(result.complete, true);
     assertEquals(result.cutoff, databaseCutoff);
     // Counts, names and a digest only: no id, target or argument is in it.
-    const text = await Deno.readTextFile(join(directory, MANIFEST_FILE));
+    const text = await readFile(join(directory, MANIFEST_FILE), "utf8");
     assert(
       !/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-/.test(text),
       "a uuid leaked",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -563,7 +566,7 @@ Deno.test("a host-clock cutoff is weaker: complete as a set, refused when a data
     assertEquals(strict.problems.map((p) => p.kind), ["cutoff_not_database"]);
     assert(strict.problems[0].detail.includes("host clock"));
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -614,7 +617,7 @@ Deno.test("a format 2 manifest without a valid cutoff is invalid", async () => {
       assert(result.problems[0].detail.includes("cutoff"), name);
     }
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -637,6 +640,6 @@ Deno.test("a format 1 manifest is still readable, reported without a cutoff, and
     assertEquals(strict.problems.map((p) => p.kind), ["cutoff_not_database"]);
     assert(strict.problems[0].detail.includes("predates cutoff records"));
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

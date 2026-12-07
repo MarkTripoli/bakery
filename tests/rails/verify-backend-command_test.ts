@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertMatch, assertThrows } from "@std/assert";
 import {
   assertFullAcceptanceCases,
@@ -224,14 +225,14 @@ Deno.test("revision facts come from this checkout", async () => {
       ...new Uint8Array(
         await crypto.subtle.digest(
           "SHA-256",
-          await Deno.readFile(root + "/" + path),
+          await readFile(root + "/" + path),
         ),
       ),
     ]
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
   assertEquals(revision.pnpmLockSha256, await sha("pnpm-lock.yaml"));
   assertEquals(revision.denoLockSha256, await sha("deno.lock"));
-  const compose = await Deno.readTextFile(root + "/infra/compose.yaml");
+  const compose = await readFile(root + "/infra/compose.yaml", "utf8");
   assertEquals(revision.images, composeImages(compose));
   assert(revision.images.length > 0);
   assert(revision.images.every((image) => /@sha256:[0-9a-f]{64}$/.test(image)));
@@ -240,7 +241,7 @@ Deno.test("revision facts come from this checkout", async () => {
 });
 
 Deno.test("package.json defines the script every verify:backend step runs", async () => {
-  const pkg = JSON.parse(await Deno.readTextFile(root + "/package.json")) as {
+  const pkg = JSON.parse(await readFile(root + "/package.json", "utf8")) as {
     scripts: Record<string, string>;
   };
   const missing = VERIFY_BACKEND_STEPS
@@ -251,7 +252,7 @@ Deno.test("package.json defines the script every verify:backend step runs", asyn
 });
 
 Deno.test("package.json wires verify:backend to the script", async () => {
-  const pkg = JSON.parse(await Deno.readTextFile(root + "/package.json"));
+  const pkg = JSON.parse(await readFile(root + "/package.json", "utf8"));
   assert(
     String(pkg.scripts["verify:backend"]).endsWith(
       " scripts/verify-backend.ts",

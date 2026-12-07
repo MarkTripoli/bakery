@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { assertEquals } from "@std/assert";
 
 // #559: a whole-test budget in apps/web/tests goes through laneBudgetMs, so it is
@@ -45,7 +46,7 @@ Deno.test("no browser spec holds a bare whole-test budget", () => {
     for (const entry of Deno.readDirSync(directory)) {
       if (!entry.isFile || !entry.name.endsWith(".spec.ts")) continue;
       if (PRODUCT_DEADLINE_SPECS.includes(entry.name)) continue;
-      const source = Deno.readTextFileSync(new URL(entry.name, directory));
+      const source = readFileSync(new URL(entry.name, directory), "utf8");
       for (const line of unscaledBudgets(source)) {
         found.push(`${entry.name}:${line}`);
       }
@@ -60,7 +61,7 @@ Deno.test("no browser spec holds a bare whole-test budget", () => {
 
 Deno.test("a matrix budget constant is scaled where it is defined", () => {
   for (const name of ["shell.spec.ts", "settings-states.spec.ts"]) {
-    const source = Deno.readTextFileSync(new URL(name, TESTS));
+    const source = readFileSync(new URL(name, TESTS), "utf8");
     assertEquals(
       /const MATRIX_CASE_TIMEOUT_MS = laneBudgetMs\([0-9_]+\);/.test(source),
       true,

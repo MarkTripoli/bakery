@@ -3,6 +3,7 @@ import {
   runScript,
   scriptCommand,
 } from "../../apps/web/tests/helpers/script-runner.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 async function withScript(
   source: string,
@@ -11,10 +12,10 @@ async function withScript(
   const dir = await Deno.makeTempDir({ prefix: "bakery-script-runner-" });
   const script = `${dir}/probe.ts`;
   try {
-    await Deno.writeTextFile(script, source);
+    await writeFile(script, source);
     run(script);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 

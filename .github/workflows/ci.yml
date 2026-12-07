@@ -66,8 +66,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
       - name: Resolve the comparison base
         id: base
         shell: bash
@@ -96,7 +96,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
-        run: deno run --allow-env --allow-read --allow-write --allow-run=git scripts/ci/classify-changes.ts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/classify-changes.ts
   rails:
     name: fast / backend rails
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -140,14 +140,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts rails "pnpm test:rails && pnpm rails:integration-boundaries && pnpm rails:provider-literals" "backend rails"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts rails "pnpm test:rails && pnpm rails:integration-boundaries && pnpm rails:provider-literals" "backend rails"
       - name: Emit rails evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log rails
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log rails
   git_diff_check:
     name: fast / git diff check
     # Fork pull requests do not run this job; a maintainer re-pushes them to a branch.
@@ -172,8 +172,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
       - name: Run git diff check
         run: git diff --check "${{ github.event.pull_request.base.sha || github.sha }}...${{ env.CANDIDATE_SHA }}"
       - name: Write git diff check evidence
@@ -183,14 +183,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts git_diff_check "git diff --check" "whitespace errors in candidate diff"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts git_diff_check "git diff --check" "whitespace errors in candidate diff"
       - name: Emit git diff check evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log git_diff_check
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log git_diff_check
   semantic_metadata:
     name: fast / semantic metadata
     # Fork pull requests do not run this job; a maintainer re-pushes them to a branch.
@@ -212,62 +212,62 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
       - name: Validate pull request title
         if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: >-
-          deno run --allow-env --allow-read scripts/ci/validate-semantic.ts --title
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/validate-semantic.ts --title
           "$PR_TITLE" --pull-request-number "$PR_NUMBER"
       - name: Validate pull request commit subjects
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
-        run: deno run --allow-env --allow-run scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
       - name: Validate new migrations are numbered above the base
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
-        run: deno run --allow-env --allow-run=git scripts/ci/check-migration-order.ts "$BASE_SHA" "$CANDIDATE_SHA"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/check-migration-order.ts "$BASE_SHA" "$CANDIDATE_SHA"
       - name: Validate pushed commit subjects
         if: github.event_name == 'push'
         env:
           BASE_SHA: ${{ github.event.before }}
           CANDIDATE_SHA: ${{ github.sha }}
-        run: deno run --allow-env --allow-run scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
       - name: "TypeSafe advisory: commit subjects"
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.typesafe.ai
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: >-
-          deno run --allow-net=api.typesafe.ai
-          --allow-env=TYPESAFE_API_KEY,GITHUB_STEP_SUMMARY
-          --allow-run=git --allow-read
-          --allow-write="$GITHUB_STEP_SUMMARY"
+          node --permission --allow-fs-read=* --allow-fs-write="$GITHUB_STEP_SUMMARY" --allow-child-process
+          --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
           scripts/ci/annotate-semantic.ts --title "$PR_TITLE" --commit-range
           "$BASE_SHA" "$CANDIDATE_SHA" --pull-request-number "$PR_NUMBER"
       - name: "TypeSafe advisory: migration boundary"
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.typesafe.ai
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          deno run --allow-net=api.typesafe.ai
-          --allow-env=TYPESAFE_API_KEY,GITHUB_STEP_SUMMARY
-          --allow-run=git --allow-read
-          --allow-write="$GITHUB_STEP_SUMMARY"
+          node --permission --allow-fs-read=* --allow-fs-write="$GITHUB_STEP_SUMMARY" --allow-child-process
+          --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
           scripts/ci/annotate-migration-boundary.ts --commit-range "$BASE_SHA"
           "$CANDIDATE_SHA"
       - name: Write semantic metadata evidence
@@ -277,14 +277,14 @@ jobs:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts semantic_metadata "PR title and commit subjects" "semantic metadata"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts semantic_metadata "PR title and commit subjects" "semantic metadata"
       - name: Emit semantic metadata evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log semantic_metadata
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log semantic_metadata
   format:
     name: fast / format
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -318,14 +318,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts format "pnpm lint" "formatter, linter, and suppression guard"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts format "pnpm lint" "formatter, linter, and suppression guard"
       - name: Emit format evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log format
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log format
   typecheck:
     name: fast / typecheck
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -359,14 +359,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts typecheck "pnpm typecheck" "all backend packages"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts typecheck "pnpm typecheck" "all backend packages"
       - name: Emit typecheck evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log typecheck
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log typecheck
   contract:
     name: fast / contract descriptions
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -433,7 +433,7 @@ jobs:
         id: shard
         run: |
           set -euo pipefail
-          files="$(deno run --allow-read scripts/ci/test-shard.ts tests/contract 0 3)"
+          files="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/test-shard.ts tests/contract 0 3)"
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:contract -- ${{ steps.shard.outputs.files }}
@@ -441,14 +441,14 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.typesafe.ai
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          deno run --allow-net=api.typesafe.ai
-          --allow-env=TYPESAFE_API_KEY,GITHUB_STEP_SUMMARY
-          --allow-run=git --allow-read
-          --allow-write="$GITHUB_STEP_SUMMARY"
+          node --permission --allow-fs-read=* --allow-fs-write="$GITHUB_STEP_SUMMARY" --allow-child-process
+          --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
           scripts/ci/annotate-contract-descriptions.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
       - run: >-
           pnpm contracts:generate -- --base-ref "${{ github.event.pull_request.base.sha || github.sha }}"
@@ -462,14 +462,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts contract_description_gate "pnpm test:contract -- shard 0 of 3" "contract schemas, generated client manifest and catalog literals for the first shard of the contract suite, plus generation and catalog literal checks"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts contract_description_gate "pnpm test:contract -- shard 0 of 3" "contract schemas, generated client manifest and catalog literals for the first shard of the contract suite, plus generation and catalog literal checks"
       - name: Emit contract description gate evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log contract_description_gate
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log contract_description_gate
   contract_shard_b:
     name: fast / contract descriptions b
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -536,7 +536,7 @@ jobs:
         id: shard
         run: |
           set -euo pipefail
-          files="$(deno run --allow-read scripts/ci/test-shard.ts tests/contract 1 3)"
+          files="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/test-shard.ts tests/contract 1 3)"
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:contract -- ${{ steps.shard.outputs.files }}
@@ -547,14 +547,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts contract_description_gate_b "pnpm test:contract -- shard 1 of 3" "contract schemas and generated client manifest for the second shard of the contract suite"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts contract_description_gate_b "pnpm test:contract -- shard 1 of 3" "contract schemas and generated client manifest for the second shard of the contract suite"
       - name: Emit contract description shard b evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log contract_description_gate_b
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log contract_description_gate_b
   contract_shard_c:
     name: fast / contract descriptions c
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -621,7 +621,7 @@ jobs:
         id: shard
         run: |
           set -euo pipefail
-          files="$(deno run --allow-read scripts/ci/test-shard.ts tests/contract 2 3)"
+          files="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/test-shard.ts tests/contract 2 3)"
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:contract -- ${{ steps.shard.outputs.files }}
@@ -632,14 +632,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts contract_description_gate_c "pnpm test:contract -- shard 2 of 3" "contract schemas and generated client manifest for the third shard of the contract suite"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts contract_description_gate_c "pnpm test:contract -- shard 2 of 3" "contract schemas and generated client manifest for the third shard of the contract suite"
       - name: Emit contract description shard c evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log contract_description_gate_c
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log contract_description_gate_c
   unit:
     name: fast / focused unit
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -669,7 +669,7 @@ jobs:
         id: shard
         run: |
           set -euo pipefail
-          files="$(deno run --allow-read scripts/ci/test-shard.ts tests/unit 0 2)"
+          files="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/test-shard.ts tests/unit 0 2)"
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:unit -- ${{ steps.shard.outputs.files }}
@@ -680,14 +680,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts focused_unit_tests "pnpm test:unit -- shard 0 of 2" "unit lane, first shard of a size-balanced split"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts focused_unit_tests "pnpm test:unit -- shard 0 of 2" "unit lane, first shard of a size-balanced split"
       - name: Emit focused unit tests evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log focused_unit_tests
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log focused_unit_tests
   provider:
     name: fast / provider conformance
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -722,14 +722,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts provider_tests "pnpm test:provider" "provider conformance corpus across codex, claude and pi with fixtures"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts provider_tests "pnpm test:provider" "provider conformance corpus across codex, claude and pi with fixtures"
       - name: Emit provider tests evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log provider_tests
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log provider_tests
   unit_shard_b:
     name: fast / focused unit b
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -759,7 +759,7 @@ jobs:
         id: shard
         run: |
           set -euo pipefail
-          files="$(deno run --allow-read scripts/ci/test-shard.ts tests/unit 1 2)"
+          files="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/test-shard.ts tests/unit 1 2)"
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:unit -- ${{ steps.shard.outputs.files }}
@@ -770,14 +770,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts focused_unit_tests_b "pnpm test:unit -- shard 1 of 2" "unit lane, second shard of a size-balanced split"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts focused_unit_tests_b "pnpm test:unit -- shard 1 of 2" "unit lane, second shard of a size-balanced split"
       - name: Emit focused unit shard b evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log focused_unit_tests_b
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log focused_unit_tests_b
   integration:
     name: full / integration
     needs: [changes, format, typecheck, contract, unit]
@@ -855,14 +855,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts integration_tests "pnpm test:integration" "integration lane"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts integration_tests "pnpm test:integration" "integration lane"
       - name: Emit integration tests evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log integration_tests
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log integration_tests
   security:
     name: full / security
     needs: [changes, format, typecheck, contract, unit]
@@ -938,14 +938,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts security_tests "pnpm test:security" "security lane"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts security_tests "pnpm test:security" "security lane"
       - name: Emit security tests evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log security_tests
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log security_tests
   recovery:
     name: full / recovery
     needs: [changes, format, typecheck, contract, unit]
@@ -1025,14 +1025,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts recovery_tests "pnpm test:recovery" "recovery lane"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts recovery_tests "pnpm test:recovery" "recovery lane"
       - name: Emit recovery tests evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log recovery_tests
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log recovery_tests
   browser:
     name: full / auth browser
     needs: [changes, format, typecheck, contract, unit]
@@ -1101,14 +1101,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts browser_tests "pnpm test:browser" "auth browser journey"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts browser_tests "pnpm test:browser" "auth browser journey"
       - name: Emit browser tests evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log browser_tests
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log browser_tests
   e2e:
     name: full / backend e2e
     needs: [changes, integration, security]
@@ -1149,14 +1149,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts e2e_tests "pnpm test:e2e" "backend e2e"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts e2e_tests "pnpm test:e2e" "backend e2e"
       - name: Emit e2e tests evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log e2e_tests
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log e2e_tests
   ui_catalog:
     name: ui / catalog and storybook
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -1194,14 +1194,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_catalog "pnpm ui:stories:check && check:exports && test:exports" "catalog entries, Storybook bindings, public exports"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_catalog "pnpm ui:stories:check && check:exports && test:exports" "catalog entries, Storybook bindings, public exports"
       - name: Emit UI catalog evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_catalog
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_catalog
   ui_quality:
     name: ui / tokens and architecture
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
@@ -1244,14 +1244,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_quality "pnpm ui:tokens:check && check:theme-bootstrap && ui:architecture:check && build" "token drift, theme bootstrap, UI architecture contraction, web build; the architecture rules and debt ratchet suite runs in the post-merge ui_architecture lane"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_quality "pnpm ui:tokens:check && check:theme-bootstrap && ui:architecture:check && build" "token drift, theme bootstrap, UI architecture contraction, web build; the architecture rules and debt ratchet suite runs in the post-merge ui_architecture lane"
       - name: Emit UI quality evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_quality
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_quality
   ui_architecture:
     name: ui / architecture rules and debt
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_architecture'))) }}
@@ -1293,14 +1293,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_architecture "pnpm ui:architecture:test" "UI architecture rules and debt ratchet"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_architecture "pnpm ui:architecture:test" "UI architecture rules and debt ratchet"
       - name: Emit ui architecture evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_architecture
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_architecture
   ui_storybook_browser:
     name: ui / storybook browser
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_storybook_browser'))) }}
@@ -1371,14 +1371,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_storybook_browser "pnpm --dir packages/ui build-storybook && BASE_URL=http://127.0.0.1:$STORYBOOK_PORT node scripts/ci/run-browser-checks.mjs storybook" "full Storybook consumers for shared/unknown inputs or scheduled/manual coverage; explicit non-UI no-op otherwise"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_storybook_browser "pnpm --dir packages/ui build-storybook && BASE_URL=http://127.0.0.1:$STORYBOOK_PORT node scripts/ci/run-browser-checks.mjs storybook" "full Storybook consumers for shared/unknown inputs or scheduled/manual coverage; explicit non-UI no-op otherwise"
       - name: Emit Storybook browser evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_storybook_browser
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_storybook_browser
   ui_web:
     name: full / web shell browser
     needs: [changes, format, typecheck, contract, unit]
@@ -1487,9 +1487,6 @@ jobs:
         run: pnpm migrate
       - name: Start API
         if: ${{ steps.plan.outputs.work == 'true' }}
-        # run-main.sh execs `deno run ... src/main.ts`, a cwd-relative path, so
-        # it must run from the server package exactly as apps/server's own
-        # dev/start scripts invoke it.
         working-directory: apps/server
         run: |
           bash scripts/run-main.sh > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -1525,14 +1522,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_web_browser "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 1 of 4 (first slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_web_browser "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 1 of 4 (first slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
       - name: Emit web browser evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_web_browser
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_web_browser
   ui_web_b:
     name: full / web shell browser b
     needs: [changes, format, typecheck, contract, unit]
@@ -1641,9 +1638,6 @@ jobs:
         run: pnpm migrate
       - name: Start API
         if: ${{ steps.plan.outputs.work == 'true' }}
-        # run-main.sh execs `deno run ... src/main.ts`, a cwd-relative path, so
-        # it must run from the server package exactly as apps/server's own
-        # dev/start scripts invoke it.
         working-directory: apps/server
         run: |
           bash scripts/run-main.sh > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -1679,14 +1673,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_web_browser_b "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 2 of 4 (second slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_web_browser_b "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 2 of 4 (second slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
       - name: Emit web browser evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_web_browser_b
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_web_browser_b
   ui_web_c:
     name: full / web shell browser c
     needs: [changes, format, typecheck, contract, unit]
@@ -1795,9 +1789,6 @@ jobs:
         run: pnpm migrate
       - name: Start API
         if: ${{ steps.plan.outputs.work == 'true' }}
-        # run-main.sh execs `deno run ... src/main.ts`, a cwd-relative path, so
-        # it must run from the server package exactly as apps/server's own
-        # dev/start scripts invoke it.
         working-directory: apps/server
         run: |
           bash scripts/run-main.sh > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -1833,14 +1824,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_web_browser_c "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 3 of 4 (third slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_web_browser_c "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 3 of 4 (third slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
       - name: Emit web browser evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_web_browser_c
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_web_browser_c
   ui_web_d:
     name: full / web shell browser d
     needs: [changes, format, typecheck, contract, unit]
@@ -1949,9 +1940,6 @@ jobs:
         run: pnpm migrate
       - name: Start API
         if: ${{ steps.plan.outputs.work == 'true' }}
-        # run-main.sh execs `deno run ... src/main.ts`, a cwd-relative path, so
-        # it must run from the server package exactly as apps/server's own
-        # dev/start scripts invoke it.
         working-directory: apps/server
         run: |
           bash scripts/run-main.sh > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -1987,14 +1975,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_web_browser_d "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 4 of 4 (fourth slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_web_browser_d "pnpm migrate && run-main.sh && BAKERY_REAL_API=1 node scripts/ci/run-browser-checks.mjs web" "shard 4 of 4 (fourth slice) present core consumers must execute/pass on fresh owned DB, all 22 must be listed once; affected whole specs; main pushes cap the web oracle at the required core consumers; full matrices on scheduled/manual coverage"
       - name: Emit web browser evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_web_browser_d
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_web_browser_d
   ui_paper_runtime:
     name: ui / paper parity runtime
     needs: [changes, ui_catalog, ui_quality, ui_storybook_browser]
@@ -2143,7 +2131,7 @@ jobs:
         # entries no ref contains, logs each one, and still fails on a real
         # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
         # NODE_V8_COVERAGE: Deno's node:child_process reads it on every spawn.
-        run: deno run --allow-run=git --allow-read --allow-write=.git --allow-env=RUNNER_NAME,NODE_V8_COVERAGE scripts/ci/heal-stale-shallow.ts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
       - name: Compare owned Paper references
         # On a pull request the base SHA lets compare-paper.mjs skip
         # re-rendering references that no changed path produces or pins (the
@@ -2180,14 +2168,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_paper_runtime "pnpm --dir packages/ui capture:stories -- --changed|--all --web-base-url http://127.0.0.1:<free-port> && pnpm --dir packages/ui compare:paper -- --cycle 1" "runtime cases with axe, containment, focus, and target-size assertions; trusted verifier independently scores bounded candidate PNGs against reference bytes from the immutable base SHA; producer score fields are checked only for consistency" artifacts/ui-baseline/runtime/manifest.json,artifacts/ui-baseline/paper/comparison.json
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_paper_runtime "pnpm --dir packages/ui capture:stories -- --changed|--all --web-base-url http://127.0.0.1:<free-port> && pnpm --dir packages/ui compare:paper -- --cycle 1" "runtime cases with axe, containment, focus, and target-size assertions; trusted verifier independently scores bounded candidate PNGs against reference bytes from the immutable base SHA; producer score fields are checked only for consistency" artifacts/ui-baseline/runtime/manifest.json,artifacts/ui-baseline/paper/comparison.json
       - name: Emit evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_paper_runtime
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_paper_runtime
   ui_paper_entitlements:
     name: ui / paper parity entitlements
     needs: [changes, ui_catalog, ui_quality, ui_storybook_browser]
@@ -2338,7 +2326,7 @@ jobs:
         # entries no ref contains, logs each one, and still fails on a real
         # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
         # NODE_V8_COVERAGE: Deno's node:child_process reads it on every spawn.
-        run: deno run --allow-run=git --allow-read --allow-write=.git --allow-env=RUNNER_NAME,NODE_V8_COVERAGE scripts/ci/heal-stale-shallow.ts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
       - name: Compare owned Paper references
         # On a pull request the base SHA lets compare-paper.mjs skip
         # re-rendering references that no changed path produces or pins (the
@@ -2381,14 +2369,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_paper_entitlements "pnpm --dir packages/ui capture:entitlements && capture:settings -- --changed|--all --web-base-url http://127.0.0.1:<free-port> and their compare:paper -- --manifest cycles" "per-shard Paper parity for the entitlements and settings manifests with the same assertions as the single previous ui_paper job"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_paper_entitlements "pnpm --dir packages/ui capture:entitlements && capture:settings -- --changed|--all --web-base-url http://127.0.0.1:<free-port> and their compare:paper -- --manifest cycles" "per-shard Paper parity for the entitlements and settings manifests with the same assertions as the single previous ui_paper job"
       - name: Emit evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_paper_entitlements
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_paper_entitlements
   ui_paper_artifacts:
     name: ui / paper parity artifacts
     needs: [changes, ui_catalog, ui_quality, ui_storybook_browser]
@@ -2547,7 +2535,7 @@ jobs:
         # entries no ref contains, logs each one, and still fails on a real
         # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
         # NODE_V8_COVERAGE: Deno's node:child_process reads it on every spawn.
-        run: deno run --allow-run=git --allow-read --allow-write=.git --allow-env=RUNNER_NAME,NODE_V8_COVERAGE scripts/ci/heal-stale-shallow.ts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
       - name: Compare owned Paper references
         # On a pull request the base SHA lets compare-paper.mjs skip
         # re-rendering references that no changed path produces or pins (the
@@ -2596,14 +2584,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts ui_paper_artifacts "pnpm --dir packages/ui capture:artifacts && capture:enterprise && capture:worker-dark -- --changed|--all --web-base-url http://127.0.0.1:<free-port> and their compare:paper -- --manifest cycles" "per-shard Paper parity for the artifacts, enterprise and worker-dark manifests with the same assertions as the single previous ui_paper job"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_paper_artifacts "pnpm --dir packages/ui capture:artifacts && capture:enterprise && capture:worker-dark -- --changed|--all --web-base-url http://127.0.0.1:<free-port> and their compare:paper -- --manifest cycles" "per-shard Paper parity for the artifacts, enterprise and worker-dark manifests with the same assertions as the single previous ui_paper job"
       - name: Emit evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log ui_paper_artifacts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_paper_artifacts
   native_worker:
     name: native / cgroup worker smoke
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'native_worker'))) }}
@@ -2668,14 +2656,14 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts native_worker "bwrap --version && node probeNativeSandboxCapability && systemd-run production native worker smoke && systemd-run node tests/native/native-worker-executor_test.ts tests/native/worker-starts-under-run-worker_test.ts" "bwrap capability, production action/cancellation cleanup, and adversarial same-UID procfs descriptor isolation all pass; separate low-level child smoke also passes" artifacts/native-worker
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts native_worker "bwrap --version && node probeNativeSandboxCapability && systemd-run production native worker smoke && systemd-run node tests/native/native-worker-executor_test.ts tests/native/worker-starts-under-run-worker_test.ts" "bwrap capability, production action/cancellation cleanup, and adversarial same-UID procfs descriptor isolation all pass; separate low-level child smoke also passes" artifacts/native-worker
       - name: Emit native worker evidence handoff to job log
         if: always()
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: deno run --allow-env --allow-read="$HANDOFF_DIR,scripts/ci/release-evidence.ts" --allow-write="$HANDOFF_DIR" --allow-run=zip scripts/ci/release-evidence.ts emit-log native_worker
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log native_worker
   load:
     name: nightly / bounded load
     # Issue #48: the bounded-load acceptance runs the reference workload in
@@ -2796,8 +2784,10 @@ jobs:
           filter: blob:none
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with: { deno-version: v2.9.8 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
       - name: Validate documentation XML and metadata
-        run: deno run --allow-env --allow-read --allow-run=python3 scripts/ci/validate-docs.ts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/validate-docs.ts
       - name: Test documentation routing classifier
         run: deno test --allow-read --allow-run --allow-env tests/unit/ci-docs-routing_test.ts
 
@@ -2857,16 +2847,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci/prior-gate-verdict.ts
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         if: ${{ needs.changes.outputs.route == 'metadata' }}
-        with: { deno-version: v2.9.8 }
+        with: { node-version-file: .tool-versions }
       - name: Carry the checked run's verdict to a metadata run
         if: ${{ needs.changes.outputs.route == 'metadata' }}
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: deno run --allow-env --allow-net=api.github.com scripts/ci/prior-gate-verdict.ts
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - name: Reject invalid direct lane results
         if: always()
         env:
@@ -3108,13 +3103,15 @@ jobs:
       # repository-script-checks-out_test.ts` fails if a job that runs a repo
       # script stops doing so.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
       - name: Record the nightly outcome as a tracking issue
         # A signal bug must never turn a green nightly red, so this step cannot
         # fail the workflow. It reports its own failure in the log instead.
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
@@ -3122,4 +3119,4 @@ jobs:
         # The decision is a tested script, not inline shell: `pnpm test:unit`
         # proves the failing set, the idempotency and the close path, so a live
         # run only has to show the wiring.
-        run: deno run --allow-env --allow-read --allow-run=gh scripts/ci/nightly-signal.ts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/nightly-signal.ts

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import {
   buildLiteralLedger,
@@ -159,7 +160,7 @@ Deno.test("the ledger distinguishes new, grown and stale mentions", () => {
 });
 
 Deno.test("the committed literal ledger matches the tree and may only shrink", async () => {
-  const ledgerText = await Deno.readTextFile(`${root}${LITERAL_LEDGER_PATH}`);
+  const ledgerText = await readFile(`${root}${LITERAL_LEDGER_PATH}`, "utf8");
   const ledger = JSON.parse(ledgerText) as ReturnType<
     typeof buildLiteralLedger
   >;
@@ -179,7 +180,7 @@ Deno.test("the recorded debt is real, not an empty ledger pretending to be clean
   // while measuring nothing. This pins that the neutral zones genuinely still
   // carry provider names, so a slice that clears them is visible as a shrinking
   // number rather than a silent no-op.
-  const ledgerText = await Deno.readTextFile(`${root}${LITERAL_LEDGER_PATH}`);
+  const ledgerText = await readFile(`${root}${LITERAL_LEDGER_PATH}`, "utf8");
   const ledger = JSON.parse(ledgerText) as ReturnType<
     typeof buildLiteralLedger
   >;

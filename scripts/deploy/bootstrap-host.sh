@@ -17,7 +17,7 @@ done
 [[ -n "$public_ip" && -n "$public_host" && -n "$acme_email" && -f "$deploy_public_key" ]] || exit 64
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes ca-certificates curl unzip git bubblewrap util-linux dbus-user-session uidmap docker.io docker-compose age sudo nftables python3
+DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes ca-certificates curl git bubblewrap util-linux dbus-user-session uidmap docker.io docker-compose age sudo nftables python3
 systemctl enable --now docker
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
@@ -25,9 +25,6 @@ download() {
   curl --fail --location --silent --show-error "$1" -o "$temporary/$2"
   printf '%s  %s\n' "$3" "$temporary/$2" | sha256sum --check --status
 }
-download https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip deno.zip d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905
-unzip -q "$temporary/deno.zip" -d "$temporary/deno"
-install -m 0755 "$temporary/deno/deno" /usr/bin/deno
 download https://nodejs.org/download/release/v24.23.0/node-v24.23.0-linux-arm64.tar.xz node.tar.xz 2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b
 tar -xf "$temporary/node.tar.xz" -C "$temporary"
 install -m 0755 "$temporary/node-v24.23.0-linux-arm64/bin/node" /usr/bin/node
@@ -48,9 +45,8 @@ install -d -m 0700 /var/lib/bakery/{deploy,backups,postgres,redis}
 # The WAL spool Postgres archives into: owned by the postgres image user (uid
 # 70 in the alpine image) so its archive_command can write there.
 install -d -o 70 -g 70 -m 0700 /var/lib/bakery/wal-spool
-install -d -o bakery-api -g bakery-api -m 0700 /var/lib/bakery/skills /home/bakery-api/.cache/deno
-install -d -o bakery-worker -g bakery-worker -m 0700 /var/lib/bakery/worker /home/bakery-worker/.cache/deno
-install -d -o bakery-migrate -g bakery-migrate -m 0700 /home/bakery-migrate/.cache/deno
+install -d -o bakery-api -g bakery-api -m 0700 /var/lib/bakery/skills
+install -d -o bakery-worker -g bakery-worker -m 0700 /var/lib/bakery/worker
 install -d -o bakery-deploy -g bakery-deploy -m 0700 /var/lib/bakery/incoming
 install -m 0755 "$repo"/scripts/deploy/*.sh /opt/bakery/deploy/
 install -m 0644 "$repo"/scripts/deploy/*.mjs /opt/bakery/deploy/

@@ -1,5 +1,13 @@
+import process from "node:process";
 import { assert, assertEquals } from "@std/assert";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  writeFile,
+  readFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,9 +18,9 @@ import { join } from "node:path";
 // fails if the lane process can see any of it.
 
 async function moduleCache(): Promise<string> {
-  const fromEnv = Deno.env.get("DENO_DIR");
+  const fromEnv = process.env.DENO_DIR;
   if (fromEnv !== undefined && fromEnv.length > 0) return fromEnv;
-  const info = await new Deno.Command(Deno.execPath(), {
+  const info = await new Deno.Command("deno", {
     args: ["info", "--json"],
     stdin: "null",
     stdout: "piped",
@@ -49,7 +57,7 @@ for (const lane of ["security", "integration", "e2e"]) {
       await mkdir(join(sentinel, ".codex"));
       await writeFile(join(sentinel, ".codex", "auth.json"), '{"secret":1}');
       const run = await runLane(lane, {
-        PATH: Deno.env.get("PATH") ?? "",
+        PATH: process.env.PATH ?? "",
         // The real module cache: the operator's HOME is not the lane's.
         DENO_DIR: await moduleCache(),
         HOME: sentinel,
@@ -81,7 +89,7 @@ for (const lane of ["security", "integration", "e2e"]) {
 }
 
 Deno.test("the lane runner isolates exactly the lanes the module names", async () => {
-  const source = await Deno.readTextFile("scripts/run-tests.ts");
+  const source = await readFile("scripts/run-tests.ts", "utf8");
   assert(source.includes("ISOLATED_HOME_LANES.includes(lane)"));
   assert(source.includes("isolatedEnv !== undefined"));
   assert(source.includes("...isolatedEnv, ...lanePath"));
@@ -100,12 +108,12 @@ async function laneEnvironment(
   options: { withModuleCache: boolean } = { withModuleCache: true },
 ) {
   return {
-    PATH: Deno.env.get("PATH") ?? "",
+    PATH: process.env.PATH ?? "",
     // Without DENO_DIR the runner asks `deno info` where the cache is, which
     // widens the window between the root existing and the test starting.
     ...(options.withModuleCache
       ? { DENO_DIR: await moduleCache() }
-      : { HOME: Deno.env.get("HOME") ?? "" }),
+      : { HOME: process.env.HOME ?? "" }),
     TMPDIR: tmp,
     ...extra,
   };
@@ -367,7 +375,7 @@ Deno.test("the root tool refuses to prepare or sweep anything that is not a lane
 });
 
 Deno.test("the runner sweeps the root of a skeleton it could not make before it refuses", async () => {
-  const source = await Deno.readTextFile("scripts/run-tests.ts");
+  const source = await readFile("scripts/run-tests.ts", "utf8");
   const refusal = source.indexOf("could not prepare the isolated home");
   assert(refusal > 0);
   // The sweep of that root comes first in the same branch.
@@ -381,7 +389,7 @@ Deno.test("the runner sweeps the root of a skeleton it could not make before it 
 });
 
 Deno.test("the runner removes the stacks its fixtures registered, by name, before it sweeps the root, and names what a lane wrote into its home", async () => {
-  const source = await Deno.readTextFile("scripts/run-tests.ts");
+  const source = await readFile("scripts/run-tests.ts", "utf8");
   const stacks = source.indexOf("await removeLaneStacks(");
   const sweep = source.indexOf(
     'rootTool("sweep", temporaryDirectory, isolatedRoot)',
@@ -425,7 +433,7 @@ Deno.test("every file that brings a compose stack up registers its project name 
   const exemption = /^\/\/ lane-stacks: exempt - \S.*$/m;
   let found = 0;
   for await (const path of laneFixtureFiles()) {
-    const source = await Deno.readTextFile(path);
+    const source = await readFile(path, "utf8");
     if (!usesCompose.test(source) || !bringsUp.test(source)) continue;
     found += 1;
     if (exemption.test(source)) continue;
@@ -444,11 +452,12 @@ Deno.test("every file that brings a compose stack up registers its project name 
   // The scan finds the fixtures it is meant to (a path or pattern that stopped matching would pass silently).
   assert(found >= 9, `the scan found ${found} files that bring compose up`);
   // A project name the registry would refuse is no use: the S3 fixture's carries the repository prefix.
-  const s3 = await Deno.readTextFile("tests/helpers/skill-s3-fixture.ts");
+  const s3 = await readFile("tests/helpers/skill-s3-fixture.ts", "utf8");
   assert(s3.includes("`bakery-e05-r2-"));
   // The worker's unit starts inside `env -i`: it is given the lane's variables again.
-  const unit = await Deno.readTextFile(
+  const unit = await readFile(
     "tests/helpers/durable-core/preset-stack.ts",
+    "utf8",
   );
   assert(unit.includes("...carriedLaneVariables(Deno.env.toObject())"));
 });

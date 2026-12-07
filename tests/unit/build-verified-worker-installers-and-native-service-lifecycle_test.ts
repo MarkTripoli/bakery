@@ -37,6 +37,12 @@ import {
   sweepPendingCurrent,
 } from "../../packages/worker-bootstrap/src/install.ts";
 import { hasDuplicateKeys } from "../../packages/worker-bootstrap/src/manifest.ts";
+import process from "node:process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import type { ChildProcessByStdio } from "node:child_process";
+import type { Readable } from "node:stream";
+import { text } from "node:stream/consumers";
 
 // Local test signing keys only. No key here, or in the package, signs anything
 // real; publishing the bootstrap needs the B00.04 allowlist.
@@ -1151,7 +1157,7 @@ Deno.test("the installer records its own pid and start time in the lock", async 
     let during: string | undefined;
     await install(root, verified(), BINARY, {
       probeProcess: (pid) =>
-        Promise.resolve(pid === Deno.pid ? running("777") : "absent"),
+        Promise.resolve(pid === process.pid ? running("777") : "absent"),
       openStagedFile: async (path) => {
         // The lock is held while the artifact is being staged.
         during = await readFile(join(root, LOCK, "owner.json"), "utf8");
@@ -1159,7 +1165,7 @@ Deno.test("the installer records its own pid and start time in the lock", async 
       },
     });
     assertEquals(JSON.parse(during ?? "null"), {
-      pid: Deno.pid,
+      pid: process.pid,
       start: "777",
     });
   });
@@ -1170,7 +1176,7 @@ Deno.test("two installers cannot both take over the same dead lock", async () =>
     await seedLock(root, ownedBy(OWNER_PID, "1"));
     // The seeded owner is gone; the installers, which share this process, are
     // alive, so a lock one of them takes is respected by the others.
-    const probeProcess = processes({ [Deno.pid]: running("1") });
+    const probeProcess = processes({ [process.pid]: running("1") });
     const settled = await Promise.allSettled([
       install(root, verified(), BINARY, { probeProcess }),
       install(root, verified(), BINARY, { probeProcess }),
@@ -1273,7 +1279,7 @@ const INSTALL_URL = new URL(
 async function inNode(
   root: string,
   over: { stall?: string; upgrade?: boolean } = {},
-): Promise<Deno.ChildProcess & { dir: string }> {
+): Promise<ChildProcessByStdio<null, Readable, null> & { dir: string }> {
   const dir = await mkdtemp(join(tmpdir(), "bakery-bootstrap-child-"));
   const spec = join(dir, "spec.json");
   const script = join(dir, "child.mjs");
@@ -1293,11 +1299,9 @@ async function inNode(
     script,
     NODE_INSTALL.replace("process.argv[3]", JSON.stringify(INSTALL_URL)),
   );
-  const child = new Deno.Command("node", {
-    args: [script, spec],
-    stdout: "piped",
-    stderr: "null",
-  }).spawn();
+  const child = spawn("node", [script, spec], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
   return Object.assign(child, { dir });
 }
 
@@ -1305,8 +1309,7 @@ async function inNode(
 async function installInNode(root: string): Promise<Record<string, string>> {
   const child = await inNode(root);
   try {
-    const { stdout } = await child.output();
-    return JSON.parse(new TextDecoder().decode(stdout).trim());
+    return JSON.parse((await text(child.stdout)).trim());
   } finally {
     await rm(child.dir, { recursive: true, force: true });
   }
@@ -1319,7 +1322,7 @@ Deno.test("the real /proc probe: a dead owner is taken over, a live one is respe
   });
   await withRoot(async (root) => {
     // This test process is alive, and its start time is not recorded.
-    await seedLock(root, ownedBy(Deno.pid, null));
+    await seedLock(root, ownedBy(process.pid, null));
     assertEquals(await installInNode(root), { code: "INSTALL_LOCKED" });
     assert((await lstat(join(root, LOCK))).isDirectory());
   });
@@ -1327,14 +1330,14 @@ Deno.test("the real /proc probe: a dead owner is taken over, a live one is respe
     // The same pid with a start time it never had: a different process. Zero
     // is no running process's start time (it is also what the neighbouring
     // /proc field always holds, so reading the wrong field would match it).
-    await seedLock(root, ownedBy(Deno.pid, "0"));
+    await seedLock(root, ownedBy(process.pid, "0"));
     assertEquals(await installInNode(root), { status: "installed" });
   });
 });
 
 Deno.test("an installer killed mid-download leaves a lock and a partial file that the next run recovers", async () => {
   await withRoot(async (root) => {
-    const flag = join(root, "..", `ready-${Date.now()}-${Deno.pid}`);
+    const flag = join(root, "..", `ready-${Date.now()}-${process.pid}`);
     const child = await inNode(root, { stall: flag });
     try {
       const deadline = Date.now() + 20_000;
@@ -1347,7 +1350,7 @@ Deno.test("an installer killed mid-download leaves a lock and a partial file tha
       assertEquals(await installInNode(root), { code: "INSTALL_LOCKED" });
       assert((await lstat(join(root, LOCK))).isDirectory());
       child.kill("SIGKILL");
-      await child.status;
+      await once(child, "exit");
       // What a kill leaves behind: the lock and a partial staged file.
       assert((await lstat(join(root, LOCK))).isDirectory());
       assertEquals((await entries(join(root, "staging"))).length, 1);

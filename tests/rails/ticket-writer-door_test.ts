@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { extname, join, relative } from "node:path";
 
@@ -218,7 +219,7 @@ async function productionSources(): Promise<[string, string][]> {
     for (const path of await sourceFiles(join(root, directory))) {
       const repositoryPath = relative(root, path);
       if (!isTestPath(repositoryPath)) {
-        files.push([repositoryPath, await Deno.readTextFile(path)]);
+        files.push([repositoryPath, await readFile(path, "utf8")]);
       }
     }
   }
@@ -268,7 +269,7 @@ Deno.test("each allowed writer still writes its tables", async () => {
     for (const path of writers[table]) {
       const writes = ticketWrites(
         path,
-        await Deno.readTextFile(join(root, path)),
+        await readFile(join(root, path), "utf8"),
       )
         .filter((write) => write.table === table && permitted(write));
       assert(

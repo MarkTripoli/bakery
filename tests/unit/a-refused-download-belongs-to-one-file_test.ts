@@ -4,6 +4,7 @@ import type { ArtifactProbeResult } from "@bakery/contracts/artifact-probe";
 import { mismatchSubject } from "../../apps/web/src/pages/files/mismatch-selection.ts";
 import { refusedDownload } from "../../apps/web/src/pages/files/media-failure.ts";
 import { previewState } from "../../apps/web/src/pages/preview-state.ts";
+import { readFileSync } from "node:fs";
 
 function problem(code: string, status: number) {
   return new ApiProblemError({
@@ -52,11 +53,12 @@ Deno.test("the refusal is read on the frame that draws it", () => {
   // The preview derives its state from the refusal directly, not from state an
   // effect sets afterwards: a frame in between showed "The preview did not load."
   // before the banner replaced it (#437 review).
-  const source = Deno.readTextFileSync(
+  const source = readFileSync(
     new URL(
       "../../apps/web/src/pages/files/FilePreview.tsx",
       import.meta.url,
     ),
+    "utf8",
   );
   assert(
     source.includes("const state: PreviewState = mismatchKnown"),

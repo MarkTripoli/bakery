@@ -54,6 +54,7 @@ import {
   supervisorConfig,
   waitForCondition,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { rm } from "node:fs/promises";
 
 type PublicationFailureFixture = {
   directory: string;
@@ -278,7 +279,7 @@ Deno.test("pause and unknown termination evidence survive registration restart",
       "unknown",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("public supervisor run preserves unknown termination quarantine", async () => {
@@ -347,7 +348,7 @@ Deno.test("public supervisor run preserves unknown termination quarantine", asyn
       "unknown",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("CANCEL_REQUESTED retires one attempt without stopping the worker", async () => {
@@ -454,7 +455,7 @@ Deno.test("CANCEL_REQUESTED retires one attempt without stopping the worker", as
       "unknown",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -547,7 +548,7 @@ Deno.test(
           );
         }
       } finally {
-        await Deno.remove(fixture.directory, { recursive: true }).catch(
+        await rm(fixture.directory, { recursive: true }).catch(
           () => undefined,
         );
       }
@@ -658,7 +659,7 @@ Deno.test(
           scenario.name,
         );
       } finally {
-        await Deno.remove(fixture.directory, { recursive: true }).catch(
+        await rm(fixture.directory, { recursive: true }).catch(
           () => undefined,
         );
       }
@@ -697,7 +698,7 @@ Deno.test(
       assertEquals(error.code, "WORKER_RESPONSE_STATUS_INVALID");
       assertEquals(error.name, "WorkerRequestError");
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true }).catch(
+      await rm(fixture.directory, { recursive: true }).catch(
         () => undefined,
       );
     }
@@ -760,7 +761,7 @@ Deno.test(
         true,
       );
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true }).catch(
+      await rm(fixture.directory, { recursive: true }).catch(
         () => undefined,
       );
     }
@@ -799,7 +800,7 @@ Deno.test(
         "RESULT_ACKED",
       );
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true }).catch(
+      await rm(fixture.directory, { recursive: true }).catch(
         () => undefined,
       );
     }
@@ -919,7 +920,7 @@ Deno.test(
         assignment.attemptId,
       );
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(
+      await rm(directory, { recursive: true }).catch(
         () => undefined,
       );
     }
@@ -1015,7 +1016,7 @@ Deno.test("fresh heartbeat preserves a running restored assignment", async () =>
     await run;
     assertEquals(supervisor.fatalReason, null);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -1182,7 +1183,7 @@ Deno.test(
         stopped?.terminationEvidence?.[assignment.attemptId],
       );
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -1372,7 +1373,7 @@ Deno.test(
       replacement?.requestStop("TEST_CLEANUP");
       await run?.catch(() => undefined);
       await replacementRun?.catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -1581,7 +1582,7 @@ Deno.test("heartbeat routes every control action and resumes pause without drain
     if (stateForCleanup && attemptIdForCleanup) {
       stateForCleanup.active.delete(attemptIdForCleanup);
     }
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -1691,7 +1692,7 @@ Deno.test("termination evidence capacity pauses without evicting unresolved atte
       "unknown",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("termination cleanup retries stop at the per-heartbeat bound", async () => {
@@ -1758,7 +1759,7 @@ Deno.test("termination cleanup retries stop at the per-heartbeat bound", async (
       attemptIds.length - MAX_TERMINATION_CLEANUP_RETRIES_PER_HEARTBEAT,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -1882,7 +1883,7 @@ Deno.test("aborted executor keeps cancellation termination evidence nonterminal"
       "pending",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test(
@@ -1972,7 +1973,7 @@ Deno.test(
         false,
       );
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -2061,7 +2062,7 @@ Deno.test("cancel during started event acknowledgement skips executor", async ()
     assertEquals(eventTypes.length, 1);
     assertEquals(eventTypes.includes("job.started"), true);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("ignored abort keeps an unknown attempt quarantined until settlement", async () => {
@@ -2165,7 +2166,7 @@ Deno.test("ignored abort keeps an unknown attempt quarantined until settlement",
       "unknown",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("cleanup finalization cannot be re-quarantined by a concurrent heartbeat", async () => {
@@ -2359,7 +2360,7 @@ Deno.test("cleanup finalization cannot be re-quarantined by a concurrent heartbe
     await Promise.allSettled(
       [execution, heartbeat].filter((task) => task !== undefined),
     );
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -2418,7 +2419,7 @@ Deno.test("ALREADY_TERMINAL before command delivery remains quarantined", async 
       "unknown",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("publication expiry enters the same termination quarantine", async () => {
@@ -2492,7 +2493,7 @@ Deno.test("publication expiry enters the same termination quarantine", async () 
       "unknown",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("worker-scoped resume targets the host after its attempt is terminal", async () => {
@@ -2571,7 +2572,7 @@ Deno.test("worker-scoped resume targets the host after its attempt is terminal",
     assertEquals(state.commandOutcomes.get(commandId), "acknowledged");
     assertEquals(state.controlState.mode, "running");
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -2680,7 +2681,7 @@ Deno.test("paused restored assignments renew without starting execution", async 
   } finally {
     activeForCleanup?.renewalController.abort();
     if (renewalLoop) await renewalLoop;
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -2735,7 +2736,7 @@ Deno.test("lease renewal sleep stays inside the remaining lease margin", async (
     assertEquals(sleepDelays.length, 1);
     assert(sleepDelays[0] < 50);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -2820,7 +2821,7 @@ Deno.test(
       assertEquals(sleepDelays.length, 1);
       assertEquals(releaseReason, "LEASE_EXPIRED");
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -2966,7 +2967,7 @@ Deno.test("revoked renewal cannot restore authority after async persistence", as
   } finally {
     activeForCleanup?.renewalController.abort();
     if (renewalLoop) await renewalLoop;
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3051,7 +3052,7 @@ Deno.test("heartbeat reconciliation preserves completed and failed results await
     }
     assertEquals(spool.records().length, 2);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3136,7 +3137,7 @@ Deno.test("heartbeat reconciliation quarantines an unsettled canceled result", a
     assertEquals(state.active.get(assignment.attemptId), active);
     assertEquals(active.controller.signal.aborted, true);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3240,7 +3241,7 @@ Deno.test("held replay-safe journals drain without head-blocking publication", a
     assertEquals(posted, [first.attemptId, second.attemptId]);
     assertEquals(spool.attemptIds(), []);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("held released journal retention is bounded", async () => {
@@ -3294,7 +3295,7 @@ Deno.test("held released journal retention is bounded", async () => {
       true,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3366,7 +3367,7 @@ Deno.test("admission changes after claim release the newly leased attempt", asyn
       undefined,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3437,7 +3438,7 @@ Deno.test("termination cleanup cursor services more than eight entries fairly", 
     assertEquals(state.terminationCleanupRetries.get(attemptIds[8]), 1);
     assertEquals(state.terminationCleanupFailures.has(attemptIds[8]), false);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3497,7 +3498,7 @@ Deno.test("retryable cleanup 503 is replayed before evidence retirement", async 
     assertEquals(state.terminationEvidence.has(attemptId), false);
     assertEquals(state.terminationCleanupRetries.has(attemptId), false);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 Deno.test("permanent cleanup conflicts retire evidence after three failures", async () => {
@@ -3545,7 +3546,7 @@ Deno.test("permanent cleanup conflicts retire evidence after three failures", as
     assertEquals(state.terminationEvidence.has(attemptId), false);
     assertEquals(state.terminationCleanupFailures.has(attemptId), false);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3650,7 +3651,7 @@ Deno.test("interrupt revokes publication before an abort-ignoring executor settl
       true,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3684,7 +3685,7 @@ Deno.test("capacity pause clearing preserves operator pause provenance", async (
     assertEquals(saved.capacityPaused, false);
     assertEquals(saved.admissionPaused, true);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3712,7 +3713,7 @@ Deno.test("startup reconciliation restores legacy operator pause", async () => {
     assertEquals(reconciled.admissionPaused, true);
     assertEquals(reconciled.capacityPaused, false);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -3791,7 +3792,7 @@ Deno.test(
       assertEquals(saved?.capacityPaused, true);
       assertEquals(saved?.admissionPaused, true);
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );

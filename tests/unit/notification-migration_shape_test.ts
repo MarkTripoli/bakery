@@ -1,10 +1,12 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 
-const migration = await Deno.readTextFile(
+const migration = await readFile(
   new URL(
     "../../apps/server/src/modules/work/migrations/bakery/0173_notifications.sql",
     import.meta.url,
   ),
+  "utf8",
 );
 
 Deno.test("the notification dedupe key cannot be defeated by a null source", () => {

@@ -18,6 +18,10 @@ import {
   pinnedBrief,
   pinnedInput,
 } from "../helpers/harness-context-fixture.ts";
+import { writeFile, chmod, stat, readFile, rm } from "node:fs/promises";
+import process from "node:process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -77,7 +81,7 @@ async function fakeCodex(
 ): Promise<{ executable: string; execMarker: string }> {
   const executable = `${dir}/fake-codex`;
   const execMarker = `${dir}/exec-ran.txt`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then
@@ -87,7 +91,7 @@ printf 'ran\\n' > '${execMarker}'
 exit 0
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return { executable, execMarker };
 }
 
@@ -116,17 +120,15 @@ function executorFor(
 }
 
 async function head(dir: string): Promise<string> {
-  const out = await new Deno.Command("git", {
-    args: ["rev-parse", "HEAD"],
+  const out = await promisify(execFile)("git", ["rev-parse", "HEAD"], {
     cwd: dir,
-    stdout: "piped",
-  }).output();
-  return new TextDecoder().decode(out.stdout).trim();
+  });
+  return out.stdout.trim();
 }
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch {
     return false;
@@ -211,7 +213,7 @@ Deno.test({
     const scratch = await prepareScratchRepository("bakery-codex-secret-");
     const before = await head(scratch.dir);
     const executable = `${scratch.dir}/fake-codex`;
-    await Deno.writeTextFile(
+    await writeFile(
       executable,
       `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
@@ -219,7 +221,7 @@ printf '%s\\n' '${canary}' > '${scratch.dir}/leak.txt'
 exit 0
 `,
     );
-    await Deno.chmod(executable, 0o755);
+    await chmod(executable, 0o755);
     const publications = { count: 0 };
     const outcome = await executorFor(
       scratch.dir,
@@ -234,12 +236,10 @@ exit 0
     assertFalse(JSON.stringify(fault).includes(canary));
     assertEquals(publications.count, 0);
     assertEquals(await head(scratch.dir), before);
-    const status = await new Deno.Command("git", {
-      args: ["status", "--porcelain"],
+    const status = await promisify(execFile)("git", ["status", "--porcelain"], {
       cwd: scratch.dir,
-      stdout: "piped",
-    }).output();
-    assertEquals(new TextDecoder().decode(status.stdout), "");
+    });
+    assertEquals(status.stdout, "");
   },
 });
 
@@ -253,12 +253,12 @@ Deno.test({
     // The hook runs after the harness commit and holds the index lock, so the
     // reset that drops the refused patch exits non-zero.
     const hook = `${scratch.dir}/.git/hooks/post-commit`;
-    await Deno.writeTextFile(
+    await writeFile(
       hook,
       '#!/bin/sh\ntouch "$(git rev-parse --git-dir)/index.lock"\n',
     );
-    await Deno.chmod(hook, 0o755);
-    await Deno.writeTextFile(
+    await chmod(hook, 0o755);
+    await writeFile(
       executable,
       `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
@@ -266,7 +266,7 @@ printf '%s\\n' '${canary}' > '${scratch.dir}/leak.txt'
 exit 0
 `,
     );
-    await Deno.chmod(executable, 0o755);
+    await chmod(executable, 0o755);
     const logged: string[] = [];
     const original = console.error;
     console.error = (...args: unknown[]) => {
@@ -303,7 +303,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-codex-dirty-");
-    await Deno.writeTextFile(`${scratch.dir}/leftover-new.txt`, "leftover\n");
+    await writeFile(`${scratch.dir}/leftover-new.txt`, "leftover\n");
     const fake = await fakeCodex(
       scratch.dir,
       "echo 'codex-cli 0.0.0-fake'; exit 0",
@@ -358,7 +358,7 @@ Deno.test({
     const executable = `${scratch.dir}/fake-codex`;
     // First exec edits a tracked file and adds an untracked one, then dies;
     // the second exec (marker present) leaves the tree alone and succeeds.
-    await Deno.writeTextFile(
+    await writeFile(
       executable,
       `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
@@ -369,7 +369,7 @@ touch '${scratch.dir}/fake-second-run'
 exit 3
 `,
     );
-    await Deno.chmod(executable, 0o755);
+    await chmod(executable, 0o755);
     const executor = executorFor(scratch.dir, executable);
     const first = faultOf(
       await executor.execute(
@@ -378,12 +378,14 @@ exit 3
       ),
     );
     assertEquals(first.code, "CODEX_HARNESS_EXIT_NONZERO");
-    const status = await new Deno.Command("git", {
-      args: ["status", "--porcelain", "--untracked-files=all"],
+    const status = await promisify(execFile)("git", [
+      "status",
+      "--porcelain",
+      "--untracked-files=all",
+    ], {
       cwd: scratch.dir,
-      stdout: "piped",
-    }).output();
-    assertEquals(new TextDecoder().decode(status.stdout), "");
+    });
+    assertEquals(status.stdout, "");
     assertEquals(await head(scratch.dir), before);
     const second = await executor.execute(
       await assignment(scratch.dir),
@@ -399,7 +401,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-codex-home-");
-    const processHome = Deno.env.get("HOME");
+    const processHome = process.env.HOME;
     const dump = await Deno.makeTempDir({ prefix: "bakery-codex-dump-" });
     try {
       assert(
@@ -407,7 +409,7 @@ Deno.test({
         "the test process has no HOME to compare the child against",
       );
       const executable = `${dump}/fake-codex`;
-      await Deno.writeTextFile(
+      await writeFile(
         executable,
         `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
@@ -418,25 +420,25 @@ if [ -r "$HOME/.codex/auth.json" ]; then echo leaked > '${dump}/leaked'; fi
 exit 0
 `,
       );
-      await Deno.chmod(executable, 0o755);
+      await chmod(executable, 0o755);
       const outcome = await executorFor(scratch.dir, executable).execute(
         await assignment(scratch.dir),
         new AbortController().signal,
       );
       assertEquals(outcome.status, "completed");
-      const home = (await Deno.readTextFile(`${dump}/home`)).trim();
-      const codexHome = (await Deno.readTextFile(`${dump}/codex-home`)).trim();
+      const home = (await readFile(`${dump}/home`, "utf8")).trim();
+      const codexHome = (await readFile(`${dump}/codex-home`, "utf8")).trim();
       assert(home !== processHome, "the child inherited the process HOME");
       assert(codexHome !== `${processHome}/.codex`);
       assertEquals(
-        (await Deno.readTextFile(`${dump}/listing`)).trim(),
+        (await readFile(`${dump}/listing`, "utf8")).trim(),
         "./auth.json",
       );
       assertFalse(await exists(`${dump}/leaked`));
       assertFalse(await exists(home), "the isolated HOME survived the run");
       assertFalse(await exists(codexHome), "CODEX_HOME survived the run");
     } finally {
-      await Deno.remove(dump, { recursive: true });
+      await rm(dump, { recursive: true });
     }
   },
 });
@@ -472,7 +474,7 @@ Deno.test({
         assertEquals(await head(scratch.dir), before);
       }
     } finally {
-      await Deno.remove(empty, { recursive: true });
+      await rm(empty, { recursive: true });
     }
   },
 });
@@ -517,7 +519,7 @@ async function freeformRun(
   const promptPath = `${scratch.dir}/prompt.txt`;
   const tokenPath = `${scratch.dir}/observed-gateway-token.txt`;
   const contextPath = `${scratch.dir}/observed-context-listing.txt`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
@@ -533,7 +535,7 @@ ls "$HOME/../context" > '${contextPath}' 2>/dev/null || true
 ${body}
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   const published: Uint8Array[] = [];
   const value = {
     ...localAssignment(),
@@ -571,7 +573,7 @@ ${body}
     new AbortController().signal,
   );
   const read = async (path: string) =>
-    await Deno.readTextFile(path).catch(() => "");
+    await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
     value,
@@ -923,7 +925,7 @@ Deno.test({
     const capturePath = `${scratch.dir}/captured.txt`;
     const executable = `${scratch.dir}/fake-codex`;
     // The prompt reaches the CLI on stdin or as an argument; keep both.
-    await Deno.writeTextFile(
+    await writeFile(
       executable,
       `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
@@ -932,7 +934,7 @@ cat >> '${capturePath}'
 exit 0
 `,
     );
-    await Deno.chmod(executable, 0o755);
+    await chmod(executable, 0o755);
     const brief = await pinnedBrief();
     const executor = createCodexHarnessExecutor({
       publishFor: () => async (request) => ({
@@ -951,7 +953,7 @@ exit 0
       new AbortController().signal,
     );
     assertEquals(outcome.status, "completed", JSON.stringify(outcome));
-    const captured = await Deno.readTextFile(capturePath);
+    const captured = await readFile(capturePath, "utf8");
     assert(captured.includes("Do not change any file."), "task text kept");
     assert(captured.includes("brief.md"), "the index names the path");
     assert(
@@ -1181,7 +1183,7 @@ Deno.test({
       brief,
       {
         assignment: research(),
-        prepare: (dir) => Deno.writeTextFile(`${dir}/stray.txt`, "edited"),
+        prepare: (dir) => writeFile(`${dir}/stray.txt`, "edited"),
       },
     );
     assertEquals(run.outcome.status, "failed");
@@ -1475,7 +1477,7 @@ Deno.test({
       scratch.dir,
       "echo 'codex-cli 0.0.0-fake'; exit 0",
     );
-    await Deno.writeTextFile(
+    await writeFile(
       executable,
       `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi

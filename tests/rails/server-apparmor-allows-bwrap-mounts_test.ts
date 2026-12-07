@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
-const profile = await Deno.readTextFile(
+const profile = await readFile(
   new URL("../../infra/exec-boundary/apparmor/bakery-server", import.meta.url),
+  "utf8",
 );
 
 const BWRAP_MOUNT_OPTIONS = [

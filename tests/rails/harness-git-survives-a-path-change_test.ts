@@ -1,6 +1,9 @@
+import process from "node:process";
+import { mkdir, writeFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
+import { startupProgram } from "../helpers/lane-program.ts";
 
 // #229: the bounded coding-harness fixture calls `git` through
 // `tests/helpers/harness.ts`. A bare `git` resolves against the PATH of the
@@ -36,7 +39,7 @@ function withNode(path: string): string {
     }
   };
   if (path.split(":").some(hasNode)) return path;
-  const found = (Deno.env.get("PATH") ?? "").split(":").find(hasNode);
+  const found = (process.env.PATH ?? "").split(":").find(hasNode);
   return found === undefined ? path : `${path}:${found}`;
 }
 
@@ -50,15 +53,15 @@ async function withFixture(
   const base = await Deno.makeTempDir({ prefix: "harness-git-" });
   try {
     const shadow = join(base, "shadow-bin");
-    await Deno.mkdir(shadow);
+    await mkdir(shadow);
     const link = await new Deno.Command("bash", {
       args: ["-c", 'ln -s /usr/bin/git "$1"', "bash", join(shadow, "git")],
     }).output();
     assertEquals(link.code, 0, "a git beside the real one could not be made");
     const fixture = join(base, "fixture.ts");
-    await Deno.writeTextFile(fixture, FIXTURE);
+    await writeFile(fixture, FIXTURE);
     await body(async (mode) => {
-      const result = await new Deno.Command(Deno.execPath(), {
+      const result = await new Deno.Command(startupProgram("deno"), {
         args: [
           "run",
           "--allow-run=git,/usr/bin/git",

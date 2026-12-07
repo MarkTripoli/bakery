@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 const root = new URL("../../", import.meta.url);
@@ -20,7 +21,7 @@ async function moduleSources(): Promise<string[]> {
     const file = new URL(`${entry.name}/migrations.ts`, modules);
     let text: string;
     try {
-      text = await Deno.readTextFile(file);
+      text = await readFile(file, "utf8");
     } catch {
       continue;
     }
@@ -60,7 +61,7 @@ Deno.test("every fixed migration list that loads the agents source loads all mod
       if (path === "tests/rails/migration-source-registration_test.ts") {
         continue;
       }
-      const text = await Deno.readTextFile(file);
+      const text = await readFile(file, "utf8");
       const lists = count(text, anchor);
       if (lists === 0) continue;
       checked += 1;

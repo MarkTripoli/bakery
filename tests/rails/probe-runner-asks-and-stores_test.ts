@@ -11,6 +11,7 @@
  * rails lane: the unit lane's `--allow-run` grant is deliberately narrow and a
  * stub in a temporary directory is not on it.
  */
+import { rm } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
 import {
@@ -215,7 +216,7 @@ Deno.test("a runner with nowhere to spool says so instead of refusing every subj
     assertEquals(cleared(database), false);
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -260,8 +261,8 @@ Deno.test("a host with no sandbox claims nothing, so no request burns an attempt
     assertEquals(cleared(database), false);
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
   }
 });
 
@@ -299,8 +300,8 @@ Deno.test("a sandbox that dies mid-tick stops the tick instead of spending attem
     assertEquals(cleared(database), false);
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
   }
 });
 
@@ -332,8 +333,8 @@ Deno.test("a sealed sandbox's answer is stored against the blob and the request 
     assertEquals(cleared(database), true);
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
   }
 });
 
@@ -365,8 +366,8 @@ Deno.test("an inline version is keyed on itself, because nothing shares its byte
     assertEquals(cleared(database), true);
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
   }
 });
 
@@ -469,8 +470,8 @@ Deno.test("an inline artifact version is its own subject, from backfill to store
     assertEquals(cleared(database), true);
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
   }
 });
 
@@ -701,7 +702,7 @@ Deno.test("with no store, the blob subject waits and the inline one is answered"
     );
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
   }
 });

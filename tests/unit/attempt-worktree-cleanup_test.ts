@@ -7,6 +7,7 @@ import {
   removeAttempt,
   sweepAttempts,
 } from "../../apps/worker/src/attempt-worktree.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 // `git worktree add` registers the worktree and marks it locked with the reason
 // "initializing" until it has finished. A checkout that hits its deadline, is
@@ -47,7 +48,7 @@ async function fixture(): Promise<Fixture> {
   await run(repository, "config", "user.email", "test@example.test");
   await run(repository, "config", "user.name", "test");
   await run(repository, "config", "commit.gpgsign", "false");
-  await Deno.writeTextFile(`${repository}/file.txt`, "content\n");
+  await writeFile(`${repository}/file.txt`, "content\n");
   await run(repository, "add", "-A");
   await run(repository, "commit", "-q", "-m", "initial");
   const revision = (await run(repository, "rev-parse", "HEAD")).trim();
@@ -57,8 +58,8 @@ async function fixture(): Promise<Fixture> {
     revision,
     options: { repository, stateDir },
     async dispose() {
-      await Deno.remove(repository, { recursive: true }).catch(() => undefined);
-      await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+      await rm(repository, { recursive: true }).catch(() => undefined);
+      await rm(stateDir, { recursive: true }).catch(() => undefined);
     },
   };
 }
@@ -97,7 +98,7 @@ async function leakInitializingRecord(
     "initializing",
     layout.worktree,
   );
-  await Deno.remove(layout.worktree, { recursive: true });
+  await rm(layout.worktree, { recursive: true });
   // The setup is only a faithful copy of the leak if the two commands the
   // cleanup already uses really cannot clear it.
   await run(fixture.repository, "worktree", "prune");
@@ -197,7 +198,7 @@ Deno.test("cleaning one attempt never unlocks a worktree somebody else locked", 
     await run(f.repository, "worktree", "unlock", heldPath).catch(() =>
       undefined
     );
-    await Deno.remove(held, { recursive: true }).catch(() => undefined);
+    await rm(held, { recursive: true }).catch(() => undefined);
     await f.dispose();
   }
 });

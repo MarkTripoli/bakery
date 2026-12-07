@@ -3,6 +3,7 @@ import {
   readWorkerConfig,
   readWorkerLaunchPermissions,
 } from "../../apps/worker/src/config.ts";
+import process from "node:process";
 
 const base = {
   BAKERY_SERVER_URL: "http://127.0.0.1:8000",
@@ -161,7 +162,7 @@ Deno.test("Claude harness permissions include its repository, state, executable,
   assert(permissions.write.includes("/tmp/bakery-worker-state"));
   assert(permissions.run.includes("claude"));
   assertEquals(permissions.run, [
-    Deno.execPath(),
+    process.execPath,
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",
@@ -175,7 +176,7 @@ Deno.test("Claude harness permissions include its repository, state, executable,
   const disabled = readWorkerLaunchPermissions(base, "/tmp/bakery-root");
   assert(!disabled.read.includes("/home/bakery/.claude"));
   assertEquals(disabled.run, [
-    Deno.execPath(),
+    process.execPath,
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",
