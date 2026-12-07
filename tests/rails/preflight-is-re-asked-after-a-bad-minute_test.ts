@@ -7,6 +7,7 @@
  * machine and is kept; an unsealed one is re-asked after a bounded window, and
  * every probe inside that window is still refused.
  */
+import { chmod, readFile, writeFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import {
   forgetSandboxPreflight,
@@ -28,14 +29,14 @@ Deno.test("an unsealed answer is re-asked after the window, and sealed is kept",
   // A launcher that answers "unsealed" the first time and "sealed" afterwards,
   // counting how often it was asked.
   const counter = `${dir}/asks`;
-  await Deno.writeTextFile(counter, "");
+  await writeFile(counter, "");
   const launcher = await writeStub(dir, "flaky", {
     selfTest: SEALED,
     filesystem: READ_ONLY,
     probe: `printf '%s' '${PNG_FRAME}'`,
   });
   const flaky = `${dir}/flaky-wrapper`;
-  await Deno.writeTextFile(
+  await writeFile(
     flaky,
     `#!/bin/sh
 request=$(cat) || request=
@@ -51,7 +52,7 @@ esac
 printf '%s' "$request" | '${launcher}'
 `,
   );
-  await Deno.chmod(flaky, 0o755);
+  await chmod(flaky, 0o755);
 
   // First probe: the network answer is "unsealed", so nothing is described.
   assertEquals(
@@ -71,23 +72,23 @@ printf '%s' "$request" | '${launcher}'
     "described",
   );
   // A sealed answer is not re-asked: the count stops growing.
-  const before = (await Deno.readTextFile(counter)).trim().split("\n").length;
+  const before = (await readFile(counter, "utf8")).trim().split("\n").length;
   await probeArtifactBytes(input, { launcherPath: flaky, preflightRetryMs: 0 });
-  const after = (await Deno.readTextFile(counter)).trim().split("\n").length;
+  const after = (await readFile(counter, "utf8")).trim().split("\n").length;
   assertEquals(after, before, "a sealed answer was asked again");
 });
 
 Deno.test("inside the window the answer stays fail-closed and is not re-asked", async () => {
   forgetSandboxPreflight();
   const counter = `${dir}/asks-window`;
-  await Deno.writeTextFile(counter, "");
+  await writeFile(counter, "");
   const launcher = await writeStub(dir, "unsealed", {
     selfTest: UNSEALED,
     filesystem: READ_ONLY,
     probe: `printf '%s' '${PNG_FRAME}'`,
   });
   const counting = `${dir}/counting-window`;
-  await Deno.writeTextFile(
+  await writeFile(
     counting,
     `#!/bin/sh
 request=$(cat) || request=
@@ -97,7 +98,7 @@ esac
 printf '%s' "$request" | '${launcher}'
 `,
   );
-  await Deno.chmod(counting, 0o755);
+  await chmod(counting, 0o755);
   for (let index = 0; index < 3; index += 1) {
     assertEquals(
       await probeArtifactBytes(input, {
@@ -107,6 +108,6 @@ printf '%s' "$request" | '${launcher}'
       { status: "refused", code: "sandbox-unavailable" },
     );
   }
-  const asks = (await Deno.readTextFile(counter)).trim().split("\n").length;
+  const asks = (await readFile(counter, "utf8")).trim().split("\n").length;
   assertEquals(asks, 1, `the host was asked ${asks} times inside the window`);
 });

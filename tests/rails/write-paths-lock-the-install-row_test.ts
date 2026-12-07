@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 /**
@@ -50,7 +51,7 @@ export function takesTheRowLock(body: string): boolean {
 }
 
 Deno.test("records of the install row: every write path takes the lock", async () => {
-  const source = await Deno.readTextFile(store);
+  const source = await readFile(store, "utf8");
   for (const name of WRITE_PATHS) {
     assertEquals(
       takesTheRowLock(functionBody(source, name)),
@@ -61,7 +62,7 @@ Deno.test("records of the install row: every write path takes the lock", async (
 });
 
 Deno.test("records of the install row: read paths do not take the lock", async () => {
-  const source = await Deno.readTextFile(store);
+  const source = await readFile(store, "utf8");
   for (const name of READ_PATHS) {
     assertEquals(
       takesTheRowLock(functionBody(source, name)),

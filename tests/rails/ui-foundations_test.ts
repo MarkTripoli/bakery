@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import {
   type CssPolicy,
@@ -26,7 +27,7 @@ import {
 } from "../../scripts/verify-ui-stories.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
-const read = async (path: string) => await Deno.readTextFile(`${root}${path}`);
+const read = async (path: string) => await readFile(`${root}${path}`, "utf8");
 
 const profileManifests = {
   "K-0": JSON.parse(

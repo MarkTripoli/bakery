@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import {
   BOUNDARY_LEDGER_PATH,
@@ -250,8 +251,9 @@ Deno.test("the ledger key is rule plus file so a count can only shrink", () => {
 });
 
 Deno.test("the committed ledger matches the tree and may only shrink", async () => {
-  const ledgerText = await Deno.readTextFile(
+  const ledgerText = await readFile(
     `${root}${BOUNDARY_LEDGER_PATH}`,
+    "utf8",
   );
   const ledger = JSON.parse(ledgerText) as ReturnType<typeof buildLedger>;
   assertEquals(ledger.schemaVersion, 1);
@@ -297,7 +299,7 @@ Deno.test("the ratchet fails from the command line, not only in process (QA find
   // disk: `test:rails` grants no write access, and a test should not need write
   // permission over the repository to observe an exit status.
   const root = new URL("../..", import.meta.url).pathname;
-  const committed = await Deno.readTextFile(`${root}${BOUNDARY_LEDGER_PATH}`);
+  const committed = await readFile(`${root}${BOUNDARY_LEDGER_PATH}`, "utf8");
   const run = async (ledger: string, args: string[] = []) => {
     const output = await new Deno.Command(Deno.execPath(), {
       args: [
@@ -346,7 +348,7 @@ Deno.test("no script or workflow passes a mode that ignores a regression", async
   // default used by CI.
   const root = new URL("../..", import.meta.url).pathname;
   const packageJson = JSON.parse(
-    await Deno.readTextFile(`${root}package.json`),
+    await readFile(`${root}package.json`, "utf8"),
   ) as { scripts: Record<string, string> };
   for (
     const script of ["rails:integration-boundaries", "rails:provider-literals"]
@@ -362,11 +364,12 @@ Deno.test("no script or workflow passes a mode that ignores a regression", async
     // be present in the command rather than assumed: B1 accepts a ledger through
     // BAKERY_INTEGRATION_LEDGER_JSON, and omitting the flag made the command
     // throw instead of report. Only the scripts that read it are held to this.
-    const source = await Deno.readTextFile(
+    const source = await readFile(
       `${root}scripts/${script.replace("rails:", "")}.ts`.replace(
         "integration-boundaries",
         "check-integration-boundaries",
       ).replace("provider-literals", "check-provider-literals"),
+      "utf8",
     );
     if (
       command.startsWith("deno run") && /\b(?:Deno|process)\.env\b/.test(source)
@@ -378,8 +381,9 @@ Deno.test("no script or workflow passes a mode that ignores a regression", async
     }
   }
   // And the CI job runs both, not just the test lane that proves the comparison.
-  const workflow = await Deno.readTextFile(
+  const workflow = await readFile(
     `${root}.github/workflows/ci.yml`,
+    "utf8",
   );
   const railsJob = /rails:\n[\s\S]*?\n {2}\w/.exec(workflow)?.[0] ?? "";
   for (

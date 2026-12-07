@@ -9,6 +9,7 @@
  * package rather than importing a copy of the answer.
  */
 
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import {
   nativeActionEnvironment,
@@ -18,7 +19,7 @@ import {
 const repository = new URL("../../", import.meta.url);
 
 async function read(path: string): Promise<string> {
-  return await Deno.readTextFile(new URL(path, repository));
+  return await readFile(new URL(path, repository), "utf8");
 }
 
 Deno.test("the baked command lands where the sandbox mounts it", async () => {

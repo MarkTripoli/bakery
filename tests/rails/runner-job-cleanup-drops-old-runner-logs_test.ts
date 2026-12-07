@@ -1,3 +1,4 @@
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
@@ -11,20 +12,20 @@ Deno.test("a runner job cleanup drops this runner's own logs after three days", 
   try {
     const bin = join(root, "bin");
     const diag = join(root, "runner/_diag/pages");
-    Deno.mkdirSync(bin);
-    Deno.mkdirSync(diag, { recursive: true });
-    Deno.writeTextFileSync(join(bin, "id"), "#!/bin/sh\necho ci-runner\n");
-    Deno.writeTextFileSync(
+    mkdirSync(bin);
+    mkdirSync(diag, { recursive: true });
+    writeFileSync(join(bin, "id"), "#!/bin/sh\necho ci-runner\n");
+    writeFileSync(
       join(bin, "find"),
       `#!/bin/sh
 case "$1" in "${root}"/*) exec /usr/bin/find "$@" ;; esac
 `,
     );
-    Deno.chmodSync(join(bin, "id"), 0o755);
-    Deno.chmodSync(join(bin, "find"), 0o755);
+    chmodSync(join(bin, "id"), 0o755);
+    chmodSync(join(bin, "find"), 0o755);
     const log = (name: string, ageDays: number) => {
       const path = join(diag, name);
-      Deno.writeTextFileSync(path, name);
+      writeFileSync(path, name);
       const written = new Date(Date.now() - ageDays * DAY_MS);
       Deno.utimeSync(path, written, written);
     };

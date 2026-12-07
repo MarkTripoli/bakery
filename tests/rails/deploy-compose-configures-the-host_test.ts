@@ -1,3 +1,4 @@
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 
@@ -13,14 +14,14 @@ async function composeArgs(
   const scratch = await Deno.makeTempDir({ prefix: "bakery-compose-" });
   try {
     const bin = join(scratch, "bin");
-    await Deno.mkdir(bin);
-    await Deno.writeTextFile(
+    await mkdir(bin);
+    await writeFile(
       join(bin, "docker"),
       '#!/bin/sh\nprintf "%s\\n" "$BAKERY_SERVER_UID" "$BAKERY_SERVER_GID" "$@"\n',
       { mode: 0o755 },
     );
     const sysctl = join(scratch, "restrict");
-    if (restriction !== null) await Deno.writeTextFile(sysctl, restriction);
+    if (restriction !== null) await writeFile(sysctl, restriction);
     const output = await new Deno.Command("/bin/bash", {
       args: [join(repository, "scripts/deploy/compose.sh"), "-p", "demo", "up"],
       env: {
@@ -48,7 +49,7 @@ async function composeArgs(
       .split("\n");
     return { args, uid, gid };
   } finally {
-    await Deno.remove(scratch, { recursive: true });
+    await rm(scratch, { recursive: true });
   }
 }
 

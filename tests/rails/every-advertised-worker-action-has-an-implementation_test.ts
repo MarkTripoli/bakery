@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { COORDINATOR_TURN_ACTION } from "../../packages/contracts/src/coordinator-turn.ts";
 import { CLAUDE_HARNESS_SUPPORTED_ACTIONS } from "../../apps/worker/src/claude-harness.ts";
@@ -50,8 +51,9 @@ const INLINE_ACTIONS = [
 
 Deno.test("every worker action in the table is implemented or pinned as not yet", async () => {
   const spec = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/transport-schemas.json", root),
+      "utf8",
     ),
   ) as { workerActions: Record<string, unknown> };
   const implemented = new Set<string>([
@@ -89,8 +91,9 @@ Deno.test("an action the rail takes on trust by name is still named in the worke
   let text = "";
   for await (const entry of Deno.readDir(new URL("apps/worker/src/", root))) {
     if (entry.isFile && entry.name.endsWith(".ts")) {
-      text += await Deno.readTextFile(
+      text += await readFile(
         new URL(`apps/worker/src/${entry.name}`, root),
+        "utf8",
       );
     }
   }
@@ -106,8 +109,9 @@ Deno.test("agent.freeform is advertised by all three coding harnesses", async ()
   // The supported-action constants list the edit actions; freeform is added by
   // each executor, so read the executors' source rather than the constants.
   for (const file of ["claude-harness", "codex-harness", "pi-harness"]) {
-    const text = await Deno.readTextFile(
+    const text = await readFile(
       new URL(`apps/worker/src/${file}.ts`, root),
+      "utf8",
     );
     assert(
       /supportedActions: \[[^\]]*FREEFORM_ACTION/s.test(text),
@@ -119,8 +123,9 @@ Deno.test("agent.freeform is advertised by all three coding harnesses", async ()
 Deno.test("rpi.design and rpi.plan are advertised by all three coding harnesses", async () => {
   // Each executor adds them to its supported actions beside freeform.
   for (const file of ["claude-harness", "codex-harness", "pi-harness"]) {
-    const text = await Deno.readTextFile(
+    const text = await readFile(
       new URL(`apps/worker/src/${file}.ts`, root),
+      "utf8",
     );
     assert(
       /supportedActions: \[[^\]]*\.\.\.RPI_FREEFORM_ACTIONS/s.test(text),
@@ -135,8 +140,9 @@ Deno.test("every coding harness is given its design tool", async () => {
   // enrolled `paper` capability; the Claude harness reaches it as a capability
   // binding through its tool gateway (#436), which is why a Claude worker
   // advertises `tool-gateway` and may claim the step without `paper`.
-  const main = await Deno.readTextFile(
+  const main = await readFile(
     new URL("apps/worker/src/main.ts", root),
+    "utf8",
   );
   const wired = main.match(
     /designToolAvailable: designToolAvailableFrom\(config\.capabilities\)/g,

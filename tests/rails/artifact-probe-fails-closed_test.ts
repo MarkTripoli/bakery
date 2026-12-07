@@ -14,6 +14,7 @@
  * wrong in that direction is a missing preview. The cost of being wrong the
  * other way is a stranger's file running with the server's network.
  */
+import { chmod, readFile, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import {
   forgetSandboxPreflight,
@@ -175,14 +176,14 @@ Deno.test("the answer is cached per process, and only the asking is cached", asy
   // A stub that counts: the self-test branch appends to a file each time it is
   // asked, so the count is the number of times the host was interrogated.
   const counter = `${dir}/ask-count`;
-  await Deno.writeTextFile(counter, "");
+  await writeFile(counter, "");
   const launcher = await writeStub(dir, "counted", {
     selfTest: SEALED,
     probe: `printf '%s' '${PNG_FRAME}'`,
   });
   // Wrap the stub in a counter without changing what it answers.
   const counting = `${dir}/counting`;
-  await Deno.writeTextFile(
+  await writeFile(
     counting,
     `#!/bin/sh
 request=$(cat) || request=
@@ -193,7 +194,7 @@ esac
 printf '%s' "$request" | '${launcher}'
 `,
   );
-  await Deno.chmod(counting, 0o755);
+  await chmod(counting, 0o755);
 
   for (let index = 0; index < 3; index += 1) {
     assertEquals(
@@ -201,7 +202,7 @@ printf '%s' "$request" | '${launcher}'
       "described",
     );
   }
-  const asks = (await Deno.readTextFile(counter)).trim().split("\n").filter(
+  const asks = (await readFile(counter, "utf8")).trim().split("\n").filter(
     (line) => line !== "",
   );
   // One ask per seal, for three probes: the network and the filesystem are
