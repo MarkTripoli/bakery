@@ -50,11 +50,19 @@ const payload = JSON.stringify({
   startedAt: new Date().toISOString(),
 });
 
-function inspect(child: string, input: string): [string, string][] {
+function inspect(
+  child: string,
+  input: string,
+  temporary = tmpdir(),
+): [string, string][] {
   const run = spawnSync(join(nodeDirectory, "node"), [
     "-e",
     `(async () => {\n${child}\n})();`,
-  ], { input, encoding: "utf8" });
+  ], {
+    input,
+    encoding: "utf8",
+    env: { ...process.env, TMPDIR: temporary },
+  });
   assertEquals(run.status, 0, run.stderr);
   const report = JSON.parse(run.stdout);
   assertEquals(report.host.os, "linux");
@@ -95,7 +103,11 @@ Deno.test("deno.check.v1 passes code that type-checks and fails code that does n
       })),
     };
     assertEquals(
-      inspect(repositoryInspectionChild({ deno }), JSON.stringify(request)),
+      inspect(
+        repositoryInspectionChild({ deno }),
+        JSON.stringify(request),
+        source,
+      ),
       [["good", "passed"], ["bad", "failed"]],
     );
   } finally {
