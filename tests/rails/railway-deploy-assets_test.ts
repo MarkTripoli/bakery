@@ -187,6 +187,13 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
     devcontainer.includes(`FROM node:${nodeVersion}-`),
     "the Node version of the images must match .devcontainer",
   );
+  for (const tool of ["bubblewrap", "procps", "tini", "util-linux"]) {
+    assert(
+      new RegExp(`^\\s+${tool}\\b`, "m").test(devcontainer),
+      `.devcontainer runs the server, so it needs ${tool} like its image`,
+    );
+  }
+  assert(devcontainer.includes("ln -s /usr/bin/tini /tini"));
   const railwayInngest = await read("infra/railway/inngest.Dockerfile");
   const hostedImage = /^FROM (inngest\/inngest:\S+)$/m.exec(railwayInngest)
     ?.[1];
