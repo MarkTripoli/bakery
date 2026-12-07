@@ -274,9 +274,25 @@ for (
       await filesFixture(page);
       await page.goto("/files/projects/nowhere");
       await expect(page.getByText("This folder was not found")).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Back to/ }))
+        .toHaveCount(0);
+      await still(page, "files-folder-missing");
       await page.getByRole("button", { name: "Go to Files" }).click();
       await expect(page).toHaveURL(/\/files$/);
       await expectBackSkipsDeadEnd(page, /\/files\/projects\/nowhere/);
+    });
+
+    test("a folder shows skeleton rows while it loads", async ({ page }) => {
+      await filesFixture(page);
+      await page.route(
+        (url) => /^\/v1\/storage\/folders\/[^/]+\/entries$/.test(url.pathname),
+        () => undefined,
+      );
+      await page.goto("/files/projects/web-app");
+      await expect(page.locator('[data-ui-component="skeleton"]'))
+        .toHaveCount(3);
+      await expect(page.getByText("This folder is empty")).toHaveCount(0);
+      await still(page, "files-loading");
     });
 
     test("an empty folder says so", async ({ page }) => {
@@ -291,6 +307,7 @@ for (
       await expect(page.getByText("This folder did not load.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
+      await still(page, "files-failed");
     });
 
     test("Load more adds the next page of a long folder", async ({ page }) => {
@@ -892,10 +909,7 @@ for (
       await withFilters(page, async (filters) => {
         const fact = filters.getByRole("combobox", { name: "Fact" });
         // Facts belong to a kind: nothing to choose until one is set.
-        await expect(fact).toBeDisabled();
-        await expect(fact.locator("option")).toHaveText([
-          "Choose a kind first",
-        ]);
+        await expect(fact).toHaveCount(0);
         await filters.getByRole("combobox", { name: "Kind" })
           .selectOption("plan");
         await expect(fact).toBeEnabled();
@@ -1659,6 +1673,29 @@ test.describe("a video in Files", () => {
     }
     await page.mouse.move(5, 5);
     await still(page, "files-video-row");
+  });
+
+  test("every row has the same leading slot, so names line up and details sit beside it", async ({ page }) => {
+    await filesFixture(page);
+    await page.goto("/files/projects/web-app");
+    const rows = page.locator("[data-entry-id]");
+    await expect(rows.first()).toBeVisible();
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(1);
+    await expect(
+      page.locator('[data-entry-id] [data-ui-component="mediaPoster"]'),
+    ).toHaveCount(count);
+    const starts = await rows.locator('[data-name="true"]').evaluateAll(
+      (names) =>
+        names.map((name) => Math.round(name.getBoundingClientRect().x)),
+    );
+    expect(new Set(starts).size).toBe(1);
+    if ((page.viewportSize()?.width ?? 1280) < 744) {
+      const caption = await rows.first().locator(".ui-text").boundingBox();
+      expect(Math.round(caption!.x)).toBe(starts[0]);
+    }
+    await page.mouse.move(5, 5);
+    await still(page, "files-rows");
   });
 
   test("its details state how long it plays, and a row drops a fact it lacks (#442)", async ({ page }) => {
