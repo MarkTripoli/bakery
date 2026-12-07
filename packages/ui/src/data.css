@@ -2194,7 +2194,7 @@
   color: var(--ink-primary);
   font: var(--type-field);
   inline-size: 100%;
-  min-block-size: max(var(--size-field), var(--target-coarse));
+  min-block-size: max(var(--size-field), var(--target-min));
   padding-block: var(--space-2);
   padding-inline: var(--space-3) var(--space-8);
   text-overflow: ellipsis;

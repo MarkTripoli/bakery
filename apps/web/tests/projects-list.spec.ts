@@ -674,8 +674,9 @@ for (
         level: 2,
       }).boundingBox())!;
       const row = (await payments.boundingBox())!;
-      // The standard control height, its natural width.
-      expect(box.height).toBeGreaterThanOrEqual(36);
+      const standard = (await payments.getByRole("button", { name: /^Set up/ })
+        .first().boundingBox())!;
+      expect(box.height).toBe(standard.height);
       expect(box.width).toBeLessThan(row.width / 2);
       // At the end of the heading's row, level with the heading.
       expect(Math.abs(box.x + box.width - (row.x + row.width)))
