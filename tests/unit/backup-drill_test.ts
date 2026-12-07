@@ -34,6 +34,8 @@ import {
   storedDraft,
   withDrillFixture as withFixture,
 } from "../helpers/backup-drill-fixture.ts";
+import { readdirSync } from "node:fs";
+import { writeFile, rm } from "node:fs/promises";
 
 /**
  * #64 slice D: the restore drill's flow, with a real backup set and manifest on
@@ -74,7 +76,10 @@ Deno.test("a complete set passes all nine checks, with its age and restore time 
     assert(runs[0].includes(POSTGRES));
     // The isolated stores are gone, and so is the scratch directory.
     assertEquals(removed(f.calls).length, 1);
-    assertEquals([...Deno.readDirSync(join(f.dir, "scratch"))].length, 0);
+    assertEquals(
+      [...readdirSync(join(f.dir, "scratch"), { withFileTypes: true })].length,
+      0,
+    );
   });
 });
 
@@ -91,7 +96,7 @@ Deno.test("the redis check streams the snapshot into a container with no network
 Deno.test("a set that declares itself incomplete fails the manifest check before anything is started", async () => {
   await withFixture({}, async (f) => {
     // What backup.sh leaves beside a set it could not finish.
-    await Deno.writeTextFile(
+    await writeFile(
       join(f.set, "INCOMPLETE.json"),
       JSON.stringify({
         format: 1,
@@ -117,7 +122,7 @@ Deno.test("a set that declares itself incomplete fails the manifest check before
 
 Deno.test("a store file missing from the set fails the checksums check before anything is started", async () => {
   await withFixture({}, async (f) => {
-    await Deno.remove(join(f.set, "redis.rdb.age"));
+    await rm(join(f.set, "redis.rdb.age"));
     const result = await f.run();
     assertEquals(result.outcome, "failed");
     assertEquals(result.checksFailed, ["checksums"]);
@@ -132,7 +137,7 @@ Deno.test("a store file missing from the set fails the checksums check before an
 
 Deno.test("a file that no longer matches its hash fails the checksums check", async () => {
   await withFixture({}, async (f) => {
-    await Deno.writeTextFile(join(f.set, "redis.rdb.age"), "tampered");
+    await writeFile(join(f.set, "redis.rdb.age"), "tampered");
     const result = await f.run();
     assertEquals(result.checksFailed, ["checksums"]);
     assertEquals(result.failureCode, "set_incomplete");
@@ -146,7 +151,7 @@ Deno.test("no key file, or the wrong one, fails the key check and nothing is res
     assertEquals(missing.checksFailed, ["key"]);
     assertEquals(missing.failureCode, "key_mismatch");
     const other = join(f.dir, "other.key");
-    await Deno.writeTextFile(other, "a different key");
+    await writeFile(other, "a different key");
     const wrong = await f.run({ keyFile: other });
     assertEquals(wrong.checksFailed, ["key"]);
     assertEquals(wrong.checksPassed, ["manifest", "checksums"]);
@@ -493,7 +498,10 @@ Deno.test("whatever stops the drill, the isolated stores and the scratch directo
     assertEquals(result.outcome, "failed");
     assertEquals(result.failureCode, "drill_error");
     assertEquals(removed(f.calls).length, 1);
-    assertEquals([...Deno.readDirSync(join(f.dir, "scratch"))].length, 0);
+    assertEquals(
+      [...readdirSync(join(f.dir, "scratch"), { withFileTypes: true })].length,
+      0,
+    );
     assert(!result.detail!.includes("docker is gone"), "no raw error text");
   });
 });
@@ -505,7 +513,7 @@ Deno.test("the images come from the release's compose file, and a compose file t
   );
   assertEquals(imageOf("services: {}", "redis"), null);
   await withFixture({}, async (f) => {
-    await Deno.writeTextFile(
+    await writeFile(
       join(f.release, "infra/production/compose.yaml"),
       "services: {}\n",
     );
@@ -539,7 +547,7 @@ Deno.test("the release's migrations are the platform's and each module's bakery 
 Deno.test("an unexpected error after postgres passed is reported against the check that was running, coherently", async () => {
   await withFixture({}, async (f) => {
     // The release has no server tree, so reading its migrations throws.
-    await Deno.remove(join(f.release, "apps"), { recursive: true });
+    await rm(join(f.release, "apps"), { recursive: true });
     const result = await f.run();
     assertEquals(result.outcome, "failed");
     assertEquals(result.failureCode, "drill_error");
@@ -549,7 +557,10 @@ Deno.test("an unexpected error after postgres passed is reported against the che
     assertEquals(drillProblems(result), []);
     // It still cleaned up everything it made.
     assertEquals(removed(f.calls).length, 1);
-    assertEquals([...Deno.readDirSync(join(f.dir, "scratch"))].length, 0);
+    assertEquals(
+      [...readdirSync(join(f.dir, "scratch"), { withFileTypes: true })].length,
+      0,
+    );
     assert(!result.detail!.includes("ENOENT"), "no raw error text");
   });
 });

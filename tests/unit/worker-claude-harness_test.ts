@@ -25,6 +25,7 @@ import {
   pinnedBrief,
 } from "../helpers/harness-context-fixture.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
+import { mkdir, writeFile, chmod, readFile, readdir } from "node:fs/promises";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -87,17 +88,17 @@ async function fakeClaude(
   body: string,
 ): Promise<string> {
   const authSource = `${dir}/auth-source`;
-  await Deno.mkdir(authSource, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(authSource, { recursive: true, mode: 0o700 });
+  await writeFile(
     `${authSource}/.credentials.json`,
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
   const path = `${dir}/fake-claude`;
-  await Deno.writeTextFile(
+  await writeFile(
     path,
     `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\n${body}\n`,
   );
-  await Deno.chmod(path, 0o755);
+  await chmod(path, 0o755);
   return path;
 }
 
@@ -169,8 +170,8 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     }]);
     assertEquals(result.telemetry, { total_cost_usd: 0.25 });
     assertFalse("usage" in outcome);
-    const args = await Deno.readTextFile(argsPath);
-    const prompt = await Deno.readTextFile(promptPath);
+    const args = await readFile(argsPath, "utf8");
+    const prompt = await readFile(promptPath, "utf8");
     assert(args.includes("-p\n"));
     assert(prompt.includes("Do not change any file."));
     assertFalse(args.includes("Implement the task pinned by plan artifact"));
@@ -496,11 +497,12 @@ for (const variant of ["rate-limit", "billing"] as const) {
       `Claude maps a recorded provider ${variant} stream to quota_exceeded (#425)`,
     ...RUN_PERMISSIONS,
     fn: async () => {
-      const stream = await Deno.readTextFile(
+      const stream = await readFile(
         `${QUOTA_FIXTURES}quota-${variant}.jsonl`,
+        "utf8",
       );
       const meta = JSON.parse(
-        await Deno.readTextFile(`${QUOTA_FIXTURES}quota-${variant}.meta.json`),
+        await readFile(`${QUOTA_FIXTURES}quota-${variant}.meta.json`, "utf8"),
       ) as { exitCode: number; stubMessageMarker: string; label: string };
       // The recording is real CLI output against a loopback stub, labeled so.
       assert(meta.label.includes("not a real provider quota"));
@@ -683,7 +685,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       effort: "ultracode",
     }).execute(value, new AbortController().signal);
     assertEquals(outcome.status, "completed");
-    const args = await Deno.readTextFile(argsPath);
+    const args = await readFile(argsPath, "utf8");
     assert(args.includes("--model\nclaude-opus-5-5\n"));
     assert(args.includes("--effort\nultracode\n"));
   },
@@ -707,7 +709,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       new AbortController().signal,
     );
     assertEquals(outcome.status, "completed");
-    const args = (await Deno.readTextFile(argsPath)).split("\n");
+    const args = (await readFile(argsPath, "utf8")).split("\n");
     // `//` marks an absolute path; the rule names the exact attempt config dir.
     const config =
       `${scratch.dir}/worker-state/claude-harness/${value.attemptId}/config`;
@@ -773,9 +775,9 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     assertEquals(outcome.status, "completed");
     const retained: string[] = [];
     const walk = async (directory: string): Promise<void> => {
-      for await (const entry of Deno.readDir(directory)) {
+      for (const entry of await readdir(directory, { withFileTypes: true })) {
         const path = `${directory}/${entry.name}`;
-        if (entry.isDirectory) await walk(path);
+        if (entry.isDirectory()) await walk(path);
         else retained.push(path);
       }
     };
@@ -890,8 +892,8 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       new AbortController().signal,
     );
     assertEquals(outcome.status, "completed");
-    const prompt = await Deno.readTextFile(promptPath);
-    const args = await Deno.readTextFile(argsPath);
+    const prompt = await readFile(promptPath, "utf8");
+    const args = await readFile(argsPath, "utf8");
     assert(prompt.includes("Do not change any file."), "task text kept");
     assert(prompt.includes("brief.md"), "the index names the path");
     assert(prompt.includes(digest), "the index names the pinned digest");
@@ -984,7 +986,7 @@ ${body}`,
     timeLimitMs,
   ).execute(value, new AbortController().signal);
   const read = async (path: string) =>
-    await Deno.readTextFile(path).catch(() => "");
+    await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
     value,
@@ -1274,8 +1276,8 @@ ${[INIT, assistant("done"), resultLine()].join("\n")}`,
       new AbortController().signal,
     );
     assertEquals(freeformResult(outcome).status, "completed");
-    const prompt = await Deno.readTextFile(promptPath);
-    const args = await Deno.readTextFile(argsPath);
+    const prompt = await readFile(promptPath, "utf8");
+    const args = await readFile(argsPath, "utf8");
     assert(prompt.includes("brief.md") && prompt.includes(digest));
     assert(args.includes("--add-dir\n"), "the context directory is added");
     // The pins are refused, not ignored, when the bytes differ from the pin.
@@ -1389,8 +1391,8 @@ ${[INIT, assistant("done"), resultLine()].join("\n")}`,
       }).execute(value(), new AbortController().signal);
       assertEquals(freeformResult(outcome).status, "completed");
       return {
-        prompt: await Deno.readTextFile(promptPath),
-        args: await Deno.readTextFile(argsPath),
+        prompt: await readFile(promptPath, "utf8"),
+        args: await readFile(argsPath, "utf8"),
       };
     };
 

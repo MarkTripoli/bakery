@@ -23,6 +23,9 @@ import {
   servedBytes,
 } from "../../apps/worker/src/context-seed.ts";
 import type { WorkerContextInput } from "../../apps/worker/src/client.ts";
+import { readFile, rm, stat } from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { isNotFound } from "@bakery/config/process";
 
 const encoder = new TextEncoder();
 
@@ -75,11 +78,11 @@ Deno.test("an assignment's pins become the files a step reads", async () => {
     );
     assert(result.ok);
     assertEquals(
-      await Deno.readTextFile(`${dir}/brief`),
+      await readFile(`${dir}/brief`, "utf8"),
       "the brief",
     );
     assertEquals(
-      await Deno.readTextFile(`${dir}/docs/notes.md`),
+      await readFile(`${dir}/docs/notes.md`, "utf8"),
       "some notes",
     );
     // The index carries the assignment's own slot names, not the fetch order.
@@ -87,9 +90,9 @@ Deno.test("an assignment's pins become the files a step reads", async () => {
       "brief",
       "notes",
     ]);
-    assert((await Deno.readTextFile(`${dir}/CONTEXT.md`)).includes("brief"));
+    assert((await readFile(`${dir}/CONTEXT.md`, "utf8")).includes("brief"));
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -109,9 +112,9 @@ Deno.test("bytes that do not match the pin refuse the whole seeding", async () =
     ]);
     // Nothing is on disk, because a step that starts with some of its inputs
     // cannot tell which ones are missing.
-    assertEquals([...Deno.readDirSync(dir)], []);
+    assertEquals([...readdirSync(dir, { withFileTypes: true })], []);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -124,10 +127,10 @@ Deno.test("a step with no inputs still gets an index", async () => {
     assert(result.ok);
     assertEquals(result.document.inputs, []);
     assert(
-      (await Deno.readTextFile(`${dir}/CONTEXT.md`)).includes("implement"),
+      (await readFile(`${dir}/CONTEXT.md`, "utf8")).includes("implement"),
     );
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -149,11 +152,11 @@ Deno.test("the index describes the same bytes that were written", async () => {
     assertEquals(entry.sizeBytes, brief.sizeBytes);
     assertEquals(entry.mediaType, brief.mediaType);
     assertEquals(
-      await sha256Hex(await Deno.readFile(`${dir}/brief`)),
+      await sha256Hex(await readFile(`${dir}/brief`)),
       brief.digest,
     );
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -172,7 +175,7 @@ Deno.test("a markdown pin is indexed with its kind and headings", async () => {
       () => Promise.resolve(encoder.encode(text)),
     );
     assert(result.ok);
-    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    const index = await readFile(`${dir}/CONTEXT.md`, "utf8");
     assert(index.includes("| `brief.md` | `plan` |"));
     assert(
       index.includes(
@@ -181,7 +184,7 @@ Deno.test("a markdown pin is indexed with its kind and headings", async () => {
     );
     assertEquals(await verifyContextTree(dir, result.document), []);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -316,9 +319,9 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
     assertEquals(fetched, ["brief"]);
     let written = true;
     try {
-      await Deno.stat(`${dir}/dataset.bin`);
+      await stat(`${dir}/dataset.bin`);
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
       written = false;
     }
     assertEquals(written, false);
@@ -333,7 +336,7 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
       ]),
       [["dataset", "33333333-3333-4333-8333-333333333333"]],
     );
-    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    const index = await readFile(`${dir}/CONTEXT.md`, "utf8");
     assert(index.includes("## Large inputs, read by range"));
     assert(
       index.includes(
@@ -342,7 +345,7 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
       ),
     );
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -440,11 +443,11 @@ Deno.test("a step that cannot read on demand gets a large pin written whole", as
     assert(result.ok);
     assertEquals(result.document.lazyInputs, undefined);
     assertEquals(
-      await Deno.readTextFile(`${dir}/dataset.bin`),
+      await readFile(`${dir}/dataset.bin`, "utf8"),
       "pretend this is large",
     );
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -476,7 +479,7 @@ Deno.test("large pins past what a step can be handed fail before they are fetche
     ]);
     assert(describeSeedingFault(result.faults[0]).includes("dataset"));
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -531,9 +534,9 @@ Deno.test("a large file inside a folder is listed by range and still counts in t
       result.document.lazyInputs?.map((input) => [input.path, input.versionId]),
       [["data/large.bin", "66666666-6666-4666-8666-666666666666"]],
     );
-    assertEquals(await Deno.readTextFile(`${dir}/data/small.txt`), "small");
+    assertEquals(await readFile(`${dir}/data/small.txt`, "utf8"), "small");
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -581,10 +584,10 @@ Deno.test("each file of a folder shows its own kind in the index (#446)", async 
       result.document.inputs.map((input) => [input.path, input.kind]),
       [["pack/brief.txt", "plan"], ["pack/notes.txt", null]],
     );
-    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    const index = await readFile(`${dir}/CONTEXT.md`, "utf8");
     assert(index.includes("| `pack/brief.txt` | `plan` |"), index);
     assert(index.includes("| `pack/notes.txt` | none |"), index);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });

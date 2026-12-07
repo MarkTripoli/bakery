@@ -6,6 +6,8 @@ import {
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
 import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
+import { writeFileSync, chmodSync, rmSync } from "node:fs";
+import process from "node:process";
 
 const WORKSPACE = "/var/lib/bakery-worker/workspace";
 
@@ -13,8 +15,8 @@ function binDirectoryWith(programs: readonly string[]): string {
   const directory = Deno.makeTempDirSync({ prefix: "bakery-agent-path-" });
   for (const program of programs) {
     const path = join(directory, program);
-    Deno.writeTextFileSync(path, "#!/bin/sh\nexit 0\n");
-    Deno.chmodSync(path, 0o755);
+    writeFileSync(path, "#!/bin/sh\nexit 0\n");
+    chmodSync(path, 0o755);
   }
   return directory;
 }
@@ -66,7 +68,7 @@ Deno.test("a linked worker enables every supported agent it finds installed", ()
       assertEquals(config.capabilities.includes(capability), true, capability);
     }
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -75,7 +77,7 @@ Deno.test("the worker launch may read and run each installed agent", () => {
   try {
     const permissions = readWorkerLaunchPermissions(
       linkedWorker(bin),
-      Deno.cwd(),
+      process.cwd(),
     );
     assertEquals(permissions.read.includes(join(bin, "claude")), true);
     assertEquals(permissions.read.includes(WORKSPACE), true);
@@ -85,7 +87,7 @@ Deno.test("the worker launch may read and run each installed agent", () => {
       true,
     );
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -98,19 +100,19 @@ Deno.test("an agent that is not installed stays off", () => {
     ]);
     assertEquals(config.capabilities.includes("tool-gateway"), false);
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
 Deno.test("a file that cannot run is not an installed agent", () => {
   const bin = binDirectoryWith([]);
-  Deno.writeTextFileSync(join(bin, "codex"), "not a program");
-  Deno.chmodSync(join(bin, "codex"), 0o644);
+  writeFileSync(join(bin, "codex"), "not a program");
+  chmodSync(join(bin, "codex"), 0o644);
   try {
     const config = readWorkerConfig(linkedWorker(bin));
     assertEquals(config.codingHarnesses, undefined);
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -118,7 +120,7 @@ Deno.test("a worker reading its own process environment finds installed agents",
   const bin = binDirectoryWith(["claude", "codex"]);
   const script = join(bin, "read-own-environment.ts");
   const module = new URL("../../apps/worker/src/config.ts", import.meta.url);
-  Deno.writeTextFileSync(
+  writeFileSync(
     script,
     `import { readWorkerConfig } from "${module.href}";
 console.log(JSON.stringify(
@@ -153,7 +155,7 @@ console.log(JSON.stringify(
       "codex",
     ]);
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -175,7 +177,7 @@ Deno.test("a per-machine agent choice wins over what is installed", () => {
       [["claude", "/opt/claude/bin/claude", "/srv/claude-checkout"]],
     );
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });
 
@@ -187,6 +189,6 @@ Deno.test("a worker without an agent workspace looks for no agents", () => {
     const config = readWorkerConfig(env);
     assertEquals(config.codingHarnesses, undefined);
   } finally {
-    Deno.removeSync(bin, { recursive: true });
+    rmSync(bin, { recursive: true });
   }
 });

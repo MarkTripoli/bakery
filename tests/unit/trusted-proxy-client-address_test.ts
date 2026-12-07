@@ -9,8 +9,8 @@ import {
 } from "../../packages/config/src/env.ts";
 import { resolveClientAddress } from "../../apps/server/src/platform/client-address.ts";
 
-function peer(hostname: string): Deno.NetAddr {
-  return { transport: "tcp", hostname, port: 4242 };
+function peer(hostname: string) {
+  return { transport: "tcp" as const, hostname, port: 4242 };
 }
 
 function xff(...lines: string[]): Headers {

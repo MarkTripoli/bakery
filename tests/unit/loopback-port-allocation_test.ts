@@ -14,6 +14,7 @@ import {
   reserveUniqueLoopbackPort,
   retryOnPortCollision,
 } from "../fixtures/loopback-port-allocation.ts";
+import { readFile } from "node:fs/promises";
 
 // Tests that do not look at the announcement keep it off the unit output.
 const quiet = () => {};
@@ -411,7 +412,7 @@ Deno.test("the band sits below the kernel's ephemeral range", async () => {
   // allocator quietly return to the old behaviour.
   let range: string | undefined;
   try {
-    range = (await Deno.readTextFile("/proc/sys/net/ipv4/ip_local_port_range"))
+    range = (await readFile("/proc/sys/net/ipv4/ip_local_port_range", "utf8"))
       .trim();
   } catch {
     range = undefined; // Not Linux; nothing to compare against.

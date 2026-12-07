@@ -6,10 +6,12 @@ import { collectArtifactVersion } from "../../apps/server/src/modules/knowledge/
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 async function* walk(path: string): AsyncGenerator<{ path: string }> {
-  for await (const entry of Deno.readDir(path)) {
+  for (const entry of await readdir(path, { withFileTypes: true })) {
     const child = `${path}/${entry.name}`;
-    if (entry.isDirectory) yield* walk(child);
-    else if (entry.isFile && entry.name.endsWith(".sql")) yield { path: child };
+    if (entry.isDirectory()) yield* walk(child);
+    else if (entry.isFile() && entry.name.endsWith(".sql")) {
+      yield { path: child };
+    }
   }
 }
 import {
@@ -24,6 +26,8 @@ import {
 import { readArtifactStorageConfig } from "../../packages/config/src/env.ts";
 import { isClassifiedArtifactForeignKey } from "../../apps/server/src/modules/knowledge/retention/references.ts";
 import { assertStructuralMigration } from "../../scripts/lib/postgresql-boundary.ts";
+import { readdir, readFile } from "node:fs/promises";
+import process from "node:process";
 
 Deno.test("publication source determines expiry independently of submitted metadata", () => {
   const published = new Date("2026-01-01T00:00:00Z");
@@ -60,7 +64,7 @@ Deno.test("all migration roots classify every artifact-version foreign key", asy
   let found = 0;
   for await (const entry of walk("apps/server/src")) {
     if (!entry.path.includes("migrations/")) continue;
-    const sql = await Deno.readTextFile(entry.path);
+    const sql = await readFile(entry.path, "utf8");
     for (const statement of sql.split(";")) {
       if (!/references\s+bakery\.artifact_versions\s*\(/i.test(statement)) {
         continue;
@@ -92,8 +96,9 @@ Deno.test("all migration roots classify every artifact-version foreign key", asy
   assertEquals(isClassifiedArtifactForeignKey("new_evidence", "new_fk"), false);
   assertStructuralMigration(
     "0074_artifact_retention.sql",
-    await Deno.readTextFile(
+    await readFile(
       "apps/server/src/modules/work/migrations/bakery/0074_artifact_retention.sql",
+      "utf8",
     ),
   );
 });
@@ -141,7 +146,7 @@ Deno.test("unset capacity path allows publication as unmonitored", async () => {
 Deno.test("configured missing capacity path fails closed", async () => {
   const capacity = await readStorageCapacity(readArtifactStorageConfig({
     BAKERY_ARTIFACT_DATA_DIRECTORY:
-      `${Deno.cwd()}/missing-capacity-${crypto.randomUUID()}`,
+      `${process.cwd()}/missing-capacity-${crypto.randomUUID()}`,
   }));
   assertEquals(capacity.state, "unavailable");
   assertThrows(() => assertArtifactWriteCapacity(capacity));

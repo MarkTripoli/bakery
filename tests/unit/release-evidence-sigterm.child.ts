@@ -1,7 +1,9 @@
 import { fetchEvidence } from "../../scripts/ci/release-evidence.ts";
+import process from "node:process";
+import { readFile } from "node:fs/promises";
 
-const [archivePath, manifestJson, root] = Deno.args;
-const archive = await Deno.readFile(archivePath);
+const [archivePath, manifestJson, root] = process.argv.slice(2);
+const archive = await readFile(archivePath);
 try {
   await fetchEvidence(
     {

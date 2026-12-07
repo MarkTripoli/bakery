@@ -9,6 +9,8 @@ import {
   programOf,
   type SpawnFacts,
 } from "../helpers/spawn-capability-report.ts";
+import { mkdir, writeFile, symlink, realpath, chmod } from "node:fs/promises";
+import process from "node:process";
 
 // #229: a refused spawn used to say only `Requires run access to "git"`. These
 // pin what it says now: the PATH the lane started with against the PATH now,
@@ -130,10 +132,10 @@ Deno.test("candidatesAlong lists where a program is found, in PATH order, with w
   const first = join(root, "first");
   const second = join(root, "second");
   const third = join(root, "third");
-  for (const directory of [first, second, third]) await Deno.mkdir(directory);
-  await Deno.writeTextFile(join(second, "zzprog"), "#!/bin/sh\n");
-  await Deno.symlink(join(second, "zzprog"), join(first, "zzprog"));
-  await Deno.mkdir(join(third, "zzprog"));
+  for (const directory of [first, second, third]) await mkdir(directory);
+  await writeFile(join(second, "zzprog"), "#!/bin/sh\n");
+  await symlink(join(second, "zzprog"), join(first, "zzprog"));
+  await mkdir(join(third, "zzprog"));
   const found = candidatesAlong(
     `${first}:${root}/missing::${second}/:${third}`,
     "zzprog",
@@ -142,7 +144,7 @@ Deno.test("candidatesAlong lists where a program is found, in PATH order, with w
     join(first, "zzprog"),
     `${second}/zzprog`,
   ]);
-  assertEquals(found[0].realPath, await Deno.realPath(join(second, "zzprog")));
+  assertEquals(found[0].realPath, await realpath(join(second, "zzprog")));
   assertEquals(candidatesAlong(undefined, "zzprog"), []);
   assertEquals(candidatesAlong(first, undefined), []);
   assertEquals(candidatesAlong(first, "../zzprog"), []);
@@ -155,7 +157,7 @@ Deno.test("candidatesAlong lists where a program is found, in PATH order, with w
 
 Deno.test("gatherSpawnFacts reads the process and the PATHs it is given", async () => {
   const root = await Deno.makeTempDir({ prefix: "spawn-report-" });
-  await Deno.writeTextFile(join(root, "zzprog"), "#!/bin/sh\n");
+  await writeFile(join(root, "zzprog"), "#!/bin/sh\n");
   const error = new Deno.errors.NotCapable(
     'Requires run access to "zzprog", run again with the --allow-run flag\nstack',
   );
@@ -171,7 +173,7 @@ Deno.test("gatherSpawnFacts reads the process and the PATHs it is given", async 
   assertEquals(facts.candidatesNow.map((candidate) => candidate.path), [
     join(root, "zzprog"),
   ]);
-  assertEquals(facts.processInfo.pid, Deno.pid);
+  assertEquals(facts.processInfo.pid, process.pid);
   assert(
     facts.permissions.every((permission) => permission.state.length > 0),
     "every queried command has a state",
@@ -279,9 +281,9 @@ Deno.test("a refusal for an absolute path that exists, and for a bare name, is s
 Deno.test("by default a path is on disk when it can be read, a symlink included", async () => {
   const root = await Deno.makeTempDir({ prefix: "spawn-report-" });
   const file = join(root, "program");
-  await Deno.writeTextFile(file, "#!/bin/sh\n");
-  await Deno.symlink(file, join(root, "link"));
-  await Deno.symlink(join(root, "nowhere"), join(root, "dangling"));
+  await writeFile(file, "#!/bin/sh\n");
+  await symlink(file, join(root, "link"));
+  await symlink(join(root, "nowhere"), join(root, "dangling"));
   const written: string[] = [];
   const report = createSpawnFailureReporter(
     (text) => written.push(text),
@@ -322,9 +324,9 @@ Deno.test("C1 controls and the line separators are replaced like any other contr
 Deno.test("when it cannot be told whether a path is on disk the refusal is reported", async () => {
   const root = await Deno.makeTempDir({ prefix: "spawn-report-" });
   const locked = join(root, "locked");
-  await Deno.mkdir(locked);
-  await Deno.writeTextFile(join(locked, "program"), "#!/bin/sh\n");
-  await Deno.chmod(locked, 0o000);
+  await mkdir(locked);
+  await writeFile(join(locked, "program"), "#!/bin/sh\n");
+  await chmod(locked, 0o000);
   try {
     const written: string[] = [];
     const report = createSpawnFailureReporter(
@@ -342,6 +344,6 @@ Deno.test("when it cannot be told whether a path is on disk the refusal is repor
       "a path that could not be checked was hidden",
     );
   } finally {
-    await Deno.chmod(locked, 0o700);
+    await chmod(locked, 0o700);
   }
 });

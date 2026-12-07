@@ -13,6 +13,8 @@ import type { WorkerContextInput } from "../../apps/worker/src/client.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
+import { rm, readFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 
 const encoder = new TextEncoder();
 
@@ -71,9 +73,13 @@ Deno.test("a step with no pinned inputs is left exactly as it was", async () => 
     });
     assertEquals(result, { ok: true, promptSection: "" });
     assertEquals(reads, 0, "nothing is read for a step with no pins");
-    assertEquals([...Deno.readDirSync(root)], [], "no directory is created");
+    assertEquals(
+      [...readdirSync(root, { withFileTypes: true })],
+      [],
+      "no directory is created",
+    );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -96,11 +102,11 @@ Deno.test("pinned inputs become files and an index that names every slot", async
     assert(result.ok);
     assertEquals(result.contextDir, `${root}/context`);
     assertEquals(
-      await Deno.readTextFile(`${root}/context/plan.md`),
+      await readFile(`${root}/context/plan.md`, "utf8"),
       "# The plan",
     );
     assertEquals(
-      await Deno.readTextFile(`${root}/context/brief.md`),
+      await readFile(`${root}/context/brief.md`, "utf8"),
       "# The brief",
     );
     for (const { pin } of [plan, brief]) {
@@ -113,7 +119,7 @@ Deno.test("pinned inputs become files and an index that names every slot", async
       "the prompt says where the directory is",
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -140,7 +146,7 @@ Deno.test("the facts the read carries reach the index the agent reads", async ()
     });
     assert(result.ok);
     assertEquals(
-      await Deno.readTextFile(`${root}/context/CONTEXT.md`).then((text) =>
+      await readFile(`${root}/context/CONTEXT.md`, "utf8").then((text) =>
         text.includes("Tests run with pnpm.")
       ),
       true,
@@ -156,7 +162,7 @@ Deno.test("the facts the read carries reach the index the agent reads", async ()
       true,
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -182,7 +188,7 @@ Deno.test("bytes that are not the pinned bytes refuse the attempt", async () => 
     assertEquals(result.retryable, false);
     assert(result.detail.includes("plan"), "the fault names the slot");
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -217,13 +223,14 @@ Deno.test("a reader that cannot reach the server is a retryable fault", async ()
     assertEquals(result.retryable, true);
     assert(result.detail.includes("connection reset"));
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 Deno.test("the worker main wires the attempt-context reader into every coding harness", async () => {
-  const main = await Deno.readTextFile(
+  const main = await readFile(
     new URL("../../apps/worker/src/main.ts", import.meta.url),
+    "utf8",
   );
   for (const name of ["Claude", "Pi", "Codex"]) {
     const start = main.indexOf(`create${name}HarnessExecutor({`);

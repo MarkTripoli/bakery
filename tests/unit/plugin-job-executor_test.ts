@@ -10,6 +10,8 @@ import type {
   RunningPluginJob,
 } from "../../apps/worker/src/plugin-job-runtime.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
+import { rm } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 
 const INSTALL = crypto.randomUUID();
 const VERSION = crypto.randomUUID();
@@ -121,11 +123,12 @@ async function withDeps<T>(
       parent,
     );
   } finally {
-    await Deno.remove(parent, { recursive: true });
+    await rm(parent, { recursive: true });
   }
 }
 
-const left = (parent: string) => [...Deno.readDirSync(parent)].length;
+const left = (parent: string) =>
+  [...readdirSync(parent, { withFileTypes: true })].length;
 const faultOf = (outcome: { status: string; fault?: unknown }) =>
   (outcome.fault as { code: string } | undefined)?.code;
 
