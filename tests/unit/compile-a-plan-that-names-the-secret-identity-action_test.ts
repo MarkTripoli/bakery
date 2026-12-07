@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 
@@ -20,7 +21,7 @@ const document = (identityRef: unknown) => ({
   }],
 });
 
-Deno.test("a plan that names secret.identity.read compiles", async () => {
+test("a plan that names secret.identity.read compiles", async () => {
   const compiled = await compileWorkflowDocumentDetailed(
     document(crypto.randomUUID()),
     { catalog: defaultWorkflowCompilerCatalog() },
@@ -32,7 +33,7 @@ Deno.test("a plan that names secret.identity.read compiles", async () => {
   );
 });
 
-Deno.test("a plan whose identityRef is not a uuid is refused at compile", async () => {
+test("a plan whose identityRef is not a uuid is refused at compile", async () => {
   const compiled = await compileWorkflowDocumentDetailed(
     document("not-a-uuid"),
     { catalog: defaultWorkflowCompilerCatalog() },

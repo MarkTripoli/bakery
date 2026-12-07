@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { documentName } from "../../apps/server/src/modules/work/task-targets.ts";
 
-Deno.test("a published document takes its extension from its media type, never a forced .md", () => {
+test("a published document takes its extension from its media type, never a forced .md", () => {
   assertEquals(documentName("Newsletter", "text/markdown"), "Newsletter.md");
   assertEquals(
     documentName("Newsletter", "text/markdown; charset=utf-8"),

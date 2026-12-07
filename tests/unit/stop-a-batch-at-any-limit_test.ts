@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type BatchState,
   decideBatchStep,
@@ -46,7 +47,7 @@ const world = (over: Partial<StepWorld> = {}): StepWorld => ({
 });
 const running = { issueId: "i0", outcome: "running" as const };
 
-Deno.test("each limit stops at its exact edge, and a passed-over issue is not a merged one", () => {
+test("each limit stops at its exact edge, and a passed-over issue is not a merged one", () => {
   // Issues: the count of merged issues, reached at the maximum.
   const merged = (n: number): Issue[] =>
     Array.from({ length: n }, () => "merged");
@@ -88,7 +89,7 @@ Deno.test("each limit stops at its exact edge, and a passed-over issue is not a 
   );
 });
 
-Deno.test("an issue's end is recorded before anything else, in every state", () => {
+test("an issue's end is recorded before anything else, in every state", () => {
   const states: BatchState[] = [
     "running",
     "waiting",
@@ -118,7 +119,7 @@ Deno.test("an issue's end is recorded before anything else, in every state", () 
   );
 });
 
-Deno.test("a Stopping batch that asked to cancel has one job: cancel the run still going", () => {
+test("a Stopping batch that asked to cancel has one job: cancel the run still going", () => {
   const stopping = (over: Over) =>
     batch({ state: "stopping", issues: ["started"], ...over });
   assertEquals(
@@ -161,7 +162,7 @@ Deno.test("a Stopping batch that asked to cancel has one job: cancel the run sti
   );
 });
 
-Deno.test("while an issue runs, a limit moves the batch to Finishing and nothing else interrupts it", () => {
+test("while an issue runs, a limit moves the batch to Finishing and nothing else interrupts it", () => {
   const issues: Issue[] = ["started"];
   for (const state of ["running", "waiting"] as const) {
     assertEquals(
@@ -196,7 +197,7 @@ Deno.test("while an issue runs, a limit moves the batch to Finishing and nothing
   }
 });
 
-Deno.test("with nothing running, each state does its own thing", () => {
+test("with nothing running, each state does its own thing", () => {
   assertEquals(decideBatchStep(batch({ state: "stopping" }), world()), {
     kind: "stop",
   });
@@ -222,7 +223,7 @@ Deno.test("with nothing running, each state does its own thing", () => {
   );
 });
 
-Deno.test("a running batch with nothing running does not go on past a failure, lost authority or a limit", () => {
+test("a running batch with nothing running does not go on past a failure, lost authority or a limit", () => {
   assertEquals(
     decideBatchStep(batch({ issues: ["merged", "failed"] }), world()),
     { kind: "finish", reason: "issue_failed" },
@@ -264,7 +265,7 @@ Deno.test("a running batch with nothing running does not go on past a failure, l
   );
 });
 
-Deno.test("carry on starts the next issue by itself; ask first waits for a yes, once", () => {
+test("carry on starts the next issue by itself; ask first waits for a yes, once", () => {
   assertEquals(decideBatchStep(batch({ issues: ["merged"] }), world()), {
     kind: "start_next",
   });
@@ -293,7 +294,7 @@ Deno.test("carry on starts the next issue by itself; ask first waits for a yes, 
   );
 });
 
-Deno.test("a Stopping batch whose starter has lost authority ends, instead of asking for a cancel it cannot make", () => {
+test("a Stopping batch whose starter has lost authority ends, instead of asking for a cancel it cannot make", () => {
   const stopping = batch({
     state: "stopping",
     stopCancelledCurrent: true,

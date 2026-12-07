@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { proxyPreviewSocket } from "../../apps/server/src/modules/knowledge/previews/running-socket.ts";
 
 // #19: the socket proxy to a running preview. These tests use a stand-in for the
@@ -108,7 +109,7 @@ async function until(done: () => boolean, ms = 3000) {
   }
 }
 
-Deno.test("frames an app sends before the person's socket opens are held only up to the limit", () =>
+test("frames an app sends before the person's socket opens are held only up to the limit", () =>
   withFakeAppSocket(async () => {
     // Nine 1 MiB frames: more than the 8 MiB the proxy may hold.
     FakeAppSocket.afterOpen = (app) => {
@@ -131,7 +132,7 @@ Deno.test("frames an app sends before the person's socket opens are held only up
     assertEquals(ended, 1);
   }));
 
-Deno.test("frames under the limit are held, then sent in order when the person's socket opens", () =>
+test("frames under the limit are held, then sent in order when the person's socket opens", () =>
   withFakeAppSocket(async () => {
     FakeAppSocket.afterOpen = (app) => {
       for (const data of ["hello-1", "hello-2"]) app.onmessage?.({ data });
@@ -150,7 +151,7 @@ Deno.test("frames under the limit are held, then sent in order when the person's
     endPair(browser);
   }));
 
-Deno.test("opening the app's socket leaves no abort listener on the request behind", () =>
+test("opening the app's socket leaves no abort listener on the request behind", () =>
   withFakeAppSocket(async () => {
     const signal = new AbortController().signal;
     let added = 0;

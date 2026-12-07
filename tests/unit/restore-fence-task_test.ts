@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { parseRestoreFenceArgs } from "../../apps/server/src/platform/restore-fence-task.ts";
 
 /**
@@ -6,7 +7,7 @@ import { parseRestoreFenceArgs } from "../../apps/server/src/platform/restore-fe
  * the database, because it runs as the database owner with every service down.
  */
 
-Deno.test("a backup name alone, or with a cutoff, is accepted", () => {
+test("a backup name alone, or with a cutoff, is accepted", () => {
   assertEquals(
     parseRestoreFenceArgs(["--backup-name", "20261121T030000Z-0b6c"]),
     {
@@ -25,7 +26,7 @@ Deno.test("a backup name alone, or with a cutoff, is accepted", () => {
   );
 });
 
-Deno.test("a missing, odd or path-like backup name is refused", () => {
+test("a missing, odd or path-like backup name is refused", () => {
   for (
     const args of [
       [],
@@ -46,7 +47,7 @@ Deno.test("a missing, odd or path-like backup name is refused", () => {
   }
 });
 
-Deno.test("an unknown option or a cutoff that is not a UTC instant is refused", () => {
+test("an unknown option or a cutoff that is not a UTC instant is refused", () => {
   assertThrows(
     () => parseRestoreFenceArgs(["--backup-name", "set-1", "--force"]),
     Error,

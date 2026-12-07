@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createBatchStartPort,
@@ -124,7 +125,7 @@ function harness(verdicts: Record<number, Verdict>) {
   return { calls, resolved, port };
 }
 
-Deno.test("the first real admission wins, as the starter, with the issues passed over before it named by their reason", async () => {
+test("the first real admission wins, as the starter, with the issues passed over before it named by their reason", async () => {
   const h = harness({
     7: { kind: "unadmitted", reason: "dependency_open" },
     8: { kind: "unadmitted", reason: "epic" },
@@ -153,7 +154,7 @@ Deno.test("the first real admission wins, as the starter, with the issues passed
   }
 });
 
-Deno.test("a workflow the repository cannot run pauses the batch instead of passing issues over", async () => {
+test("a workflow the repository cannot run pauses the batch instead of passing issues over", async () => {
   for (const kind of ["workflowNotReady", "workflowRequired"] as const) {
     const h = harness({ 1: { kind }, 2: { kind: "admitted", id: "r2" } });
     const result = await h.port([1, 2].map(candidate)).start();
@@ -166,7 +167,7 @@ Deno.test("a workflow the repository cannot run pauses the batch instead of pass
   }
 });
 
-Deno.test("the starter's authority is resolved fresh for every issue, so a revocation between issues stops the rest", async () => {
+test("the starter's authority is resolved fresh for every issue, so a revocation between issues stops the rest", async () => {
   const h = harness({
     1: { kind: "unadmitted", reason: "not_ready" },
     2: { kind: "unadmitted", reason: "not_ready" },
@@ -176,7 +177,7 @@ Deno.test("the starter's authority is resolved fresh for every issue, so a revoc
   assertEquals(h.resolved, [STARTER, STARTER, STARTER]);
 });
 
-Deno.test("an issue someone already requested is not the batch's to take", async () => {
+test("an issue someone already requested is not the batch's to take", async () => {
   const h = harness({
     4: { kind: "existing" },
     5: { kind: "admitted", id: "r5" },
@@ -190,7 +191,7 @@ Deno.test("an issue someone already requested is not the batch's to take", async
   });
 });
 
-Deno.test("when nothing can start, every candidate is passed over and the batch is told so", async () => {
+test("when nothing can start, every candidate is passed over and the batch is told so", async () => {
   const h = harness({
     1: { kind: "unadmitted", reason: "dependency_open" },
     2: { kind: "unadmitted", reason: "changed_since_check" },
@@ -208,7 +209,7 @@ Deno.test("when nothing can start, every candidate is passed over and the batch 
   assertEquals(none, { started: false, passedOver: [] });
 });
 
-Deno.test("a provider that does not answer passes nothing over: the attempt fails and is tried again", async () => {
+test("a provider that does not answer passes nothing over: the attempt fails and is tried again", async () => {
   const h = harness({
     1: { kind: "unadmitted", reason: "dependency_open" },
     2: { kind: "unadmitted", reason: "provider_unavailable" },
@@ -223,7 +224,7 @@ Deno.test("a provider that does not answer passes nothing over: the attempt fail
   assertEquals(h.calls.map((call) => call.number), [1, 2]);
 });
 
-Deno.test("candidates are the repository's open issues in number order, minus those the batch already took", async () => {
+test("candidates are the repository's open issues in number order, minus those the batch already took", async () => {
   const t = transaction([candidate(3), candidate(5)]);
   const found = await listBatchCandidates(t.transaction, {
     organizationId: ORG,
@@ -246,7 +247,7 @@ Deno.test("candidates are the repository's open issues in number order, minus th
   assertEquals(/taken\.state <> 'passed_over'/.test(sql), true);
 });
 
-Deno.test("an issue this batch admitted on an earlier tick that lost its transaction is taken back as the started one", async () => {
+test("an issue this batch admitted on an earlier tick that lost its transaction is taken back as the started one", async () => {
   const h = harness({
     7: { kind: "unadmitted", reason: "dependency_open" },
     8: { kind: "existing" },
@@ -270,7 +271,7 @@ Deno.test("an issue this batch admitted on an earlier tick that lost its transac
   assertEquals(h.calls.map((c) => c.number), [7, 8]);
 });
 
-Deno.test("a request a person made for the issue is not taken, even with a batch's other requests around", async () => {
+test("a request a person made for the issue is not taken, even with a batch's other requests around", async () => {
   const h = harness({
     8: { kind: "existing" },
     9: { kind: "admitted", id: "request-9" },

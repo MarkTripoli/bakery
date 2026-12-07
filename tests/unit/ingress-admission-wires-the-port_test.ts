@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   admitDelivery,
@@ -55,7 +56,7 @@ const installation = (action: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-Deno.test("a verified delivery reaches the host with its id and its intents", () => {
+test("a verified delivery reaches the host with its id and its intents", () => {
   const admitted = admitDelivery(
     githubIngress,
     signed(installation("created")),
@@ -64,7 +65,7 @@ Deno.test("a verified delivery reaches the host with its id and its intents", ()
   assertEquals(admitted.routed, [{ kind: "lifecycle", event: "installed" }]);
 });
 
-Deno.test("oversize is refused before the signature is checked", () => {
+test("oversize is refused before the signature is checked", () => {
   const input = signed(installation("created"));
   // One byte over the port's own declared ceiling, without a valid signature:
   // if the size check ran second, the error would be the signature's.
@@ -80,7 +81,7 @@ Deno.test("oversize is refused before the signature is checked", () => {
   assertEquals(error.code, "BODY_TOO_LARGE");
 });
 
-Deno.test("every verify failure is one answer, so the endpoint cannot test secrets", () => {
+test("every verify failure is one answer, so the endpoint cannot test secrets", () => {
   const body = enc(JSON.stringify(installation("created")));
   const cases: Headers[] = [
     // No signature at all.
@@ -115,7 +116,7 @@ Deno.test("every verify failure is one answer, so the endpoint cannot test secre
   }
 });
 
-Deno.test("a validly signed delivery without its id or event header is malformed, not unauthorised", () => {
+test("a validly signed delivery without its id or event header is malformed, not unauthorised", () => {
   const body = enc(JSON.stringify(installation("created")));
   const signature = `sha256=${hex(hmacSha256(SECRET, body))}`;
   for (
@@ -157,7 +158,7 @@ Deno.test("a validly signed delivery without its id or event header is malformed
   assertEquals(unsigned.code, "AUTH_INVALID");
 });
 
-Deno.test("a delivery naming no installation is acknowledged as ignored", () => {
+test("a delivery naming no installation is acknowledged as ignored", () => {
   // GitHub sends App-level and marketplace events that are legitimately about
   // no installation. They are not errors, and inventing work for them would
   // make every such delivery a write.
@@ -168,7 +169,7 @@ Deno.test("a delivery naming no installation is acknowledged as ignored", () => 
   assertEquals(admitted.routed, [{ kind: "ignored" }]);
 });
 
-Deno.test("a payload naming an installation it cannot route is still a delivery", () => {
+test("a payload naming an installation it cannot route is still a delivery", () => {
   const admitted = admitDelivery(
     githubIngress,
     signed({ action: "created", installation: { id: -5 } }),
@@ -178,7 +179,7 @@ Deno.test("a payload naming an installation it cannot route is still a delivery"
   assertEquals(admitted.routed, [{ kind: "ignored" }]);
 });
 
-Deno.test("each intent becomes the host's own vocabulary", () => {
+test("each intent becomes the host's own vocabulary", () => {
   const cases: readonly [string, Record<string, unknown>, RoutedDelivery][] = [
     [
       "installation",
@@ -250,7 +251,7 @@ Deno.test("each intent becomes the host's own vocabulary", () => {
   }
 });
 
-Deno.test("the provider's payload is carried through untouched", () => {
+test("the provider's payload is carried through untouched", () => {
   // The projection step that follows reads the payload, so the seam must not
   // reshape or filter it: whatever the provider said is what the host sees.
   const payload = {
@@ -262,7 +263,7 @@ Deno.test("the provider's payload is carried through untouched", () => {
   assertEquals(admitted.projection, payload);
 });
 
-Deno.test("a provider that verifies but names no delivery id is refused by the seam", () => {
+test("a provider that verifies but names no delivery id is refused by the seam", () => {
   // The id is the receipt's key. Without one the host would key on a digest it
   // was never told to compute, so two different deliveries could collide.
   //
@@ -324,7 +325,7 @@ Deno.test("a provider that verifies but names no delivery id is refused by the s
   );
 });
 
-Deno.test("the ceiling the seam enforces is the one the provider declared", () => {
+test("the ceiling the seam enforces is the one the provider declared", () => {
   // Not a number chosen here: the provider's stated bound is what the host
   // reads, so a provider that declares a smaller ceiling is honoured.
   assertEquals(githubIngress.maxBodyBytes, 262_144);
@@ -335,7 +336,7 @@ Deno.test("the ceiling the seam enforces is the one the provider declared", () =
   assertEquals(admitted.deliveryId, "delivery-1");
 });
 
-Deno.test("the secrets are released after verification, never before it", () => {
+test("the secrets are released after verification, never before it", () => {
   // QA's second mutant: calling `releaseSecrets` before `verify` still releases
   // exactly once, so a counter cannot see the difference. What it changes is
   // whether the secret is still readable when the signature is compared, so the
@@ -373,7 +374,7 @@ Deno.test("the secrets are released after verification, never before it", () => 
   assertEquals(order, ["release"], "released even though verify never ran");
 });
 
-Deno.test("the secrets are released exactly once on every exit", () => {
+test("the secrets are released exactly once on every exit", () => {
   // QA found the release was only exercised through the route, so every unit
   // test passed whether or not `admitDelivery` called it. These cases pin the
   // call site instead: once, after verification, on every path.
@@ -459,7 +460,7 @@ Deno.test("the secrets are released exactly once on every exit", () => {
   assertEquals(count(() => admitDelivery(githubIngress, good)), 0);
 });
 
-Deno.test("an empty or whitespace delivery id is absent, not a key", () => {
+test("an empty or whitespace delivery id is absent, not a key", () => {
   // The `undefined` mutant died; the empty string is the other way a provider
   // can fail to name a delivery, and it must be refused the same way.
   for (const deliveryId of ["", "   "]) {

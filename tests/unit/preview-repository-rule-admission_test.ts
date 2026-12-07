@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   acquirePreviewSlot,
   createOrganizationRulePreviewHandler,
@@ -58,7 +59,7 @@ const row = (summaries: unknown = []) => ({
   command_ids: [],
 });
 
-Deno.test("the handler releases its slot on every exit path", async () => {
+test("the handler releases its slot on every exit path", async () => {
   const canceled = Object.assign(new Error("canceled"), { code: "57014" });
   const failures: Record<string, [Query, string, ReturnType<typeof input>?]> = {
     "set_config throws": [
@@ -113,7 +114,7 @@ Deno.test("the handler releases its slot on every exit path", async () => {
   assert(slotsAreFree(), "a successful scan left a slot held");
 });
 
-Deno.test("the handler admits by the caller's own organization and principal", async () => {
+test("the handler admits by the caller's own organization and principal", async () => {
   const [orgA, orgB, orgC, orgD] = [1, 2, 3, 4].map(uuid);
   const [p1, p2, p3, p4] = [1, 2, 3, 4].map(uuid);
   let open!: () => void;

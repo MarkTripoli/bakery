@@ -1,4 +1,5 @@
-import { assertEquals, assertStrictEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStrictEquals } from "../helpers/assert.ts";
 import {
   BLOCKED_RESUME_CODES,
   FAILURE_EVENT_KINDS,
@@ -25,18 +26,18 @@ const quiet = {
   uncertainEffectIds: [],
 };
 
-Deno.test("the server's update history kinds are the release contract's", () => {
+test("the server's update history kinds are the release contract's", () => {
   assertStrictEquals(UpdateEventKind, UPDATE_EVENT_KINDS);
   assertEquals(MOVE_KINDS, MOVE_EVENT_KINDS);
   assertEquals(FAILURE_KINDS, FAILURE_EVENT_KINDS);
 });
 
-Deno.test("the server's refusal exit codes are the release contract's", () => {
+test("the server's refusal exit codes are the release contract's", () => {
   assertEquals(SERVER_REFUSAL_EXIT_CODES, UPDATE_REFUSAL_EXIT_CODES);
   assertEquals(SERVER_REFUSAL_EXIT_CODES.UPDATE_STATE_MOVED, 77);
 });
 
-Deno.test("the server's update flags are the release contract's", () => {
+test("the server's update flags are the release contract's", () => {
   assertEquals(parseUpdateArgs(["pause", UPDATE_FLAGS.Rollback]), {
     name: "pause",
     rollback: true,
@@ -47,7 +48,7 @@ Deno.test("the server's update flags are the release contract's", () => {
   });
 });
 
-Deno.test("a blocked resume names the release contract's code", () => {
+test("a blocked resume names the release contract's code", () => {
   assertEquals(
     updateStateMovement(quiet, { ...quiet, questionIds: ["q"] }),
     BLOCKED_RESUME_CODES.UPDATE_STATE_MOVED,

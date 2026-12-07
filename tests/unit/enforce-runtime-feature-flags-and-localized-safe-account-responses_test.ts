@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   decideRegistration,
   RegistrationAction,
@@ -32,7 +33,7 @@ function countingStore(overrides: Partial<RegistrationStore> = {}) {
   return { store, calls: () => hasLiveInvitationCalls };
 }
 
-Deno.test("paused signups reject create-user before touching the invitation store", async () => {
+test("paused signups reject create-user before touching the invitation store", async () => {
   const { store, calls } = countingStore();
   const decision = await decideRegistration(
     {
@@ -48,7 +49,7 @@ Deno.test("paused signups reject create-user before touching the invitation stor
   assertEquals(calls(), 0);
 });
 
-Deno.test("CLI bootstrap create-user without a request is exempt from the signups flag", async () => {
+test("CLI bootstrap create-user without a request is exempt from the signups flag", async () => {
   const { store } = countingStore();
   const decision = await decideRegistration(
     {
@@ -62,7 +63,7 @@ Deno.test("CLI bootstrap create-user without a request is exempt from the signup
   assertEquals(decision, undefined);
 });
 
-Deno.test("sign-in and link-account are never gated by the signups flag", async () => {
+test("sign-in and link-account are never gated by the signups flag", async () => {
   const { store } = countingStore();
   for (
     const action of [RegistrationAction.SignIn, RegistrationAction.LinkAccount]
@@ -81,18 +82,18 @@ Deno.test("sign-in and link-account are never gated by the signups flag", async 
   }
 });
 
-Deno.test("parseAcceptLanguage orders by q and drops the wildcard", () => {
+test("parseAcceptLanguage orders by q and drops the wildcard", () => {
   assertEquals(
     parseAcceptLanguage("fr-CH, fr;q=0.9, en;q=0.8, *;q=0.5"),
     ["fr-CH", "fr", "en"],
   );
 });
 
-Deno.test("parseAcceptLanguage drops a zero-weighted tag as not acceptable", () => {
+test("parseAcceptLanguage drops a zero-weighted tag as not acceptable", () => {
   assertEquals(parseAcceptLanguage("en;q=0, ar-XB"), ["ar-XB"]);
 });
 
-Deno.test("parseAcceptLanguage drops malformed, oversized, and unparsable entries", () => {
+test("parseAcceptLanguage drops malformed, oversized, and unparsable entries", () => {
   const overlong = "a".repeat(36);
   assertEquals(
     parseAcceptLanguage(`not_a_tag!, ${overlong}, en;q=bogus, ar-XB`),
@@ -100,32 +101,32 @@ Deno.test("parseAcceptLanguage drops malformed, oversized, and unparsable entrie
   );
 });
 
-Deno.test("parseAcceptLanguage truncates to the first 16 entries", () => {
+test("parseAcceptLanguage truncates to the first 16 entries", () => {
   const tags = Array.from({ length: 20 }, (_, index) => `en-x${index}`);
   assertEquals(parseAcceptLanguage(tags.join(", ")), tags.slice(0, 16));
 });
 
-Deno.test("parseAcceptLanguage returns an empty list for blank input", () => {
+test("parseAcceptLanguage returns an empty list for blank input", () => {
   assertEquals(parseAcceptLanguage(""), []);
   assertEquals(parseAcceptLanguage(null), []);
   assertEquals(parseAcceptLanguage(undefined), []);
 });
 
-Deno.test("resolvePreferredLocale falls through an unsupported preference to Accept-Language", () => {
+test("resolvePreferredLocale falls through an unsupported preference to Accept-Language", () => {
   assertEquals(
     resolvePreferredLocale({ preferred: "fr", acceptLanguage: "ar-XB" }),
     "ar-XB",
   );
 });
 
-Deno.test("resolvePreferredLocale prefers the person's setting over Accept-Language", () => {
+test("resolvePreferredLocale prefers the person's setting over Accept-Language", () => {
   assertEquals(
     resolvePreferredLocale({ preferred: "en-XA", acceptLanguage: "ar-XB" }),
     "en-XA",
   );
 });
 
-Deno.test("resolvePreferredLocale prefers an explicit override over the person's setting", () => {
+test("resolvePreferredLocale prefers an explicit override over the person's setting", () => {
   assertEquals(
     resolvePreferredLocale({
       explicit: "ar-XB",
@@ -136,11 +137,11 @@ Deno.test("resolvePreferredLocale prefers an explicit override over the person's
   );
 });
 
-Deno.test("resolvePreferredLocale defaults to en with no candidates", () => {
+test("resolvePreferredLocale defaults to en with no candidates", () => {
   assertEquals(resolvePreferredLocale({}), "en");
 });
 
-Deno.test("toProblem localizes title and detail without changing machine-readable fields", () => {
+test("toProblem localizes title and detail without changing machine-readable fields", () => {
   const error = new StandardError({ code: "RESOURCE_NOT_FOUND" });
   const options = {
     requestId: "req-1",
@@ -156,7 +157,7 @@ Deno.test("toProblem localizes title and detail without changing machine-readabl
   assertEquals(arabic.detail, `⟪${english.detail}⟫`);
 });
 
-Deno.test("every Problem code formats through the translator in every locale", () => {
+test("every Problem code formats through the translator in every locale", () => {
   // toProblem formats with no arguments, so a placeholder authored into a
   // Problem title or description makes the translator throw and the response
   // silently fall back to the raw string with its braces showing. Expecting

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   assertKeysForMove,
@@ -16,7 +17,7 @@ const stored = {
 };
 const pair = { accessKeyId: "AKIA", secretAccessKey: "secret" };
 
-Deno.test("a new endpoint, region or bucket is a move; a folder, or nothing, is not", () => {
+test("a new endpoint, region or bucket is a move; a folder, or nothing, is not", () => {
   assertEquals(movesDestination(stored, stored), false);
   assertEquals(
     movesDestination(stored, { ...stored, endpoint: "https://other.test" }),
@@ -31,7 +32,7 @@ Deno.test("a new endpoint, region or bucket is a move; a folder, or nothing, is 
   assertEquals(movesDestination(null, stored), false);
 });
 
-Deno.test("a move without the pair is refused naming the access key id, with it is not", () => {
+test("a move without the pair is refused naming the access key id, with it is not", () => {
   for (
     const moved of [
       { ...stored, endpoint: "https://other.test" },

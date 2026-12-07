@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createArtifactPublishStepRunner,
   judgePublication,
@@ -21,14 +22,14 @@ const stored = {
 const codeOf = (result: ReturnType<typeof judgePublication>) =>
   result.kind === "failed" ? result.code : result.kind;
 
-Deno.test("a version of this work item that matches its reference is published unchanged (#442)", () => {
+test("a version of this work item that matches its reference is published unchanged (#442)", () => {
   assertEquals(judgePublication(taskId, reference, stored), {
     kind: "completed",
     output: { artifact: reference },
   });
 });
 
-Deno.test("an unknown version, a changed digest or artifact, and another work item's version are refused (#442)", () => {
+test("an unknown version, a changed digest or artifact, and another work item's version are refused (#442)", () => {
   assertEquals(
     codeOf(judgePublication(taskId, reference, undefined)),
     "PUBLISH_ARTIFACT_UNKNOWN",
@@ -62,7 +63,7 @@ Deno.test("an unknown version, a changed digest or artifact, and another work it
   );
 });
 
-Deno.test("the engine settles artifact.publish and refuses an input that is not a reference (#442)", async () => {
+test("the engine settles artifact.publish and refuses an input that is not a reference (#442)", async () => {
   assertEquals(isEngineSettledStepAction("artifact.publish"), true);
   const runner = createArtifactPublishStepRunner({
     database: {} as PgDatabase,

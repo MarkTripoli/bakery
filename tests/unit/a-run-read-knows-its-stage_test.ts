@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
 import { buildWorkflowPlan } from "@bakery/contracts/workflow-compiler";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -34,14 +35,14 @@ const deliver = async () => {
   };
 };
 
-Deno.test("a run read without a stage shows no ending", () => {
+test("a run read without a stage shows no ending", () => {
   assertEquals(stageEnding({ status: "failed" }), undefined);
   assertEquals(stageEnding({ status: "needs_human" }), undefined);
   assertEquals(stageEnding({ status: "canceled" }), undefined);
   assertEquals(stageEnding({ status: "failed", stage: "plan" }), "failed");
 });
 
-Deno.test("a stopped task's run reads Stopped, and a person's cancel does not", () => {
+test("a stopped task's run reads Stopped, and a person's cancel does not", () => {
   const ending = (status: "failed" | "canceled", stopped?: boolean) =>
     stageEnding({ status, stage: "plan" }, stopped);
   assertEquals(ending("canceled", true), "stopped");
@@ -51,12 +52,12 @@ Deno.test("a stopped task's run reads Stopped, and a person's cancel does not", 
   assertEquals(ending("failed", false), "failed");
 });
 
-Deno.test("a run with no step yet is planning", async () => {
+test("a run with no step yet is planning", async () => {
   const { stage } = await deliver();
   assertEquals(stage(), "plan");
 });
 
-Deno.test("a run stopped before building stays on plan", async () => {
+test("a run stopped before building stays on plan", async () => {
   const { stage, keyOf } = await deliver();
   assertEquals(
     stage(keyOf("workflow.stop"), keyOf("agent.freeform")),
@@ -64,7 +65,7 @@ Deno.test("a run stopped before building stays on plan", async () => {
   );
 });
 
-Deno.test("the newest build, fix or review step decides the stage", async () => {
+test("the newest build, fix or review step decides the stage", async () => {
   const { stage, keyOf } = await deliver();
   const build = keyOf("harness.implement");
   const check = keyOf("quality.check");
@@ -77,12 +78,12 @@ Deno.test("the newest build, fix or review step decides the stage", async () => 
   assertEquals(stage(keyOf("workflow.stop"), review, build), "review");
 });
 
-Deno.test("a plan that builds no code has no stage", async () => {
+test("a plan that builds no code has no stage", async () => {
   const document = await compiled([noop("seed")] as never, {});
   assertEquals(runStageOf({ runtime: { document } }, ["seed"]), undefined);
 });
 
-Deno.test("a snapshot without a readable plan has no stage", () => {
+test("a snapshot without a readable plan has no stage", () => {
   assertEquals(runStageOf(null, []), undefined);
   assertEquals(runStageOf({ runtime: { document: 4 } }, []), undefined);
 });
@@ -115,14 +116,14 @@ const PLAN = "plan_signoff.approve";
 const DESIGN = "design_signoff.approve";
 const BUILD = "phases@1.build_the_phase";
 
-Deno.test("a run that will ask for the plan sign-off says it is needed", async () => {
+test("a run that will ask for the plan sign-off says it is needed", async () => {
   const signoff = await signoffRun("deliver-oneshot", "plan");
   assertEquals(signoff(), "needed");
   assertEquals(signoff(["plan", "running"]), "needed");
   assertEquals(signoff([PLAN, "waiting"]), "needed");
 });
 
-Deno.test("an approved plan sign-off reads approved, then through the build", async () => {
+test("an approved plan sign-off reads approved, then through the build", async () => {
   const signoff = await signoffRun("deliver-oneshot", "plan");
   assertEquals(signoff([PLAN, "completed", "approve"]), "approved");
   assertEquals(
@@ -131,12 +132,12 @@ Deno.test("an approved plan sign-off reads approved, then through the build", as
   );
 });
 
-Deno.test("a sign-off sent back for changes is still needed", async () => {
+test("a sign-off sent back for changes is still needed", async () => {
   const signoff = await signoffRun("deliver-oneshot", "plan");
   assertEquals(signoff([PLAN, "completed", "request_changes"]), "needed");
 });
 
-Deno.test("one of two plan sign-offs approved is still needed", async () => {
+test("one of two plan sign-offs approved is still needed", async () => {
   const signoff = await signoffRun("deliver-full", "plan");
   assertEquals(signoff([DESIGN, "completed", "approve"]), "needed");
   assertEquals(
@@ -148,19 +149,19 @@ Deno.test("one of two plan sign-offs approved is still needed", async () => {
   );
 });
 
-Deno.test("a run started without waiting for approval has no plan sign-off", async () => {
+test("a run started without waiting for approval has no plan sign-off", async () => {
   const signoff = await signoffRun("deliver-oneshot", "none");
   assertEquals(signoff(), undefined);
   assertEquals(signoff([BUILD, "running"], [PLAN, "skipped"]), undefined);
 });
 
-Deno.test("a sign-off the run passed by is not waited for", async () => {
+test("a sign-off the run passed by is not waited for", async () => {
   const signoff = await signoffRun("deliver-oneshot", "plan");
   assertEquals(signoff([BUILD, "running"]), undefined);
   assertEquals(signoff([PLAN, "skipped"]), undefined);
 });
 
-Deno.test("a plan that builds no code has no plan sign-off", async () => {
+test("a plan that builds no code has no plan sign-off", async () => {
   const document = await compiled([noop("seed")] as never, {});
   assertEquals(planSignoffOf({ runtime: { document } }, []), undefined);
 });
@@ -183,7 +184,7 @@ const asked = (over: Partial<OpenQuestion> = {}): OpenQuestion => ({
 
 const NOW = Date.parse("2026-12-05T12:00:00Z");
 
-Deno.test("the plan stage says a chosen or built-in sign-off is needed", () => {
+test("the plan stage says a chosen or built-in sign-off is needed", () => {
   const chose = waitTask({ plan: "automatic", gates: "plan" });
   assertEquals(stageWait(chose, "plan"), "needs_approval");
   assertEquals(
@@ -199,7 +200,7 @@ Deno.test("the plan stage says a chosen or built-in sign-off is needed", () => {
   );
 });
 
-Deno.test("the plan stage reads approved once the sign-off was given", () => {
+test("the plan stage reads approved once the sign-off was given", () => {
   assertEquals(
     stageWait(waitTask({}, "run-1"), "plan", {
       stage: "implement",
@@ -213,7 +214,7 @@ Deno.test("the plan stage reads approved once the sign-off was given", () => {
   );
 });
 
-Deno.test("the plan stage is automatic only when no sign-off applies", () => {
+test("the plan stage is automatic only when no sign-off applies", () => {
   assertEquals(stageWait(waitTask({}), "plan"), "automatic");
   assertEquals(stageWait(waitTask({}), "plan", undefined, true), "automatic");
   assertEquals(
@@ -222,7 +223,7 @@ Deno.test("the plan stage is automatic only when no sign-off applies", () => {
   );
 });
 
-Deno.test("an open sign-off on the current run holds the stage for approval", () => {
+test("an open sign-off on the current run holds the stage for approval", () => {
   const task = waitTask({}, "run-1");
   assertEquals(stageHold(task, [asked()], NOW), "approval");
   assertEquals(
@@ -232,14 +233,14 @@ Deno.test("an open sign-off on the current run holds the stage for approval", ()
   assertEquals(stageHold(task, [asked({ runId: null })], NOW), "approval");
 });
 
-Deno.test("an open question holds the stage for an answer", () => {
+test("an open question holds the stage for an answer", () => {
   assertEquals(
     stageHold(waitTask({}, "run-1"), [asked({ kind: "question" })], NOW),
     "answer",
   );
 });
 
-Deno.test("a closed, lapsed or earlier-run request holds nothing", () => {
+test("a closed, lapsed or earlier-run request holds nothing", () => {
   const task = waitTask({}, "run-1");
   assertEquals(
     stageHold(task, [asked({ status: "answered" })], NOW),

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -146,7 +147,7 @@ const mention = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-Deno.test("the handshake answers its challenge and commits nothing", async () => {
+test("the handshake answers its challenge and commits nothing", async () => {
   const h = harness();
   const result = await deliver(h.deps, {
     type: "url_verification",
@@ -157,7 +158,7 @@ Deno.test("the handshake answers its challenge and commits nothing", async () =>
   assertEquals(h.commits.length, 0);
 });
 
-Deno.test("an unsigned, badly signed or stale delivery is one AUTH_INVALID and touches nothing", async () => {
+test("an unsigned, badly signed or stale delivery is one AUTH_INVALID and touches nothing", async () => {
   const h = harness();
   const body = mention();
   const refusedAuth: SlackIntakeResult = {
@@ -174,7 +175,7 @@ Deno.test("an unsigned, badly signed or stale delivery is one AUTH_INVALID and t
   assertEquals(h.secretLoads, [1]);
 });
 
-Deno.test("the body is read as an event only after it verifies", async () => {
+test("the body is read as an event only after it verifies", async () => {
   const h = harness();
   assertEquals(await deliver(h.deps, "not json"), {
     kind: "refused",
@@ -186,7 +187,7 @@ Deno.test("the body is read as an event only after it verifies", async () => {
   });
 });
 
-Deno.test("a verified event for a workspace nobody installed is refused like a bad signature", async () => {
+test("a verified event for a workspace nobody installed is refused like a bad signature", async () => {
   const h = harness({ installed: false });
   assertEquals(await deliver(h.deps, mention()), {
     kind: "refused",
@@ -195,7 +196,7 @@ Deno.test("a verified event for a workspace nobody installed is refused like a b
   assertEquals(h.commits.length, 0);
 });
 
-Deno.test("a mention commits its receipt, then is acknowledged as accepted", async () => {
+test("a mention commits its receipt, then is acknowledged as accepted", async () => {
   const h = harness();
   const result = await deliver(h.deps, mention());
   assertEquals(result, {
@@ -209,7 +210,7 @@ Deno.test("a mention commits its receipt, then is acknowledged as accepted", asy
   assertEquals(h.commits[0]!.payloadDigest.length, 64);
 });
 
-Deno.test("a mention rejected during durable admission is not acknowledged as accepted", async () => {
+test("a mention rejected during durable admission is not acknowledged as accepted", async () => {
   const h = harness({
     commitResult: {
       kind: "recorded",
@@ -224,7 +225,7 @@ Deno.test("a mention rejected during durable admission is not acknowledged as ac
   });
 });
 
-Deno.test("an ignored event commits a receipt carrying no text, and is rejected, not accepted", async () => {
+test("an ignored event commits a receipt carrying no text, and is rejected, not accepted", async () => {
   const h = harness();
   const echo = mention({
     event: {
@@ -248,7 +249,7 @@ Deno.test("an ignored event commits a receipt carrying no text, and is rejected,
   assert(!JSON.stringify(h.commits[0]).includes("secret"));
 });
 
-Deno.test("an unbound human reply is rejected after durable admission ignores it", async () => {
+test("an unbound human reply is rejected after durable admission ignores it", async () => {
   const h = harness({
     commitResult: {
       kind: "recorded",
@@ -274,7 +275,7 @@ Deno.test("an unbound human reply is rejected after durable admission ignores it
   assertEquals(h.commits[0]!.decision.kind, "thread_reply");
 });
 
-Deno.test("a retry is a duplicate, and the same id with other bytes is a payload mismatch", async () => {
+test("a retry is a duplicate, and the same id with other bytes is a payload mismatch", async () => {
   const again = harness({
     commitResult: {
       kind: "duplicate",
@@ -294,7 +295,7 @@ Deno.test("a retry is a duplicate, and the same id with other bytes is a payload
   });
 });
 
-Deno.test("an installation disabled before receipt commit is refused", async () => {
+test("an installation disabled before receipt commit is refused", async () => {
   const h = harness({
     commitResult: {
       kind: "inactive",
@@ -306,7 +307,7 @@ Deno.test("an installation disabled before receipt commit is refused", async () 
   });
 });
 
-Deno.test("receipt validation rejects incomplete accepted work before storage", async () => {
+test("receipt validation rejects incomplete accepted work before storage", async () => {
   let queries = 0;
   const transaction = {
     query() {
@@ -329,7 +330,7 @@ Deno.test("receipt validation rejects incomplete accepted work before storage", 
   assertEquals(queries, 0);
 });
 
-Deno.test("Slack retention drains multiple batches and obeys its run bound", async () => {
+test("Slack retention drains multiple batches and obeys its run bound", async () => {
   const sizes = [500, 1];
   let queries = 0;
   const draining = {
@@ -366,7 +367,7 @@ Deno.test("Slack retention drains multiple batches and obeys its run bound", asy
   assertEquals(queries, 2);
 });
 
-Deno.test("a database failure is thrown, never answered as queued", async () => {
+test("a database failure is thrown, never answered as queued", async () => {
   const h = harness({ commitThrows: true });
   let thrown: unknown;
   try {
@@ -377,7 +378,7 @@ Deno.test("a database failure is thrown, never answered as queued", async () => 
   assert(thrown instanceof Error && thrown.message === "db down");
 });
 
-Deno.test("only selected signing secrets are loaded and zeroed", async () => {
+test("only selected signing secrets are loaded and zeroed", async () => {
   const h = harness();
   await deliver(h.deps, mention());
   await deliver(h.deps, mention(), { signature: null });
@@ -385,7 +386,7 @@ Deno.test("only selected signing secrets are loaded and zeroed", async () => {
   for (const secret of h.secrets) assert(secret.every((byte) => byte === 0));
 });
 
-Deno.test("the untrusted app id only bounds signing-secret selection", async () => {
+test("the untrusted app id only bounds signing-secret selection", async () => {
   const h = harness();
   await deliver(h.deps, mention());
   await deliver(h.deps, mention({ api_app_id: "A1OTHER" }));
@@ -393,7 +394,7 @@ Deno.test("the untrusted app id only bounds signing-secret selection", async () 
   assertEquals(h.requestedAppIds, [installation.appId, "A1OTHER"]);
 });
 
-Deno.test("Slack message size follows the canonical UTF-8 byte boundary", () => {
+test("Slack message size follows the canonical UTF-8 byte boundary", () => {
   const exact = "é".repeat(MAX_MESSAGE_BODY_BYTES / 2);
   assertEquals(encoder.encode(exact).byteLength, MAX_MESSAGE_BODY_BYTES);
   assertMessageBodySize(exact);

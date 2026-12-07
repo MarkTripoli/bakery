@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   DRILL_CHECKS,
   DRILL_FAILURE_CODES,
@@ -42,7 +43,7 @@ const failing = (
 const reasons = (report: DrillReportShape) =>
   drillProblems(report).map((problem) => problem.reason);
 
-Deno.test("the nine checks and the seven failure codes are fixed, and a pass needs every check", () => {
+test("the nine checks and the seven failure codes are fixed, and a pass needs every check", () => {
   assertEquals([...DRILL_CHECKS], [
     "manifest",
     "checksums",
@@ -58,7 +59,7 @@ Deno.test("the nine checks and the seven failure codes are fixed, and a pass nee
   assertEquals([...REQUIRED_DRILL_CHECKS], [...DRILL_CHECKS]);
 });
 
-Deno.test("a coherent pass and a coherent failure have no problems", () => {
+test("a coherent pass and a coherent failure have no problems", () => {
   assertEquals(drillProblems(passing()), []);
   assertEquals(drillProblems(failing()), []);
   // A set with no cutoff has no age, and may still fail.
@@ -68,7 +69,7 @@ Deno.test("a coherent pass and a coherent failure have no problems", () => {
   );
 });
 
-Deno.test("a pass that skipped any single required check is refused, naming it", () => {
+test("a pass that skipped any single required check is refused, naming it", () => {
   for (const skipped of DRILL_CHECKS) {
     assertEquals(
       reasons(
@@ -82,7 +83,7 @@ Deno.test("a pass that skipped any single required check is refused, naming it",
   }
 });
 
-Deno.test("a pass may not carry a failure code, a detail or a failed check", () => {
+test("a pass may not carry a failure code, a detail or a failed check", () => {
   assertEquals(reasons(passing({ failureCode: "restore_failed" })), [
     "passed_has_failure_code",
   ]);
@@ -105,7 +106,7 @@ Deno.test("a pass may not carry a failure code, a detail or a failed check", () 
   ]);
 });
 
-Deno.test("a failure needs a code, a non-blank detail and a failed check", () => {
+test("a failure needs a code, a non-blank detail and a failed check", () => {
   assertEquals(reasons(failing({ failureCode: null })), [
     "failed_without_code",
   ]);
@@ -116,7 +117,7 @@ Deno.test("a failure needs a code, a non-blank detail and a failed check", () =>
   ]);
 });
 
-Deno.test("a check name must be known, appear once and sit in only one list", () => {
+test("a check name must be known, appear once and sit in only one list", () => {
   assertEquals(
     reasons(failing({ checksFailed: ["postgres", "bogus"] })),
     ["unknown_check"],
@@ -131,7 +132,7 @@ Deno.test("a check name must be known, appear once and sit in only one list", ()
   );
 });
 
-Deno.test("the backup age is present exactly when the cutoff is", () => {
+test("the backup age is present exactly when the cutoff is", () => {
   assertEquals(reasons(passing({ cutoffAt: null })), ["rpo_without_cutoff"]);
   assertEquals(reasons(passing({ rpoSeconds: null })), ["cutoff_without_rpo"]);
   assertEquals(

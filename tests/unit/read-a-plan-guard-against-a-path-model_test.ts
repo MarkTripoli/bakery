@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { RepositoryRuleStageRequirement } from "../../packages/contracts/src/repository-rules.ts";
 import type { WorkflowNode } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { planRuleViolations } from "../../apps/server/src/modules/workflows/plan-rule-guard.ts";
@@ -318,7 +319,7 @@ function gen(r: () => number, depth: number): M {
   };
 }
 
-Deno.test("the plan guard agrees with a path-enumerating reference model over random nested plans: it never admits a plan with an uncovered path, and it names the reason as the model does", () => {
+test("the plan guard agrees with a path-enumerating reference model over random nested plans: it never admits a plan with an uncovered path, and it names the reason as the model does", () => {
   const r = mulberry32(0x476);
   const SAMPLES = 20_000;
   let compared = 0;

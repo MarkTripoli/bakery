@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { readEventExportLocalReceiverConfig } from "../../packages/config/src/env.ts";
 import {
   checkLocalReceiverAddresses,
@@ -8,7 +9,7 @@ import { resolveHostAddresses } from "../../apps/server/src/modules/integrations
 import { connectHostname } from "../../apps/server/src/modules/integrations/event-export-transport.ts";
 import { isPrivateIpv6 } from "../../apps/server/src/modules/integrations/destination-safety.ts";
 
-Deno.test("an unset local receiver stays off", () => {
+test("an unset local receiver stays off", () => {
   assertEquals(
     readEventExportLocalReceiverConfig(undefined, "development"),
     undefined,
@@ -16,7 +17,7 @@ Deno.test("an unset local receiver stays off", () => {
   assertEquals(readEventExportLocalReceiverConfig("  ", "test"), undefined);
 });
 
-Deno.test("a bare loopback origin is accepted outside production", () => {
+test("a bare loopback origin is accepted outside production", () => {
   assertEquals(
     readEventExportLocalReceiverConfig("http://127.0.0.1:4010", "development"),
     { origin: "http://127.0.0.1:4010" },
@@ -27,7 +28,7 @@ Deno.test("a bare loopback origin is accepted outside production", () => {
   );
 });
 
-Deno.test("production refuses any local receiver", () => {
+test("production refuses any local receiver", () => {
   assertThrows(
     () =>
       readEventExportLocalReceiverConfig("http://127.0.0.1:4010", "production"),
@@ -36,7 +37,7 @@ Deno.test("production refuses any local receiver", () => {
   );
 });
 
-Deno.test("a local receiver must be a bare loopback origin", () => {
+test("a local receiver must be a bare loopback origin", () => {
   for (
     const value of [
       "http://10.0.0.5:4010",
@@ -57,7 +58,7 @@ Deno.test("a local receiver must be a bare loopback origin", () => {
   }
 });
 
-Deno.test("only the configured origin counts as the local receiver", () => {
+test("only the configured origin counts as the local receiver", () => {
   const local = { origin: "http://127.0.0.1:4010" };
   assertEquals(isLocalReceiverOrigin("http://127.0.0.1:4010", local), true);
   assertEquals(isLocalReceiverOrigin("http://127.0.0.1:4011", local), false);
@@ -67,7 +68,7 @@ Deno.test("only the configured origin counts as the local receiver", () => {
   );
 });
 
-Deno.test("the local receiver may resolve only to loopback addresses", () => {
+test("the local receiver may resolve only to loopback addresses", () => {
   assertEquals(checkLocalReceiverAddresses(["127.0.0.1", "::1"]), { ok: true });
   assertEquals(checkLocalReceiverAddresses([]), {
     ok: false,
@@ -79,7 +80,7 @@ Deno.test("the local receiver may resolve only to loopback addresses", () => {
   });
 });
 
-Deno.test("an IP literal host resolves to itself without a DNS lookup", async () => {
+test("an IP literal host resolves to itself without a DNS lookup", async () => {
   assertEquals(await resolveHostAddresses("127.0.0.1"), ["127.0.0.1"]);
   assertEquals(await resolveHostAddresses("[::1]"), ["::1"]);
   assertEquals(await resolveHostAddresses("::1"), ["::1"]);
@@ -88,7 +89,7 @@ Deno.test("an IP literal host resolves to itself without a DNS lookup", async ()
   ]);
 });
 
-Deno.test("an IPv6 literal destination connects to the bare address its certificate names", () => {
+test("an IPv6 literal destination connects to the bare address its certificate names", () => {
   assertEquals(connectHostname(new URL("https://[::1]:8443/events")), "::1");
   assertEquals(
     connectHostname(new URL("https://[2606:4700::1111]/events")),
@@ -100,7 +101,7 @@ Deno.test("an IPv6 literal destination connects to the bare address its certific
   );
 });
 
-Deno.test("discard, documentation and segment-routing IPv6 ranges are refused", () => {
+test("discard, documentation and segment-routing IPv6 ranges are refused", () => {
   for (
     const address of [
       "100::1",

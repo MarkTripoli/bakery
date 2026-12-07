@@ -1,7 +1,8 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { parseSettingsCommand } from "../../apps/server/src/modules/auth/application/settings-command.ts";
 
-Deno.test("owner settings command parses both explicit policy fields and a CAS version", () => {
+test("owner settings command parses both explicit policy fields and a CAS version", () => {
   assertEquals(parseSettingsCommand(["get"]), { operation: "get" });
   assertEquals(
     parseSettingsCommand([
@@ -22,7 +23,7 @@ Deno.test("owner settings command parses both explicit policy fields and a CAS v
   );
 });
 
-Deno.test("owner settings command rejects missing CAS, unsupported policy and ambiguous arguments", () => {
+test("owner settings command rejects missing CAS, unsupported policy and ambiguous arguments", () => {
   const valid = [
     "set",
     "--registration-mode",

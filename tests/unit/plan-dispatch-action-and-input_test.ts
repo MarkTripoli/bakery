@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   actionAndInputFromPlanDispatch,
   actionAndInputFromSnapshot,
@@ -43,7 +44,7 @@ const dispatch = (over: Record<string, unknown> = {}) => ({
 
 const refusal = (run: () => unknown) => (assertThrows(run, Error).message);
 
-Deno.test("a dispatch without an agent becomes its action and input, whatever agents the run froze", () => {
+test("a dispatch without an agent becomes its action and input, whatever agents the run froze", () => {
   const snapshot = { inputs: {}, planAgents: { [agentId]: frozen(agentId) } };
   const resolved = actionAndInputFromPlanDispatch({
     snapshot,
@@ -54,7 +55,7 @@ Deno.test("a dispatch without an agent becomes its action and input, whatever ag
   assertEquals(resolved.agent, null);
 });
 
-Deno.test("a named agent is read from the run's frozen plan agents, by version id", () => {
+test("a named agent is read from the run's frozen plan agents, by version id", () => {
   const snapshot = { inputs: {}, planAgents: { [agentId]: frozen(agentId) } };
   const resolved = actionAndInputFromPlanDispatch({
     snapshot,
@@ -67,7 +68,7 @@ Deno.test("a named agent is read from the run's frozen plan agents, by version i
   }]);
 });
 
-Deno.test("a named agent the run did not freeze is refused, never looked up elsewhere", () => {
+test("a named agent the run did not freeze is refused, never looked up elsewhere", () => {
   assertEquals(
     refusal(() =>
       actionAndInputFromPlanDispatch({
@@ -88,7 +89,7 @@ Deno.test("a named agent the run did not freeze is refused, never looked up else
   );
 });
 
-Deno.test("a frozen agent filed under another version's id, or a malformed map, is refused", () => {
+test("a frozen agent filed under another version's id, or a malformed map, is refused", () => {
   assertEquals(
     refusal(() =>
       actionAndInputFromPlanDispatch({
@@ -126,7 +127,7 @@ Deno.test("a frozen agent filed under another version's id, or a malformed map, 
   );
 });
 
-Deno.test("a snapshot that is not an object is refused by name", () => {
+test("a snapshot that is not an object is refused by name", () => {
   for (const snapshot of [null, [], "s", 4]) {
     assertEquals(
       refusal(() =>
@@ -137,7 +138,7 @@ Deno.test("a snapshot that is not an object is refused by name", () => {
   }
 });
 
-Deno.test("the dispatch's own capability request is added to the action's registered ones, and an unknown one is refused", () => {
+test("the dispatch's own capability request is added to the action's registered ones, and an unknown one is refused", () => {
   const plain = actionAndInputFromPlanDispatch({
     snapshot: { inputs: {} },
     dispatch: dispatch(),
@@ -177,7 +178,7 @@ const reasonOf = (run: () => unknown) => {
   return (error.params as { reason?: string } | undefined)?.reason;
 };
 
-Deno.test("a recorded dispatch is read back as the fields a job is built from", () => {
+test("a recorded dispatch is read back as the fields a job is built from", () => {
   assertEquals(planDispatchFromRow(recorded()), {
     action: "quality.check",
     input: recorded().input,
@@ -199,7 +200,7 @@ Deno.test("a recorded dispatch is read back as the fields a job is built from", 
   );
 });
 
-Deno.test("a missing or malformed recorded dispatch is a state conflict, never a guess", () => {
+test("a missing or malformed recorded dispatch is a state conflict, never a guess", () => {
   for (
     const bad of [
       null,
@@ -234,7 +235,7 @@ Deno.test("a missing or malformed recorded dispatch is a state conflict, never a
   }
 });
 
-Deno.test("actionAndInputFromSnapshot serves a plan run from the recorded dispatch and never from the flat spec", () => {
+test("actionAndInputFromSnapshot serves a plan run from the recorded dispatch and never from the flat spec", () => {
   const snapshot = {
     inputs: {},
     runtime: {},
@@ -267,7 +268,7 @@ Deno.test("actionAndInputFromSnapshot serves a plan run from the recorded dispat
   );
 });
 
-Deno.test("a snapshot without a runtime section ignores any dispatch and keeps the flat reading", () => {
+test("a snapshot without a runtime section ignores any dispatch and keeps the flat reading", () => {
   const flat = {
     inputs: {},
     workflow: {
@@ -290,7 +291,7 @@ Deno.test("a snapshot without a runtime section ignores any dispatch and keeps t
   assertEquals(resolved.action, "quality.check");
 });
 
-Deno.test("an implement step gets the run's frozen instructions unless it carries its own, as a flat step does", () => {
+test("an implement step gets the run's frozen instructions unless it carries its own, as a flat step does", () => {
   const snapshot = { inputs: { instructions: "Frozen task text." } };
   const bare = actionAndInputFromPlanDispatch({
     snapshot,

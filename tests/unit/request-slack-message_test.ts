@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   capSlackTitle,
   REQUEST_SLACK_TITLE_LIMIT,
@@ -24,7 +25,7 @@ const link =
 
 const lines = (text: string) => text.split("\n");
 
-Deno.test("an approval asked directly reads as the design's Needs a decision message", () => {
+test("an approval asked directly reads as the design's Needs a decision message", () => {
   assertEquals(lines(requestSlackText(BASE, facts)), [
     "*Needs a decision* · Release",
     "Ada asked you to approve deploy.",
@@ -35,14 +36,14 @@ Deno.test("an approval asked directly reads as the design's Needs a decision mes
   );
 });
 
-Deno.test("a request to a group says any one member can answer", () => {
+test("a request to a group says any one member can answer", () => {
   assertEquals(
     lines(requestSlackText(BASE, { ...facts, audienceName: "Reviewers" }))[1],
     "Ada asked Reviewers to approve deploy. Any one member can answer.",
   );
 });
 
-Deno.test("each kind of request has its status word and review, answer and take over send people to Bakery", () => {
+test("each kind of request has its status word and review, answer and take over send people to Bakery", () => {
   const variant = (intent: string) =>
     lines(requestSlackText(BASE, { ...facts, intent })).slice(0, 2);
   assertEquals(variant("review"), [
@@ -63,14 +64,14 @@ Deno.test("each kind of request has its status word and review, answer and take 
   ]);
 });
 
-Deno.test("a request passed on says who did not answer", () => {
+test("a request passed on says who did not answer", () => {
   assertEquals(
     lines(requestSlackText(BASE, { ...facts, passedOnFrom: "Grace" }))[1],
     "Grace did not answer, so Ada's request to approve deploy now comes to you.",
   );
 });
 
-Deno.test("a closed request is rewritten with the design's wording and keeps the link", () => {
+test("a closed request is rewritten with the design's wording and keeps the link", () => {
   assertEquals(
     lines(
       requestSlackText(BASE, facts, {
@@ -101,7 +102,7 @@ Deno.test("a closed request is rewritten with the design's wording and keeps the
   );
 });
 
-Deno.test("the title is cut to the limit and no note or question text is carried", () => {
+test("the title is cut to the limit and no note or question text is carried", () => {
   const long = "x".repeat(300);
   const capped = capSlackTitle(long);
   assertEquals([...capped].length, REQUEST_SLACK_TITLE_LIMIT);

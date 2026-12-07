@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { checkerAvailability } from "../../apps/server/src/modules/repository-rules/effective.ts";
 
 const bound = (
@@ -8,7 +9,7 @@ const bound = (
   enabled = true,
 ) => ({ ruleKey, enabled, mode, options: { checkBinding } });
 
-Deno.test("checkers are configured when every bound warn/require rule names an active command", () => {
+test("checkers are configured when every bound warn/require rule names an active command", () => {
   assertEquals(
     checkerAvailability(
       [
@@ -21,7 +22,7 @@ Deno.test("checkers are configured when every bound warn/require rule names an a
   );
 });
 
-Deno.test("a missing or unbound checker is unavailable, never a pass", () => {
+test("a missing or unbound checker is unavailable, never a pass", () => {
   assertEquals(
     checkerAvailability(
       [
@@ -38,7 +39,7 @@ Deno.test("a missing or unbound checker is unavailable, never a pass", () => {
   );
 });
 
-Deno.test("guide, disabled and unbindable rules need no checker", () => {
+test("guide, disabled and unbindable rules need no checker", () => {
   assertEquals(
     checkerAvailability(
       [

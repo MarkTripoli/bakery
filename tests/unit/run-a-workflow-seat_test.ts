@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   CHILD_RUN_TERMINAL_STATUSES,
   childRunHandoff,
@@ -31,7 +32,7 @@ const visit = (route: Record<string, unknown>, extra = {}) => ({
   ...extra,
 });
 
-Deno.test("a workflow seat visit reads its call and the route it stands in", () => {
+test("a workflow seat visit reads its call and the route it stands in", () => {
   const input = childRunSeatInputOf(
     visit({ handsTo: ["editor", "escalate"], fromSummary: "Draft ready." }),
   );
@@ -41,7 +42,7 @@ Deno.test("a workflow seat visit reads its call and the route it stands in", () 
   assertEquals(childRunSeatInputOf({ with: {} }), null);
 });
 
-Deno.test("$handoff.summary resolves to the previous seat's summary, or empty on the first visit", () => {
+test("$handoff.summary resolves to the previous seat's summary, or empty on the first visit", () => {
   const files = new Set(["brief.md"]);
   const later = childRunSeatInputOf(
     visit({ handsTo: ["editor"], fromSummary: "Draft ready." }),
@@ -56,7 +57,7 @@ Deno.test("$handoff.summary resolves to the previous seat's summary, or empty on
   assertEquals(resolved.inputs["summary"], "");
 });
 
-Deno.test("a file the task does not have refuses the visit with a sentence", () => {
+test("a file the task does not have refuses the visit with a sentence", () => {
   const input = childRunSeatInputOf(visit({ handsTo: ["editor"] }))!;
   assertEquals(resolveChildRunInputs(input, new Set(["other.md"])), {
     ok: false,
@@ -64,7 +65,7 @@ Deno.test("a file the task does not have refuses the visit with a sentence", () 
   });
 });
 
-Deno.test("the handoff names the child's to only when it is one of the seat's paths", () => {
+test("the handoff names the child's to only when it is one of the seat's paths", () => {
   assertEquals(
     childRunHandoff({ to: "editor", summary: "Done." }, ["done", "editor"]),
     { to: "editor", summary: "Done." },
@@ -83,7 +84,7 @@ Deno.test("the handoff names the child's to only when it is one of the seat's pa
   );
 });
 
-Deno.test("a stopped child fails its seat with the workflow name and the first sentence of why", () => {
+test("a stopped child fails its seat with the workflow name and the first sentence of why", () => {
   assertEquals(
     childRunStopSentence(
       "Research",
@@ -105,7 +106,7 @@ Deno.test("a stopped child fails its seat with the workflow name and the first s
   assert(!CHILD_RUN_TERMINAL_STATUSES.has("running"));
 });
 
-Deno.test("a finished child's declared outputs read its inputs and completed steps", () => {
+test("a finished child's declared outputs read its inputs and completed steps", () => {
   const outputs = childRunOutputs(
     {
       summary: { kind: "ref", root: "step", path: ["write", "text"] },
@@ -122,7 +123,7 @@ Deno.test("a finished child's declared outputs read its inputs and completed ste
   assertEquals(childRunOutputs(undefined, {}, []), {});
 });
 
-Deno.test("a child's spend counts against every ancestor's budget", () => {
+test("a child's spend counts against every ancestor's budget", () => {
   const micro = (usd: number) => BigInt(Math.round(usd * 1_000_000));
   assert(
     !runTreeOverBudget([{ limit: micro(10), spent: micro(6) }], micro(4)),
@@ -137,7 +138,7 @@ Deno.test("a child's spend counts against every ancestor's budget", () => {
   assert(!runTreeOverBudget([], micro(4)));
 });
 
-Deno.test("the step read carries its child run and the run read its parent", () => {
+test("the step read carries its child run and the run read its parent", () => {
   const child = toStepChildRun({
     id: VERSION,
     number: "2",
@@ -192,7 +193,7 @@ Deno.test("the step read carries its child run and the run read its parent", () 
   assert(contractSchemas.RunStep.safeParse(step).success);
 });
 
-Deno.test("a workflow seat is settled by the engine, not a worker", () => {
+test("a workflow seat is settled by the engine, not a worker", () => {
   assert(
     (ENGINE_SETTLED_STEP_ACTIONS as readonly string[]).includes(
       WorkflowRuntimeImplementedAction.ChildRun,
@@ -200,7 +201,7 @@ Deno.test("a workflow seat is settled by the engine, not a worker", () => {
   );
 });
 
-Deno.test("a child run Bakery refuses to start names why in plain words", () => {
+test("a child run Bakery refuses to start names why in plain words", () => {
   assertEquals(
     childStartRefusal("budget_cap_exceeded"),
     "the parent run's budget can't cover it.",

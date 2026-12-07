@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { deriveRepositoryInspectionConfig } from "../../apps/server/src/modules/projects/repository-inspect.ts";
 import {
   canonicalJson,
@@ -40,7 +41,7 @@ async function digestOf(config: unknown): Promise<string> {
   return await sha256Hex(canonicalJson(config));
 }
 
-Deno.test("profiles without repositoryRules parse and digest exactly as on origin/main", async () => {
+test("profiles without repositoryRules parse and digest exactly as on origin/main", async () => {
   for (
     const [label, config] of [["base", base], [
       "withAgents",
@@ -63,7 +64,7 @@ Deno.test("profiles without repositoryRules parse and digest exactly as on origi
   }
 });
 
-Deno.test("repositoryRules participates in the digest only when present", async () => {
+test("repositoryRules participates in the digest only when present", async () => {
   const parsed = RepositoryProfileConfigSchema.parse({
     ...base,
     repositoryRules: overrides(),
@@ -77,7 +78,7 @@ Deno.test("repositoryRules participates in the digest only when present", async 
   assert((await digestOf(empty)) !== ORIGIN_MAIN_DIGESTS.base);
 });
 
-Deno.test("repositoryRules is strict: locked flags, unknown keys and duplicates are rejected", () => {
+test("repositoryRules is strict: locked flags, unknown keys and duplicates are rejected", () => {
   const parse = (repositoryRules: unknown) =>
     RepositoryProfileConfigSchema.safeParse({ ...base, repositoryRules })
       .success;
@@ -114,7 +115,7 @@ Deno.test("repositoryRules is strict: locked flags, unknown keys and duplicates 
   );
 });
 
-Deno.test("observed v2 derivation preserves baseline overrides and leaves override-free baselines unchanged", async () => {
+test("observed v2 derivation preserves baseline overrides and leaves override-free baselines unchanged", async () => {
   const envelope = {
     organizationId: "00000000-0000-4000-8000-000000000001",
     applicationId: "00000000-0000-4000-8000-000000000002",

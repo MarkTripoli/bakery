@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { IntakeIntent } from "@bakery/integration-sdk";
 import { githubIngress } from "../../apps/server/src/modules/catalog/integration-providers/github-ingress.ts";
 import { hmacSha256 } from "../../apps/server/src/modules/catalog/integration-providers/webhook-signature.ts";
@@ -28,7 +29,7 @@ const installation = (action: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-Deno.test("the signature primitive agrees with Web Crypto", async () => {
+test("the signature primitive agrees with Web Crypto", async () => {
   const cases: Array<[string, string]> = [
     ["key", "The quick brown fox jumps over the lazy dog"],
     ["secret", "x".repeat(1_000)],
@@ -55,7 +56,7 @@ Deno.test("the signature primitive agrees with Web Crypto", async () => {
   }
 });
 
-Deno.test("digest comparison is length-checked and constant-shape", async () => {
+test("digest comparison is length-checked and constant-shape", async () => {
   const { equalDigests } = await import(
     "../../apps/server/src/modules/catalog/integration-providers/webhook-signature.ts"
   );
@@ -66,7 +67,7 @@ Deno.test("digest comparison is length-checked and constant-shape", async () => 
   assertEquals(equalDigests(new Uint8Array(), new Uint8Array()), true);
 });
 
-Deno.test("a signed delivery of the exact bytes is accepted", () => {
+test("a signed delivery of the exact bytes is accepted", () => {
   const body = enc(JSON.stringify(installation("created")));
   const result = githubIngress.verify({
     body,
@@ -81,7 +82,7 @@ Deno.test("a signed delivery of the exact bytes is accepted", () => {
   assertEquals(result.ok, true);
 });
 
-Deno.test("one flipped byte of the body is refused as a signature failure", () => {
+test("one flipped byte of the body is refused as a signature failure", () => {
   const body = enc(JSON.stringify(installation("created")));
   const signature = `sha256=${hex(hmacSha256(secret, body))}`;
   const tampered = new Uint8Array(body);
@@ -110,7 +111,7 @@ Deno.test("one flipped byte of the body is refused as a signature failure", () =
  * string the ingress deliberately does not have - it does not disclose which check
  * refused, and that is the security property, not an oversight.
  */
-Deno.test("a wrong secret, a wrong length and no secret are all refused", () => {
+test("a wrong secret, a wrong length and no secret are all refused", () => {
   const body = enc(JSON.stringify(installation("created")));
   const signature = `sha256=${hex(hmacSha256(secret, body))}`;
   const at = (headers: Record<string, string>, secrets: Uint8Array[]) =>
@@ -146,7 +147,7 @@ Deno.test("a wrong secret, a wrong length and no secret are all refused", () => 
   );
 });
 
-Deno.test("a rotation window accepts either secret", () => {
+test("a rotation window accepts either secret", () => {
   const body = enc(JSON.stringify(installation("created")));
   const old = enc("the-previous-secret");
   const oldSignature = `sha256=${hex(hmacSha256(old, body))}`;
@@ -163,7 +164,7 @@ Deno.test("a rotation window accepts either secret", () => {
   assertEquals(result.ok, true);
 });
 
-Deno.test("an old delivery is refused as stale and a fresh one is not", () => {
+test("an old delivery is refused as stale and a fresh one is not", () => {
   const stalePayload = {
     ...installation("created"),
     delivery_timestamp: "2026-11-18T05:00:00.000Z",
@@ -202,7 +203,7 @@ Deno.test("an old delivery is refused as stale and a fresh one is not", () => {
   );
 });
 
-Deno.test("a delivery with no timestamp is not refused as a replay", () => {
+test("a delivery with no timestamp is not refused as a replay", () => {
   // Refusing it would hide a body the provider could read: staleness is a
   // guess about time, and there is no time to guess from.
   const result = githubIngress.verify({
@@ -220,7 +221,7 @@ Deno.test("a delivery with no timestamp is not refused as a replay", () => {
   assertEquals(result.ok, true);
 });
 
-Deno.test("a signed body this provider cannot read is ignored, not refused", () => {
+test("a signed body this provider cannot read is ignored, not refused", () => {
   // This used to answer `malformed`, which was wrong in two ways a real
   // delivery proved (see the integration lane):
   //
@@ -277,7 +278,7 @@ Deno.test("a signed body this provider cannot read is ignored, not refused", () 
   }
 });
 
-Deno.test("the declared body ceiling is the host's, not GitHub's 25 MB", () => {
+test("the declared body ceiling is the host's, not GitHub's 25 MB", () => {
   assertEquals(githubIngress.maxBodyBytes, INTAKE_MAX_BODY_BYTES);
   assert(githubIngress.maxBodyBytes <= 256 * 1024);
 });
@@ -303,7 +304,7 @@ const classify = (payload: unknown) => {
   );
 };
 
-Deno.test("an installation delivery is a lifecycle intent in the SDK's words", () => {
+test("an installation delivery is a lifecycle intent in the SDK's words", () => {
   assertEquals(classify(installation("created")), {
     kind: "routed",
     externalAuthorizationId: "42",
@@ -334,7 +335,7 @@ Deno.test("an installation delivery is a lifecycle intent in the SDK's words", (
   );
 });
 
-Deno.test("an issue delivery is never read as an installation lifecycle", () => {
+test("an issue delivery is never read as an installation lifecycle", () => {
   const intents = (classify({
     event: "issues",
     action: "created",
@@ -352,7 +353,7 @@ Deno.test("an issue delivery is never read as an installation lifecycle", () => 
   }]);
 });
 
-Deno.test("a delivery about no installation is ignored, not refused", () => {
+test("a delivery about no installation is ignored, not refused", () => {
   // GitHub's App-level ping and marketplace events are about no installation.
   assertEquals(classify({ event: "ping", zen: "hi" }), { kind: "ignored" });
   // `classify` is called with whatever a verified delivery carried, so a shape
@@ -378,7 +379,7 @@ Deno.test("a delivery about no installation is ignored, not refused", () => {
   );
 });
 
-Deno.test("a repository delivery the payload never names becomes a sweep", () => {
+test("a repository delivery the payload never names becomes a sweep", () => {
   // The set of reachable repositories may have changed, so the host re-sweeps
   // instead of applying a delta it cannot see.
   assertEquals(
@@ -400,7 +401,7 @@ Deno.test("a repository delivery the payload never names becomes a sweep", () =>
   );
 });
 
-Deno.test("a prototype key never looks like a lifecycle action", () => {
+test("a prototype key never looks like a lifecycle action", () => {
   // `LIFECYCLE_ACTIONS[action]` on a plain object answers for `constructor`
   // and `toString` too, which put a function where a lifecycle event belongs.
   // Named after the object's own properties, not inherited ones.
@@ -421,7 +422,7 @@ Deno.test("a prototype key never looks like a lifecycle action", () => {
   }
 });
 
-Deno.test("an issue delivery refreshes a ticket and a pull request a change", () => {
+test("an issue delivery refreshes a ticket and a pull request a change", () => {
   // The SDK's vocabulary is ticket, change and check. Answering `check` for an
   // issue or a pull request handed the host the wrong engine subject, so it
   // looked up an id that names nothing there.
@@ -473,7 +474,7 @@ Deno.test("an issue delivery refreshes a ticket and a pull request a change", ()
   });
 });
 
-Deno.test("the subject follows the event, not whichever key the payload carries", () => {
+test("the subject follows the event, not whichever key the payload carries", () => {
   // A pull request payload that also carries an `issue` object must not be read
   // as a ticket: searching for the first key that exists would let the payload's
   // shape choose the subject instead of what the delivery says it is.
@@ -505,7 +506,7 @@ Deno.test("the subject follows the event, not whichever key the payload carries"
   );
 });
 
-Deno.test("a real GitHub delivery carries no timestamp, so it is never stale", () => {
+test("a real GitHub delivery carries no timestamp, so it is never stale", () => {
   // GitHub sends no delivery timestamp in a header or in the body:
   // `installation.updated_at` is when the installation changed, not when this
   // delivery was sent. A payload shaped exactly like a real one, with an
@@ -534,7 +535,7 @@ Deno.test("a real GitHub delivery carries no timestamp, so it is never stale", (
   assertEquals(result.ok, true);
 });
 
-Deno.test("a verified delivery exposes its id so a redelivery can be refused", () => {
+test("a verified delivery exposes its id so a redelivery can be refused", () => {
   // The delivery id is the only replay guard that works for GitHub, because a
   // payload carries no send time. The port hands the id to the host, whose
   // receipt refuses a second application of the same id; without it the host has
@@ -608,7 +609,7 @@ Deno.test("a verified delivery exposes its id so a redelivery can be refused", (
   );
 });
 
-Deno.test("a legacy form-encoded delivery reads the same as the JSON one", () => {
+test("a legacy form-encoded delivery reads the same as the JSON one", () => {
   // GitHub's older Apps post `payload=<urlencoded json>`. The route used to
   // parse that itself; now the provider does, because the encoding is GitHub's
   // wire format and the host should only ever see the payload.

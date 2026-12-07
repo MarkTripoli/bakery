@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   checkDestinationUrl,
   checkResolvedAddresses,
@@ -8,7 +9,7 @@ import {
 import { classifyReplay } from "../../apps/server/src/modules/integrations/event-export-dispatch.ts";
 import { outcomeFor } from "../../apps/server/src/modules/integrations/event-export-transport.ts";
 
-Deno.test("only https destinations are accepted", () => {
+test("only https destinations are accepted", () => {
   assertEquals(
     checkDestinationUrl("https://receiver.example.test", "/events"),
     {
@@ -30,7 +31,7 @@ Deno.test("only https destinations are accepted", () => {
   }
 });
 
-Deno.test("a destination URL cannot carry credentials, a fragment or a stray port", () => {
+test("a destination URL cannot carry credentials, a fragment or a stray port", () => {
   assertEquals(
     checkDestinationUrl("https://user:pass@receiver.example.test", "/events"),
     { ok: false, reason: "unsafe_url_shape" },
@@ -49,7 +50,7 @@ Deno.test("a destination URL cannot carry credentials, a fragment or a stray por
   );
 });
 
-Deno.test("private, loopback, link-local and metadata addresses are refused", () => {
+test("private, loopback, link-local and metadata addresses are refused", () => {
   const refused = [
     "127.0.0.1",
     "10.0.0.1",
@@ -81,18 +82,18 @@ Deno.test("private, loopback, link-local and metadata addresses are refused", ()
   assertEquals(checkResolvedAddresses(["2606:2800:220:1::1"]), { ok: true });
 });
 
-Deno.test("one private address among several is enough to refuse", () => {
+test("one private address among several is enough to refuse", () => {
   assertEquals(
     checkResolvedAddresses(["93.184.216.34", "127.0.0.1"]),
     { ok: false, reason: "resolves_to_private_address" },
   );
 });
 
-Deno.test("a host that resolves to nothing is refused, not assumed safe", () => {
+test("a host that resolves to nothing is refused, not assumed safe", () => {
   assertEquals(checkResolvedAddresses([]), { ok: false, reason: "unresolved" });
 });
 
-Deno.test("non-canonical IPv4 spellings are refused rather than interpreted", () => {
+test("non-canonical IPv4 spellings are refused rather than interpreted", () => {
   for (const address of ["2130706433", "0x7f.0.0.1", "0177.0.0.1", "127.1"]) {
     assertEquals(parseIpv4(address), null, `${address} must not parse as IPv4`);
     assertEquals(isPrivateAddress(address), false);
@@ -102,12 +103,12 @@ Deno.test("non-canonical IPv4 spellings are refused rather than interpreted", ()
   assertEquals(parseIpv4("1.2.3"), null);
 });
 
-Deno.test("a redirect is refused and never followed", () => {
+test("a redirect is refused and never followed", () => {
   assertEquals(outcomeFor(302), { kind: "refused", status: 302 });
   assertEquals(outcomeFor(308), { kind: "refused", status: 308 });
 });
 
-Deno.test("a receiver that says not now is retried, not refused", () => {
+test("a receiver that says not now is retried, not refused", () => {
   assertEquals(outcomeFor(408), {
     kind: "uncertain",
     reason: "request_timeout",
@@ -117,7 +118,7 @@ Deno.test("a receiver that says not now is retried, not refused", () => {
   assertEquals(outcomeFor(503), { kind: "uncertain", reason: "server_error" });
 });
 
-Deno.test("a repeated delivery inside the window is acknowledged, not re-sent", () => {
+test("a repeated delivery inside the window is acknowledged, not re-sent", () => {
   assertEquals(classifyReplay(null, "digest-1"), { kind: "new" });
   assertEquals(
     classifyReplay(
@@ -128,7 +129,7 @@ Deno.test("a repeated delivery inside the window is acknowledged, not re-sent", 
   );
 });
 
-Deno.test("a reused delivery identity with different bytes is a conflict, not a retry", () => {
+test("a reused delivery identity with different bytes is a conflict, not a retry", () => {
   assertEquals(
     classifyReplay(
       { deliveryId: "d-1", payloadDigest: "digest-1" },
@@ -138,7 +139,7 @@ Deno.test("a reused delivery identity with different bytes is a conflict, not a 
   );
 });
 
-Deno.test("an ipv4 address embedded in ipv6 is judged as that ipv4 address", () => {
+test("an ipv4 address embedded in ipv6 is judged as that ipv4 address", () => {
   for (
     const address of [
       "::ffff:7f00:1",
@@ -160,14 +161,14 @@ Deno.test("an ipv4 address embedded in ipv6 is judged as that ipv4 address", () 
   assertEquals(isPrivateAddress("2606:2800:220:1:248:1893:25c8:1946"), false);
 });
 
-Deno.test("6to4 and NAT64 addresses are unwrapped, not waved through", () => {
+test("6to4 and NAT64 addresses are unwrapped, not waved through", () => {
   assertEquals(isPrivateAddress("2002:7f00:1::"), true);
   assertEquals(isPrivateAddress("2002:a9fe:a9fe::"), true);
   assertEquals(isPrivateAddress("64:ff9b::7f00:1"), true);
   assertEquals(isPrivateAddress("2002:5db8:d822::"), false);
 });
 
-Deno.test("a resolved ipv6 loopback is refused by the address check", () => {
+test("a resolved ipv6 loopback is refused by the address check", () => {
   assertEquals(checkResolvedAddresses(["::ffff:7f00:1"]), {
     ok: false,
     reason: "resolves_to_private_address",
@@ -178,13 +179,13 @@ Deno.test("a resolved ipv6 loopback is refused by the address check", () => {
   });
 });
 
-Deno.test("the two ranges qa found are refused, and the neighbours are not", () => {
+test("the two ranges qa found are refused, and the neighbours are not", () => {
   assertEquals(isPrivateAddress("fec0::1"), true);
   assertEquals(isPrivateAddress("2001:0:4136:e378::1"), true);
   assertEquals(isPrivateAddress("2001:4860:4860::8888"), false);
 });
 
-Deno.test("a resolved answer that is not an ip literal is refused", () => {
+test("a resolved answer that is not an ip literal is refused", () => {
   assertEquals(checkResolvedAddresses(["receiver.example.test"]), {
     ok: false,
     reason: "resolves_to_private_address",
@@ -196,12 +197,12 @@ Deno.test("a resolved answer that is not an ip literal is refused", () => {
   assertEquals(checkResolvedAddresses(["93.184.216.34"]).ok, true);
 });
 
-Deno.test("the SIIT and local-use NAT64 prefixes are refused as ranges", () => {
+test("the SIIT and local-use NAT64 prefixes are refused as ranges", () => {
   assertEquals(isPrivateAddress("64:ff9b:1::1"), true);
   assertEquals(isPrivateAddress("::ffff:0:0:0"), true);
 });
 
-Deno.test("refusing those prefixes does not refuse a real public destination", () => {
+test("refusing those prefixes does not refuse a real public destination", () => {
   assertEquals(isPrivateAddress("64:ff9b::5db8:d822"), false);
   assertEquals(isPrivateAddress("::ffff:5db8:d822"), false);
   assertEquals(isPrivateAddress("64:ff9b::a9fe:a9fe"), true);

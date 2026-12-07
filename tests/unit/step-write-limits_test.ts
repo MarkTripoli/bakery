@@ -4,7 +4,8 @@
  * it: a 409 naming which limit and its value, not the quota's sentence.
  */
 
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   DEFAULT_STORAGE_LIMITS,
   invalidLimit,
@@ -16,7 +17,7 @@ import { StandardError, toProblem } from "../../packages/contracts/src/http.ts";
 const GIB = 1024 ** 3;
 const limits = { stepWriteBytes: 100, stepWriteFiles: 2 };
 
-Deno.test("each step may write up to 2 GiB and 2,000 files by default", () => {
+test("each step may write up to 2 GiB and 2,000 files by default", () => {
   assertEquals(DEFAULT_STORAGE_LIMITS.stepWriteBytes, 2 * GIB);
   assertEquals(DEFAULT_STORAGE_LIMITS.stepWriteFiles, 2000);
   assertEquals(invalidLimit(DEFAULT_STORAGE_LIMITS), undefined);
@@ -32,7 +33,7 @@ Deno.test("each step may write up to 2 GiB and 2,000 files by default", () => {
   );
 });
 
-Deno.test("a new entry past the file count is refused; the limit itself is allowed", () => {
+test("a new entry past the file count is refused; the limit itself is allowed", () => {
   const write = { newEntry: true, addedBytes: 1 };
   assertEquals(
     stepWriteLimitRefusal({ files: 1, bytes: 0 }, write, limits),
@@ -52,7 +53,7 @@ Deno.test("a new entry past the file count is refused; the limit itself is allow
   );
 });
 
-Deno.test("rewriting an entry the step already wrote adds no file", () => {
+test("rewriting an entry the step already wrote adds no file", () => {
   assertEquals(
     stepWriteLimitRefusal({ files: 2, bytes: 10 }, {
       newEntry: false,
@@ -69,7 +70,7 @@ Deno.test("rewriting an entry the step already wrote adds no file", () => {
   );
 });
 
-Deno.test("bytes past the step's limit are refused; exactly the limit is allowed", () => {
+test("bytes past the step's limit are refused; exactly the limit is allowed", () => {
   assertEquals(
     stepWriteLimitRefusal({ files: 0, bytes: 60 }, {
       newEntry: true,
@@ -92,7 +93,7 @@ const render = (params: Record<string, unknown>) =>
     { requestId: "r", traceId: "t", publicBaseUrl: "https://bakery.example" },
   ) as unknown as Record<string, unknown>;
 
-Deno.test("the refusal is a 409 naming the limit hit and its value", () => {
+test("the refusal is a 409 naming the limit hit and its value", () => {
   const files = render({ reason: "files", limit: 2000 });
   assertEquals(files.status, 409);
   assertEquals(files.code, "STEP_WRITE_LIMIT_EXCEEDED");

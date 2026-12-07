@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   childTraceContext,
   formatTraceparent,
@@ -41,7 +42,7 @@ function bytesFrom(...fills: number[]) {
   };
 }
 
-Deno.test("a version-00 traceparent yields its ids and sampled flag", () => {
+test("a version-00 traceparent yields its ids and sampled flag", () => {
   assertEquals(parseTraceparent(valid), { traceId, spanId, sampled: true });
   assertEquals(parseTraceparent(`00-${traceId}-${spanId}-00`), {
     traceId,
@@ -53,7 +54,7 @@ Deno.test("a version-00 traceparent yields its ids and sampled flag", () => {
   assertEquals(parseTraceparent(`00-${traceId}-${spanId}-02`)?.sampled, false);
 });
 
-Deno.test("a malformed or hostile traceparent starts a new trace instead of being trusted", () => {
+test("a malformed or hostile traceparent starts a new trace instead of being trusted", () => {
   const zeroTrace = "0".repeat(32);
   const zeroSpan = "0".repeat(16);
   const rejected: Array<string | null | undefined> = [
@@ -86,7 +87,7 @@ Deno.test("a malformed or hostile traceparent starts a new trace instead of bein
   }
 });
 
-Deno.test("a future version is read by the version-00 layout and never by guessing", () => {
+test("a future version is read by the version-00 layout and never by guessing", () => {
   assertEquals(parseTraceparent(`01-${traceId}-${spanId}-01`), {
     traceId,
     spanId,
@@ -101,7 +102,7 @@ Deno.test("a future version is read by the version-00 layout and never by guessi
   assertEquals(parseTraceparent(`01-${traceId}-${spanId}-01future`), undefined);
 });
 
-Deno.test("formatting round-trips and always writes version 00", () => {
+test("formatting round-trips and always writes version 00", () => {
   for (const sampled of [true, false]) {
     const context = { traceId, spanId, sampled };
     const header = formatTraceparent(context);
@@ -110,7 +111,7 @@ Deno.test("formatting round-trips and always writes version 00", () => {
   }
 });
 
-Deno.test("a new root trace and a child are well formed, and a child stays in its parent's trace", () => {
+test("a new root trace and a child are well formed, and a child stays in its parent's trace", () => {
   const root = newTraceContext();
   assertEquals(parseTraceparent(formatTraceparent(root)), root);
   assertEquals(root.sampled, true);
@@ -128,12 +129,12 @@ Deno.test("a new root trace and a child are well formed, and a child stays in it
   assertEquals(seen.size, 200, "span ids are not reused");
 });
 
-Deno.test("an unsampled parent decision is inherited rather than reversed", () => {
+test("an unsampled parent decision is inherited rather than reversed", () => {
   const parent = { traceId, spanId, sampled: false };
   assertEquals(childTraceContext(parent).sampled, false);
 });
 
-Deno.test("a random source that returns zeros can never produce an all-zero id", () => {
+test("a random source that returns zeros can never produce an all-zero id", () => {
   const zeros = bytesFrom(0, 0, 0, 7);
   const root = newTraceContext(zeros);
   assertNotEquals(root.traceId, "0".repeat(32));
@@ -145,7 +146,7 @@ Deno.test("a random source that returns zeros can never produce an all-zero id",
   assertNotEquals(fallback.spanId, "0".repeat(16));
 });
 
-Deno.test("a wake after a long wait is a fresh trace linked to the span it resumes, never a span kept open", () => {
+test("a wake after a long wait is a fresh trace linked to the span it resumes, never a span kept open", () => {
   const before = { traceId, spanId, sampled: true };
   const resumed = linkedContinuation(before);
   assertNotEquals(resumed.context.traceId, before.traceId);
@@ -159,7 +160,7 @@ Deno.test("a wake after a long wait is a fresh trace linked to the span it resum
   );
 });
 
-Deno.test("links stay bounded however many times a step is retried", () => {
+test("links stay bounded however many times a step is retried", () => {
   const prior = Array.from({ length: MAX_TRACE_LINKS * 4 }, (_, index) => ({
     traceId: index.toString(16).padStart(32, "1"),
     spanId: index.toString(16).padStart(16, "1"),
@@ -171,7 +172,7 @@ Deno.test("links stay bounded however many times a step is retried", () => {
   assertEquals(resumed.links.at(-1), prior.at(-1));
 });
 
-Deno.test("a stored link is read back only when both ids are well formed", () => {
+test("a stored link is read back only when both ids are well formed", () => {
   assertEquals(parseTraceLink({ traceId, spanId }), { traceId, spanId });
   // Extra properties are dropped, not carried.
   assertEquals(parseTraceLink({ traceId, spanId, note: "secret" }), {
@@ -210,7 +211,7 @@ Deno.test("a stored link is read back only when both ids are well formed", () =>
   assertEquals(parseTraceLink(throwing), undefined);
 });
 
-Deno.test("a continuation keeps the links that are valid and drops the rest without echoing them", () => {
+test("a continuation keeps the links that are valid and drops the rest without echoing them", () => {
   const good = { traceId, spanId };
   const garbage = { traceId: "please summarize the diff", spanId: "<script>" };
   const resumed = linkedContinuation(
@@ -267,7 +268,7 @@ function throwingProxy(target: object): object {
   });
 }
 
-Deno.test("linkedContinuation never throws, whatever the resumed span or the history is", () => {
+test("linkedContinuation never throws, whatever the resumed span or the history is", () => {
   const good = { traceId, spanId };
   const revoked = Proxy.revocable([], {});
   revoked.revoke();
@@ -320,7 +321,7 @@ Deno.test("linkedContinuation never throws, whatever the resumed span or the his
   }
 });
 
-Deno.test("one unreadable entry in the history costs that link and no other", () => {
+test("one unreadable entry in the history costs that link and no other", () => {
   const first = { traceId: "1".repeat(32), spanId: "1".repeat(16) };
   const third = { traceId: "3".repeat(32), spanId: "3".repeat(16) };
   const history = new Proxy([first, { traceId, spanId }, third], {
@@ -333,7 +334,7 @@ Deno.test("one unreadable entry in the history costs that link and no other", ()
   assertEquals(result.links, [{ traceId, spanId }, first, third]);
 });
 
-Deno.test("a history that claims an enormous length is read for a bounded number of entries", () => {
+test("a history that claims an enormous length is read for a bounded number of entries", () => {
   const sparse: Array<{ traceId: string; spanId: string }> = [];
   sparse.length = 4_294_967_295;
   const started = performance.now();
@@ -355,7 +356,7 @@ Deno.test("a history that claims an enormous length is read for a bounded number
   assert(MAX_TRACE_LINK_SCAN >= MAX_TRACE_LINKS);
 });
 
-Deno.test("each registered attribute kind admits exactly its own shape", () => {
+test("each registered attribute kind admits exactly its own shape", () => {
   const input = {
     "bakery.run.id": uuid,
     "bakery.attempt.id": uuid,
@@ -382,7 +383,7 @@ Deno.test("each registered attribute kind admits exactly its own shape", () => {
   assertEquals(result.invalid, []);
 });
 
-Deno.test("every registered name is covered by the shape test above", () => {
+test("every registered name is covered by the shape test above", () => {
   assertEquals(
     [...TELEMETRY_ATTRIBUTE_NAMES].sort(),
     [
@@ -408,7 +409,7 @@ Deno.test("every registered name is covered by the shape test above", () => {
   );
 });
 
-Deno.test("a registered name with the wrong value is rejected and reported by name only", () => {
+test("a registered name with the wrong value is rejected and reported by name only", () => {
   const result = redact({
     "bakery.run.id": "not-a-uuid",
     "bakery.retry.count": -1,
@@ -441,7 +442,7 @@ Deno.test("a registered name with the wrong value is rejected and reported by na
   assert(!JSON.stringify(result).includes("not-a-uuid"));
 });
 
-Deno.test("numbers must be finite, non-negative and within their bound", () => {
+test("numbers must be finite, non-negative and within their bound", () => {
   const bad = [
     -0.5,
     Number.NaN,
@@ -469,7 +470,7 @@ Deno.test("numbers must be finite, non-negative and within their bound", () => {
   }
 });
 
-Deno.test("a step key is accepted only when its id path is one the run declared, loop iterations included", () => {
+test("a step key is accepted only when its id path is one the run declared, loop iterations included", () => {
   const accepted = [
     "build",
     "build@0",
@@ -532,7 +533,7 @@ Deno.test("a step key is accepted only when its id path is one the run declared,
   }
 });
 
-Deno.test("with no step ids declared every step key is refused, including a word-like one", () => {
+test("with no step ids declared every step key is refused, including a word-like one", () => {
   const bare = createTelemetryRedactor({});
   for (
     const key of [
@@ -550,7 +551,7 @@ Deno.test("with no step ids declared every step key is refused, including a word
   );
 });
 
-Deno.test("a step id the run declares is checked against the compiler's grammar when the redactor is built", () => {
+test("a step id the run declares is checked against the compiler's grammar when the redactor is built", () => {
   const bad = [
     "",
     "a",
@@ -602,7 +603,7 @@ Deno.test("a step id the run declares is checked against the compiler's grammar 
   );
 });
 
-Deno.test("each run gets its own step ids and nothing leaks between runs or back into the base", () => {
+test("each run gets its own step ids and nothing leaks between runs or back into the base", () => {
   const base = createTelemetryRedactor({
     ...vocabulary,
     stepIds: ["shared"],
@@ -648,7 +649,7 @@ Deno.test("each run gets its own step ids and nothing leaks between runs or back
   assert(threw);
 });
 
-Deno.test("the step-key grammar is the one the server and the compiler enforce", async () => {
+test("the step-key grammar is the one the server and the compiler enforce", async () => {
   // They declare it privately, so the only way to notice drift is to read the
   // sources. A change to any of them has to be made here as well.
   const checks: Array<[string, string]> = [
@@ -674,7 +675,7 @@ Deno.test("the step-key grammar is the one the server and the compiler enforce",
   }
 });
 
-Deno.test("an action, provider category or outcome is accepted only as a member of its vocabulary", () => {
+test("an action, provider category or outcome is accepted only as a member of its vocabulary", () => {
   const actions = ["installation.seats.get", "agents.activateVersion"];
   const redactor = createTelemetryRedactor({
     actions,
@@ -722,7 +723,7 @@ Deno.test("an action, provider category or outcome is accepted only as a member 
   });
 });
 
-Deno.test("with no vocabulary an action, provider category and outcome are refused", () => {
+test("with no vocabulary an action, provider category and outcome are refused", () => {
   const result = redactTelemetryAttributes({
     "bakery.action": "installation.seats.get",
     "bakery.provider.category": "model",
@@ -736,7 +737,7 @@ Deno.test("with no vocabulary an action, provider category and outcome are refus
   );
 });
 
-Deno.test("a vocabulary is copied, so changing the original cannot widen it", () => {
+test("a vocabulary is copied, so changing the original cannot widen it", () => {
   const actions = new Set(["installation.seats.get"]);
   const redactor = createTelemetryRedactor({ actions });
   actions.add("tasks.create");
@@ -755,7 +756,7 @@ Deno.test("a vocabulary is copied, so changing the original cannot widen it", ()
   assertEquals(lazy({ "bakery.action": "agents.list" }).invalid, []);
 });
 
-Deno.test("a vocabulary of anything but short names is refused when it is built", () => {
+test("a vocabulary of anything but short names is refused when it is built", () => {
   const secret = "ghp_" + "x".repeat(40);
   for (
     const bad of [
@@ -795,7 +796,7 @@ Deno.test("a vocabulary of anything but short names is refused when it is built"
   assert(tooMany, "an oversized vocabulary must be refused");
 });
 
-Deno.test("a vocabulary that never ends, or repeats one name forever, is stopped by counting every item it yields", () => {
+test("a vocabulary that never ends, or repeats one name forever, is stopped by counting every item it yields", () => {
   for (
     const key of [
       "actions",
@@ -829,7 +830,7 @@ Deno.test("a vocabulary that never ends, or repeats one name forever, is stopped
   }
 });
 
-Deno.test("duplicates count toward the vocabulary limit, and the limit itself is allowed", () => {
+test("duplicates count toward the vocabulary limit, and the limit itself is allowed", () => {
   const same = (count: number) => Array.from({ length: count }, () => "build");
   createTelemetryRedactor({ stepIds: same(MAX_VOCABULARY_ENTRIES) });
   let threw = false;
@@ -841,7 +842,7 @@ Deno.test("duplicates count toward the vocabulary limit, and the limit itself is
   assert(threw, "one item past the limit must be refused even when it repeats");
 });
 
-Deno.test("the real action registry and fault catalog work as vocabularies", () => {
+test("the real action registry and fault catalog work as vocabularies", () => {
   const actions = implementedActionIds();
   const outcomes = Object.keys(FAULTS);
   assert(actions.length > 100, `only ${actions.length} actions found`);
@@ -863,7 +864,7 @@ Deno.test("the real action registry and fault catalog work as vocabularies", () 
   }
 });
 
-Deno.test("a name that is only registered somewhere else is not accepted in another field", () => {
+test("a name that is only registered somewhere else is not accepted in another field", () => {
   const redactor = createTelemetryRedactor({
     actions: ["agents.list"],
     providerCategories: ["model"],
@@ -883,7 +884,7 @@ Deno.test("a name that is only registered somewhere else is not accepted in anot
   ]);
 });
 
-Deno.test("an unregistered name is dropped and only counted, never echoed", () => {
+test("an unregistered name is dropped and only counted, never echoed", () => {
   const result = redact({
     "bakery.task.id": uuid,
     "user.email": "someone@example.com",
@@ -899,7 +900,7 @@ Deno.test("an unregistered name is dropped and only counted, never echoed", () =
   assert(!serialized.includes("prompt"));
 });
 
-Deno.test("a very large string is refused quickly", () => {
+test("a very large string is refused quickly", () => {
   const huge = "a".repeat(128_000);
   const started = performance.now();
   const result = redact({
@@ -916,7 +917,7 @@ Deno.test("a very large string is refused quickly", () => {
   );
 });
 
-Deno.test("redaction never throws into the code that is being observed", () => {
+test("redaction never throws into the code that is being observed", () => {
   const hostile = {
     get "bakery.task.id"(): string {
       throw new Error("getter boom");
@@ -940,7 +941,7 @@ Deno.test("redaction never throws into the code that is being observed", () => {
   assertEquals(redact(hostile).attributes["bakery.run.id"], uuid);
 });
 
-Deno.test("a revoked proxy, as the record or as a value, is refused without throwing", () => {
+test("a revoked proxy, as the record or as a value, is refused without throwing", () => {
   const revoked = Proxy.revocable({}, {});
   revoked.revoke();
   const result = redact(revoked.proxy);
@@ -955,7 +956,7 @@ Deno.test("a revoked proxy, as the record or as a value, is refused without thro
   ]);
 });
 
-Deno.test("symbol keys, inherited properties and a __proto__ key carry nothing", () => {
+test("symbol keys, inherited properties and a __proto__ key carry nothing", () => {
   const inherited = Object.create({ "bakery.task.id": uuid });
   assertEquals(redact(inherited).attributes, {});
   const withSymbol = { [Symbol("bakery.task.id")]: uuid };
@@ -969,7 +970,7 @@ Deno.test("symbol keys, inherited properties and a __proto__ key carry nothing",
   assertEquals(Object.getPrototypeOf(result.attributes), null);
 });
 
-Deno.test("an operation runs in a new span of the trace it was given, and starts a new trace only when it was given none it can use", () => {
+test("an operation runs in a new span of the trace it was given, and starts a new trace only when it was given none it can use", () => {
   const traceId = "0af7651916cd43dd8448eb211c80319c";
   const callerSpan = "b7ad6b7169203331";
   const header = (flags: string) => `00-${traceId}-${callerSpan}-${flags}`;
@@ -1079,7 +1080,7 @@ Deno.test("an operation runs in a new span of the trace it was given, and starts
 // #293: three behaviors of `operationTraceContext` that its tests did not pin
 // and its comment got wrong.
 
-Deno.test("a readable header is the parent when the persisted trace id is unusable, so the caller's trace continues", () => {
+test("a readable header is the parent when the persisted trace id is unusable, so the caller's trace continues", () => {
   const callerTrace = "0af7651916cd43dd8448eb211c80319c";
   const callerSpan = "b7ad6b7169203331";
   const unusable: unknown[] = [
@@ -1108,7 +1109,7 @@ Deno.test("a readable header is the parent when the persisted trace id is unusab
   }
 });
 
-Deno.test("a trace id of any length but 32 hex characters is not usable", () => {
+test("a trace id of any length but 32 hex characters is not usable", () => {
   const good = "0af7651916cd43dd8448eb211c80319c";
   const notUsable = [
     good.slice(1),
@@ -1137,7 +1138,7 @@ Deno.test("a trace id of any length but 32 hex characters is not usable", () => 
   }
 });
 
-Deno.test("a later-version header is read by the version-00 layout and is a parent, but version 00 with extra fields is not", () => {
+test("a later-version header is read by the version-00 layout and is a parent, but version 00 with extra fields is not", () => {
   const callerSpan = "b7ad6b7169203331";
   const sampledOf = (traceparent: string) =>
     operationTraceContext({ traceId, traceparent });

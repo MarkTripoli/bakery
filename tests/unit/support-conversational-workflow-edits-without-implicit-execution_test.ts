@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import { summarizeWorkflowEdit } from "../../apps/server/src/modules/workflows/edit-proposal-summary.ts";
 import { openConversationWorkflowDrafts } from "../../apps/server/src/modules/workflows/opened-drafts.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
@@ -11,7 +12,7 @@ const VALID = Object.freeze({
   warnings: [],
 });
 
-Deno.test("an identical proposal reports no changes", () => {
+test("an identical proposal reports no changes", () => {
   const definition = {
     kind: "fixed",
     steps: [{ id: "first", uses: "workflow.noop" }],
@@ -28,7 +29,7 @@ Deno.test("an identical proposal reports no changes", () => {
   });
 });
 
-Deno.test("added, removed and changed steps are named by id", () => {
+test("added, removed and changed steps are named by id", () => {
   const base = {
     kind: "fixed",
     steps: [
@@ -53,7 +54,7 @@ Deno.test("added, removed and changed steps are named by id", () => {
   assertEquals(summary.bindingChanges, []);
 });
 
-Deno.test("requirement and binding changes are reported per kept step", () => {
+test("requirement and binding changes are reported per kept step", () => {
   const base = {
     kind: "fixed",
     agents: { default: "11111111-1111-4111-8111-111111111111" },
@@ -82,7 +83,7 @@ Deno.test("requirement and binding changes are reported per kept step", () => {
   assertEquals(summary.otherChanges, []);
 });
 
-Deno.test("top-level fields other than steps and agents are listed, sorted", () => {
+test("top-level fields other than steps and agents are listed, sorted", () => {
   const summary = summarizeWorkflowEdit(
     { kind: "fixed", name: "a", steps: [] },
     { kind: "dynamic", inputs: { x: 1 }, steps: [] },
@@ -91,7 +92,7 @@ Deno.test("top-level fields other than steps and agents are listed, sorted", () 
   assertEquals(summary.otherChanges, ["inputs", "kind", "name"]);
 });
 
-Deno.test("steps without an id are keyed by their position", () => {
+test("steps without an id are keyed by their position", () => {
   const summary = summarizeWorkflowEdit(
     { steps: [{ uses: "workflow.noop" }] },
     { steps: [{ uses: "workflow.stop" }, { uses: "workflow.noop" }] },
@@ -101,7 +102,7 @@ Deno.test("steps without an id are keyed by their position", () => {
   assertEquals(summary.stepsAdded, ["/steps/1"]);
 });
 
-Deno.test("diagnostics carry the validator's findings, capped at one hundred each", () => {
+test("diagnostics carry the validator's findings, capped at one hundred each", () => {
   const issue = { path: "/steps/0", code: "step_unknown_action", message: "m" };
   const summary = summarizeWorkflowEdit({ steps: [] }, { steps: [] }, {
     valid: false,
@@ -113,14 +114,14 @@ Deno.test("diagnostics carry the validator's findings, capped at one hundred eac
   assertEquals(summary.diagnostics.warnings, [issue]);
 });
 
-Deno.test("a non-object document counts as having no steps", () => {
+test("a non-object document counts as having no steps", () => {
   const summary = summarizeWorkflowEdit(null, {
     steps: [{ id: "a", uses: "workflow.noop" }],
   }, VALID);
   assertEquals(summary.stepsAdded, ["a"]);
 });
 
-Deno.test("the coordinator is told how to refine a listed workflow and that a proposal never publishes or runs", () => {
+test("the coordinator is told how to refine a listed workflow and that a proposal never publishes or runs", () => {
   const workflowId = crypto.randomUUID();
   const prompt = coordinatorPrompt(buildCoordinatorTurnJobInput({
     turnId: crypto.randomUUID(),
@@ -156,7 +157,7 @@ function openedBy(rows: readonly unknown[], showDefinitions: boolean) {
   );
 }
 
-Deno.test("definitions that do not fit the turn's room are withheld while every draft version stays pinned", async () => {
+test("definitions that do not fit the turn's room are withheld while every draft version stays pinned", async () => {
   const row = (index: number, size: number) => ({
     workflow_id: `workflow-${index}`,
     name: `flow ${index}`,

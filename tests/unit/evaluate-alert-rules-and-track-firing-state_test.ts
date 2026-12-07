@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   ALERT_RULE_CATALOG,
   ALERT_RULE_KEYS,
@@ -35,11 +36,11 @@ const allOn = (
   return { ...base, ...overrides };
 };
 
-Deno.test("a calm installation trips nothing", () => {
+test("a calm installation trips nothing", () => {
   assertEquals(evaluateRules(calm, allOn()), []);
 });
 
-Deno.test("each rule holds only past its limit, and the default limit applies when none is saved", () => {
+test("each rule holds only past its limit, and the default limit applies when none is saved", () => {
   const trouble: HealthSnapshot = {
     oldestUndeliveredEventSeconds: 301,
     silentWorkers: [{ id: "w-b", name: "Build box", silentSeconds: 301 }, {
@@ -79,7 +80,7 @@ Deno.test("each rule holds only past its limit, and the default limit applies wh
   );
 });
 
-Deno.test("a saved limit replaces the default, and a bad one falls back to it", () => {
+test("a saved limit replaces the default, and a bad one falls back to it", () => {
   const snapshot: HealthSnapshot = { ...calm, oldestQueuedJobSeconds: 100 };
   const rule = (threshold: number | null) =>
     allOn({ queue_age: { enabled: true, threshold } });
@@ -89,7 +90,7 @@ Deno.test("a saved limit replaces the default, and a bad one falls back to it", 
   assertEquals(evaluateRules(snapshot, rule(Number.NaN)).length, 0);
 });
 
-Deno.test("a rule that is off reports nothing, whatever the snapshot says", () => {
+test("a rule that is off reports nothing, whatever the snapshot says", () => {
   const trouble: HealthSnapshot = {
     oldestUndeliveredEventSeconds: 9_999,
     silentWorkers: [{ id: "w", name: "x", silentSeconds: 9_999 }],
@@ -104,7 +105,7 @@ Deno.test("a rule that is off reports nothing, whatever the snapshot says", () =
   assertEquals(evaluateRules(trouble, off), []);
 });
 
-Deno.test("every rule is in the catalogue with a plain label and a bounded limit", () => {
+test("every rule is in the catalogue with a plain label and a bounded limit", () => {
   for (const key of ALERT_RULE_KEYS) {
     const spec = ALERT_RULE_CATALOG[key];
     assertEquals(spec.label.length > 0 && spec.help.length > 0, true, key);
@@ -128,7 +129,7 @@ const stuck = evaluateRules(
   allOn(),
 );
 
-Deno.test("trouble fires once, stays quiet while it lasts, and resolves after it is clear for two checks", () => {
+test("trouble fires once, stays quiet while it lasts, and resolves after it is clear for two checks", () => {
   let states: AlertState[] = [];
   const first = advanceAlerts(states, stuck, 1_000);
   assertEquals(first.transitions.map((t) => t.kind), ["fire"]);
@@ -161,7 +162,7 @@ Deno.test("trouble fires once, stays quiet while it lasts, and resolves after it
   assertEquals(advanceAlerts(resolved.states, [], 1_480).transitions, []);
 });
 
-Deno.test("a new subject is its own alert and a second trouble does not repeat the first", () => {
+test("a new subject is its own alert and a second trouble does not repeat the first", () => {
   const one = advanceAlerts([], stuck, 10);
   const both = advanceAlerts(
     one.states,

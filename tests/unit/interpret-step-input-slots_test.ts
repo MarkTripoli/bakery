@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type ActionDispatch,
   nextStep,
@@ -24,7 +25,7 @@ for (
     ["2", nextStepWithGroups],
   ] as const
 ) {
-  Deno.test(`revision ${revision}: a declared slot is resolved onto the dispatch in authored order`, async () => {
+  test(`revision ${revision}: a declared slot is resolved onto the dispatch in authored order`, async () => {
     const document = await compiled([
       noop("read", {
         inputs: [
@@ -42,7 +43,7 @@ for (
     ]);
   });
 
-  Deno.test(`revision ${revision}: a step with no slots has no inputs field`, async () => {
+  test(`revision ${revision}: a step with no slots has no inputs field`, async () => {
     const document = await compiled([noop("read")], { doc: DOC });
     const step = dispatchOf(
       interpreter(document, stateOf({ inputs: { doc: VERSION } })),

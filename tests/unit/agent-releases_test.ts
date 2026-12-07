@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   latestAgentReleases,
   npmLatestUrl,
@@ -21,7 +22,7 @@ function registry(answers: Record<string, () => Response>): {
   return { fetcher, asked };
 }
 
-Deno.test("a scoped package keeps its scope and encodes the slash", () => {
+test("a scoped package keeps its scope and encodes the slash", () => {
   assertEquals(
     npmLatestUrl("@openai/codex"),
     "https://registry.npmjs.org/@openai%2Fcodex/latest",
@@ -32,7 +33,7 @@ Deno.test("a scoped package keeps its scope and encodes the slash", () => {
   );
 });
 
-Deno.test("each agent with a published package reads its latest version", async () => {
+test("each agent with a published package reads its latest version", async () => {
   const { fetcher, asked } = registry({
     [npmLatestUrl("@openai/codex")]: () => Response.json({ version: "0.64.0" }),
     [npmLatestUrl("@anthropic-ai/claude-code")]: () =>
@@ -52,7 +53,7 @@ Deno.test("each agent with a published package reads its latest version", async 
   );
 });
 
-Deno.test("an unreadable version, a bad body or a failed request records nothing for that agent", async () => {
+test("an unreadable version, a bad body or a failed request records nothing for that agent", async () => {
   const { fetcher } = registry({
     [npmLatestUrl("@openai/codex")]: () => Response.json({ version: "next" }),
     [npmLatestUrl("@anthropic-ai/claude-code")]: () =>

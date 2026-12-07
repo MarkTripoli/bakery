@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { githubConnectedRepositories } from "../../apps/server/src/modules/integrations/callbacks.ts";
 import { GitHubReadFailure } from "../../apps/server/src/modules/integrations/github-transport.ts";
@@ -74,7 +75,7 @@ async function refusal(
   );
 }
 
-Deno.test("a connected repository's read token is minted for that one repository with read-only contents and metadata", async () => {
+test("a connected repository's read token is minted for that one repository with read-only contents and metadata", async () => {
   const fake = broker((target) =>
     Promise.resolve({
       kind: "minted",
@@ -120,7 +121,7 @@ Deno.test("a connected repository's read token is minted for that one repository
   );
 });
 
-Deno.test("a connected repository Bakery cannot get a token for is source_unreadable, and a GitHub rate limit or timeout is a dependency outage", async () => {
+test("a connected repository Bakery cannot get a token for is source_unreadable, and a GitHub rate limit or timeout is a dependency outage", async () => {
   const minted = () =>
     Promise.reject(new Error("the broker must not be asked"));
   const unreadable = [

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   INTERPRETER_REVISIONS,
   type JsonValue,
@@ -47,7 +48,7 @@ const scripted =
 const inputOf = (step: Dispatch): JsonValue =>
   step.kind === "action" ? step.input : null;
 
-Deno.test("revision 6 walks a route from the entry seat to an exit", async () => {
+test("revision 6 walks a route from the entry seat to an exit", async () => {
   const document = await compiled([team()]);
   const run = drive(document, scripted(["reviewer", "done"]), {}, revisionSix);
   assertEquals(run.trace, ["team@1.writer", "team@2.reviewer"]);
@@ -55,7 +56,7 @@ Deno.test("revision 6 walks a route from the entry seat to an exit", async () =>
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 6 follows a send-back to an earlier seat", async () => {
+test("revision 6 follows a send-back to an earlier seat", async () => {
   const document = await compiled([team()]);
   const run = drive(
     document,
@@ -72,7 +73,7 @@ Deno.test("revision 6 follows a send-back to an earlier seat", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 6 sends an escalation to the escalation seat", async () => {
+test("revision 6 sends an escalation to the escalation seat", async () => {
   const document = await compiled([team(4)]);
   const run = drive(
     document,
@@ -84,7 +85,7 @@ Deno.test("revision 6 sends an escalation to the escalation seat", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 6 has the escalation seat pick an exit once the handoffs are used up", async () => {
+test("revision 6 has the escalation seat pick an exit once the handoffs are used up", async () => {
   const document = await compiled([team(3), noop("after")]);
   const run = drive(
     document,
@@ -116,7 +117,7 @@ Deno.test("revision 6 has the escalation seat pick an exit once the handoffs are
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 6 refuses a deciding visit that hands the work to another seat", async () => {
+test("revision 6 refuses a deciding visit that hands the work to another seat", async () => {
   const document = await compiled([team(1)]);
   for (const target of ["writer", "escalate"]) {
     const error = assertThrows(() =>
@@ -127,7 +128,7 @@ Deno.test("revision 6 refuses a deciding visit that hands the work to another se
   }
 });
 
-Deno.test("revision 6 halts a route on a visit that does not complete", async () => {
+test("revision 6 halts a route on a visit that does not complete", async () => {
   const document = await compiled([team(), noop("after")]);
   for (
     const status of ["failed", "canceled", "timed_out", "needs_human"] as const
@@ -146,7 +147,7 @@ Deno.test("revision 6 halts a route on a visit that does not complete", async ()
   }
 });
 
-Deno.test("revision 6 refuses a handoff off the seat's declared paths or missing", async () => {
+test("revision 6 refuses a handoff off the seat's declared paths or missing", async () => {
   const document = await compiled([team()]);
   for (
     const record of [
@@ -164,7 +165,7 @@ Deno.test("revision 6 refuses a handoff off the seat's declared paths or missing
   }
 });
 
-Deno.test("revision 6 tells each visit its seat, where it may hand the work and what the last seat said", async () => {
+test("revision 6 tells each visit its seat, where it may hand the work and what the last seat said", async () => {
   const document = await compiled([team()]);
   const run = drive(document, scripted(["reviewer", "done"]), {}, revisionSix);
   assertEquals(run.dispatched.map(inputOf), [
@@ -180,7 +181,7 @@ Deno.test("revision 6 tells each visit its seat, where it may hand the work and 
   ]);
 });
 
-Deno.test("revision 6 gives every seat visit a second attempt and keeps a larger retry", async () => {
+test("revision 6 gives every seat visit a second attempt and keeps a larger retry", async () => {
   const document = await compiled([{
     id: "team",
     route: {
@@ -207,7 +208,7 @@ Deno.test("revision 6 gives every seat visit a second attempt and keeps a larger
   );
 });
 
-Deno.test("revision 6 lets a later step read the route's exit, hops and summary", async () => {
+test("revision 6 lets a later step read the route's exit, hops and summary", async () => {
   const document = await compiled([
     team(),
     noop("report", {
@@ -236,7 +237,7 @@ Deno.test("revision 6 lets a later step read the route's exit, hops and summary"
   });
 });
 
-Deno.test("revisions before 6 refuse a route rather than run it differently", async () => {
+test("revisions before 6 refuse a route rather than run it differently", async () => {
   const document = await compiled([team()]);
   for (const name of ["1", "2", "3", "4", "5"]) {
     const error = assertThrows(() =>
@@ -252,7 +253,7 @@ Deno.test("revisions before 6 refuse a route rather than run it differently", as
   }
 });
 
-Deno.test("a route visits seats in the order its factory-modes lowering does", async () => {
+test("a route visits seats in the order its factory-modes lowering does", async () => {
   const lowering = await compiled([
     {
       id: "team",

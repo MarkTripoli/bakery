@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   EVENTS_SOCKET_LIMITS,
   parseScopeFilters,
@@ -49,7 +55,7 @@ function assertInvalidCursor(action: () => unknown): void {
   assertEquals(error.code, "INVALID_CURSOR");
 }
 
-Deno.test("event cursor scopes are canonical and reject malformed filters", () => {
+test("event cursor scopes are canonical and reject malformed filters", () => {
   const shuffled: readonly SyncScope[] = [
     { type: "conversation", id: conversationId.toUpperCase() },
     { type: "task", id: taskId.toUpperCase() },
@@ -82,7 +88,7 @@ Deno.test("event cursor scopes are canonical and reject malformed filters", () =
   }
 });
 
-Deno.test("four-scope sequence cursor stays bounded at a 19-digit sequence", async () => {
+test("four-scope sequence cursor stays bounded at a 19-digit sequence", async () => {
   const filters = scopeFilters(scopes);
   const cursor = await encodeSequenceCursor(
     secret,
@@ -97,7 +103,7 @@ Deno.test("four-scope sequence cursor stays bounded at a 19-digit sequence", asy
   );
 });
 
-Deno.test("tampered and other-principal sequence cursors fail closed", async () => {
+test("tampered and other-principal sequence cursors fail closed", async () => {
   const filters = scopeFilters(scopes);
   const cursor = await encodeSequenceCursor(
     secret,
@@ -126,7 +132,7 @@ Deno.test("tampered and other-principal sequence cursors fail closed", async () 
   assertEquals(principalError.code, "INVALID_CURSOR");
 });
 
-Deno.test("WebSocketFrame accepts statusless client ack and rejects execute", () => {
+test("WebSocketFrame accepts statusless client ack and rejects execute", () => {
   const requestId = "00000000-0000-4000-8000-000000000020";
   const eventId = "00000000-0000-4000-8000-000000000021";
   const ack = contractSchemas.WebSocketFrame.safeParse({
@@ -145,7 +151,7 @@ Deno.test("WebSocketFrame accepts statusless client ack and rejects execute", ()
   assertEquals(execute.success, false);
 });
 
-Deno.test("WebSocketFrame rejects a frame exactly one byte over maxFrameBytes", () => {
+test("WebSocketFrame rejects a frame exactly one byte over maxFrameBytes", () => {
   const requestId = "00000000-0000-4000-8000-000000000022";
   const baseEvents = Array.from({ length: 9 }, (_, index) => ({
     id: `00000000-0000-4000-8000-${String(index + 30).padStart(12, "0")}`,
@@ -195,7 +201,7 @@ Deno.test("WebSocketFrame rejects a frame exactly one byte over maxFrameBytes", 
   assertEquals(contractSchemas.WebSocketFrame.safeParse(frame).success, false);
 });
 
-Deno.test("event retention allows the predecessor and highwater boundaries only", () => {
+test("event retention allows the predecessor and highwater boundaries only", () => {
   const clock: ClockRow = { retainedFrom: "100", highwater: "142" };
   assertEquals(isOutsideRetention(99n, clock), false);
   assertEquals(isOutsideRetention(98n, clock), true);
@@ -203,7 +209,7 @@ Deno.test("event retention allows the predecessor and highwater boundaries only"
   assertEquals(isOutsideRetention(143n, clock), true);
 });
 
-Deno.test("websocket accept key matches RFC6455 standard vector", async () => {
+test("websocket accept key matches RFC6455 standard vector", async () => {
   assertEquals(
     await websocketAcceptKey("dGhlIHNhbXBsZSBub25jZQ=="),
     "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=",

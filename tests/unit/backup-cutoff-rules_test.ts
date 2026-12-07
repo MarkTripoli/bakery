@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type Census,
   censusOf,
@@ -29,7 +30,7 @@ const effect = (
   operation,
 });
 
-Deno.test("only prepared, submitted and uncertain effects are unsettled", () => {
+test("only prepared, submitted and uncertain effects are unsettled", () => {
   assertEquals([...LIVE_EFFECT_STATUSES], [
     "prepared",
     "submitted",
@@ -43,7 +44,7 @@ Deno.test("only prepared, submitted and uncertain effects are unsettled", () => 
   }
 });
 
-Deno.test("the census counts live effects by status and by operation, and ignores settled ones", async () => {
+test("the census counts live effects by status and by operation, and ignores settled ones", async () => {
   const census = await censusOf([
     effect(1, "prepared", "github.merge"),
     effect(2, "submitted", "github.merge"),
@@ -64,7 +65,7 @@ Deno.test("the census counts live effects by status and by operation, and ignore
   assertEquals(parseCensus(census), census);
 });
 
-Deno.test("an empty installation has an empty census with the digest of no ids", async () => {
+test("an empty installation has an empty census with the digest of no ids", async () => {
   const census = await censusOf([]);
   assertEquals(census.total, 0);
   assertEquals(census.byOperation, []);
@@ -77,7 +78,7 @@ Deno.test("an empty installation has an empty census with the digest of no ids",
   assertEquals(parseCensus(census), census);
 });
 
-Deno.test("the digest does not depend on the order of the effects, and changes with any of them", async () => {
+test("the digest does not depend on the order of the effects, and changes with any of them", async () => {
   const a = [
     effect(1, "prepared"),
     effect(2, "submitted"),
@@ -105,7 +106,7 @@ Deno.test("the digest does not depend on the order of the effects, and changes w
   assertEquals(withSettled.digest, forward.digest);
 });
 
-Deno.test("an operation name outside the code-defined shape is counted as other and reveals nothing", async () => {
+test("an operation name outside the code-defined shape is counted as other and reveals nothing", async () => {
   assertEquals(
     operationKey("github.pull_request.merge"),
     "github.pull_request.merge",
@@ -137,7 +138,7 @@ Deno.test("an operation name outside the code-defined shape is counted as other 
   assert(!JSON.stringify(census).includes("token"));
 });
 
-Deno.test("a census carries no id, target or argument: only counts, names and one digest", async () => {
+test("a census carries no id, target or argument: only counts, names and one digest", async () => {
   const census = await censusOf([
     effect(1, "prepared"),
     effect(2, "submitted"),
@@ -163,7 +164,7 @@ const goodCensus: Census = {
   digest: "0".repeat(64),
 };
 
-Deno.test("a database cutoff must carry a census that adds up; a host-clock cutoff must not", () => {
+test("a database cutoff must carry a census that adds up; a host-clock cutoff must not", () => {
   const at = "2026-11-20T12:00:03.250Z";
   assertEquals(parseCutoff({ at, source: "database", effects: goodCensus }), {
     at,
@@ -202,7 +203,7 @@ Deno.test("a database cutoff must carry a census that adds up; a host-clock cuto
   }
 });
 
-Deno.test("a census that does not add up, or is malformed, is refused", () => {
+test("a census that does not add up, or is malformed, is refused", () => {
   const bad: [Partial<Census> | Record<string, unknown>, string][] = [
     [{ ...goodCensus, total: 4 }, "do not add up"],
     [{ ...goodCensus, prepared: -1 }, "prepared"],
@@ -264,7 +265,7 @@ const restored = (
   updatedAt: new Date(updatedAt),
 });
 
-Deno.test("a restore treats every unsettled effect as unknown and none that was settled", () => {
+test("a restore treats every unsettled effect as unknown and none that was settled", () => {
   const cutoff = "2026-11-20T12:00:00.000Z";
   const result = unknownOutcomeEffects(cutoff, [
     restored(1, "prepared", "2026-11-20T11:00:00.000Z"),
@@ -277,7 +278,7 @@ Deno.test("a restore treats every unsettled effect as unknown and none that was 
   assertEquals(result.anomalies, []);
 });
 
-Deno.test("an effect changed after the cutoff is an anomaly, whatever its status", () => {
+test("an effect changed after the cutoff is an anomaly, whatever its status", () => {
   const cutoff = "2026-11-20T12:00:00.000Z";
   const result = unknownOutcomeEffects(cutoff, [
     // Exactly at the cutoff is not after it.
@@ -291,7 +292,7 @@ Deno.test("an effect changed after the cutoff is an anomaly, whatever its status
   assertEquals(result.block, [id(3)]);
 });
 
-Deno.test("results come back sorted, and a restore of nothing blocks nothing", () => {
+test("results come back sorted, and a restore of nothing blocks nothing", () => {
   const cutoff = "2026-11-20T12:00:00.000Z";
   const result = unknownOutcomeEffects(cutoff, [
     restored(9, "prepared", "2026-11-20T11:00:00.000Z"),
@@ -301,7 +302,7 @@ Deno.test("results come back sorted, and a restore of nothing blocks nothing", (
   assertEquals(unknownOutcomeEffects(cutoff, []), { block: [], anomalies: [] });
 });
 
-Deno.test("a cutoff time that is not a time is refused, not guessed", () => {
+test("a cutoff time that is not a time is refused, not guessed", () => {
   for (const bad of ["", "soon", "2026-99-99T00:00:00Z"]) {
     let error: unknown;
     try {
@@ -316,7 +317,7 @@ Deno.test("a cutoff time that is not a time is refused, not guessed", () => {
   }
 });
 
-Deno.test("a restored database matches the census it was dumped with, and every difference is named", async () => {
+test("a restored database matches the census it was dumped with, and every difference is named", async () => {
   const rows = [
     effect(1, "prepared", "a.b"),
     effect(2, "submitted", "a.b"),
@@ -354,7 +355,7 @@ Deno.test("a restored database matches the census it was dumped with, and every 
   assertEquals(moved.map((m) => m.field).sort(), ["prepared", "uncertain"]);
 });
 
-Deno.test("the digest is the SHA-256 of the sorted ids, one per line", async () => {
+test("the digest is the SHA-256 of the sorted ids, one per line", async () => {
   const ids = [id(3), id(1), id(2)];
   const expected = await crypto.subtle.digest(
     "SHA-256",

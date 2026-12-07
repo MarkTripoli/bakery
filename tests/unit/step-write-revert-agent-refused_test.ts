@@ -4,12 +4,13 @@
  * reverted.
  */
 
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { revertRunStepWrites } from "../../apps/server/src/modules/execution/step-write-revert.ts";
 
-Deno.test("an agent session calling runSteps.revertWrites is AUTH_FORBIDDEN and nothing is reverted", async () => {
+test("an agent session calling runSteps.revertWrites is AUTH_FORBIDDEN and nothing is reverted", async () => {
   const queries: string[] = [];
   const context = {
     params: { id: crypto.randomUUID(), stepKey: "worker" },

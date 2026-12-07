@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertRejects,
   assertStringIncludes,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   assertSchemaDescriptions,
@@ -121,12 +122,12 @@ const manifest = () => ({
   subscriptions: [],
 });
 
-Deno.test("manifest accepts a valid definition", () => {
+test("manifest accepts a valid definition", () => {
   const result = integrationManifestSchema.safeParse(manifest());
   assert(result.success, JSON.stringify(result.error?.issues));
 });
 
-Deno.test("manifest rejects wildcard, unknown scope, duplicates and credential fields", () => {
+test("manifest rejects wildcard, unknown scope, duplicates and credential fields", () => {
   const m = manifest();
   const parse = (value: unknown) => integrationManifestSchema.safeParse(value);
   for (const scope of ["*", "bakery:admin", "tasks:*", "secrets:read"]) {
@@ -172,7 +173,7 @@ Deno.test("manifest rejects wildcard, unknown scope, duplicates and credential f
   );
 });
 
-Deno.test("subscriptions need events:subscribe and tasks:read", () => {
+test("subscriptions need events:subscribe and tasks:read", () => {
   const m = manifest();
   assert(
     integrationManifestSchema.safeParse({
@@ -189,7 +190,7 @@ Deno.test("subscriptions need events:subscribe and tasks:read", () => {
   );
 });
 
-Deno.test("optional features must reference declared scopes and actions", () => {
+test("optional features must reference declared scopes and actions", () => {
   const feature = {
     id: "start-runs",
     description: "Starts a run from a provider event when approved.",
@@ -213,7 +214,7 @@ Deno.test("optional features must reference declared scopes and actions", () => 
   assert(!parse({ ...feature, url: "https://example.com" }).success);
 });
 
-Deno.test("path template grammar", () => {
+test("path template grammar", () => {
   for (
     const ok of [
       "/repos/{owner}/{repo}/issues/{issue_number}/comments",
@@ -249,12 +250,12 @@ Deno.test("path template grammar", () => {
   );
 });
 
-Deno.test("request template accepts a valid read template", () => {
+test("request template accepts a valid read template", () => {
   const result = requestTemplateSchema.safeParse(template());
   assert(result.success, JSON.stringify(result.error?.issues));
 });
 
-Deno.test("request template effect, method and idempotency parity", () => {
+test("request template effect, method and idempotency parity", () => {
   const parse = (value: unknown) => requestTemplateSchema.safeParse(value);
   const post = {
     ...template(),
@@ -276,7 +277,7 @@ Deno.test("request template effect, method and idempotency parity", () => {
   assert(!parse({ ...template(), body: post.body }).success);
 });
 
-Deno.test("a graphql request may be a read only when its document is a query", () => {
+test("a graphql request may be a read only when its document is a query", () => {
   const parse = (value: unknown) => requestTemplateSchema.safeParse(value);
   const graphql = (patch: Record<string, unknown> = {}) => ({
     ...template(),
@@ -427,7 +428,7 @@ Deno.test("a graphql request may be a read only when its document is a query", (
   assert(!parse(graphql({ idempotent: false })).success);
 });
 
-Deno.test("request template bounds response bytes", () => {
+test("request template bounds response bytes", () => {
   const parse = (maxResponseBytes: number) =>
     requestTemplateSchema.safeParse({ ...template(), maxResponseBytes })
       .success;
@@ -438,7 +439,7 @@ Deno.test("request template bounds response bytes", () => {
   assert(!parse(1.5));
 });
 
-Deno.test("request template path params and query stay inside the template", () => {
+test("request template path params and query stay inside the template", () => {
   const parse = (value: unknown) => requestTemplateSchema.safeParse(value);
   assert(
     !parse({ ...template(), pathParams: { owner: "binding:owner" } }).success,
@@ -474,7 +475,7 @@ Deno.test("request template path params and query stay inside the template", () 
   );
 });
 
-Deno.test("request input root must be a strict object", () => {
+test("request input root must be a strict object", () => {
   const loose = (z.object({
     owner: z.string().describe(FIXTURE_DESCRIPTION),
     repo: z.string().describe(FIXTURE_DESCRIPTION),
@@ -491,7 +492,7 @@ Deno.test("request input root must be a strict object", () => {
   );
 });
 
-Deno.test("description audit accepts described nested schemas incl. .meta", () => {
+test("description audit accepts described nested schemas incl. .meta", () => {
   const schema = (z.strictObject({
     a: z.string().describe(FIXTURE_DESCRIPTION).optional().describe(
       "Optional wrapper fixture for the nested description audit.",
@@ -503,7 +504,7 @@ Deno.test("description audit accepts described nested schemas incl. .meta", () =
   assertSchemaDescriptions(schema, "ok");
 });
 
-Deno.test("description audit reports exact paths at nested kinds", () => {
+test("description audit reports exact paths at nested kinds", () => {
   const leaf = z.string().describe(FIXTURE_DESCRIPTION);
   const inner = z.string().describe(FIXTURE_DESCRIPTION);
   const lazyInner = z.string().describe(FIXTURE_DESCRIPTION);
@@ -552,7 +553,7 @@ Deno.test("description audit reports exact paths at nested kinds", () => {
   }
 });
 
-Deno.test("description audit rejects filler and path restatement", () => {
+test("description audit rejects filler and path restatement", () => {
   const leaf = z.string().describe(FIXTURE_DESCRIPTION);
   const schema = (z.strictObject({ leaf })).describe(FIXTURE_DESCRIPTION);
   withMetadata(leaf, "value", () => {
@@ -569,7 +570,7 @@ Deno.test("description audit rejects filler and path restatement", () => {
   });
 });
 
-Deno.test("description audit fails closed on unknown nodes", () => {
+test("description audit fails closed on unknown nodes", () => {
   const schema = (z.strictObject({
     bad: z.string().describe(FIXTURE_DESCRIPTION),
   })).describe(FIXTURE_DESCRIPTION);
@@ -585,7 +586,7 @@ Deno.test("description audit fails closed on unknown nodes", () => {
   assertEquals(findSchemaDescriptionDefects(schema, "s"), []);
 });
 
-Deno.test("description audit covers request template schemas", () => {
+test("description audit covers request template schemas", () => {
   assertEquals(findSchemaDescriptionDefects(requestTemplateSchema, "t"), []);
   assertEquals(
     findSchemaDescriptionDefects(integrationManifestSchema, "m"),
@@ -593,7 +594,7 @@ Deno.test("description audit covers request template schemas", () => {
   );
 });
 
-Deno.test("deterministic effect id is uuid-shaped", () => {
+test("deterministic effect id is uuid-shaped", () => {
   assert(z.uuid().safeParse(deterministicEffectId(7)).success);
   assert(deterministicEffectId(1) !== deterministicEffectId(2));
 });
@@ -669,7 +670,7 @@ const fullManifest = () => ({
 const codes = (r: ReturnType<typeof validateIntegration>) =>
   r.ok ? [] : r.defects.map((d) => d.code);
 
-Deno.test("valid integration activates and is branded", () => {
+test("valid integration activates and is branded", () => {
   const action = commentAction();
   const integration = defineIntegration(fullManifest(), {
     "github.issue.comment.create@1": action,
@@ -678,7 +679,7 @@ Deno.test("valid integration activates and is branded", () => {
   assert(!isDefinedIntegration({ ...integration }));
 });
 
-Deno.test("handler parity: undeclared, missing and version-mismatched", () => {
+test("handler parity: undeclared, missing and version-mismatched", () => {
   const action = commentAction();
   const m = fullManifest();
   assertEquals(codes(validateIntegration({ manifest: m, handlers: {} })), [
@@ -706,7 +707,7 @@ Deno.test("handler parity: undeclared, missing and version-mismatched", () => {
   );
 });
 
-Deno.test("handlers must come from defineAction", () => {
+test("handlers must come from defineAction", () => {
   const forged = { ...commentAction() } as unknown as DefinedAction;
   assert(
     codes(validateIntegration({
@@ -716,7 +717,7 @@ Deno.test("handlers must come from defineAction", () => {
   );
 });
 
-Deno.test("read action cannot use a write request", () => {
+test("read action cannot use a write request", () => {
   const readAction = commentAction({
     effect: "read",
     reconcile: undefined,
@@ -744,7 +745,7 @@ Deno.test("read action cannot use a write request", () => {
   );
 });
 
-Deno.test("reconcile parity", () => {
+test("reconcile parity", () => {
   const m = fullManifest();
   const run = (a: DefinedAction) =>
     codes(validateIntegration({
@@ -775,7 +776,7 @@ Deno.test("reconcile parity", () => {
   );
 });
 
-Deno.test("request refs, resource kinds and permissions", () => {
+test("request refs, resource kinds and permissions", () => {
   const m = fullManifest();
   const run = (a: DefinedAction, manifestValue: unknown = m) =>
     codes(validateIntegration({
@@ -812,7 +813,7 @@ Deno.test("request refs, resource kinds and permissions", () => {
   );
 });
 
-Deno.test("action input must be a strict object with deep descriptions", () => {
+test("action input must be a strict object with deep descriptions", () => {
   assertThrows(
     () =>
       commentAction({
@@ -840,7 +841,7 @@ Deno.test("action input must be a strict object with deep descriptions", () => {
   });
 });
 
-Deno.test("manifest request schema descriptions are audited at activation", () => {
+test("manifest request schema descriptions are audited at activation", () => {
   const m = fullManifest();
   const list = template();
   m.requests[0] = list;
@@ -854,7 +855,7 @@ Deno.test("manifest request schema descriptions are audited at activation", () =
   });
 });
 
-Deno.test("invoke rejects extra fields without calling execute", async () => {
+test("invoke rejects extra fields without calling execute", async () => {
   let calls = 0;
   const action = commentAction({}, () => calls++);
   const { context } = createFakeActionContext();
@@ -877,7 +878,7 @@ Deno.test("invoke rejects extra fields without calling execute", async () => {
   assertEquals(calls, 1);
 });
 
-Deno.test("invoke rejects secret-bearing and oversize output", async () => {
+test("invoke rejects secret-bearing and oversize output", async () => {
   const { context } = createFakeActionContext();
   const leaky = commentAction({
     execute: () =>
@@ -898,7 +899,7 @@ Deno.test("invoke rejects secret-bearing and oversize output", async () => {
   );
 });
 
-Deno.test("reconcile result shapes", async () => {
+test("reconcile result shapes", async () => {
   const { context } = createFakeReconciliationContext({
     issueNumber: 1,
     body: "hi",
@@ -936,7 +937,7 @@ Deno.test("reconcile result shapes", async () => {
   );
 });
 
-Deno.test("reconciliation context shape and frozen input", () => {
+test("reconciliation context shape and frozen input", () => {
   const { context } = createFakeReconciliationContext({
     issueNumber: 1,
     body: "hi",
@@ -955,7 +956,7 @@ Deno.test("reconciliation context shape and frozen input", () => {
   );
 });
 
-Deno.test("native and third-party ids share the same port and fakes record denials", async () => {
+test("native and third-party ids share the same port and fakes record denials", async () => {
   const fake = createFakeActionContext({
     providerResponses: { "github.issue.comment.create@1": { remoteId: "7" } },
     deniedOperations: ["tasks.get"],
@@ -1069,7 +1070,7 @@ function activationDefects(list: unknown[], catalog?: { action: string }[]) {
   return [];
 }
 
-Deno.test("real deployed registry activates and discovery lists bakery.github", () => {
+test("real deployed registry activates and discovery lists bakery.github", () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const found = discoverProviders(registry);
   assertEquals(found.map((p) => p.providerId), ["bakery.github"]);
@@ -1089,12 +1090,12 @@ Deno.test("real deployed registry activates and discovery lists bakery.github", 
   assert(Object.isFrozen(found));
 });
 
-Deno.test("registry and provider share one SDK instance", () => {
+test("registry and provider share one SDK instance", () => {
   assert(isDefinedIntegration(githubIntegration));
   assert(deployedIntegrations.every((d) => isDefinedIntegration(d)));
 });
 
-Deno.test("manifest digest is stable, hex sha256 and changes with the contract", () => {
+test("manifest digest is stable, hex sha256 and changes with the contract", () => {
   const a = activateDeployedIntegrations(deployedIntegrations);
   const b = activateDeployedIntegrations(deployedIntegrations);
   const digest = a.integrations[0]!.manifestDigest;
@@ -1111,7 +1112,7 @@ Deno.test("manifest digest is stable, hex sha256 and changes with the contract",
   );
 });
 
-Deno.test("activation rejects unbranded, duplicate and unknown-profile integrations", () => {
+test("activation rejects unbranded, duplicate and unknown-profile integrations", () => {
   assertEquals(activationDefects([{ manifest: {}, handlers: {} }]), [
     "integration-unbranded",
   ]);
@@ -1136,7 +1137,7 @@ Deno.test("activation rejects unbranded, duplicate and unknown-profile integrati
   );
 });
 
-Deno.test("a manifest naming the loopback test profile fails activation", () => {
+test("a manifest naming the loopback test profile fails activation", () => {
   assertEquals(
     activationDefects([fixtureIntegration({ profile: "test-loopback" })]),
     ["unknown-profile"],
@@ -1144,7 +1145,7 @@ Deno.test("a manifest naming the loopback test profile fails activation", () => 
   assert(!("test-loopback" in HOST_AUTH_PROFILES));
 });
 
-Deno.test("activation rejects unknown resource kind, binding key and projection", () => {
+test("activation rejects unknown resource kind, binding key and projection", () => {
   assertEquals(
     activationDefects([fixtureIntegration({ kind: "github.gist" })]),
     ["unknown-resource-kind"],
@@ -1163,7 +1164,7 @@ Deno.test("activation rejects unknown resource kind, binding key and projection"
   );
 });
 
-Deno.test("activation rejects provider permissions outside the profile vocabulary", () => {
+test("activation rejects provider permissions outside the profile vocabulary", () => {
   assertEquals(
     activationDefects([fixtureIntegration({ permission: ["admin", "read"] })]),
     ["permission-vocabulary", "permission-vocabulary"],
@@ -1176,7 +1177,7 @@ Deno.test("activation rejects provider permissions outside the profile vocabular
   );
 });
 
-Deno.test("activation rejects scopes whose operations are not catalog actions", () => {
+test("activation rejects scopes whose operations are not catalog actions", () => {
   assertEquals(
     activationDefects(
       [fixtureIntegration({ required: ["tasks:read"] })],
@@ -1190,7 +1191,7 @@ Deno.test("activation rejects scopes whose operations are not catalog actions", 
   );
 });
 
-Deno.test("assertHostProfile accepts bare https origins only", () => {
+test("assertHostProfile accepts bare https origins only", () => {
   const github = HOST_AUTH_PROFILES["github-app"]!;
   assertHostProfile(github);
   for (
@@ -1314,7 +1315,7 @@ function countingPort(build: () => AuthoritySnapshot | null) {
   return port;
 }
 
-Deno.test("capability report: baseline is available, granted and schema-valid", async () => {
+test("capability report: baseline is available, granted and schema-valid", async () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const digest = registry.integrations[0]!.manifestDigest;
   const port = countingPort(() => snapshotFor(digest));
@@ -1344,7 +1345,7 @@ Deno.test("capability report: baseline is available, granted and schema-valid", 
   assertEquals(port.loads, 2);
 });
 
-Deno.test("capability report: each emptied authority input makes the action unavailable", async () => {
+test("capability report: each emptied authority input makes the action unavailable", async () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const digest = registry.integrations[0]!.manifestDigest;
   const cases: [string, Parameters<typeof snapshotFor>[1], string][] = [
@@ -1409,7 +1410,7 @@ Deno.test("capability report: each emptied authority input makes the action unav
   }
 });
 
-Deno.test("capability report: grants are exact, live and per subject", async () => {
+test("capability report: grants are exact, live and per subject", async () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const digest = registry.integrations[0]!.manifestDigest;
   const granted = async (
@@ -1500,7 +1501,7 @@ Deno.test("capability report: grants are exact, live and per subject", async () 
   assertEquals(await granted([autoGrant]), false);
 });
 
-Deno.test("capability report: unsupported optional features stay listed with a reason", async () => {
+test("capability report: unsupported optional features stay listed with a reason", async () => {
   const fixture = fixtureIntegration({
     required: ["tasks:read"],
     optional: ["runs:start"],
@@ -1553,7 +1554,7 @@ Deno.test("capability report: unsupported optional features stay listed with a r
   assertEquals(full.actions[0]!.available, true);
 });
 
-Deno.test("capability report: missing, foreign or unknown-provider snapshots fail closed", async () => {
+test("capability report: missing, foreign or unknown-provider snapshots fail closed", async () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const digest = registry.integrations[0]!.manifestDigest;
   const codeOf = async (build: () => AuthoritySnapshot | null) => {
@@ -1574,7 +1575,7 @@ Deno.test("capability report: missing, foreign or unknown-provider snapshots fai
   );
 });
 
-Deno.test("request template is strict: url, header and secret keys fail parse", () => {
+test("request template is strict: url, header and secret keys fail parse", () => {
   for (
     const key of [
       "url",
@@ -1599,7 +1600,7 @@ Deno.test("request template is strict: url, header and secret keys fail parse", 
   }
 });
 
-Deno.test("activation rejects a request template smuggling a url or getSecret", () => {
+test("activation rejects a request template smuggling a url or getSecret", () => {
   for (const key of ["url", "getSecret"]) {
     const good = fixtureIntegration() as unknown as {
       manifest: Record<string, unknown> & {
@@ -1625,7 +1626,7 @@ Deno.test("activation rejects a request template smuggling a url or getSecret", 
   }
 });
 
-Deno.test("description walker audits template literal parts", () => {
+test("description walker audits template literal parts", () => {
   const part = z.string().describe(FIXTURE_DESCRIPTION);
   const schema = z.templateLiteral(["id-", part]).describe(
     FIXTURE_DESCRIPTION,
@@ -1641,7 +1642,7 @@ Deno.test("description walker audits template literal parts", () => {
   assertEquals(findSchemaDescriptionDefects(described, "s"), []);
 });
 
-Deno.test("capability report: actorRef must match the snapshot actor", async () => {
+test("capability report: actorRef must match the snapshot actor", async () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const digest = registry.integrations[0]!.manifestDigest;
   const error = await assertRejects(
@@ -1656,7 +1657,7 @@ Deno.test("capability report: actorRef must match the snapshot actor", async () 
   assertEquals(error.code, "RESOURCE_NOT_FOUND");
 });
 
-Deno.test("defineAction snapshots input, output, execute and reconcile at define time", async () => {
+test("defineAction snapshots input, output, execute and reconcile at define time", async () => {
   const source = {
     id: "github.issue.comment.create",
     version: 1,
@@ -1698,7 +1699,7 @@ Deno.test("defineAction snapshots input, output, execute and reconcile at define
   });
 });
 
-Deno.test("ActionReferenceSchema rejects unknown keys instead of stripping them", () => {
+test("ActionReferenceSchema rejects unknown keys instead of stripping them", () => {
   assert(ActionReferenceSchema.safeParse({ ...createRef }).success);
   for (const extra of [{ url: "https://evil.example" }, { getSecret: true }]) {
     assert(
@@ -1707,7 +1708,7 @@ Deno.test("ActionReferenceSchema rejects unknown keys instead of stripping them"
   }
 });
 
-Deno.test("capability report: inactive or non-invoking actors get nothing granted or available", async () => {
+test("capability report: inactive or non-invoking actors get nothing granted or available", async () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const digest = registry.integrations[0]!.manifestDigest;
   for (

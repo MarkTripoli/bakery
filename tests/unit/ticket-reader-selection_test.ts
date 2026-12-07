@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type {
   TicketReadFailure,
   TicketSourceHandle,
@@ -86,7 +87,7 @@ const failClosed: TicketReadFailure = {
   retryAfterSeconds: null,
 };
 
-Deno.test("a source is read by the reader registered for its provider, not by another", async () => {
+test("a source is read by the reader registered for its provider, not by another", async () => {
   const first = recordingReader("first");
   const second = recordingReader("second");
   const reader = selectTicketSourceReader(
@@ -106,7 +107,7 @@ Deno.test("a source is read by the reader registered for its provider, not by an
   assertEquals(second.calls, ["second:readIssue:second-provider"]);
 });
 
-Deno.test("a provider with no reader fails closed on every read, never a plausible answer", async () => {
+test("a provider with no reader fails closed on every read, never a plausible answer", async () => {
   const github = recordingReader("github");
   const reader = selectTicketSourceReader(new Map([["github", github.reader]]));
   // The source names a provider this build deploys no reader for: a Linear source
@@ -167,7 +168,7 @@ Deno.test("a provider with no reader fails closed on every read, never a plausib
   );
 });
 
-Deno.test("the provider on the handle decides, even when two handles share a connection", async () => {
+test("the provider on the handle decides, even when two handles share a connection", async () => {
   // Two sources on one connection row cannot name different providers today, but
   // the seam must not assume it: it reads the handle's own slug, so a handle
   // built wrongly answers for the provider it claims, not for its neighbour.

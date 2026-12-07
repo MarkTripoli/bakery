@@ -4,7 +4,8 @@
  * by someone else after the step refuses the whole undo by name.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { StepWriteOp } from "../../apps/server/src/modules/knowledge/agent-file-scope.ts";
 import {
   type EntryNow,
@@ -63,7 +64,7 @@ function entry(
 const entries = (...list: EntryNow[]) =>
   new Map(list.map((item) => [item.id, item]));
 
-Deno.test("each operation maps to its reversal", () => {
+test("each operation maps to its reversal", () => {
   assertEquals(
     reversalOf(write("w", fileA, StepWriteOp.Put, { before: null, after: 2 })),
     { writeId: "w", entryId: fileA, action: UndoAction.Trash },
@@ -113,14 +114,14 @@ Deno.test("each operation maps to its reversal", () => {
   );
 });
 
-Deno.test("a put whose previous version retention removed cannot be reverted", () => {
+test("a put whose previous version retention removed cannot be reverted", () => {
   assertEquals(
     reversalOf(write("w", fileA, StepWriteOp.Put, { before: 2, after: 3 })),
     UndoConflict.PreviousVersionGone,
   );
 });
 
-Deno.test("an agent's put, new version and mkdir revert newest first", () => {
+test("an agent's put, new version and mkdir revert newest first", () => {
   const writes = [
     write("1", folder, StepWriteOp.Mkdir, { before: null, after: 1 }),
     write("2", fileA, StepWriteOp.Put, { before: null, after: 2 }, {
@@ -154,7 +155,7 @@ Deno.test("an agent's put, new version and mkdir revert newest first", () => {
   });
 });
 
-Deno.test("a later edit by someone else refuses the whole undo, naming the entry", () => {
+test("a later edit by someone else refuses the whole undo, naming the entry", () => {
   const plan = planStepUndo(
     [
       write("1", fileA, StepWriteOp.Put, { before: null, after: 2 }),
@@ -175,7 +176,7 @@ Deno.test("a later edit by someone else refuses the whole undo, naming the entry
   });
 });
 
-Deno.test("an edit between two of the step's writes is found too", () => {
+test("an edit between two of the step's writes is found too", () => {
   const plan = planStepUndo(
     [
       write("1", fileA, StepWriteOp.Put, { before: null, after: 2 }),
@@ -194,7 +195,7 @@ Deno.test("an edit between two of the step's writes is found too", () => {
   }
 });
 
-Deno.test("a folder the step made is trashed only when the undo leaves it empty", () => {
+test("a folder the step made is trashed only when the undo leaves it empty", () => {
   const writes = [
     write("1", folder, StepWriteOp.Mkdir, { before: null, after: 1 }),
   ];
@@ -229,7 +230,7 @@ Deno.test("a folder the step made is trashed only when the undo leaves it empty"
   );
 });
 
-Deno.test("a gone entry refuses the undo; nothing left to undo plans nothing", () => {
+test("a gone entry refuses the undo; nothing left to undo plans nothing", () => {
   const gone = planStepUndo(
     [write("1", fileA, StepWriteOp.Put, { before: null, after: 2 })],
     entries(entry(fileA, 2, { gone: true })),
