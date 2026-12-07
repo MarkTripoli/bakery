@@ -161,8 +161,6 @@ const INHERITED_ENVIRONMENT_KEYS = [
   "TMPDIR",
   "TMP",
   "TEMP",
-  "DENO_DIR",
-  "DENO_NO_PROMPT",
   "PNPM_HOME",
   "COREPACK_HOME",
   "DOCKER_HOST",
@@ -193,8 +191,6 @@ const EXECUTABLE_SOURCE_PATHS = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  "deno.json",
-  "deno.lock",
   "turbo.json",
 ] as const;
 const DURABLE_CORE_CASE_FIELDS: Record<string, true> = {
@@ -933,18 +929,6 @@ async function captureDevContainerPermissionSnapshots(
       grant: "r",
       recursive: false,
       label: "docs/technical-design/api-catalog.json",
-    },
-    {
-      path: `${root}/deno.json`,
-      grant: "r",
-      recursive: false,
-      label: "deno.json",
-    },
-    {
-      path: `${root}/deno.lock`,
-      grant: "r",
-      recursive: false,
-      label: "deno.lock",
     },
   ];
   return await Promise.all(

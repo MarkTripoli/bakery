@@ -16,9 +16,9 @@
  * exits 0 for a person reading it by hand; no script or workflow uses it.
  *
  * Usage:
- *   deno run --allow-read --allow-write scripts/check-provider-literals.ts
- *   deno run --allow-read --allow-write scripts/check-provider-literals.ts --report-only
- *   deno run --allow-read --allow-write scripts/check-provider-literals.ts --write-baseline
+ *   node scripts/check-provider-literals.ts
+ *   node scripts/check-provider-literals.ts --report-only
+ *   node scripts/check-provider-literals.ts --write-baseline
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join, relative } from "node:path";

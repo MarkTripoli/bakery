@@ -24,9 +24,9 @@
  * ledger that can quietly over-count stops being a record of the truth.
  *
  * Usage:
- *   deno run --allow-read --allow-write scripts/check-integration-boundaries.ts
- *   deno run --allow-read --allow-write scripts/check-integration-boundaries.ts --report-only
- *   deno run --allow-read --allow-write scripts/check-integration-boundaries.ts --write-baseline
+ *   node scripts/check-integration-boundaries.ts
+ *   node scripts/check-integration-boundaries.ts --report-only
+ *   node scripts/check-integration-boundaries.ts --write-baseline
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join, relative, resolve } from "node:path";

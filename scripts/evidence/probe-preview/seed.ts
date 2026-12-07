@@ -1,7 +1,7 @@
 /**
  * Seeds the preview states the probe can earn, on one real organization.
  *
- *   deno run -A scripts/evidence/probe-preview/seed.ts
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/probe-preview/seed.ts
  *
  * The files are written the way the product writes them -- an entry, a version with
  * its bytes and digest, and (where an answer exists) a `blob_probes` row keyed on the
@@ -30,7 +30,6 @@ import {
   openPgDatabase,
 } from "../../../apps/server/src/platform/database.ts";
 import { createSuperuser } from "../../../apps/server/src/modules/auth/index.ts";
-import type { QueryResultRow } from "pg";
 import { sha256Bytes } from "../../../apps/server/src/modules/knowledge/bytes.ts";
 import { ensurePersonalFolder } from "../../../apps/server/src/modules/knowledge/storage-working-areas.ts";
 
@@ -60,7 +59,7 @@ const authConfig = readRuntimeConfig(
 ).auth!;
 const pg = openPgDatabase(databaseConfig.url);
 
-async function q<T extends QueryResultRow = Record<string, unknown>>(
+async function q<T extends Record<string, unknown> = Record<string, unknown>>(
   sql: string,
   values: unknown[] = [],
 ): Promise<T[]> {

@@ -1,8 +1,8 @@
 /**
  * Seeds the usage rows the Usage page stills need.
  *
- *   deno run -A scripts/evidence/usage-page/seed.ts usage
- *   deno run -A scripts/evidence/usage-page/seed.ts clear
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/usage-page/seed.ts usage
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/usage-page/seed.ts clear
  *
  * `usage` writes one installation budget account for the current period, one
  * settled reservation and two usage records: one whose cost the provider
@@ -31,7 +31,7 @@ import {
 /** Markers, so `clear` removes this seed's rows and nobody else's. */
 const MARKER = "usage-page-evidence";
 
-const mode = process.argv[2] ?? "usage";
+const mode = process.argv.slice(2)[0] ?? "usage";
 if (mode !== "usage" && mode !== "clear") {
   throw new Error(`unknown seed mode ${mode}`);
 }
@@ -42,7 +42,7 @@ const databaseConfig = readDatabaseConfig(
 );
 const pg = openPgDatabase(databaseConfig.url);
 
-async function q<T = Record<string, unknown>>(
+async function q<T extends Record<string, unknown> = Record<string, unknown>>(
   sql: string,
   values: unknown[] = [],
 ): Promise<T[]> {
