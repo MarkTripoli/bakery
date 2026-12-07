@@ -320,7 +320,7 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     "scripts/node-test/run.mjs",
     `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
     `--preload=${TEMP_CLEANUP_PRELOAD}`,
-    ...(lane === "unit" ? ["--progress"] : []),
+    ...(lane === "unit" ? ["--progress", "--compile-cache"] : []),
     ...(lane === "security"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
       : []),

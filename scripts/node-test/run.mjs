@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { glob } from "node:fs/promises";
-import { constants } from "node:os";
+import { constants, tmpdir } from "node:os";
 import { dirname, join, relative, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveDockerHost } from "./docker-host.mjs";
@@ -37,6 +37,10 @@ const preloadImport = preload === undefined
 const afterRed = textOption("after-red");
 const showProgress = process.argv.includes("--progress");
 const patterns = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const ownCompileCache = process.argv.includes("--compile-cache") &&
+    process.env.NODE_COMPILE_CACHE === undefined
+  ? mkdtempSync(join(tmpdir(), "bakery-compile-cache-"))
+  : undefined;
 
 async function expand() {
   const files = [];
@@ -79,6 +83,9 @@ function runFile(file) {
         env: {
           ...process.env,
           ...(dockerHost === undefined ? {} : { DOCKER_HOST: dockerHost }),
+          ...(ownCompileCache === undefined
+            ? {}
+            : { NODE_COMPILE_CACHE: ownCompileCache }),
           BAKERY_ROOT: root,
           NODE_TEST_CONTEXT: undefined,
         },
@@ -200,6 +207,9 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 await Promise.all(Array.from({ length: concurrency }, worker));
+if (ownCompileCache !== undefined) {
+  rmSync(ownCompileCache, { recursive: true, force: true });
+}
 process.stdout.write(
   `files ${files.length} | tests ${totals.tests} | pass ${totals.pass} | fail ${totals.fail} | skipped ${totals.skipped}\n`,
 );
