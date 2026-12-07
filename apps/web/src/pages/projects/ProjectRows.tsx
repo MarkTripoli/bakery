@@ -86,7 +86,7 @@ export function ProjectRows(
             data-repository-id={repository.id}
           >
             <UI.StackedRow
-              title={repositoryName(repository)}
+              title={<UI.CellStack mono title={repositoryName(repository)} />}
               status={<Badge repository={repository} translate={translate} />}
             >
               <UI.Text variant="caption">{line(repository, translate)}</UI.Text>
