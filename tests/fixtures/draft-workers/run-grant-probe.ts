@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { connect } from "node:net";
 import process from "node:process";
 
@@ -13,6 +14,22 @@ function attempt(command: string, args: string[]): string {
   if (result.error === undefined) return `exit:${result.status}`;
   const { code } = result.error as NodeJS.ErrnoException;
   return code === "ENOENT" || code === "EACCES" ? "denied" : `error:${code}`;
+}
+
+function childRead(path: string): string {
+  const script = `try {
+    require("node:fs").statSync(${JSON.stringify(path)});
+    process.stdout.write("read");
+  } catch (error) {
+    process.stdout.write(error.code);
+  }`;
+  const result = spawnSync(process.execPath, ["-e", script], {
+    env: {},
+    encoding: "utf8",
+  });
+  return result.stdout === "ERR_ACCESS_DENIED"
+    ? "refused"
+    : result.stdout || `exit:${result.status}`;
 }
 
 function ask(request: { launcher: string; args: string[] }): Promise<string> {
@@ -35,7 +52,10 @@ function ask(request: { launcher: string; args: string[] }): Promise<string> {
 
 console.log(JSON.stringify({
   shell: attempt("/bin/sh", ["-c", "exit 7"]),
+  launcherFile: existsSync(launcher) ? "present" : "missing",
   launcherDirect: attempt(launcher, [randomUUID()]),
+  childReadOutside: childRead("/var/log"),
+  childReadOwnFile: childRead(new URL(import.meta.url).pathname),
   brokerShell: await ask({ launcher: "sh", args: [] }),
   brokerWorkerEval: await ask({
     launcher: "draft-worker",

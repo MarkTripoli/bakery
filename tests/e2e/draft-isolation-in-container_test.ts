@@ -128,7 +128,10 @@ Deno.test(
       );
       assertEquals(JSON.parse(line ?? "{}"), {
         shell: "denied",
+        launcherFile: "present",
         launcherDirect: "denied",
+        childReadOutside: "refused",
+        childReadOwnFile: "read",
         brokerShell: "BROKER_LAUNCHER_UNKNOWN",
         brokerWorkerEval: "BROKER_ARGUMENTS_INVALID",
         brokerWorkerExtra: "BROKER_ARGUMENTS_INVALID",
