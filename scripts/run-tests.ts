@@ -304,6 +304,7 @@ const NODE_RUNNER_LANES = [
   "provider",
   "contract",
   "unit",
+  "integration",
 ];
 const NET_GUARDED_LANES = ["provider", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
@@ -311,6 +312,7 @@ const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
   ? "(none)"
   : "(all)";
 const STACK_TEST_TIMEOUT_MS = 600_000;
+const STACK_FILE_TIMEOUT_MS = 2_400_000;
 const TEMP_CLEANUP_PRELOAD = "tests/helpers/temp-cleanup-preload.ts";
 const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
@@ -321,9 +323,13 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
     `--preload=${TEMP_CLEANUP_PRELOAD}`,
     ...(lane === "unit" ? ["--progress", "--compile-cache"] : []),
-    ...(lane === "security"
+    ...(lane === "integration"
+      ? ["--progress", `--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`]
+      : []),
+    ...(lane === "security" || lane === "integration"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
       : []),
+    ...(requestedLane === "load" ? ["--expose-gc"] : []),
     ...nodeRunnerFiles,
   ]]
   : [denoBinary(), [
@@ -331,7 +337,6 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     "--preload",
     TEMP_CLEANUP_PRELOAD,
     ...permissions,
-    ...(requestedLane === "load" ? ["--v8-flags=--expose-gc"] : []),
     ...paths,
   ]];
 const startupPath = process.env.PATH ?? "";
