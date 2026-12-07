@@ -49,7 +49,11 @@ function script(conversationId: string, template: string) {
   if (!placed.includes(target)) placed.push(target);
 }
 
-function deno(file: string, args: string[], env: Record<string, string> = {}) {
+function helperScript(
+  file: string,
+  args: string[],
+  env: Record<string, string> = {},
+) {
   return runScript(helper(file), [...args], { env: env });
 }
 
@@ -87,9 +91,10 @@ type Task = { id: string; conversationId: string; currentRunId: string | null };
 
 /** Seed, sign in, and create a plan-first task with revision 1 on screen. */
 async function planned(browser: Browser) {
-  deno("web-auth-seed", [email], { WEB_AUTH_SEED_PASSWORD: password });
+  helperScript("web-auth-seed", [email], { WEB_AUTH_SEED_PASSWORD: password });
   const seeded = JSON.parse(
-    deno("web-conversation-seed", [email]).trim().split("\n").at(-1) ?? "null",
+    helperScript("web-conversation-seed", [email]).trim().split("\n").at(-1) ??
+      "null",
   ) as { organizationId: string; repositoryId: string; applicationId: string };
   organizationId = seeded.organizationId;
   const context = await browser.newContext({
@@ -293,7 +298,7 @@ test("cancel ends an admitted run that no worker has claimed", async ({ browser 
 test("a message during a run is kept and live steering is stated unsupported", async ({ browser }) => {
   const { context, page, task } = await planned(browser);
   const runId = await started(page, task);
-  deno("web-run-attempt-seed", [runId, JSON.stringify(["follow_up"])]);
+  helperScript("web-run-attempt-seed", [runId, JSON.stringify(["follow_up"])]);
   await page.reload();
   const saved = page.getByText(
     "Your message is saved and the agent reads it at its next step.",
@@ -341,7 +346,7 @@ test("a message during a run is kept and live steering is stated unsupported", a
 test("pause, resume and cancel are admitted for a worker that advertises steer (admission only)", async ({ browser }) => {
   const { context, page, task } = await planned(browser);
   const runId = await started(page, task);
-  deno("web-run-attempt-seed", [
+  helperScript("web-run-attempt-seed", [
     runId,
     JSON.stringify(["steer", "follow_up", "interrupt"]),
   ]);

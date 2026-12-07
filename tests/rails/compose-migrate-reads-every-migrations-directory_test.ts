@@ -127,6 +127,14 @@ Deno.test("every migrate entry point may read every migrations directory", async
   }
 });
 
+Deno.test("the browser lane starts its server on node, so it holds no read list to keep current", async () => {
+  const config = await Deno.readTextFile(
+    new URL("tests/browser/playwright.config.ts", ROOT),
+  );
+  assert(config.includes('"node --import ./scripts/node-test/register.mjs '));
+  assert(!config.includes("--allow-read"));
+});
+
 Deno.test("no migrate entry point grants a migrations directory that does not exist", async () => {
   // The other direction: a rename leaves the old path granted and the new one
   // unreadable, and the failure looks identical to the case above.

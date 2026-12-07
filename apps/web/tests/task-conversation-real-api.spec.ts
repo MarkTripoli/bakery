@@ -12,40 +12,6 @@ import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { runScript } from "./helpers/script-runner.ts";
 
-/**
- * Real-API proof of the FS26 task conversation loop against a
- * compose stack started with `BAKERY_ENV=test` and the scripted coordinator
- * directory `tests/fixtures/scripted-coordinator`:
- *
- *   BAKERY_ENV=test \
- *   BAKERY_PUBLIC_BASE_URL=http://127.0.0.1:$BAKERY_WEB_PORT \
- *   BETTER_AUTH_SECRET=<32+ random chars> \
- *   BAKERY_INNGEST_EVENT_KEY=<event-key> \
- *   BAKERY_SCRIPTED_COORDINATOR_DIR=/workspace/tests/fixtures/scripted-coordinator \
- *   BAKERY_BUDGET_INSTALLATION_MONTHLY_LIMIT_USD=100 \
- *   BAKERY_BUDGET_RESERVATION_TTL_SECONDS=3600 \
- *   BAKERY_BUDGET_MAX_RUN_DURATION_SECONDS=86400 \
- *   scripts/dev/compose-up.sh bakery-e06-fs26-<hash> \
- *     postgres redis inngest migrate server
- *
- * Also set `BAKERY_PUBLIC_BASE_URL` to the web origin (for example
- * `http://127.0.0.1:$BAKERY_WEB_PORT`, else sign-in fails with
- * `AUTH_PROVIDER_ERROR`) and `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`
- * (else host seeding fails with `AUTH_CONFIGURATION_INVALID`); they must equal the
- * stack's Inngest keys, which default to `local-event-key` and the compose
- * `BAKERY_INNGEST_SIGNING_KEY` default. Also pin `BETTER_AUTH_SECRET`. Run the outbox
- * dispatcher beside the stack:
- * `docker compose -p <project> -f infra/compose.yaml run -d --no-deps
- * -e INNGEST_EVENT_KEY=$INNGEST_EVENT_KEY server sh -eu -c 'export
- * BAKERY_APP_DATABASE_URL="postgres://bakery_app:$BAKERY_LOCAL_APP_PASSWORD@postgres:5432/bakery";
- * exec node --permission --allow-fs-read=/workspace --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/server/src/dispatch.ts'`. Load the stack's env file (owner
- * `DATABASE_URL`, `INNGEST_*`, `BETTER_AUTH_SECRET`), then:
- * `BAKERY_REAL_API=1 BAKERY_REAL_API_COORDINATOR=1 BAKERY_WEB_PORT=<port> pnpm --dir apps/web test:ui task-conversation-real-api.spec --project=desktop-real-api --workers=1`.
- * The spec seeds the bootstrap admin, a `coordinator`
- * agent and a runnable repository with `tests/helpers/web-auth-seed.ts` and
- * `tests/helpers/web-conversation-seed.ts`, then drives the browser only.
- * It runs in the `desktop-real-api` project and never skips there.
- */
 const realApi = process.env.BAKERY_REAL_API === "1";
 const email = process.env.BAKERY_REAL_EMAIL ?? "fs26-admin@example.test";
 const password = process.env.BAKERY_REAL_PASSWORD ?? "Fs26-Admin-Passw0rd-1";
@@ -64,7 +30,7 @@ function script(conversationId: string, template: string) {
   if (!placed.includes(target)) placed.push(target);
 }
 
-function deno(file: string, env: Record<string, string> = {}) {
+function helperScript(file: string, env: Record<string, string> = {}) {
   return runScript(helper(file), [email], { env: env });
 }
 
@@ -118,9 +84,9 @@ test(
       "test",
     );
 
-    deno("web-auth-seed", { WEB_AUTH_SEED_PASSWORD: password });
+    helperScript("web-auth-seed", { WEB_AUTH_SEED_PASSWORD: password });
     const seeded = JSON.parse(
-      deno("web-conversation-seed").trim().split("\n").at(-1) ?? "null",
+      helperScript("web-conversation-seed").trim().split("\n").at(-1) ?? "null",
     ) as { organizationId: string; repositoryId: string };
     organizationId = seeded.organizationId;
 
