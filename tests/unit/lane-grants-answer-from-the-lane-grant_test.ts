@@ -37,4 +37,5 @@ Deno.test("a unix socket path is local, a port is the network", () => {
   assert(!isLocalIpc([443, "example.test"]));
   assert(!isLocalIpc(["443"]));
   assert(!isLocalIpc([[{ port: 443, host: "example.test" }, null]]));
+  assert(!isLocalIpc([[{ port: 80, host: "example.test", path: null }, null]]));
 });

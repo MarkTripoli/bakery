@@ -12,7 +12,7 @@ export function isLocalIpc(args) {
   const first = Array.isArray(args[0]) ? args[0][0] : args[0];
   if (typeof first === "string") return Number.isNaN(Number(first));
   return typeof first === "object" && first !== null &&
-    first.path !== undefined;
+    typeof first.path === "string";
 }
 
 export function permissionState(descriptor, environment = process.env) {

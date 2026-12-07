@@ -19,6 +19,9 @@ import { Writable } from "node:stream";
 import { join } from "node:path";
 import { arch, platform } from "node:os";
 import net from "node:net";
+import dgram from "node:dgram";
+import dns from "node:dns";
+import { syncBuiltinESMExports } from "node:module";
 import { isLocalIpc, netRefusal, permissionState } from "./lane-grants.mjs";
 import { spawnRefusal } from "./spawn-allow.mjs";
 
@@ -45,6 +48,46 @@ function refuseSocketsWithoutNetGrant(owner, method) {
 }
 refuseSocketsWithoutNetGrant(net.Socket.prototype, "connect");
 refuseSocketsWithoutNetGrant(net.Server.prototype, "listen");
+
+function refuseWithoutNetGrant(owner, matching, refuse) {
+  for (const method of Object.getOwnPropertyNames(owner)) {
+    if (!matching.test(method)) continue;
+    const original = owner[method];
+    if (typeof original !== "function") continue;
+    const guarded = function (...args) {
+      const refusal = netRefusal();
+      if (refusal !== undefined) return refuse(new NotCapable(refusal));
+      return Reflect.apply(original, this, args);
+    };
+    for (const symbol of Object.getOwnPropertySymbols(original)) {
+      Object.defineProperty(
+        guarded,
+        symbol,
+        Object.getOwnPropertyDescriptor(original, symbol),
+      );
+    }
+    owner[method] = guarded;
+  }
+}
+const throwNow = (error) => {
+  throw error;
+};
+const rejectLater = (error) => Promise.reject(error);
+const NAME_LOOKUPS = /^(lookup|resolve|reverse)/;
+refuseWithoutNetGrant(dns, NAME_LOOKUPS, throwNow);
+refuseWithoutNetGrant(dns.Resolver.prototype, NAME_LOOKUPS, throwNow);
+refuseWithoutNetGrant(dns.promises, NAME_LOOKUPS, rejectLater);
+refuseWithoutNetGrant(
+  dns.promises.Resolver.prototype,
+  NAME_LOOKUPS,
+  rejectLater,
+);
+refuseWithoutNetGrant(
+  dgram.Socket.prototype,
+  /^(bind|connect|send)$/,
+  throwNow,
+);
+syncBuiltinESMExports();
 
 const signalProcess = process.kill.bind(process);
 process.kill = (pid, signal) => {
