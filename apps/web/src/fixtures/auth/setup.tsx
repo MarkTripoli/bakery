@@ -1,7 +1,6 @@
 import type { JSX } from "react";
 import { SetupScreen } from "../../screens/SetupScreen.tsx";
 
-/** Paper `setup` — `default` (bootstrap pending) and `ready` (bootstrapped). */
 export const setupSpecimens: Readonly<Record<string, () => JSX.Element>> = {
   default: () => (
     <SetupScreen
@@ -17,6 +16,14 @@ export const setupSpecimens: Readonly<Record<string, () => JSX.Element>> = {
       onContinue={() => {}}
       onRetry={() => {}}
       state="ready"
+    />
+  ),
+  unavailable: () => (
+    <SetupScreen
+      onBackToSignIn={() => {}}
+      onContinue={() => {}}
+      onRetry={() => {}}
+      state="unavailable"
     />
   ),
 };

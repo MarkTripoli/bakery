@@ -778,7 +778,7 @@ test.describe("auth journey", () => {
         .toBeVisible();
       await expect(
         inviteePage.getByRole("heading", {
-          name: "You’re already part of Personal",
+          name: "You joined Personal.",
         }),
       ).toBeVisible();
       await inviteePage.getByTestId("invitation-open-organization").click();

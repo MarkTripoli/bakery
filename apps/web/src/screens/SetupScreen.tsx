@@ -4,27 +4,12 @@ import { useAuthEntryProps } from "./auth-brand.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type SetupScreenProps = {
-  /**
-   * `probing` is the installation-status request itself and `unavailable`
-   * its failure; the Paper artboard has neither because the mock knows the
-   * answer already. `unavailable` reuses the sign-in family's recovery
-   * interstitial (Paper `login/unavailable`), the one the design draws for
-   * an unreachable authentication service.
-   */
   readonly state: "probing" | "default" | "ready" | "unavailable";
-  /** `ready` only: continue to sign in with the new first Admin. */
   readonly onContinue: () => void;
-  /** `unavailable` only: probe the installation status again. */
   readonly onRetry: () => void;
   readonly onBackToSignIn: () => void;
 };
 
-/**
- * `/setup` presenter — Paper `setup` (auth.js L207). `default` states the
- * situation in a notice (there is no HTTP admin creation to offer), `ready`
- * offers the single primary action; both end with the "Back to sign in"
- * link.
- */
 export function SetupScreen(
   { onBackToSignIn, onContinue, onRetry, state }: SetupScreenProps,
 ) {
@@ -92,9 +77,11 @@ export function SetupScreen(
             {translate("auth.setup.instructionsNotice")}
           </UI.InlineNotice>
         )}
-      <UI.Button onClick={onBackToSignIn} variant="secondary">
-        {translate("auth.setup.backToSignIn")}
-      </UI.Button>
+      {ready ? null : (
+        <UI.Button onClick={onBackToSignIn} variant="secondary">
+          {translate("auth.setup.backToSignIn")}
+        </UI.Button>
+      )}
     </UI.AuthEntry>
   );
 }
