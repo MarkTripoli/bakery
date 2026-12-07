@@ -306,11 +306,20 @@ const laneAllowRun = allowRunFlag === undefined
   ? "(all)"
   : allowRunFlag.slice("--allow-run=".length);
 
-const nativeFiles = paths.map((path) =>
+const NODE_RUNNER_LANES = ["native", "security"];
+const STACK_TEST_TIMEOUT_MS = 600_000;
+const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
 );
-const [program, programArguments] = lane === "native"
-  ? ["node", ["scripts/node-test/run.mjs", "--concurrency=1", ...nativeFiles]]
+const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
+  ? ["node", [
+    "scripts/node-test/run.mjs",
+    "--concurrency=1",
+    ...(lane === "security"
+      ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
+      : []),
+    ...nodeRunnerFiles,
+  ]]
   : [Deno.execPath(), [
     "test",
     "--preload",
