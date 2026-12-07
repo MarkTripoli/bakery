@@ -24,6 +24,7 @@ import type {
   WorkerOutputBinding,
 } from "../../apps/worker/src/types.ts";
 import type { ActiveAssignment } from "../../apps/worker/src/supervisor-support.ts";
+import { rm, readFile } from "node:fs/promises";
 const encoder = new TextEncoder();
 
 function binding(a: ReturnType<typeof localAssignment>): WorkerOutputBinding {
@@ -92,7 +93,7 @@ Deno.test("review: alternating channels retain observed order", async () => {
       "stdout:third\n",
     ]);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 Deno.test("review: lifecycle append cannot consume reserved result capacity", async () => {
@@ -126,7 +127,7 @@ Deno.test("review: lifecycle append cannot consume reserved result capacity", as
     }
     assertEquals(resultError, null);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 Deno.test("review: capture stops admission when authority disappears while waiting for ACK", async () => {
@@ -152,7 +153,7 @@ Deno.test("review: capture stops admission when authority disappears while waiti
     await c.write("stdout", encoder.encode("authority-sensitive-".repeat(30)));
     assertEquals(f.spool.records().length, 0);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 async function cancellation(capturesNativeOutput: boolean, revoke = false) {
@@ -264,7 +265,7 @@ async function cancellation(capturesNativeOutput: boolean, revoke = false) {
         ?.[f.a.attemptId],
     };
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 }
 Deno.test("review: native output does not suppress confirmed cancellation cleanup", async () => {
@@ -291,10 +292,10 @@ Deno.test("review: terminal sanitization cannot reconstruct a configured secret 
     });
     await c.write("stdout", encoder.encode("review-\x1b[31msynthetic-secret"));
     await c.finish();
-    const persisted = await Deno.readTextFile(`${f.directory}/spool.json`);
+    const persisted = await readFile(`${f.directory}/spool.json`, "utf8");
     assertEquals(persisted.includes("review-synthetic-secret"), false);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -354,7 +355,7 @@ Deno.test("review: close requires current heartbeat and unexpired publication au
     await flushOnce(state);
     assertEquals(calls, 0);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -370,7 +371,7 @@ Deno.test("normalized split secrets stay absent across controls, markup, UTF-8 a
         const records = f.spool.records();
         drained.push(...records.map((record) => record.payload as OutputBatch));
         assertEquals(
-          (await Deno.readTextFile(`${f.directory}/spool.json`)).includes(
+          (await readFile(`${f.directory}/spool.json`, "utf8")).includes(
             secret,
           ),
           false,
@@ -402,11 +403,11 @@ Deno.test("normalized split secrets stay absent across controls, markup, UTF-8 a
     assertEquals(text.includes("script"), false);
     assertEquals(text.includes("\x1b"), false);
     assertEquals(
-      (await Deno.readTextFile(`${f.directory}/spool.json`)).includes(secret),
+      (await readFile(`${f.directory}/spool.json`, "utf8")).includes(secret),
       false,
     );
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -430,7 +431,7 @@ Deno.test("deferred normalization preserves stdout stderr stdout admission rathe
       "stdout: third\n",
     ]);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -479,7 +480,7 @@ Deno.test("all attempts retain byte and record reservations across lifecycle sta
       assertEquals(f.spool.depth.bytes <= maxBytes, true);
       assertEquals(f.spool.depth.records <= 1000, true);
     } finally {
-      await Deno.remove(f.directory, { recursive: true });
+      await rm(f.directory, { recursive: true });
     }
   }
 });
@@ -572,7 +573,7 @@ Deno.test("close rechecks each authority boundary and publishes only the accepte
         missing,
       );
     } finally {
-      await Deno.remove(f.directory, { recursive: true });
+      await rm(f.directory, { recursive: true });
     }
   }
 });
@@ -588,7 +589,7 @@ Deno.test("close admission losing authority inside the spool mutation fails with
     assertEquals(await c.finish(), null);
     assertEquals(f.spool.pendingOutputCloses(), []);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -608,7 +609,7 @@ Deno.test("result admission reports lost authority after concurrent attempt reti
     );
     assertEquals(error.code, "SPOOL_PUBLICATION_NOT_AUTHORIZED");
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -664,7 +665,7 @@ Deno.test("display saturation records reserved truncation while bounded ACK drai
     });
     assertEquals(f.spool.records().length, 1);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -694,7 +695,7 @@ for (const split of [false, true]) {
       assertEquals(text.includes("Zq81xPLm47"), false);
       assertEquals(text.includes("[REDACTED]"), true);
     } finally {
-      await Deno.remove(f.directory, { recursive: true });
+      await rm(f.directory, { recursive: true });
     }
   });
 }
@@ -712,7 +713,7 @@ Deno.test("finish with leaveOpen flushes output and persists no close", async ()
     assertEquals(text, "kept\n");
     assertEquals(f.spool.hasPendingOutputClose(f.a.attemptId), false);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });
 
@@ -724,6 +725,6 @@ Deno.test("finish without leaveOpen persists the close", async () => {
     await c.finish();
     assertEquals(f.spool.hasPendingOutputClose(f.a.attemptId), true);
   } finally {
-    await Deno.remove(f.directory, { recursive: true });
+    await rm(f.directory, { recursive: true });
   }
 });

@@ -5,6 +5,7 @@ import {
 } from "../../apps/worker/src/harness-common.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 // #428 part 2 (chapter 25 section 8, point 3): a writer checks out at the
 // pinned candidate, ends with a clean commit and names {baseSha, headSha}.
@@ -44,10 +45,10 @@ async function publishFrom(repository: string, baseSha: string) {
 Deno.test("a writer put back on the pin starts from the pinned revision whatever the tree held", async () => {
   const repo = await prepareScratchRepository("writers-pin-");
   try {
-    await Deno.writeTextFile(`${repo.dir}/leftover.txt`, "an earlier attempt");
+    await writeFile(`${repo.dir}/leftover.txt`, "an earlier attempt");
     await gitText(repo.dir, ["add", "-A"]);
     await gitText(repo.dir, ["commit", "-m", "an earlier attempt"]);
-    await Deno.writeTextFile(`${repo.dir}/untracked.txt`, "stray");
+    await writeFile(`${repo.dir}/untracked.txt`, "stray");
     assertNotEquals(
       (await gitText(repo.dir, ["rev-parse", "HEAD"])).trim(),
       repo.baseSha,
@@ -64,14 +65,14 @@ Deno.test("a writer put back on the pin starts from the pinned revision whatever
       "",
     );
   } finally {
-    await Deno.remove(repo.dir, { recursive: true });
+    await rm(repo.dir, { recursive: true });
   }
 });
 
 Deno.test("a writer that changed something ends on a clean commit and names baseSha and headSha", async () => {
   const repo = await prepareScratchRepository("writers-pin-");
   try {
-    await Deno.writeTextFile(`${repo.dir}/feature.txt`, "new work");
+    await writeFile(`${repo.dir}/feature.txt`, "new work");
 
     const { result, refs } = await publishFrom(repo.dir, repo.baseSha);
 
@@ -91,7 +92,7 @@ Deno.test("a writer that changed something ends on a clean commit and names base
       assertEquals(ref.subjectHeadSha, result.headSha);
     }
   } finally {
-    await Deno.remove(repo.dir, { recursive: true });
+    await rm(repo.dir, { recursive: true });
   }
 });
 
@@ -104,6 +105,6 @@ Deno.test("a writer that changed nothing names the pin as its head and publishes
     assertEquals(result.headSha, repo.baseSha);
     assertEquals(refs.length, 0);
   } finally {
-    await Deno.remove(repo.dir, { recursive: true });
+    await rm(repo.dir, { recursive: true });
   }
 });

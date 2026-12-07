@@ -6,6 +6,8 @@ import {
   PLUGIN_CODE_MAX_FILES,
   PluginCodeError,
 } from "../../apps/worker/src/plugin-job-code.ts";
+import { rm, readdir, readFile, stat } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 
 /**
  * A plugin job's code is written from bytes that crossed a network (#29,
@@ -19,16 +21,16 @@ async function inTemp<T>(run: (parent: string) => Promise<T>): Promise<T> {
   try {
     return await run(parent);
   } finally {
-    await Deno.remove(parent, { recursive: true });
+    await rm(parent, { recursive: true });
   }
 }
 
 async function listing(root: string): Promise<string[]> {
   const found: string[] = [];
   async function walk(dir: string) {
-    for await (const entry of Deno.readDir(dir)) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
       const path = `${dir}/${entry.name}`;
-      if (entry.isDirectory) await walk(path);
+      if (entry.isDirectory()) await walk(path);
       else found.push(path.slice(root.length + 1));
     }
   }
@@ -70,18 +72,18 @@ Deno.test("the files are written readable by the job user, and removing them lea
     }, parent);
     assertEquals(await listing(code.dir), ["jobs/nightly.js", "lib/util.js"]);
     assertEquals(
-      await Deno.readTextFile(`${code.dir}/jobs/nightly.js`),
+      await readFile(`${code.dir}/jobs/nightly.js`, "utf8"),
       "run()",
     );
     // Anyone may read and enter; no one but the owner may write.
-    assertEquals((await Deno.stat(code.dir)).mode! & 0o777, 0o755);
+    assertEquals((await stat(code.dir)).mode! & 0o777, 0o755);
     assertEquals(
-      (await Deno.stat(`${code.dir}/jobs/nightly.js`)).mode! & 0o777,
+      (await stat(`${code.dir}/jobs/nightly.js`)).mode! & 0o777,
       0o644,
     );
     await code.remove();
     assertEquals(await listing(parent), []);
-    assertEquals([...Deno.readDirSync(parent)].length, 0);
+    assertEquals([...readdirSync(parent, { withFileTypes: true })].length, 0);
   }));
 
 Deno.test("a hostile or malformed response writes nothing at all", () =>
@@ -141,6 +143,10 @@ Deno.test("a hostile or malformed response writes nothing at all", () =>
         PluginCodeError,
       );
       assertEquals(error.reason, reason, JSON.stringify(response).slice(0, 60));
-      assertEquals([...Deno.readDirSync(parent)].length, 0, reason);
+      assertEquals(
+        [...readdirSync(parent, { withFileTypes: true })].length,
+        0,
+        reason,
+      );
     }
   }));

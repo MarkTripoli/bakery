@@ -18,6 +18,7 @@ import {
 } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_ACTION_NAMES } from "../../packages/contracts/src/workflow-action-registry.ts";
 import { executionJobInputFitsTransport } from "../../packages/persistence/src/repository-admission.ts";
+import { readdir, readFile } from "node:fs/promises";
 
 const enc = new TextEncoder();
 const uuid = "6f1c2b0e-0000-4000-8000-000000000001";
@@ -251,10 +252,10 @@ Deno.test("JSON schema and Zod agree on fixtures", async () => {
     import.meta.url,
   );
   const fixtures: unknown[] = [];
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (!entry.name.endsWith(".json")) continue;
     const parsed = JSON.parse(
-      await Deno.readTextFile(new URL(entry.name, dir)),
+      await readFile(new URL(entry.name, dir), "utf8"),
     );
     if (JSON.stringify(parsed).includes('"principals"')) continue;
     if (parsed && Array.isArray(parsed.effects)) {

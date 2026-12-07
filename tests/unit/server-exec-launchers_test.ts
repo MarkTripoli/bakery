@@ -9,6 +9,9 @@ import {
   systemdLauncherArgs,
   UnsupportedSystemdInvocationError,
 } from "../../apps/server/src/platform/server-exec.ts";
+import { readFile, stat } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import process from "node:process";
 
 const uuid = "0f1e2d3c-4b5a-4968-8776-655443322110";
 const unit = `bakery-draft-${uuid}.service`;
@@ -104,14 +107,14 @@ Deno.test("the systemd draft launcher pins the server's unit properties", async 
       operation,
     );
   }
-  const source = await Deno.readTextFile(SERVER_DRAFT_SYSTEMD_LAUNCHER);
+  const source = await readFile(SERVER_DRAFT_SYSTEMD_LAUNCHER, "utf8");
   assert(
     !/--allow-(?!fs-read=)|eval|shell\s*:|execSync|execFile/.test(source),
     "a permission beyond reading the worker's files, an eval or a shell",
   );
   assertEquals(source.match(/\bspawn\(/g)?.length, 1);
   for (const path of [SERVER_DRAFT_SYSTEMD_LAUNCHER, SERVER_GIT_LAUNCHER]) {
-    assert(((await Deno.stat(path)).mode! & 0o111) !== 0, path);
+    assert(((await stat(path)).mode & 0o111) !== 0, path);
   }
 });
 
@@ -266,7 +269,7 @@ Deno.test("every systemctl and journalctl call maps onto a launcher operation", 
   }
 });
 
-Deno.test("the systemd draft launcher refuses everything it does not define", async () => {
+Deno.test("the systemd draft launcher refuses everything it does not define", () => {
   for (
     const args of [
       [],
@@ -284,14 +287,11 @@ Deno.test("the systemd draft launcher refuses everything it does not define", as
       ["exec", "/bin/sh"],
     ]
   ) {
-    const { code } = await new Deno.Command(SERVER_DRAFT_SYSTEMD_LAUNCHER, {
-      args,
-      clearEnv: true,
-      env: { PATH: Deno.env.get("PATH") ?? "" },
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    assertEquals(code, 64, JSON.stringify(args));
+    const { status } = spawnSync(SERVER_DRAFT_SYSTEMD_LAUNCHER, args, {
+      env: { PATH: process.env.PATH ?? "" },
+      stdio: "ignore",
+    });
+    assertEquals(status, 64, JSON.stringify(args));
   }
 });
 
@@ -321,7 +321,7 @@ Deno.test("the connected snapshot fetch leaves out large blobs and caps what it 
 
 Deno.test("the dispatch launcher runs its parent Node on the fixed dispatch module and reads only the repository", async () => {
   const commands = commandsOf(
-    await Deno.readTextFile(SERVER_DISPATCH_LAUNCHER),
+    await readFile(SERVER_DISPATCH_LAUNCHER, "utf8"),
   );
   assert(commands.includes('case "$node" in /*/node) ;; *) exit 70 ;; esac'));
   assert(
@@ -336,21 +336,21 @@ Deno.test("the dispatch launcher runs its parent Node on the fixed dispatch modu
   );
 });
 
-Deno.test("the dispatch launcher refuses arguments and any parent but Node", async () => {
+Deno.test("the dispatch launcher refuses arguments and any parent but Node", () => {
   for (const args of [["x"], ["eval", "1"], ["--allow-all"]]) {
-    const { code } = await new Deno.Command(SERVER_DISPATCH_LAUNCHER, {
-      args,
-      clearEnv: true,
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    assertEquals(code, 64, JSON.stringify(args));
+    const { status } = spawnSync(SERVER_DISPATCH_LAUNCHER, args, {
+      env: {},
+      stdio: "ignore",
+    });
+    assertEquals(status, 64, JSON.stringify(args));
   }
-  const { code } = await new Deno.Command("/usr/bin/setsid", {
-    args: ["--fork", "--wait", SERVER_DISPATCH_LAUNCHER],
-    clearEnv: true,
-    stdout: "null",
-    stderr: "null",
-  }).output();
-  assertEquals(code, 70);
+  const { status } = spawnSync("/usr/bin/setsid", [
+    "--fork",
+    "--wait",
+    SERVER_DISPATCH_LAUNCHER,
+  ], {
+    env: {},
+    stdio: "ignore",
+  });
+  assertEquals(status, 70);
 });

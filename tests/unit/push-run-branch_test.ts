@@ -9,6 +9,7 @@ import {
 } from "../../apps/server/src/modules/delivery/run-branch-push.ts";
 import { runBranchName } from "../../apps/server/src/modules/delivery/push-run-branch-step.ts";
 import { gitText } from "../helpers/harness.ts";
+import { writeFile, stat, rm, readFile } from "node:fs/promises";
 
 const TOKEN = "ghs_pushTokenThatMustNeverLeak0123456789";
 
@@ -23,7 +24,7 @@ type Fixture = {
 };
 
 async function commit(dir: string, name: string): Promise<string> {
-  await Deno.writeTextFile(`${dir}/${name}`, name);
+  await writeFile(`${dir}/${name}`, name);
   await gitText(dir, ["add", "-A"]);
   await gitText(dir, ["commit", "-q", "-m", name]);
   return await gitText(dir, ["rev-parse", "HEAD"]);
@@ -73,7 +74,7 @@ async function bundleOf(
   for (const ref of refs) {
     await gitText(fixture.work, ["update-ref", "-d", ref]);
   }
-  return await Deno.readFile(file);
+  return await readFile(file);
 }
 
 function recording() {
@@ -93,7 +94,7 @@ function recording() {
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch {
     return false;
@@ -148,7 +149,7 @@ Deno.test("the run branch is pushed at the bundle's head, and a retry is a no-op
     await assertCleanRun(again, retried);
     assertFalse(again.calls.some((call) => call.args.includes("push")));
   } finally {
-    await Deno.remove(fixture.root, { recursive: true });
+    await rm(fixture.root, { recursive: true });
   }
 });
 
@@ -171,7 +172,7 @@ Deno.test("a bundle with two tips is refused and nothing is pushed", async () =>
     assertFalse(record.calls.some((call) => call.args.includes("push")));
     await assertCleanRun(record, result);
   } finally {
-    await Deno.remove(fixture.root, { recursive: true });
+    await rm(fixture.root, { recursive: true });
   }
 });
 
@@ -193,7 +194,7 @@ Deno.test("a bundle whose tip is not the named head is refused", async () => {
     assertEquals(await remoteBranch(fixture, "bakery/wrong-tip"), null);
     await assertCleanRun(record, result);
   } finally {
-    await Deno.remove(fixture.root, { recursive: true });
+    await rm(fixture.root, { recursive: true });
   }
 });
 
@@ -218,7 +219,7 @@ Deno.test("a branch that already holds another commit is refused", async () => {
     assertEquals(await remoteBranch(fixture, "bakery/taken"), fixture.otherSha);
     await assertCleanRun(record, result);
   } finally {
-    await Deno.remove(fixture.root, { recursive: true });
+    await rm(fixture.root, { recursive: true });
   }
 });
 
@@ -241,7 +242,7 @@ Deno.test("a remote without the bundle's base is refused", async () => {
     });
     await assertCleanRun(record, result);
   } finally {
-    await Deno.remove(fixture.root, { recursive: true });
+    await rm(fixture.root, { recursive: true });
   }
 });
 
@@ -259,7 +260,7 @@ Deno.test("an unreachable remote is unavailable, not refused", async () => {
     assertEquals(result, { kind: "unavailable" });
     await assertCleanRun(record, result);
   } finally {
-    await Deno.remove(fixture.root, { recursive: true });
+    await rm(fixture.root, { recursive: true });
   }
 });
 

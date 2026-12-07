@@ -20,6 +20,8 @@ import {
   testManifest,
   testServerImpl,
 } from "../../packages/integration-sdk/testing.ts";
+import { writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 
 /**
  * Slice 2 ships types and no callers, so these tests are the only thing standing
@@ -361,7 +363,7 @@ const TSC_FLAGS = [
 function typecheckProbe(body: string): { ok: boolean; output: string } {
   const dir = Deno.makeTempDirSync();
   const file = `${dir}/probe.ts`;
-  Deno.writeTextFileSync(
+  writeFileSync(
     file,
     `import { defineServerProvider } from ${
       JSON.stringify(
@@ -372,14 +374,12 @@ function typecheckProbe(body: string): { ok: boolean; output: string } {
       )
     };\n${TYPE_PROBE_BASE}\n${body}\n`,
   );
-  const result = new Deno.Command("node", {
-    args: [TSC, ...TSC_FLAGS, file],
-    stdout: "piped",
-    stderr: "piped",
-  }).outputSync();
-  const output = new TextDecoder().decode(result.stderr) +
-    new TextDecoder().decode(result.stdout);
-  return { ok: result.success, output };
+  const result = spawnSync("node", [TSC, ...TSC_FLAGS, file], {
+    encoding: "utf8",
+  });
+  const output = result.stderr +
+    result.stdout;
+  return { ok: result.status === 0, output };
 }
 
 Deno.test("a manifest that claims a family cannot omit its port (QA finding)", () => {

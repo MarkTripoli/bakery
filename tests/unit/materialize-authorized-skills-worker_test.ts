@@ -19,6 +19,18 @@ import {
   createFakeSkillFixture,
   type FakeSkillFixture,
 } from "../helpers/worker-skill-materialization.ts";
+import {
+  lstat,
+  readdir,
+  readFile,
+  writeFile,
+  rm,
+  chmod,
+  symlink,
+  link,
+} from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { isNotFound } from "@bakery/config/process";
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -317,10 +329,10 @@ function successorRequest(
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.lstat(path);
+    await lstat(path);
     return true;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
+    if (isNotFound(error)) return false;
     throw error;
   }
 }
@@ -328,9 +340,9 @@ async function exists(path: string): Promise<boolean> {
 async function countNamed(root: string, name: string): Promise<number> {
   let count = 0;
   const visit = async (path: string): Promise<void> => {
-    for await (const entry of Deno.readDir(path)) {
+    for (const entry of await readdir(path, { withFileTypes: true })) {
       const child = join(path, entry.name);
-      if (entry.isDirectory) await visit(child);
+      if (entry.isDirectory()) await visit(child);
       else if (
         entry.name === name ||
         (name === "*.json" && entry.name.endsWith(".json"))
@@ -342,10 +354,12 @@ async function countNamed(root: string, name: string): Promise<number> {
 }
 
 async function committedTree(cache: SkillCache): Promise<string> {
-  const commits = [...Deno.readDirSync(join(cache.rootPath, "commits"))];
+  const commits = [
+    ...readdirSync(join(cache.rootPath, "commits"), { withFileTypes: true }),
+  ];
   assertEquals(commits.length, 1);
   const record = JSON.parse(
-    await Deno.readTextFile(join(cache.rootPath, "commits", commits[0].name)),
+    await readFile(join(cache.rootPath, "commits", commits[0].name), "utf8"),
   ) as { stageId: string };
   return join(
     cache.rootPath,
@@ -379,10 +393,10 @@ Deno.test("SkillMaterializer cold and warm paths preserve authority order, zero 
     const cacheExecutable = join(tree, "bin", "run.sh");
     const firstEntry = join(first.roots[0].rootPath, "SKILL.md");
     const firstExecutable = join(first.roots[0].rootPath, "bin", "run.sh");
-    assertEquals((await Deno.lstat(cacheEntry)).mode! & 0o777, 0o400);
-    assertEquals((await Deno.lstat(cacheExecutable)).mode! & 0o777, 0o500);
-    assertEquals((await Deno.lstat(firstEntry)).mode! & 0o777, 0o600);
-    assertEquals((await Deno.lstat(firstExecutable)).mode! & 0o777, 0o700);
+    assertEquals((await lstat(cacheEntry)).mode! & 0o777, 0o400);
+    assertEquals((await lstat(cacheExecutable)).mode! & 0o777, 0o500);
+    assertEquals((await lstat(firstEntry)).mode! & 0o777, 0o600);
+    assertEquals((await lstat(firstExecutable)).mode! & 0o777, 0o700);
 
     const second = await materializer.prepare(
       successorRequest(fixture),
@@ -391,9 +405,9 @@ Deno.test("SkillMaterializer cold and warm paths preserve authority order, zero 
     assertEquals(fixture.counts.files(), 2);
     assertEquals(fixture.events.slice(-2), ["manifest:4", "manifest:5"]);
     const secondEntry = join(second.roots[0].rootPath, "SKILL.md");
-    const cacheStat = await Deno.lstat(cacheEntry);
-    const firstStat = await Deno.lstat(firstEntry);
-    const secondStat = await Deno.lstat(secondEntry);
+    const cacheStat = await lstat(cacheEntry);
+    const firstStat = await lstat(firstEntry);
+    const secondStat = await lstat(secondEntry);
     assertEquals(cacheStat.nlink, 1);
     assertEquals(firstStat.nlink, 1);
     assertEquals(secondStat.nlink, 1);
@@ -406,13 +420,13 @@ Deno.test("SkillMaterializer cold and warm paths preserve authority order, zero 
       3,
     );
 
-    await Deno.writeTextFile(firstEntry, "attempt-one-mutation\n");
+    await writeFile(firstEntry, "attempt-one-mutation\n");
     assertEquals(
-      await Deno.readTextFile(cacheEntry),
+      await readFile(cacheEntry, "utf8"),
       "# exact worker skill\n",
     );
     assertEquals(
-      await Deno.readTextFile(secondEntry),
+      await readFile(secondEntry, "utf8"),
       "# exact worker skill\n",
     );
     const firstRoot = first.roots[0].rootPath;
@@ -423,7 +437,7 @@ Deno.test("SkillMaterializer cold and warm paths preserve authority order, zero 
     assertEquals(await exists(dirname(firstRoot)), false);
     assertEquals(await exists(dirname(secondRoot)), false);
   } finally {
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
@@ -487,7 +501,9 @@ Deno.test("SkillMaterializer cancels mid-copy and denies lost final authority wi
       "manifest:3",
     ]);
     assertEquals(
-      [...Deno.readDirSync(join(revokedCache.rootPath, "commits"))].length,
+      [...readdirSync(join(revokedCache.rootPath, "commits"), {
+        withFileTypes: true,
+      })].length,
       1,
     );
     assertEquals(
@@ -499,8 +515,8 @@ Deno.test("SkillMaterializer cancels mid-copy and denies lost final authority wi
       0,
     );
   } finally {
-    await Deno.remove(canceledState, { recursive: true });
-    await Deno.remove(revokedState, { recursive: true });
+    await rm(canceledState, { recursive: true });
+    await rm(revokedState, { recursive: true });
   }
 });
 
@@ -530,25 +546,25 @@ for (
       const entry = join(tree, "SKILL.md");
       let expectedCode = "SKILL_CACHE_CONTENT_INVALID";
       if (corruption === "bytes") {
-        const corrupted = await Deno.readFile(entry);
+        const corrupted = await readFile(entry);
         corrupted[0] ^= 0xff;
-        await Deno.chmod(entry, 0o600);
-        await Deno.writeFile(entry, corrupted);
-        await Deno.chmod(entry, 0o400);
+        await chmod(entry, 0o600);
+        await writeFile(entry, corrupted);
+        await chmod(entry, 0o400);
       } else if (corruption === "extra-inventory") {
-        await Deno.writeTextFile(join(tree, "extra.txt"), "extra");
+        await writeFile(join(tree, "extra.txt"), "extra");
         expectedCode = "SKILL_CACHE_INVENTORY_INVALID";
       } else if (corruption === "symlink") {
         const target = join(stateDir, "symlink-target");
-        await Deno.writeTextFile(target, "target");
-        await Deno.remove(entry);
-        await Deno.symlink(target, entry);
+        await writeFile(target, "target");
+        await rm(entry);
+        await symlink(target, entry);
         expectedCode = "SKILL_CACHE_SYMLINK";
       } else if (corruption === "hardlink") {
-        await Deno.link(entry, join(stateDir, "outside-hardlink"));
+        await link(entry, join(stateDir, "outside-hardlink"));
         expectedCode = "SKILL_CACHE_FILE_UNSAFE";
       } else {
-        await Deno.chmod(entry, 0o500);
+        await chmod(entry, 0o500);
         expectedCode = "SKILL_CACHE_FILE_UNSAFE";
       }
       const error = await assertRejects(
@@ -562,7 +578,7 @@ for (
       assertEquals(error.code, expectedCode);
       assertEquals(fixture.counts.files(), 2);
     } finally {
-      await Deno.remove(stateDir, { recursive: true });
+      await rm(stateDir, { recursive: true });
     }
   });
 }
@@ -612,7 +628,7 @@ Deno.test("recovery removes only exact stale owners and preserves active or unkn
     assertEquals(await exists(dirname(foreign.roots[0].rootPath)), true);
     await foreign.release();
   } finally {
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
@@ -639,7 +655,9 @@ Deno.test("cancellation boundaries forbid commit publication and durable pin cre
       "Operation aborted",
     );
     assertEquals(
-      [...Deno.readDirSync(join(beforeCommitCache.rootPath, "commits"))]
+      [...readdirSync(join(beforeCommitCache.rootPath, "commits"), {
+        withFileTypes: true,
+      })]
         .length,
       0,
     );
@@ -672,7 +690,9 @@ Deno.test("cancellation boundaries forbid commit publication and durable pin cre
       "Operation aborted",
     );
     assertEquals(
-      [...Deno.readDirSync(join(beforePinCache.rootPath, "commits"))].length,
+      [...readdirSync(join(beforePinCache.rootPath, "commits"), {
+        withFileTypes: true,
+      })].length,
       1,
     );
     assertEquals(
@@ -684,7 +704,7 @@ Deno.test("cancellation boundaries forbid commit publication and durable pin cre
       0,
     );
   } finally {
-    await Deno.remove(beforeCommitState, { recursive: true });
-    await Deno.remove(beforePinState, { recursive: true });
+    await rm(beforeCommitState, { recursive: true });
+    await rm(beforePinState, { recursive: true });
   }
 });

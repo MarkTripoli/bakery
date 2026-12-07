@@ -14,6 +14,7 @@ import {
   extractDeploymentId,
   parseDeployConfig,
   parseDeploymentList,
+  realRunner,
   redactLine,
   runRollout,
   SERVICE_ORDER,
@@ -1698,4 +1699,14 @@ Deno.test("an explicit inngest request does not repeat the file comparison", asy
   assertEquals((await runRollout(h.deps, h.cfg)).exitCode, 0);
   assertEquals(h.upOrder(), ["inngest", "api", "dispatcher", "web"]);
   assertEquals(filesRequests(h.calls).length, 0);
+});
+
+Deno.test("a command that exits before reading its input still reports its exit code", async () => {
+  const output = await realRunner(
+    "node",
+    ["-e", "process.exit(3)"],
+    20_000,
+    "x".repeat(8 * 1024 * 1024),
+  );
+  assertEquals(output.code, 3);
 });

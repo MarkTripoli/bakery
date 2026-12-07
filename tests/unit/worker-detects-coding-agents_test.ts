@@ -20,6 +20,7 @@ import type {
   WorkerMaintenanceAssignment,
   WorkerMaintenanceReport,
 } from "../../apps/worker/src/types.ts";
+import { rm, writeFile, chmod } from "node:fs/promises";
 
 type AgentKey = AgentProbeTarget["agentKey"];
 type Call = { agentKey: AgentKey; args: string; keepFirstLine: boolean };
@@ -318,14 +319,14 @@ Deno.test("a refresh_inventory request from the server detects the agents again 
       ["succeeded", "inventory_refreshed"],
     ]);
   } finally {
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
 async function program(directory: string, name: string, body: string) {
   const path = join(directory, name);
-  await Deno.writeTextFile(path, `#!/bin/sh\n${body}\n`);
-  await Deno.chmod(path, 0o755);
+  await writeFile(path, `#!/bin/sh\n${body}\n`);
+  await chmod(path, 0o755);
   return path;
 }
 
@@ -390,7 +391,7 @@ Deno.test({
       stopping.abort();
       assertEquals(await stopped, { kind: "missing" });
     } finally {
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   },
 });

@@ -25,6 +25,14 @@ import {
 } from "../../apps/worker/src/session-credential-file.ts";
 import { claudeChildEnvironment } from "../../apps/worker/src/claude-harness.ts";
 import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
+import {
+  rm,
+  writeFile,
+  mkdir,
+  symlink,
+  readFile as readPath,
+  stat as statPath,
+} from "node:fs/promises";
 
 const ATTEMPT = "11111111-1111-4111-8111-111111111111";
 const CREDENTIAL = "session_credential_value_abcdef0123456789";
@@ -50,7 +58,7 @@ async function withStateDir(
   try {
     await work(stateDir);
   } finally {
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -146,21 +154,19 @@ Deno.test("a re-claim replaces the earlier file rather than appending to it", as
 
 Deno.test("a symlink at the credential path is refused, not written through", async () => {
   await withStateDir(async (stateDir) => {
-    // `new Deno.Command`-free setup: create the path as a link to a file outside
-    // the private directory, then ask for the write.
     const target = join(stateDir, "outside");
-    await Deno.writeTextFile(target, "before");
+    await writeFile(target, "before");
     const path = sessionCredentialPath(stateDir, assignmentOf());
     assert(path !== null);
-    await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
-    await Deno.symlink(target, path);
+    await mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+    await symlink(target, path);
     await assertRejects(
       () => writeSessionCredentialFile(stateDir, assignmentOf()),
       Error,
       "SESSION_CREDENTIAL_PATH_UNSAFE",
     );
     // The file the link pointed at is untouched.
-    assertEquals(await Deno.readTextFile(target), "before");
+    assertEquals(await readPath(target, "utf8"), "before");
   });
 });
 
@@ -177,7 +183,7 @@ Deno.test("the file is gone when the attempt ends, however it ended", async () =
       let existsDuring = false;
       const inner: WorkerExecutor = {
         async execute() {
-          existsDuring = await Deno.stat(path).then(() => true).catch(() =>
+          existsDuring = await statPath(path).then(() => true).catch(() =>
             false
           );
           return await ending();
@@ -191,7 +197,7 @@ Deno.test("the file is gone when the attempt ends, however it ended", async () =
       ).catch(() => undefined);
       assert(existsDuring, "the credential was absent while the attempt ran");
       assertEquals(
-        await Deno.stat(path).then(() => "present").catch(() => "gone"),
+        await statPath(path).then(() => "present").catch(() => "gone"),
         "gone",
         "the credential outlived the attempt",
       );
@@ -218,19 +224,17 @@ Deno.test("the attempt's own folders go when its credential goes", async () => {
     // restart. Both folders go with the file; the root stays, because the next
     // attempt writes into it.
     assertEquals(
-      await Deno.stat(fenceDirectory).then(() => "present").catch(() => "gone"),
+      await statPath(fenceDirectory).then(() => "present").catch(() => "gone"),
       "gone",
     );
     assertEquals(
-      await Deno.stat(attemptDirectory).then(() => "present").catch(() =>
+      await statPath(attemptDirectory).then(() => "present").catch(() =>
         "gone"
       ),
       "gone",
     );
     assertEquals(
-      await Deno.stat(credentialsRoot).then(() => "present").catch(() =>
-        "gone"
-      ),
+      await statPath(credentialsRoot).then(() => "present").catch(() => "gone"),
       "present",
     );
   });
@@ -243,10 +247,10 @@ Deno.test("removal leaves a folder alone that another attempt still uses", async
     await writeSessionCredentialFile(stateDir, assignmentOf());
     // A sibling at the same fence: the folder is not this attempt's to remove.
     const sibling = `${first.slice(0, first.lastIndexOf("/"))}/other`;
-    await Deno.writeTextFile(sibling, "another attempt");
+    await writeFile(sibling, "another attempt");
     await removeSessionCredentialFile(first);
     assertEquals(
-      await Deno.stat(sibling).then(() => "present").catch(() => "gone"),
+      await statPath(sibling).then(() => "present").catch(() => "gone"),
       "present",
       "a folder another attempt still uses was removed",
     );
@@ -263,7 +267,7 @@ Deno.test("a worker that starts after a crash clears stale credentials", async (
     );
     await wrapped.initialize?.();
     assertEquals(
-      await Deno.stat(stale).then(() => "present").catch(() => "gone"),
+      await statPath(stale).then(() => "present").catch(() => "gone"),
       "gone",
       "a killed worker's credential survived the next start",
     );
@@ -279,7 +283,7 @@ Deno.test("clearing is idempotent and refuses nothing it should delete", async (
     await removeSessionCredentialFile(path); // twice is fine
     await clearSessionCredentials(stateDir);
     assertEquals(
-      await Deno.stat(path).then(() => "present").catch(() => "gone"),
+      await statPath(path).then(() => "present").catch(() => "gone"),
       "gone",
     );
   });

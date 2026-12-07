@@ -6,10 +6,11 @@
 import { mkdtempSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
 
 Deno.test("waits for the runner to forward a termination signal", async () => {
   mkdtempSync(join(tmpdir(), "bakery-fixture-signal-"));
-  writeFileSync(join(tmpdir(), "ready.partial"), String(Deno.pid));
+  writeFileSync(join(tmpdir(), "ready.partial"), String(process.pid));
   renameSync(join(tmpdir(), "ready.partial"), join(tmpdir(), "ready"));
   await new Promise((resolve) => setTimeout(resolve, 60_000));
 });

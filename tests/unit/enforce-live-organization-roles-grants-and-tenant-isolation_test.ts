@@ -73,6 +73,7 @@ import {
 import transport from "../../docs/technical-design/transport-schemas.json" with {
   type: "json",
 };
+import { readFile } from "node:fs/promises";
 
 const organizationA = "00000000-0000-4000-8000-00000000000a";
 const principalId = asPrincipalId("00000000-0000-4000-8000-000000000001");
@@ -722,7 +723,7 @@ Deno.test("effective access lists every role permission without truncation", () 
 
 Deno.test("generated catalog literal types match the catalog", async () => {
   assertEquals(
-    await Deno.readTextFile(CATALOG_LITERALS_PATH),
+    await readFile(CATALOG_LITERALS_PATH, "utf8"),
     renderCatalogLiterals(),
   );
 });

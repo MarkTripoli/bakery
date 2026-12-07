@@ -1,20 +1,17 @@
 import { assertEquals } from "@std/assert";
+import { spawnSync } from "node:child_process";
 
-Deno.test("browser selection, core reporter and workflow coverage contract", async () => {
-  const result = await new Deno.Command("node", {
-    args: [
-      "--test",
-      "tests/unit/browser-gates.node.mjs",
-      "tests/unit/browser-workflow.node.mjs",
-      "tests/unit/browser-ordering.node.mjs",
-    ],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+Deno.test("browser selection, core reporter and workflow coverage contract", () => {
+  const result = spawnSync("node", [
+    "--test",
+    "tests/unit/browser-gates.node.mjs",
+    "tests/unit/browser-workflow.node.mjs",
+    "tests/unit/browser-ordering.node.mjs",
+  ], { encoding: "utf8" });
   assertEquals(
-    result.code,
+    result.status,
     0,
-    new TextDecoder().decode(result.stdout) +
-      new TextDecoder().decode(result.stderr),
+    result.stdout +
+      result.stderr,
   );
 });

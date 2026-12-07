@@ -30,6 +30,7 @@ import { runContractQuality } from "../../packages/lint/src/run-plugin.ts";
 import {
   isApprovedCompatibilityMigration,
 } from "../../scripts/generate-contracts.ts";
+import { readFile } from "node:fs/promises";
 
 function parseStrictJson(source: string): unknown {
   let offset = 0;
@@ -135,7 +136,7 @@ const transportSchemaPath = new URL(
 
 Deno.test("authored transport schema has no duplicate JSON object keys", async () => {
   const source = parseStrictJson(
-    await Deno.readTextFile(transportSchemaPath),
+    await readFile(transportSchemaPath, "utf8"),
   ) as typeof transport;
   generateContracts(source);
 });

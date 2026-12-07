@@ -1,7 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 
-const script = await Deno.readTextFile(
+const script = await readFile(
   new URL("../../scripts/ci/ensure-postgres-client.sh", import.meta.url),
+  "utf8",
 );
 
 function lines(pattern: RegExp): string[] {

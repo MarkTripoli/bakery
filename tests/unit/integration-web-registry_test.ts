@@ -12,6 +12,7 @@ import type { ProviderWebModule } from "@bakery/integration-sdk/web";
 import type { ProviderManifest } from "@bakery/integration-sdk/provider";
 import { catalogs, createTranslator, englishCatalog } from "@bakery/i18n";
 import { supportedLocales } from "@bakery/i18n";
+import { readdir } from "node:fs/promises";
 
 /**
  * The web registry is the one web file that may import a provider `/web` entry
@@ -38,8 +39,8 @@ import { supportedLocales } from "@bakery/i18n";
 async function packagedProviders(): Promise<string[]> {
   const slugs: string[] = [];
   const root = new URL("../../packages/", import.meta.url);
-  for await (const entry of Deno.readDir(root)) {
-    if (!entry.isDirectory) continue;
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
     const match = /^integration-(.+)$/.exec(entry.name);
     if (match === null) continue;
     for await (
@@ -53,9 +54,9 @@ async function packagedProviders(): Promise<string[]> {
 
 async function* walk(dir: URL): AsyncGenerator<string> {
   try {
-    for await (const entry of Deno.readDir(dir)) {
-      if (entry.isFile) yield entry.name;
-      else if (entry.isDirectory) yield* walk(new URL(`${entry.name}/`, dir));
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (entry.isFile()) yield entry.name;
+      else if (entry.isDirectory()) yield* walk(new URL(`${entry.name}/`, dir));
     }
   } catch {
     // A package with no web tier is a package with nothing to render.

@@ -7,6 +7,8 @@ import {
   digestArtifacts,
   evidenceInputFrom,
 } from "../../scripts/ci/write-evidence.ts";
+import { writeFile, rm, stat, mkdir, readFile } from "node:fs/promises";
+import process from "node:process";
 
 const candidateSha = "a".repeat(40);
 const baseSha = "b".repeat(40);
@@ -69,7 +71,7 @@ Deno.test("digestArtifacts hashes a real file and flags an absent one", async ()
   const directory = await Deno.makeTempDir();
   try {
     const filePath = `${directory}/artifact.json`;
-    await Deno.writeTextFile(filePath, '{"ok":true}');
+    await writeFile(filePath, '{"ok":true}');
     const declaration = await digestArtifacts([
       filePath,
       `${directory}/missing.json`,
@@ -78,7 +80,7 @@ Deno.test("digestArtifacts hashes a real file and flags an absent one", async ()
     assertMatch(present, new RegExp(`^${filePath}:[0-9a-f]{64}$`));
     assertEquals(absent, `${directory}/missing.json:missing`);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -90,8 +92,8 @@ Deno.test("digestArtifacts hands off each present artifact under the handoff dir
       [path, "scripts/ci/absent.json"],
       handoff,
     );
-    const copy = await Deno.readFile(`${handoff}/${path}`);
-    assertEquals(copy, await Deno.readFile(path));
+    const copy = await readFile(`${handoff}/${path}`);
+    assertEquals(copy, await readFile(path));
     const digest = await crypto.subtle.digest("SHA-256", copy);
     const hex = Array.from(new Uint8Array(digest)).map((byte) =>
       byte.toString(16).padStart(2, "0")
@@ -101,11 +103,11 @@ Deno.test("digestArtifacts hands off each present artifact under the handoff dir
       `${path}:${hex},scripts/ci/absent.json:missing`,
     );
     assertEquals(
-      await Deno.stat(`${handoff}/scripts/ci/absent.json`).catch(() => null),
+      await stat(`${handoff}/scripts/ci/absent.json`).catch(() => null),
       null,
     );
   } finally {
-    await Deno.remove(handoff, { recursive: true });
+    await rm(handoff, { recursive: true });
   }
 });
 
@@ -113,7 +115,7 @@ Deno.test("digestArtifacts hands off each present artifact under the handoff dir
 // exactly what the trusted evaluator accepts when the policy lists all four.
 Deno.test("digestArtifacts declaration for the auth and enterprise set round-trips through evaluateArtifacts", async () => {
   const work = await Deno.makeTempDir();
-  const previous = Deno.cwd();
+  const previous = process.cwd();
   try {
     const documents: Record<string, unknown> = {
       "artifacts/ui-baseline/runtime/manifest.json": {
@@ -141,19 +143,19 @@ Deno.test("digestArtifacts declaration for the auth and enterprise set round-tri
         coverage: { expected: 1, failed: 0, blocked: 0, missing: [] },
       },
     };
-    Deno.chdir(work);
+    process.chdir(work);
     for (const [path, document] of Object.entries(documents)) {
-      await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), {
+      await mkdir(path.slice(0, path.lastIndexOf("/")), {
         recursive: true,
       });
-      await Deno.writeTextFile(path, JSON.stringify(document));
+      await writeFile(path, JSON.stringify(document));
     }
     const declaration = await digestArtifacts(
       Object.keys(documents),
       `${work}/handoff`,
     );
-    await Deno.mkdir(`${work}/evidence`);
-    await Deno.writeTextFile(
+    await mkdir(`${work}/evidence`);
+    await writeFile(
       `${work}/evidence/ui_paper.txt`,
       `artifacts=${declaration}\n`,
     );
@@ -192,7 +194,7 @@ Deno.test("digestArtifacts declaration for the auth and enterprise set round-tri
       [],
     );
   } finally {
-    Deno.chdir(previous);
-    await Deno.remove(work, { recursive: true });
+    process.chdir(previous);
+    await rm(work, { recursive: true });
   }
 });

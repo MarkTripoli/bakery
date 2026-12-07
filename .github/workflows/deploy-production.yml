@@ -55,9 +55,6 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         if: env.DEPLOY_ACTION == 'deploy'
         with: { version: "12.23.0" }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        if: env.DEPLOY_ACTION == 'deploy'
-        with: { deno-version: v2.9.8 }
       - name: Install locked ARM dependencies
         if: env.DEPLOY_ACTION == 'deploy'
         run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile

@@ -1,12 +1,6 @@
 /**
  * Deploys one main SHA to the hosted QA project on Railway and proves it.
  *
- * Run by `.github/workflows/deploy-qa.yml` after a green main CI run:
- *
- *   deno run --allow-run=railway,curl \
- *     --allow-env=RAILWAY_TOKEN,GITHUB_TOKEN,GITHUB_REPOSITORY,QA_URL,RAILWAY_QA_... \
- *     scripts/deploy/railway-deploy.ts --sha <40-hex> [--include-inngest] [--force]
- *
  * All logic lives here so the unit test can drive it with a fake runner:
  *   1. SHA must be on `main` (compare API).
  *   2. Containment guard: skip when the deployed /health/ready version already
@@ -39,6 +33,10 @@
  * Never prints environment values. Log tails are redacted and neutralised
  * against workflow-command injection.
  */
+
+import { Buffer } from "node:buffer";
+import { spawn } from "node:child_process";
+import process from "node:process";
 
 export const SERVICE_ORDER = ["inngest", "api", "dispatcher", "web"] as const;
 export type ServiceName = (typeof SERVICE_ORDER)[number];
@@ -1204,44 +1202,43 @@ export const realClock: Clock = {
     new Promise((resolve) => setTimeout(resolve, milliseconds)),
 };
 
-export const realRunner: CommandRunner = async (
-  command,
-  args,
-  timeoutMs,
-  stdin,
-) => {
-  try {
-    const child = new Deno.Command(command, {
-      args: [...args],
-      stdin: stdin === undefined ? "null" : "piped",
-      stdout: "piped",
-      stderr: "piped",
-      signal: AbortSignal.timeout(timeoutMs),
-    }).spawn();
-    if (stdin !== undefined) {
-      const writer = child.stdin.getWriter();
-      await writer.write(new TextEncoder().encode(stdin));
-      await writer.close();
+export const realRunner: CommandRunner = (command, args, timeoutMs, stdin) =>
+  new Promise((resolve) => {
+    const failed = (reason: unknown) =>
+      resolve({
+        code: 124,
+        stdout: "",
+        stderr: reason instanceof Error ? reason.name : "spawn failed",
+      });
+    try {
+      const child = spawn(command, [...args], {
+        stdio: [stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const stdout: Buffer[] = [];
+      const stderr: Buffer[] = [];
+      child.stdout?.on("data", (chunk: Buffer) => stdout.push(chunk));
+      child.stderr?.on("data", (chunk: Buffer) => stderr.push(chunk));
+      child.on("error", failed);
+      child.on("close", (code) =>
+        resolve({
+          code: code ?? 124,
+          stdout: Buffer.concat(stdout).toString("utf8"),
+          stderr: Buffer.concat(stderr).toString("utf8"),
+        }));
+      child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE") failed(error);
+      });
+      if (stdin !== undefined) child.stdin?.end(stdin);
+    } catch (error) {
+      failed(error);
     }
-    const output = await child.output();
-    return {
-      code: output.code,
-      stdout: new TextDecoder().decode(output.stdout),
-      stderr: new TextDecoder().decode(output.stderr),
-    };
-  } catch (error) {
-    return {
-      code: 124,
-      stdout: "",
-      stderr: error instanceof Error ? error.name : "spawn failed",
-    };
-  }
-};
+  });
 
 export async function main(args: readonly string[]): Promise<number> {
   let config: DeployConfig;
   try {
-    config = parseDeployConfig(args, (name) => Deno.env.get(name));
+    config = parseDeployConfig(args, (name) => process.env[name]);
   } catch (error) {
     if (error instanceof DeployConfigError) {
       console.error(`::error::${error.message}`);
@@ -1257,4 +1254,4 @@ export async function main(args: readonly string[]): Promise<number> {
   return result.exitCode;
 }
 
-if (import.meta.main) Deno.exit(await main(Deno.args));
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

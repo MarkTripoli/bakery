@@ -12,6 +12,7 @@ import { makeRepositoryCheckDirectory } from "../../apps/server/src/platform/ser
 import { sourceStillTrusted } from "../../apps/server/src/modules/projects/inspection-publication.ts";
 import type { RepositoryInspectionJobInput } from "../../packages/contracts/src/repository-inspection.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
+import { mkdir, rm, open } from "node:fs/promises";
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -89,30 +90,27 @@ Deno.test("a snapshot pack stopped at the 256 MiB write cap reads as too large, 
   const directory = await Deno.makeTempDir();
   try {
     assertEquals(await packReachedSizeCap(directory), false);
-    await Deno.mkdir(`${directory}/objects/pack`, { recursive: true });
+    await mkdir(`${directory}/objects/pack`, { recursive: true });
     const pack = `${directory}/objects/pack/tmp_pack_abc123`;
-    const file = await Deno.open(pack, { create: true, write: true });
+    const file = await open(pack, "w");
     await file.truncate(SNAPSHOT_PACK_BYTES - 1);
     assertEquals(await packReachedSizeCap(directory), false);
     await file.truncate(SNAPSHOT_PACK_BYTES);
-    file.close();
+    await file.close();
     assertEquals(await packReachedSizeCap(directory), true);
     assertEquals(SNAPSHOT_PACK_BYTES, 268_435_456);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
 async function fetchReasonWithPackOf(packBytes: number): Promise<unknown> {
   const makeCheckDirectory = async () => {
     const directory = await makeRepositoryCheckDirectory();
-    await Deno.mkdir(`${directory}/objects/pack`, { recursive: true });
-    const pack = await Deno.open(
-      `${directory}/objects/pack/tmp_pack_stopped`,
-      { create: true, write: true },
-    );
+    await mkdir(`${directory}/objects/pack`, { recursive: true });
+    const pack = await open(`${directory}/objects/pack/tmp_pack_stopped`, "w");
     await pack.truncate(packBytes);
-    pack.close();
+    await pack.close();
     return directory;
   };
   const error = await assertRejects(

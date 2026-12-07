@@ -14,6 +14,8 @@ import {
   type OrganizationBlobStore,
   SkillFileStoreError,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
+import { rm, writeFile, chmod } from "node:fs/promises";
+import process from "node:process";
 
 const VERSION_ID = "00000000-0000-4000-8000-0000000000c1";
 const BLOB_ID = "00000000-0000-4000-8000-0000000000d1";
@@ -167,7 +169,7 @@ async function withStoredFile(
       `${root}/${blobObjectKey(ORGANIZATION, sha256)}`,
     );
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 }
 
@@ -179,9 +181,9 @@ for (const [damage, apply] of DAMAGE) {
     ] as const
   ) {
     Deno.test(`a stored file of ${span} that was ${damage} is refused as a mismatch`, async () => {
-      if (Deno.build.os !== "linux") return;
+      if (process.platform !== "linux") return;
       await withStoredFile(bytes, async (store, stored, path) => {
-        await Deno.writeFile(path, apply(bytes));
+        await writeFile(path, apply(bytes));
         const failure = await assertRejects(
           () => readBlobBody(store, ORGANIZATION, stored),
           StandardError,
@@ -193,10 +195,10 @@ for (const [damage, apply] of DAMAGE) {
 }
 
 Deno.test("a stored file that was deleted is refused as a mismatch", async () => {
-  if (Deno.build.os !== "linux") return;
+  if (process.platform !== "linux") return;
   const bytes = new TextEncoder().encode("a small stored file");
   await withStoredFile(bytes, async (store, stored, path) => {
-    await Deno.remove(path);
+    await rm(path);
     const failure = await assertRejects(
       () => readBlobBody(store, ORGANIZATION, stored),
       StandardError,
@@ -206,10 +208,10 @@ Deno.test("a stored file that was deleted is refused as a mismatch", async () =>
 });
 
 Deno.test("a stored file the store refuses for its permissions is not called a mismatch", async () => {
-  if (Deno.build.os !== "linux") return;
+  if (process.platform !== "linux") return;
   const bytes = new TextEncoder().encode("a small stored file");
   await withStoredFile(bytes, async (store, stored, path) => {
-    await Deno.chmod(path, 0o644);
+    await chmod(path, 0o644);
     const failure = await assertRejects(
       () => readBlobBody(store, ORGANIZATION, stored),
       SkillFileStoreError,

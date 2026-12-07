@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
 import { join } from "node:path";
 import { harnessCredentialSecrets } from "../../apps/worker/src/harness-common.ts";
+import { rm, writeFile, symlink, mkdir } from "node:fs/promises";
 
 const TOKEN_A = "sk-ant-oat01-SYNTHETIC-aaaaaaaaaaaaaaaaaaaa";
 const TOKEN_B = "sk-ant-ort01-SYNTHETIC-bbbbbbbbbbbbbbbbbbbb";
@@ -14,7 +15,7 @@ async function withDirectory(
   try {
     await body(directory);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }
 
@@ -30,7 +31,7 @@ Deno.test("a missing credential file yields no secrets and does not throw (#430)
 Deno.test("nested tokens are collected; short, whitespace and non-string values are skipped (#430)", async () => {
   await withDirectory(async (directory) => {
     const file = join(directory, "creds.json");
-    await Deno.writeTextFile(
+    await writeFile(
       file,
       JSON.stringify({
         claudeAiOauth: {
@@ -56,21 +57,21 @@ Deno.test("nested tokens are collected; short, whitespace and non-string values 
 Deno.test("an unreadable credential file fails closed without leaking a value (#430)", async () => {
   await withDirectory(async (directory) => {
     const real = join(directory, "real.json");
-    await Deno.writeTextFile(real, JSON.stringify({ token: TOKEN_A }));
+    await writeFile(real, JSON.stringify({ token: TOKEN_A }));
     const cases: Array<[string, () => Promise<string>]> = [
       ["symlink", async () => {
         const link = join(directory, "link.json");
-        await Deno.symlink(real, link);
+        await symlink(real, link);
         return link;
       }],
       ["directory", async () => {
         const dir = join(directory, "dir.json");
-        await Deno.mkdir(dir);
+        await mkdir(dir);
         return dir;
       }],
       ["oversized", async () => {
         const big = join(directory, "big.json");
-        await Deno.writeTextFile(
+        await writeFile(
           big,
           JSON.stringify({ token: TOKEN_A, pad: "p".repeat(70 * 1024) }),
         );
@@ -78,12 +79,12 @@ Deno.test("an unreadable credential file fails closed without leaking a value (#
       }],
       ["malformed", async () => {
         const bad = join(directory, "bad.json");
-        await Deno.writeTextFile(bad, `not json ${TOKEN_A}`);
+        await writeFile(bad, `not json ${TOKEN_A}`);
         return bad;
       }],
       ["too deep", async () => {
         const deep = join(directory, "deep.json");
-        await Deno.writeTextFile(
+        await writeFile(
           deep,
           JSON.stringify({
             a: { b: { c: { d: { e: { f: { t: TOKEN_A } } } } } },
@@ -93,7 +94,7 @@ Deno.test("an unreadable credential file fails closed without leaking a value (#
       }],
       ["too many leaves", async () => {
         const many = join(directory, "many.json");
-        await Deno.writeTextFile(
+        await writeFile(
           many,
           JSON.stringify({
             token: TOKEN_A,
@@ -118,7 +119,7 @@ Deno.test("an unreadable credential file fails closed without leaking a value (#
 Deno.test("more than 4 KiB of secrets fails closed (#430)", async () => {
   await withDirectory(async (directory) => {
     const file = join(directory, "creds.json");
-    await Deno.writeTextFile(
+    await writeFile(
       file,
       JSON.stringify({ a: "a".repeat(2_500), b: "b".repeat(2_500) }),
     );

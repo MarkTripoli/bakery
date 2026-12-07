@@ -309,17 +309,17 @@ for p in /proc/[0-9]*; do
   [ -r "$p/cmdline" ] || continue
   cmd=$(tr '\0' ' ' < "$p/cmdline" 2> /dev/null) || continue
   case "$cmd" in
-    *"deno run"*src/dispatch.ts*)
+    *"node "*run-dispatch.ts* | *"node "*src/dispatch.ts*)
       case "$cmd" in *run-dispatch.ts*) role=launcher ;; *) role=child ;; esac
-      count=$(tr '\0' '\n' < "$p/environ" 2> /dev/null | grep -c '^DENO_DIR=/deno-dir$')
-      printf '%s pid=%s deno_dir=%s\n' "$role" "${p#/proc/}" "$count"
+      count=$(tr '\0' '\n' < "$p/environ" 2> /dev/null | grep -c '^DATABASE_URL=')
+      printf '%s pid=%s database_url=%s\n' "$role" "${p#/proc/}" "$count"
       ;;
   esac
 done
 EOS
 )"
   printf '%s\n' "$scan" > "$evidence/outputs/dispatcher-processes.txt"
-  expect_match "dispatcher child process exists with DENO_DIR=/deno-dir" "$scan" 'child pid=[0-9]+ deno_dir=1'
+  expect_match "dispatcher child process exists without DATABASE_URL" "$scan" 'child pid=[0-9]+ database_url=0'
   expect_match "dispatcher launcher process exists" "$scan" 'launcher pid=[0-9]+'
   local id up_epoch now restarts running started0 started1
   id="$(dc ps -q dispatcher)"
@@ -760,16 +760,15 @@ step_browser() {
 
 step_isolation() {
   local out
-  out="$(dc exec -T -w /workspace/apps/server api deno run --cached-only --no-prompt \
-    --allow-read=/workspace --allow-env --allow-sys=uid,statfs,osRelease \
-    --allow-run=/workspace/infra/server-exec/draft-systemd.mjs - << 'EOS' 2>&1
+  out="$(dc exec -T -w /workspace/apps/server api node --permission \
+    --allow-fs-read=/workspace --allow-child-process \
+    --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --input-type=module - << 'EOS' 2>&1
 import { createDraftIsolation } from "file:///workspace/apps/server/src/modules/knowledge/draft-isolation.ts";
 try {
   await createDraftIsolation().initialize("x");
   console.log(JSON.stringify({ outcome: "unexpected-success" }));
 } catch (error) {
-  const e = error as { name?: string; kind?: string; message?: string };
-  console.log(JSON.stringify({ outcome: "error", name: e.name, kind: e.kind, message: e.message }));
+  console.log(JSON.stringify({ outcome: "error", name: error.name, kind: error.kind, message: error.message }));
 }
 EOS
 )"
@@ -813,8 +812,8 @@ done
 EOS
 )"
   printf '%s\n' "$scan" > "$evidence/outputs/api-process-env-names.txt"
-  expect_match "container PID 1 is tini, not the Deno base entrypoint" "$(grep -E '^PROCESS 1 ' <<< "$scan")" '^PROCESS 1 /tini -s -- deno run .*src/main.ts'
-  expect_match "api server process is deno run ... src/main.ts" "$(grep -E '^PROCESS [0-9]+ deno run .*src/main.ts' <<< "$scan" | head -n 1)" 'PROCESS [0-9]+ deno run .*src/main.ts'
+  expect_match "container PID 1 is tini wrapping the server" "$(grep -E '^PROCESS 1 ' <<< "$scan")" '^PROCESS 1 /tini -s -- .*src/main.ts'
+  expect_match "api server process is node --permission ... src/main.ts" "$(grep -E '^PROCESS [0-9]+ .*/node --permission .*src/main.ts' <<< "$scan" | head -n 1)" 'PROCESS [0-9]+ .*/node --permission .*src/main.ts'
   expect_eq "PID 1 environment holds BAKERY_SECRETS_KEY_FILE" "$(grep -x 'ENV 1 BAKERY_SECRETS_KEY_FILE' <<< "$scan")" 'ENV 1 BAKERY_SECRETS_KEY_FILE'
   for name in "${forbidden_names[@]}"; do
     grep -q -E "^ENV [0-9]+ ${name}\$" <<< "$scan" && forbidden_all+="$name "

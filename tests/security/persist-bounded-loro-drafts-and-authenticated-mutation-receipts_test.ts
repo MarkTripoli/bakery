@@ -1229,6 +1229,20 @@ exec "$@"`,
       "HOST_ISOLATION_UNAVAILABLE",
     );
     assertEquals(error.kind, "unavailable");
+
+    await Deno.writeTextFile(`${directory}no-systemd`, "#!/bin/sh\nexit 69\n", {
+      mode: 0o755,
+    });
+    const refused = await assertRejects(
+      () =>
+        createDraftIsolation({
+          ...boundary,
+          systemctlPath: `${directory}no-systemd`,
+        }).initialize("x"),
+      DraftIsolationError,
+      "HOST_ISOLATION_UNAVAILABLE",
+    );
+    assertEquals(refused.kind, "unavailable");
   } finally {
     await Deno.remove(directory, { recursive: true });
   }

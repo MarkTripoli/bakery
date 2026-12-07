@@ -386,7 +386,7 @@ function stuckChild(
   });
   const start = (() =>
     Promise.resolve({
-      child: { stdout, status, pid: 0 } as unknown as Deno.ChildProcess,
+      child: { stdout, status, pid: 0 },
       stop: {
         kill: (signal: string) => {
           signals.push(signal);
@@ -523,7 +523,7 @@ Deno.test("signalProcessGroup: an empty group is confirmed and the helper is not
     "SIGKILL",
     "/nonexistent/kill",
     () => {
-      throw new Deno.errors.NotFound("no such process");
+      throw Object.assign(new Error("no such process"), { code: "ESRCH" });
     },
   );
   assertEquals(result, { status: "confirmed", via: "deno-kill" });
@@ -554,7 +554,7 @@ Deno.test("signalProcessGroup: without the broad run grant the kill helper signa
       }
       assert(childPid !== "", "the group never started");
       const denied = () => {
-        throw new Deno.errors.PermissionDenied("run access");
+        throw Object.assign(new Error("run access"), { code: "EPERM" });
       };
       const result = await signalProcessGroup(
         leader.pid!,
@@ -590,7 +590,7 @@ Deno.test("signalProcessGroup: the helper sends the signal it was asked for, so 
     const leader = spawn(launch.command, launch.args, { stdio: "ignore" });
     const leaderExit = new Promise((resolve) => leader.once("exit", resolve));
     const denied = () => {
-      throw new Deno.errors.PermissionDenied("run access");
+      throw Object.assign(new Error("run access"), { code: "EPERM" });
     };
     for (let waited = 0; waited < 10_000; waited += 25) {
       if (await readPid(`${dir}/leader.pid`) !== "") break;
@@ -631,7 +631,7 @@ Deno.test("signalProcessGroup: the helper reports an already empty group as conf
   const pid = finished.pid!;
   await new Promise((resolve) => finished.once("exit", resolve));
   const denied = () => {
-    throw new Deno.errors.PermissionDenied("run access");
+    throw Object.assign(new Error("run access"), { code: "EPERM" });
   };
   assertEquals(
     await signalProcessGroup(pid, "SIGKILL", "/usr/bin/kill", denied),
@@ -644,7 +644,7 @@ Deno.test("signalProcessGroup: the helper reports an already empty group as conf
 
 Deno.test("signalProcessGroup: a helper that is missing is reported as unconfirmed, never as a success", async () => {
   const denied = () => {
-    throw new Deno.errors.PermissionDenied("run access");
+    throw Object.assign(new Error("run access"), { code: "EPERM" });
   };
   assertEquals(
     await signalProcessGroup(4242, "SIGKILL", "/nonexistent/kill", denied),

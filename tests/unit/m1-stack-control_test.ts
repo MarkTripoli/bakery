@@ -19,6 +19,8 @@ import {
   stackSecretValues,
   stateScriptEnvironment,
 } from "../../apps/web/tests/helpers/m1-stack-env.ts";
+import { writeFile, rm, readFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 
 const OWNER_PASSWORD = "owner-pw-0123456789";
 const AUTH_SECRET = "auth-secret-secret-secret-0123456789";
@@ -69,13 +71,13 @@ async function withControls(
   const original = { ...runtime };
   const calls: Call[] = [];
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       `${state}/stack.env`,
       Object.entries(stackEnv()).map(([key, value]) => `${key}=${value}`)
         .join("\n") + "\n",
     );
-    await Deno.writeTextFile(`${state}/worker-launch.sh`, "#!/bin/sh\n");
-    await Deno.writeTextFile(`${state}/worker-kill.sh`, "#!/bin/sh\n");
+    await writeFile(`${state}/worker-launch.sh`, "#!/bin/sh\n");
+    await writeFile(`${state}/worker-kill.sh`, "#!/bin/sh\n");
     runtime.env = () => ({
       BAKERY_M1_STATE_DIR: state,
       BAKERY_M1_COMPOSE_PROJECT: "bakery-m1-test",
@@ -96,7 +98,7 @@ async function withControls(
     await work(state, calls);
   } finally {
     Object.assign(runtime, original);
-    await Deno.remove(state, { recursive: true });
+    await rm(state, { recursive: true });
   }
 }
 
@@ -136,7 +138,9 @@ Deno.test("every control refuses to run without BAKERY_REAL_API_M1=1", async () 
         "M1_STACK_CONTROL_DISABLED:killWorker",
       );
       assertEquals(calls, [], "nothing was spawned");
-      const written = [...Deno.readDirSync(state)].map((entry) => entry.name);
+      const written = [...readdirSync(state, { withFileTypes: true })].map((
+        entry,
+      ) => entry.name);
       assert(!written.includes("fault-log.txt"), "nothing was logged");
     },
   );
@@ -192,7 +196,7 @@ Deno.test("the worker launcher and killer run with the allow-listed environment"
         "unix:path=/run/user/1000/bus",
       );
     }
-    const log = await Deno.readTextFile(`${state}/fault-log.txt`);
+    const log = await readFile(`${state}/fault-log.txt`, "utf8");
     assert(log.includes("done worker-launch.sh exit=0"));
     assert(log.includes("done worker-kill.sh exit=0"));
   });
@@ -227,7 +231,7 @@ Deno.test("a failing child's stderr is scrubbed from the fault log and the throw
       ),
     );
   await withControls({ BAKERY_REAL_API_M1: "1" }, leaking, async (state) => {
-    await Deno.writeTextFile(`${state}/enrollment-token`, "token-0123456789\n");
+    await writeFile(`${state}/enrollment-token`, "token-0123456789\n");
     const secrets = [
       DATABASE_PASSWORD,
       AUTH_SECRET,
@@ -246,7 +250,7 @@ Deno.test("a failing child's stderr is scrubbed from the fault log and the throw
     ) {
       errors.push(await assertRejects(attempt, Error));
     }
-    const log = await Deno.readTextFile(`${state}/fault-log.txt`);
+    const log = await readFile(`${state}/fault-log.txt`, "utf8");
     assert(log.includes("[redacted]"), "the scrub left its marker");
     assert(log.includes("FAILED"), "the failure was logged");
     for (const secret of secrets) {
@@ -268,7 +272,7 @@ Deno.test("a wait-ready timeout scrubs a secret carried in the URL", async () =>
       "M1_WAIT_READY_TIMEOUT",
     );
     assert(!error.message.includes(AUTH_SECRET));
-    const log = await Deno.readTextFile(`${state}/fault-log.txt`);
+    const log = await readFile(`${state}/fault-log.txt`, "utf8");
     assert(!log.includes(AUTH_SECRET));
     assert(log.includes("[redacted]"));
   });
@@ -294,7 +298,7 @@ Deno.test("the expiry step keeps one fault-log line shape", async () => {
       assertEquals(calls[0].file, "node");
       assertEquals(calls[0].env.DATABASE_URL, stackEnv().DATABASE_URL);
       assert(!calls[0].args.join(" ").includes(DATABASE_PASSWORD));
-      const lines = (await Deno.readTextFile(`${state}/fault-log.txt`)).split(
+      const lines = (await readFile(`${state}/fault-log.txt`, "utf8")).split(
         "\n",
       ).filter((entry) => entry.includes(" forceApprovalExpiry "));
       assertEquals(lines.length, 1);
@@ -335,7 +339,7 @@ Deno.test("the first-admin step passes the password by environment and logs a JS
         "http://127.0.0.1:41000",
       );
       assert(!calls[0].args.join(" ").includes(OWNER_PASSWORD));
-      const log = await Deno.readTextFile(`${state}/fault-log.txt`);
+      const log = await readFile(`${state}/fault-log.txt`, "utf8");
       const line = log.split("\n").find((entry) => entry.includes('{"m1"'))!;
       const record = JSON.parse(line.slice(line.indexOf('{"m1"')));
       assertEquals(record.name, "first-admin-createsuperuser");
@@ -354,7 +358,7 @@ Deno.test("the first-admin step passes the password by environment and logs a JS
       Error,
     );
     assert(!error.message.includes(OWNER_PASSWORD));
-    const log = await Deno.readTextFile(`${state}/fault-log.txt`);
+    const log = await readFile(`${state}/fault-log.txt`, "utf8");
     assert(!log.includes(OWNER_PASSWORD));
     assert(log.includes('"exitCode":1'));
   });
@@ -418,7 +422,7 @@ Deno.test("the coordinator model read is read only and returns what the database
         "coordinator-models",
         APPROVAL_ID,
       ]);
-      const log = await Deno.readTextFile(`${state}/fault-log.txt`);
+      const log = await readFile(`${state}/fault-log.txt`, "utf8");
       assert(log.includes("coordinatorModels"));
       assert(log.includes("claude-sonnet-5-5"));
     },
@@ -478,7 +482,7 @@ Deno.test("the helpers' own fault-log lines are operator steps the orchestrator 
   await withControls({ BAKERY_REAL_API_M1: "1" }, run, async (state) => {
     await createFirstAdmin("owner@example.test", OWNER_PASSWORD);
     await forceApprovalExpiry(APPROVAL_ID);
-    const steps = (await Deno.readTextFile(`${state}/fault-log.txt`)).split(
+    const steps = (await readFile(`${state}/fault-log.txt`, "utf8")).split(
       "\n",
     )
       .map((line) => parseOperatorStepLine(line))

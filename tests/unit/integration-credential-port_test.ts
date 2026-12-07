@@ -10,6 +10,7 @@ import {
 import type { AppCredentials } from "../../apps/server/src/modules/integrations/callbacks.ts";
 import type { TokenTarget } from "../../apps/server/src/modules/integrations/token-broker.ts";
 import { createFetchGitHubAppClient } from "../../apps/server/src/modules/integrations/github-app.ts";
+import { readFile } from "node:fs/promises";
 
 /**
  * The production credential store.
@@ -407,11 +408,12 @@ Deno.test("the provider request port is assembled WITH a credential store", () =
 Deno.test("createBroker has a production caller", async () => {
   // A source-level assertion, because the defect being fixed is precisely an
   // absence: a green suite that never notices nothing calls the sender.
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL(
       "../../apps/server/src/modules/integrations/credential-port.ts",
       import.meta.url,
     ),
+    "utf8",
   );
   assert(
     /createBroker\(\{/.test(source),
@@ -428,8 +430,9 @@ Deno.test("the assembled port reaches the invoke door", async () => {
   // The store existing is not enough: the door must receive it. This is the
   // wiring that was missing - the door defaulted to denying every send, so a
   // correct credential store would still have changed nothing.
-  const app = await Deno.readTextFile(
+  const app = await readFile(
     new URL("../../apps/server/src/app.ts", import.meta.url),
+    "utf8",
   );
   assert(
     /const providerRequests = createProviderRequestPort\(\{/.test(app),

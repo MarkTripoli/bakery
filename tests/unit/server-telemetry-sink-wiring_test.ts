@@ -4,6 +4,7 @@ import {
   createServerTelemetryFromConfig,
 } from "../../apps/server/src/platform/telemetry.ts";
 import { readTelemetrySinkConfig } from "@bakery/config/telemetry-sink";
+import { rm, readdir, readFile } from "node:fs/promises";
 
 /**
  * The production wiring for telemetry export (#23).
@@ -71,7 +72,7 @@ Deno.test("a configured log directory produces a sink that actually exports", as
     assertEquals(parsed.name, "job.completed");
     assertEquals(parsed.attributes["bakery.outcome"], "completed");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -194,9 +195,9 @@ Deno.test("the server facade still works with no sink at all", () => {
 
 async function readDirectory(directory: string): Promise<string> {
   let text = "";
-  for await (const entry of Deno.readDir(directory)) {
-    if (!entry.isFile) continue;
-    text += await Deno.readTextFile(`${directory}/${entry.name}`);
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    text += await readFile(`${directory}/${entry.name}`, "utf8");
   }
   return text;
 }

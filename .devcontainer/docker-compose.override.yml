@@ -4,6 +4,7 @@ services:
     build:
       context: ../.devcontainer
       dockerfile: Dockerfile
+      target: !reset null
     environment:
       BAKERY_DEV_WATCH: "1"
   worker:

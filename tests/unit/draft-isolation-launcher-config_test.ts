@@ -4,6 +4,7 @@ import {
   draftIsolationOptionsFor,
   sharedWorkerLimiterFor,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
+import { readFile } from "node:fs/promises";
 
 // The server's draft isolation launcher comes from RuntimeConfig, read once
 // with the rest of the environment; the app never reads the environment
@@ -71,8 +72,9 @@ Deno.test("createApp builds its one isolation from the config, through draftIsol
   // (its fixed path exists only in the container), so this rail pins the
   // hand-off itself: one isolation, built from the app's config. Ignoring
   // the config, or reading the environment again, breaks this line.
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL("../../apps/server/src/app.ts", import.meta.url),
+    "utf8",
   );
   const calls = source.match(/createDraftIsolation\([^;]*\);/g) ?? [];
   assertEquals(calls, [

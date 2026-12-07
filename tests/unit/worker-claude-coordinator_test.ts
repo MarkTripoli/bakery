@@ -18,6 +18,7 @@ import {
   resultLine,
   SESSION_ID,
 } from "../helpers/fake-claude-coordinator.ts";
+import { readFile, stat, writeFile } from "node:fs/promises";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -94,7 +95,7 @@ Deno.test({
     assertEquals(parsed.model, "claude-opus-5-5");
     assertEquals(parsed.claudeCodeVersion, "2.1.296");
     assertEquals(parsed.sessionId, SESSION_ID);
-    const args = (await Deno.readTextFile(f.argsPath)).split("\n");
+    const args = (await readFile(f.argsPath, "utf8")).split("\n");
     for (
       const required of [
         "-p",
@@ -242,7 +243,7 @@ Deno.test({
 });
 
 async function assertRejectsNever(ranPath: string): Promise<void> {
-  const ran = await Deno.stat(ranPath).then(() => true, () => false);
+  const ran = await stat(ranPath).then(() => true, () => false);
   assertFalse(ran, "the model must not start");
 }
 
@@ -252,7 +253,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const dirty = await fixture();
-    await Deno.writeTextFile(`${dirty.repo}/notes.txt`, "uncommitted\n");
+    await writeFile(`${dirty.repo}/notes.txt`, "uncommitted\n");
     const blocked = await run(dirty, [
       initLine(),
       resultLine({ structured_output: { effects: [REPLY] } }),
@@ -341,7 +342,7 @@ Deno.test({
       coordinatorAssignment(forged),
       new AbortController().signal,
     );
-    const prompt = await Deno.readTextFile(f.promptPath);
+    const prompt = await readFile(f.promptPath, "utf8");
     const open = prompt.indexOf("<untrusted_conversation_data>");
     const close = prompt.lastIndexOf("</untrusted_conversation_data>");
     assert(open > 0 && close > open);

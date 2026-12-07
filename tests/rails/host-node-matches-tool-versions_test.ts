@@ -49,7 +49,7 @@ Deno.test("the web image and the dev container build the Node version .tool-vers
   );
   const devcontainer = await Deno.readTextFile(".devcontainer/Dockerfile");
   assertEquals(
-    [...devcontainer.matchAll(/^ARG NODE_VERSION=(\S+)$/gm)].map((match) =>
+    [...devcontainer.matchAll(/^FROM node:([0-9.]+)-/gm)].map((match) =>
       match[1]
     ),
     [version],

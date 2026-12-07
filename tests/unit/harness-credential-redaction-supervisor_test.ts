@@ -20,6 +20,7 @@ import {
   protocolResponse,
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { rm } from "node:fs/promises";
 
 /**
  * The supervisor asks the executor for per-attempt credential values before it
@@ -192,7 +193,7 @@ async function supervised(
     });
     return { executed, persisted: stored };
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }
 

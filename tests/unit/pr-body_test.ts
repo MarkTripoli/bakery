@@ -13,6 +13,8 @@ import {
   verifyItems,
 } from "../../scripts/authoring/pr-body.ts";
 import { validateDescription } from "../../scripts/authoring/validate.ts";
+import { writeFile, chmod, readFile, rm } from "node:fs/promises";
+import process from "node:process";
 
 const items = Object.keys(verifyItems) as VerifyItem[];
 const spec = (change: Partial<PrBodySpec> = {}): PrBodySpec => ({
@@ -232,12 +234,12 @@ async function publishWithFakeGh(spec: unknown, ...args: string[]) {
   const dir = await Deno.makeTempDir();
   try {
     const calls = dir + "/calls.txt";
-    await Deno.writeTextFile(
+    await writeFile(
       dir + "/gh",
       '#!/bin/sh\necho "$@" >> ' + calls + "\nexit 1\n",
     );
-    await Deno.chmod(dir + "/gh", 0o755);
-    await Deno.writeTextFile(dir + "/spec.json", JSON.stringify(spec));
+    await chmod(dir + "/gh", 0o755);
+    await writeFile(dir + "/spec.json", JSON.stringify(spec));
     const out = await new Deno.Command(Deno.execPath(), {
       args: [
         "run",
@@ -247,7 +249,7 @@ async function publishWithFakeGh(spec: unknown, ...args: string[]) {
         dir + "/spec.json",
         ...args,
       ],
-      env: { PATH: dir + ":" + Deno.env.get("PATH") },
+      env: { PATH: dir + ":" + process.env.PATH },
       stdout: "piped",
       stderr: "piped",
     }).output();
@@ -255,10 +257,10 @@ async function publishWithFakeGh(spec: unknown, ...args: string[]) {
       code: out.code,
       text: new TextDecoder().decode(out.stderr) +
         new TextDecoder().decode(out.stdout),
-      calls: await Deno.readTextFile(calls).catch(() => ""),
+      calls: await readFile(calls, "utf8").catch(() => ""),
     };
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 

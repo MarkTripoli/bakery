@@ -11,6 +11,7 @@ import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
+import { stat, writeFile, chmod, mkdir, readFile } from "node:fs/promises";
 
 const RUN_PERMISSIONS = { sanitizeResources: false, sanitizeOps: false };
 
@@ -28,7 +29,7 @@ async function sha256Hex(text: string | Uint8Array): Promise<string> {
 }
 
 async function exists(path: string): Promise<boolean> {
-  return await Deno.stat(path).then(() => true, () => false);
+  return await stat(path).then(() => true, () => false);
 }
 
 async function waitFor(path: string): Promise<void> {
@@ -44,7 +45,7 @@ async function slowEditingAgent(
   outside: string,
 ): Promise<string> {
   const executable = `${outside}/fake-agent`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     [
       "#!/bin/sh",
@@ -57,7 +58,7 @@ async function slowEditingAgent(
       "",
     ].join("\n"),
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return executable;
 }
 
@@ -114,7 +115,7 @@ Deno.test({
     const repository = scratch.dir;
     const outside = await Deno.makeTempDir({ prefix: "bakery-two-out-" });
     const stateDir = `${outside}/state`;
-    await Deno.mkdir(stateDir, { mode: 0o700 });
+    await mkdir(stateDir, { mode: 0o700 });
     const executable = await slowEditingAgent(repository, outside);
     const published: string[] = [];
     const publishFor = recordingPublisher(published);
@@ -152,13 +153,13 @@ Deno.test({
 
     assert(await exists(`${repository}/work-in-progress.txt`));
     assert(
-      (await Deno.readTextFile(`${repository}/README.md`)).includes("edited"),
+      (await readFile(`${repository}/README.md`, "utf8")).includes("edited"),
     );
     assertEquals(
       checks.find((check) => check.checkId === "capability:git")?.status,
       "pass",
     );
-    await Deno.writeTextFile(`${outside}/release`, "");
+    await writeFile(`${outside}/release`, "");
     assertEquals((await running).status, "completed");
     const patch = published.join("\n");
     assert(patch.includes("work-in-progress.txt"));
