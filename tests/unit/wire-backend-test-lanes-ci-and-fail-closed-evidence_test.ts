@@ -449,7 +449,7 @@ Deno.test(
   async () => {
     const workflow = await readWorkflow("ci.yml");
     const e2eStart = workflow.indexOf("\n  e2e:\n");
-    const e2eEnd = workflow.indexOf("\n  ui_paper_runtime:\n", e2eStart);
+    const e2eEnd = workflow.indexOf("\n  ui_catalog:\n", e2eStart);
     assert(
       e2eStart >= 0 && e2eEnd > e2eStart,
       "backend e2e job block not found",

@@ -15,8 +15,6 @@ export function nodeTestArgs(testPath: string): string[] {
   return [
     ...nodeScriptArgs(),
     "--import",
-    repositoryUrl("scripts/node-test/forget-test-context.mjs"),
-    "--import",
     repositoryUrl("tests/helpers/temp-cleanup-preload.ts"),
     "--test",
     "--test-force-exit",

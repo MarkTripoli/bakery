@@ -14,6 +14,7 @@ import {
 import { SHA256_A } from "../helpers/deterministic-checks/observations.ts";
 import { type Stack, upStack } from "./helpers/stack.ts";
 import { nodeTestArgs } from "../helpers/node-child.ts";
+import { relay } from "./helpers/relay.ts";
 
 // Two proofs share this file.
 //
@@ -30,7 +31,7 @@ type ChildTimer = number | NodeJS.Timeout;
 
 async function runBounded(
   command: Deno.Command,
-): Promise<{ output: Deno.CommandOutput; timedOut: boolean }> {
+): Promise<{ status: Deno.CommandStatus; stdout: string; timedOut: boolean }> {
   const child = command.spawn();
   let killTimer: ChildTimer | undefined;
   let timedOut = false;
@@ -50,7 +51,11 @@ async function runBounded(
     }, CHILD_KILL_GRACE_MS);
   }, CHILD_TIMEOUT_MS);
   try {
-    return { output: await child.output(), timedOut };
+    const [status, stdout] = await Promise.all([
+      child.status,
+      relay(child.stdout),
+    ]);
+    return { status, stdout, timedOut };
   } finally {
     clearTimeout(timeoutTimer);
     clearTimeout(killTimer);
@@ -206,7 +211,7 @@ Deno.test("a real worker runs the fixed checks and the server records only what 
     import.meta.url,
   ).pathname;
   const ownerUnit = `bakery-checks-e2e-${crypto.randomUUID()}.scope`;
-  const { output, timedOut } = await runBounded(
+  const { status, stdout, timedOut } = await runBounded(
     new Deno.Command("systemd-run", {
       args: [
         "--user",
@@ -220,21 +225,17 @@ Deno.test("a real worker runs the fixed checks and the server records only what 
         Deno.execPath(),
         ...nodeTestArgs(childPath),
       ],
-      // Progress lines stream live on stderr; stdout carries the confirmation.
       stdout: "piped",
       stderr: "inherit",
     }),
   );
-  const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
-  if (!output.success) {
-    // Stderr was inherited and is already in the lane output.
+  if (!status.success) {
     throw new Error(
-      `DELEGATED_CHECKS_PROOF_FAILED:${output.code}:${
+      `DELEGATED_CHECKS_PROOF_FAILED:${status.code}:${
         timedOut ? "timed out" : "exited"
-      }\n--- stdout ---\n${decode(output.stdout).slice(-6_000)}`,
+      }\n--- stdout ---\n${stdout.slice(-6_000)}`,
     );
   }
-  const stdout = decode(output.stdout);
   const evidenceLine = stdout.split("\n").find((line) =>
     line.includes("DETERMINISTIC_CHECKS_E2E_CONFIRMED")
   );

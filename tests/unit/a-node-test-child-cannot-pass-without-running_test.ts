@@ -10,7 +10,6 @@ function run(args: string[]) {
   return spawnSync("node", args, {
     cwd: repository,
     encoding: "utf8",
-    env: { ...process.env, NODE_TEST_CONTEXT: undefined },
   });
 }
 
