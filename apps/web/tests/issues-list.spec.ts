@@ -88,7 +88,6 @@ for (
       ).toBe(
         await ink(page.getByRole("heading", { name: "Issues", level: 1 })),
       );
-      // One control per row on a wide screen; on a phone the row itself opens.
       await expect(
         row(page, 201).getByRole("button", {
           name: "Start work on #201 Add invoice export",
