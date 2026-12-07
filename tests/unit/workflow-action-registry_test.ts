@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import {
@@ -37,7 +38,7 @@ function registration(
   };
 }
 
-Deno.test("workflow registry exposes the exact documented metadata allowlist", () => {
+test("workflow registry exposes the exact documented metadata allowlist", () => {
   assertEquals(WORKFLOW_ACTION_NAMES.length, 29);
   assertEquals(WORKFLOW_ACTION_METADATA["delivery.push_run_branch"], {
     input: "PushRunBranchInput",
@@ -196,7 +197,7 @@ Deno.test("workflow registry exposes the exact documented metadata allowlist", (
   });
 });
 
-Deno.test("workflow registry stores only immutable registered handlers", () => {
+test("workflow registry stores only immutable registered handlers", () => {
   const candidate = registration();
   const registry = new WorkflowActionRegistry().register(candidate);
   const registered = registry.get("rpi.design");
@@ -217,7 +218,7 @@ Deno.test("workflow registry stores only immutable registered handlers", () => {
   );
 });
 
-Deno.test("workflow registry rejects unknown, duplicate, and version-mismatched actions", () => {
+test("workflow registry rejects unknown, duplicate, and version-mismatched actions", () => {
   const registry = new WorkflowActionRegistry().register(registration());
   assertThrows(
     () => registry.register(registration()),
@@ -244,7 +245,7 @@ Deno.test("workflow registry rejects unknown, duplicate, and version-mismatched 
   );
 });
 
-Deno.test("workflow registry rejects metadata drift and arbitrary capabilities", () => {
+test("workflow registry rejects metadata drift and arbitrary capabilities", () => {
   const base = registration();
   for (
     const metadata of [
@@ -272,7 +273,7 @@ Deno.test("workflow registry rejects metadata drift and arbitrary capabilities",
   }
 });
 
-Deno.test("workflow registry rejects inconsistent handler declarations", () => {
+test("workflow registry rejects inconsistent handler declarations", () => {
   const base = registration();
   const mutations: Array<Partial<WorkflowActionHandlerDeclaration>> = [
     { action: "rpi.plan" },
@@ -303,7 +304,7 @@ Deno.test("workflow registry rejects inconsistent handler declarations", () => {
   );
 });
 
-Deno.test("workflow runtime registers the exact runtime set with strict schemas", () => {
+test("workflow runtime registers the exact runtime set with strict schemas", () => {
   const runtime = createWorkflowActionRuntime();
   assertEquals(
     runtime.list().map(({ action }) => action).sort(),
@@ -347,7 +348,7 @@ Deno.test("workflow runtime registers the exact runtime set with strict schemas"
   }
 });
 
-Deno.test("workflow runtime assertions reject tampering and drift", () => {
+test("workflow runtime assertions reject tampering and drift", () => {
   const noop = WORKFLOW_ACTION_METADATA["workflow.noop"];
   assertThrows(
     () =>
@@ -387,7 +388,7 @@ Deno.test("workflow runtime assertions reject tampering and drift", () => {
   );
 });
 
-Deno.test("the push and pull request steps validate their input and are settled by the engine (#429)", () => {
+test("the push and pull request steps validate their input and are settled by the engine (#429)", () => {
   const runtime = createWorkflowActionRuntime();
   const repositoryId = "00000000-0000-4000-8000-0000000000a1";
   const valid = {

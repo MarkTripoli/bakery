@@ -407,13 +407,10 @@ const childPath = new URL(
   import.meta.url,
 ).pathname;
 const childArgs = (stage: string) => [
-  "run",
-  "--allow-read",
-  "--allow-env",
-  "--allow-net",
-  "--allow-run",
-  "--allow-write",
-  "--allow-sys=uid,statfs,osRelease",
+  "--experimental-transform-types",
+  "--no-warnings",
+  "--import",
+  new URL("../../scripts/node-test/register.mjs", import.meta.url).pathname,
   childPath,
   stage,
 ];
@@ -421,7 +418,7 @@ const childArgs = (stage: string) => [
 Deno.test("a plan process killed mid-operation is continued by a fresh process", async () => {
   // Process one builds the plan, admits a lane run and holds the parent and
   // plan row locks in an open transaction; it is killed with SIGKILL there.
-  const seed = spawn("deno", childArgs("seed"), {
+  const seed = spawn("node", childArgs("seed"), {
     stdio: ["inherit", "pipe", "inherit"],
   });
   const timer = setTimeout(() => {
@@ -452,7 +449,7 @@ Deno.test("a plan process killed mid-operation is continued by a fresh process",
     clearTimeout(timer);
   }
   // Process two starts fresh over the same database and continues.
-  const next = await commandOutput("deno", childArgs("continue"), {
+  const next = await commandOutput("node", childArgs("continue"), {
     env: { ...process.env, COORDINATION_HANDOFF: handoff },
     stderr: "inherit",
     signal: AbortSignal.timeout(CHILD_TIMEOUT_MS),

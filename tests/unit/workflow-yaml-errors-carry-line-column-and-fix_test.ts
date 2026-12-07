@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { decodeWorkflowYaml } from "@bakery/contracts/workflow-compiler";
 
 function firstProblem(text: string) {
@@ -13,7 +14,7 @@ function firstProblem(text: string) {
   };
 }
 
-Deno.test("a tab in the indent names its line, column one and the fix", () => {
+test("a tab in the indent names its line, column one and the fix", () => {
   assertEquals(firstProblem("name: build\nsteps:\n\t- id: one\n"), {
     code: "yaml_tab_indent",
     line: 3,
@@ -22,7 +23,7 @@ Deno.test("a tab in the indent names its line, column one and the fix", () => {
   });
 });
 
-Deno.test("a colon inside a value points at that colon", () => {
+test("a colon inside a value points at that colon", () => {
   assertEquals(
     firstProblem("name: build\ndescription: Run it: then stop\n"),
     {
@@ -34,7 +35,7 @@ Deno.test("a colon inside a value points at that colon", () => {
   );
 });
 
-Deno.test("a bracket that never closes points at where it opens", () => {
+test("a bracket that never closes points at where it opens", () => {
   assertEquals(firstProblem("name: build\ntags: [one, two\n"), {
     code: "yaml_bracket_unclosed",
     line: 2,
@@ -43,14 +44,14 @@ Deno.test("a bracket that never closes points at where it opens", () => {
   });
 });
 
-Deno.test("an unclosed quote names its line and the fix", () => {
+test("an unclosed quote names its line and the fix", () => {
   const problem = firstProblem('name: "build\nsteps: []\n');
   assertEquals(problem.code, "yaml_quote_unclosed");
   assertEquals(problem.line, 1);
   assertEquals(problem.fix, "Add the closing quote at the end of the value.");
 });
 
-Deno.test("a repeated key names the second time it appears", () => {
+test("a repeated key names the second time it appears", () => {
   assertEquals(firstProblem("name: build\nsteps: []\nname: again\n"), {
     code: "definition_duplicate_key",
     line: 3,
@@ -59,7 +60,7 @@ Deno.test("a repeated key names the second time it appears", () => {
   });
 });
 
-Deno.test("anchors, aliases and tags name where they are", () => {
+test("anchors, aliases and tags name where they are", () => {
   assertEquals(firstProblem("a: &x 1\nb: *x\n").line, 1);
   assertEquals(firstProblem("a: 1\nb: !custom x\n"), {
     code: "yaml_tag_forbidden",
@@ -69,7 +70,7 @@ Deno.test("anchors, aliases and tags name where they are", () => {
   });
 });
 
-Deno.test("a prefix or a map on the next line points at the marker", () => {
+test("a prefix or a map on the next line points at the marker", () => {
   const spot = (text: string) => {
     const { line, column } = firstProblem(text);
     return [line, column];
@@ -80,7 +81,7 @@ Deno.test("a prefix or a map on the next line points at the marker", () => {
   assertEquals(spot("a: !!str 5\n"), [1, 4]);
 });
 
-Deno.test("a directive or a second document names its line", () => {
+test("a directive or a second document names its line", () => {
   assertEquals(firstProblem("%YAML 1.2\n---\na: 1\n").line, 1);
   const second = firstProblem("a: 1\n---\nb: 2\n");
   assertEquals([second.code, second.line, second.column], [
@@ -90,14 +91,14 @@ Deno.test("a directive or a second document names its line", () => {
   ]);
 });
 
-Deno.test("a second document says how to keep one", () => {
+test("a second document says how to keep one", () => {
   assertEquals(
     firstProblem("a: 1\n---\nb: 2\n").fix,
     "Keep one document: delete the --- line and everything after it.",
   );
 });
 
-Deno.test("a leading byte order mark does not move the mark or change the kind", () => {
+test("a leading byte order mark does not move the mark or change the kind", () => {
   for (
     const [text, code, line, column] of [
       ["a: &x 1\n", "yaml_alias_forbidden", 1, 4],
@@ -118,11 +119,11 @@ Deno.test("a leading byte order mark does not move the mark or change the kind",
   }
 });
 
-Deno.test("a tag the parser refuses reports a tag, not an alias", () => {
+test("a tag the parser refuses reports a tag, not an alias", () => {
   assertEquals(firstProblem("a: !a !b 1\n").code, "yaml_tag_forbidden");
 });
 
-Deno.test("a message never echoes the submitted text", () => {
+test("a message never echoes the submitted text", () => {
   const decoded = decodeWorkflowYaml("secretword: Run it: secretvalue\n");
   if (decoded.ok) throw new Error("expected the YAML to be refused");
   const text = JSON.stringify(decoded.diagnostics);

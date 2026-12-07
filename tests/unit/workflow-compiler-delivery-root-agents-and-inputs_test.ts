@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   WORKFLOW_COMPILER_VERSION,
@@ -107,7 +108,7 @@ const REVIEWED = [brief, implement, repair, check, review];
 
 // --- the version
 
-Deno.test("the compiler version is 2, and the compiled document says so", async () => {
+test("the compiler version is 2, and the compiled document says so", async () => {
   assertEquals(WORKFLOW_COMPILER_VERSION, "2");
   const result = await compile([brief, implement]);
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
@@ -116,7 +117,7 @@ Deno.test("the compiler version is 2, and the compiled document says so", async 
 
 // --- the $delivery root
 
-Deno.test("the reviewed preset's shape compiles end to end against the live catalog", async () => {
+test("the reviewed preset's shape compiles end to end against the live catalog", async () => {
   const result = await compile(REVIEWED);
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
   assertEquals(
@@ -125,12 +126,12 @@ Deno.test("the reviewed preset's shape compiles end to end against the live cata
   );
 });
 
-Deno.test("the plain coding preset's shape compiles against the live catalog", async () => {
+test("the plain coding preset's shape compiles against the live catalog", async () => {
   const result = await compile([brief, implement]);
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
 });
 
-Deno.test("a $delivery field that does not exist is refused at its path", async () => {
+test("a $delivery field that does not exist is refused at its path", async () => {
   assertEquals(
     await diagnose([
       brief,
@@ -144,7 +145,7 @@ Deno.test("a $delivery field that does not exist is refused at its path", async 
   );
 });
 
-Deno.test("a $delivery value of the wrong type is refused where it is read", async () => {
+test("a $delivery value of the wrong type is refused where it is read", async () => {
   // $delivery.headSha is text; delivery.prepare.profileRevision is an integer.
   assertEquals(
     await diagnose([{
@@ -160,7 +161,7 @@ Deno.test("a $delivery value of the wrong type is refused where it is read", asy
   );
 });
 
-Deno.test("$delivery inside a longer text is ambiguous, like the other roots", async () => {
+test("$delivery inside a longer text is ambiguous, like the other roots", async () => {
   assertEquals(
     await diagnose([
       brief,
@@ -177,7 +178,7 @@ Deno.test("$delivery inside a longer text is ambiguous, like the other roots", a
   );
 });
 
-Deno.test("$delivery reads add no ordering requirement of their own", async () => {
+test("$delivery reads add no ordering requirement of their own", async () => {
   // Only `needs` and authored order decide order. A $delivery read names run
   // state resolved at claim time, not an earlier step.
   const result = await compile([
@@ -194,7 +195,7 @@ Deno.test("$delivery reads add no ordering requirement of their own", async () =
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
 });
 
-Deno.test("without a catalog $delivery has no type to check, and reading it is not an error", async () => {
+test("without a catalog $delivery has no type to check, and reading it is not an error", async () => {
   assertEquals(
     await diagnose(
       [{
@@ -212,7 +213,7 @@ Deno.test("without a catalog $delivery has no type to check, and reading it is n
   );
 });
 
-Deno.test("a catalog that does not describe $delivery refuses every read of it", async () => {
+test("a catalog that does not describe $delivery refuses every read of it", async () => {
   const bare = {
     ...defaultWorkflowCompilerCatalog(),
     delivery: () => undefined,
@@ -234,7 +235,7 @@ Deno.test("a catalog that does not describe $delivery refuses every read of it",
 
 // --- structured run inputs
 
-Deno.test("a TaskBrief input is typed by the contract: its fields are readable and typed", async () => {
+test("a TaskBrief input is typed by the contract: its fields are readable and typed", async () => {
   const result = await compile([
     brief,
     {
@@ -251,7 +252,7 @@ Deno.test("a TaskBrief input is typed by the contract: its fields are readable a
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
 });
 
-Deno.test("a field the TaskBrief contract does not have is refused", async () => {
+test("a field the TaskBrief contract does not have is refused", async () => {
   assertEquals(
     await diagnose([
       brief,
@@ -267,7 +268,7 @@ Deno.test("a field the TaskBrief contract does not have is refused", async () =>
   );
 });
 
-Deno.test("an optional structured input is nullable and cannot fill a required field", async () => {
+test("an optional structured input is nullable and cannot fill a required field", async () => {
   assertEquals(
     await diagnose(
       [brief],
@@ -282,7 +283,7 @@ Deno.test("an optional structured input is nullable and cannot fill a required f
   );
 });
 
-Deno.test("a structured input must name a type the compiler knows, and takes no enum", async () => {
+test("a structured input must name a type the compiler knows, and takes no enum", async () => {
   assertEquals(
     await diagnose([brief], {
       inputs: {
@@ -303,7 +304,7 @@ Deno.test("a structured input must name a type the compiler knows, and takes no 
   );
 });
 
-Deno.test("a catalog that cannot type a structured input reports it once, at the declaration", async () => {
+test("a catalog that cannot type a structured input reports it once, at the declaration", async () => {
   const noBrief = {
     ...defaultWorkflowCompilerCatalog(),
     inputType: () => undefined,
@@ -326,7 +327,7 @@ Deno.test("a catalog that cannot type a structured input reports it once, at the
   );
 });
 
-Deno.test("without a catalog a structured input's fields are not an error to read", async () => {
+test("without a catalog a structured input's fields are not an error to read", async () => {
   assertEquals(
     await diagnose(
       [{ id: "note", uses: "workflow.noop", if: '$input.brief.title == "x"' }],
@@ -345,7 +346,7 @@ const model = (extra: Step = {}): Step => ({
   ...extra,
 });
 
-Deno.test("a model action may select its agent version, and the plan carries it", async () => {
+test("a model action may select its agent version, and the plan carries it", async () => {
   const result = await compile([model({ agentVersionId: AGENT })]);
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
   const step = result.plan.steps[0]!;
@@ -354,7 +355,7 @@ Deno.test("a model action may select its agent version, and the plan carries it"
   assertEquals(node.kind === "action" ? node.agentVersionId : null, AGENT);
 });
 
-Deno.test("the selected agent version is part of the digest, and its case is not", async () => {
+test("the selected agent version is part of the digest, and its case is not", async () => {
   const plain = await compile([model()]);
   const bound = await compile([model({ agentVersionId: AGENT })]);
   const upper = await compile([model({ agentVersionId: AGENT.toUpperCase() })]);
@@ -368,7 +369,7 @@ Deno.test("the selected agent version is part of the digest, and its case is not
   assertEquals(plain.plan.steps[0]!.agentVersionId, undefined);
 });
 
-Deno.test("an action without the model capability may not select an agent version", async () => {
+test("an action without the model capability may not select an agent version", async () => {
   for (
     const [action, withField] of [
       ["workflow.noop", undefined],
@@ -396,7 +397,7 @@ Deno.test("an action without the model capability may not select an agent versio
   }
 });
 
-Deno.test("an agent version must be a uuid, and a container cannot take one", async () => {
+test("an agent version must be a uuid, and a container cannot take one", async () => {
   for (const bad of ["not-a-uuid", "", 7, null]) {
     assertEquals(
       await diagnose([model({ agentVersionId: bad })]),
@@ -414,7 +415,7 @@ Deno.test("an agent version must be a uuid, and a container cannot take one", as
   );
 });
 
-Deno.test("the capability rule needs no catalog: it reads the static registry", async () => {
+test("the capability rule needs no catalog: it reads the static registry", async () => {
   // A model action takes an id, a non-model action never does, and a malformed
   // id is refused, whether or not the compile has a catalog.
   assertEquals(
@@ -436,7 +437,7 @@ Deno.test("the capability rule needs no catalog: it reads the static registry", 
 
 // --- reads of other steps (#157): sequence order is execution order
 
-Deno.test("a read of an earlier step needs no `needs` edge, and the plan runs the earlier step first", async () => {
+test("a read of an earlier step needs no `needs` edge, and the plan runs the earlier step first", async () => {
   // doc 06: `needs` is a dependency constraint; sequence order remains the
   // execution order, so a read of an earlier sibling is ordered by position.
   const result = await compile([
@@ -457,7 +458,7 @@ Deno.test("a read of an earlier step needs no `needs` edge, and the plan runs th
   assertEquals(positions, [...positions].sort((a, b) => a - b));
 });
 
-Deno.test("a side-effecting chain with no `needs` is ordered by the plan, which carries no `needs` list at all", async () => {
+test("a side-effecting chain with no `needs` is ordered by the plan, which carries no `needs` list at all", async () => {
   // The case #157 was filed for: prepare builds a release, deploy rolls it out,
   // the deploy reads the release and declares no `needs`. The order has to come
   // from the read, and it does — but through the plan's own order, never through
@@ -503,7 +504,7 @@ Deno.test("a side-effecting chain with no `needs` is ordered by the plan, which 
   }
 });
 
-Deno.test("a read that names a step which is not a sibling is refused, never implied", async () => {
+test("a read that names a step which is not a sibling is refused, never implied", async () => {
   // The decision recorded on #157: a read's first segment resolves among the
   // reader's siblings and ancestors, and what it names must complete first (doc
   // 06: an earlier sibling, or a descendant of one, or of an ancestor). A name
@@ -525,7 +526,7 @@ Deno.test("a read that names a step which is not a sibling is refused, never imp
   );
 });
 
-Deno.test("a read of a step inside an earlier sibling is ordered by the plan, as doc 06 allows", async () => {
+test("a read of a step inside an earlier sibling is ordered by the plan, as doc 06 allows", async () => {
   // The accepted half of the rule, wider than "an ancestor": doc 06 allows a
   // read of an earlier sibling or of a descendant of one. The plan orders the
   // descendant's step before the reader, so the guarantee holds for it too.
@@ -548,7 +549,7 @@ Deno.test("a read of a step inside an earlier sibling is ordered by the plan, as
   );
 });
 
-Deno.test("a read of a later step is refused, with or without a `needs` edge", async () => {
+test("a read of a later step is refused, with or without a `needs` edge", async () => {
   const later: Step = {
     id: "implement",
     uses: "harness.implement",
@@ -566,7 +567,7 @@ Deno.test("a read of a later step is refused, with or without a `needs` edge", a
   ]);
 });
 
-Deno.test("a read of a step that may be skipped is refused unless the reader reaches it through `needs`", async () => {
+test("a read of a step that may be skipped is refused unless the reader reaches it through `needs`", async () => {
   // doc 06: a guard on the read step must also guard the reader, and skipping
   // propagates only through `needs`. This is where a `needs` edge is required.
   const guarded: Step = { ...brief, if: '$input.instructions == "go"' };

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_ACTION_NAMES } from "../../packages/contracts/src/workflow-action-registry.ts";
 import { compileWorkflowDocument } from "../../packages/contracts/src/workflow-compiler/mod.ts";
@@ -44,7 +45,7 @@ const research: Step = {
   with: { taskId: "$input.taskId", repositoryId: "$input.repositoryId" },
 };
 
-Deno.test("no registered workflow action is left without a schema", () => {
+test("no registered workflow action is left without a schema", () => {
   const catalog = defaultWorkflowCompilerCatalog();
   assertEquals(
     WORKFLOW_ACTION_NAMES.filter((name) => !catalog.resolveAction(name)),
@@ -52,7 +53,7 @@ Deno.test("no registered workflow action is left without a schema", () => {
   );
 });
 
-Deno.test("a research artifact flows into artifact.publish and memory.promote", async () => {
+test("a research artifact flows into artifact.publish and memory.promote", async () => {
   // ResearchOutput.artifact is an ArtifactRef, and so are both inputs: the
   // typed reference compiles without any conversion step.
   assertEquals(
@@ -78,7 +79,7 @@ Deno.test("a research artifact flows into artifact.publish and memory.promote", 
   );
 });
 
-Deno.test("evaluation.sample and tool.call compile with valid input", async () => {
+test("evaluation.sample and tool.call compile with valid input", async () => {
   assertEquals(
     await diagnose([
       {
@@ -104,7 +105,7 @@ Deno.test("evaluation.sample and tool.call compile with valid input", async () =
   );
 });
 
-Deno.test("an output the producer does not declare, or of the wrong type, is refused", async () => {
+test("an output the producer does not declare, or of the wrong type, is refused", async () => {
   assertEquals(
     await diagnose([
       research,
@@ -143,7 +144,7 @@ Deno.test("an output the producer does not declare, or of the wrong type, is ref
   );
 });
 
-Deno.test("missing, unknown and mistyped input fields are refused at their paths", async () => {
+test("missing, unknown and mistyped input fields are refused at their paths", async () => {
   const cases: [string, Step, { path: string; code: string }[]][] = [
     [
       "publish without an artifact",
@@ -190,7 +191,7 @@ const accepts = (name: string, value: unknown) => {
   return schema.safeParse(value).success;
 };
 
-Deno.test("EvaluationInput bounds the sample rate to 0..1", () => {
+test("EvaluationInput bounds the sample rate to 0..1", () => {
   const ok = { runId: UUID, sampleRate: 0.5 };
   assert(accepts("EvaluationInput", ok));
   assert(accepts("EvaluationInput", { ...ok, sampleRate: 0 }));
@@ -201,7 +202,7 @@ Deno.test("EvaluationInput bounds the sample rate to 0..1", () => {
   assert(!accepts("EvaluationInput", { ...ok, extra: 1 }));
 });
 
-Deno.test("artifact and memory inputs require a whole ArtifactRef and a non-empty revision", () => {
+test("artifact and memory inputs require a whole ArtifactRef and a non-empty revision", () => {
   assert(accepts("ArtifactPublishInput", { artifact: ARTIFACT }));
   assert(!accepts("ArtifactPublishInput", { artifact: UUID }));
   assert(
@@ -216,7 +217,7 @@ Deno.test("artifact and memory inputs require a whole ArtifactRef and a non-empt
   assert(!accepts("MemoryPromoteInput", withoutRevision));
 });
 
-Deno.test("the outputs are fixed shapes with their declared statuses", () => {
+test("the outputs are fixed shapes with their declared statuses", () => {
   assert(
     accepts("MemoryOutput", { memoryId: UUID, status: "promoted" }),
   );
@@ -245,7 +246,7 @@ Deno.test("the outputs are fixed shapes with their declared statuses", () => {
   );
 });
 
-Deno.test("ToolCallOutput is the ActionResult contract, not a second copy", () => {
+test("ToolCallOutput is the ActionResult contract, not a second copy", () => {
   const schemas = contractSchemas as unknown as Record<string, unknown>;
   assert(schemas.ToolCallOutput === schemas.ActionResult);
   const result = {
