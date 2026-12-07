@@ -1,10 +1,10 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals, assertStringIncludes } from "@std/assert";
 import {
   boundaryArgs,
+  withoutJit,
   BWRAP_CODE_MOUNT,
   HIDDEN_DIRS,
   refusalReason,
-  withoutJit,
 } from "../../apps/worker/src/plugin-job-bwrap.ts";
 import {
   jobCommand,
@@ -165,16 +165,10 @@ Deno.test("every path the worker keeps secrets in is handed to the boundary", ()
 });
 
 Deno.test("a node job starts without the JIT, which cannot reserve memory under the data limit", () => {
-  const [program, jitless, flag, loader, entry] = withoutJit([
-    "node",
-    "/tmp/code/main.js",
-  ]);
-  assertEquals([program, jitless, flag, entry], [
+  assertEquals(withoutJit(["node", "/tmp/code/main.js"]), [
     "node",
     "--jitless",
-    "--import",
     "/tmp/code/main.js",
   ]);
-  assert(loader.startsWith("data:text/javascript,"), loader);
   assertEquals(withoutJit(["sh", "main.sh"]), ["sh", "main.sh"]);
 });

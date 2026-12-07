@@ -1,16 +1,5 @@
 import { Command } from "@bakery/config/process";
 import { statSync } from "node:fs";
-import {
-  cp,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { stripTypeScriptTypes } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import process from "node:process";
 import {
   judgeProbeOutput,
@@ -154,55 +143,9 @@ export function limitArgs(limits: PluginJobLimits): string[] {
   ];
 }
 
-const TYPESCRIPT_MODULE = /\.m?ts$/;
-
-const LOAD_STRIPPED_TYPESCRIPT = "data:text/javascript," + encodeURIComponent(
-  [
-    'import { readFileSync } from "node:fs";',
-    'import { registerHooks } from "node:module";',
-    "registerHooks({ load: (url, context, next) =>",
-    `  ${TYPESCRIPT_MODULE}.test(url)`,
-    '    ? { format: "module", source: readFileSync(new URL(url)), shortCircuit: true }',
-    "    : next(url, context) });",
-  ].join("\n"),
-);
-
 export function withoutJit(command: readonly string[]): readonly string[] {
   const [program, ...rest] = command;
-  return program === "node"
-    ? [program, "--jitless", "--import", LOAD_STRIPPED_TYPESCRIPT, ...rest]
-    : command;
-}
-
-function strippedWhereNodeCan(source: string): string {
-  try {
-    return stripTypeScriptTypes(source);
-  } catch {
-    return source;
-  }
-}
-
-async function copyWithoutTypes(codeDir: string): Promise<string> {
-  const copy = await mkdtemp(join(tmpdir(), "bakery-plugin-js-"));
-  try {
-    await cp(codeDir, copy, { recursive: true });
-    const entries = await readdir(copy, {
-      recursive: true,
-      withFileTypes: true,
-    });
-    for (const entry of entries) {
-      if (!entry.isFile() || !TYPESCRIPT_MODULE.test(entry.name)) continue;
-      const path = join(entry.parentPath, entry.name);
-      await writeFile(
-        path,
-        strippedWhereNodeCan(await readFile(path, "utf8")),
-      );
-    }
-    return copy;
-  } catch (error) {
-    await rm(copy, { recursive: true, force: true });
-    throw error;
-  }
+  return program === "node" ? [program, "--jitless", ...rest] : command;
 }
 
 export type BwrapRuntimeOptions = Readonly<{
@@ -305,38 +248,27 @@ export function createBwrapRuntime(
       return judgeProbeOutput("bwrap", probe.stdout);
     },
 
-    async start(spec: PluginJobSpec): Promise<RunningPluginJob> {
-      const copy = spec.command[0] === "node"
-        ? await copyWithoutTypes(spec.codeDir)
-        : null;
-      const discardCopy = async () => {
-        if (copy !== null) await rm(copy, { recursive: true, force: true });
-      };
-      try {
-        return startProcessJob({
-          bin,
-          args: [
-            ...boundary(),
-            "--ro-bind",
-            copy ?? spec.codeDir,
-            BWRAP_CODE_MOUNT,
-            "--chdir",
-            BWRAP_CODE_MOUNT,
-            "--",
-            ...limitArgs(spec.limits),
-            ...withoutJit(spec.command),
-          ],
-          limits: spec.limits,
-          env: { PATH: process.env.PATH ?? JOB_PATH },
-          cleanup: async () => {
-            await discardCopy();
-            return { oomKilled: false };
-          },
-        });
-      } catch (error) {
-        await discardCopy();
-        throw error;
-      }
+    start(spec: PluginJobSpec): Promise<RunningPluginJob> {
+      return Promise.resolve(startProcessJob({
+        bin,
+        args: [
+          ...boundary(),
+          "--ro-bind",
+          spec.codeDir,
+          BWRAP_CODE_MOUNT,
+          "--chdir",
+          BWRAP_CODE_MOUNT,
+          "--",
+          ...limitArgs(spec.limits),
+          ...withoutJit(spec.command),
+        ],
+        limits: spec.limits,
+        // The client itself starts with only a path to find `prlimit` by.
+        env: { PATH: process.env.PATH ?? JOB_PATH },
+        // `--die-with-parent` and the PID namespace end the job with the
+        // client; nothing else outlives it.
+        cleanup: () => Promise.resolve({ oomKilled: false }),
+      }));
     },
   };
 }
