@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   changeLines,
   isStale,
@@ -58,7 +59,7 @@ const failure = (status: number, reason?: string) => ({
   problem: { status, ...(reason === undefined ? {} : { reason }) },
 });
 
-Deno.test("only suggestions still waiting are listed, oldest first", () => {
+test("only suggestions still waiting are listed, oldest first", () => {
   const listed = pendingSuggestions([
     proposal("c", "2026-12-01T10:00:00.000Z"),
     proposal("a", "2026-12-01T08:00:00.000Z"),
@@ -69,7 +70,7 @@ Deno.test("only suggestions still waiting are listed, oldest first", () => {
   assertEquals(listed.map((item) => item.id), ["a", "e", "c"]);
 });
 
-Deno.test("the preview marks added and changed steps and keeps a removed step in its old place", () => {
+test("the preview marks added and changed steps and keeps a removed step in its old place", () => {
   const preview = previewOf(
     { steps: [step("one"), step("two"), step("three")] },
     {
@@ -91,7 +92,7 @@ Deno.test("the preview marks added and changed steps and keeps a removed step in
   ]);
 });
 
-Deno.test("a step the draft no longer has is not drawn as removed", () => {
+test("a step the draft no longer has is not drawn as removed", () => {
   const preview = previewOf(
     { steps: [step("one")] },
     {
@@ -103,7 +104,7 @@ Deno.test("a step the draft no longer has is not drawn as removed", () => {
   assertEquals((preview.definition as { steps: unknown[] }).steps.length, 1);
 });
 
-Deno.test("a suggestion is stale once the draft is not the one at the version it was made for", () => {
+test("a suggestion is stale once the draft is not the one at the version it was made for", () => {
   const made = proposal("a", "2026-12-01T08:00:00.000Z");
   assertEquals(isStale(made, { id: "d", version: 3 }), false);
   assertEquals(isStale(made, { id: "d", version: 4 }), true);
@@ -111,7 +112,7 @@ Deno.test("a suggestion is stale once the draft is not the one at the version it
   assertEquals(isStale(made, null), true);
 });
 
-Deno.test("a refused decision is sorted into what the person is told", () => {
+test("a refused decision is sorted into what the person is told", () => {
   assertEquals(
     refusalOf(failure(409, "workflow_edit_proposal_decided")),
     "decided",
@@ -123,7 +124,7 @@ Deno.test("a refused decision is sorted into what the person is told", () => {
   assertEquals(refusalOf(new Error("x")), "failed");
 });
 
-Deno.test("only the lines that apply are listed, in the order of the design", () => {
+test("only the lines that apply are listed, in the order of the design", () => {
   assertEquals(changeLines(summary()), []);
   assertEquals(
     changeLines(summary({

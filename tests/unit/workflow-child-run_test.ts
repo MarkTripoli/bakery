@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   childEnded,
   childSpendLine,
@@ -12,7 +13,7 @@ const t =
   ((key: string, values?: Record<string, unknown>) =>
     `${key}${values === undefined ? "" : JSON.stringify(values)}`) as never;
 
-Deno.test("a stop reason is cut to its first sentence", () => {
+test("a stop reason is cut to its first sentence", () => {
   assertEquals(
     firstSentence("Out of money. Add more and retry."),
     "Out of money.",
@@ -25,7 +26,7 @@ Deno.test("a stop reason is cut to its first sentence", () => {
   assertEquals(firstSentence("  spaced \n out.  "), "spaced out.");
 });
 
-Deno.test("a stopped child says why, or just that it stopped", () => {
+test("a stopped child says why, or just that it stopped", () => {
   assertEquals(
     childStoppedLine(t, "Triage", "Ran out of time. More text."),
     'tasks.run.child.stopped{"workflow":"Triage","reason":"Ran out of time."}',
@@ -36,7 +37,7 @@ Deno.test("a stopped child says why, or just that it stopped", () => {
   );
 });
 
-Deno.test("spend shows once the child has spent something", () => {
+test("spend shows once the child has spent something", () => {
   assertEquals(childSpendLine(t, { spentUsd: "0.00" }), undefined);
   assertEquals(
     childSpendLine(t, { spentUsd: "1.50" })?.startsWith(
@@ -46,14 +47,14 @@ Deno.test("spend shows once the child has spent something", () => {
   );
 });
 
-Deno.test("the step names the seat, workflow and version", () => {
+test("the step names the seat, workflow and version", () => {
   assertEquals(
     childStepTitle(t, "Helper", { workflowName: "Triage", versionNumber: 3 }),
     'tasks.run.child.step{"seat":"Helper","workflow":"Triage","version":3}',
   );
 });
 
-Deno.test("only a failed or canceled child counts as stopped", () => {
+test("only a failed or canceled child counts as stopped", () => {
   assertEquals(childStopped({ status: "failed" }), true);
   assertEquals(childStopped({ status: "canceled" }), true);
   assertEquals(childStopped({ status: "completed" }), false);

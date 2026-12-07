@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   agentsBehind,
   belongsToWords,
@@ -29,11 +30,11 @@ import { libraryTab } from "../../apps/web/src/pages/library/library-state.ts";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 
-Deno.test("the Skills tab is a Library tab of its own", () => {
+test("the Skills tab is a Library tab of its own", () => {
   assertEquals(libraryTab("skills"), "skills");
 });
 
-Deno.test("the scope filter reads the URL and sends the server's scope", () => {
+test("the scope filter reads the URL and sends the server's scope", () => {
   assertEquals(skillFilter("global"), "global");
   assertEquals(skillFilter("organization"), "organization");
   assertEquals(skillFilter("personal"), "personal");
@@ -43,7 +44,7 @@ Deno.test("the scope filter reads the URL and sends the server's scope", () => {
   assertEquals(serverScope("personal"), "personal");
 });
 
-Deno.test("a name search is trimmed, capped at 200 and dropped when empty", () => {
+test("a name search is trimmed, capped at 200 and dropped when empty", () => {
   assertEquals(skillSearch("  house "), "house");
   assertEquals(skillSearch("   "), undefined);
   assertEquals(skillSearch(undefined), undefined);
@@ -51,7 +52,7 @@ Deno.test("a name search is trimmed, capped at 200 and dropped when empty", () =
   assertEquals(skillSearch("x".repeat(250))?.length, 200);
 });
 
-Deno.test("who a skill belongs to has one set of words", () => {
+test("who a skill belongs to has one set of words", () => {
   assertEquals(belongsToWords("global").key, "library.skills.belongsTo.global");
   assertEquals(
     belongsToWords("personal").key,
@@ -60,12 +61,12 @@ Deno.test("who a skill belongs to has one set of words", () => {
   assertEquals(scopeWords("personal").key, "library.skills.scope.personal");
 });
 
-Deno.test("the list badges only Turned off: Private and Draft are said in words beside it", () => {
+test("the list badges only Turned off: Private and Draft are said in words beside it", () => {
   assertEquals(skillBadges({ enabled: false }), ["turnedOff"]);
   assertEquals(skillBadges({ enabled: true }), []);
 });
 
-Deno.test("Files says the licence only when Where it came from does not say the same", () => {
+test("Files says the licence only when Where it came from does not say the same", () => {
   // No licence of its own: nothing to say.
   assertEquals(licenseShownInFiles(null, "none"), false);
   assertEquals(licenseShownInFiles(null, { license: "MIT" }), false);
@@ -82,7 +83,7 @@ Deno.test("Files says the licence only when Where it came from does not say the 
   assertEquals(licenseShownInFiles("MIT", { license: null }), true);
 });
 
-Deno.test("the version in use, or No version yet in muted text", () => {
+test("the version in use, or No version yet in muted text", () => {
   assertEquals(
     versionInUseWords({ activeVersionId: ID, activeRevision: 3 }),
     {
@@ -96,7 +97,7 @@ Deno.test("the version in use, or No version yet in muted text", () => {
   );
 });
 
-Deno.test("changed is relative within a week, then a date", () => {
+test("changed is relative within a week, then a date", () => {
   const now = new Date("2026-11-22T12:00:00.000Z");
   assertEquals(
     changedWhen("2026-11-22T11:50:00.000Z", now, "en", "UTC"),
@@ -120,7 +121,7 @@ Deno.test("changed is relative within a week, then a date", () => {
   );
 });
 
-Deno.test("an empty list says the search or the filter, never both", () => {
+test("an empty list says the search or the filter, never both", () => {
   assertEquals(emptyWords("personal", "house"), {
     title: { key: "library.skills.empty.search", values: { text: "house" } },
     description: null,
@@ -131,7 +132,7 @@ Deno.test("an empty list says the search or the filter, never both", () => {
   });
 });
 
-Deno.test("the manifest lists the instructions file first, then the others by path", () => {
+test("the manifest lists the instructions file first, then the others by path", () => {
   const files = manifestFiles({
     entryPath: "SKILL.md",
     manifest: {
@@ -171,7 +172,7 @@ Deno.test("the manifest lists the instructions file first, then the others by pa
   assertEquals(files.license, "MIT");
 });
 
-Deno.test("a manifest of another shape lists nothing and has no licence", () => {
+test("a manifest of another shape lists nothing and has no licence", () => {
   assertEquals(manifestFiles({ entryPath: "SKILL.md", manifest: null }), {
     entry: null,
     others: [],
@@ -183,7 +184,7 @@ Deno.test("a manifest of another shape lists nothing and has no licence", () => 
   );
 });
 
-Deno.test("sizes, fingerprints and statuses in words", () => {
+test("sizes, fingerprints and statuses in words", () => {
   assertEquals(fileSize(120, "en"), "120 bytes");
   assertEquals(fileSize(2048, "en"), "2 kB");
   assertEquals(fileSize(1_500_000, "en"), "1.5 MB");
@@ -199,7 +200,7 @@ Deno.test("sizes, fingerprints and statuses in words", () => {
   );
 });
 
-Deno.test("used by is two groups, each in name order", () => {
+test("used by is two groups, each in name order", () => {
   const usage = (
     kind: "agent" | "workflow",
     name: string,
@@ -225,7 +226,7 @@ Deno.test("used by is two groups, each in name order", () => {
   ]);
 });
 
-Deno.test("where a skill came from: a copy, then a source, else written here", () => {
+test("where a skill came from: a copy, then a source, else written here", () => {
   assertEquals(
     skillOrigin({
       copiedFromSkillId: ID,
@@ -263,7 +264,7 @@ Deno.test("where a skill came from: a copy, then a source, else written here", (
   });
 });
 
-Deno.test("a usage row names the versions of the skill it pins, once each, in order", () => {
+test("a usage row names the versions of the skill it pins, once each, in order", () => {
   const versions = [
     { id: "v1", revision: 1 },
     { id: "v2", revision: 2 },
@@ -283,7 +284,7 @@ Deno.test("a usage row names the versions of the skill it pins, once each, in or
   assertEquals(pinnedRevisions({ skillVersionIds: [] }, versions), []);
 });
 
-Deno.test("only small text files are shown, and only as text", () => {
+test("only small text files are shown, and only as text", () => {
   const file = (mediaType: string, sizeBytes: number, path = "a.md") => ({
     path,
     mediaType,
@@ -298,7 +299,7 @@ Deno.test("only small text files are shown, and only as text", () => {
   assertEquals(skillFileWords(new Uint8Array([0xff, 0xfe, 0xfd])), null);
 });
 
-Deno.test("a leading YAML header is not part of the instructions", () => {
+test("a leading YAML header is not part of the instructions", () => {
   assertEquals(
     withoutFrontMatter("---\nname: x\n---\n\n# Title\n"),
     "# Title\n",
@@ -313,7 +314,7 @@ Deno.test("a leading YAML header is not part of the instructions", () => {
   );
 });
 
-Deno.test("an agent is behind only when its version in use pins an older version than the one given out", () => {
+test("an agent is behind only when its version in use pins an older version than the one given out", () => {
   const usage = (
     kind: string,
     definitionId: string,
@@ -348,7 +349,7 @@ Deno.test("an agent is behind only when its version in use pins an older version
   assertEquals(behind(4, false), []);
 });
 
-Deno.test("a workflow is behind only when it pins an older version than the one given out", () => {
+test("a workflow is behind only when it pins an older version than the one given out", () => {
   const usage = (kind: string, skillVersionIds: string[]) =>
     ({ kind, skillVersionIds }) as never;
   const items = [

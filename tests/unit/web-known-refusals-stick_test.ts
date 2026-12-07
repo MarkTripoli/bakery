@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { QueryClient } from "../../apps/web/node_modules/@tanstack/react-query/build/modern/index.js";
 import type { ApiFailure } from "../../apps/web/src/api/client.ts";
 import {
@@ -38,7 +39,7 @@ async function settle(read: () => Promise<unknown>) {
   await read().catch(() => undefined);
 }
 
-Deno.test("a run known to have no media is never read again (#442 F4)", async () => {
+test("a run known to have no media is never read again (#442 F4)", async () => {
   let reads = 0;
   const client = {
     readRunMedia: () => {
@@ -59,7 +60,7 @@ Deno.test("a run known to have no media is never read again (#442 F4)", async ()
   assertEquals(reads, 1);
 });
 
-Deno.test("a task known to have no target is never read again (#442 F4)", async () => {
+test("a task known to have no target is never read again (#442 F4)", async () => {
   let reads = 0;
   const client = {
     taskTargets: {

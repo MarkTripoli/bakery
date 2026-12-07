@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   BatchIssueResponse,
   BatchResponse,
@@ -106,7 +107,7 @@ const working = [
   issue(5, "passed_over"),
 ];
 
-Deno.test("a batch is live until it has finished or been stopped", () => {
+test("a batch is live until it has finished or been stopped", () => {
   for (
     const state of [
       "running",
@@ -122,7 +123,7 @@ Deno.test("a batch is live until it has finished or been stopped", () => {
   assertEquals(isLive("stopped"), false);
 });
 
-Deno.test("the issues table numbers worked issues in order and puts passed-over rows last without a number", () => {
+test("the issues table numbers worked issues in order and puts passed-over rows last without a number", () => {
   const rows = tableIssues(batch({
     issues: [issue(1, "merged"), issue(2, "passed_over"), issue(3, "started")],
   }));
@@ -134,7 +135,7 @@ Deno.test("the issues table numbers worked issues in order and puts passed-over 
   assertEquals(currentIssue(batch({ issues: working }))?.position, 4);
 });
 
-Deno.test("each state has the header buttons the design lists, and a cancel in progress has none", () => {
+test("each state has the header buttons the design lists, and a cancel in progress has none", () => {
   const buttons = (state: BatchResponse["state"], extra = {}) =>
     headerButtons(batch({ state, ...extra }));
   assertEquals(buttons("running"), ["pause", "stop"]);
@@ -147,7 +148,7 @@ Deno.test("each state has the header buttons the design lists, and a cancel in p
   assertEquals(buttons("stopped"), []);
 });
 
-Deno.test("a running batch with an issue started names it and its place; with none it is choosing", () => {
+test("a running batch with an issue started names it and its place; with none it is choosing", () => {
   const started = bannerFor(batch({ issues: working }), facts);
   assertEquals(started.title, {
     key: "batches.banner.working.title",
@@ -163,7 +164,7 @@ Deno.test("a running batch with an issue started names it and its place; with no
   assertEquals(choosing.actions, []);
 });
 
-Deno.test("a waiting batch offers Finish here and Start the next issue", () => {
+test("a waiting batch offers Finish here and Start the next issue", () => {
   const banner = bannerFor(
     batch({ state: "waiting", issues: [issue(1, "merged")], issuesDone: 1 }),
     { ...facts, lastNumber: "412" },
@@ -175,7 +176,7 @@ Deno.test("a waiting batch offers Finish here and Start the next issue", () => {
   assertEquals(banner.actions, ["finishHere", "startNext"]);
 });
 
-Deno.test("a paused batch says who paused it and whether the issue is still running or merged", () => {
+test("a paused batch says who paused it and whether the issue is still running or merged", () => {
   const byPerson = { state: "paused", pauseReason: "paused_by_person" };
   const running = bannerFor(batch({ ...byPerson, issues: working }), facts);
   assertEquals(running.title.key, "batches.banner.pausedByPerson.title");
@@ -200,7 +201,7 @@ Deno.test("a paused batch says who paused it and whether the issue is still runn
   );
 });
 
-Deno.test("a batch whose workflow can no longer start says which workflow and where, and offers no way to resume", () => {
+test("a batch whose workflow can no longer start says which workflow and where, and offers no way to resume", () => {
   const banner = bannerFor(
     batch({ state: "paused", pauseReason: "workflow_cannot_start" }),
     facts,
@@ -213,7 +214,7 @@ Deno.test("a batch whose workflow can no longer start says which workflow and wh
   assertEquals(banner.actions, []);
 });
 
-Deno.test("a batch paused for default agents names them, offers Set default agents to administrators, and says still after a resume", () => {
+test("a batch paused for default agents names them, offers Set default agents to administrators, and says still after a resume", () => {
   const paused = batch({
     state: "paused",
     pauseReason: "default_agents_required",
@@ -233,7 +234,7 @@ Deno.test("a batch paused for default agents names them, offers Set default agen
   assertEquals(still.body.key, "batches.banner.pausedAgents.still");
 });
 
-Deno.test("a batch paused because the server cannot start work says so, and any other pause is plain", () => {
+test("a batch paused because the server cannot start work says so, and any other pause is plain", () => {
   const noStart = bannerFor(
     batch({ state: "paused", pauseReason: "starting_not_available" }),
     facts,
@@ -248,7 +249,7 @@ Deno.test("a batch paused because the server cannot start work says so, and any 
   assertEquals(other.actions, ["resume"]);
 });
 
-Deno.test("a finishing batch names the limit it reached and keeps only Open task", () => {
+test("a finishing batch names the limit it reached and keeps only Open task", () => {
   const banner = bannerFor(
     batch({
       state: "finishing",
@@ -264,7 +265,7 @@ Deno.test("a finishing batch names the limit it reached and keeps only Open task
   assertEquals(banner.actions, ["openTask"]);
 });
 
-Deno.test("stopping after the current issue and cancelling it are different banners", () => {
+test("stopping after the current issue and cancelling it are different banners", () => {
   const after = bannerFor(batch({ state: "stopping", issues: working }), facts);
   assertEquals(after.title.key, "batches.banner.stopping.title");
   const cancelling = bannerFor(
@@ -275,7 +276,7 @@ Deno.test("stopping after the current issue and cancelling it are different bann
   assertEquals(cancelling.actions, ["openTask"]);
 });
 
-Deno.test("a finished batch gives its reason, adds the spend sentence only when over, and offers another batch", () => {
+test("a finished batch gives its reason, adds the spend sentence only when over, and offers another batch", () => {
   const within = bannerFor(
     batch({
       state: "finished",
@@ -317,7 +318,7 @@ Deno.test("a finished batch gives its reason, adds the spend sentence only when 
   assertEquals(unknown.title.key, "batches.banner.finished.titleBare");
 });
 
-Deno.test("a stopped batch says whether the current issue was cancelled or finished first", () => {
+test("a stopped batch says whether the current issue was cancelled or finished first", () => {
   assertEquals(
     bannerFor(batch({ state: "stopped", stopCancelledCurrent: true }), facts)
       .body.key,
@@ -328,7 +329,7 @@ Deno.test("a stopped batch says whether the current issue was cancelled or finis
   assertEquals(finishedFirst.actions, ["startAnother"]);
 });
 
-Deno.test("every finish reason the design lists has a phrase and an unknown one has none", () => {
+test("every finish reason the design lists has a phrase and an unknown one has none", () => {
   for (
     const reason of [
       "issues_reached",
@@ -347,7 +348,7 @@ Deno.test("every finish reason the design lists has a phrase and an unknown one 
   assertEquals(finishReasonKey(null), null);
 });
 
-Deno.test("the list's Why it ended is muted for a live batch and the reason for a finished one", () => {
+test("the list's Why it ended is muted for a live batch and the reason for a finished one", () => {
   assertEquals(
     whyItEnded(batch({ state: "running" }))?.key,
     "batches.why.stillGoing",
@@ -367,7 +368,7 @@ Deno.test("the list's Why it ended is muted for a live batch and the reason for 
   );
 });
 
-Deno.test("a meter turns to warning from 90% and reports how far over the limit it is", () => {
+test("a meter turns to warning from 90% and reports how far over the limit it is", () => {
   assertEquals(meter(89, 100).state, "ok");
   assertEquals(meter(90, 100).state, "warning");
   assertEquals(meter(100, 100).over, null);
@@ -380,7 +381,7 @@ Deno.test("a meter turns to warning from 90% and reports how far over the limit 
   assertEquals(m.spend.over, 3.5);
 });
 
-Deno.test("the Stop dialog offers a choice only while an issue is running", () => {
+test("the Stop dialog offers a choice only while an issue is running", () => {
   assertEquals(stopChoices(batch({ issues: working })), "choice");
   assertEquals(
     stopChoices(batch({ issues: [issue(1, "merged")] })),
@@ -388,7 +389,7 @@ Deno.test("the Stop dialog offers a choice only while an issue is running", () =
   );
 });
 
-Deno.test("the start form begins with five issues, eight hours and no spend or choice", () => {
+test("the start form begins with five issues, eight hours and no spend or choice", () => {
   assertEquals(START_DEFAULTS.maxIssues, "5");
   assertEquals(START_DEFAULTS.maxHours, "8");
   assertEquals(START_DEFAULTS.maxSpend, "");
@@ -402,7 +403,7 @@ Deno.test("the start form begins with five issues, eight hours and no spend or c
   ]);
 });
 
-Deno.test("each limit is refused outside its range, at its edges", () => {
+test("each limit is refused outside its range, at its edges", () => {
   const ok = {
     ...START_DEFAULTS,
     repositoryId: "r-1",
@@ -432,7 +433,7 @@ Deno.test("each limit is refused outside its range, at its edges", () => {
   );
 });
 
-Deno.test("the amount may carry a dollar sign and thousands commas and is sent with two decimals", () => {
+test("the amount may carry a dollar sign and thousands commas and is sent with two decimals", () => {
   assertEquals(parseSpend("$1,250.5"), 1250.5);
   assertEquals(parseSpend("40"), 40);
   assertEquals(parseSpend("0.001"), null);
@@ -456,7 +457,7 @@ Deno.test("the amount may carry a dollar sign and thousands commas and is sent w
   assertEquals(startBody(START_DEFAULTS), null);
 });
 
-Deno.test("leaving is only asked about when something was changed", () => {
+test("leaving is only asked about when something was changed", () => {
   assertEquals(isDirty(START_DEFAULTS, "", ""), false);
   assertEquals(
     isDirty({ ...START_DEFAULTS, repositoryId: "r-1" }, "r-1", ""),
@@ -473,7 +474,7 @@ Deno.test("leaving is only asked about when something was changed", () => {
   );
 });
 
-Deno.test("a workflow the repository set is not a change, and a different choice is", () => {
+test("a workflow the repository set is not a change, and a different choice is", () => {
   const form = {
     ...START_DEFAULTS,
     repositoryId: "r-1",
@@ -491,7 +492,7 @@ Deno.test("a workflow the repository set is not a change, and a different choice
   );
 });
 
-Deno.test("the plan values mark what is not yet given: no repository is null, the rest an ellipsis", () => {
+test("the plan values mark what is not yet given: no repository is null, the rest an ellipsis", () => {
   const empty = planValues(START_DEFAULTS, null, "en");
   assertEquals(empty.repository, null);
   assertEquals(empty.spend, "…");
@@ -515,7 +516,7 @@ const problem = (fields: Record<string, unknown>) => ({
   problem: { status: 409, code: "STATE_CONFLICT", ...fields },
 });
 
-Deno.test("a refused start is told apart by the rule the server names", () => {
+test("a refused start is told apart by the rule the server names", () => {
   assertEquals(
     createRefusal(problem({ reason: "batch_already_running" })),
     "alreadyRunning",
@@ -542,7 +543,7 @@ Deno.test("a refused start is told apart by the rule the server names", () => {
   assertEquals(createRefusal(new Error("boom")), "failed");
 });
 
-Deno.test("each start problem is shown under the Repository field or in a notice above the buttons", () => {
+test("each start problem is shown under the Repository field or in a notice above the buttons", () => {
   assertEquals(createRefusalPlace("notTaking"), "repository");
   assertEquals(createRefusalPlace("notFound"), "repository");
   assertEquals(createRefusalPlace("alreadyRunning"), "notice");
@@ -550,7 +551,7 @@ Deno.test("each start problem is shown under the Repository field or in a notice
   assertEquals(createRefusalPlace("failed"), "notice");
 });
 
-Deno.test("a changed batch, a refusal and a missing batch are different problems after an action", () => {
+test("a changed batch, a refusal and a missing batch are different problems after an action", () => {
   assertEquals(controlRefusal(problem({})), "conflict");
   assertEquals(
     controlRefusal(problem({ status: 403, code: "AUTH_FORBIDDEN" })),
@@ -567,7 +568,7 @@ Deno.test("a changed batch, a refusal and a missing batch are different problems
   assertEquals(controlRefusal({ kind: "network" }), "failed");
 });
 
-Deno.test("a batch time is shown in the zone it is given, not the machine's", () => {
+test("a batch time is shown in the zone it is given, not the machine's", () => {
   const at = "2026-11-20T09:12:00Z";
   // Newer ICU puts a narrow no-break space before AM and PM; the words are what matter.
   const shown = (zone: string) =>
@@ -606,7 +607,7 @@ const startable = (
   ...patch,
 });
 
-Deno.test("the start list shows the first five, says when more can start and dates itself by the oldest check", () => {
+test("the start list shows the first five, says when more can start and dates itself by the oldest check", () => {
   const five = startableView(startable([409, 412, 415, 418, 421]));
   assertEquals(five.issues.map((item) => item.number), [
     "409",
@@ -634,13 +635,13 @@ Deno.test("the start list shows the first five, says when more can start and dat
   assertEquals(startableView(mixed).checkedAt, "2026-11-21T10:01:00Z");
 });
 
-Deno.test("the smallest spend is a number of dollars, or null while unknown and when no work can start", () => {
+test("the smallest spend is a number of dollars, or null while unknown and when no work can start", () => {
   assertEquals(smallestSpend(undefined), null);
   assertEquals(smallestSpend(startable([], { smallestSpendUsd: null })), null);
   assertEquals(smallestSpend(startable([])), 12.5);
 });
 
-Deno.test("an amount below the smallest is a problem under Spend, and the smallest itself is fine", () => {
+test("an amount below the smallest is a problem under Spend, and the smallest itself is fine", () => {
   const ok = {
     ...START_DEFAULTS,
     repositoryId: "r-1",
@@ -659,7 +660,7 @@ Deno.test("an amount below the smallest is a problem under Spend, and the smalle
   });
 });
 
-Deno.test("a server refusal of a spend that is too low is told apart and shown under Spend", () => {
+test("a server refusal of a spend that is too low is told apart and shown under Spend", () => {
   const refused = createRefusal(problem({
     status: 422,
     code: "UNPROCESSABLE",
@@ -669,7 +670,7 @@ Deno.test("a server refusal of a spend that is too low is told apart and shown u
   assertEquals(createRefusalPlace(refused), "spend");
 });
 
-Deno.test("when the stored checks were made is said in the person's language, to the nearest unit", () => {
+test("when the stored checks were made is said in the person's language, to the nearest unit", () => {
   const now = Date.parse("2026-11-21T12:00:00Z");
   assertEquals(timeAgo("2026-11-21T11:48:00Z", now, "en"), "12 minutes ago");
   assertEquals(timeAgo("2026-11-21T09:00:00Z", now, "en"), "3 hours ago");
@@ -707,7 +708,7 @@ const waitingFacts = (
   return { view, ago: "5 minutes ago", names: waitingNames(view, "you", "en") };
 };
 
-Deno.test("only a batch that is working, paused, finishing or stopping can wait on a person", () => {
+test("only a batch that is working, paused, finishing or stopping can wait on a person", () => {
   for (const state of ["running", "paused", "finishing", "stopping"] as const) {
     assertEquals(
       waitingView(waitingBatch("approval", [ana], state), "u-ana")?.taskId,
@@ -725,7 +726,7 @@ Deno.test("only a batch that is working, paused, finishing or stopping can wait 
   assertEquals(waitingView(batch({ issues: working }), "u-ana"), null);
 });
 
-Deno.test("the reader is put first and named at most with two others; a reader who was not asked sees up to three names", () => {
+test("the reader is put first and named at most with two others; a reader who was not asked sees up to three names", () => {
   const you = waitingView(
     waitingBatch("approval", [ben, ana, cho]),
     "u-ana",
@@ -752,7 +753,7 @@ Deno.test("the reader is put first and named at most with two others; a reader w
   );
 });
 
-Deno.test("a working batch waiting for an approval names the issue, who was asked and what happens next", () => {
+test("a working batch waiting for an approval names the issue, who was asked and what happens next", () => {
   const b = waitingBatch("approval");
   const mine = bannerFor(b, { ...facts, waiting: waitingFacts(b, "u-ana") });
   assertEquals(mine.tone, "warning");
@@ -774,7 +775,7 @@ Deno.test("a working batch waiting for an approval names the issue, who was aske
   assertEquals(theirs.title.key, "batches.banner.waitingOn.title.approval");
 });
 
-Deno.test("a question has its own title and says it carries on when answered; no names say anyone on the task can answer", () => {
+test("a question has its own title and says it carries on when answered; no names say anyone on the task can answer", () => {
   const b = waitingBatch("question", []);
   const banner = bannerFor(b, { ...facts, waiting: waitingFacts(b, "u-ana") });
   assertEquals(banner.title, {
@@ -788,7 +789,7 @@ Deno.test("a question has its own title and says it carries on when answered; no
   );
 });
 
-Deno.test("a paused, finishing or stopping batch keeps its banner and adds one sentence about the wait", () => {
+test("a paused, finishing or stopping batch keeps its banner and adds one sentence about the wait", () => {
   for (const state of ["paused", "finishing", "stopping"] as const) {
     const plain = bannerFor(batch({ state, issues: working }), facts);
     const b = waitingBatch("approval", [ana], state);
@@ -819,7 +820,7 @@ Deno.test("a paused, finishing or stopping batch keeps its banner and adds one s
   );
 });
 
-Deno.test("the badge says who the batch waits for while it is working and is the batch's own state otherwise", () => {
+test("the badge says who the batch waits for while it is working and is the batch's own state otherwise", () => {
   const running = waitingBatch("approval", [ana]);
   assertEquals(stateBadgeFor(running, waitingView(running, "u-ana")), {
     key: "batches.badge.waitingForYou",
@@ -841,7 +842,7 @@ Deno.test("the badge says who the batch waits for while it is working and is the
   });
 });
 
-Deno.test("the issue being worked on reads Waiting in the warning tone only while the batch waits", () => {
+test("the issue being worked on reads Waiting in the warning tone only while the batch waits", () => {
   assertEquals(issueBadgeFor("started", true), {
     key: "batches.issueState.waiting",
     tone: "warning",
@@ -853,7 +854,7 @@ Deno.test("the issue being worked on reads Waiting in the warning tone only whil
   assertEquals(issueBadgeFor("merged", true).key, "batches.issueState.merged");
 });
 
-Deno.test("the list says which issue a waiting batch is on, and keeps the muted line until the number is known", () => {
+test("the list says which issue a waiting batch is on, and keeps the muted line until the number is known", () => {
   const b = waitingBatch("approval", [ana]);
   assertEquals(whyItEnded(b, "421"), {
     key: "batches.why.waitingOn",
@@ -866,7 +867,7 @@ Deno.test("the list says which issue a waiting batch is on, and keeps the muted 
   );
 });
 
-Deno.test("with four people asked and the reader first, the names are the reader and two others", () => {
+test("with four people asked and the reader first, the names are the reader and two others", () => {
   const view = waitingView(
     waitingBatch("approval", [ana, ben, cho, dee]),
     "u-ana",
@@ -887,7 +888,7 @@ Deno.test("with four people asked and the reader first, the names are the reader
   );
 });
 
-Deno.test("the list says Waiting on #n only while the batch is working; a paused, finishing or stopping one keeps its muted line", () => {
+test("the list says Waiting on #n only while the batch is working; a paused, finishing or stopping one keeps its muted line", () => {
   for (const state of ["paused", "finishing", "stopping"] as const) {
     assertEquals(
       whyItEnded(waitingBatch("approval", [ana], state), "421")?.key,
@@ -897,7 +898,7 @@ Deno.test("the list says Waiting on #n only while the batch is working; a paused
   }
 });
 
-Deno.test("the current row reads Waiting in every state that waits for a person, and Working once nothing does", () => {
+test("the current row reads Waiting in every state that waits for a person, and Working once nothing does", () => {
   for (const state of ["running", "paused", "finishing", "stopping"] as const) {
     const b = waitingBatch("approval", [ana], state);
     assertEquals(

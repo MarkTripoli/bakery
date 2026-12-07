@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   runArtifactCard,
   runArtifactsInStepOrder,
@@ -23,7 +24,7 @@ const job = "11111111-2222-4333-8444-555555555555";
 const card = (name: string, runStepId: string | null, metadata = {}) =>
   runArtifactCard({ name }, { runStepId, metadata }, runs, names);
 
-Deno.test("each run artifact is named by its step, never by a file id (#442)", () => {
+test("each run artifact is named by its step, never by a file id (#442)", () => {
   assertEquals(card(`task-brief-${job}-1.json`, "s-brief"), {
     hidden: false,
     name: "Task brief",
@@ -37,14 +38,14 @@ Deno.test("each run artifact is named by its step, never by a file id (#442)", (
   );
 });
 
-Deno.test("the published document keeps its file name and is marked published (#442)", () => {
+test("the published document keeps its file name and is marked published (#442)", () => {
   assertEquals(
     card("Newsletter.md", "s-revise", { publishedFromVersionId: "v-9" }),
     { hidden: false, name: "Newsletter.md", published: true },
   );
 });
 
-Deno.test("transcript segments and manifests stay out of the artifact list (#442)", () => {
+test("transcript segments and manifests stay out of the artifact list (#442)", () => {
   assertEquals(
     runArtifactCard(
       { name: `output-transcript/${job}/segment/000001` },
@@ -65,7 +66,7 @@ Deno.test("transcript segments and manifests stay out of the artifact list (#442
   );
 });
 
-Deno.test("run artifacts are listed in the order their steps made them (#442)", () => {
+test("run artifacts are listed in the order their steps made them (#442)", () => {
   const at = (name: string, createdAt: string) => ({ name, createdAt, runId });
   assertEquals(
     runArtifactsInStepOrder([
@@ -79,7 +80,7 @@ Deno.test("run artifacts are listed in the order their steps made them (#442)", 
   );
 });
 
-Deno.test("a restarted task lists one Task brief, the newest (#442 L1)", () => {
+test("a restarted task lists one Task brief, the newest (#442 L1)", () => {
   const at = (name: string, createdAt: string) => ({ name, createdAt, runId });
   const second = "22222222-2222-4333-8444-555555555555";
   assertEquals(

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   limitMinutes,
   nameList,
@@ -20,7 +21,7 @@ const row = (over: Partial<CheckRow> & Pick<CheckRow, "id">): CheckRow => ({
   ...over,
 });
 
-Deno.test("a pass and a missing reason say nothing; every other reason has a sentence", () => {
+test("a pass and a missing reason say nothing; every other reason has a sentence", () => {
   assertEquals(reasonSentence(null), null);
   assertEquals(reasonSentence("verified"), null);
   for (
@@ -64,7 +65,7 @@ Deno.test("a pass and a missing reason say nothing; every other reason has a sen
   );
 });
 
-Deno.test("checks that did not pass come first, then running, then passed, in server order", () => {
+test("checks that did not pass come first, then running, then passed, in server order", () => {
   const ordered = orderChecks([
     row({ id: "a", result: "passed" }),
     row({ id: "b", result: "pending" }),
@@ -75,7 +76,7 @@ Deno.test("checks that did not pass come first, then running, then passed, in se
   assertEquals(ordered.map((entry) => entry.id), ["c", "d", "b", "a", "e"]);
 });
 
-Deno.test("a try names three checks and counts the rest; its sentence follows what it was asked to fix", () => {
+test("a try names three checks and counts the rest; its sentence follows what it was asked to fix", () => {
   assertEquals(nameList(["a", "b"]), { shown: ["a", "b"], more: 0 });
   assertEquals(nameList(["a", "b", "c", "d", "e"]), {
     shown: ["a", "b", "c"],
@@ -99,7 +100,7 @@ Deno.test("a try names three checks and counts the rest; its sentence follows wh
   );
 });
 
-Deno.test("the loop's time bound is whole minutes, or null when the server did not say", () => {
+test("the loop's time bound is whole minutes, or null when the server did not say", () => {
   assertEquals(limitMinutes(null), null);
   assertEquals(limitMinutes(0), null);
   assertEquals(limitMinutes(1_800_000), 30);

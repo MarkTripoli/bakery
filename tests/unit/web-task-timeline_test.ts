@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { MCP_TOOL_CALL_FAILURES } from "../../apps/server/src/modules/mcp/tool-transport.ts";
 import { TOOL_CALL_FAILURES } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
@@ -38,7 +39,7 @@ const step = (id: string, over: Record<string, unknown> = {}) =>
     ...over,
   }) as any;
 
-Deno.test("other rows sit among the steps by time and the steps keep their order", () => {
+test("other rows sit among the steps by time and the steps keep their order", () => {
   const at = (id: string, time: string) => ({ id, time });
   const merged = mergeByTime(
     [at("first", "02"), at("second", "04"), at("waiting", "00")],
@@ -58,7 +59,7 @@ const spoken =
   ((key: string, values: Record<string, unknown> = {}) =>
     `${key}(${Object.values(values).join(",")})`) as typeof t;
 
-Deno.test("a step of a plan phase says its phase before its round, and the row carries the phase title (#429)", () => {
+test("a step of a plan phase says its phase before its round, and the row carries the phase title (#429)", () => {
   const phase = { number: 2, total: 4, title: "Show retries" };
   const repair = step("s1", {
     stepKey: "phases@2.fix@2.fix_the_review_findings",
@@ -77,7 +78,7 @@ Deno.test("a step of a plan phase says its phase before its round, and the row c
   assertEquals("phaseTitle" in plain, false);
 });
 
-Deno.test("a step row keeps the record's time and shows a person's reading of it", () => {
+test("a step row keeps the record's time and shows a person's reading of it", () => {
   const [row] = stepTimelineEvents(
     [step("s1")],
     t,
@@ -88,12 +89,12 @@ Deno.test("a step row keeps the record's time and shows a person's reading of it
   assertEquals(row.timeLabel, "read:2026-11-20T09:02:00.000Z");
 });
 
-Deno.test("without a formatter a row shows the record's own time", () => {
+test("without a formatter a row shows the record's own time", () => {
   const [row] = stepTimelineEvents([step("s1")], t);
   assertEquals(row.timeLabel, row.time);
 });
 
-Deno.test("the list holds the steps and nothing about the run itself", () => {
+test("the list holds the steps and nothing about the run itself", () => {
   // The run line says queued, completed, failed or blocked once; no step list
   // row repeats it, so a run with no steps has no rows at all.
   assertEquals(stepTimelineEvents([], t), []);
@@ -104,7 +105,7 @@ Deno.test("the list holds the steps and nothing about the run itself", () => {
   );
 });
 
-Deno.test("a step reads as its title, or as its key in words", () => {
+test("a step reads as its title, or as its key in words", () => {
   assertEquals(
     stepTitle(t, { stepKey: "implement" }),
     "tasks.timeline.step.implement",
@@ -123,7 +124,7 @@ const withPass =
       ? key
       : `${values.step}, pass ${values.pass}`) as typeof t;
 
-Deno.test("each pass of a repeated step is named by its pass number", () => {
+test("each pass of a repeated step is named by its pass number", () => {
   const steps = [
     step("s1", { stepKey: "gate", iteration: 0 }),
     step("s2", { stepKey: "gate", iteration: 1 }),
@@ -151,7 +152,7 @@ const team = (pass: number, deciding?: true) => [
   { loop: "route" as const, pass, max: 3, ...(deciding && { deciding }) },
 ];
 
-Deno.test("a team visit reads as its seat and turn, and one sent to decide as deciding, whichever turn it is", () => {
+test("a team visit reads as its seat and turn, and one sent to decide as deciding, whichever turn it is", () => {
   assertEquals(
     stepTitle(named, { stepKey: "team@2.lead_reviewer", passes: team(2) }),
     "turn:Lead reviewer:2",
@@ -178,7 +179,7 @@ Deno.test("a team visit reads as its seat and turn, and one sent to decide as de
   );
 });
 
-Deno.test("a team visit the gates sent the work to says what it was heading for", () => {
+test("a team visit the gates sent the work to says what it was heading for", () => {
   const sent = stepTimelineEvents(
     [
       step("s1", {
@@ -199,7 +200,7 @@ Deno.test("a team visit the gates sent the work to says what it was heading for"
   assertEquals(sent[1].gateNote, undefined);
 });
 
-Deno.test("a gated team exit stays as its id and a gated seat reads as its title", () => {
+test("a gated team exit stays as its id and a gated seat reads as its title", () => {
   const sent = stepTimelineEvents(
     [
       step("s1", {
@@ -223,7 +224,7 @@ Deno.test("a gated team exit stays as its id and a gated seat reads as its title
   assertEquals(sent[1].gateNote, "sentFirst:Qa:Reviewer");
 });
 
-Deno.test("a repeat reads as a round and a for-each as an item, outer loops included", () => {
+test("a repeat reads as a round and a for-each as an item, outer loops included", () => {
   assertEquals(
     stepTitle(named, {
       stepKey: "fixes@1.repair",
@@ -243,7 +244,7 @@ Deno.test("a repeat reads as a round and a for-each as an item, outer loops incl
   );
 });
 
-Deno.test("only a seat stopped by its limit is told to raise it", () => {
+test("only a seat stopped by its limit is told to raise it", () => {
   const reason = (code: string) =>
     stepTimelineEvents(
       [step("s1", { status: "failed", error: { code } })],
@@ -260,7 +261,7 @@ Deno.test("only a seat stopped by its limit is told to raise it", () => {
   );
 });
 
-Deno.test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
+test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
   const fileName = "freeform-0b9f3f3e-6c3e-4c8e-9d7f-1a2b3c4d5e6f-1.md";
   assertEquals(
     artifactPaneTitle({
@@ -281,7 +282,7 @@ Deno.test("the artifact pane is headed by the draft, else the step, never the wo
   assertEquals(artifactPaneTitle({ name: fileName }), undefined);
 });
 
-Deno.test("a run artifact card is named by its draft, else its step, from any run of the task (#442)", () => {
+test("a run artifact card is named by its draft, else its step, from any run of the task (#442)", () => {
   const current = {
     steps: [
       step("d", { stepKey: "draft" }),
@@ -335,7 +336,7 @@ Deno.test("a run artifact card is named by its draft, else its step, from any ru
   });
 });
 
-Deno.test("a failed step reads as one of Bakery's sentences (#1020)", () => {
+test("a failed step reads as one of Bakery's sentences (#1020)", () => {
   const recorded = "fatal: could not read from remote repository";
   const said = (error: unknown) => {
     const failed = step("d", { stepKey: "draft", status: "failed", error });
@@ -385,7 +386,7 @@ Deno.test("a failed step reads as one of Bakery's sentences (#1020)", () => {
   );
 });
 
-Deno.test("an unexplained failure only asks for what the viewer can do (#1020)", () => {
+test("an unexplained failure only asks for what the viewer can do (#1020)", () => {
   assertEquals(
     [true, false].flatMap((readsOutput) =>
       [true, false].map((startsRuns) =>
@@ -499,7 +500,7 @@ const unworded = (codes: readonly string[]) =>
       undefined
   );
 
-Deno.test("every step failure the server words itself has a Bakery sentence (#1020)", () => {
+test("every step failure the server words itself has a Bakery sentence (#1020)", () => {
   const codes = serverStepFailureCodes();
   for (
     const expected of [
@@ -551,13 +552,13 @@ Deno.test("every step failure the server words itself has a Bakery sentence (#10
   );
 });
 
-Deno.test("every input and handoff failure a worker words itself has a Bakery sentence (#1020)", () => {
+test("every input and handoff failure a worker words itself has a Bakery sentence (#1020)", () => {
   const codes = workerStepFailureCodes();
   assertEquals(codes.length, 14);
   assertEquals(unworded(codes), []);
 });
 
-Deno.test("each failure family reads as its own sentence (#1020)", () => {
+test("each failure family reads as its own sentence (#1020)", () => {
   assertEquals(
     [
       "DELIVERY_DEPLOY_NOT_KNOWN",
@@ -584,7 +585,7 @@ Deno.test("each failure family reads as its own sentence (#1020)", () => {
   );
 });
 
-Deno.test("a setup failure only asks for a workflow change from someone who can make it (#1020)", () => {
+test("a setup failure only asks for a workflow change from someone who can make it (#1020)", () => {
   const error = { code: "STEP_INPUT_INVALID" };
   assertEquals(
     [true, false].map((fixesSetup) =>
@@ -594,7 +595,7 @@ Deno.test("a setup failure only asks for a workflow change from someone who can 
   );
 });
 
-Deno.test("a reason said above a failed step is not repeated on its row (#1020)", () => {
+test("a reason said above a failed step is not repeated on its row (#1020)", () => {
   const failed = step("d", {
     status: "failed",
     error: { code: "quota_exceeded" },
@@ -615,7 +616,7 @@ Deno.test("a reason said above a failed step is not repeated on its row (#1020)"
   assertEquals(rowReason("tasks.run.outcome.quota.description"), undefined);
 });
 
-Deno.test("a run without content says only what no step row does (#1020)", () => {
+test("a run without content says only what no step row does (#1020)", () => {
   const ended = (failed: ReturnType<typeof step>) =>
     endedRunLine(
       t,
@@ -633,7 +634,7 @@ Deno.test("a run without content says only what no step row does (#1020)", () =>
   );
 });
 
-Deno.test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
+test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
   assertEquals(
     stepTitle(named, { stepKey: "fixes@2.repair" }),
     "numbered:Repair:2",
@@ -641,7 +642,7 @@ Deno.test("a loop step the server did not place keeps its number, and the first 
   assertEquals(stepTitle(named, { stepKey: "fixes@0.repair" }), "Repair");
 });
 
-Deno.test("requests from two turns of a team read apart", () => {
+test("requests from two turns of a team read apart", () => {
   const request = (pass: number) =>
     ({
       stepKey: `team@${pass}.reviewer`,
@@ -659,7 +660,7 @@ Deno.test("requests from two turns of a team read apart", () => {
   );
 });
 
-Deno.test("the run takes the line of a step whose saved file failed its check, and the step row repeats nothing (#446)", () => {
+test("the run takes the line of a step whose saved file failed its check, and the step row repeats nothing (#446)", () => {
   const failed = (fileCheck: string) =>
     step("s1", { status: "failed", error: { fileCheck, message: "raw" } });
   const reasons = [
@@ -699,7 +700,7 @@ Deno.test("the run takes the line of a step whose saved file failed its check, a
   );
 });
 
-Deno.test("an ended run says why, else what to do first, before its Start a new run button (#442)", () => {
+test("an ended run says why, else what to do first, before its Start a new run button (#442)", () => {
   const failedDraft = step("d", {
     stepKey: "draft",
     status: "failed",
@@ -745,7 +746,7 @@ Deno.test("an ended run says why, else what to do first, before its Start a new 
   );
 });
 
-Deno.test("no ended run tells the person to ask the agent for a new run (#442)", async () => {
+test("no ended run tells the person to ask the agent for a new run (#442)", async () => {
   const catalog = JSON.parse(
     await readFile(
       new URL("../../packages/i18n/locales/en.json", import.meta.url),
@@ -774,7 +775,7 @@ const turn = (
     passes: [{ loop: "route", pass: 2, max: 9, ...pass }],
   });
 
-Deno.test("a stopped team turn says why and that one more turn follows", () => {
+test("a stopped team turn says why and that one more turn follows", () => {
   const stopped = turn(
     "failed",
     { ifStuck: "extra_turn" },
@@ -802,7 +803,7 @@ Deno.test("a stopped team turn says why and that one more turn follows", () => {
   );
 });
 
-Deno.test("a second stop names who decides, and the last one says what to do next", () => {
+test("a second stop names who decides, and the last one says what to do next", () => {
   assertEquals(
     stuckTurnOf(
       spoken,
@@ -830,7 +831,7 @@ Deno.test("a second stop names who decides, and the last one says what to do nex
   );
 });
 
-Deno.test("an extra turn and a deciding turn say why they exist", () => {
+test("an extra turn and a deciding turn say why they exist", () => {
   assertEquals(
     stuckTurnOf(
       spoken,
@@ -845,7 +846,7 @@ Deno.test("an extra turn and a deciding turn say why they exist", () => {
   assertEquals(stuckTurnOf(spoken, step("s2")), {});
 });
 
-Deno.test("a lapsed Deliver sign-off names what it was for, and the lapsed step drops its fault line (#429)", () => {
+test("a lapsed Deliver sign-off names what it was for, and the lapsed step drops its fault line (#429)", () => {
   const lines = [
     "plan_signoff.approve",
     "outline_signoff.approve",
@@ -884,7 +885,7 @@ Deno.test("a lapsed Deliver sign-off names what it was for, and the lapsed step 
   assertEquals([row.reason, row.status], [undefined, "failed"]);
 });
 
-Deno.test("a Deliver sign-off is named for what it approves, never for its step key (#429)", () => {
+test("a Deliver sign-off is named for what it approves, never for its step key (#429)", () => {
   const english = createTranslator({ locale: "en", surface: "unit" });
   const said = [
     "plan_signoff.approve",

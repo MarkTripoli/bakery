@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   WORKFLOW_START_EVENT_KINDS,
   WorkflowStartsSchema,
@@ -45,7 +46,7 @@ const NEEDS = startNeeds({
   },
 });
 
-Deno.test("only required inputs become fields, each with the field it needs", () => {
+test("only required inputs become fields, each with the field it needs", () => {
   assertEquals(NEEDS.map((need) => [need.name, need.kind]), [
     ["repositoryId", "repository"],
     ["brief", "brief"],
@@ -53,7 +54,7 @@ Deno.test("only required inputs become fields, each with the field it needs", ()
   ]);
 });
 
-Deno.test("a new start is valid for the contract and takes a free id", () => {
+test("a new start is valid for the contract and takes a free id", () => {
   const first = newStart([]);
   const second = newStart([first]);
   assertEquals([first.id, second.id], ["start-1", "start-2"]);
@@ -61,13 +62,13 @@ Deno.test("a new start is valid for the contract and takes a free id", () => {
   assertEquals(newStart([second]).id, "start-1");
 });
 
-Deno.test("every event kind the editor offers is one the server can fire", () => {
+test("every event kind the editor offers is one the server can fire", () => {
   for (const kind of WORKFLOW_START_EVENT_KINDS) {
     assertEquals(neutralFieldsOf(kind)?.repositoryId, "number", kind);
   }
 });
 
-Deno.test("a start lists each missing input until it is filled", () => {
+test("a start lists each missing input until it is filled", () => {
   const empty = newStart([]);
   assertEquals(
     startProblems([empty], NEEDS).map((problem) => problem.kind),
@@ -93,7 +94,7 @@ const NIGHTLY = {
   on: { kind: "schedule", cron: "0 2 * * *", timezone: "Europe/London" },
 } as const;
 
-Deno.test("a schedule start needs a repository even when no input asks for one", () => {
+test("a schedule start needs a repository even when no input asks for one", () => {
   assertEquals(
     startProblems([NIGHTLY], []).map((one) => [one.kind, one.name]),
     [["repository", "repositoryId"]],
@@ -108,7 +109,7 @@ Deno.test("a schedule start needs a repository even when no input asks for one",
   );
 });
 
-Deno.test("switching between a schedule and an event keeps the chosen repository", () => {
+test("switching between a schedule and an event keeps the chosen repository", () => {
   const scheduled = toSchedule(newStart([]), NIGHTLY.on, REPOSITORY);
   assertEquals(scheduled.inputs?.repositoryId, REPOSITORY.id);
   const event = toEvent(
@@ -123,7 +124,7 @@ Deno.test("switching between a schedule and an event keeps the chosen repository
   );
 });
 
-Deno.test("choosing a repository filters the events to it", () => {
+test("choosing a repository filters the events to it", () => {
   const chosen = withRepository(newStart([]), undefined, REPOSITORY);
   assertEquals(chosen.on.kind === "event" && chosen.on.filter, {
     repositoryId: 42,
@@ -138,7 +139,7 @@ Deno.test("choosing a repository filters the events to it", () => {
   assertEquals(any.on.kind === "event" && any.on.filter, {});
 });
 
-Deno.test("a repository known only by name sets the input and no filter", () => {
+test("a repository known only by name sets the input and no filter", () => {
   const chosen = withRepository(newStart([]), NEEDS[0], BY_NAME);
   assertEquals(chosen.on.kind === "event" && chosen.on.filter, {});
   assertEquals(chosenRepository(chosen, NEEDS[0], [BY_NAME]), BY_NAME.id);
@@ -146,7 +147,7 @@ Deno.test("a repository known only by name sets the input and no filter", () => 
   assertEquals(eventRepositoryId("918273"), 918273);
 });
 
-Deno.test("clearing a field removes the input rather than saving an empty one", () => {
+test("clearing a field removes the input rather than saving an empty one", () => {
   const filled = withTextInput(newStart([]), "note", "hello");
   assertEquals(withTextInput(filled, "note", "  ").inputs, undefined);
   assertEquals(withBudget(filled, "", filled.budgetUsd).budgetUsd, undefined);
@@ -154,12 +155,12 @@ Deno.test("clearing a field removes the input rather than saving an empty one", 
   assertEquals(withBudget(filled, "-1", filled.budgetUsd).budgetTyped, "-1");
 });
 
-Deno.test("starts that cannot be read are listed as none", () => {
+test("starts that cannot be read are listed as none", () => {
   assertEquals(startsOfVersion([{ id: "x" }]), []);
   assertEquals(startsOfVersion(undefined), []);
 });
 
-Deno.test("removing a start can be undone with the steps left alone", () => {
+test("removing a start can be undone with the steps left alone", () => {
   const start = newStart([]);
   const held = editorStateOf([], [start]);
   const removed = editorReducer(held, { kind: "starts", starts: [] });
@@ -171,7 +172,7 @@ Deno.test("removing a start can be undone with the steps left alone", () => {
   );
 });
 
-Deno.test("a spend limit that is not an amount is kept as typed, not saved", () => {
+test("a spend limit that is not an amount is kept as typed, not saved", () => {
   const start = newStart([]);
   for (const typed of ["$25", "5,00", "-1", "abc", "20000", "1e3"]) {
     const next = withBudget(start, typed, start.budgetUsd);
@@ -186,14 +187,14 @@ Deno.test("a spend limit that is not an amount is kept as typed, not saved", () 
   );
 });
 
-Deno.test("a refused amount restores the limit the field started with", () => {
+test("a refused amount restores the limit the field started with", () => {
   const typing = withBudget(newStart([]), "2000", 5);
   assertEquals(withBudget(typing, "20000", 5).budgetUsd, 5);
   const none = withBudget(typing, "", 5);
   assertEquals(withBudget(none, "20000", none.budgetUsd).budgetUsd, undefined);
 });
 
-Deno.test("a refused amount typed into an empty field leaves it empty", () => {
+test("a refused amount typed into an empty field leaves it empty", () => {
   const empty = withBudget(newStart([]), "", 5);
   const halfTyped = withBudget(empty, "2000", undefined);
   assertEquals(halfTyped.budgetUsd, 2000);
@@ -204,7 +205,7 @@ Deno.test("a refused amount typed into an empty field leaves it empty", () => {
   );
 });
 
-Deno.test("an input is labelled with words, not its raw name", () => {
+test("an input is labelled with words, not its raw name", () => {
   assertEquals(
     ["instructions", "release_notes", "targetBranch"].map(inputLabel),
     ["Instructions", "Release notes", "Target branch"],

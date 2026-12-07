@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type SaveApi,
   saveWorkingSettings,
@@ -47,7 +48,7 @@ const input = (previous: unknown = null) => ({
   useKey: (id: string, version: number) => `use-${id}-${version}`,
 });
 
-Deno.test("a version the server put in use itself is not put in use again", async () => {
+test("a version the server put in use itself is not put in use again", async () => {
   const { api, calls } = fake({
     create: ok(profile),
     read: ok({ id: "r", version: 2, activeProfileId: "p3" }),
@@ -57,7 +58,7 @@ Deno.test("a version the server put in use itself is not put in use again", asyn
   assertEquals(calls.map((call) => call.name), ["create", "read"]);
 });
 
-Deno.test("otherwise the page puts it in use with the version it has just read", async () => {
+test("otherwise the page puts it in use with the version it has just read", async () => {
   const { api, calls } = fake({
     create: ok(profile),
     read: ok({ id: "r", version: 7, activeProfileId: "p2" }),
@@ -71,7 +72,7 @@ Deno.test("otherwise the page puts it in use with the version it has just read",
   assertEquals(calls[2].options.idempotencyKey, "use-p3-7");
 });
 
-Deno.test("the new version keeps what else the version in use holds and works from the default branch", async () => {
+test("the new version keeps what else the version in use holds and works from the default branch", async () => {
   const { api, calls } = fake({
     create: ok(profile),
     read: ok({ id: "r", version: 2, activeProfileId: "p3" }),
@@ -95,7 +96,7 @@ Deno.test("the new version keeps what else the version in use holds and works fr
   assertEquals(/^[0-9a-f]{64}$/.test(sent.digest), true);
 });
 
-Deno.test("a refused create stops there, and says which step", async () => {
+test("a refused create stops there, and says which step", async () => {
   const { api, calls } = fake({ create: refused(428) });
   const result = await saveWorkingSettings(api, input());
   assertEquals(result.ok, false);
@@ -103,7 +104,7 @@ Deno.test("a refused create stops there, and says which step", async () => {
   assertEquals(calls.map((call) => call.name), ["create"]);
 });
 
-Deno.test("a version saved but not put in use is reported with the version, whichever step failed", async () => {
+test("a version saved but not put in use is reported with the version, whichever step failed", async () => {
   const stale = fake({
     create: ok(profile),
     read: ok({ id: "r", version: 2, activeProfileId: "p2" }),
@@ -127,7 +128,7 @@ const withRules = {
   },
 };
 
-Deno.test("over a version that carries rules, the save keeps them: never stated, the repository version as If-Match", async () => {
+test("over a version that carries rules, the save keeps them: never stated, the repository version as If-Match", async () => {
   const { api, calls } = fake({
     create: ok(profile),
     read: ok({ id: "r", version: 5, activeProfileId: "p3" }),
@@ -145,7 +146,7 @@ Deno.test("over a version that carries rules, the save keeps them: never stated,
   );
 });
 
-Deno.test("over a version without rules, the save says nothing of rules and sends no If-Match", async () => {
+test("over a version without rules, the save says nothing of rules and sends no If-Match", async () => {
   const { api, calls } = fake({
     create: ok(profile),
     read: ok({ id: "r", version: 5, activeProfileId: "p3" }),
@@ -161,7 +162,7 @@ Deno.test("over a version without rules, the save says nothing of rules and send
   );
 });
 
-Deno.test("a refused save over rules reports the create step and its error", async () => {
+test("a refused save over rules reports the create step and its error", async () => {
   const { api, calls } = fake({ create: refused(412) });
   const result = await saveWorkingSettings(api, input(withRules));
   assertEquals(result.ok, false);

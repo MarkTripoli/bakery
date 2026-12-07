@@ -5,7 +5,8 @@
  * whose answer omits a fact must not gain `width: 0`, and an answer with no
  * status must be "no probe yet" rather than an empty description.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type ProbeAnswer,
   probeFromAnswer,
@@ -26,12 +27,12 @@ const empty: ProbeAnswer = {
   probedAt: null,
 };
 
-Deno.test("no answer yet is null, not an empty description", () => {
+test("no answer yet is null, not an empty description", () => {
   assertEquals(probeFromAnswer(null), null);
   assertEquals(probeFromAnswer(empty), null);
 });
 
-Deno.test("a described file keeps exactly the facts it was measured with", () => {
+test("a described file keeps exactly the facts it was measured with", () => {
   assertEquals(
     probeFromAnswer({
       ...empty,
@@ -74,7 +75,7 @@ Deno.test("a described file keeps exactly the facts it was measured with", () =>
   assertEquals(Object.hasOwn(image as object, "durationMs"), false);
 });
 
-Deno.test("a refusal keeps its code and its limit", () => {
+test("a refusal keeps its code and its limit", () => {
   assertEquals(
     probeFromAnswer({
       ...empty,

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { Translator } from "@bakery/i18n";
 import { phrase } from "../../apps/web/src/pages/batches/batch-display.ts";
 import { say } from "../../apps/web/src/pages/batches/say.ts";
@@ -7,7 +8,7 @@ import { say } from "../../apps/web/src/pages/batches/say.ts";
 const asked: Translator = (key, values) =>
   `<${key} ${JSON.stringify(values ?? {})}>`;
 
-Deno.test("a reason phrase is translated first and its sentence is filled with the result", () => {
+test("a reason phrase is translated first and its sentence is filled with the result", () => {
   const text = say(asked, {
     key: "batches.banner.finished.title",
     params: { reason: phrase("batches.finish.issueFailed"), number: "412" },
@@ -19,7 +20,7 @@ Deno.test("a reason phrase is translated first and its sentence is filled with t
   );
 });
 
-Deno.test("free text that reads like a catalogue key is only text", () => {
+test("free text that reads like a catalogue key is only text", () => {
   // A person whose display name starts with "batches." must not have it rewritten as a key.
   const text = say(asked, {
     key: "batches.banner.stopped.title",
@@ -37,7 +38,7 @@ Deno.test("free text that reads like a catalogue key is only text", () => {
   assertEquals(repo, '<batches.page.title {"repository":"batches.core/web"}>');
 });
 
-Deno.test("a message with no values is just its sentence", () => {
+test("a message with no values is just its sentence", () => {
   assertEquals(
     say(asked, { key: "batches.banner.choosing.title" }),
     "<batches.banner.choosing.title {}>",

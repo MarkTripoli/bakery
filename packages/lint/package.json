@@ -9,7 +9,7 @@
     "./run-plugin": "./src/run-plugin.ts"
   },
   "scripts": {
-    "typecheck": "deno check src/eslint-plugin.ts src/run-plugin.ts"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@eslint/js": "10.0.1",
