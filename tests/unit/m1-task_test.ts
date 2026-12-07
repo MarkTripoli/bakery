@@ -174,7 +174,7 @@ Deno.test("each funded run has its own task over undocumented, distinct function
       assertStringIncludes(task.description, target.file);
     }
     if (key !== "main") {
-      assertStringIncludes(task.description, "deno fmt --check");
+      assertStringIncludes(task.description, "dprint check");
       assertStringIncludes(task.description, "one-paragraph");
     }
   }

@@ -45,7 +45,7 @@ function multiFunctionTask(
       "the function accepts, what it returns and when it throws, if it does.",
       "Put each comment directly above its function. Change nothing else: no",
       "other function, no other file, no code.",
-      "When the comments are in place, run `deno fmt --check` on the changed",
+      "When the comments are in place, run `dprint check` on the changed",
       "files and say what it reported.",
     ].join(" "),
   };
