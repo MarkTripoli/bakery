@@ -512,3 +512,29 @@ bwrapTest(
     );
   },
 );
+
+bwrapTest(
+  "a file that crashes the stripper refuses the job by name",
+  async () => {
+    const nested = `const a = ${"(".repeat(2000)}1${")".repeat(2000)};\n`;
+    const error = await runEntry(
+      { "a.ts": nested, "main.ts": "console.log(1 as number);\n" },
+      "main.ts",
+    ).then(() => null, (reason: Error) => reason);
+    assertStringIncludes(error?.message ?? "", "TYPESCRIPT_STRIP_FAILED:a.ts");
+  },
+);
+
+bwrapTest(
+  "unused invalid syntax and a very long name are skipped",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.ts": "console.log(1 as number);\n",
+        "broken.ts": "const = ;\n",
+        [`${"n".repeat(250)}.ts`]: "export const a = 1;\n",
+      }, "main.ts"),
+      { code: 0, lines: ["1"] },
+    );
+  },
+);
