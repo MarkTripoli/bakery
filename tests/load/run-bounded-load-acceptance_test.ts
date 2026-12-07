@@ -118,14 +118,6 @@ function withinBudget(name: string, measured: number, budget: number) {
   );
 }
 
-/**
- * Sequential-scan counters for the large tables, once every backend has
- * published them. On Postgres 15 and later a backend sends its table counters
- * to shared stats at most once a second while busy, and an idle one only after
- * a ten-second idle interval. The reads under test ran on the server's pooled
- * connections, not this one, so wait out that interval before reading;
- * otherwise a seq scan they made would not be counted yet.
- */
 async function assertLargeTables(
   database: {
     query: (sql: string, values?: unknown[]) => Promise<{ rows: unknown[] }>;

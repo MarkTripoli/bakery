@@ -1,5 +1,8 @@
-import { assertEquals } from "@std/assert";
-import { rm, writeFile } from "node:fs/promises";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const GC_PROBE = [
@@ -18,12 +21,12 @@ function runProbe(dir: string, extra: readonly string[]) {
   });
 }
 
-Deno.test("the runner gives each file a collector only when asked to expose it", async () => {
-  const dir = await Deno.makeTempDir();
+test("the runner gives each file a collector only when asked to expose it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "gc-probe-"));
   try {
-    await writeFile(`${dir}/gc_test.mjs`, GC_PROBE);
-    assertEquals(runProbe(dir, ["--expose-gc"]).status, 0);
-    assertEquals(runProbe(dir, []).status, 1);
+    await writeFile(join(dir, "gc_test.mjs"), GC_PROBE);
+    assert.equal(runProbe(dir, ["--expose-gc"]).status, 0);
+    assert.equal(runProbe(dir, []).status, 1);
   } finally {
     await rm(dir, { recursive: true });
   }
