@@ -454,3 +454,32 @@ test("the header wordmark lines up with the column's text edge at 390px", async 
   });
   expect(Math.abs(edges.wordmark - edges.column)).toBeLessThanOrEqual(1);
 });
+
+for (
+  const [state, present, absent] of [
+    ["setup-ready", ["Continue to sign in"], ["Back to sign in"]],
+    ["setup-default", ["Back to sign in"], ["Continue to sign in"]],
+    ["setup-unavailable", ["Try again", "Back to sign in"], [
+      "Continue to sign in",
+    ]],
+  ] as const
+) {
+  test(`the ${state} screen offers ${present.join(" and ")} and not ${absent.join(" or ")}`, async ({ page }) => {
+    await page.goto(`/__fixtures__/auth/${state}`);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    for (const name of present) {
+      await expect(
+        page.getByRole("button", { name, exact: true }).or(
+          page.getByRole("link", { name, exact: true }),
+        ),
+      ).toBeVisible();
+    }
+    for (const name of absent) {
+      await expect(
+        page.getByRole("button", { name, exact: true }).or(
+          page.getByRole("link", { name, exact: true }),
+        ),
+      ).toHaveCount(0);
+    }
+  });
+}
