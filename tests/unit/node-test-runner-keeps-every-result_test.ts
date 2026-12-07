@@ -1,11 +1,18 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const O_NONBLOCK = 0o4000;
 const repository = fileURLToPath(new URL("../../", import.meta.url));
+
+Deno.test("a test process runs without the compilers that can deadlock its exit", () => {
+  for (const flag of ["--no-maglev", "--no-concurrent-sparkplug"]) {
+    assert(process.execArgv.includes(flag), process.execArgv.join(" "));
+  }
+});
 
 Deno.test("a test declared after a top-level await still runs", async () => {
   const { stdout } = await promisify(execFile)("node", [

@@ -67,6 +67,8 @@ function runFile(file) {
     const child = spawn(
       process.execPath,
       [
+        "--no-maglev",
+        "--no-concurrent-sparkplug",
         "--experimental-transform-types",
         "--no-warnings",
         "--import",
