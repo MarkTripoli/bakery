@@ -467,3 +467,41 @@ bwrapTest("the strip step is killed when it outlives its budget", async () => {
   assertEquals(result.timedOut, true);
   assertEquals(Date.now() - started < 4000, true);
 });
+
+bwrapTest("a JavaScript entry that imports TypeScript runs it", async () => {
+  assertEquals(
+    await runEntry({
+      "main.mjs": 'import { a } from "./h.ts";\nconsole.log(a);\n',
+      "h.ts": "export const a: number = 7;\n",
+    }, "main.mjs"),
+    { code: 0, lines: ["7"] },
+  );
+});
+
+bwrapTest(
+  "a TypeScript job runs beside TypeScript files it never loads that cannot be stripped",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.ts":
+          'import { a } from "./dist.js";\nconsole.log(a as string);\n',
+        "dist.js": "export const a = 'dist';\n",
+        "source.ts": "export enum E { A }\n",
+        "unused.ts": "export enum F { B }\n",
+      }, "main.ts"),
+      { code: 0, lines: ["dist"] },
+    );
+  },
+);
+
+bwrapTest(
+  "a job that loads a TypeScript file that cannot be stripped fails, naming that file",
+  async () => {
+    const ended = await runEntry({
+      "main.ts": 'await import("./bad.ts");\nconsole.log("ran");\n',
+      "bad.ts": "export enum E { A }\n",
+    }, "main.ts");
+    assert(ended.code !== 0);
+    assertEquals(ended.lines.includes("ran"), false);
+  },
+);

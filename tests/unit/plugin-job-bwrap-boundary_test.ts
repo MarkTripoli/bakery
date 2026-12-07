@@ -210,14 +210,19 @@ Deno.test("a TypeScript job runs its stripped entry with the loader that finds s
 async function startWithStrip(
   entry: string,
   result: StripResult,
+  files: Readonly<Record<string, string>> = {
+    "main.ts": "const value: number = 1;\n",
+    "main.js": "1;\n",
+  },
 ): Promise<
   { calls: { args: readonly string[]; timeoutMs: number }[]; error: unknown }
 > {
   const codeDir = await mkdtemp(join(tmpdir(), "bakery-strip-unit-"));
   const calls: { args: readonly string[]; timeoutMs: number }[] = [];
   try {
-    await writeFile(join(codeDir, "main.ts"), "const value: number = 1;\n");
-    await writeFile(join(codeDir, "main.js"), "1;\n");
+    for (const [name, text] of Object.entries(files)) {
+      await writeFile(join(codeDir, name), text);
+    }
     const error = await createRuntime({
       bwrap: "/usr/bin/false",
       stripRunner: (args, timeoutMs) => {
@@ -274,11 +279,35 @@ Deno.test("a strip step that runs out of time rejects the code by name", async (
   assertStringIncludes((error as Error).message, "TYPESCRIPT_STRIP_TIMEOUT");
 });
 
-Deno.test("a JavaScript entry is never stripped, even beside TypeScript files", async () => {
+Deno.test("a JavaScript job beside declaration files only is not stripped", async () => {
   const { calls } = await startWithStrip("main.js", {
     code: 0,
     stderr: "",
     timedOut: false,
-  });
+  }, { "main.js": "1;\n", "index.d.ts": "export = 1;\n" });
   assertEquals(calls, []);
+});
+
+Deno.test("a JavaScript entry beside TypeScript it imports is stripped, and the entry is named to the strip step", async () => {
+  const { calls } = await startWithStrip("main.js", {
+    code: 65,
+    stderr: "TYPESCRIPT_STRIP_FAILED:h.ts",
+    timedOut: false,
+  }, {
+    "main.js": "import './h.ts';\n",
+    "h.ts": "export const n: number = 7;\n",
+  });
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].args.at(-1), "main.js");
+});
+
+Deno.test("a strip step that fails for any other reason is a start failure whose output stays out of the fault", async () => {
+  const { error } = await startWithStrip("main.ts", {
+    code: 1,
+    stderr: "bwrap: Can't find source path /nowhere\nNode.js v26.7.0",
+    timedOut: false,
+  });
+  assertEquals(error instanceof PluginCodeRejected, false);
+  assertEquals(String(error).includes("Node.js"), false);
+  assertEquals(String(error).includes("bwrap:"), false);
 });

@@ -1,5 +1,5 @@
 import { Command } from "@bakery/config/process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -28,7 +28,7 @@ import { copyFile, lstat, mkdir, readdir, readFile, writeFile } from "node:fs/pr
 import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 const suffix = { ts: ".js", mts: ".mjs", cts: ".cjs" };
-const [source, target] = process.argv.slice(1);
+const [source, target, jobEntry] = process.argv.slice(1);
 const fail = (code, path) => {
   process.stderr.write(code + ":" + path.slice(target.length + 1) + "\\n");
   process.exit(65);
@@ -47,13 +47,11 @@ async function copyTree(from, to) {
       if (await lstat(join(from, entry.name + suffix[(typed[1] ?? "") + "ts"])).then(() => true, () => false)) {
         fail("TYPESCRIPT_STRIP_NAME_TAKEN", stripped);
       }
-      let text;
       try {
-        text = stripTypeScriptTypes(await readFile(input, "utf8"));
+        await writeFile(stripped, stripTypeScriptTypes(await readFile(input, "utf8")));
       } catch {
-        fail("TYPESCRIPT_STRIP_FAILED", output);
+        if (output.slice(target.length + 1) === jobEntry) fail("TYPESCRIPT_STRIP_FAILED", output);
       }
-      await writeFile(stripped, text);
     } else await copyFile(input, output);
   }
 }
@@ -61,7 +59,9 @@ await copyTree(source, target);
 `;
 
 export const LOAD_HOOK = `
+import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
 const suffix = { ts: ".js", mts: ".mjs", cts: ".cjs" };
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -69,16 +69,29 @@ registerHooks({
     if (/\\.d\\.(c|m)?ts$/.test(resolved.url)) return resolved;
     const typed = /\\.(c|m)?ts$/.exec(resolved.url);
     if (!typed) return resolved;
-    return {
-      url: resolved.url + suffix[(typed[1] ?? "") + "ts"],
-      shortCircuit: true,
-    };
+    const url = resolved.url + suffix[(typed[1] ?? "") + "ts"];
+    if (resolved.url.startsWith("file:") && !existsSync(fileURLToPath(url))) {
+      throw new Error("TYPESCRIPT_STRIP_FAILED:" + fileURLToPath(resolved.url));
+    }
+    return { url, shortCircuit: true };
   },
 });
 `;
 
-export function runsTypeScriptEntry(command: readonly string[]): boolean {
-  return command[0] === "node" && TYPESCRIPT_ENTRY.test(command.at(-1) ?? "");
+const DECLARATION_FILE = /\.d\.(?:c|m)?ts$/;
+
+export async function holdsTypeScript(directory: string): Promise<boolean> {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (await holdsTypeScript(join(directory, entry.name))) return true;
+    } else if (
+      entry.isFile() && TYPESCRIPT_ENTRY.test(entry.name) &&
+      !DECLARATION_FILE.test(entry.name)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function withStrippedLoader(
@@ -160,6 +173,7 @@ export async function stripTypeScriptInBoundary(
   options: Readonly<{
     codeDir: string;
     codeMount: string;
+    entry: string;
     boundary: readonly string[];
     limitArgs: readonly string[];
     run: StripRunner;
@@ -190,6 +204,7 @@ export async function stripTypeScriptInBoundary(
       STRIP_PROGRAM,
       TYPESCRIPT_SOURCE_MOUNT,
       options.codeMount,
+      options.entry,
     ], STRIP_LIMITS.timeoutMs);
     if (result.timedOut) {
       throw new PluginCodeRejected(
@@ -197,10 +212,11 @@ export async function stripTypeScriptInBoundary(
       );
     }
     if (result.code !== 0) {
-      throw new PluginCodeRejected(
-        result.stderr.trim().split("\n").at(-1) ||
-          `TYPESCRIPT_STRIP_FAILED: the strip step exited ${result.code}`,
-      );
+      const refusal = result.stderr.trim().split("\n").at(-1) ?? "";
+      if (refusal.startsWith("TYPESCRIPT_STRIP_")) {
+        throw new PluginCodeRejected(refusal);
+      }
+      throw new Error(`the strip step exited ${result.code}`);
     }
     return { codeDir, hookDir, remove };
   } catch (error) {
