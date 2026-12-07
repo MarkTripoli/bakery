@@ -1,3 +1,4 @@
+import { AssertionError } from "node:assert";
 import { test } from "node:test";
 import {
   assert,
@@ -120,8 +121,8 @@ test("every assertion fails on a false claim", async () => {
     let failed = false;
     try {
       claim();
-    } catch {
-      failed = true;
+    } catch (error) {
+      failed = error instanceof AssertionError;
     }
     assert(failed, String(claim));
   }
@@ -135,8 +136,8 @@ test("every assertion fails on a false claim", async () => {
     let failed = false;
     try {
       await claim();
-    } catch {
-      failed = true;
+    } catch (error) {
+      failed = error instanceof AssertionError;
     }
     assert(failed, String(claim));
   }
