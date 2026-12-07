@@ -27,6 +27,7 @@ import {
 } from "../../apps/worker/src/harness-freeform.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { candidateRepository } from "../helpers/review-repair/worker-fixtures.ts";
+import { lstat, symlink, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const encoder = new TextEncoder();
 const REVIEW_KINDS = ["bakery-review-record", "bakery-verification"] as const;
@@ -203,14 +204,14 @@ Deno.test("a template's read, grep and glob reach a coding harness under its own
 const reading = (input: Record<string, unknown>) =>
   ({ attemptId: crypto.randomUUID(), input }) as unknown as JobAssignment;
 
-const exists = (path: string) => Deno.lstat(path).then(() => true, () => false);
+const exists = (path: string) => lstat(path).then(() => true, () => false);
 
 Deno.test("a reviewing step reads a throwaway checkout of the named commit (#429)", async () => {
   const repository = await candidateRepository(undefined, async ({ dir }) => {
-    await Deno.symlink("/etc/hostname", join(dir, "outside"));
+    await symlink("/etc/hostname", join(dir, "outside"));
   });
   const stateDir = join(repository.aux, "state");
-  await Deno.mkdir(stateDir, { mode: 0o700 });
+  await mkdir(stateDir, { mode: 0o700 });
   const host = {
     repository: () => Promise.resolve(repository.dir),
     stateDir,
@@ -227,7 +228,7 @@ Deno.test("a reviewing step reads a throwaway checkout of the named commit (#429
     signal,
     async (workspace) => {
       seen.workspace = workspace;
-      seen.source = await Deno.readTextFile(join(workspace!, "src/feature.ts"));
+      seen.source = await readFile(join(workspace!, "src/feature.ts"), "utf8");
       seen.outside = await exists(join(workspace!, "outside"));
       return done;
     },
@@ -246,7 +247,7 @@ Deno.test("a reviewing step reads a throwaway checkout of the named commit (#429
     signal,
     async (workspace) => {
       assertEquals(await exists(join(workspace!, "src/feature.ts")), false);
-      await Deno.writeTextFile(join(workspace!, "written.txt"), "x");
+      await writeFile(join(workspace!, "written.txt"), "x");
       return done;
     },
   );

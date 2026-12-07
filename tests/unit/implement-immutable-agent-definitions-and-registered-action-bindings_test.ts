@@ -37,6 +37,7 @@ import { WorkflowActionRegistry } from "../../packages/contracts/src/workflow-ac
 import * as persistence from "../../packages/persistence/src/index.ts";
 import { extractFixedWorkflowSteps } from "../../apps/server/src/modules/work/run-steps.ts";
 import { actionAndInputFromSnapshot } from "../../packages/persistence/src/repository-admission.ts";
+import { readFile } from "node:fs/promises";
 
 const stepAgent = "00000000-0000-4000-8000-000000000001";
 const workflowAgent = "00000000-0000-4000-8000-000000000002";
@@ -113,8 +114,9 @@ Deno.test("the selector pattern has exactly one definition", async () => {
       "packages/persistence/src/repository-admission.ts",
     ]
   ) {
-    const source = await Deno.readTextFile(
+    const source = await readFile(
       new URL(`../../${path}`, import.meta.url),
+      "utf8",
     );
     assertEquals(source.includes("AGENT_VERSION_ID_PATTERN ="), false, path);
   }
@@ -402,11 +404,12 @@ Deno.test("unbound steps need no database round trip", async () => {
 type Json = Record<string, unknown>;
 
 const generated = JSON.parse(
-  await Deno.readTextFile(
+  await readFile(
     new URL(
       "../../packages/contracts/generated/contracts.json",
       import.meta.url,
     ),
+    "utf8",
   ),
 ) as { schemas: Record<string, Json> };
 

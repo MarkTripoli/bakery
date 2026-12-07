@@ -1,11 +1,12 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFileSync } from "node:fs";
 
 // The desktop window's page asks the app to do things by command name. A name the app does not register
 // is rejected without a word, so a button draws and does nothing (#77: `press` against `press_button`
 // left every drawn button dead on a real click, and nothing noticed). This ties the two lists together.
 
 const read = (path: string) =>
-  Deno.readTextFileSync(new URL(`../../${path}`, import.meta.url));
+  readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
 function pageCommands(): string[] {
   const names = [

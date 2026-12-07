@@ -4,6 +4,8 @@ import {
   PI_GATEWAY_URL_VARIABLE,
   piLargeInputExtension,
 } from "../../apps/worker/src/pi-large-input-extension.ts";
+import { writeFile, rm } from "node:fs/promises";
+import process from "node:process";
 
 type RegisteredTool = {
   name: string;
@@ -22,13 +24,13 @@ type Sent = { url: string; init: RequestInit };
 async function loadTool(): Promise<RegisteredTool> {
   const dir = await Deno.makeTempDir({ prefix: "bakery-pi-extension-" });
   const file = `${dir}/extension.mjs`;
-  await Deno.writeTextFile(file, piLargeInputExtension());
+  await writeFile(file, piLargeInputExtension());
   const module = await import(file);
   const registered: RegisteredTool[] = [];
   module.default({
     registerTool: (tool: RegisteredTool) => registered.push(tool),
   });
-  await Deno.remove(dir, { recursive: true });
+  await rm(dir, { recursive: true });
   assertEquals(registered.length, 1);
   return registered[0];
 }
@@ -42,11 +44,11 @@ async function callTool(
   const realFetch = globalThis.fetch;
   const sent: Sent[] = [];
   const before = [
-    Deno.env.get(PI_GATEWAY_URL_VARIABLE),
-    Deno.env.get(PI_GATEWAY_TOKEN_VARIABLE),
+    process.env[PI_GATEWAY_URL_VARIABLE],
+    process.env[PI_GATEWAY_TOKEN_VARIABLE],
   ];
-  Deno.env.set(PI_GATEWAY_URL_VARIABLE, "http://gateway.test/mcp");
-  Deno.env.set(PI_GATEWAY_TOKEN_VARIABLE, token);
+  process.env[PI_GATEWAY_URL_VARIABLE] = "http://gateway.test/mcp";
+  process.env[PI_GATEWAY_TOKEN_VARIABLE] = token;
   globalThis.fetch = ((url: string, init: RequestInit) => {
     const call = { url, init };
     sent.push(call);
@@ -67,8 +69,8 @@ async function callTool(
         [PI_GATEWAY_TOKEN_VARIABLE, before[1]],
       ] as const
     ) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 }

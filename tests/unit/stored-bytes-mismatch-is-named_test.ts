@@ -13,6 +13,7 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { FAULTS, StandardError } from "../../packages/contracts/src/http.ts";
 import { assertStoredBytes } from "../../apps/server/src/modules/knowledge/stored-bytes.ts";
+import { readFile } from "node:fs/promises";
 
 const bytes = new TextEncoder().encode("these are the real bytes");
 const digest = Array.from(
@@ -91,7 +92,7 @@ Deno.test("the read paths that serve files all ask for the named refusal", async
       "../../apps/server/src/modules/knowledge/storage-reads.ts",
     ]
   ) {
-    const source = await Deno.readTextFile(new URL(path, import.meta.url));
+    const source = await readFile(new URL(path, import.meta.url), "utf8");
     const calls = source.match(/assertStoredBytes\([^;]*?\);/gs) ?? [];
     assert(calls.length > 0, `${path} checks its bytes`);
     for (const call of calls) {

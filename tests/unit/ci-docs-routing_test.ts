@@ -7,6 +7,7 @@ import {
   routeForEvent,
   routeForEventAction,
 } from "../../scripts/ci/classify-changes.ts";
+import { readFile } from "node:fs/promises";
 
 const entry = (status: string, ...paths: string[]) => ({ status, paths });
 
@@ -75,7 +76,7 @@ Deno.test("an edited pull request routes to metadata only, every other action ke
 });
 
 Deno.test("the live aggregate admits docs and keeps full lanes fail-closed", async () => {
-  const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
+  const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   assertStringIncludes(workflow, 'if [[ "$ROUTE" == docs ]]; then');
   assertStringIncludes(
     workflow,
@@ -369,7 +370,7 @@ Deno.test("affected route depends on the event like the other routes", () => {
 });
 
 Deno.test("the workflow routes affected pushes through the lane union", async () => {
-  const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
+  const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   assertStringIncludes(
     workflow,
     "      lanes: ${{ steps.classify.outputs.lanes }}",

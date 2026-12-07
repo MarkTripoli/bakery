@@ -5,6 +5,7 @@ import {
   selectPluginRuntime,
 } from "../../apps/worker/src/plugin-job-select.ts";
 import type { ContainmentRuntime } from "../../apps/worker/src/plugin-job-runtime.ts";
+import { readFile } from "node:fs/promises";
 
 /**
  * Which runtime a worker runs plugin jobs in, and when it runs none (#29,
@@ -121,7 +122,7 @@ Deno.test("the job command is the configured runner, or a locked-down deno, then
 
 Deno.test("the capability a worker advertises is the one the action requires", async () => {
   const transport = JSON.parse(
-    await Deno.readTextFile("docs/technical-design/transport-schemas.json"),
+    await readFile("docs/technical-design/transport-schemas.json", "utf8"),
   );
   assertEquals(
     transport.workerActions["plugin.job"].capabilities,

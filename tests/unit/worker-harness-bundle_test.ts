@@ -7,6 +7,7 @@ import {
 import { MAX_ARTIFACT_BYTES } from "../../packages/contracts/src/catalog-literals.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 type Published = {
   mediaType: string;
@@ -55,7 +56,7 @@ Deno.test("a published run carries a git bundle whose only tip is the head and t
   const repo = await prepareScratchRepository("harness-bundle-");
   const clone = await Deno.makeTempDir({ prefix: "harness-bundle-clone-" });
   try {
-    await Deno.writeTextFile(`${repo.dir}/feature.txt`, "new work");
+    await writeFile(`${repo.dir}/feature.txt`, "new work");
     const { result, published } = await publishFrom(repo.dir, repo.baseSha);
     assert("headSha" in result);
     assertEquals(result.artifacts.length, 2);
@@ -73,7 +74,7 @@ Deno.test("a published run carries a git bundle whose only tip is the head and t
     );
 
     const file = `${clone}/run.bundle`;
-    await Deno.writeFile(file, bundle.bytes);
+    await writeFile(file, bundle.bytes);
     await gitText(clone, ["init", "-b", "main", "repo"]);
     const target = `${clone}/repo`;
     const heads = (await gitText(target, ["bundle", "list-heads", file]))
@@ -91,8 +92,8 @@ Deno.test("a published run carries a git bundle whose only tip is the head and t
       result.headSha,
     );
   } finally {
-    await Deno.remove(repo.dir, { recursive: true });
-    await Deno.remove(clone, { recursive: true });
+    await rm(repo.dir, { recursive: true });
+    await rm(clone, { recursive: true });
   }
 });
 
@@ -104,7 +105,7 @@ Deno.test("a run that changed nothing publishes no bundle", async () => {
     assertEquals(result.headSha, repo.baseSha);
     assertEquals(published.length, 0);
   } finally {
-    await Deno.remove(repo.dir, { recursive: true });
+    await rm(repo.dir, { recursive: true });
   }
 });
 

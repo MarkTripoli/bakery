@@ -24,6 +24,7 @@ import {
 } from "../../packages/config/src/telemetry-attributes.ts";
 import { FAULTS } from "../../packages/contracts/src/http.ts";
 import * as implementedActions from "../../packages/contracts/src/implemented-actions.ts";
+import { readFile } from "node:fs/promises";
 
 const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
 const spanId = "00f067aa0ba902b7";
@@ -665,7 +666,7 @@ Deno.test("the step-key grammar is the one the server and the compiler enforce",
     ],
   ];
   for (const [file, declaration] of checks) {
-    const source = await Deno.readTextFile(new URL(file, import.meta.url));
+    const source = await readFile(new URL(file, import.meta.url), "utf8");
     assert(
       source.includes(declaration),
       `${file} no longer declares ${declaration}`,

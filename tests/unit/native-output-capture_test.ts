@@ -12,6 +12,7 @@ import type {
   WorkerOutputBinding,
 } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
+import { rm } from "node:fs/promises";
 
 const encoder = new TextEncoder();
 
@@ -118,7 +119,7 @@ Deno.test("native capture redacts split secrets and unsafe terminal controls bef
     assertEquals(persisted.includes("\\u0000"), false);
     assertEquals(spool.pendingOutputCloses()[0]?.capture, "complete");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -136,7 +137,7 @@ Deno.test("decoder loss discards unsafe carry and records interrupted unknown lo
     assertEquals(serialized.includes("�"), false);
     assertEquals(spool.pendingOutputCloses()[0]?.reason, "source-lost");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -161,7 +162,7 @@ Deno.test("one atomic allocator sequences output then exchanges terminal reserva
     assertEquals(BigInt(result.localSeq), BigInt(output.localSeq) + 1n);
     assertEquals(spool.attemptIds(), [assignment.attemptId]);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -216,7 +217,7 @@ Deno.test("status reserve remains available when normal output reaches the nativ
     });
     assertEquals(spool.outputDepth(assignment.attemptId).records, 25);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -263,7 +264,7 @@ Deno.test("lease loss stops admission without close or fabricated acknowledgemen
       false,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -322,7 +323,7 @@ Deno.test("capture budgets: 4 KiB configured plus 4 KiB credential opens, 4 KiB 
       "NATIVE_OUTPUT_SECRETS_TOO_LARGE",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -355,7 +356,7 @@ Deno.test("capture redacts a credential value but leaves the other text alone (#
     assert(stored.includes("[REDACTED]"));
     assert(stored.includes("a "));
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -423,7 +424,7 @@ Deno.test("native capture holds output and close through a heartbeat fence", asy
     assertEquals(await finished, { capture: "complete", reason: "clean-end" });
     assertEquals(spool.pendingOutputCloses()[0]?.capture, "complete");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -439,6 +440,6 @@ Deno.test("native capture still drops output and close when authority is lost du
     assertEquals(await capture.finish(), null);
     assertEquals(spool.pendingOutputCloses().length, 0);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

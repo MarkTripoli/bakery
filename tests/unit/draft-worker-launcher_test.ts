@@ -1,9 +1,10 @@
 import { assert, assertEquals } from "@std/assert";
 import { DRAFT_WORKER_LAUNCHER } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
+import { readFile, stat } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const read = (path: string) => Deno.readTextFile(new URL(path, root));
+const read = (path: string) => readFile(new URL(path, root), "utf8");
 
 Deno.test("the launcher pins the worker module, cache and limits the server expects", async () => {
   const script = await read("infra/draft-worker/launch.sh");
@@ -17,7 +18,7 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
     worker,
     "/workspace/apps/server/src/modules/knowledge/draft-import-worker.ts",
   );
-  await Deno.stat(new URL(worker!.slice("/workspace/".length), root));
+  await stat(new URL(worker!.slice("/workspace/".length), root));
   assertEquals(
     /^WORKER_DRAFTS=(.+)$/m.exec(script)?.[1],
     "/workspace/apps/server/src/modules/knowledge/drafts.ts",
@@ -77,7 +78,7 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
     "a permission beyond reading the worker's files, or an eval flag",
   );
   assert(
-    ((await Deno.stat(new URL("infra/draft-worker/launch.sh", root))).mode! &
+    ((await stat(new URL("infra/draft-worker/launch.sh", root))).mode! &
       0o111) !== 0,
     "launch.sh is not executable",
   );
@@ -100,7 +101,7 @@ Deno.test("the launcher runs the worker under the exec boundary with no network 
     /^WORKER_BOUNDARY=(.+)$/m.exec(script)?.[1],
     "/workspace/infra/exec-boundary/launch.sh",
   );
-  await Deno.stat(new URL("infra/exec-boundary/launch.sh", root));
+  await stat(new URL("infra/exec-boundary/launch.sh", root));
   assert(script.includes('[ -x "$WORKER_BOUNDARY" ] || exit 70'));
   const afterExec = script.slice(script.indexOf("exec /usr/bin/env -i"));
   assert(

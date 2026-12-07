@@ -10,6 +10,7 @@ import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { desktopUpdatesGetAction } from "../../apps/server/src/modules/auth/transport/http/v1/desktop-update-handler.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 const PRINCIPAL_ID = "00000000-0000-4000-8000-000000000077";
 
@@ -193,8 +194,8 @@ Deno.test("RuntimeConfig carries the feed and refuses a bad one at start-up", as
   try {
     const good = `${directory}/good.json`;
     const bad = `${directory}/bad.json`;
-    await Deno.writeTextFile(good, JSON.stringify(feed));
-    await Deno.writeTextFile(
+    await writeFile(good, JSON.stringify(feed));
+    await writeFile(
       bad,
       JSON.stringify({ "linux-x86_64": { ...release, url: "http://x.test" } }),
     );
@@ -225,7 +226,7 @@ Deno.test("RuntimeConfig carries the feed and refuses a bad one at start-up", as
       undefined,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -233,7 +234,7 @@ Deno.test("the running app serves the feed to anyone, and only the feed", async 
   const directory = await Deno.makeTempDir();
   try {
     const feedFile = `${directory}/feed.json`;
-    await Deno.writeTextFile(feedFile, JSON.stringify(feed));
+    await writeFile(feedFile, JSON.stringify(feed));
     const secret = "d".repeat(32);
     const token = "desktop-update-session";
     const expiresAt = new Date(Date.now() + 60_000);
@@ -316,6 +317,6 @@ Deno.test("the running app serves the feed to anyone, and only the feed", async 
     await unconfigured.body?.cancel();
     assertEquals(databaseReads, 0, "the answer comes from the feed alone");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

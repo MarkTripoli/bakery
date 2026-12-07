@@ -26,6 +26,7 @@ import {
   createPinnedFetch,
   isIncompleteBody,
 } from "../../apps/server/src/platform/telemetry-destinations/pinned-fetch.ts";
+import { readFile } from "node:fs/promises";
 
 const answers: Record<string, readonly string[]> = {
   "skills.example.com": ["93.184.216.34"],
@@ -267,11 +268,12 @@ Deno.test("a url source dials only an address it checked when the host answers d
 });
 
 Deno.test("the production url source fetch is the pinned fetch", async () => {
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL(
       "../../apps/server/src/modules/catalog/source-adapters.ts",
       import.meta.url,
     ),
+    "utf8",
   );
   assert(
     /httpFetch: createPinnedHttpSourceFetch\(nodeResolver\),/.test(source),

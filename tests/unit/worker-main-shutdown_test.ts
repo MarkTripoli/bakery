@@ -12,6 +12,7 @@ import {
   supervisorConfig,
   WorkerApiClient,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { rm } from "node:fs/promises";
 
 function track(tasks: Set<Promise<void>>, task: Promise<void>): void {
   tasks.add(task);
@@ -194,7 +195,7 @@ Deno.test("main holds its state lock until shutdown tasks quiesce", async () => 
     abandonment.resolve();
     execution.resolve();
     await failure?.catch(() => undefined);
-    await Deno.remove(stateDir, { recursive: true });
+    await rm(stateDir, { recursive: true });
   }
 });
 
@@ -222,7 +223,7 @@ Deno.test(
       await replacementLock.release();
     } finally {
       await drainPromise?.catch(() => undefined);
-      await Deno.remove(stateDir, { recursive: true });
+      await rm(stateDir, { recursive: true });
     }
   },
 );
@@ -432,7 +433,7 @@ Deno.test(
       releaseQuarantineWrite.resolve();
       await drainPromise?.catch(() => undefined);
       await failure?.catch(() => undefined);
-      await Deno.remove(stateDir, { recursive: true });
+      await rm(stateDir, { recursive: true });
     }
   },
 );
@@ -675,7 +676,7 @@ Deno.test(
       stopSupervisor?.();
       releaseRenewalWrite.resolve();
       await failure?.catch(() => undefined);
-      await Deno.remove(stateDir, { recursive: true });
+      await rm(stateDir, { recursive: true });
     }
   },
 );
@@ -972,7 +973,7 @@ Deno.test(
       execution.resolve();
       await drainPromise?.catch(() => undefined);
       await failure?.catch(() => undefined);
-      await Deno.remove(stateDir, { recursive: true });
+      await rm(stateDir, { recursive: true });
     }
   },
 );

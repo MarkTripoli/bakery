@@ -1,15 +1,16 @@
 import { assert, assertEquals } from "@std/assert";
+import { readFile, stat } from "node:fs/promises";
 
 // The desktop window's page is checked against what design-ux asked for and against the web's own
 // files, so a later edit cannot drift from either without a test saying so.
 const page = "apps/desktop/web";
-const css = await Deno.readTextFile(`${page}/panel.css`);
-const html = await Deno.readTextFile(`${page}/index.html`);
-const js = await Deno.readTextFile(`${page}/panel.js`);
+const css = await readFile(`${page}/panel.css`, "utf8");
+const html = await readFile(`${page}/index.html`, "utf8");
+const js = await readFile(`${page}/panel.js`, "utf8");
 const tokens =
-  await Deno.readTextFile("packages/ui/src/foundations/tokens.css") +
-  await Deno.readTextFile("packages/ui/src/foundations/theme.css") +
-  await Deno.readTextFile("packages/ui/src/foundations/focus.css");
+  await readFile("packages/ui/src/foundations/tokens.css", "utf8") +
+  await readFile("packages/ui/src/foundations/theme.css", "utf8") +
+  await readFile("packages/ui/src/foundations/focus.css", "utf8");
 
 function rule(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -56,13 +57,14 @@ Deno.test("Geist is bundled in the three weights the web uses, from the web's ow
       ),
       `Geist ${weight} is declared`,
     );
-    const file = await Deno.stat(
+    const file = await stat(
       `docs/technical-design/enterprise-mocks/fonts/geist-${weight}.ttf`,
     );
     assert(file.size > 10_000, `geist-${weight}.ttf exists in the repo`);
   }
-  const sync = await Deno.readTextFile(
+  const sync = await readFile(
     "apps/desktop/scripts/sync-foundations.ts",
+    "utf8",
   );
   for (
     const name of [

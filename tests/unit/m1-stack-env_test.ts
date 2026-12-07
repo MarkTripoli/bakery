@@ -11,6 +11,7 @@ import {
   restartEnvironment,
   type StackEnv,
 } from "../../apps/web/tests/helpers/m1-stack-env.ts";
+import { writeFile, rm } from "node:fs/promises";
 
 /** A complete first-start stack.env, as the orchestrator writes it. */
 function stackEnv(): Record<string, string> {
@@ -162,7 +163,7 @@ Deno.test("readStackEnv reads the file and restartEnvironment round-trips it", a
   try {
     const file = `${directory}/stack.env`;
     const source = stackEnv();
-    await Deno.writeTextFile(
+    await writeFile(
       file,
       Object.entries(source).map(([key, value]) => `${key}=${value}`).join(
         "\n",
@@ -171,7 +172,7 @@ Deno.test("readStackEnv reads the file and restartEnvironment round-trips it", a
     assertEquals(readStackEnv(file), source);
     assertEquals(restartEnvironment(readStackEnv(file)), source);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 

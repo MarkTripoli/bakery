@@ -16,6 +16,7 @@ import { probeBlob } from "../../apps/server/src/modules/knowledge/probe.ts";
 import {
   forgetSandboxPreflight,
 } from "../../apps/server/src/modules/knowledge/probe.ts";
+import { rm } from "node:fs/promises";
 
 /**
  * A database with no stored probe, that records what a write would have said.
@@ -161,6 +162,6 @@ Deno.test("a spool directory that cannot be used is unavailable, not a crash", a
     // asked again without anything having to clear a cache.
     assertEquals(db.state.writes, []);
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

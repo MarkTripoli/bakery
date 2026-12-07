@@ -9,6 +9,7 @@ import {
   LOCALE_STORAGE_KEY,
   parseLocaleCache,
 } from "../../packages/ui/src/atoms/locale-cache.ts";
+import { readFile } from "node:fs/promises";
 
 Deno.test("initial locale prefers a fixture override, then the cache, then the browser", () => {
   const browserLocales = ["en-GB"];
@@ -127,8 +128,9 @@ Deno.test("applyLocaleToDocument sets lang and dir", () => {
 });
 
 async function runBootstrap(stored: Record<string, string>): Promise<FakeRoot> {
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL("../../apps/web/public/theme-bootstrap.js", import.meta.url),
+    "utf8",
   );
   const { root, scope } = fakeGlobal(stored);
   new Function("globalThis", source)(scope);

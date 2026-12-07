@@ -11,6 +11,7 @@ import {
   type ServiceSpec,
   workerPath,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import { readFile } from "node:fs/promises";
 
 // #18 slice 3: the native service definitions as text, and the exact system
 // changes installing them would make. Nothing here touches the machine.
@@ -75,11 +76,12 @@ Deno.test("the unit runs the worker by absolute path as a dedicated account, fro
 });
 
 Deno.test("the unit keeps every hardening and lifecycle line of the production unit it mirrors", async () => {
-  const production = await Deno.readTextFile(
+  const production = await readFile(
     new URL(
       "../../infra/production/systemd/bakery-worker.service",
       import.meta.url,
     ),
+    "utf8",
   );
   const rendered = renderSystemdUnit(spec());
   for (
@@ -371,8 +373,9 @@ Deno.test("the changes are shown as numbered text, with the actor and the exact 
 });
 
 Deno.test("the service module renders text and plans changes only: no file system, no process, no sudo", async () => {
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     new URL("../../packages/worker-bootstrap/src/service.ts", import.meta.url),
+    "utf8",
   );
   // Strip comments: the module says "sudo" only to say it never runs it.
   const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(

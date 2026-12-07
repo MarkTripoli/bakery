@@ -32,6 +32,7 @@ import {
   localAssignment,
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { rm, chmod } from "node:fs/promises";
 
 const VERSION_ID = "50000000-0000-8000-8000-000000000005";
 const DIGEST = "a".repeat(64);
@@ -197,7 +198,7 @@ Deno.test("supervisor prepares after renewal, rechecks final authority, and rele
     assertEquals(await runExecution(valid), []);
     assertEquals(valid.events, ["renewal", "prepare", "executor", "release"]);
   } finally {
-    await Deno.remove(valid.directory, { recursive: true });
+    await rm(valid.directory, { recursive: true });
   }
 
   const mutations: Array<{
@@ -243,7 +244,7 @@ Deno.test("supervisor prepares after renewal, rechecks final authority, and rele
         mutation.name,
       );
     } finally {
-      await Deno.remove(denied.directory, { recursive: true });
+      await rm(denied.directory, { recursive: true });
     }
   }
 });
@@ -254,7 +255,7 @@ Deno.test("empty pins preserve executor behavior and boundary uncertainty retain
     assertEquals(await runExecution(empty), []);
     assertEquals(empty.events, ["renewal", "executor"]);
   } finally {
-    await Deno.remove(empty.directory, { recursive: true });
+    await rm(empty.directory, { recursive: true });
   }
 
   const uncertain = await createExecutionFixture({
@@ -268,7 +269,7 @@ Deno.test("empty pins preserve executor behavior and boundary uncertainty retain
     assertEquals(uncertain.events, ["renewal", "prepare", "executor"]);
     assertEquals(uncertain.active.boundaryFailure, true);
   } finally {
-    await Deno.remove(uncertain.directory, { recursive: true });
+    await rm(uncertain.directory, { recursive: true });
   }
 });
 
@@ -374,7 +375,7 @@ Deno.test("native context serialization exposes only validated independent attem
       const entry = `${prepared.roots[0].rootPath}/${
         prepared.roots[0].entryPath
       }`;
-      await Deno.chmod(entry, 0o644);
+      await chmod(entry, 0o644);
       await assertRejects(
         () =>
           serializePreparedSkillRoots(
@@ -385,12 +386,12 @@ Deno.test("native context serialization exposes only validated independent attem
         NativeExecutorError,
         "PREPARED_SKILL_ROOT_INVALID",
       );
-      await Deno.chmod(entry, 0o600);
+      await chmod(entry, 0o600);
     } finally {
       await prepared.release();
     }
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -440,7 +441,7 @@ for (
       await keys.read(fixture.assignment.attemptId, proof);
       assertEquals(reads, 2);
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true });
+      await rm(fixture.directory, { recursive: true });
     }
   });
 }

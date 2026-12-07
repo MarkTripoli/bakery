@@ -15,6 +15,7 @@ import {
   protocolResponse,
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { rm } from "node:fs/promises";
 
 const NO_SANITIZE = { sanitizeResources: false, sanitizeOps: false } as const;
 
@@ -99,7 +100,7 @@ async function withDirectory(work: (directory: string) => Promise<void>) {
     await work(directory);
   } finally {
     console.warn = warn;
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 }
 

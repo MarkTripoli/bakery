@@ -2,6 +2,7 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { RegistrationStore } from "../../apps/worker/src/registration-store.ts";
 import { acquireStateLock } from "../../apps/worker/src/storage.ts";
 import { waitForCondition } from "../helpers/worker-execution/recovery-support.ts";
+import { rm } from "node:fs/promises";
 
 function locked(): Error {
   return new Error("WORKER_STATE_LOCKED");
@@ -64,7 +65,7 @@ Deno.test("waitForCondition reads a registration store whose lock is held past t
     assertEquals(loaded, null);
     await released;
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 

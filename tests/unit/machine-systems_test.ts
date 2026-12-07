@@ -13,6 +13,7 @@ import {
   SYSTEM_ROWS,
   systemRow,
 } from "../../apps/web/src/pages/machine-systems.ts";
+import { readFile } from "node:fs/promises";
 
 // #70 slice 3: one typed list of systems is read by every step of the wizard.
 
@@ -129,11 +130,12 @@ Deno.test("every web row agrees with the server on whether its system is support
 
 Deno.test("the supported systems are exactly the matrix's verified worker targets", async () => {
   const matrix = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../docs/backend-delivery/native-support-matrix.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as {
     rows: { kind: string; target?: string; status: string }[];
