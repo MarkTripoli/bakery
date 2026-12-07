@@ -615,7 +615,7 @@ test.describe("workflow editor: what publishing changes", () => {
       name: "Try updating the draft again",
     });
     await expect(retry).toBeVisible();
-    await page.locator("[data-card='ask']").click();
+    await page.locator("[data-card='ask']").getByRole("button").first().click();
     const prompt = page.getByRole("textbox", { name: /What you are asking/ });
     await prompt.fill("A question typed since.");
     await retry.click();
