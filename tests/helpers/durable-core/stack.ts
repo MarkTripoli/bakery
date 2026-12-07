@@ -10,6 +10,7 @@ import {
   type PgDatabase,
 } from "../../../apps/server/src/platform/database.ts";
 import { registerLaneStack } from "../lane-stack-registry.ts";
+import { SERVER_DISPATCH_IN_CONTAINER } from "../../helpers/server-dispatch.ts";
 
 type DockerResult = {
   readonly success: boolean;
@@ -458,7 +459,7 @@ async function upOwnedStack(
         "sh",
         "-eu",
         "-c",
-        'export BAKERY_APP_DATABASE_URL="postgres://bakery_app:$BAKERY_LOCAL_APP_PASSWORD@postgres:5432/bakery"; exec deno run --allow-env --allow-net apps/server/src/dispatch.ts',
+        SERVER_DISPATCH_IN_CONTAINER,
       ],
       environment,
     );

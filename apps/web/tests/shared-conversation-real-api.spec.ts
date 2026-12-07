@@ -32,7 +32,7 @@ import { runScript } from "./helpers/script-runner.ts";
  * `docker compose -p <project> -f infra/compose.yaml run -d --no-deps
  * -e INNGEST_EVENT_KEY=$INNGEST_EVENT_KEY server sh -eu -c 'export
  * BAKERY_APP_DATABASE_URL="postgres://bakery_app:$BAKERY_LOCAL_APP_PASSWORD@postgres:5432/bakery";
- * exec deno run --allow-env --allow-net apps/server/src/dispatch.ts'`. Load the stack's env file (owner
+ * exec node --permission --allow-fs-read=/workspace --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/server/src/dispatch.ts'`. Load the stack's env file (owner
  * `DATABASE_URL`, `INNGEST_*`, `BETTER_AUTH_SECRET`), then:
  * `BAKERY_REAL_API=1 BAKERY_REAL_API_COORDINATOR=1 BAKERY_WEB_PORT=<port> pnpm --dir apps/web test:ui shared-conversation-real-api.spec --project=desktop-real-api --workers=1`.
  * The spec seeds the admin, the coordinator agent and a runnable repository
