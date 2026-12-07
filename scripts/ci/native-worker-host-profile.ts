@@ -20,6 +20,17 @@ export function isHostProfileMissing(
     output.includes("this host restricts user namespaces");
 }
 
+export function failWhenAwaited(check: Promise<void>): () => Promise<void> {
+  const outcome = check.then(
+    () => undefined,
+    (error: unknown) => ({ error }),
+  );
+  return async () => {
+    const failed = await outcome;
+    if (failed) throw failed.error;
+  };
+}
+
 export type SkippedCheck = Readonly<{ title: string; untested: string }>;
 
 export const SMOKE_SKIPPED: SkippedCheck = {

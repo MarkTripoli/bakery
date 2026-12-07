@@ -8,6 +8,7 @@ import {
   provisionDelegatedCgroupV2,
 } from "../lib/cgroup-v2.ts";
 import {
+  failWhenAwaited,
   HostProfileMissing,
   isHostProfileMissing,
   reportSkip,
@@ -547,8 +548,9 @@ try {
     stderr: "piped",
   }).spawn();
   let workerOutput = "";
+  const assignmentWaitMs = 15_000;
   const assertAuthenticatedIdentityGuards = async (): Promise<void> => {
-    const deadline = Date.now() + 10_000;
+    const deadline = Date.now() + assignmentWaitMs;
     while (
       (fixture.credential === null || fixture.sessionId === null ||
         !fixture.claimed) &&
@@ -603,7 +605,7 @@ try {
       throw new Error(`NATIVE_FIXTURE_FENCE_BYPASS:${eventResponse.status}`);
     }
   };
-  const identityFault = assertAuthenticatedIdentityGuards();
+  const identityFault = failWhenAwaited(assertAuthenticatedIdentityGuards());
 
   const readStream = async (
     stream: ReadableStream<Uint8Array>,
@@ -656,7 +658,7 @@ try {
     process: Deno.ChildProcess,
     output: Promise<[string, string]>,
   ): Promise<void> => {
-    const deadline = Date.now() + 15_000;
+    const deadline = Date.now() + assignmentWaitMs;
     while (Date.now() < deadline) {
       if (
         fixture.cleanup &&
@@ -769,7 +771,7 @@ try {
     readStream(worker.stderr, (text) => workerOutput += text),
   ]);
   await waitForProductionCleanup(worker, output);
-  await identityFault;
+  await identityFault();
   if (
     !fixture.claimed ||
     !fixture.accepted ||
