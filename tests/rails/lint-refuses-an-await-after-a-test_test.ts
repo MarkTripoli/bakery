@@ -21,7 +21,7 @@ test("lint refuses a module-level await that follows a test", () => {
   for (
     const registration of [
       'test("first", () => {});',
-      'test.skip("first", () => {});',
+      'test.only("first", () => {});',
       '["first"].forEach((name) => test(name, () => {}));',
       'for (const name of ["first"]) test(name, () => {});',
     ]
