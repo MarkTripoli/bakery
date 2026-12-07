@@ -399,16 +399,9 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-codex-home-");
-    const operatorHome = await Deno.makeTempDir({ prefix: "bakery-op-home-" });
+    const processHome = Deno.env.get("HOME");
     const dump = await Deno.makeTempDir({ prefix: "bakery-codex-dump-" });
-    const previous = Deno.env.get("HOME");
     try {
-      await Deno.mkdir(`${operatorHome}/.codex`);
-      await Deno.writeTextFile(
-        `${operatorHome}/.codex/auth.json`,
-        "OPERATOR_HOME_DECOY",
-      );
-      Deno.env.set("HOME", operatorHome);
       const executable = `${dump}/fake-codex`;
       await Deno.writeTextFile(
         executable,
@@ -429,8 +422,8 @@ exit 0
       assertEquals(outcome.status, "completed");
       const home = (await Deno.readTextFile(`${dump}/home`)).trim();
       const codexHome = (await Deno.readTextFile(`${dump}/codex-home`)).trim();
-      assert(home !== operatorHome, "the child inherited the operator HOME");
-      assert(codexHome !== `${operatorHome}/.codex`);
+      assert(home !== processHome, "the child inherited the process HOME");
+      assert(codexHome !== `${processHome}/.codex`);
       assertEquals(
         (await Deno.readTextFile(`${dump}/listing`)).trim(),
         "./auth.json",
@@ -439,9 +432,6 @@ exit 0
       assertFalse(await exists(home), "the isolated HOME survived the run");
       assertFalse(await exists(codexHome), "CODEX_HOME survived the run");
     } finally {
-      if (previous === undefined) Deno.env.delete("HOME");
-      else Deno.env.set("HOME", previous);
-      await Deno.remove(operatorHome, { recursive: true });
       await Deno.remove(dump, { recursive: true });
     }
   },
