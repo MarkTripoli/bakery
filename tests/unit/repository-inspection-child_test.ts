@@ -82,25 +82,71 @@ Deno.test("the inspection child reports a check tool the host lacks as missing",
   );
 });
 
-Deno.test("deno.check.v1 passes code that type-checks and fails code that does not", () => {
-  const deno = spawnSync("deno", ["eval", "console.log(Deno.execPath())"], {
-    encoding: "utf8",
-  }).stdout.trim();
-  const source = mkdtempSync(join(tmpdir(), "inspection-deno-check-"));
+const hostDeno = spawnSync("deno", ["eval", "console.log(Deno.execPath())"], {
+  encoding: "utf8",
+}).stdout?.trim();
+
+Deno.test({
+  name:
+    "deno.check.v1 passes code that type-checks and fails code that does not",
+  ignore: !hostDeno,
+  fn: () => {
+    const source = mkdtempSync(join(tmpdir(), "inspection-deno-check-"));
+    try {
+      writeFileSync(join(source, "good.ts"), "export const n: number = 1;\n");
+      writeFileSync(
+        join(source, "bad.ts"),
+        'export const n: number = "one";\n',
+      );
+      const request = JSON.parse(payload);
+      request.sourceDirectory = source;
+      request.input.profile.config.checkPolicy = {
+        tools: [{ tool: "deno" }],
+        checks: ["good", "bad"].map((id) => ({
+          id,
+          template: "deno.check.v1",
+          tool: "deno",
+          required: true,
+          paths: [`${id}.ts`],
+        })),
+      };
+      assertEquals(
+        inspect(
+          repositoryInspectionChild({ deno: hostDeno }),
+          JSON.stringify(request),
+          source,
+        ),
+        [["good", "passed"], ["bad", "failed"]],
+      );
+    } finally {
+      rmSync(source, { recursive: true, force: true });
+    }
+  },
+});
+
+Deno.test("the inspection child gives deno a cache directory under the temporary directory", () => {
+  const source = mkdtempSync(join(tmpdir(), "inspection-deno-cache-"));
   try {
-    writeFileSync(join(source, "good.ts"), "export const n: number = 1;\n");
-    writeFileSync(join(source, "bad.ts"), 'export const n: number = "one";\n');
+    const deno = join(source, "deno");
+    writeFileSync(
+      deno,
+      `#!/bin/sh
+[ "$1" = --version ] && echo deno-stand-in && exit 0
+[ "$DENO_DIR" = "${source}/deno-cache" ]
+`,
+      { mode: 0o755 },
+    );
     const request = JSON.parse(payload);
     request.sourceDirectory = source;
     request.input.profile.config.checkPolicy = {
       tools: [{ tool: "deno" }],
-      checks: ["good", "bad"].map((id) => ({
-        id,
+      checks: [{
+        id: "cache",
         template: "deno.check.v1",
         tool: "deno",
         required: true,
-        paths: [`${id}.ts`],
-      })),
+        paths: ["cache.ts"],
+      }],
     };
     assertEquals(
       inspect(
@@ -108,7 +154,7 @@ Deno.test("deno.check.v1 passes code that type-checks and fails code that does n
         JSON.stringify(request),
         source,
       ),
-      [["good", "passed"], ["bad", "failed"]],
+      [["cache", "passed"]],
     );
   } finally {
     rmSync(source, { recursive: true, force: true });
