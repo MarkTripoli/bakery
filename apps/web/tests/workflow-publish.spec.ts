@@ -466,7 +466,7 @@ test.describe("workflow editor: what publishing changes", () => {
   });
 
   for (const width of [360, 430]) {
-    test(`at ${width} wide the message keeps its dismiss beside the words`, async ({ page }) => {
+    test(`at ${width} wide the message keeps its dismiss beside the words`, async ({ page, isMobile }) => {
       await page.setViewportSize({ width, height: 844 });
       await editor(page, { draftSteps: LINE });
       const dialog = await openPublish(page);
@@ -478,16 +478,25 @@ test.describe("workflow editor: what publishing changes", () => {
       const dismiss = (await message.getByRole("button", {
         name: "Dismiss notification",
       }).boundingBox())!;
-      const use = (await message.getByRole("button", {
-        name: "Use this version",
-      }).boundingBox())!;
+      const action = message.getByRole("button", { name: "Use this version" });
+      const use = (await action.boundingBox())!;
+      expect(Math.abs(use.x - words.x)).toBeLessThan(1);
+      expect(use.height).toBeGreaterThanOrEqual(isMobile ? 44 : 34);
+      await expect(action).toHaveCSS("font-weight", "600");
+      await expect(action).toHaveCSS("padding-left", "0px");
       expect(dismiss.x).toBeGreaterThanOrEqual(words.x + words.width);
       expect(dismiss.y).toBeLessThan(words.y + words.height);
       expect(use.y).toBeGreaterThanOrEqual(words.y + words.height);
-      await expect(
-        message.getByRole("button", { name: "Use this version" }),
-      ).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await windowStill(page, `publish-message-${width}`);
+      await page.keyboard.press("Tab");
+      await action.focus();
+      await expect(action).toHaveCSS("outline-style", "solid");
+      await action.hover();
+      await expect(action).not.toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)",
+      );
     });
   }
 

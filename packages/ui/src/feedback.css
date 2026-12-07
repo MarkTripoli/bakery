@@ -259,6 +259,7 @@
 .ui-toast .ui-button {
   background: transparent;
   border-color: transparent;
+  font-weight: var(--weight-semibold);
 }
 .ui-toast .ui-button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--cmd-selected);
@@ -276,6 +277,10 @@
   .ui-toast:has(> .ui-toast__action) > .ui-feedback-dismiss {
     grid-column: 2;
     grid-row: 1;
+  }
+  .ui-toast > .ui-toast__action .ui-button {
+    border-inline-width: var(--border-none);
+    padding-inline: var(--space-0);
   }
 }
 
