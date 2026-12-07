@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { extname, join, relative } from "node:path";
+import { readdir } from "node:fs/promises";
+import { test } from "node:test";
 
 const root = new URL("../..", import.meta.url).pathname;
 const productionRoots = ["apps/server/src", "packages", "scripts"] as const;
@@ -34,17 +36,17 @@ export function rawRoleViolations(path: string, source: string): string[] {
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) files.push(...await sourceFiles(path));
-    else if (entry.isFile && sourceExtensions.has(extname(entry.name))) {
+    if (entry.isDirectory()) files.push(...await sourceFiles(path));
+    else if (entry.isFile() && sourceExtensions.has(extname(entry.name))) {
       files.push(path);
     }
   }
   return files;
 }
 
-Deno.test("authorization outside auth uses permission keys", async () => {
+test("authorization outside auth uses permission keys", async () => {
   const violations: string[] = [];
   for (const directory of productionRoots) {
     for (const path of await sourceFiles(join(root, directory))) {
@@ -57,7 +59,7 @@ Deno.test("authorization outside auth uses permission keys", async () => {
   assertEquals(violations, []);
 });
 
-Deno.test("raw role rail rejects role helpers and comparisons", () => {
+test("raw role rail rejects role helpers and comparisons", () => {
   const fixtures = [
     "OrganizationRole.Admin",
     "roleSatisfies(actor.role, minimum)",

@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { extname, join, relative } from "node:path";
+import { readdir } from "node:fs/promises";
+import { test } from "node:test";
 
 /**
  * `bakery.check_runs` is the evidence the delivery gate trusts. The
@@ -86,13 +88,13 @@ export function checkRunsWriteViolations(
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (!skipDirectories.has(entry.name)) {
         files.push(...await sourceFiles(path));
       }
-    } else if (entry.isFile && sourceExtensions.has(extname(entry.name))) {
+    } else if (entry.isFile() && sourceExtensions.has(extname(entry.name))) {
       files.push(path);
     }
   }
@@ -111,7 +113,7 @@ export function isTestPath(path: string): boolean {
     /[._]test\.[cm]?[jt]sx?$/.test(path);
 }
 
-Deno.test("only the finalizer and the metadata recorder write check_runs", async () => {
+test("only the finalizer and the metadata recorder write check_runs", async () => {
   const violations: string[] = [];
   let scanned = 0;
   for (const directory of productionRoots) {
@@ -133,7 +135,7 @@ Deno.test("only the finalizer and the metadata recorder write check_runs", async
   assertEquals(violations, []);
 });
 
-Deno.test("each allowed writer still inserts into check_runs", async () => {
+test("each allowed writer still inserts into check_runs", async () => {
   for (const path of writerFiles) {
     const source = await readFile(join(root, path), "utf8");
     assert(
@@ -143,7 +145,7 @@ Deno.test("each allowed writer still inserts into check_runs", async () => {
   }
 });
 
-Deno.test("only real test code is exempt from the scan", () => {
+test("only real test code is exempt from the scan", () => {
   for (
     const path of [
       "apps/web/tests/helpers/seed.ts",
@@ -163,7 +165,7 @@ Deno.test("only real test code is exempt from the scan", () => {
   ) assert(!isTestPath(path), path);
 });
 
-Deno.test("the detector sees a write split across lines, concatenated or escaped", () => {
+test("the detector sees a write split across lines, concatenated or escaped", () => {
   const writes = [
     'q("insert into " + "bakery.check_runs (id) values ($1)")',
     "q(`insert into ` +\n  'bakery.check_runs (id) values ($1)')",
@@ -192,7 +194,7 @@ Deno.test("the detector sees a write split across lines, concatenated or escaped
   );
 });
 
-Deno.test("the detector flags every write form and ignores reads and comments", () => {
+test("the detector flags every write form and ignores reads and comments", () => {
   const flagged = [
     "insert into bakery.check_runs (id) values ($1)",
     'INSERT INTO "bakery"."check_runs" (id) values ($1)',

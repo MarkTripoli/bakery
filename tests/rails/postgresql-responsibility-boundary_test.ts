@@ -1,10 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   assertStructuralMigration,
   migrationRoots,
   splitStatements,
 } from "../../scripts/lib/postgresql-boundary.ts";
+import { readdir } from "node:fs/promises";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const grandfatheredMigrations = new Map<string, string>([
@@ -58,15 +61,15 @@ async function checksum(value: string): Promise<string> {
 
 async function listSqlFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = `${directory}/${entry.name}`;
-    if (entry.isDirectory) files.push(...await listSqlFiles(path));
-    else if (entry.isFile && entry.name.endsWith(".sql")) files.push(path);
+    if (entry.isDirectory()) files.push(...await listSqlFiles(path));
+    else if (entry.isFile() && entry.name.endsWith(".sql")) files.push(path);
   }
   return files.sort();
 }
 
-Deno.test("new Bakery migrations contain structural PostgreSQL statements only", async () => {
+test("new Bakery migrations contain structural PostgreSQL statements only", async () => {
   const paths: string[] = [];
   for (const migrationRoot of migrationRoots) {
     paths.push(...await listSqlFiles(`${root}${migrationRoot}`));
@@ -91,7 +94,7 @@ Deno.test("new Bakery migrations contain structural PostgreSQL statements only",
   }
 });
 
-Deno.test("PostgreSQL boundary rail rejects business behavior", () => {
+test("PostgreSQL boundary rail rejects business behavior", () => {
   for (
     const sql of [
       "update bakery.outbox set status = 'failed';",
@@ -113,7 +116,7 @@ Deno.test("PostgreSQL boundary rail rejects business behavior", () => {
   }
 });
 
-Deno.test("PostgreSQL boundary rail preserves dollar-quoted statements", () => {
+test("PostgreSQL boundary rail preserves dollar-quoted statements", () => {
   const procedural =
     "do $$ begin if exists (select 1 from t) then raise exception 'x'; end if; end $$;";
   assertEquals(splitStatements(procedural), [procedural.slice(0, -1)]);
@@ -142,7 +145,7 @@ Deno.test("PostgreSQL boundary rail preserves dollar-quoted statements", () => {
   );
 });
 
-Deno.test("PostgreSQL boundary rail masks single-quoted literals", () => {
+test("PostgreSQL boundary rail masks single-quoted literals", () => {
   const comment =
     "comment on column bakery.notes.kind is 'legacy check (do not remove)';";
   const index =
@@ -155,7 +158,7 @@ Deno.test("PostgreSQL boundary rail masks single-quoted literals", () => {
   assertEquals(splitStatements(defaultValue), [defaultValue.slice(0, -1)]);
 });
 
-Deno.test("PostgreSQL boundary rail rejects query-time execution", () => {
+test("PostgreSQL boundary rail rejects query-time execution", () => {
   for (
     const { sql, behavior } of [
       {
@@ -177,7 +180,7 @@ Deno.test("PostgreSQL boundary rail rejects query-time execution", () => {
   }
 });
 
-Deno.test("PostgreSQL boundary rail handles escape strings", () => {
+test("PostgreSQL boundary rail handles escape strings", () => {
   const dataAfterEscapedQuote =
     "comment on table t is E'\\''; delete from t; --';";
   assertEquals(splitStatements(dataAfterEscapedQuote).length, 2);
@@ -221,7 +224,7 @@ Deno.test("PostgreSQL boundary rail handles escape strings", () => {
   );
 });
 
-Deno.test("PostgreSQL boundary rail follows PostgreSQL lexing for comments, continued literals, and non-ASCII dollar tags", () => {
+test("PostgreSQL boundary rail follows PostgreSQL lexing for comments, continued literals, and non-ASCII dollar tags", () => {
   const rejectedWith = (path: string, sql: string, behavior: string) => {
     const error = assertThrows(
       () => assertStructuralMigration(path, sql),
@@ -277,7 +280,7 @@ Deno.test("PostgreSQL boundary rail follows PostgreSQL lexing for comments, cont
   );
 });
 
-Deno.test("PostgreSQL boundary rail closes the verifier's bypass set", () => {
+test("PostgreSQL boundary rail closes the verifier's bypass set", () => {
   const rejectedWith = (path: string, sql: string, behavior: string) => {
     const error = assertThrows(
       () => assertStructuralMigration(path, sql),
@@ -403,7 +406,7 @@ Deno.test("PostgreSQL boundary rail closes the verifier's bypass set", () => {
   }
 });
 
-Deno.test("PostgreSQL boundary rail re-tokenizes statements with the same boundaries and rejects configuration changes", () => {
+test("PostgreSQL boundary rail re-tokenizes statements with the same boundaries and rejects configuration changes", () => {
   const rejectedWith = (path: string, sql: string, behavior: string) => {
     const error = assertThrows(
       () => assertStructuralMigration(path, sql),
@@ -447,7 +450,7 @@ Deno.test("PostgreSQL boundary rail re-tokenizes statements with the same bounda
   );
 });
 
-Deno.test("PostgreSQL boundary rail respects identifier dollar signs", () => {
+test("PostgreSQL boundary rail respects identifier dollar signs", () => {
   const indexedIdentifier =
     "create index i1 on t (col$x$);\ndelete from t;\ncreate index i2 on t (col$x$);";
   assertEquals(splitStatements(indexedIdentifier).length, 3);
@@ -491,7 +494,7 @@ Deno.test("PostgreSQL boundary rail respects identifier dollar signs", () => {
   );
 });
 
-Deno.test("PostgreSQL boundary rail handles nested and unterminated syntax", () => {
+test("PostgreSQL boundary rail handles nested and unterminated syntax", () => {
   const nestedComment =
     "create table t (a int /* outer /* inner */ ' */); delete from t;";
   const nestedError = assertThrows(
@@ -519,7 +522,7 @@ Deno.test("PostgreSQL boundary rail handles nested and unterminated syntax", () 
   }
 });
 
-Deno.test("PostgreSQL boundary rail rejects procedural and wrapped execution", () => {
+test("PostgreSQL boundary rail rejects procedural and wrapped execution", () => {
   const procedural = "do language plpgsql $$ begin delete from t; end $$;";
   const proceduralError = assertThrows(
     () =>
@@ -557,7 +560,7 @@ Deno.test("PostgreSQL boundary rail rejects procedural and wrapped execution", (
   }
 });
 
-Deno.test("PostgreSQL boundary rail preserves safe dollar and quoted syntax", () => {
+test("PostgreSQL boundary rail preserves safe dollar and quoted syntax", () => {
   const safeIndex = "create index i on t (a) where a <> '$1';";
   const safeComment = "comment on column t.a is 'costs $5';";
   const weirdIdentifier = 'create table "weird;name" (a int);';
@@ -569,13 +572,13 @@ Deno.test("PostgreSQL boundary rail preserves safe dollar and quoted syntax", ()
   ]);
 });
 
-const approvedFunction = await readFile(
+const approvedFunction = readFileSync(
   `${root}apps/server/src/modules/auth/migrations/bakery/0080_set_installation_license_function.sql`,
   "utf8",
 );
 const approvedStatement = splitStatements(approvedFunction)[0];
 
-Deno.test("PostgreSQL boundary rail admits the real licence function and nothing smuggled into it", () => {
+test("PostgreSQL boundary rail admits the real licence function and nothing smuggled into it", () => {
   assertStructuralMigration("0080.sql", approvedFunction);
   const reject = (sql: string, note: string) =>
     assertThrows(
@@ -654,7 +657,7 @@ $$`,
   );
 });
 
-const purgeFunction = await readFile(
+const purgeFunction = readFileSync(
   `${root}apps/server/src/modules/auth/migrations/bakery/0090_audit_retention.sql`,
   "utf8",
 );
@@ -662,7 +665,7 @@ const purgeStatement = splitStatements(purgeFunction).find((statement) =>
   /^create\s+function\b/i.test(statement.trim())
 )!;
 
-Deno.test("PostgreSQL boundary rail admits the real audit purge function and nothing smuggled into it", () => {
+test("PostgreSQL boundary rail admits the real audit purge function and nothing smuggled into it", () => {
   assertStructuralMigration("0090.sql", purgeFunction);
   const reject = (sql: string, note: string) =>
     assertThrows(

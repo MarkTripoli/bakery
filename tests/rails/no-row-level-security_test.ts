@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { assert, assertThrows } from "@std/assert";
+import { assert, assertThrows } from "../helpers/assert.ts";
+import { readdir } from "node:fs/promises";
+import { test } from "node:test";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
@@ -35,18 +37,18 @@ export const assertNoRowLevelSecurity = (path: string, sql: string): void => {
 
 const listSqlFiles = async (directory: string): Promise<string[]> => {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = `${directory}/${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       files.push(...await listSqlFiles(path));
-    } else if (entry.isFile && entry.name.endsWith(".sql")) {
+    } else if (entry.isFile() && entry.name.endsWith(".sql")) {
       files.push(path);
     }
   }
   return files.sort();
 };
 
-Deno.test("no migration enables row-level security or defines a policy", async () => {
+test("no migration enables row-level security or defines a policy", async () => {
   const paths: string[] = [];
   for (const migrationRoot of migrationRoots) {
     paths.push(...await listSqlFiles(`${root}${migrationRoot}`));
@@ -58,7 +60,7 @@ Deno.test("no migration enables row-level security or defines a policy", async (
   }
 });
 
-Deno.test("the RLS rail rejects synthetic policy and RLS syntax", () => {
+test("the RLS rail rejects synthetic policy and RLS syntax", () => {
   assertNoRowLevelSecurity(
     "tests/fixtures/clean.sql",
     "create table if not exists bakery.notes (id uuid primary key);",

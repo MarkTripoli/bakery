@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
+import { readdir } from "node:fs/promises";
+import { test } from "node:test";
 
 // #63. A preview is a private look at the run's head at one moment. Release
 // health and candidate acceptance are decided from deployment, check and review
@@ -28,11 +30,15 @@ export function previewReads(path: string, source: string): string[] {
   return found;
 }
 
-Deno.test("the delivery modules never read a preview to decide health or acceptance", async () => {
+test("the delivery modules never read a preview to decide health or acceptance", async () => {
   const violations: string[] = [];
   let checked = 0;
-  for await (const entry of Deno.readDir(join(root, deliveryRoot))) {
-    if (!entry.isFile || !entry.name.endsWith(".ts")) continue;
+  for (
+    const entry of await readdir(join(root, deliveryRoot), {
+      withFileTypes: true,
+    })
+  ) {
+    if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
     checked += 1;
     const path = `${deliveryRoot}/${entry.name}`;
     violations.push(
@@ -43,7 +49,7 @@ Deno.test("the delivery modules never read a preview to decide health or accepta
   if (checked < 10) throw new Error("the delivery modules were not found");
 });
 
-Deno.test("the rail sees every way a preview could be read", () => {
+test("the rail sees every way a preview could be read", () => {
   const reads: [string, string][] = [
     ["the previews table", "select 1 from bakery.previews p"],
     ["run preview grants", "select 1 from bakery.preview_grants g"],
