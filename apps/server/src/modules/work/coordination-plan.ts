@@ -272,6 +272,10 @@ export type CoordinationIssue = Readonly<{
     | "lane_workflow_unknown";
 }>;
 
+const behaviouralLane = (
+  { authored: _authored, ...lane }: CoordinationLaneSpec,
+) => lane;
+
 export type ResolvedLane = Readonly<{
   spec: CoordinationLaneSpec;
   repositoryId: string;
@@ -455,7 +459,7 @@ export async function resolveCoordinationPlan(
     digests.set(
       key,
       await sha256Hex(canonicalJson({
-        lane,
+        lane: behaviouralLane(lane),
         repositoryId: repositoryByLane.get(key),
         upstream: [...lane.prerequisites].sort().map((p) => digests.get(p)),
       })),
@@ -471,7 +475,9 @@ export async function resolveCoordinationPlan(
 export async function coordinationPlanDigest(
   spec: CoordinationPlanSpec,
 ): Promise<string> {
-  return await sha256Hex(canonicalJson(spec));
+  return await sha256Hex(
+    canonicalJson({ ...spec, lanes: spec.lanes.map(behaviouralLane) }),
+  );
 }
 
 export type LaneStatus =
