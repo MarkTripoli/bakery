@@ -12,6 +12,8 @@ export const Contract: StoryObj = {
     <Inline gap="compact">
       <MediaPoster label="Cut 2" />
       <Text variant="caption">0:30</Text>
+      <MediaPoster kind="folder" label="Footage" />
+      <MediaPoster kind="file" label="Notes" />
     </Inline>
   ),
 };

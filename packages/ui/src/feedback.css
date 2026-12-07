@@ -317,7 +317,7 @@
   justify-items: center;
   margin-inline: auto;
   max-inline-size: calc(var(--layout-inspector) + var(--space-10));
-  padding: var(--space-8) var(--space-5);
+  padding: var(--space-8) min(var(--space-5), 8%);
   text-align: center;
 }
 .ui-error-state {
@@ -734,6 +734,9 @@
 }
 .ui-inline-notice--bar.ui-inline-notice--neutral .ui-inline-notice__icon {
   color: var(--ink-secondary);
+}
+[data-theme="dark"] .ui-inline-notice--bar.ui-inline-notice--neutral {
+  background: var(--bg-card);
 }
 .ui-inline-notice--bar.ui-inline-notice--warning {
   color: var(--ink-primary);
