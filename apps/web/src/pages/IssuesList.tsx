@@ -262,7 +262,7 @@ export function IssuesList(
         {rows.map((row) => (
           <div key={row.id} role="listitem" data-issue-id={row.id}>
             <UI.StackedRow
-              // A real title is long: it wraps rather than sharing its line with two badges.
+              linked
               titleLines="wrap"
               title={
                 <IssueTitle
@@ -295,12 +295,18 @@ export function IssuesList(
               <UI.Text variant="caption">
                 {issueLine(row, translate, repositoryOff(row))}
               </UI.Text>
-              <RowAction
-                offered={offered(row)}
-                onStart={onStart}
-                row={row}
-                translate={translate}
-              />
+              {offered(row)
+                ? (
+                  <UI.Inline data-row-action="true">
+                    <RowAction
+                      offered
+                      onStart={onStart}
+                      row={row}
+                      translate={translate}
+                    />
+                  </UI.Inline>
+                )
+                : null}
             </UI.StackedRow>
           </div>
         ))}

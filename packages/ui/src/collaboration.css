@@ -549,7 +549,7 @@
   min-block-size: var(--size-checkbox);
   min-inline-size: var(--size-checkbox);
   block-size: var(--size-checkbox);
-  border: var(--border-default) solid var(--border-hairline);
+  border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-circle);
   box-sizing: border-box;
   inline-size: var(--size-checkbox);

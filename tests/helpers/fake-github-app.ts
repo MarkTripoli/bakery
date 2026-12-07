@@ -2159,7 +2159,7 @@ export function createFakeGitHubApp(
   const hooks = {
     beforeResponse: null as ((request: Request) => Promise<void>) | null,
   };
-  const fetcher: typeof fetch = async (input, init) => {
+  const answerRequest: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
     const headers = Object.fromEntries(request.headers.entries());
     // Installation tokens are credentials: the log keeps only their shape.
@@ -2328,6 +2328,20 @@ export function createFakeGitHubApp(
       webhook_secret: app.webhookSecret,
       pem: app.pem,
     }, { status: 201 });
+  };
+  const fetcher: typeof fetch = (input, init) => {
+    const answered = answerRequest(input, init);
+    const signal = init?.signal;
+    if (!signal) return answered;
+    return new Promise<Response>((resolve, reject) => {
+      const abort = () =>
+        reject(new DOMException(FAKE_PROVIDER_CANARY, "AbortError"));
+      if (signal.aborted) abort();
+      signal.addEventListener("abort", abort, { once: true });
+      answered.then(resolve, reject).finally(() =>
+        signal.removeEventListener("abort", abort)
+      );
+    });
   };
   const client: GitHubAppClient = createFetchGitHubAppClient(fetcher, options);
   return {

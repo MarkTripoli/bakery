@@ -69,6 +69,7 @@
     "@dprint/typescript": "0.96.1",
     "@jsr/std__assert": "1.0.19",
     "@playwright/test": "1.65.1",
+    "@std/assert": "npm:@jsr/std__assert@1.0.19",
     "@types/node": "22.20.7",
     "better-auth": "1.7.29",
     "dprint": "0.66.1",
