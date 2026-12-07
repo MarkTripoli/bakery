@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { releaseStepOf } from "../../apps/server/src/modules/workflow-adapter/release-step.ts";
 import { compiled, noop } from "../helpers/workflow-interpreter.ts";
 
@@ -23,22 +24,22 @@ const planSnapshot = async (steps: readonly object[]) => ({
   runtime: { document: await compiled(steps as never, inputs) },
 });
 
-Deno.test("a plan that releases after its merge reads as yes", async () => {
+test("a plan that releases after its merge reads as yes", async () => {
   const snapshot = await planSnapshot([noop("seed"), mergeStep, deployStep]);
   assertEquals(releaseStepOf(snapshot), "yes");
 });
 
-Deno.test("a plan that merges and stops reads as no", async () => {
+test("a plan that merges and stops reads as no", async () => {
   const snapshot = await planSnapshot([noop("seed"), mergeStep]);
   assertEquals(releaseStepOf(snapshot), "no");
 });
 
-Deno.test("a plan with no merge step reads as no", async () => {
+test("a plan with no merge step reads as no", async () => {
   const snapshot = await planSnapshot([noop("seed"), noop("after")]);
   assertEquals(releaseStepOf(snapshot), "no");
 });
 
-Deno.test("a flat snapshot without a plan reads as unknown", () => {
+test("a flat snapshot without a plan reads as unknown", () => {
   const flat = {
     schemaVersion: 1,
     workflow: {
@@ -53,7 +54,7 @@ Deno.test("a flat snapshot without a plan reads as unknown", () => {
   assertEquals(releaseStepOf(flat), "unknown");
 });
 
-Deno.test("a snapshot that holds no readable plan reads as unknown", () => {
+test("a snapshot that holds no readable plan reads as unknown", () => {
   assertEquals(releaseStepOf(undefined), "unknown");
   assertEquals(releaseStepOf(null), "unknown");
   assertEquals(releaseStepOf({}), "unknown");

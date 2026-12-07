@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
 /**
@@ -21,7 +22,7 @@ function callBlock(text: string, opener: string): string {
   return text.slice(start, end);
 }
 
-Deno.test("the server builds the alert evaluator with the pinned fetch, not the global one", () => {
+test("the server builds the alert evaluator with the pinned fetch, not the global one", () => {
   const evaluator = callBlock(source, "createAlertEvaluator({");
   assert(
     /\bfetch:\s*telemetryDeliveryDependencies\.fetch\b/.test(evaluator),
@@ -39,7 +40,7 @@ Deno.test("the server builds the alert evaluator with the pinned fetch, not the 
   );
 });
 
-Deno.test("the shared delivery dependencies are the pinned fetch", () => {
+test("the shared delivery dependencies are the pinned fetch", () => {
   const dependencies = callBlock(
     source,
     "const telemetryDeliveryDependencies = {",

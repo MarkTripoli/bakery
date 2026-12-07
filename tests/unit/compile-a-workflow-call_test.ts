@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   type WorkflowNode,
@@ -56,7 +57,7 @@ const compile = (definition: unknown, workflows: Record<string, unknown>) =>
 const codes = (result: Awaited<ReturnType<typeof compile>>) =>
   result.ok ? [] : result.diagnostics.map((d) => d.code);
 
-Deno.test("a call is inlined under its id, takes the call's inputs, and exposes only the child's outputs", async () => {
+test("a call is inlined under its id, takes the call's inputs, and exposes only the child's outputs", async () => {
   const result = await compile(parent([callResearch, useResult]), {
     [CHILD]: child,
   });
@@ -89,7 +90,7 @@ Deno.test("a call is inlined under its id, takes the call's inputs, and exposes 
   assert(result.plan.steps.some((s) => s.qualifiedId === "research.write"));
 });
 
-Deno.test("a literal passed to a call stands where the child reads its input", async () => {
+test("a literal passed to a call stands where the child reads its input", async () => {
   const result = await compile(
     parent([{
       id: "research",
@@ -109,12 +110,12 @@ Deno.test("a literal passed to a call stands where the child reads its input", a
   });
 });
 
-Deno.test("a version the compiler was not offered is refused, whoever owns it", async () => {
+test("a version the compiler was not offered is refused, whoever owns it", async () => {
   const result = await compile(parent([callResearch]), {});
   assertEquals(codes(result), ["call_version_unavailable"]);
 });
 
-Deno.test("the call must bind exactly the child's declared inputs", async () => {
+test("the call must bind exactly the child's declared inputs", async () => {
   const missing = await compile(
     parent([{ id: "research", call: { workflow: CHILD } }]),
     { [CHILD]: child },
@@ -133,7 +134,7 @@ Deno.test("the call must bind exactly the child's declared inputs", async () => 
   assertEquals(codes(unknown), ["call_input_unknown"]);
 });
 
-Deno.test("a caller cannot read a child's inner step or its outcome", async () => {
+test("a caller cannot read a child's inner step or its outcome", async () => {
   for (
     const text of [
       "$step.research.write.summary",
@@ -149,7 +150,7 @@ Deno.test("a caller cannot read a child's inner step or its outcome", async () =
   }
 });
 
-Deno.test("the child keeps its own agents on its own steps", async () => {
+test("the child keeps its own agents on its own steps", async () => {
   const withAgents = {
     ...base,
     agents: { "agent.freeform": AGENT },
@@ -185,7 +186,7 @@ Deno.test("the child keeps its own agents on its own steps", async () => {
   assertEquals(result.document.agents, {});
 });
 
-Deno.test("calls nest two levels and no deeper", async () => {
+test("calls nest two levels and no deeper", async () => {
   const leaf = {
     ...base,
     steps: [{ id: "leafstep", uses: "workflow.noop", with: {} }],
@@ -216,7 +217,7 @@ Deno.test("calls nest two levels and no deeper", async () => {
   assertEquals(codes(tooDeep), ["call_depth_exceeded"]);
 });
 
-Deno.test("a workflow that calls itself is refused for want of a version to call", async () => {
+test("a workflow that calls itself is refused for want of a version to call", async () => {
   // A version is immutable and published before anything can name it, so a
   // definition cannot hold its own id; a loop of versions is cut by depth.
   const loopA = {
@@ -235,7 +236,7 @@ Deno.test("a workflow that calls itself is refused for want of a version to call
   assertEquals(codes(result), ["call_depth_exceeded"]);
 });
 
-Deno.test("a child that does not compile makes the call fail, naming the call", async () => {
+test("a child that does not compile makes the call fail, naming the call", async () => {
   const broken = { ...base, steps: [{ id: "oops", uses: "no.such.action" }] };
   const result = await compile(
     parent([{ id: "research", call: { workflow: CHILD } }]),
@@ -246,7 +247,7 @@ Deno.test("a child that does not compile makes the call fail, naming the call", 
   assertEquals(codes(result), ["call_child_invalid"]);
 });
 
-Deno.test("a call inside a loop gets the loop's qualified ids", async () => {
+test("a call inside a loop gets the loop's qualified ids", async () => {
   const result = await compile(
     {
       ...base,
@@ -273,7 +274,7 @@ Deno.test("a call inside a loop gets the loop's qualified ids", async () => {
   );
 });
 
-Deno.test("a child's approvals and waits come with it, and count in the caller's worst case", async () => {
+test("a child's approvals and waits come with it, and count in the caller's worst case", async () => {
   const waiting = {
     ...base,
     steps: [
@@ -294,7 +295,7 @@ Deno.test("a child's approvals and waits come with it, and count in the caller's
   assert(called.plan.worstCase.timeMs > plain.plan.worstCase.timeMs);
 });
 
-Deno.test("declared outputs must name a step that exists", async () => {
+test("declared outputs must name a step that exists", async () => {
   const result = await compile(
     {
       ...base,
@@ -315,7 +316,7 @@ Deno.test("declared outputs must name a step that exists", async () => {
   assertEquals(codes(none), ["workflow_outputs_invalid"]);
 });
 
-Deno.test("a document with no calls and no outputs keeps the digest it always had", async () => {
+test("a document with no calls and no outputs keeps the digest it always had", async () => {
   const plain = {
     ...base,
     inputs: {},
@@ -327,7 +328,7 @@ Deno.test("a document with no calls and no outputs keeps the digest it always ha
   assertEquals(withOutputsKey.digest, without.digest);
 });
 
-Deno.test("a value that cannot stand in a condition is refused where the child reads the input", async () => {
+test("a value that cannot stand in a condition is refused where the child reads the input", async () => {
   const guarded = {
     ...base,
     inputs: { topic: { type: "string", required: true } },
@@ -356,7 +357,7 @@ Deno.test("a value that cannot stand in a condition is refused where the child r
   assert(fine.ok, JSON.stringify(codes(fine)));
 });
 
-Deno.test("a called workflow cannot use tool.call", async () => {
+test("a called workflow cannot use tool.call", async () => {
   const tooling = {
     ...base,
     steps: [{
@@ -376,7 +377,7 @@ Deno.test("a called workflow cannot use tool.call", async () => {
   assertEquals(codes(result), ["call_action_unsupported"]);
 });
 
-Deno.test("a call's own condition reads only what an earlier call declares (#418)", async () => {
+test("a call's own condition reads only what an earlier call declares (#418)", async () => {
   const second = (condition: string) => ({
     id: "second",
     needs: ["research"],

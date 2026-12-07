@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   nodeWorstCase,
@@ -41,7 +42,7 @@ async function diagnose(steps: Raw[]) {
   return result.diagnostics.map((item) => [item.code, item.path]);
 }
 
-Deno.test("a route compiles into seats that are ordinary action steps named for their seat", async () => {
+test("a route compiles into seats that are ordinary action steps named for their seat", async () => {
   const document = await compiled([team()]);
   const node = document.steps[0]!;
   assert(node.kind === "route");
@@ -57,7 +58,7 @@ Deno.test("a route compiles into seats that are ordinary action steps named for 
   assertEquals(node.seats[1]!.handsTo, ["done", "writer"]);
 });
 
-Deno.test("a route refuses a bad shape", async () => {
+test("a route refuses a bad shape", async () => {
   assertEquals(await diagnose([{ id: "team", route: [] }]), [[
     "route_shape_invalid",
     "/steps/0/route",
@@ -81,7 +82,7 @@ Deno.test("a route refuses a bad shape", async () => {
   assertEquals(extra.map(([code]) => code), ["field_unknown"]);
 });
 
-Deno.test("a route checks its hop limit, seat count and exits", async () => {
+test("a route checks its hop limit, seat count and exits", async () => {
   for (const maxHops of [0, 51, 2.5, "3"]) {
     assertEquals(await diagnose([team({ maxHops })]), [[
       "route_max_hops_invalid",
@@ -116,7 +117,7 @@ Deno.test("a route checks its hop limit, seat count and exits", async () => {
   }
 });
 
-Deno.test("a route checks its ping-pong limit and keeps one it names", async () => {
+test("a route checks its ping-pong limit and keeps one it names", async () => {
   for (const maxPingPong of [0, 51, 1.5, "2"]) {
     assertEquals(await diagnose([team({ maxPingPong })]), [[
       "route_ping_pong_invalid",
@@ -131,7 +132,7 @@ Deno.test("a route checks its ping-pong limit and keeps one it names", async () 
   assertEquals("maxPingPong" in absent, false);
 });
 
-Deno.test("a route reserves escalate and blocked as seat ids and keeps seat and exit ids apart", async () => {
+test("a route reserves escalate and blocked as seat ids and keeps seat and exit ids apart", async () => {
   const reserved = await diagnose([
     team({ entry: "escalate", seats: [seat("escalate", ["done"])] }),
   ]);
@@ -148,7 +149,7 @@ Deno.test("a route reserves escalate and blocked as seat ids and keeps seat and 
   assertEquals(duplicate.map(([code]) => code), ["node_id_duplicate"]);
 });
 
-Deno.test("a route names only its own seats and exits", async () => {
+test("a route names only its own seats and exits", async () => {
   assertEquals(await diagnose([team({ entry: "editor" })]), [[
     "route_seat_unknown",
     "/steps/0/route/entry",
@@ -168,7 +169,7 @@ Deno.test("a route names only its own seats and exits", async () => {
   );
 });
 
-Deno.test("every seat and some exit must be reachable from the entry", async () => {
+test("every seat and some exit must be reachable from the entry", async () => {
   assertEquals(
     await diagnose([team({
       seats: [
@@ -190,7 +191,7 @@ Deno.test("every seat and some exit must be reachable from the entry", async () 
   })]);
 });
 
-Deno.test("seats times maxHops, an extra turn each and the deciding visit may not exceed the expanded step limit", async () => {
+test("seats times maxHops, an extra turn each and the deciding visit may not exceed the expanded step limit", async () => {
   const seats = Array.from(
     { length: 20 },
     (_, index) =>
@@ -205,7 +206,7 @@ Deno.test("seats times maxHops, an extra turn each and the deciding visit may no
   );
 });
 
-Deno.test("a seat reads what the route reads but never another seat, and later steps read the route's exports", async () => {
+test("a seat reads what the route reads but never another seat, and later steps read the route's exports", async () => {
   await compiled([
     noop("prepare"),
     team({
@@ -258,7 +259,7 @@ Deno.test("a seat reads what the route reads but never another seat, and later s
   assertEquals(inside.map(([code]) => code), ["reference_route_scope"]);
 });
 
-Deno.test("a route's worst case counts maxHops, an extra turn per seat and the deciding visit at the largest seat, and every seat is in the plan per visit", async () => {
+test("a route's worst case counts maxHops, an extra turn per seat and the deciding visit at the largest seat, and every seat is in the plan per visit", async () => {
   const result = await compileWorkflowDocument(workflow([team()]));
   assert(result.ok);
   const plan = result.plan.steps.map((step) => ({
@@ -290,7 +291,7 @@ Deno.test("a route's worst case counts maxHops, an extra turn per seat and the d
   assertEquals(result.plan.worstCase, workflowWorstCase(result.document));
 });
 
-Deno.test("documents without a route keep their digest", async () => {
+test("documents without a route keep their digest", async () => {
   const document = await compiled([
     noop("first"),
     noop("second", { needs: ["first"], with: { n: "$step.first.n" } }),
@@ -305,7 +306,7 @@ Deno.test("documents without a route keep their digest", async () => {
   );
 });
 
-Deno.test("the handoff contract carries a target and a bounded summary", () => {
+test("the handoff contract carries a target and a bounded summary", () => {
   assert(WorkflowRouteHandoffSchema.description);
   assert(
     WorkflowRouteHandoffSchema.safeParse({ to: "done", summary: "ok" }).success,
@@ -325,7 +326,7 @@ Deno.test("the handoff contract carries a target and a bounded summary", () => {
 const DIGEST_WITHOUT_ROUTE =
   "98bbf924ce20e7ec63b22e138ffe19c6c6f0724b56db20b34a743dec542a9176";
 
-Deno.test("a route seat's action and workspace count toward what the run needs", () => {
+test("a route seat's action and workspace count toward what the run needs", () => {
   const onlySeat = (extra: Raw) => ({
     steps: [team({
       seats: [seat("writer", ["done"], extra)],
@@ -349,7 +350,7 @@ Deno.test("a route seat's action and workspace count toward what the run needs",
   );
 });
 
-Deno.test("a finding on a called workflow's route seat points at the call", async () => {
+test("a finding on a called workflow's route seat points at the call", async () => {
   const child = "11111111-1111-4111-8111-111111111111";
   const writer = {
     id: "write",
@@ -400,7 +401,7 @@ Deno.test("a finding on a called workflow's route seat points at the call", asyn
   }
 });
 
-Deno.test("a route keeps the gates it names and has none otherwise", async () => {
+test("a route keeps the gates it names and has none otherwise", async () => {
   const [gated] = (await compiled([
     team({
       gates: [
@@ -419,7 +420,7 @@ Deno.test("a route keeps the gates it names and has none otherwise", async () =>
   assertEquals("gates" in plain, false);
 });
 
-Deno.test("a route refuses a gate that is not whole", async () => {
+test("a route refuses a gate that is not whole", async () => {
   const gatePath = "/steps/0/route/gates/0";
   const bad: unknown[] = [
     [],
@@ -453,7 +454,7 @@ Deno.test("a route refuses a gate that is not whole", async () => {
   );
 });
 
-Deno.test("a route refuses a gate on, or waiting for, a name it does not have", async () => {
+test("a route refuses a gate on, or waiting for, a name it does not have", async () => {
   assertEquals(
     await diagnose([team({ gates: [{ to: "elsewhere", after: ["writer"] }] })]),
     [["route_gate_invalid", "/steps/0/route/gates/0"]],
@@ -468,7 +469,7 @@ Deno.test("a route refuses a gate on, or waiting for, a name it does not have", 
   );
 });
 
-Deno.test("a route refuses gates that wait on each other", async () => {
+test("a route refuses gates that wait on each other", async () => {
   assertEquals(
     await diagnose([team({
       gates: [
@@ -480,7 +481,7 @@ Deno.test("a route refuses gates that wait on each other", async () => {
   );
 });
 
-Deno.test("a seat keeps the capacity it declares and has none otherwise", async () => {
+test("a seat keeps the capacity it declares and has none otherwise", async () => {
   const document = await compiled([team({
     seats: [
       seat("writer", ["reviewer"], { capacity: 3 }),
@@ -494,7 +495,7 @@ Deno.test("a seat keeps the capacity it declares and has none otherwise", async 
   assertEquals(node.seats[0]!.step.id, "writer");
 });
 
-Deno.test("seat capacities are keyed by the seat step's qualified id, inside containers too", async () => {
+test("seat capacities are keyed by the seat step's qualified id, inside containers too", async () => {
   const document = await compiled([
     team({
       seats: [
@@ -522,7 +523,7 @@ Deno.test("seat capacities are keyed by the seat step's qualified id, inside con
   );
 });
 
-Deno.test("a seat refuses a capacity that is not a whole number from 1 to 8", async () => {
+test("a seat refuses a capacity that is not a whole number from 1 to 8", async () => {
   for (const capacity of [0, 9, 1.5, "3", null, -1]) {
     const [first] = await diagnose([team({
       seats: [
@@ -537,7 +538,7 @@ Deno.test("a seat refuses a capacity that is not a whole number from 1 to 8", as
   }
 });
 
-Deno.test("a route keeps its team limits and counter limits and leaves them out when absent", async () => {
+test("a route keeps its team limits and counter limits and leaves them out when absent", async () => {
   const [limited] = (await compiled([team({
     maxActiveItems: 12,
     maxSessions: 8,
@@ -564,7 +565,7 @@ Deno.test("a route keeps its team limits and counter limits and leaves them out 
   }
 });
 
-Deno.test("a route refuses team limits outside their bounds", async () => {
+test("a route refuses team limits outside their bounds", async () => {
   for (const key of ["maxActiveItems", "maxSessions"]) {
     for (const value of [0, 101, 1.5, "3", null]) {
       assertEquals(await diagnose([team({ [key]: value })]), [[
@@ -575,7 +576,7 @@ Deno.test("a route refuses team limits outside their bounds", async () => {
   }
 });
 
-Deno.test("a route refuses a counter limit with an unknown counter, bad max or seat", async () => {
+test("a route refuses a counter limit with an unknown counter, bad max or seat", async () => {
   const limit = (extra: Raw = {}) => ({
     counter: "items_held",
     max: 2,
@@ -601,7 +602,7 @@ Deno.test("a route refuses a counter limit with an unknown counter, bad max or s
   }
 });
 
-Deno.test("a person's seat cannot keep the run going on request changes", async () => {
+test("a person's seat cannot keep the run going on request changes", async () => {
   const person = (settings: Raw) =>
     team({
       seats: [
@@ -670,7 +671,7 @@ const compileWith = (
 const refusals = (result: Awaited<ReturnType<typeof compileWith>>) =>
   result.ok ? [] : result.diagnostics.map((item) => [item.code, item.path]);
 
-Deno.test("a workflow seat compiles to a workflow.child_run step that pins the version and passes its inputs", async () => {
+test("a workflow seat compiles to a workflow.child_run step that pins the version and passes its inputs", async () => {
   const result = await compileWith(
     [helperTeam({ workflow: HELPER, with: { topic: "$input.topic" } })],
     { [HELPER]: helperWorkflow },
@@ -699,7 +700,7 @@ Deno.test("a workflow seat compiles to a workflow.child_run step that pins the v
   );
 });
 
-Deno.test("a workflow seat refuses a version not on offer and inputs that do not bind", async () => {
+test("a workflow seat refuses a version not on offer and inputs that do not bind", async () => {
   assertEquals(
     refusals(await compileWith([helperTeam({ workflow: HELPER })], {})),
     [["call_version_unavailable", "/steps/0/route/seats/1/call/workflow"]],
@@ -723,7 +724,7 @@ Deno.test("a workflow seat refuses a version not on offer and inputs that do not
   );
 });
 
-Deno.test("a workflow seat cannot end up running the workflow it sits in", async () => {
+test("a workflow seat cannot end up running the workflow it sits in", async () => {
   const direct = await compileWith(
     [helperTeam({ workflow: OWN, with: { topic: "x" } })],
     { [OWN]: helperWorkflow },
@@ -773,7 +774,7 @@ Deno.test("a workflow seat cannot end up running the workflow it sits in", async
   assert(elsewhere.ok, JSON.stringify(refusals(elsewhere)));
 });
 
-Deno.test("a call outside a seat is still inlined beside a workflow seat", async () => {
+test("a call outside a seat is still inlined beside a workflow seat", async () => {
   const result = await compileWith(
     [
       { id: "research", call: { workflow: HELPER, with: { topic: "x" } } },
@@ -794,7 +795,7 @@ Deno.test("a call outside a seat is still inlined beside a workflow seat", async
   );
 });
 
-Deno.test("a workflow seat names either uses or call, not both", async () => {
+test("a workflow seat names either uses or call, not both", async () => {
   const both = await compileWith(
     [team({
       seats: [
@@ -848,7 +849,7 @@ async function compileHelperSeat(given: Raw) {
   );
 }
 
-Deno.test("a workflow seat binds $handoff.summary as an input the visit fills", async () => {
+test("a workflow seat binds $handoff.summary as an input the visit fills", async () => {
   const result = await compileHelperSeat({ topic: "$handoff.summary" });
   assert(result.ok);
   const node = result.document.steps[0]!;
@@ -859,7 +860,7 @@ Deno.test("a workflow seat binds $handoff.summary as an input the visit fills", 
   });
 });
 
-Deno.test("a workflow seat passes a file form through for the visit to resolve", async () => {
+test("a workflow seat passes a file form through for the visit to resolve", async () => {
   const result = await compileHelperSeat({ topic: { file: "brief.md" } });
   assert(result.ok);
   const node = result.document.steps[0]!;
@@ -870,7 +871,7 @@ Deno.test("a workflow seat passes a file form through for the visit to resolve",
   });
 });
 
-Deno.test("$handoff.summary is refused outside a workflow seat", async () => {
+test("$handoff.summary is refused outside a workflow seat", async () => {
   const codes = await diagnose([
     { id: "plain", uses: "workflow.noop", with: { text: "$handoff.summary" } },
   ]);

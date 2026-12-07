@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   admitRepositoryExecutionJob,
@@ -208,7 +209,7 @@ async function publication() {
   return { profile, row, transaction, pins };
 }
 
-Deno.test("immutable observed admission survives receipt expiry and ignores optional missing tools", async () => {
+test("immutable observed admission survives receipt expiry and ignores optional missing tools", async () => {
   const fixture = await publication();
   const admitted = await admitRepositoryProfile(
     fixture.transaction([fixture.row]),
@@ -225,7 +226,7 @@ Deno.test("immutable observed admission survives receipt expiry and ignores opti
   });
 });
 
-Deno.test("strict-v1 admits only a null observation triple and retains action capabilities", async () => {
+test("strict-v1 admits only a null observation triple and retains action capabilities", async () => {
   const fixture = await publication();
   const profile = {
     id: id(7),
@@ -258,7 +259,7 @@ Deno.test("strict-v1 admits only a null observation triple and retains action ca
   );
 });
 
-Deno.test("absent, corrupt, foreign and incoherently eligible observed evidence fail closed", async () => {
+test("absent, corrupt, foreign and incoherently eligible observed evidence fail closed", async () => {
   for (
     const defect of [
       "absent",
@@ -308,7 +309,7 @@ Deno.test("absent, corrupt, foreign and incoherently eligible observed evidence 
   }
 });
 
-Deno.test("exact frozen observed tuple rejects partial pins and newer profile revisions", async () => {
+test("exact frozen observed tuple rejects partial pins and newer profile revisions", async () => {
   const fixture = await publication();
   for (
     const change of [
@@ -404,7 +405,7 @@ async function frozenJob(
   return { row, transaction, callerInput, context };
 }
 
-Deno.test("frozen job authority denies registered action substitution and same-repository revision drift", async () => {
+test("frozen job authority denies registered action substitution and same-repository revision drift", async () => {
   for (const defect of ["action", "revision", "extra"] as const) {
     const { row, transaction } = await frozenJob();
     if (defect === "action") row.action = "mcp.discover";
@@ -420,7 +421,7 @@ Deno.test("frozen job authority denies registered action substitution and same-r
   }
 });
 
-Deno.test("frozen job admission resolves task identity, snapshot inputs and upstream outputs identically", async () => {
+test("frozen job admission resolves task identity, snapshot inputs and upstream outputs identically", async () => {
   const { row, transaction, callerInput } = await frozenJob();
   row.snapshot.workflow.normalizedSpec.steps[0]!.with = {
     repositoryId: "$task.repositoryId",
@@ -445,7 +446,7 @@ Deno.test("frozen job admission resolves task identity, snapshot inputs and upst
   );
 });
 
-Deno.test("complete injected input admits exactly 100000 canonical UTF-8 bytes and denies the next byte", async () => {
+test("complete injected input admits exactly 100000 canonical UTF-8 bytes and denies the next byte", async () => {
   const empty = await frozenJob({
     repositoryId: scope.repositoryId,
     revision: "",

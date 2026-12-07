@@ -3,7 +3,8 @@
  * Each case plants a credential of one shape and asserts the projection text
  * never contains it, while the citation still pins the raw bytes.
  */
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   CONTEXT_REDACTOR_VERSION,
   redactContextText,
@@ -61,7 +62,7 @@ function project(text: string) {
 }
 
 for (const [shape, secret] of Object.entries(SECRETS)) {
-  Deno.test(`a ${shape} in a window never reaches the projection text`, () => {
+  test(`a ${shape} in a window never reaches the projection text`, () => {
     const projection = project(`before \n token is ${secret} and after`);
     assert(projection.text !== null);
     assertFalse(projection.text.includes(secret), shape);
@@ -73,7 +74,7 @@ for (const [shape, secret] of Object.entries(SECRETS)) {
   });
 }
 
-Deno.test("a private key block is redacted whole, complete or cut off", () => {
+test("a private key block is redacted whole, complete or cut off", () => {
   const body =
     "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj";
   const complete = project(
@@ -94,7 +95,7 @@ Deno.test("a private key block is redacted whole, complete or cut off", () => {
   assert(startsInside.text!.includes("rest"));
 });
 
-Deno.test("a token prefix cut by the end of the window is still redacted", () => {
+test("a token prefix cut by the end of the window is still redacted", () => {
   for (
     const tail of [
       "bky_AbC",
@@ -115,7 +116,7 @@ Deno.test("a token prefix cut by the end of the window is still redacted", () =>
   }
 });
 
-Deno.test("credential-named keys lose their value in every common form", () => {
+test("credential-named keys lose their value in every common form", () => {
   const cases: Array<[string, string]> = [
     ["password=hunter2hunter2", "hunter2hunter2"],
     ["PASSWORD: correct-horse-battery", "correct-horse-battery"],
@@ -152,7 +153,7 @@ Deno.test("credential-named keys lose their value in every common form", () => {
   }
 });
 
-Deno.test("the key name stays so the model still sees what was removed", () => {
+test("the key name stays so the model still sees what was removed", () => {
   const { text } = redactContextText("password=hunter2hunter2");
   assertEquals(text, "password=" + REDACTION_MARKER);
   assertEquals(
@@ -161,7 +162,7 @@ Deno.test("the key name stays so the model still sees what was removed", () => {
   );
 });
 
-Deno.test("text with no credential is returned unchanged, and redaction is idempotent", () => {
+test("text with no credential is returned unchanged, and redaction is idempotent", () => {
   const plain =
     "The retry cap is 3.\nSee docs/runbook.md for the token budget.\n";
   assertEquals(redactContextText(plain), { text: plain, count: 0 });
@@ -171,7 +172,7 @@ Deno.test("text with no credential is returned unchanged, and redaction is idemp
   assertEquals(redactContextText(once.text), { text: once.text, count: 0 });
 });
 
-Deno.test("the citation still pins the raw bytes; redaction changes text, not provenance", () => {
+test("the citation still pins the raw bytes; redaction changes text, not provenance", () => {
   const raw = "api_key = abcdefghijklmnopqrstuvwxyz\nok";
   const rawBytes = new TextEncoder().encode(raw).byteLength;
   const projection = project(raw);
@@ -187,7 +188,7 @@ Deno.test("the citation still pins the raw bytes; redaction changes text, not pr
   assert(projection.item.count.tokens >= rawBytes);
 });
 
-Deno.test("an extract made before redaction existed is never reused", () => {
+test("an extract made before redaction existed is never reused", () => {
   const stale = {
     artifactId: entry.artifactId,
     versionId: entry.versionId,
@@ -205,7 +206,7 @@ Deno.test("an extract made before redaction existed is never reused", () => {
   );
 });
 
-Deno.test("references carry no text and no redactions", () => {
+test("references carry no text and no redactions", () => {
   const projection = projectArtifactVersion(
     { ...entry, mediaType: "application/pdf" },
     null,
@@ -214,13 +215,13 @@ Deno.test("references carry no text and no redactions", () => {
   assertEquals(projection.redactions, 0);
 });
 
-Deno.test("the redactor is deterministic and names its version", () => {
+test("the redactor is deterministic and names its version", () => {
   const input = "token: abcdefghijklmnop";
   assertEquals(redactContextText(input), redactContextText(input));
   assert(CONTEXT_REDACTOR_VERSION.startsWith("bakery.redact@"));
 });
 
-Deno.test("a quoted value the window cut off, or longer than the bound, is redacted to the end of the line", () => {
+test("a quoted value the window cut off, or longer than the bound, is redacted to the end of the line", () => {
   const cases: Array<[string, string]> = [
     ['config:\npassword: "hunter2hunter2', "hunter2hunter2"],
     ["db_password='hunter2 hunter2", "hunter2 hunter2"],
@@ -237,13 +238,13 @@ Deno.test("a quoted value the window cut off, or longer than the bound, is redac
   assert(after.text!.includes("next line stays"));
 });
 
-Deno.test("an escaped quote does not end a quoted value early", () => {
+test("an escaped quote does not end a quoted value early", () => {
   const out = project('password: "ab\\"cd efgh ijkl" and more').text!;
   assertFalse(out.includes("cd efgh ijkl"));
   assert(out.includes("and more"));
 });
 
-Deno.test("a doubled quote inside a quoted value does not end it (YAML and CSV)", () => {
+test("a doubled quote inside a quoted value does not end it (YAML and CSV)", () => {
   const cases: Array<[string, string, string]> = [
     ["secret: 'it''s a long one' and more", "s a long one", "and more"],
     ['password: "say ""hello world"" now" and more', "hello world", "and more"],
@@ -255,7 +256,7 @@ Deno.test("a doubled quote inside a quoted value does not end it (YAML and CSV)"
   }
 });
 
-Deno.test("an Authorization header is one credential, scheme and all", () => {
+test("an Authorization header is one credential, scheme and all", () => {
   for (
     const [line, secret] of [
       ["Authorization: Bearer abcdefghijklmnop1234", "abcdefghijklmnop1234"],
@@ -288,11 +289,11 @@ Deno.test("an Authorization header is one credential, scheme and all", () => {
   );
 });
 
-Deno.test("the redactor version is pinned, so a rule change cannot ship without bumping it", () => {
+test("the redactor version is pinned, so a rule change cannot ship without bumping it", () => {
   assertEquals(CONTEXT_REDACTOR_VERSION, "bakery.redact@6");
 });
 
-Deno.test("a hostile window cannot make a rule run away", () => {
+test("a hostile window cannot make a rule run away", () => {
   const hostile = "a".repeat(30_000) + "=".repeat(30_000) + " password" +
     ":".repeat(5_000);
   const started = performance.now();
@@ -303,7 +304,7 @@ Deno.test("a hostile window cannot make a rule run away", () => {
   );
 });
 
-Deno.test("a reference says why it has no content: binary, no PDF extractor, or a failed window", () => {
+test("a reference says why it has no content: binary, no PDF extractor, or a failed window", () => {
   const limit = (mediaType: string, options = {}) =>
     referenceProjection({ ...entry, mediaType }, options).limit;
   assertEquals(limit("image/png"), "binary_media");

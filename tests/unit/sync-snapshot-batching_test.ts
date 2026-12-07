@@ -1,4 +1,5 @@
-import { assertEquals, assertLessOrEqual } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertLessOrEqual } from "../helpers/assert.ts";
 import type { OrganizationId } from "../../packages/contracts/src/contracts.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import type { TaskRow } from "../../apps/server/src/modules/work/postgres.ts";
@@ -38,7 +39,7 @@ function taskRow(index: number): TaskRow & { cursorCreatedAt: string } {
   };
 }
 
-Deno.test("snapshot reads many small tasks in bounded batches", async () => {
+test("snapshot reads many small tasks in bounded batches", async () => {
   const rows = Array.from({ length: 101 }, (_, index) => taskRow(101 - index));
   let queryCount = 0;
   const transaction = {

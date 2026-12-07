@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { authorizeConnectionReads } from "../../apps/server/src/modules/work/run-command.ts";
@@ -28,7 +29,7 @@ function refusal(context: ActionContext): string {
   return error.code;
 }
 
-Deno.test("a run reads a connection only for a caller who may read connections", () => {
+test("a run reads a connection only for a caller who may read connections", () => {
   authorizeConnectionReads(contextOf(actor("developer")));
   assertEquals(
     refusal(contextOf(actor("developer", { tokenScopes: ["run:write"] }))),

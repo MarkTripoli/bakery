@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { ActionKind } from "../../packages/contracts/src/action-registry.ts";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
 import {
@@ -31,7 +32,7 @@ function action(
 
 const names = (tools: readonly SessionTool[]) => tools.map((t) => t.name);
 
-Deno.test("every scope key names an implemented operation", () => {
+test("every scope key names an implemented operation", () => {
   // A key naming an operation that was never implemented is unreachable: the
   // gateway can only offer what the registry runs, so the entry is dead weight
   // that reads like a granted capability. Three such keys shipped once.
@@ -42,7 +43,7 @@ Deno.test("every scope key names an implemented operation", () => {
   assertEquals(dead, []);
 });
 
-Deno.test("a session is offered exactly the tools its scopes cover", () => {
+test("a session is offered exactly the tools its scopes cover", () => {
   const registry = [
     action("tasks.list"),
     action("runs.get"),
@@ -62,13 +63,13 @@ Deno.test("a session is offered exactly the tools its scopes cover", () => {
   );
 });
 
-Deno.test("a session holding nothing is offered nothing", () => {
+test("a session holding nothing is offered nothing", () => {
   // The empty case matters: refusing to list is the default a definition gets,
   // so a bug that offered everything would be invisible everywhere else.
   assertEquals(listSessionTools([], [action("tasks.list")]), []);
 });
 
-Deno.test("an operation with no session scope is never offered", () => {
+test("an operation with no session scope is never offered", () => {
   // Classifying an operation for sessions is a deliberate act. Without it the
   // operation stays unreachable from a session, whatever scope is held.
   const tools = listSessionTools(
@@ -78,14 +79,14 @@ Deno.test("an operation with no session scope is never offered", () => {
   assertEquals(tools, []);
 });
 
-Deno.test("a registry action the contracts package does not know is a bug, not a tool", () => {
+test("a registry action the contracts package does not know is a bug, not a tool", () => {
   const error = assertThrows(() =>
     listSessionTools(["work.read"], [action("made.up")])
   );
   assertEquals(code(error), "SESSION_TOOL_UNKNOWN");
 });
 
-Deno.test("the list is stable across calls, whatever order the registry is in", () => {
+test("the list is stable across calls, whatever order the registry is in", () => {
   const a = action("tasks.list");
   const b = action("runs.get");
   const first = names(listSessionTools(["work.read", "runs.read"], [a, b]));
@@ -96,7 +97,7 @@ Deno.test("the list is stable across calls, whatever order the registry is in", 
   assertEquals(first, [...first].sort());
 });
 
-Deno.test("a read is marked read-only so a definition need not classify it", () => {
+test("a read is marked read-only so a definition need not classify it", () => {
   const tools = listSessionTools(
     ["work.read", "runs.read"],
     [action("tasks.list"), action("runs.get")],
@@ -107,7 +108,7 @@ Deno.test("a read is marked read-only so a definition need not classify it", () 
   for (const tool of tools) assertEquals(tool.readOnly, true);
 });
 
-Deno.test("calling a tool that was never offered is refused, naming the scope", () => {
+test("calling a tool that was never offered is refused, naming the scope", () => {
   const error = assertThrows(() =>
     assertSessionToolAllowed(["work.read"], "tasks.create")
   );
@@ -118,7 +119,7 @@ Deno.test("calling a tool that was never offered is refused, naming the scope", 
   assertEquals((error as SessionToolError).scope, "runs.start");
 });
 
-Deno.test("a tool that does not exist is distinguished from one not held", () => {
+test("a tool that does not exist is distinguished from one not held", () => {
   // Different facts about the world: one is a typo or a stale client, the other
   // is a permission decision. Collapsing them hides the first forever.
   assertEquals(
@@ -135,7 +136,7 @@ Deno.test("a tool that does not exist is distinguished from one not held", () =>
   );
 });
 
-Deno.test("a held scope admits the tool it covers", () => {
+test("a held scope admits the tool it covers", () => {
   // The positive control: without it every refusal above could pass for the
   // wrong reason.
   assertEquals(
@@ -144,7 +145,7 @@ Deno.test("a held scope admits the tool it covers", () => {
   );
 });
 
-Deno.test("runs.retry is never a session tool, whatever the session holds", () => {
+test("runs.retry is never a session tool, whatever the session holds", () => {
   // Retry is engine work that is not built for anyone (#414 ruling), so an agent
   // must not be offered it even when its workflow holds every power. A tool is
   // offered only if the scope map names it; this pins that it does not.
@@ -174,7 +175,7 @@ Deno.test("runs.retry is never a session tool, whatever the session holds", () =
   assertEquals((names(offered) as string[]).includes("runs.retry"), false);
 });
 
-Deno.test("exactly the 15 people-only operations are refused as a person's; another unscoped operation stays unknown", () => {
+test("exactly the 15 people-only operations are refused as a person's; another unscoped operation stays unknown", () => {
   assertEquals(PEOPLE_ONLY_OPERATIONS.size, 15);
   for (const name of PEOPLE_ONLY_OPERATIONS) {
     assert(
@@ -200,7 +201,7 @@ Deno.test("exactly the 15 people-only operations are refused as a person's; anot
   }
 });
 
-Deno.test("a registered operation no scope names is a person's, refused by name", () => {
+test("a registered operation no scope names is a person's, refused by name", () => {
   // secrets.list is registered and never classified for sessions (O51): the
   // refusal says so rather than claiming no such operation exists.
   assertEquals(
@@ -213,7 +214,7 @@ Deno.test("a registered operation no scope names is a person's, refused by name"
   );
 });
 
-Deno.test("the comment and edit_work powers offer exactly their own tools", () => {
+test("the comment and edit_work powers offer exactly their own tools", () => {
   const registry = [
     action("artifactComments.create", ActionKind.Command),
     action("artifactComments.update", ActionKind.Command),
@@ -237,7 +238,7 @@ Deno.test("the comment and edit_work powers offer exactly their own tools", () =
   ]);
 });
 
-Deno.test("only a granted power's scope is rechecked as a power", () => {
+test("only a granted power's scope is rechecked as a power", () => {
   assertEquals(powerForSessionScope("comments.write"), "comment");
   assertEquals(powerForSessionScope("work.write"), "edit_work");
   assertEquals(powerForSessionScope("runs.start"), "run_start");

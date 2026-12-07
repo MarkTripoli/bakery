@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   MCP_DISCOVERY_LIMITS,
   MCP_INVOCATION_DENIALS,
@@ -20,7 +21,7 @@ function tool(
   };
 }
 
-Deno.test("discovery is not permission: a bound digest is what dispatch compares", async () => {
+test("discovery is not permission: a bound digest is what dispatch compares", async () => {
   // The digest is a function of what was observed, so a server that changes a
   // tool's schema changes the digest, and an invocation pinned to the old one
   // is refused as drift rather than dispatched against the new shape.
@@ -39,7 +40,7 @@ Deno.test("discovery is not permission: a bound digest is what dispatch compares
   assert(before !== after, "a changed schema must change the digest");
 });
 
-Deno.test("the same capability set in a different member order is not drift", async () => {
+test("the same capability set in a different member order is not drift", async () => {
   // Sorting is the point: a server reordering its JSON must not read as a
   // schema change, or every reconnect would look like drift.
   const ordered = await mcpCapabilityDigest({
@@ -57,7 +58,7 @@ Deno.test("the same capability set in a different member order is not drift", as
   assertEquals(ordered, reordered);
 });
 
-Deno.test("an unchanged discovery keeps its digest across two observations", async () => {
+test("an unchanged discovery keeps its digest across two observations", async () => {
   const one = await mcpCapabilityDigest({
     protocolVersion: "2026-07-28",
     tools: [tool()],
@@ -69,7 +70,7 @@ Deno.test("an unchanged discovery keeps its digest across two observations", asy
   assertEquals(one, two);
 });
 
-Deno.test("a discovery with more tools than the bound is refused, not truncated", () => {
+test("a discovery with more tools than the bound is refused, not truncated", () => {
   const tools = Array.from(
     { length: MCP_DISCOVERY_LIMITS.maxTools + 1 },
     (_, index) => tool({ name: `tool-${index}` }),
@@ -80,7 +81,7 @@ Deno.test("a discovery with more tools than the bound is refused, not truncated"
   );
 });
 
-Deno.test("an oversized tool description is refused", () => {
+test("an oversized tool description is refused", () => {
   const description = "x".repeat(MCP_DISCOVERY_LIMITS.maxDescriptionBytes + 1);
   assertEquals(
     mcpDiscoveryViolation({
@@ -91,7 +92,7 @@ Deno.test("an oversized tool description is refused", () => {
   );
 });
 
-Deno.test("an oversized tool schema is refused", () => {
+test("an oversized tool schema is refused", () => {
   const inputSchema = { blob: "x".repeat(MCP_DISCOVERY_LIMITS.maxSchemaBytes) };
   assertEquals(
     mcpDiscoveryViolation({
@@ -102,7 +103,7 @@ Deno.test("an oversized tool schema is refused", () => {
   );
 });
 
-Deno.test("a schema that cannot be serialized is refused as malformed", () => {
+test("a schema that cannot be serialized is refused as malformed", () => {
   // A cyclic schema cannot be digested, so it cannot be pinned, so it must not
   // be importable. Storing it would create a snapshot nothing can ever match.
   const cyclic: Record<string, unknown> = { type: "object" };
@@ -116,7 +117,7 @@ Deno.test("a schema that cannot be serialized is refused as malformed", () => {
   );
 });
 
-Deno.test("a well-formed discovery passes every bound", () => {
+test("a well-formed discovery passes every bound", () => {
   assertEquals(
     mcpDiscoveryViolation({
       protocolVersion: "2026-07-28",
@@ -126,7 +127,7 @@ Deno.test("a well-formed discovery passes every bound", () => {
   );
 });
 
-Deno.test("untrusted tool text cannot widen authority: the boundary is the bound, not the content", () => {
+test("untrusted tool text cannot widen authority: the boundary is the bound, not the content", () => {
   // A description that reads like an instruction is still just a description.
   // What protects us is that descriptions are never consulted for authority -
   // the same discovery passes whether the text is friendly or hostile, because
@@ -141,7 +142,7 @@ Deno.test("untrusted tool text cannot widen authority: the boundary is the bound
   );
 });
 
-Deno.test("a host-local capability stays unavailable on an ineligible host", () => {
+test("a host-local capability stays unavailable on an ineligible host", () => {
   // Criterion 2: no silent rerouting. The stdio server is on host A; host B
   // being eligible does not make host A's capability reachable there.
   const stdio = { transport: "stdio" as const, boundHostId: "host-a" };
@@ -156,7 +157,7 @@ Deno.test("a host-local capability stays unavailable on an ineligible host", () 
   );
 });
 
-Deno.test("a stdio connection with no bound host is never eligible", () => {
+test("a stdio connection with no bound host is never eligible", () => {
   // Without a host there is no process to start, so this cannot be eligible
   // anywhere. It must fail closed rather than match any host that asks.
   assertEquals(
@@ -175,7 +176,7 @@ Deno.test("a stdio connection with no bound host is never eligible", () => {
   );
 });
 
-Deno.test("a remote transport needs no particular host but still needs an eligible one", () => {
+test("a remote transport needs no particular host but still needs an eligible one", () => {
   const remote = { transport: "streamable_http" as const };
   assert(mcpHostEligible(remote, { hostId: "host-a", eligible: true }));
   assertEquals(
@@ -184,7 +185,7 @@ Deno.test("a remote transport needs no particular host but still needs an eligib
   );
 });
 
-Deno.test("every refusal is a named denial, and none of them is a retry", () => {
+test("every refusal is a named denial, and none of them is a retry", () => {
   // The vocabulary exists so a drift or a revocation cannot be answered by
   // trying another host. Each name states the refusal; none of them is a
   // "try elsewhere" escape.

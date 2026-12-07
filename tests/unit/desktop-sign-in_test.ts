@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import {
   base64Url,
@@ -51,7 +52,7 @@ function request(
   };
 }
 
-Deno.test("a credential is bkd_ plus 43 base64url characters and parses only from a Bearer header", () => {
+test("a credential is bkd_ plus 43 base64url characters and parses only from a Bearer header", () => {
   const credential = generateDesktopCredential();
   assert(/^bkd_[A-Za-z0-9_-]{43}$/.test(credential), credential);
   assertEquals(
@@ -74,7 +75,7 @@ Deno.test("a credential is bkd_ plus 43 base64url characters and parses only fro
   assertFalse(claimsDesktopCredential(null));
 });
 
-Deno.test("PKCE S256 matches only the verifier its challenge came from", async () => {
+test("PKCE S256 matches only the verifier its challenge came from", async () => {
   // RFC 7636 appendix B.
   const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
   const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
@@ -86,7 +87,7 @@ Deno.test("PKCE S256 matches only the verifier its challenge came from", async (
   assertFalse(await pkceMatches(verifier, verifier));
 });
 
-Deno.test("constant-time comparison agrees with equality", () => {
+test("constant-time comparison agrees with equality", () => {
   assert(constantTimeEqual("abc", "abc"));
   assertFalse(constantTimeEqual("abc", "abd"));
   assertFalse(constantTimeEqual("abc", "abcd"));
@@ -94,7 +95,7 @@ Deno.test("constant-time comparison agrees with equality", () => {
   assertEquals(base64Url(new Uint8Array([251, 255])), "-_8");
 });
 
-Deno.test("only loopback IP literals with a port, or the app link, are redirect addresses", () => {
+test("only loopback IP literals with a port, or the app link, are redirect addresses", () => {
   assertEquals(
     canonicalDesktopRedirect("http://127.0.0.1:53682/callback"),
     "http://127.0.0.1:53682/callback",
@@ -123,7 +124,7 @@ Deno.test("only loopback IP literals with a port, or the app link, are redirect 
   ) assertEquals(canonicalDesktopRedirect(refused), null, refused);
 });
 
-Deno.test("computer names are trimmed, bounded and free of control characters", () => {
+test("computer names are trimmed, bounded and free of control characters", () => {
   assertEquals(normalizeComputerName("  Mark's MacBook  "), "Mark's MacBook");
   assertEquals(normalizeComputerName("   "), null);
   assertEquals(normalizeComputerName("a".repeat(65)), null);
@@ -134,7 +135,7 @@ Deno.test("computer names are trimmed, bounded and free of control characters", 
   assertEquals(desktopSessionLabel("Studio"), "Bakery app · Studio");
 });
 
-Deno.test("the browser page shows confirm only for a live, unanswered request", () => {
+test("the browser page shows confirm only for a live, unanswered request", () => {
   assertEquals(pageStateFor(null, now), "missing");
   assertEquals(pageStateFor(request({ clientId: "other" }), now), "missing");
   assertEquals(pageStateFor(request(), now), "confirm");
@@ -167,7 +168,7 @@ Deno.test("the browser page shows confirm only for a live, unanswered request", 
   );
 });
 
-Deno.test("exchange refusals name a reason and say whether they spend or revoke", () => {
+test("exchange refusals name a reason and say whether they spend or revoke", () => {
   const approved = request({ decision: DesktopSignInDecision.Approved });
   assertEquals(exchangeRefusalFor(approved, DESKTOP_CLIENT_ID, now), null);
   assertEquals(
@@ -212,7 +213,7 @@ Deno.test("exchange refusals name a reason and say whether they spend or revoke"
   );
 });
 
-Deno.test("a desktop credential becomes exactly one signed session cookie and no Authorization", async () => {
+test("a desktop credential becomes exactly one signed session cookie and no Authorization", async () => {
   const credential = generateDesktopCredential();
   const headers = await desktopSessionHeaders(
     new Headers({
@@ -232,7 +233,7 @@ Deno.test("a desktop credential becomes exactly one signed session cookie and no
   assertEquals(await readSessionToken(headers, "a-different-secret"), null);
 });
 
-Deno.test("live updates read the desktop credential from the Authorization header", async () => {
+test("live updates read the desktop credential from the Authorization header", async () => {
   const credential = generateDesktopCredential();
   assertEquals(
     await readSessionToken(
@@ -250,7 +251,7 @@ Deno.test("live updates read the desktop credential from the Authorization heade
   );
 });
 
-Deno.test("the origin guard lets a desktop bearer through and still refuses cookies from other origins", async () => {
+test("the origin guard lets a desktop bearer through and still refuses cookies from other origins", async () => {
   const app = new Hono();
   app.use(
     "/v1/events",
@@ -284,7 +285,7 @@ Deno.test("the origin guard lets a desktop bearer through and still refuses cook
   assertEquals(accessToken.status, 403);
 });
 
-Deno.test("the confirmation page renders in every locale with escaped values", async () => {
+test("the confirmation page renders in every locale with escaped values", async () => {
   for (const locale of ["en", "en-XA", "ar-XB"] as const) {
     const response = renderConfirmPage(locale, {
       name: "Ada <b>",
@@ -315,7 +316,7 @@ Deno.test("the confirmation page renders in every locale with escaped values", a
   assert(english.includes("Not Ada? Use another account"));
 });
 
-Deno.test("the confirm page says how long ago the app asked", async () => {
+test("the confirm page says how long ago the app asked", async () => {
   const createdAt = new Date("2026-11-19T12:00:00Z");
   const page = (offsetMs: number) =>
     renderConfirmPage("en", {
@@ -335,7 +336,7 @@ Deno.test("the confirm page says how long ago the app asked", async () => {
   assert(!html.includes("#1d4ed8"));
 });
 
-Deno.test("signed out: one Sign in button that remembers only this exact request", async () => {
+test("signed out: one Sign in button that remembers only this exact request", async () => {
   const id = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA";
   const response = render("en", signInPage("en", id));
   assertEquals(response.status, 401);
@@ -360,7 +361,7 @@ Deno.test("signed out: one Sign in button that remembers only this exact request
   assertFalse(unsafe.includes("<script"));
 });
 
-Deno.test("a socket carries the desktop credential as a subprotocol, and nothing else does", () => {
+test("a socket carries the desktop credential as a subprotocol, and nothing else does", () => {
   const credential = generateDesktopCredential();
   const upgrade = (protocols: string, extra: Record<string, string> = {}) =>
     new Headers({

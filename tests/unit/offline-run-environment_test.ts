@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assertEquals,
   assertRejects,
   assertStrictEquals,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import { runAdmission } from "../../apps/server/src/modules/effects/admission.ts";
@@ -36,7 +37,7 @@ const run = (environment: string) => ({
   environment,
 });
 
-Deno.test("effect admission refuses every effect of an offline run", () => {
+test("effect admission refuses every effect of an offline run", () => {
   assertEquals(EFFECT_FAILURE_CODES.includes("environment_offline"), true);
   assertEquals(runAdmission(run("offline"), []), "environment_offline");
   // Offline wins over the other blocks: the run's reach is permanent.
@@ -51,7 +52,7 @@ Deno.test("effect admission refuses every effect of an offline run", () => {
   assertEquals(runAdmission(null, []), null);
 });
 
-Deno.test("the broker port for an offline run is denyAllProviderRequests", () => {
+test("the broker port for an offline run is denyAllProviderRequests", () => {
   const live: ProviderRequestPort = { request: () => Promise.resolve("sent") };
   assertStrictEquals(
     providerRequestsForEnvironment("offline", live),
@@ -61,7 +62,7 @@ Deno.test("the broker port for an offline run is denyAllProviderRequests", () =>
   assertStrictEquals(providerRequestsForEnvironment(undefined, live), live);
 });
 
-Deno.test("credential brokering refuses an offline run before any read", async () => {
+test("credential brokering refuses an offline run before any read", async () => {
   let touched = 0;
   const database = {
     query: () => {
@@ -106,7 +107,7 @@ Deno.test("credential brokering refuses an offline run before any read", async (
   assertEquals(touched, 0);
 });
 
-Deno.test("no plugin broker token is minted for an offline run", async () => {
+test("no plugin broker token is minted for an offline run", async () => {
   const key = new Uint8Array(32).fill(7);
   const claims = {
     organizationId: "00000000-0000-4000-8000-000000004275",
@@ -128,7 +129,7 @@ Deno.test("no plugin broker token is minted for an offline run", async () => {
   assertEquals(minted.claims.jobId, claims.jobId);
 });
 
-Deno.test("a spawned run inherits its parent's environment", () => {
+test("a spawned run inherits its parent's environment", () => {
   assertEquals(childRunEnvironment("offline", undefined), "offline");
   assertEquals(childRunEnvironment("live", undefined), "live");
   assertEquals(childRunEnvironment("live", "offline"), "offline");

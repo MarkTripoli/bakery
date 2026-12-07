@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   type ActionAuthorityRunner,
   ActionAuthorizationError,
@@ -86,7 +92,7 @@ const context = (): ActionContext => ({
   signal: new AbortController().signal,
 });
 
-Deno.test("shared live-authority vocabulary accepts only declared values", () => {
+test("shared live-authority vocabulary accepts only declared values", () => {
   assertEquals(isPrincipalType(PrincipalType.Human), true);
   assertEquals(isPrincipalType("person"), false);
   assertEquals(isActionAccess("Organization member"), true);
@@ -106,7 +112,7 @@ Deno.test("shared live-authority vocabulary accepts only declared values", () =>
   assertEquals(isCatalogActionName("future.notRegistered"), false);
 });
 
-Deno.test("unknown persisted service grants fail closed in effective access", () => {
+test("unknown persisted service grants fail closed in effective access", () => {
   const actor: OrganizationActor = {
     subject: {
       principalId: asPrincipalId("00000000-0000-4000-8000-000000000001"),
@@ -122,7 +128,7 @@ Deno.test("unknown persisted service grants fail closed in effective access", ()
   assertEquals(organizationPermissions(actor), ["organization:read"]);
 });
 
-Deno.test("organization mutation inputs normalize without weakening validation", () => {
+test("organization mutation inputs normalize without weakening validation", () => {
   assertEquals(
     prepareOrganizationCreate({ name: "  Bakery Team  ", slug: " bakery " }),
     { name: "Bakery Team", slug: "bakery" },
@@ -165,7 +171,7 @@ Deno.test("organization mutation inputs normalize without weakening validation",
   );
 });
 
-Deno.test("restricted installation policy stops a non-administrator before organization persistence", async () => {
+test("restricted installation policy stops a non-administrator before organization persistence", async () => {
   const statements: string[] = [];
   const client = {
     query(statement: string) {
@@ -268,7 +274,7 @@ Deno.test("restricted installation policy stops a non-administrator before organ
   );
 });
 
-Deno.test("authenticated cursors bind the complete keyset authority context", async () => {
+test("authenticated cursors bind the complete keyset authority context", async () => {
   const secret = "phase-4-cursor-secret";
   const binding = {
     action: "organizations.list",
@@ -337,7 +343,7 @@ Deno.test("authenticated cursors bind the complete keyset authority context", as
   }
 });
 
-Deno.test("registered action parity includes organization context policy", () => {
+test("registered action parity includes organization context policy", () => {
   const registry = createTaskActionRegistry({
     list: () => null as never,
     get: () => null as never,
@@ -365,7 +371,7 @@ Deno.test("registered action parity includes organization context policy", () =>
   );
 });
 
-Deno.test("failed rollback releases the Postgres client as unusable", async () => {
+test("failed rollback releases the Postgres client as unusable", async () => {
   const releaseErrors: (Error | undefined)[] = [];
   const database = {
     connect: () =>
@@ -393,7 +399,7 @@ Deno.test("failed rollback releases the Postgres client as unusable", async () =
   assertEquals(releaseErrors[0]?.message, "ROLLBACK_FAILED");
 });
 
-Deno.test("catalog descriptive access policies remain executable metadata", () => {
+test("catalog descriptive access policies remain executable metadata", () => {
   const registry = new ActionRegistry().register({
     name: "organizations.get",
     method: HttpMethod.Get,
@@ -428,7 +434,7 @@ Deno.test("catalog descriptive access policies remain executable metadata", () =
   assertRegisteredActions(principalRegistry);
 });
 
-Deno.test("scoped protected action without a runner fails before callbacks", async () => {
+test("scoped protected action without a runner fails before callbacks", async () => {
   const calls: string[] = [];
   const registry = new ActionRegistry().register({
     name: "organization.scoped" as CatalogActionName,
@@ -459,7 +465,7 @@ Deno.test("scoped protected action without a runner fails before callbacks", asy
   assertEquals(calls, []);
 });
 
-Deno.test("authority runner encloses scoped authorization and handler", async () => {
+test("authority runner encloses scoped authorization and handler", async () => {
   const calls: string[] = [];
   const runner: ActionAuthorityRunner = {
     async run(action, original, input, next) {
@@ -500,7 +506,7 @@ Deno.test("authority runner encloses scoped authorization and handler", async ()
   ]);
 });
 
-Deno.test("authority runner does not replace an unscoped authorization guard", async () => {
+test("authority runner does not replace an unscoped authorization guard", async () => {
   let runnerCalled = false;
   const runner: ActionAuthorityRunner = {
     run: (_action, _context, _input, next) => {
@@ -526,7 +532,7 @@ Deno.test("authority runner does not replace an unscoped authorization guard", a
   assertEquals(runnerCalled, false);
 });
 
-Deno.test("central authorization uses live roles, permissions, and exact grants", () => {
+test("central authorization uses live roles, permissions, and exact grants", () => {
   const subject = {
     principalId: asPrincipalId("00000000-0000-4000-8000-000000000001"),
     principalType: PrincipalType.Human,
@@ -675,7 +681,7 @@ Deno.test("central authorization uses live roles, permissions, and exact grants"
   );
 });
 
-Deno.test("effective access lists every role permission without truncation", () => {
+test("effective access lists every role permission without truncation", () => {
   const subject: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -721,14 +727,14 @@ Deno.test("effective access lists every role permission without truncation", () 
   );
 });
 
-Deno.test("generated catalog literal types match the catalog", async () => {
+test("generated catalog literal types match the catalog", async () => {
   assertEquals(
     await readFile(CATALOG_LITERALS_PATH, "utf8"),
     renderCatalogLiterals(),
   );
 });
 
-Deno.test("role precedence helpers fail closed", () => {
+test("role precedence helpers fail closed", () => {
   assertEquals(
     roleSatisfies(OrganizationRole.Admin, OrganizationRole.Developer),
     true,
@@ -764,7 +770,7 @@ Deno.test("role precedence helpers fail closed", () => {
   );
 });
 
-Deno.test("organizationIdParam must name a route parameter of a scoped action", () => {
+test("organizationIdParam must name a route parameter of a scoped action", () => {
   const base = {
     name: "organizations.get" as const,
     method: HttpMethod.Get,
@@ -815,7 +821,7 @@ Deno.test("organizationIdParam must name a route parameter of a scoped action", 
   );
 });
 
-Deno.test("invitation lookups collapse provider 400/403 hints to not found", () => {
+test("invitation lookups collapse provider 400/403 hints to not found", () => {
   const path = "/api/auth/organization/get-invitation";
   assertEquals(
     isInvitationNotFound(path, 400, { code: "INVITATION_NOT_FOUND" }),
@@ -845,7 +851,7 @@ Deno.test("invitation lookups collapse provider 400/403 hints to not found", () 
   );
 });
 
-Deno.test("organization read projections use canonical rows and preserve null roles", async () => {
+test("organization read projections use canonical rows and preserve null roles", async () => {
   const statements: string[] = [];
   const serviceId = "00000000-0000-4000-8000-000000000003";
   const invitationId = "00000000-0000-4000-8000-000000000004";
@@ -1003,7 +1009,7 @@ Deno.test("organization read projections use canonical rows and preserve null ro
   );
 });
 
-Deno.test("recipient get compatibility route executes the canonical read action", async () => {
+test("recipient get compatibility route executes the canonical read action", async () => {
   const recipientId = asPrincipalId("00000000-0000-4000-8000-000000000005");
   const invitationId = "00000000-0000-4000-8000-000000000006";
   const client = {
@@ -1091,7 +1097,7 @@ Deno.test("recipient get compatibility route executes the canonical read action"
   assertEquals((await response.json()).organizationId, organizationA);
 });
 
-Deno.test("recipient acceptance locks canonical state and returns one member", async () => {
+test("recipient acceptance locks canonical state and returns one member", async () => {
   const recipientId = asPrincipalId("00000000-0000-4000-8000-000000000007");
   const invitationId = "00000000-0000-4000-8000-000000000008";
   const memberId = "00000000-0000-4000-8000-000000000009";
@@ -1198,7 +1204,7 @@ Deno.test("recipient acceptance locks canonical state and returns one member", a
   );
 });
 
-Deno.test("organizationIdQuery is only for a GET action with required organization context", () => {
+test("organizationIdQuery is only for a GET action with required organization context", () => {
   const base = {
     name: "storageFiles.content" as const,
     path: "/v1/storage/files/:id/content",
@@ -1246,7 +1252,7 @@ Deno.test("organizationIdQuery is only for a GET action with required organizati
   }
 });
 
-Deno.test("organizationIdQuery must be a plain query parameter name", () => {
+test("organizationIdQuery must be a plain query parameter name", () => {
   const definition = (organizationIdQuery: string) => ({
     name: "storageFiles.content" as const,
     method: HttpMethod.Get,
@@ -1272,7 +1278,7 @@ Deno.test("organizationIdQuery must be a plain query parameter name", () => {
   }
 });
 
-Deno.test("the catalog and the runtime agree on the organization query parameter", () => {
+test("the catalog and the runtime agree on the organization query parameter", () => {
   const action = {
     name: "storageFiles.content" as const,
     method: HttpMethod.Get,
@@ -1302,7 +1308,7 @@ Deno.test("the catalog and the runtime agree on the organization query parameter
   );
 });
 
-Deno.test("an action that does not declare the query never reads it, so the authority asks for the header", async () => {
+test("an action that does not declare the query never reads it, so the authority asks for the header", async () => {
   const organizationId = "00000000-0000-4000-8000-0000000000a1";
   // The organization must be resolved before any database work, so a database
   // that is touched at all means the query was read as the organization.

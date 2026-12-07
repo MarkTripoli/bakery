@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   decideResume,
   type SourceSession,
@@ -94,7 +95,7 @@ function fresh(decision: ReturnType<typeof decide>) {
   return decision.mode === "fresh_session" ? decision.reason : decision.mode;
 }
 
-Deno.test("matching session, host, revision, version and checkpoint with live history resumes exactly", () => {
+test("matching session, host, revision, version and checkpoint with live history resumes exactly", () => {
   const decision = decide();
   assertEquals(decision.mode, "exact_harness_resume");
   if (decision.mode !== "exact_harness_resume") return;
@@ -113,21 +114,21 @@ Deno.test("matching session, host, revision, version and checkpoint with live hi
   });
 });
 
-Deno.test("a manifest that did not ask for an exact resume starts fresh", () => {
+test("a manifest that did not ask for an exact resume starts fresh", () => {
   assertEquals(
     fresh(decide({ manifest: manifest({ mode: "fresh_session" }) })),
     "exact_resume_not_requested",
   );
 });
 
-Deno.test("an unsafe boundary starts fresh even when everything else matches", () => {
+test("an unsafe boundary starts fresh even when everything else matches", () => {
   const unsafe = manifest({
     checkpoint: { sequence: "0", digest: CHECKPOINT, safeBoundary: false },
   });
   assertEquals(fresh(decide({ manifest: unsafe })), "boundary_unsafe");
 });
 
-Deno.test("a missing, different or inactive source session starts fresh", () => {
+test("a missing, different or inactive source session starts fresh", () => {
   assertEquals(fresh(decide({ session: null })), "session_changed");
   assertEquals(
     fresh(decide({ session: session({ id: crypto.randomUUID() }) })),
@@ -139,7 +140,7 @@ Deno.test("a missing, different or inactive source session starts fresh", () => 
   );
 });
 
-Deno.test("native evidence that is absent or incomplete starts fresh", () => {
+test("native evidence that is absent or incomplete starts fresh", () => {
   assertEquals(
     fresh(decide({ session: session({ resumeRef: null }) })),
     "no_native_evidence",
@@ -167,7 +168,7 @@ Deno.test("native evidence that is absent or incomplete starts fresh", () => {
   );
 });
 
-Deno.test("each piece of native evidence must equal what the manifest recorded", () => {
+test("each piece of native evidence must equal what the manifest recorded", () => {
   const cases: [string, Record<string, unknown>, string?][] = [
     ["checkpoint", {
       checkpointId:
@@ -195,7 +196,7 @@ Deno.test("each piece of native evidence must equal what the manifest recorded",
   );
 });
 
-Deno.test("revoked history starts fresh and only after the evidence matched", () => {
+test("revoked history starts fresh and only after the evidence matched", () => {
   assertEquals(
     fresh(decide({ historyAuthorized: false })),
     "history_revoked",
@@ -210,7 +211,7 @@ Deno.test("revoked history starts fresh and only after the evidence matched", ()
   );
 });
 
-Deno.test("an unsettled external effect starts fresh before any native evidence is read", () => {
+test("an unsettled external effect starts fresh before any native evidence is read", () => {
   assertEquals(
     fresh(decide({ effectsSettled: false })),
     "effects_unresolved",

@@ -2,7 +2,8 @@
 // holds a container, so the engine decides its steps (a plan run), and each is
 // written in the same grammar a customer publishes. This file pins the shape
 // while the definitions move from here into workflow-presets.ts.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import {
   FIXED_CODING_DEFINITION,
@@ -147,7 +148,7 @@ for (
     ["fixed-coding-reviewed", FIXED_CODING_REVIEWED],
   ] as const
 ) {
-  Deno.test(`${name} compiles as an ordinary definition and is a plan`, async () => {
+  test(`${name} compiles as an ordinary definition and is a plan`, async () => {
     const { result } = await compileWorkflowDocumentDetailed(definition);
     assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
     assertEquals(result.document.steps.length, definition.steps.length);
@@ -161,7 +162,7 @@ for (
   });
 }
 
-Deno.test("fixed-coding runs the same actions in the same order as the flat preset it replaces", async () => {
+test("fixed-coding runs the same actions in the same order as the flat preset it replaces", async () => {
   // The list revision 2 published: the same two actions, unprefixed.
   const flat = [
     { key: "brief", action: "task.brief" },

@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertThrows,
+} from "../helpers/assert.ts";
 import type {
   AttemptRow,
   WorkerIdentity,
@@ -80,7 +85,7 @@ const identity = (overrides: Record<string, unknown> = {}): WorkerIdentity => ({
   },
 });
 
-Deno.test("a credential records who is acting for whom, and under what scopes", () => {
+test("a credential records who is acting for whom, and under what scopes", () => {
   const { token, claim } = issued();
   assertEquals(token.length > 0, true);
   assertEquals(claim.actsForPrincipalId, "principal-1");
@@ -91,11 +96,11 @@ Deno.test("a credential records who is acting for whom, and under what scopes", 
   assertEquals(issued({ scopes: ["b", "a", "b"] }).claim.scopes, ["a", "b"]);
 });
 
-Deno.test("two credentials for one attempt are different tokens", () => {
+test("two credentials for one attempt are different tokens", () => {
   assertNotEquals(issued().token, issued().token);
 });
 
-Deno.test("a credential never outlives its lease", () => {
+test("a credential never outlives its lease", () => {
   // Passing a later expiry must not extend the credential past the lease; a
   // credential that outlived its lease would let work keep acting after it was
   // reassigned, which is exactly what the fence prevents.
@@ -104,14 +109,14 @@ Deno.test("a credential never outlives its lease", () => {
   assertEquals(claim.expiresAt.getTime(), leaseExpiresAt.getTime());
 });
 
-Deno.test("issuing a credential for an expired lease is refused, not issued dead", () => {
+test("issuing a credential for an expired lease is refused, not issued dead", () => {
   const error = assertThrows(() =>
     issued({ leaseExpiresAt: new Date(Date.now() - 1_000) })
   );
   assertEquals(code(error), "SESSION_CREDENTIAL_EXPIRED");
 });
 
-Deno.test("a credential dies when the lease expires", () => {
+test("a credential dies when the lease expires", () => {
   const { claim } = issued();
   const error = assertThrows(() =>
     assertSessionOperationLive(
@@ -123,7 +128,7 @@ Deno.test("a credential dies when the lease expires", () => {
   assertEquals(code(error), "SESSION_CREDENTIAL_EXPIRED");
 });
 
-Deno.test("a credential dies when the attempt itself is no longer live", () => {
+test("a credential dies when the attempt itself is no longer live", () => {
   // QA found this: the first version compared the fence columns by hand and
   // never looked at the attempt's status, so a finished attempt whose lease had
   // not yet expired sailed through. Liveness delegates to assertActiveLease now,
@@ -142,7 +147,7 @@ Deno.test("a credential dies when the attempt itself is no longer live", () => {
   }
 });
 
-Deno.test("a credential dies when its own deadline passes", () => {
+test("a credential dies when its own deadline passes", () => {
   const { claim } = issued();
   const later = new Date(claim.expiresAt.getTime() + 1_000);
   const error = assertThrows(() =>
@@ -151,7 +156,7 @@ Deno.test("a credential dies when its own deadline passes", () => {
   assertEquals(code(error), "SESSION_CREDENTIAL_EXPIRED");
 });
 
-Deno.test("a credential dies when the fence moves, in either column", () => {
+test("a credential dies when the fence moves, in either column", () => {
   const { claim } = issued();
   // The attempt's own fence moving is a reassignment.
   assertEquals(
@@ -182,7 +187,7 @@ Deno.test("a credential dies when the fence moves, in either column", () => {
   );
 });
 
-Deno.test("a credential dies when its session is recycled with a new generation", () => {
+test("a credential dies when its session is recycled with a new generation", () => {
   const { claim } = issued();
   const error = assertThrows(() =>
     assertSessionOperationLive(
@@ -194,7 +199,7 @@ Deno.test("a credential dies when its session is recycled with a new generation"
   assertEquals(code(error), "SESSION_CREDENTIAL_FENCE_STALE");
 });
 
-Deno.test("a credential does not answer for another attempt or organization", () => {
+test("a credential does not answer for another attempt or organization", () => {
   const { claim } = issued();
   for (
     const attempt of [
@@ -213,14 +218,14 @@ Deno.test("a credential does not answer for another attempt or organization", ()
   }
 });
 
-Deno.test("a live credential passes the check it was issued for", () => {
+test("a live credential passes the check it was issued for", () => {
   const { claim } = issued();
   // The positive control: if this refused, every case above would pass for the
   // wrong reason.
   assertSessionOperationLive(claim, liveAttempt(), identity());
 });
 
-Deno.test("a scope the session was not granted is refused", () => {
+test("a scope the session was not granted is refused", () => {
   const { claim } = issued();
   const error = assertThrows(() =>
     assertOperationScope(claim, "workflows.publish")
@@ -230,7 +235,7 @@ Deno.test("a scope the session was not granted is refused", () => {
   assertOperationScope(claim, "artifacts.read");
 });
 
-Deno.test("a wildcard is never grantable, by either side", () => {
+test("a wildcard is never grantable, by either side", () => {
   // A scope that expands is a promise the issuer cannot keep once a new
   // operation is added, so it is refused even when the claim looks like it
   // would match.
@@ -244,7 +249,7 @@ Deno.test("a wildcard is never grantable, by either side", () => {
   }
 });
 
-Deno.test("several required scopes must all be held", () => {
+test("several required scopes must all be held", () => {
   const { claim } = issued();
   assertOperationScope(claim, ["artifacts.read", "workflows.read"]);
   assertEquals(

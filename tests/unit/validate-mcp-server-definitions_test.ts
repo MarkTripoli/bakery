@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
@@ -47,7 +48,7 @@ const REFUSED: [string, string][] = [
   ["", "endpoint_invalid"],
 ];
 
-Deno.test("endpoint templates: public https hosts only, with placeholders only outside the domain", () => {
+test("endpoint templates: public https hosts only, with placeholders only outside the domain", () => {
   for (const template of ACCEPTED) {
     assertEquals(endpointTemplateProblem(template), null, template);
   }
@@ -97,7 +98,7 @@ const valid = {
   sourceRevision: "v1",
 };
 
-Deno.test("a definition that is not remote, or carries what only a local one carries, is refused before any write", async () => {
+test("a definition that is not remote, or carries what only a local one carries, is refused before any write", async () => {
   const cases: [string, Partial<typeof valid>, string][] = [
     [
       "stdio without a launch spec",
@@ -161,7 +162,7 @@ Deno.test("a definition that is not remote, or carries what only a local one car
   }
 });
 
-Deno.test("an update names something to change, keeps a remote server's capabilities empty, and needs its version", async () => {
+test("an update names something to change, keeps a remote server's capabilities empty, and needs its version", async () => {
   {
     const { context, recorded } = stand();
     const error = await assertRejects(
@@ -192,7 +193,7 @@ Deno.test("an update names something to change, keeps a remote server's capabili
   }
 });
 
-Deno.test("a local stdio definition stores its pinned launch and required capabilities, and no endpoint (#441)", async () => {
+test("a local stdio definition stores its pinned launch and required capabilities, and no endpoint (#441)", async () => {
   const statements: { sql: string; values: unknown[] }[] = [];
   const row = {
     id: "44444444-4444-4444-8444-444444444444",

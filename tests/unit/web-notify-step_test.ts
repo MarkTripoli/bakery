@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import {
@@ -36,12 +37,12 @@ const refused = async (steps: readonly unknown[]) => {
     );
 };
 
-Deno.test("what the panel writes reads back as the same fields", () => {
+test("what the panel writes reads back as the same fields", () => {
   assertEquals(notifyOfNode({ with: notifyInput(review) }), review);
   assertEquals(notifyOfNode({ with: notifyInput(NEW_NOTIFY) }), NEW_NOTIFY);
 });
 
-Deno.test("only a waiting review keeps who is asked next", () => {
+test("only a waiting review keeps who is asked next", () => {
   assertEquals(
     "ifNobodyAnswers" in notifyInput({ ...review, wait: false }),
     false,
@@ -49,7 +50,7 @@ Deno.test("only a waiting review keeps who is asked next", () => {
   assertEquals("wait" in notifyInput({ ...review, need: "fyi" }), false);
 });
 
-Deno.test("input the panel cannot show is left to code", () => {
+test("input the panel cannot show is left to code", () => {
   for (
     const extra of [
       { artifactVersionId: "11111111-1111-4111-8111-111111111111" },
@@ -64,7 +65,7 @@ Deno.test("input the panel cannot show is left to code", () => {
   }
 });
 
-Deno.test("the compiler accepts a review of every step offered as a document", async () => {
+test("the compiler accepts a review of every step offered as a document", async () => {
   for (const uses of DOCUMENT_STEPS) {
     assertEquals(
       await refused([
@@ -81,7 +82,7 @@ Deno.test("the compiler accepts a review of every step offered as a document", a
   }
 });
 
-Deno.test("a review needs a document from earlier, and someone new to ask next", () => {
+test("a review needs a document from earlier, and someone new to ask next", () => {
   const steps = [
     { id: "design", uses: "rpi.design", list: "flow" },
     { id: "ask", uses: "people.tag", list: "flow" },
@@ -104,7 +105,7 @@ Deno.test("a review needs a document from earlier, and someone new to ask next",
   );
 });
 
-Deno.test("a note keeps its dollar signs and reaches the engine unchanged", async () => {
+test("a note keeps its dollar signs and reaches the engine unchanged", async () => {
   for (const note of ["Costs $5 per seat, yes", "$5 per seat"]) {
     const fields = { ...NEW_NOTIFY, note };
     const input = notifyInput(fields);
@@ -124,7 +125,7 @@ Deno.test("a note keeps its dollar signs and reaches the engine unchanged", asyn
   }
 });
 
-Deno.test("a second ask with nobody chosen is kept, and still a problem", () => {
+test("a second ask with nobody chosen is kept, and still a problem", () => {
   const unfinished = { ...review, next: { after: 4, who: "" } };
   assertEquals(notifyInput(unfinished).ifNobodyAnswers, { afterHours: 4 });
   assertEquals(notifyOfNode({ with: notifyInput(unfinished) }), unfinished);
@@ -133,7 +134,7 @@ Deno.test("a second ask with nobody chosen is kept, and still a problem", () => 
   ]);
 });
 
-Deno.test("gone and empty recipients warn only once the lists are known", () => {
+test("gone and empty recipients warn only once the lists are known", () => {
   const fields = {
     ...review,
     who: "group:gone",

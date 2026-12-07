@@ -1,4 +1,9 @@
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   readCounter,
   registerCounterSource,
@@ -51,7 +56,7 @@ async function snapshot() {
   };
 }
 
-Deno.test("a seat visit is held by its seat, then the team, then the counters naming the seat", async () => {
+test("a seat visit is held by its seat, then the team, then the counters naming the seat", async () => {
   const run = await snapshot();
   assertEquals(
     teamLimitsOf(run, "team@1.writer").map((limit) => [
@@ -74,14 +79,14 @@ Deno.test("a seat visit is held by its seat, then the team, then the counters na
   assertEquals(teamLimitsOf({}, "team@1.writer"), []);
 });
 
-Deno.test("the team pattern matches every seat of the route in any round and nothing else", () => {
+test("the team pattern matches every seat of the route in any round and nothing else", () => {
   const pattern = new RegExp(teamKeyPattern("loop@2.team@1.writer"));
   assertEquals(pattern.test("loop@7.team@3.reviewer"), true);
   assertEquals(pattern.test("loop@7.team@3.reviewer.extra"), false);
   assertEquals(pattern.test("loop@7.other@3.reviewer"), false);
 });
 
-Deno.test("every built-in counter has a source and a provider can register its own", async () => {
+test("every built-in counter has a source and a provider can register its own", async () => {
   for (const key of WORKFLOW_COUNTER_KEYS) {
     assertThrows(
       () => registerCounterSource(key, () => Promise.resolve(0)),

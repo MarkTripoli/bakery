@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
@@ -142,7 +143,7 @@ const incidentRow = {
   version: 1,
 };
 
-Deno.test("a route projects every contract field, with nulls as null", () => {
+test("a route projects every contract field, with nulls as null", () => {
   const route = toProviderRoute(routeRow);
   assertEquals(route.id, "route-1");
   assertEquals(route.health, "degraded");
@@ -159,7 +160,7 @@ Deno.test("a route projects every contract field, with nulls as null", () => {
   assertEquals(route.inferenceVerifiedAt, null);
 });
 
-Deno.test("health carries reachability and inference proof as separate facts", () => {
+test("health carries reachability and inference proof as separate facts", () => {
   const health = toRouteHealth({
     route_id: "route-1",
     health: "open",
@@ -188,7 +189,7 @@ Deno.test("health carries reachability and inference proof as separate facts", (
   assertEquals(health.reasonSince, null);
 });
 
-Deno.test("health says how long a reason has held, and a redirect is a reason", () => {
+test("health says how long a reason has held, and a redirect is a reason", () => {
   const health = toRouteHealth({
     route_id: "route-1",
     health: "unverified",
@@ -214,7 +215,7 @@ Deno.test("health says how long a reason has held, and a redirect is a reason", 
   assertEquals(health.lastProbeAt, "2026-11-19T12:05:00.000Z");
 });
 
-Deno.test("an incident's task counts are its own, not recomputed", () => {
+test("an incident's task counts are its own, not recomputed", () => {
   const incident = toProviderIncident(incidentRow);
   assertEquals(incident.affectedTaskCount, 4);
   assertEquals(incident.recoveredTaskCount, 1);
@@ -225,7 +226,7 @@ Deno.test("an incident's task counts are its own, not recomputed", () => {
   assertEquals(incident.generation, 2);
 });
 
-Deno.test("the route list scopes by organization inside the query", async () => {
+test("the route list scopes by organization inside the query", async () => {
   const { transaction, recorded } = recordingTransaction([{
     rows: [{
       ...routeRow,
@@ -246,7 +247,7 @@ Deno.test("the route list scopes by organization inside the query", async () => 
   assert(/^\s*select\b/i.test(query.sql.trim()));
 });
 
-Deno.test("the route list fetches one row beyond the page to know it continues", async () => {
+test("the route list fetches one row beyond the page to know it continues", async () => {
   const rows = [
     {
       ...routeRow,
@@ -287,7 +288,7 @@ Deno.test("the route list fetches one row beyond the page to know it continues",
   assertEquals(lastPage.nextCursor, null);
 });
 
-Deno.test("the next page asks for keys after the cursor, not an offset", async () => {
+test("the next page asks for keys after the cursor, not an offset", async () => {
   const { transaction, recorded } = recordingTransaction([
     // Two rows for a page of one: the second is what proves the page continues,
     // and the cursor must name the first.
@@ -326,7 +327,7 @@ Deno.test("the next page asks for keys after the cursor, not an offset", async (
   assert(!/offset/i.test(paged.sql));
 });
 
-Deno.test("a cursor replayed under a different filter is refused", async () => {
+test("a cursor replayed under a different filter is refused", async () => {
   const { transaction } = recordingTransaction([
     {
       rows: [
@@ -365,7 +366,7 @@ Deno.test("a cursor replayed under a different filter is refused", async () => {
   );
 });
 
-Deno.test("the incident list filters on the three named axes", async () => {
+test("the incident list filters on the three named axes", async () => {
   const { transaction, recorded } = recordingTransaction([{ rows: [] }]);
   const handlers = createProviderReadHandlers(SECRET);
   await handlers.listIncidents(context(transaction), {
@@ -388,7 +389,7 @@ Deno.test("the incident list filters on the three named axes", async () => {
   assert(/^\s*select\b/i.test(query.sql.trim()));
 });
 
-Deno.test("an unknown id is absent, and no read settles for a partial row", async () => {
+test("an unknown id is absent, and no read settles for a partial row", async () => {
   const { transaction } = recordingTransaction([{ rows: [] }]);
   const handlers = createProviderReadHandlers(SECRET);
   for (
@@ -405,7 +406,7 @@ Deno.test("an unknown id is absent, and no read settles for a partial row", asyn
   }
 });
 
-Deno.test("a route with no health row answers from the route's own projection", async () => {
+test("a route with no health row answers from the route's own projection", async () => {
   const { transaction, recorded } = recordingTransaction([
     // No health row...
     { rows: [] },
@@ -433,7 +434,7 @@ Deno.test("a route with no health row answers from the route's own projection", 
   assert(/from bakery\.provider_routes/.test(recorded[1]!.sql));
 });
 
-Deno.test("the registered policy matches the catalog for all five reads", () => {
+test("the registered policy matches the catalog for all five reads", () => {
   // QA could not boot the server at 22c86c60: the catalog said every provider
   // read was `none` while the handlers registered
   // `RequiredAuthenticatedContext`, and `createApp` compares the two. The

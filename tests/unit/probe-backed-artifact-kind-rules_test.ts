@@ -6,7 +6,8 @@
  * declared, and never in the publish transaction: `validateArtifactKindDocument`
  * skips them, and `validateProbedArtifactKindDocument` runs only them.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type ArtifactKindDefinition,
   artifactKindDefinitionDefects,
@@ -51,7 +52,7 @@ const rule = (type: string, options: Record<string, unknown>) => ({
   options,
 });
 
-Deno.test("probedMediaType passes the detected type and fails another one", () => {
+test("probedMediaType passes the detected type and fails another one", () => {
   const definition = kind([
     rule("probedMediaType", { mediaTypes: ["image/png"] }),
   ]);
@@ -69,7 +70,7 @@ Deno.test("probedMediaType passes the detected type and fails another one", () =
   );
 });
 
-Deno.test("maxPixels passes at the bound, fails over it, and is unavailable for a non-image", () => {
+test("maxPixels passes at the bound, fails over it, and is unavailable for a non-image", () => {
   const definition = kind([rule("maxPixels", { value: 16 })]);
   assertEquals(validateProbedArtifactKindDocument(definition, png(4, 4)), []);
   const over = validateProbedArtifactKindDocument(definition, png(4, 5));
@@ -101,7 +102,7 @@ Deno.test("maxPixels passes at the bound, fails over it, and is unavailable for 
   );
 });
 
-Deno.test("maxDurationSeconds passes at the bound, fails over it, and is unavailable without a duration", () => {
+test("maxDurationSeconds passes at the bound, fails over it, and is unavailable without a duration", () => {
   const definition = kind([rule("maxDurationSeconds", { value: 3 })]);
   assertEquals(validateProbedArtifactKindDocument(definition, video(3000)), []);
   const over = validateProbedArtifactKindDocument(definition, video(3001));
@@ -136,7 +137,7 @@ Deno.test("maxDurationSeconds passes at the bound, fails over it, and is unavail
   );
 });
 
-Deno.test("a warn probe-backed rule records its finding at warn severity", () => {
+test("a warn probe-backed rule records its finding at warn severity", () => {
   const definition = kind([{
     type: "maxPixels",
     severity: "warn",
@@ -147,7 +148,7 @@ Deno.test("a warn probe-backed rule records its finding at warn severity", () =>
   assertEquals(findings[0].severity, "warn");
 });
 
-Deno.test("the publish-time interpreter never judges a probe-backed rule", () => {
+test("the publish-time interpreter never judges a probe-backed rule", () => {
   const definition = kind([
     rule("probedMediaType", { mediaTypes: ["image/png"] }),
     rule("maxPixels", { value: 1 }),
@@ -171,7 +172,7 @@ Deno.test("the publish-time interpreter never judges a probe-backed rule", () =>
   assertEquals(hasProbeBackedRules(kind([rule("nonEmpty", {})])), false);
 });
 
-Deno.test("each probe-backed rule requires exactly its one option", () => {
+test("each probe-backed rule requires exactly its one option", () => {
   const defects = (rules: unknown[]) =>
     artifactKindDefinitionDefects(kind(rules)).map((defect) => defect.code);
   assertEquals(defects([rule("maxPixels", {})]), ["rule_value_required"]);

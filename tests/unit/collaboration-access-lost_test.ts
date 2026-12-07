@@ -1,8 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { accessLost } from "../../apps/server/src/modules/knowledge/collaboration-socket.ts";
 
-Deno.test("only lost-access problems evict a collaboration participant", () => {
+test("only lost-access problems evict a collaboration participant", () => {
   for (
     const code of [
       "AUTH_REQUIRED",

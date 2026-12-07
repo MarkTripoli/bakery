@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   formatTraceparent,
   parseTraceparent,
@@ -53,7 +54,7 @@ async function written(
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
 const CALLER_SPAN = "b7ad6b7169203331";
 
-Deno.test("a domain event stores the writer's span next to the trace id, in the same trace", async () => {
+test("a domain event stores the writer's span next to the trace id, in the same trace", async () => {
   const insert = await written({ traceId: TRACE });
   assert(
     /\btrace_id,\s*traceparent\b/.test(insert.sql),
@@ -66,7 +67,7 @@ Deno.test("a domain event stores the writer's span next to the trace id, in the 
   assertEquals(stored.sampled, true);
 });
 
-Deno.test("a caller's traceparent makes the stored span its child, keeping its sampling decision", async () => {
+test("a caller's traceparent makes the stored span its child, keeping its sampling decision", async () => {
   for (const [flags, sampled] of [["01", true], ["00", false]] as const) {
     const insert = await written({
       traceId: TRACE,
@@ -80,7 +81,7 @@ Deno.test("a caller's traceparent makes the stored span its child, keeping its s
   }
 });
 
-Deno.test("a trace id that is not a trace id, as the internal paths mint, is stored as it is and still gets a valid span", async () => {
+test("a trace id that is not a trace id, as the internal paths mint, is stored as it is and still gets a valid span", async () => {
   const dashed = crypto.randomUUID();
   const insert = await written({ traceId: dashed });
   assertEquals(insert.params[12], dashed, "trace_id text is never rewritten");
@@ -94,7 +95,7 @@ Deno.test("a trace id that is not a trace id, as the internal paths mint, is sto
   );
 });
 
-Deno.test("a traceparent that cannot be a parent is ignored, and never stored", async () => {
+test("a traceparent that cannot be a parent is ignored, and never stored", async () => {
   for (
     const bad of [
       "",

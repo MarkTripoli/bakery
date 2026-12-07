@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   createServerTelemetry,
   SERVER_TELEMETRY_CLOSE_MS,
@@ -56,7 +57,7 @@ function recording() {
   return { telemetry, sent };
 }
 
-Deno.test("with no sink an event costs a counter and nothing is queued", async () => {
+test("with no sink an event costs a counter and nothing is queued", async () => {
   const telemetry = createServerTelemetry();
   for (let index = 0; index < 5; index += 1) {
     telemetry.event(EXECUTION_TELEMETRY_EVENTS.leaseRenewed, {
@@ -79,7 +80,7 @@ Deno.test("with no sink an event costs a counter and nothing is queued", async (
   await telemetry.close(SERVER_TELEMETRY_CLOSE_MS);
 });
 
-Deno.test("every event the routes emit is in the server's allowlist, and every outcome they carry survives it", async () => {
+test("every event the routes emit is in the server's allowlist, and every outcome they carry survives it", async () => {
   const { telemetry, sent } = recording();
   telemetry.event(EXECUTION_TELEMETRY_EVENTS.leaseRenewed, {
     "bakery.attempt.id": attempt,
@@ -122,7 +123,7 @@ Deno.test("every event the routes emit is in the server's allowlist, and every o
   }
 });
 
-Deno.test("what is not an id or a listed outcome never leaves: a token, a payload, a made-up outcome and an unlisted event", async () => {
+test("what is not an id or a listed outcome never leaves: a token, a payload, a made-up outcome and an unlisted event", async () => {
   const { telemetry, sent } = recording();
   const token = "lease-token-abcdef0123456789abcdef0123456789";
   telemetry.event(EXECUTION_TELEMETRY_EVENTS.jobCompleted, {
@@ -161,7 +162,7 @@ Deno.test("what is not an id or a listed outcome never leaves: a token, a payloa
   assert(counter(samples, TELEMETRY_META_METRICS.redacted, "invalid") >= 2);
 });
 
-Deno.test("the server's exporter bounds are sane and fit the exporter's own limits", () => {
+test("the server's exporter bounds are sane and fit the exporter's own limits", () => {
   const {
     capacity,
     batchSize,
@@ -187,7 +188,7 @@ Deno.test("the server's exporter bounds are sane and fit the exporter's own limi
   );
 });
 
-Deno.test("a sink that never answers holds at most the capacity, drops the rest and counts it, and shutdown still ends", async () => {
+test("a sink that never answers holds at most the capacity, drops the rest and counts it, and shutdown still ends", async () => {
   const telemetry = createServerTelemetry({
     send: () => new Promise(() => {}),
   });
@@ -224,7 +225,7 @@ Deno.test("a sink that never answers holds at most the capacity, drops the rest 
   );
 });
 
-Deno.test("emitExecutionEvent does nothing without telemetry and hands over the name and attributes with it", () => {
+test("emitExecutionEvent does nothing without telemetry and hands over the name and attributes with it", () => {
   emitExecutionEvent(undefined, "job.completed", {
     "bakery.attempt.id": attempt,
   });
@@ -239,7 +240,7 @@ Deno.test("emitExecutionEvent does nothing without telemetry and hands over the 
   assertEquals(seen, [["lease.renewed", { "bakery.attempt.id": attempt }]]);
 });
 
-Deno.test("emitExecutionEvent never throws, whatever the telemetry does", () => {
+test("emitExecutionEvent never throws, whatever the telemetry does", () => {
   for (
     const telemetry of [
       {
@@ -276,7 +277,7 @@ Deno.test("emitExecutionEvent never throws, whatever the telemetry does", () => 
   }
 });
 
-Deno.test("emitExecutionEvent handles a promise the telemetry returns, so a rejection is not left unhandled", async () => {
+test("emitExecutionEvent handles a promise the telemetry returns, so a rejection is not left unhandled", async () => {
   const seen: unknown[] = [];
   const onUnhandled = (event: PromiseRejectionEvent) => {
     seen.push(event.reason);
@@ -319,7 +320,7 @@ Deno.test("emitExecutionEvent handles a promise the telemetry returns, so a reje
   assertEquals(seen, []);
 });
 
-Deno.test("emitExecutionEvent never calls a foreign then, so no hostile promise shape leaves a rejection unhandled", async () => {
+test("emitExecutionEvent never calls a foreign then, so no hostile promise shape leaves a rejection unhandled", async () => {
   const seen: unknown[] = [];
   const onUnhandled = (event: PromiseRejectionEvent) => {
     seen.push(event.reason);
@@ -389,7 +390,7 @@ Deno.test("emitExecutionEvent never calls a foreign then, so no hostile promise 
   }
 });
 
-Deno.test("the event names and outcome words are part of what sinks key on, so they are pinned as literals", () => {
+test("the event names and outcome words are part of what sinks key on, so they are pinned as literals", () => {
   assertEquals({ ...EXECUTION_TELEMETRY_EVENTS }, {
     attemptStarted: "attempt.started",
     leaseRenewed: "lease.renewed",

@@ -1,9 +1,10 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { rewriteSsoRegistrationResponse } from "../../apps/server/src/modules/auth/transport/http/routes.ts";
 
 const REGISTER = "/api/auth/sso/register";
 
-Deno.test("an issuer that refuses the connection keeps its discovery code and is a client refusal", () => {
+test("an issuer that refuses the connection keeps its discovery code and is a client refusal", () => {
   const body = {
     code: "discovery_unexpected_error",
     message: "Unexpected discovery error",
@@ -14,7 +15,7 @@ Deno.test("an issuer that refuses the connection keeps its discovery code and is
   });
 });
 
-Deno.test("every discovery failure on registration is passed through, not collapsed", () => {
+test("every discovery failure on registration is passed through, not collapsed", () => {
   for (
     const code of [
       "discovery_timeout",
@@ -32,7 +33,7 @@ Deno.test("every discovery failure on registration is passed through, not collap
   }
 });
 
-Deno.test("other server faults and other paths still collapse", () => {
+test("other server faults and other paths still collapse", () => {
   const cases = [
     { name: "no code", path: REGISTER, status: 502, body: {} },
     {

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { collectStepSkills } from "../../apps/server/src/modules/catalog/skill-use-grants.ts";
 
@@ -9,7 +10,7 @@ function refusedWith(run: () => unknown): string {
   return JSON.stringify((error as StandardError).params);
 }
 
-Deno.test("a skill version named in upper case is collected in the lower case the database stores", () => {
+test("a skill version named in upper case is collected in the lower case the database stores", () => {
   const refs = collectStepSkills({
     steps: [{
       id: "write",
@@ -20,7 +21,7 @@ Deno.test("a skill version named in upper case is collected in the lower case th
   assertEquals(refs.map((ref) => ref.versionId), [version]);
 });
 
-Deno.test("a step as authored (uses) is collected like a compiled one (action)", () => {
+test("a step as authored (uses) is collected like a compiled one (action)", () => {
   const authored = collectStepSkills({
     steps: [{ id: "write", uses: "harness.implement", skills: [version] }],
   });
@@ -33,7 +34,7 @@ Deno.test("a step as authored (uses) is collected like a compiled one (action)",
   );
 });
 
-Deno.test("a definition that names more skill versions than the check reads is refused, not truncated", () => {
+test("a definition that names more skill versions than the check reads is refused, not truncated", () => {
   const skills = Array.from(
     { length: 257 },
     () => crypto.randomUUID(),
@@ -44,7 +45,7 @@ Deno.test("a definition that names more skill versions than the check reads is r
   assertEquals(refused.includes("too_many_skill_references"), true, refused);
 });
 
-Deno.test("a definition nested deeper than the check walks is refused, not skipped", () => {
+test("a definition nested deeper than the check walks is refused, not skipped", () => {
   let deep: unknown = {
     id: "write",
     action: "agent.run",
@@ -59,7 +60,7 @@ Deno.test("a definition nested deeper than the check walks is refused, not skipp
   );
 });
 
-Deno.test("a definition within both limits is read whole", () => {
+test("a definition within both limits is read whole", () => {
   const skills = Array.from({ length: 256 }, () => crypto.randomUUID());
   assertEquals(
     collectStepSkills({ steps: [{ id: "write", action: "agent.run", skills }] })

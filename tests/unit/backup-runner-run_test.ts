@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   ApiFatal,
   ApiUnavailable,
@@ -248,14 +253,14 @@ function harness(options: Options = {}) {
   };
 }
 
-Deno.test("nothing claimed: no settings read, no report, no work", async () => {
+test("nothing claimed: no settings read, no report, no work", async () => {
   const h = harness({ claimed: false });
   assertEquals(await runOnce(h.deps), { kind: "idle" });
   assertEquals(h.events, ["claim"]);
   assertEquals(h.reports, []);
 });
 
-Deno.test("claim comes first and settings are read only after it, the backup before the destination is judged", async () => {
+test("claim comes first and settings are read only after it, the backup before the destination is judged", async () => {
   const h = harness();
   const outcome = await runOnce(h.deps);
   assertEquals(outcome, {
@@ -284,7 +289,7 @@ Deno.test("claim comes first and settings are read only after it, the backup bef
   });
 });
 
-Deno.test("an off-site copy uploads, reports rising progress and completes with both locations", async () => {
+test("an off-site copy uploads, reports rising progress and completes with both locations", async () => {
   const h = harness({
     settings: withOffsite,
     upload: (_o, _a, _s, onFile) => {
@@ -313,7 +318,7 @@ Deno.test("an off-site copy uploads, reports rising progress and completes with 
   h.reports.forEach((r, i) => assertEquals(r.sequence, i + 1));
 });
 
-Deno.test("while a long step runs a heartbeat report goes out every 120 seconds, in sequence", async () => {
+test("while a long step runs a heartbeat report goes out every 120 seconds, in sequence", async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   const h = harness({ backup: async () => (await gate, artifact) });
@@ -340,7 +345,7 @@ Deno.test("while a long step runs a heartbeat report goes out every 120 seconds,
   assertEquals(progress, [...progress].sort((a, b) => a - b));
 });
 
-Deno.test("a failed backup step reports its failure code with a redacted detail and uploads nothing", async () => {
+test("a failed backup step reports its failure code with a redacted detail and uploads nothing", async () => {
   const h = harness({
     settings: withOffsite,
     backup: () =>
@@ -359,7 +364,7 @@ Deno.test("a failed backup step reports its failure code with a redacted detail 
   assertStringIncludes(last.failureDetail!, "No space left on device");
 });
 
-Deno.test("an incomplete backup set fails the run as incomplete_set, uploads nothing and is never completed", async () => {
+test("an incomplete backup set fails the run as incomplete_set, uploads nothing and is never completed", async () => {
   const h = harness({
     settings: withOffsite,
     backup: () =>
@@ -388,7 +393,7 @@ Deno.test("an incomplete backup set fails the run as incomplete_set, uploads not
   assert(!JSON.stringify(last).includes(LEASE));
 });
 
-Deno.test("an incomplete set kept for a missing manifest builder is reported failed with that cause and is not uploaded", async () => {
+test("an incomplete set kept for a missing manifest builder is reported failed with that cause and is not uploaded", async () => {
   const h = harness({
     settings: withOffsite,
     backup: () =>
@@ -413,7 +418,7 @@ Deno.test("an incomplete set kept for a missing manifest builder is reported fai
   assertStringIncludes(last.failureDetail!, "manifest_builder_missing");
 });
 
-Deno.test("a refused destination completes the run on the host as 'not copied off-site', after the backup was taken", async () => {
+test("a refused destination completes the run on the host as 'not copied off-site', after the backup was taken", async () => {
   const h = harness({
     settings: withOffsite,
     offsite: () => {
@@ -451,7 +456,7 @@ Deno.test("a refused destination completes the run on the host as 'not copied of
   assertEquals(h.pruned, [null]);
 });
 
-Deno.test("an upload failure is 'not copied': refusals stay refusals, everything else is unreachable with the real cause, and no key leaks", async () => {
+test("an upload failure is 'not copied': refusals stay refusals, everything else is unreachable with the real cause, and no key leaks", async () => {
   // A generic error mentioning the key pair: unreachable, redacted.
   const h = harness({
     settings: withOffsite,
@@ -511,7 +516,7 @@ Deno.test("an upload failure is 'not copied': refusals stay refusals, everything
   }
 });
 
-Deno.test("a server-withheld destination (offsiteRefusal) is 'not copied' with the matching code", async () => {
+test("a server-withheld destination (offsiteRefusal) is 'not copied' with the matching code", async () => {
   for (
     const [code, detail, expected] of [
       [
@@ -547,7 +552,7 @@ Deno.test("a server-withheld destination (offsiteRefusal) is 'not copied' with t
   }
 });
 
-Deno.test("a failure before or during the local backup is still 'failed' and never 'not copied'", async () => {
+test("a failure before or during the local backup is still 'failed' and never 'not copied'", async () => {
   const before = harness({
     settings: withOffsite,
     backup: () => Promise.reject(new StepError("disk_full", "No space left")),
@@ -572,7 +577,7 @@ Deno.test("a failure before or during the local backup is still 'failed' and nev
   assertEquals((await runOnce(noSettings.deps)).kind, "failed");
 });
 
-Deno.test("a fully copied backup stays a plain completed report, and prunes both sides", async () => {
+test("a fully copied backup stays a plain completed report, and prunes both sides", async () => {
   const h = harness({ settings: withOffsite });
   const outcome = await runOnce(h.deps);
   assertEquals(outcome.kind, "completed");
@@ -585,14 +590,14 @@ Deno.test("a fully copied backup stays a plain completed report, and prunes both
   assertEquals(exitCodeOf(outcome), 0);
 });
 
-Deno.test("when settings cannot be read the run fails with runner_error", async () => {
+test("when settings cannot be read the run fails with runner_error", async () => {
   const h = harness({ settingsError: new ApiFatal(500, "INTERNAL") });
   const outcome = await runOnce(h.deps);
   assertEquals(outcome, { kind: "failed", runId: RUN, code: "runner_error" });
   assert(!h.events.includes("backup"));
 });
 
-Deno.test("a lost lease during a long step cancels the work and sends no terminal report", async () => {
+test("a lost lease during a long step cancels the work and sends no terminal report", async () => {
   let aborted = false;
   const h = harness({
     // The first heartbeat (the 3rd report) is refused: the lease is gone.
@@ -624,7 +629,7 @@ Deno.test("a lost lease during a long step cancels the work and sends no termina
   );
 });
 
-Deno.test("a report that cannot be delivered ends the pass without further work", async () => {
+test("a report that cannot be delivered ends the pass without further work", async () => {
   const h = harness({
     onReport: (sequence) => {
       if (sequence === 2) throw new ReportUndelivered();
@@ -635,7 +640,7 @@ Deno.test("a report that cannot be delivered ends the pass without further work"
   assert(!h.events.includes("backup"));
 });
 
-Deno.test("a lost lease on the terminal report is a lost lease, not a failure", async () => {
+test("a lost lease on the terminal report is a lost lease, not a failure", async () => {
   const h = harness({
     onReport: (_s, body) => {
       if (body.status === "completed") throw new LeaseLost("run_finished");
@@ -648,7 +653,7 @@ Deno.test("a lost lease on the terminal report is a lost lease, not a failure", 
   assert(!h.events.includes("prune")); // nothing was completed
 });
 
-Deno.test("a retention failure is logged and never fails or changes the completed backup", async () => {
+test("a retention failure is logged and never fails or changes the completed backup", async () => {
   const h = harness({
     prune: () => Promise.reject(new Error(`cannot list ${LEASE}`)),
   });
@@ -659,7 +664,7 @@ Deno.test("a retention failure is logged and never fails or changes the complete
   assert(!h.logs.join("\n").includes(LEASE));
 });
 
-Deno.test("an unexpected bug is reported as runner_error instead of leaving the run to lapse", async () => {
+test("an unexpected bug is reported as runner_error instead of leaving the run to lapse", async () => {
   const h = harness({
     backup: () => Promise.reject(new TypeError("undefined is not a function")),
   });
@@ -671,7 +676,7 @@ Deno.test("an unexpected bug is reported as runner_error instead of leaving the 
 const drainWaits = (h: { sleepers: { ms: number; wake: () => void }[] }) =>
   h.sleepers.filter((sleeper) => sleeper.ms !== 120_000);
 
-Deno.test("the installation is held and quiet before settings are read or anything is backed up", async () => {
+test("the installation is held and quiet before settings are read or anything is backed up", async () => {
   const h = harness({
     maintain: [draining(), draining({ liveAttempts: 1 }), quiet],
   });
@@ -695,7 +700,7 @@ Deno.test("the installation is held and quiet before settings are read or anythi
   assertEquals(drainWaits(h)[0].ms, 2000);
 });
 
-Deno.test("a drain that never finishes fails the run with drain_timeout and takes no backup", async () => {
+test("a drain that never finishes fails the run with drain_timeout and takes no backup", async () => {
   const h = harness({
     maintain: [
       draining({
@@ -737,7 +742,7 @@ Deno.test("a drain that never finishes fails the run with drain_timeout and take
   }
 });
 
-Deno.test("a server that cannot be reached for a moment is asked again inside the window", async () => {
+test("a server that cannot be reached for a moment is asked again inside the window", async () => {
   let calls = 0;
   const h = harness({
     maintain: () => {
@@ -756,7 +761,7 @@ Deno.test("a server that cannot be reached for a moment is asked again inside th
   assertEquals(calls, 2);
 });
 
-Deno.test("a server that stays unreachable past the window ends the run as runner_error", async () => {
+test("a server that stays unreachable past the window ends the run as runner_error", async () => {
   const h = harness({
     maintain: () => Promise.reject(new ApiUnavailable("status 503")),
     drainTimeoutMs: 30_000,
@@ -771,7 +776,7 @@ Deno.test("a server that stays unreachable past the window ends the run as runne
   assertEquals(h.events.includes("backup"), false);
 });
 
-Deno.test("a refusal to hold the installation (another run holds it) ends the run as runner_error", async () => {
+test("a refusal to hold the installation (another run holds it) ends the run as runner_error", async () => {
   const h = harness({
     maintain: () => Promise.reject(new ApiFatal(409, "maintenance_held")),
   });
@@ -784,7 +789,7 @@ Deno.test("a refusal to hold the installation (another run holds it) ends the ru
   assertEquals(h.events.includes("backup"), false);
 });
 
-Deno.test("a lost claim while holding stops the run without a terminal report", async () => {
+test("a lost claim while holding stops the run without a terminal report", async () => {
   const h = harness({
     maintain: () => Promise.reject(new LeaseLost("lease_expired")),
   });
@@ -795,7 +800,7 @@ Deno.test("a lost claim while holding stops the run without a terminal report", 
   assertEquals(h.events.includes("backup"), false);
 });
 
-Deno.test("the cutoff is asked for once, after the installation is quiet and just before the backup, and the backup receives it", async () => {
+test("the cutoff is asked for once, after the installation is quiet and just before the backup, and the backup receives it", async () => {
   const h = harness({ maintain: [draining(), quiet] });
   const pending = runOnce(h.deps);
   await until(() => drainWaits(h).length === 1);
@@ -818,7 +823,7 @@ Deno.test("the cutoff is asked for once, after the installation is quiet and jus
   assertEquals(h.cutoffs[0].effects?.total, 3);
 });
 
-Deno.test("an idle poll and a run that never goes quiet ask for no cutoff", async () => {
+test("an idle poll and a run that never goes quiet ask for no cutoff", async () => {
   const idle = harness({ claimed: false });
   await runOnce(idle.deps);
   assertEquals(idle.cutoffAsks(), 0);
@@ -835,7 +840,7 @@ Deno.test("an idle poll and a run that never goes quiet ask for no cutoff", asyn
   assertEquals(stuck.events.includes("backup"), false);
 });
 
-Deno.test("a cutoff the server refuses or cannot give fails the run as runner_error and takes no backup", async () => {
+test("a cutoff the server refuses or cannot give fails the run as runner_error and takes no backup", async () => {
   for (
     const error of [
       new ApiFatal(409, "not_quiesced"),
@@ -852,7 +857,7 @@ Deno.test("a cutoff the server refuses or cannot give fails the run as runner_er
   }
 });
 
-Deno.test("a lost lease on the cutoff request stops the run before any backup", async () => {
+test("a lost lease on the cutoff request stops the run before any backup", async () => {
   const h = harness({ cutoff: new LeaseLost("lease_expired") });
   const outcome = await runOnce(h.deps);
   assertEquals(outcome.kind, "lease-lost");

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   MAX_REQUEST_JSON_DEPTH,
   unsafeRequestJson,
@@ -19,7 +20,7 @@ const nestedArrays = (depth: number): unknown => {
   return value;
 };
 
-Deno.test("an ordinary body is fine, and so is one at the depth limit", () => {
+test("an ordinary body is fine, and so is one at the depth limit", () => {
   assertEquals(
     unsafeRequestJson({ a: 1, b: [1, 2, { c: "x" }], d: null }),
     null,
@@ -47,7 +48,7 @@ Deno.test("an ordinary body is fine, and so is one at the depth limit", () => {
   assertEquals(unsafeRequestJson({ ruleKey: "__proto__" }), null);
 });
 
-Deno.test("a body nested past the limit is refused however it is nested, at any size, without overflowing the stack", () => {
+test("a body nested past the limit is refused however it is nested, at any size, without overflowing the stack", () => {
   assertEquals(
     unsafeRequestJson(nested(MAX_REQUEST_JSON_DEPTH + 1)),
     "too_deep",
@@ -76,7 +77,7 @@ Deno.test("a body nested past the limit is refused however it is nested, at any 
   );
 });
 
-Deno.test("a __proto__ key is refused at any depth, in objects inside arrays too", () => {
+test("a __proto__ key is refused at any depth, in objects inside arrays too", () => {
   const parsed = (text: string) => JSON.parse(text);
   assertEquals(
     unsafeRequestJson(parsed('{"__proto__":{"admin":true}}')),
@@ -102,7 +103,7 @@ Deno.test("a __proto__ key is refused at any depth, in objects inside arrays too
   assertEquals(unsafeRequestJson(Object.create({ __proto__: 1 })), null);
 });
 
-Deno.test("a NUL character is refused in any key or text, at any depth, however it was written", () => {
+test("a NUL character is refused in any key or text, at any depth, however it was written", () => {
   const parsed = (text: string) => JSON.parse(text);
   for (
     const text of [

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   parseSkillMdFrontMatter,
   skillMdFrontMatterProblems,
@@ -15,7 +16,7 @@ const found = (text: string) =>
 const codes = (text: string) =>
   found(text).map(({ line, code }) => ({ line, code }));
 
-Deno.test("a SKILL.md with no front matter, or nothing at all, gets the designed sentence on line 1", () => {
+test("a SKILL.md with no front matter, or nothing at all, gets the designed sentence on line 1", () => {
   for (const text of ["# Just a heading\n\nSome words.\n", ""]) {
     assertEquals(found(text), [{
       line: 1,
@@ -26,7 +27,7 @@ Deno.test("a SKILL.md with no front matter, or nothing at all, gets the designed
   }
 });
 
-Deno.test("the missing front matter sentence names the instructions file that was checked", () => {
+test("the missing front matter sentence names the instructions file that was checked", () => {
   const [problem] = skillMdFrontMatterProblems("# Notes\n", "docs/GUIDE.md");
   assertEquals(
     problem.message,
@@ -34,7 +35,7 @@ Deno.test("the missing front matter sentence names the instructions file that wa
   );
 });
 
-Deno.test("the import parser refuses exactly when the draft check finds a front matter problem", () => {
+test("the import parser refuses exactly when the draft check finds a front matter problem", () => {
   for (
     const text of [
       "# none\n",
@@ -52,7 +53,7 @@ Deno.test("the import parser refuses exactly when the draft check finds a front 
   );
 });
 
-Deno.test("front matter that never ends gets the designed sentence", () => {
+test("front matter that never ends gets the designed sentence", () => {
   assertEquals(found("---\nname: a\ndescription: b\n"), [{
     line: 1,
     code: "front_matter_unclosed",
@@ -61,7 +62,7 @@ Deno.test("front matter that never ends gets the designed sentence", () => {
   }]);
 });
 
-Deno.test("a colon inside a value is explained at its file line and column", () => {
+test("a colon inside a value is explained at its file line and column", () => {
   const [problem] = found(
     "---\nname: notes\ndescription: Writes notes. Use when: asked\n---\n",
   );
@@ -73,7 +74,7 @@ Deno.test("a colon inside a value is explained at its file line and column", () 
   );
 });
 
-Deno.test("a tab, a repeated key and an unclosed quote each get their sentence", () => {
+test("a tab, a repeated key and an unclosed quote each get their sentence", () => {
   const tab = found("---\nname: a\n\tdescription: b\n---\n")[0];
   assertEquals(tab.code, "front_matter_yaml");
   assert(tab.message.includes("starts with a tab"), tab.message);
@@ -88,7 +89,7 @@ Deno.test("a tab, a repeated key and an unclosed quote each get their sentence",
   assert(/^Column \d+: /.test(quote.message), quote.message);
 });
 
-Deno.test("a field with no space after its colon is named at its line wherever it sits", () => {
+test("a field with no space after its colon is named at its line wherever it sits", () => {
   for (
     const [text, line] of [
       ["---\nname:notes\ndescription: Does things.\n---\n", 2],
@@ -106,13 +107,13 @@ Deno.test("a field with no space after its colon is named at its line wherever i
   }
 });
 
-Deno.test("anything else the reader rejects says where to look", () => {
+test("anything else the reader rejects says where to look", () => {
   const [problem] = found("---\nname: [a\n---\n");
   assertEquals(problem.code, "front_matter_yaml");
   assert(/^Column \d+: /.test(problem.message), problem.message);
 });
 
-Deno.test("a missing name or description gets the designed sentence", () => {
+test("a missing name or description gets the designed sentence", () => {
   assertEquals(found("---\ndescription: Does things.\n---\n"), [{
     line: 1,
     code: "name_missing",
@@ -130,7 +131,7 @@ Deno.test("a missing name or description gets the designed sentence", () => {
   ]);
 });
 
-Deno.test("a name or description that is not text is a field type problem at its own line", () => {
+test("a name or description that is not text is a field type problem at its own line", () => {
   assertEquals(found("---\ndescription: Does things.\nname: 2024\n---\n"), [{
     line: 3,
     code: "field_type",
@@ -145,7 +146,7 @@ Deno.test("a name or description that is not text is a field type problem at its
   }]);
 });
 
-Deno.test("a name over the limit says how long it is, at its line", () => {
+test("a name over the limit says how long it is, at its line", () => {
   const [problem] = found(
     `---\ndescription: Does things.\nname: ${"n".repeat(500)}\n---\n`,
   );
@@ -157,7 +158,7 @@ Deno.test("a name over the limit says how long it is, at its line", () => {
   );
 });
 
-Deno.test("no message spans more than one line", () => {
+test("no message spans more than one line", () => {
   for (
     const text of ["", "---\nname: a\n", "---\nname: [a\n---\n", "---\n---\n"]
   ) {
@@ -167,7 +168,7 @@ Deno.test("no message spans more than one line", () => {
   }
 });
 
-Deno.test("a complete front matter has no problems, and every built-in skill passes under its own name", async () => {
+test("a complete front matter has no problems, and every built-in skill passes under its own name", async () => {
   assertEquals(
     codes("---\nname: my-skill\ndescription: Does things.\n---\n# Body\n"),
     [],
@@ -179,7 +180,7 @@ Deno.test("a complete front matter has no problems, and every built-in skill pas
   }
 });
 
-Deno.test("a value that opens a list or group and never closes says so at the bracket", () => {
+test("a value that opens a list or group and never closes says so at the bracket", () => {
   const list = found("---\nname: notes\ndescription: [Writes notes\n---\n");
   assertEquals(list.length, 1);
   assertEquals(list[0].line, 3);
@@ -195,7 +196,7 @@ Deno.test("a value that opens a list or group and never closes says so at the br
   );
 });
 
-Deno.test("a list or group that does close is never reported as unclosed", () => {
+test("a list or group that does close is never reported as unclosed", () => {
   for (
     const front of [
       'tags: [\n  "one"\n  "two"\n]',
@@ -212,7 +213,7 @@ Deno.test("a list or group that does close is never reported as unclosed", () =>
   assert(later.message.includes("the list never closes"), later.message);
 });
 
-Deno.test("a front matter over the size limit is refused before it is parsed", () => {
+test("a front matter over the size limit is refused before it is parsed", () => {
   const keys = Array.from({ length: 24_000 }, (_, index) => `k${index}: v`);
   const text = `---\nname: a\ndescription: b\n${keys.join("\n")}\n---\n`;
   const [problem] = found(text);
@@ -226,7 +227,7 @@ Deno.test("a front matter over the size limit is refused before it is parsed", (
   assertThrows(() => parseSkillMdFrontMatter(text), SkillMdManifestInvalid);
 });
 
-Deno.test("a front matter at the size limit is still read", () => {
+test("a front matter at the size limit is still read", () => {
   const head = "name: a\ndescription: b\nmetadata:\n  note: ";
   const note = "c".repeat(16_000 - head.length - 1);
   assertEquals(found(`---\n${head}${note}\n---\n`), []);

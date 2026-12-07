@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   readSentryConfig,
   SentryConfigurationError,
@@ -10,7 +11,7 @@ const production = {
   BAKERY_SENTRY_RELEASE: "bakery@0123456789abcdef",
 };
 
-Deno.test("Sentry stays off for ordinary development and unconfigured production", () => {
+test("Sentry stays off for ordinary development and unconfigured production", () => {
   assertEquals(readSentryConfig(production, "server", "development"), {
     enabled: false,
   });
@@ -19,7 +20,7 @@ Deno.test("Sentry stays off for ordinary development and unconfigured production
   });
 });
 
-Deno.test("Sentry tests stay off even with a full production override", () => {
+test("Sentry tests stay off even with a full production override", () => {
   assertEquals(
     readSentryConfig(
       {
@@ -34,7 +35,7 @@ Deno.test("Sentry tests stay off even with a full production override", () => {
   );
 });
 
-Deno.test("configured production carries its release and bounded default sampling", () => {
+test("configured production carries its release and bounded default sampling", () => {
   assertEquals(readSentryConfig(production, "server", "production"), {
     enabled: true,
     dsn,
@@ -44,7 +45,7 @@ Deno.test("configured production carries its release and bounded default samplin
   });
 });
 
-Deno.test("staging and preview require explicit enable even in production builds", () => {
+test("staging and preview require explicit enable even in production builds", () => {
   for (const environment of ["staging", "preview"] as const) {
     const env = { ...production, BAKERY_SENTRY_ENVIRONMENT: environment };
     assertEquals(readSentryConfig(env, "server", "production"), {
@@ -59,7 +60,7 @@ Deno.test("staging and preview require explicit enable even in production builds
   }
 });
 
-Deno.test("explicit false disables production without validating unused secrets", () => {
+test("explicit false disables production without validating unused secrets", () => {
   assertEquals(
     readSentryConfig(
       {
@@ -74,7 +75,7 @@ Deno.test("explicit false disables production without validating unused secrets"
   );
 });
 
-Deno.test("web and worker never borrow another runtime's DSN", () => {
+test("web and worker never borrow another runtime's DSN", () => {
   assertEquals(readSentryConfig(production, "web", "production"), {
     enabled: false,
   });
@@ -89,7 +90,7 @@ Deno.test("web and worker never borrow another runtime's DSN", () => {
   assertEquals(web.enabled && web.dsn, dsn);
 });
 
-Deno.test("invalid enabled config reports field names without leaking values", () => {
+test("invalid enabled config reports field names without leaking values", () => {
   for (
     const [field, value] of [
       ["BAKERY_SENTRY_ENABLED", "secret-invalid-flag"],
@@ -115,7 +116,7 @@ Deno.test("invalid enabled config reports field names without leaking values", (
   }
 });
 
-Deno.test("explicit enable requires a project, deploy environment, and release", () => {
+test("explicit enable requires a project, deploy environment, and release", () => {
   for (
     const [env, field] of [
       [{ BAKERY_SENTRY_ENABLED: "true" }, "BAKERY_SERVER_SENTRY_DSN"],

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 
@@ -21,7 +22,7 @@ const compiles = async (input: Record<string, unknown>) => {
     : JSON.stringify(compiled.result.diagnostics);
 };
 
-Deno.test("a plan with a Notify step that uses people.tag compiles", async () => {
+test("a plan with a Notify step that uses people.tag compiles", async () => {
   assertEquals(
     await compiles({ intent: "fyi", recipientRunRole: "starter" }),
     "ok",
@@ -38,7 +39,7 @@ Deno.test("a plan with a Notify step that uses people.tag compiles", async () =>
   );
 });
 
-Deno.test("a Notify step with an intent people.tag does not offer is refused at compile", async () => {
+test("a Notify step with an intent people.tag does not offer is refused at compile", async () => {
   assertEquals(
     (await compiles({ intent: "approve", recipientRunRole: "starter" })) ===
       "ok",
@@ -46,7 +47,7 @@ Deno.test("a Notify step with an intent people.tag does not offer is refused at 
   );
 });
 
-Deno.test("a waiting Notify step may say whether the run stops or continues when nobody answers in time", async () => {
+test("a waiting Notify step may say whether the run stops or continues when nobody answers in time", async () => {
   const waiting = {
     intent: "review",
     recipientRunRole: "starter",

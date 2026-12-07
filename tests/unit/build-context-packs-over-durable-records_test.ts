@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { buildContextPack } from "../../apps/server/src/modules/knowledge/context-packs.ts";
@@ -75,7 +76,7 @@ const textCandidate = (itemId: string, text: string, extra = {}) => ({
   ...extra,
 });
 
-Deno.test("a text-only pack admits every caller text in the caller's order", async () => {
+test("a text-only pack admits every caller text in the caller's order", async () => {
   const pack = await build({
     envelope: ENVELOPE,
     candidates: [
@@ -99,7 +100,7 @@ Deno.test("a text-only pack admits every caller text in the caller's order", asy
   assertEquals(typeof pack.packDigest, "string");
 });
 
-Deno.test("the same inputs give the same digest, and a changed selection changes it", async () => {
+test("the same inputs give the same digest, and a changed selection changes it", async () => {
   const first = await build({
     envelope: ENVELOPE,
     candidates: [textCandidate("one", "same text")],
@@ -119,7 +120,7 @@ Deno.test("the same inputs give the same digest, and a changed selection changes
   assertEquals(first.packDigest === changed.packDigest, false);
 });
 
-Deno.test("the digest changes when caller text changes, even at the same token count", async () => {
+test("the digest changes when caller text changes, even at the same token count", async () => {
   // Both are 12 bytes, so both count as 12 estimated tokens: only the text differs.
   const pack = (text: string) =>
     build({
@@ -132,7 +133,7 @@ Deno.test("the digest changes when caller text changes, even at the same token c
   assertEquals(first.packDigest === second.packDigest, false);
 });
 
-Deno.test("the digest changes with the conversation cutoff and the repository the pack names", async () => {
+test("the digest changes with the conversation cutoff and the repository the pack names", async () => {
   const pack = (extra: Record<string, unknown>) =>
     build({
       envelope: ENVELOPE,
@@ -152,7 +153,7 @@ Deno.test("the digest changes with the conversation cutoff and the repository th
   );
 });
 
-Deno.test("a bad nested request and a duplicate id are 422s that name the field", async () => {
+test("a bad nested request and a duplicate id are 422s that name the field", async () => {
   const error = await assertRejects(
     () =>
       build({
@@ -177,7 +178,7 @@ Deno.test("a bad nested request and a duplicate id are 422s that name the field"
   );
 });
 
-Deno.test("a pack that admits nothing has no digest to pin", async () => {
+test("a pack that admits nothing has no digest to pin", async () => {
   const pack = await build({
     envelope: { ...ENVELOPE, maxInputTokens: 50 },
     candidates: [textCandidate("only", "x".repeat(65_536), { required: true })],
@@ -190,7 +191,7 @@ Deno.test("a pack that admits nothing has no digest to pin", async () => {
   assertEquals(pack.packDigest, null);
 });
 
-Deno.test("an optional item that does not fit is omitted with a reason, not dropped", async () => {
+test("an optional item that does not fit is omitted with a reason, not dropped", async () => {
   const pack = await build({
     envelope: { ...ENVELOPE, maxInputTokens: 50 },
     candidates: [
@@ -204,7 +205,7 @@ Deno.test("an optional item that does not fit is omitted with a reason, not drop
   assertEquals(pack.usedTokens > 0, true);
 });
 
-Deno.test("a duplicate candidate id is refused, because an omission would be ambiguous", async () => {
+test("a duplicate candidate id is refused, because an omission would be ambiguous", async () => {
   const error = await assertRejects(() =>
     build({
       envelope: ENVELOPE,
@@ -215,7 +216,7 @@ Deno.test("a duplicate candidate id is refused, because an omission would be amb
   assertEquals((error as StandardError).code, "UNPROCESSABLE");
 });
 
-Deno.test("an artifact version that no longer exists is an omission, not a failed build", async () => {
+test("an artifact version that no longer exists is an omission, not a failed build", async () => {
   const { context } = contextWith(null);
   const pack = await buildContextPack(context, {
     envelope: ENVELOPE,
@@ -238,7 +239,7 @@ Deno.test("an artifact version that no longer exists is an omission, not a faile
   assertEquals(pack.omitted, [{ itemId: "gone", reason: "not_found" }]);
 });
 
-Deno.test("a text artifact in a pack carries its window, redacted, with a citation of the raw bytes", async () => {
+test("a text artifact in a pack carries its window, redacted, with a citation of the raw bytes", async () => {
   const raw = "config\npassword: hunter2hunter2 and ghp_" +
     "abcdefghijklmnopqrstuvwxyz0123456789" + "\nend\n";
   const bytes = new TextEncoder().encode(raw);
@@ -317,7 +318,7 @@ Deno.test("a text artifact in a pack carries its window, redacted, with a citati
   });
 });
 
-Deno.test("a purged artifact version is reported as not_found", async () => {
+test("a purged artifact version is reported as not_found", async () => {
   const { context } = contextWith({
     id: VERSION,
     purged_at: new Date().toISOString(),
@@ -343,7 +344,7 @@ Deno.test("a purged artifact version is reported as not_found", async () => {
   assertEquals(pack.omitted, [{ itemId: "purged", reason: "not_found" }]);
 });
 
-Deno.test("a non-text version becomes a reference with no text, never a blob", async () => {
+test("a non-text version becomes a reference with no text, never a blob", async () => {
   const { context, queries } = contextWith({
     id: VERSION,
     purged_at: null,
@@ -385,7 +386,7 @@ Deno.test("a non-text version becomes a reference with no text, never a blob", a
   );
 });
 
-Deno.test("a PDF is a reference that says it has no text extractor, an unknown binary says it is binary", async () => {
+test("a PDF is a reference that says it has no text extractor, an unknown binary says it is binary", async () => {
   for (
     const [mediaType, kind, limits] of [
       ["application/pdf", "pdf_reference", "no_text_extractor"],
@@ -419,7 +420,7 @@ Deno.test("a PDF is a reference that says it has no text extractor, an unknown b
   }
 });
 
-Deno.test("a caller's own text carries no limit and no redaction", async () => {
+test("a caller's own text carries no limit and no redaction", async () => {
   const pack = await build({
     envelope: ENVELOPE,
     candidates: [{
@@ -434,7 +435,7 @@ Deno.test("a caller's own text carries no limit and no redaction", async () => {
   assertEquals(pack.items[0].redactions, 0);
 });
 
-Deno.test("a pack digest moves when an item's limit moves", async () => {
+test("a pack digest moves when an item's limit moves", async () => {
   const digestFor = async (mediaType: string) => {
     const { context } = contextWith({
       id: VERSION,
@@ -466,7 +467,7 @@ Deno.test("a pack digest moves when an item's limit moves", async () => {
   );
 });
 
-Deno.test("an unknown, unbounded count in the envelope blocks the pack instead of counting as zero", async () => {
+test("an unknown, unbounded count in the envelope blocks the pack instead of counting as zero", async () => {
   const pack = await build({
     envelope: {
       ...ENVELOPE,
@@ -483,7 +484,7 @@ Deno.test("an unknown, unbounded count in the envelope blocks the pack instead o
   assertEquals(pack.packDigest, null);
 });
 
-Deno.test("every admitted item says how its count was obtained, and none is unknown", async () => {
+test("every admitted item says how its count was obtained, and none is unknown", async () => {
   const pack = await build({
     envelope: ENVELOPE,
     candidates: [textCandidate("known", "text")],
@@ -493,7 +494,7 @@ Deno.test("every admitted item says how its count was obtained, and none is unkn
   for (const item of pack.items) assertEquals(item.countState, "estimated");
 });
 
-Deno.test("the identity read is made in the caller's organization, and another organization's version is not found", async () => {
+test("the identity read is made in the caller's organization, and another organization's version is not found", async () => {
   const identity = {
     id: VERSION,
     purged_at: null,

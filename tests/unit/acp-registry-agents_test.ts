@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   ACP_REGISTRY_AGENT_LIMIT,
   ACP_REGISTRY_URL,
@@ -24,7 +25,7 @@ function binary(cmd: string, args?: string[]) {
   };
 }
 
-Deno.test("the registry keeps binary agents by their command and drops what Bakery would have to download or run through a package runner", () => {
+test("the registry keeps binary agents by their command and drops what Bakery would have to download or run through a package runner", () => {
   const agents = acpRegistryAgents({
     version: "1.0.0",
     agents: [
@@ -127,7 +128,7 @@ const HOSTILE_LAUNCHES: [string, string, string[]][] = [
   ["amp-acp", "amp", ["--acp"]],
 ];
 
-Deno.test("tighten registry launch validation: interpreters, shells, other programs and other arguments are dropped", () => {
+test("tighten registry launch validation: interpreters, shells, other programs and other arguments are dropped", () => {
   const agents = acpRegistryAgents({
     agents: HOSTILE_LAUNCHES.map(([id, cmd, args]) => ({
       id,
@@ -161,7 +162,7 @@ Deno.test("tighten registry launch validation: interpreters, shells, other progr
   }
 });
 
-Deno.test("an unreadable registry yields no agents and a large one is capped", () => {
+test("an unreadable registry yields no agents and a large one is capped", () => {
   assertEquals(acpRegistryAgents(null), []);
   assertEquals(acpRegistryAgents({ agents: "nope" }), []);
   const many = Array.from(
@@ -180,7 +181,7 @@ Deno.test("an unreadable registry yields no agents and a large one is capped", (
   );
 });
 
-Deno.test("the server reads the public registry and gives up quietly when it cannot", async () => {
+test("the server reads the public registry and gives up quietly when it cannot", async () => {
   const asked: string[] = [];
   const found = await latestAcpRegistryAgents((url) => {
     asked.push(url);
@@ -258,7 +259,7 @@ function registryDetector(options: {
   return { detector, handshakes };
 }
 
-Deno.test("a registry agent on PATH that answers the handshake is reported as acp_registry", async () => {
+test("a registry agent on PATH that answers the handshake is reported as acp_registry", async () => {
   const { detector, handshakes } = registryDetector({
     installed: {
       "amp-acp": "/usr/local/bin/amp-acp",
@@ -283,7 +284,7 @@ Deno.test("a registry agent on PATH that answers the handshake is reported as ac
   );
 });
 
-Deno.test("a registry agent whose handshake fails or that is not on PATH is not reported", async () => {
+test("a registry agent whose handshake fails or that is not on PATH is not reported", async () => {
   const failed = registryDetector({
     installed: { "amp-acp": "/usr/local/bin/amp-acp" },
     handshake: () => Promise.resolve(false),
@@ -300,7 +301,7 @@ Deno.test("a registry agent whose handshake fails or that is not on PATH is not 
   assertEquals(absent.detector.inventoryComponents(), []);
 });
 
-Deno.test("the worker never spawns a hostile registry offer, and probes only inside its scratch directory", async () => {
+test("the worker never spawns a hostile registry offer, and probes only inside its scratch directory", async () => {
   const spawned: { executable: string; cwd: string }[] = [];
   const detector = new AgentDetector({
     targets: [],
@@ -343,7 +344,7 @@ Deno.test("the worker never spawns a hostile registry offer, and probes only ins
   ]);
 });
 
-Deno.test("without a scratch directory the worker probes no registry agent", async () => {
+test("without a scratch directory the worker probes no registry agent", async () => {
   let spawned = 0;
   const detector = new AgentDetector({
     targets: [],

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createSecretsActionRegistry } from "../../apps/server/src/modules/secrets/actions.ts";
 import { createMcpActionRegistry } from "../../apps/server/src/modules/mcp/routes.ts";
 
@@ -17,7 +18,7 @@ const REQUIRE_A_PERSON = [
   "mcpUseGrants.revoke",
 ];
 
-Deno.test("every secret and consent write needs a signed-in session", () => {
+test("every secret and consent write needs a signed-in session", () => {
   const definitions = [
     ...createSecretsActionRegistry({} as never, "secret").list(),
     ...createMcpActionRegistry({} as never, {
@@ -36,7 +37,7 @@ Deno.test("every secret and consent write needs a signed-in session", () => {
   assertEquals(missing, []);
 });
 
-Deno.test("reading a secret's metadata or a connection's grants does not need one", () => {
+test("reading a secret's metadata or a connection's grants does not need one", () => {
   const definitions = [
     ...createSecretsActionRegistry({} as never, "secret").list(),
     ...createMcpActionRegistry({} as never, {

@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+} from "../helpers/assert.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import {
   evictExtractCacheBeyondCap,
@@ -51,7 +56,7 @@ const citation = {
   extractorVersion: CONTEXT_EXTRACTOR_VERSION,
 };
 
-Deno.test("the cache scope names the principal and how far its access reached", () => {
+test("the cache scope names the principal and how far its access reached", () => {
   assertEquals(
     extractScope({ principalId: "p1", accessScope: undefined } as never),
     "p1|org",
@@ -69,7 +74,7 @@ Deno.test("the cache scope names the principal and how far its access reached", 
   );
 });
 
-Deno.test("a cached extract is reusable only while digest and extractor still hold", () => {
+test("a cached extract is reusable only while digest and extractor still hold", () => {
   const cached = {
     citation: { ...citation },
     text: "hello",
@@ -111,7 +116,7 @@ Deno.test("a cached extract is reusable only while digest and extractor still ho
   );
 });
 
-Deno.test("a lookup asks for the request it can name, within one scope and digest", async () => {
+test("a lookup asks for the request it can name, within one scope and digest", async () => {
   const { transaction, queries } = stubTransaction(() => []);
   const found = await findCachedExtract(transaction, {
     organizationId: ORG,
@@ -135,7 +140,7 @@ Deno.test("a lookup asks for the request it can name, within one scope and diges
   ]);
 });
 
-Deno.test("a malformed cache row is ignored rather than trusted", async () => {
+test("a malformed cache row is ignored rather than trusted", async () => {
   // A stored citation that does not describe what the row claims (here: a range
   // that ends before it starts) is not served.
   const { transaction } = stubTransaction(() => [{
@@ -159,7 +164,7 @@ Deno.test("a malformed cache row is ignored rather than trusted", async () => {
   assertEquals(found, null);
 });
 
-Deno.test("storing an extract writes the key verifyCitation recomputes", async () => {
+test("storing an extract writes the key verifyCitation recomputes", async () => {
   const { transaction, queries } = stubTransaction(() => []);
   await storeCachedExtract(transaction, {
     organizationId: ORG,
@@ -191,7 +196,7 @@ Deno.test("storing an extract writes the key verifyCitation recomputes", async (
   );
 });
 
-Deno.test("two scopes for the same window are two rows, not one lost insert", async () => {
+test("two scopes for the same window are two rows, not one lost insert", async () => {
   // The scope used to be outside the key, so the second scope's insert hit the
   // primary key and `on conflict do nothing` dropped it silently: that scope was
   // never cached and every read of it re-read the bytes.
@@ -212,7 +217,7 @@ Deno.test("two scopes for the same window are two rows, not one lost insert", as
   assertNotEquals(keys[0], keys[1]);
 });
 
-Deno.test("a window carrying a NUL byte is not written to the cache", async () => {
+test("a window carrying a NUL byte is not written to the cache", async () => {
   // Postgres text cannot hold a NUL. The sniff only looks at the first 4 KB, so
   // a NUL later in the window reached the insert and failed the whole request.
   const { transaction, queries } = stubTransaction(() => []);
@@ -227,7 +232,7 @@ Deno.test("a window carrying a NUL byte is not written to the cache", async () =
   assertEquals(queries.length, 0, "nothing is inserted for unstorable text");
 });
 
-Deno.test("an extraction reuses a cached window without reading content", async () => {
+test("an extraction reuses a cached window without reading content", async () => {
   const { transaction, queries } = stubTransaction((sql) => {
     if (sql.includes("from bakery.artifact_versions v")) {
       if (sql.includes("v.artifact_id")) {
@@ -272,7 +277,7 @@ Deno.test("an extraction reuses a cached window without reading content", async 
   );
 });
 
-Deno.test("a digest change on the version refuses the cached row and reads content again", async () => {
+test("a digest change on the version refuses the cached row and reads content again", async () => {
   let contentRead = 0;
   const { transaction } = stubTransaction((sql) => {
     if (sql.includes("sha256(v.content)")) {
@@ -320,7 +325,7 @@ Deno.test("a digest change on the version refuses the cached row and reads conte
   assertEquals(contentRead > 0, true, "the stale cache row was not served");
 });
 
-Deno.test("arbitrary offsets cannot mint a row each: windows are keyed by chunk", async () => {
+test("arbitrary offsets cannot mint a row each: windows are keyed by chunk", async () => {
   // The reviewer's Medium on #634. The extract is a pure function of its window,
   // so without chunking every distinct startByte a reader names would be a new
   // row: a read endpoint anyone can call would be an unbounded write. One chunk
@@ -355,7 +360,7 @@ Deno.test("arbitrary offsets cannot mint a row each: windows are keyed by chunk"
   );
 });
 
-Deno.test("the cache keeps at most the capped number of rows per version", async () => {
+test("the cache keeps at most the capped number of rows per version", async () => {
   // Eviction is the second half of the bound: a version read all the way through
   // would otherwise keep growing. The statement keeps the newest rows and deletes
   // the rest of that version only, in the transaction that inserted the newest.
@@ -404,7 +409,7 @@ function extractWithIdentity(identityRows: unknown[]) {
   return { queries, call };
 }
 
-Deno.test("withdrawn access is refused even with a valid cache row, and the cache is never read", async () => {
+test("withdrawn access is refused even with a valid cache row, and the cache is never read", async () => {
   const { queries, call } = extractWithIdentity([]);
   const error = await assertRejects(call, StandardError);
   assertEquals((error as StandardError).code, "RESOURCE_NOT_FOUND");
@@ -414,7 +419,7 @@ Deno.test("withdrawn access is refused even with a valid cache row, and the cach
   );
 });
 
-Deno.test("a purged version is refused even with a valid cache row, and the cache is never read", async () => {
+test("a purged version is refused even with a valid cache row, and the cache is never read", async () => {
   const { queries, call } = extractWithIdentity([{
     id: VERSION,
     purged_at: "2026-11-20T00:00:00Z",

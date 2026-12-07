@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { readDeliveryTargetConfig } from "../../packages/config/src/env.ts";
 
 /** #43: the local delivery target is configured as a whole or not at all. */
@@ -10,7 +11,7 @@ const FULL = {
   BAKERY_DELIVERY_ENVIRONMENT: "production",
 };
 
-Deno.test("no delivery variable means no target, and a full set reads as one (#43)", () => {
+test("no delivery variable means no target, and a full set reads as one (#43)", () => {
   assertEquals(readDeliveryTargetConfig({}), undefined);
   assertEquals(
     readDeliveryTargetConfig({ BAKERY_DELIVERY_ENVIRONMENT: " " }),
@@ -24,7 +25,7 @@ Deno.test("no delivery variable means no target, and a full set reads as one (#4
   });
 });
 
-Deno.test("the environment's public address is optional, and a malformed one is refused", () => {
+test("the environment's public address is optional, and a malformed one is refused", () => {
   assertEquals(
     readDeliveryTargetConfig({
       ...FULL,
@@ -44,7 +45,7 @@ Deno.test("the environment's public address is optional, and a malformed one is 
   );
 });
 
-Deno.test("a partial, relative, odd-environment or non-URL set is refused, never guessed (#43)", () => {
+test("a partial, relative, odd-environment or non-URL set is refused, never guessed (#43)", () => {
   for (
     const broken of [
       { ...FULL, BAKERY_DELIVERY_HEALTH_URL: undefined },

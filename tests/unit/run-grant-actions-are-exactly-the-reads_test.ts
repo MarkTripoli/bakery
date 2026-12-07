@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   RUN_GRANT_ACTIONS,
   RUN_POWER_ACTIONS,
@@ -9,7 +10,7 @@ import {
  * actions and no others, so a new action never becomes reachable by a grant by
  * accident: it has to be added here, in review, with its own refusal test.
  */
-Deno.test("a run grant reaches exactly the run, its steps, its task, its delivery evidence and its artifact versions", () => {
+test("a run grant reaches exactly the run, its steps, its task, its delivery evidence and its artifact versions", () => {
   assertEquals(
     Object.entries(RUN_GRANT_ACTIONS).sort(([a], [b]) => a < b ? -1 : 1),
     [
@@ -38,7 +39,7 @@ Deno.test("a run grant reaches exactly the run, its steps, its task, its deliver
  * approval. A new action has to be added here, in review, with its own refusal
  * test.
  */
-Deno.test("a power grant reaches exactly the get and the one act on its target", () => {
+test("a power grant reaches exactly the get and the one act on its target", () => {
   assertEquals(
     Object.entries(RUN_POWER_ACTIONS).sort(([a], [b]) => a < b ? -1 : 1).map((
       [action, entry],

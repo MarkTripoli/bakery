@@ -4,7 +4,8 @@
  * the handler itself, before any row is read or written.
  */
 
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -48,7 +49,7 @@ async function reason(run: () => Promise<unknown>): Promise<unknown> {
 }
 
 for (const [name, actor] of agents) {
-  Deno.test(
+  test(
     name + " is refused a grant and a revoke by the handler",
     async () => {
       assertEquals(

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   deriveRepairTries,
   type TryCycle,
@@ -51,7 +52,7 @@ const step = (
   costUsd,
 });
 
-Deno.test("the first review is not a try; each later review judges the repair before it", () => {
+test("the first review is not a try; each later review judges the repair before it", () => {
   const tries = deriveRepairTries([
     cycle(0, [A, B], "repair_selected"),
     cycle(1, [B], "repair_selected"),
@@ -63,7 +64,7 @@ Deno.test("the first review is not a try; each later review judges the repair be
   ]);
 });
 
-Deno.test("fixed, came back and new are matched by fingerprint against the review before", () => {
+test("fixed, came back and new are matched by fingerprint against the review before", () => {
   const [first, second] = deriveRepairTries([
     cycle(0, [A, B], "repair_selected"),
     cycle(1, [B, C], "repair_selected"),
@@ -93,7 +94,7 @@ Deno.test("fixed, came back and new are matched by fingerprint against the revie
   ]);
 });
 
-Deno.test("a try's checks pass only when no required check was failing", () => {
+test("a try's checks pass only when no required check was failing", () => {
   const [passed, failed] = deriveRepairTries([
     cycle(0, [A], "repair_selected"),
     cycle(1, [A], "repair_selected", 0),
@@ -102,7 +103,7 @@ Deno.test("a try's checks pass only when no required check was failing", () => {
   assertEquals([passed.checksPassed, failed.checksPassed], [true, false]);
 });
 
-Deno.test("time and cost are those of the try's own steps, summed exactly", () => {
+test("time and cost are those of the try's own steps, summed exactly", () => {
   const tries = deriveRepairTries([
     cycle(0, [A], "repair_selected"),
     cycle(1, [A], "repair_selected"),
@@ -124,7 +125,7 @@ Deno.test("time and cost are those of the try's own steps, summed exactly", () =
   assertEquals(tries[1].costUsd, "0.000001");
 });
 
-Deno.test("a try with no recorded start or usage says so instead of inventing a number", () => {
+test("a try with no recorded start or usage says so instead of inventing a number", () => {
   const [only] = deriveRepairTries([
     cycle(0, [A], "repair_selected"),
     cycle(1, [], "clean"),
@@ -136,7 +137,7 @@ Deno.test("a try with no recorded start or usage says so instead of inventing a 
   ]);
 });
 
-Deno.test("a flat run's iteration is its try number", () => {
+test("a flat run's iteration is its try number", () => {
   assertEquals(tryOfStep({ stepKey: "repair", iteration: 2 }), 2);
   assertEquals(
     tryOfStep({ stepKey: "repair@3.repair_check", iteration: 0 }),

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   checkDestinationHost,
   createPinnedLookup,
@@ -31,7 +32,7 @@ function resolverOf(
   return resolve;
 }
 
-Deno.test("a name is allowed when every address it resolves to is allowed", async () => {
+test("a name is allowed when every address it resolves to is allowed", async () => {
   const resolve = resolverOf({
     "backups.example.test": ["93.184.216.34", "2606:2800:220:1::1"],
   });
@@ -43,7 +44,7 @@ Deno.test("a name is allowed when every address it resolves to is allowed", asyn
   assertEquals(resolve.calls, ["backups.example.test"]);
 });
 
-Deno.test("a name that resolves to any refused address is refused, mixed answers included", async () => {
+test("a name that resolves to any refused address is refused, mixed answers included", async () => {
   for (
     const answer of [
       ["10.0.0.5"],
@@ -72,7 +73,7 @@ Deno.test("a name that resolves to any refused address is refused, mixed answers
   }
 });
 
-Deno.test("a name that cannot be resolved is unresolvable, not private", async () => {
+test("a name that cannot be resolved is unresolvable, not private", async () => {
   assertEquals(
     await checkDestinationHost(prod, resolverOf({})),
     { ok: false, refusal: "destination_unresolvable" },
@@ -86,7 +87,7 @@ Deno.test("a name that cannot be resolved is unresolvable, not private", async (
   );
 });
 
-Deno.test("an IP literal needs no lookup and is held to the same policy", async () => {
+test("an IP literal needs no lookup and is held to the same policy", async () => {
   const resolve = resolverOf({});
   assertEquals(
     await checkDestinationHost({
@@ -128,7 +129,7 @@ Deno.test("an IP literal needs no lookup and is held to the same policy", async 
   assertEquals(resolve.calls, []);
 });
 
-Deno.test("localhost names are loopback without asking DNS", async () => {
+test("localhost names are loopback without asking DNS", async () => {
   const resolve = resolverOf({});
   for (const host of ["localhost", "LOCALHOST", "db.localhost"]) {
     assertEquals(
@@ -145,7 +146,7 @@ Deno.test("localhost names are loopback without asking DNS", async () => {
   assertEquals(resolve.calls, []);
 });
 
-Deno.test("the endpoint shape no longer decides addresses: that is the host check's job", () => {
+test("the endpoint shape no longer decides addresses: that is the host check's job", () => {
   const base = {
     endpoint: "https://s3.example.com",
     region: "us-east-1",
@@ -187,7 +188,7 @@ Deno.test("the endpoint shape no longer decides addresses: that is the host chec
   );
 });
 
-Deno.test("the pinned lookup resolves at the moment of connecting and hands out only validated addresses", async () => {
+test("the pinned lookup resolves at the moment of connecting and hands out only validated addresses", async () => {
   const resolve = resolverOf({ "backups.example.test": ["93.184.216.34"] });
   const lookup = createPinnedLookup(prod, resolve);
   const call = (options: { all?: boolean } | undefined) =>

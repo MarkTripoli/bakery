@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { EventEmitter } from "node:events";
 import { httpsMcpTransport } from "../../apps/server/src/modules/mcp/discovery-transport.ts";
 import { EGRESS_REFUSED } from "../../apps/server/src/modules/execution/provider-egress.ts";
@@ -69,7 +70,7 @@ const input = (signal = AbortSignal.timeout(5000)) => ({
   signal,
 });
 
-Deno.test("it posts the body to the endpoint's path and query, through the guarded lookup, with no agent reuse", async () => {
+test("it posts the body to the endpoint's path and query, through the guarded lookup, with no agent reuse", async () => {
   const lookup = (() => {}) as never;
   const { request, sent } = fakeRequest((reply) =>
     reply(
@@ -102,7 +103,7 @@ Deno.test("it posts the body to the endpoint's path and query, through the guard
   assertEquals(sent[0].body, '{"jsonrpc":"2.0"}');
 });
 
-Deno.test("a redirect is returned as it is, never followed", async () => {
+test("a redirect is returned as it is, never followed", async () => {
   const { request, sent } = fakeRequest((reply) =>
     reply(302, { location: "https://elsewhere.example.com/" }, [])
   );
@@ -112,7 +113,7 @@ Deno.test("a redirect is returned as it is, never followed", async () => {
   assertEquals(sent.length, 1);
 });
 
-Deno.test("an answer past the byte cap is refused, not buffered", async () => {
+test("an answer past the byte cap is refused, not buffered", async () => {
   const { request } = fakeRequest((reply) =>
     reply(200, { "content-type": "application/json" }, [
       "x".repeat(600),
@@ -132,7 +133,7 @@ Deno.test("an answer past the byte cap is refused, not buffered", async () => {
   assertEquals(ok.kind, "response");
 });
 
-Deno.test("an address the guard refuses never gets a request", async () => {
+test("an address the guard refuses never gets a request", async () => {
   for (
     const endpoint of [
       "https://127.0.0.1/mcp",
@@ -151,7 +152,7 @@ Deno.test("an address the guard refuses never gets a request", async () => {
   }
 });
 
-Deno.test("a refused resolution, a timeout and a network error are named differently", async () => {
+test("a refused resolution, a timeout and a network error are named differently", async () => {
   const cases: [string, Error & { code?: string }, string][] = [
     [
       "a refused resolution",
