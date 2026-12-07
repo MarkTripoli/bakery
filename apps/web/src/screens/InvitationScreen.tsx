@@ -192,7 +192,7 @@ export function InvitationScreen(props: InvitationScreenProps) {
             {translate("auth.invitation.createYourAccount")}
           </UI.Button>
         )}
-      <UI.Stack gap="standard">
+      <UI.Stack gap="none">
         {state === "authenticated" ? null : (
           <UI.Link
             href={signInHref}
