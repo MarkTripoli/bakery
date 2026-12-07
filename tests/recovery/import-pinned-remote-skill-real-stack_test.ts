@@ -1,11 +1,12 @@
 import { assertEquals } from "@std/assert";
+import process from "node:process";
 import {
   type RealSkillImportStack,
   startRealSkillImportStack,
 } from "../fixtures/real-skill-import-stack.ts";
 import type { SkillImportCheckpointBoundary } from "../../apps/server/src/modules/catalog/import-workflow.ts";
 
-const enabled = Deno.env.get("BAKERY_IMPORT_STACK_LOCKED") === "1";
+const enabled = process.env["BAKERY_IMPORT_STACK_LOCKED"] === "1";
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

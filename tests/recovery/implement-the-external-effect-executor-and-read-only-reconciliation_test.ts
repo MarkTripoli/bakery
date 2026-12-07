@@ -1,4 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
+import { spawn } from "node:child_process";
+import process from "node:process";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -7,6 +9,8 @@ import {
   stageEffectRun,
 } from "../helpers/external-effects.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
+import { childStatus } from "./child-process.ts";
+import { closeServer, serveLoopback } from "./loopback-server.ts";
 
 type Call = { method: string; path: string };
 type Comment = {
@@ -16,13 +20,12 @@ type Comment = {
 };
 
 /** Loopback GitHub shared across the kill: it outlives the child process. */
-function startGithub(mode: "ok" | "store_then_hold") {
+async function startGithub(mode: "ok" | "store_then_hold") {
   const calls: Call[] = [];
   const comments: Comment[] = [];
   const stored = Promise.withResolvers<void>();
   const hold = Promise.withResolvers<void>();
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const { server, port } = await serveLoopback(
     async (request) => {
       const url = new URL(request.url);
       // A host-side port scanner probes new loopback listeners with GET /.
@@ -51,7 +54,7 @@ function startGithub(mode: "ok" | "store_then_hold") {
     },
   );
   return {
-    origin: `http://127.0.0.1:${server.addr.port}`,
+    origin: `http://127.0.0.1:${port}`,
     calls,
     comments,
     stored: stored.promise,
@@ -59,12 +62,12 @@ function startGithub(mode: "ok" | "store_then_hold") {
     lists: () => calls.filter((c) => c.method === "GET").length,
     stop: async () => {
       hold.resolve();
-      await server.shutdown();
+      await closeServer(server);
     },
   };
 }
 
-type Github = ReturnType<typeof startGithub>;
+type Github = Awaited<ReturnType<typeof startGithub>>;
 
 /** Spawns the child executor process; resolves stdout lines as they arrive. */
 function spawnChild(
@@ -73,8 +76,9 @@ function spawnChild(
   staged: Awaited<ReturnType<typeof stageEffectRun>>,
   fixture: WorkerFixture,
 ) {
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
+  const child = spawn(
+    "deno",
+    [
       "run",
       "--allow-env",
       "--allow-read",
@@ -85,19 +89,21 @@ function spawnChild(
         import.meta.url,
       ).pathname,
     ],
-    env: {
-      EFFECT_CHILD: JSON.stringify({
-        databaseUrl: readTestDatabaseConfig().databaseUrl,
-        origin: github.origin,
-        mode,
-        organizationId: fixture.organizationId,
-        effectId: staged.effectId,
-        snapshot: staged.rig.snapshot.current,
-      }),
+    {
+      env: {
+        ...process.env,
+        EFFECT_CHILD: JSON.stringify({
+          databaseUrl: readTestDatabaseConfig().databaseUrl,
+          origin: github.origin,
+          mode,
+          organizationId: fixture.organizationId,
+          effectId: staged.effectId,
+          snapshot: staged.rig.snapshot.current,
+        }),
+      },
+      stdio: ["inherit", "pipe", "pipe"],
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  );
   const lines: string[] = [];
   const waiters: (() => void)[] = [];
   const pump = (async () => {
@@ -113,7 +119,12 @@ function spawnChild(
       }
     }
   })();
-  const stderr = new Response(child.stderr).text();
+  child.stderr.setEncoding("utf8");
+  const stderr = (async () => {
+    let text = "";
+    for await (const chunk of child.stderr) text += chunk;
+    return text;
+  })();
   return {
     async waitFor(line: string, timeoutMs = 60_000) {
       const deadline = performance.now() + timeoutMs;
@@ -134,8 +145,9 @@ function spawnChild(
       }
     },
     async kill() {
+      const exited = childStatus(child);
       child.kill("SIGKILL");
-      await child.status;
+      await exited;
       await pump;
       await stderr;
     },
@@ -167,7 +179,7 @@ async function row(staged: Awaited<ReturnType<typeof stageEffectRun>>) {
 
 Deno.test("V1: a crash after the claim and before the send never writes; recovery only lists", () =>
   withWorkerFixture(async (fixture) => {
-    const github = startGithub("ok");
+    const github = await startGithub("ok");
     try {
       const staged = await stageEffectRun(fixture, "recovery-v1");
       const child = spawnChild("block_before_send", github, staged, fixture);
@@ -214,7 +226,7 @@ Deno.test("V1: a crash after the claim and before the send never writes; recover
 
 Deno.test("V2: a write the provider stored before the kill is found by reconcile and never repeated", () =>
   withWorkerFixture(async (fixture) => {
-    const github = startGithub("store_then_hold");
+    const github = await startGithub("store_then_hold");
     try {
       const staged = await stageEffectRun(fixture, "recovery-v2");
       const child = spawnChild("plain", github, staged, fixture);
@@ -259,7 +271,7 @@ Deno.test("V2: a write the provider stored before the kill is found by reconcile
 
 Deno.test("V3: a timeout, then a restart, only reconciles", () =>
   withWorkerFixture(async (fixture) => {
-    const github = startGithub("store_then_hold");
+    const github = await startGithub("store_then_hold");
     try {
       const staged = await stageEffectRun(fixture, "recovery-v3");
       const first = loopbackExecutor({

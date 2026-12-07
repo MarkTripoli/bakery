@@ -4,6 +4,10 @@ import {
   assertExists,
   assertNotEquals,
 } from "@std/assert";
+import { type ChildProcess, spawn } from "node:child_process";
+import { accessSync, constants as fsConstants } from "node:fs";
+import { delimiter, join } from "node:path";
+import { cwd, env } from "node:process";
 import { SecretIdentityToolResultSchema } from "../../packages/contracts/src/secret-identity.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
@@ -13,6 +17,21 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import type { WorkerAssignment } from "../helpers/worker-execution/scenarios.ts";
+import { childStatus } from "./child-process.ts";
+import { closeServer, serveLoopback } from "./loopback-server.ts";
+
+function denoExecutable(): string {
+  for (const directory of (env.PATH ?? "").split(delimiter)) {
+    const candidate = join(directory, "deno");
+    try {
+      accessSync(candidate, fsConstants.X_OK);
+      return candidate;
+    } catch {
+      continue;
+    }
+  }
+  return "deno";
+}
 
 const SAFE_PROVIDER_BODY = '{"id":12345,"login":"fixture-user"}';
 const SAFE_PROVIDER_BYTES = [...new TextEncoder().encode(SAFE_PROVIDER_BODY)];
@@ -72,7 +91,7 @@ type ProviderCase = {
   violations: string[];
 };
 type ChildServer = {
-  process: Deno.ChildProcess;
+  process: ChildProcess;
   origin: string;
   output(): string;
   waitForOutput(): Promise<void>;
@@ -137,11 +156,10 @@ function assertNoCanary(canary: string, surfaces: readonly unknown[]): void {
   }
 }
 
-function createControlledProvider() {
+async function createControlledProvider() {
   const cases = new Map<string, ProviderCase>();
   const globalViolations: string[] = [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0 },
+  const { server, port } = await serveLoopback(
     async (request) => {
       if (new URL(request.url).pathname !== "/controlled-github-user") {
         return new Response(null, { status: 404 });
@@ -190,7 +208,6 @@ function createControlledProvider() {
       });
     },
   );
-  const port = (server.addr as Deno.NetAddr).port;
   return {
     url: `http://127.0.0.1:${port}/controlled-github-user`,
     addCase(credential: string): ProviderCase {
@@ -223,7 +240,7 @@ function createControlledProvider() {
     },
     async close() {
       for (const providerCase of cases.values()) providerCase.release();
-      await server.shutdown();
+      await closeServer(server);
     },
   };
 }
@@ -326,7 +343,7 @@ async function startChild(
   workerCredential: string,
   canary: string,
 ): Promise<ChildServer> {
-  const repoRoot = Deno.cwd();
+  const repoRoot = cwd();
   const childEntrypoint =
     `${repoRoot}/tests/helpers/credential-recovery-server.child.ts`;
   const appDatabaseAuthority = new URL(fixture.appDatabaseUrl).host;
@@ -366,71 +383,53 @@ async function startChild(
   assert(!launchSurface.includes(canary));
   assert(!launchSurface.includes(workerCredential));
 
-  const process = new Deno.Command(Deno.execPath(), {
-    args,
+  const process = spawn(denoExecutable(), args, {
     cwd: repoRoot,
-    clearEnv: true,
     env: environment,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   const ready = Promise.withResolvers<number>();
   let stdout = "";
   let stderr = "";
   let pendingLine = "";
   const stdoutTask = (async () => {
-    const reader = process.stdout.getReader();
     const decoder = new TextDecoder();
-    try {
-      while (true) {
-        const result = await reader.read();
-        if (result.done) break;
-        const text = decoder.decode(result.value, { stream: true });
-        stdout = appendBounded(stdout, text);
-        pendingLine += text;
-        while (pendingLine.includes("\n")) {
-          const newline = pendingLine.indexOf("\n");
-          const line = pendingLine.slice(0, newline);
-          pendingLine = pendingLine.slice(newline + 1);
-          try {
-            const event = JSON.parse(line) as { event?: string; port?: number };
-            if (
-              event.event === "CREDENTIAL_RECOVERY_SERVER_READY" &&
-              Number.isInteger(event.port)
-            ) ready.resolve(event.port!);
-          } catch {
-            // Non-readiness output remains captured and bounded for leakage checks.
-          }
+    for await (const chunk of process.stdout) {
+      const text = decoder.decode(chunk as Buffer, { stream: true });
+      stdout = appendBounded(stdout, text);
+      pendingLine += text;
+      while (pendingLine.includes("\n")) {
+        const newline = pendingLine.indexOf("\n");
+        const line = pendingLine.slice(0, newline);
+        pendingLine = pendingLine.slice(newline + 1);
+        try {
+          const event = JSON.parse(line) as { event?: string; port?: number };
+          if (
+            event.event === "CREDENTIAL_RECOVERY_SERVER_READY" &&
+            Number.isInteger(event.port)
+          ) ready.resolve(event.port!);
+        } catch {
+          continue;
         }
       }
-      stdout = appendBounded(stdout, decoder.decode());
-    } finally {
-      reader.releaseLock();
     }
+    stdout = appendBounded(stdout, decoder.decode());
   })();
   const stderrTask = (async () => {
-    const reader = process.stderr.getReader();
     const decoder = new TextDecoder();
-    try {
-      while (true) {
-        const result = await reader.read();
-        if (result.done) break;
-        stderr = appendBounded(
-          stderr,
-          decoder.decode(result.value, { stream: true }),
-        );
-      }
-      stderr = appendBounded(stderr, decoder.decode());
-    } finally {
-      reader.releaseLock();
+    for await (const chunk of process.stderr) {
+      stderr = appendBounded(
+        stderr,
+        decoder.decode(chunk as Buffer, { stream: true }),
+      );
     }
+    stderr = appendBounded(stderr, decoder.decode());
   })();
   try {
     const port = await withTimeout(
       Promise.race([
         ready.promise,
-        process.status.then((status) => {
+        childStatus(process).then((status) => {
           throw new Error(`CHILD_EXITED_BEFORE_READY:${status.code}`);
         }),
       ]),
@@ -450,11 +449,8 @@ async function startChild(
     } catch {
       // A startup failure may have already reaped the child.
     }
-    await process.status.catch(() => undefined);
+    await childStatus(process).catch(() => undefined);
     await Promise.all([stdoutTask, stderrTask]);
-    // Deno names the variable for a single read, not for a whole-environment
-    // read (Deno.env.toObject()), which must still classify as env, not
-    // "uncaught" (#306).
     const deniedEnvironment = stderr.match(
       /Requires env access to ["']([A-Z0-9_]+)["']/,
     )?.[1] ??
@@ -526,7 +522,7 @@ async function killChild(child: ChildServer): Promise<void> {
   if (child.stopped) return;
   child.process.kill("SIGKILL");
   await withTimeout(
-    child.process.status,
+    childStatus(child.process),
     BARRIER_TIMEOUT_MS,
     "CHILD_EXIT_TIMEOUT",
   );
@@ -546,14 +542,14 @@ async function stopChild(child: ChildServer): Promise<void> {
       signal: AbortSignal.timeout(BARRIER_TIMEOUT_MS),
     });
     await withTimeout(
-      child.process.status,
+      childStatus(child.process),
       BARRIER_TIMEOUT_MS,
       "CHILD_GRACEFUL_EXIT_TIMEOUT",
     );
   } catch {
     child.process.kill("SIGKILL");
     await withTimeout(
-      child.process.status,
+      childStatus(child.process),
       BARRIER_TIMEOUT_MS,
       "CHILD_FORCE_EXIT_TIMEOUT",
     );
@@ -747,7 +743,7 @@ Deno.test({
   sanitizeOps: false,
   fn: async () => {
     const fixture = await openSecretsFixture();
-    const provider = createControlledProvider();
+    const provider = await createControlledProvider();
     const children: ChildServer[] = [];
     const invocations: Invocation[] = [];
     let heldLock: Awaited<ReturnType<typeof lockOperation>> | undefined;

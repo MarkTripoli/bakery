@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import {
@@ -65,7 +66,7 @@ async function deployGoodThenBad(
     },
     probe: async () => {
       const pointer = JSON.parse(
-        await Deno.readTextFile(join(target, "current.json")),
+        await readFile(join(target, "current.json"), "utf8"),
       );
       return { version: pointer.commitSha, state: "ok" };
     },
@@ -237,7 +238,7 @@ Deno.test("a broken release with the API down is rolled back by the independent 
             ],
           );
           const pointer = JSON.parse(
-            await Deno.readTextFile(join(sandbox.target, "current.json")),
+            await readFile(join(sandbox.target, "current.json"), "utf8"),
           );
           assertEquals(pointer.commitSha, SHA_GOOD);
           const answer = await (await fetch(health.url)).json();
@@ -251,8 +252,11 @@ Deno.test("a broken release with the API down is rolled back by the independent 
           assertEquals(await effectRows(database, effects), before);
           // The report is kept on the host.
           const kept = [];
-          for await (
-            const entry of Deno.readDir(join(sandbox.state, "deploy/recovery"))
+          for (
+            const entry of await readdir(
+              join(sandbox.state, "deploy/recovery"),
+              { withFileTypes: true },
+            )
           ) {
             kept.push(entry.name);
           }
@@ -305,8 +309,11 @@ Deno.test("a rollback whose API start fails still verifies and keeps a record, a
             detail: { exitCode: 1 },
           });
           const kept = [];
-          for await (
-            const entry of Deno.readDir(join(sandbox.state, "deploy/recovery"))
+          for (
+            const entry of await readdir(
+              join(sandbox.state, "deploy/recovery"),
+              { withFileTypes: true },
+            )
           ) {
             kept.push(entry.name);
           }
@@ -356,7 +363,7 @@ Deno.test("a restore through the launcher is verified only while the restore fen
         },
         async (sandbox) => {
           health = startPointerHealth(sandbox.target, new Set());
-          await Deno.writeTextFile(
+          await writeFile(
             join(sandbox.target, "current.json"),
             JSON.stringify({
               releaseId: "x",
@@ -365,9 +372,9 @@ Deno.test("a restore through the launcher is verified only while the restore fen
             }),
           );
           const set = join(sandbox.dir, "sets", setName);
-          await Deno.mkdir(set, { recursive: true });
+          await mkdir(set, { recursive: true });
           const identity = join(sandbox.dir, "identity.txt");
-          await Deno.writeTextFile(identity, "AGE-SECRET-KEY-FAKE\n");
+          await writeFile(identity, "AGE-SECRET-KEY-FAKE\n");
           const restored = await sandbox.run(
             ["restore", set, identity, "--confirm", setName],
             { BAKERY_RECOVERY_HEALTH_URL: health.url },

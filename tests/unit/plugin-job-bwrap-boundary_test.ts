@@ -1,5 +1,16 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import {
+  STRIP_LIMITS,
+  type StripResult,
+  TYPESCRIPT_HOOK_MOUNT,
+  withStrippedLoader,
+} from "../../apps/worker/src/plugin-job-typescript.ts";
+import { PluginCodeRejected } from "../../apps/worker/src/plugin-job-runtime.ts";
+import { createBwrapRuntime as createRuntime } from "../../apps/worker/src/plugin-job-bwrap.ts";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
   boundaryArgs,
   withoutJit,
   BWRAP_CODE_MOUNT,
@@ -171,4 +182,132 @@ Deno.test("a node job starts without the JIT, which cannot reserve memory under 
     "/tmp/code/main.js",
   ]);
   assertEquals(withoutJit(["sh", "main.sh"]), ["sh", "main.sh"]);
+});
+Deno.test("a TypeScript job runs its stripped entry with the loader that finds stripped imports", () => {
+  assertEquals(
+    withStrippedLoader([
+      "node",
+      "--permission",
+      "--allow-fs-read=/tmp/code",
+      "/tmp/code/main.ts",
+    ]),
+    [
+      "node",
+      `--allow-fs-read=${TYPESCRIPT_HOOK_MOUNT}`,
+      `--import=${TYPESCRIPT_HOOK_MOUNT}/load-stripped.mjs`,
+      "--permission",
+      "--allow-fs-read=/tmp/code",
+      "/tmp/code/main.ts.js",
+    ],
+  );
+  assertEquals(withStrippedLoader(["node", "/tmp/code/main.cts"]), [
+    "node",
+    `--import=${TYPESCRIPT_HOOK_MOUNT}/load-stripped.mjs`,
+    "/tmp/code/main.cts.cjs",
+  ]);
+  assertEquals(withStrippedLoader(["sh", "main.ts"]), ["sh", "main.ts"]);
+});
+async function startWithStrip(
+  entry: string,
+  result: StripResult,
+  files: Readonly<Record<string, string>> = {
+    "main.ts": "const value: number = 1;\n",
+    "main.js": "1;\n",
+  },
+): Promise<
+  { calls: { args: readonly string[]; timeoutMs: number }[]; error: unknown }
+> {
+  const codeDir = await mkdtemp(join(tmpdir(), "bakery-strip-unit-"));
+  const calls: { args: readonly string[]; timeoutMs: number }[] = [];
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      await writeFile(join(codeDir, name), text);
+    }
+    const error = await createRuntime({
+      bwrap: "/usr/bin/false",
+      stripRunner: (args, timeoutMs) => {
+        calls.push({ args, timeoutMs });
+        return Promise.resolve(result);
+      },
+    }).start({
+      name: "strip-unit",
+      codeDir,
+      command: ["node", `/tmp/code/${entry}`],
+      limits: {
+        cpus: 1,
+        memoryBytes: 256 * 1024 * 1024,
+        pids: 8,
+        timeoutMs: 1000,
+        outputBytes: 1024,
+        lineBytes: 1024,
+      },
+    }).then(async (job) => {
+      await job.kill();
+      return null;
+    }, (reason: unknown) => reason);
+    return { calls, error };
+  } finally {
+    await rm(codeDir, { recursive: true, force: true });
+  }
+}
+
+Deno.test("the strip step runs under its own memory and CPU caps and its own time budget", async () => {
+  const { calls, error } = await startWithStrip("main.ts", {
+    code: 65,
+    stderr: "TYPESCRIPT_STRIP_FAILED:main.ts",
+    timedOut: false,
+  });
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].timeoutMs, 20_000);
+  assertEquals(STRIP_LIMITS.memoryBytes, 1024 * 1024 * 1024);
+  assertEquals(calls[0].args.includes(`--data=${1024 * 1024 * 1024}`), true);
+  assertEquals(calls[0].args.includes("--cpu=20"), true);
+  assertEquals(error instanceof PluginCodeRejected, true);
+  assertStringIncludes(
+    (error as Error).message,
+    "TYPESCRIPT_STRIP_FAILED:main.ts",
+  );
+});
+
+Deno.test("a strip step that runs out of time rejects the code by name", async () => {
+  const { error } = await startWithStrip("main.ts", {
+    code: null,
+    stderr: "",
+    timedOut: true,
+  });
+  assertEquals(error instanceof PluginCodeRejected, true);
+  assertStringIncludes((error as Error).message, "TYPESCRIPT_STRIP_TIMEOUT");
+});
+
+Deno.test("a JavaScript job beside declaration files only is not stripped", async () => {
+  const { calls } = await startWithStrip("main.js", {
+    code: 0,
+    stderr: "",
+    timedOut: false,
+  }, { "main.js": "1;\n", "index.d.ts": "export = 1;\n" });
+  assertEquals(calls, []);
+});
+
+Deno.test("a JavaScript entry beside TypeScript it imports is stripped, and the entry is named to the strip step", async () => {
+  const { calls } = await startWithStrip("main.js", {
+    code: 65,
+    stderr: "TYPESCRIPT_STRIP_FAILED:h.ts",
+    timedOut: false,
+  }, {
+    "main.js": "import './h.ts';\n",
+    "h.ts": "export const n: number = 7;\n",
+  });
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].args.at(-1), "main.js");
+});
+
+Deno.test("a strip step that fails for any other reason is a start failure whose output stays out of the fault", async () => {
+  const { error } = await startWithStrip("main.ts", {
+    code: 1,
+    stderr: "bwrap: Can't find source path /nowhere\nNode.js v26.7.0",
+    timedOut: false,
+  });
+  assertEquals(error instanceof PluginCodeRejected, false);
+  assertEquals(String(error).includes("Node.js"), false);
+  assertEquals(String(error).includes("bwrap:"), false);
 });

@@ -297,6 +297,7 @@ const NODE_RUNNER_LANES = [
   "unit",
   "rails",
   "connected",
+  "recovery",
   "e2e",
   "r2",
 ];
@@ -317,7 +318,8 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
     `--preload=${TEMP_CLEANUP_PRELOAD}`,
     ...(lane === "unit" ? ["--progress", "--compile-cache"] : []),
-    ...(lane === "security"
+    ...(lane === "recovery" ? ["--progress"] : []),
+    ...(lane === "security" || lane === "recovery"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
       : []),
     ...(lane === "e2e"
