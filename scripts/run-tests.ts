@@ -136,9 +136,7 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ? [`--allow-write=${temporaryDirectory}`]
     : []),
   ...(lane === "contract" ? ["--allow-sys=statfs"] : []),
-  ...(lane === "e2e" || lane === "connected"
-    ? ["--allow-sys=uid,statfs,osRelease"]
-    : []),
+  ...(lane === "e2e" ? ["--allow-sys=uid,statfs,osRelease"] : []),
   ...(lane === "integration" || lane === "security"
     ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]
     : lane === "unit"
@@ -149,8 +147,7 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ? ["--allow-sys=uid,osRelease"]
     : []),
   ...(lane === "contract" || lane === "integration" || lane === "recovery" ||
-      lane === "security" || lane === "e2e" || lane === "connected" ||
-      lane === "r2"
+      lane === "security" || lane === "e2e" || lane === "r2"
     ? ["--allow-net"]
     : []),
 ];
@@ -305,6 +302,7 @@ const NODE_RUNNER_LANES = [
   "contract",
   "unit",
   "rails",
+  "connected",
   "integration",
 ];
 const NET_GUARDED_LANES = ["provider", "rails", "unit"];
