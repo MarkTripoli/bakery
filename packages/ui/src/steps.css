@@ -1,15 +1,12 @@
 @import "./foundations/index.css";
 
-/* A vertical list of gates (StepList), each a StepItem with a status mark, a
-   name, one line of result, at most one text action at the end and an open
-   detail for a step that failed, is running or waits (the #57 delivery steps;
-   #68 and #70 setup guides reuse it). The mark column is 28px (20px mark and an
-   8px lead), the action column hugs its content, and on a phone the action
-   moves under the text. */
 .ui-step-list {
   border-block-start: var(--border-default) solid var(--border-hairline);
   color: var(--ink-primary);
+  container: ui-step-list / inline-size;
   font: var(--text-body);
+  hyphens: auto;
+  inline-size: 100%;
   list-style: none;
   margin: var(--space-0);
   padding: var(--space-0);
@@ -86,7 +83,7 @@
   display: flex;
   flex-wrap: wrap;
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ui-step-item__title {
@@ -139,11 +136,9 @@
   min-inline-size: 0;
 }
 
-/* A badge or a button in a step wraps instead of escaping a narrow column
-   (reflow at 200% zoom). */
 .ui-step-item .ui-badge {
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: normal;
 }
 
@@ -157,7 +152,7 @@
 .ui-step-item__action > * {
   block-size: auto;
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: normal;
 }
 
@@ -168,6 +163,18 @@
 
   .ui-step-item__action {
     grid-column: 2;
+    justify-self: start;
+    margin-block-start: var(--space-0);
+  }
+}
+
+@container ui-step-list (max-width: 200px) {
+  .ui-step-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-step-item__action {
+    grid-column: 1;
     justify-self: start;
     margin-block-start: var(--space-0);
   }

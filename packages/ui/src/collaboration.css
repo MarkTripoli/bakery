@@ -35,6 +35,15 @@
   overflow-wrap: anywhere;
 }
 
+.ui-question-card {
+  hyphens: auto;
+}
+
+.ui-question-card header > *,
+.ui-question-card .ui-button {
+  overflow-wrap: break-word;
+}
+
 .ui-conversation-message time,
 .ui-artifact-comment time,
 .ui-question-card header span,
@@ -1503,7 +1512,6 @@
   display: inline-flex;
   font: var(--text-small);
   gap: var(--space-1-5);
-  margin-inline-start: auto;
   padding-inline: var(--space-2);
 }
 .ui-question-card--pane header > .ui-question-card__status::before {

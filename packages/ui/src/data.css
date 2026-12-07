@@ -1517,9 +1517,13 @@
   gap: var(--space-1);
   min-inline-size: 0;
 }
+.ui-access-card {
+  hyphens: auto;
+}
 .ui-access-card__title,
-.ui-access-card__description {
-  overflow-wrap: anywhere;
+.ui-access-card__description,
+.ui-access-card .ui-button {
+  overflow-wrap: break-word;
 }
 .ui-access-card__title {
   font: var(--text-list);
@@ -1533,7 +1537,7 @@
 }
 .ui-access-card .ui-badge {
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: normal;
 }
 .ui-access-card .ui-inline {
