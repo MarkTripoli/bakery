@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Panel, PanelHead, Text } from "@bakery/ui";
+import { ListRow, Panel, PanelHead, Text } from "@bakery/ui";
 import "./panel-ground.stories.css";
 
 const meta = {
@@ -18,7 +18,8 @@ export const Contract: StoryObj = {
       </Panel>
       <Panel aria-label="Recent runs" padding="flush">
         <PanelHead divided title="Recent runs" />
-        <Text>Nothing has run today.</Text>
+        <ListRow detail="Passed · 4 min" title="northwind/payments" />
+        <ListRow detail="Waiting for approval" title="northwind/storefront" />
       </Panel>
     </div>
   ),
