@@ -3,7 +3,7 @@ import type { MouseEventHandler, ReactNode } from "react";
 import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 
 /** `focusFirstInvalidField` targets these; the page and the screen agree. */
 export const SIGN_IN_EMAIL_FIELD_ID = "sign-in-email";
@@ -127,7 +127,7 @@ export function SignInScreen(
   }: SignInScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
 
   useEffect(() => {
     if (!focusRecoveryHeading || state === "form") return;
@@ -138,7 +138,7 @@ export function SignInScreen(
 
   if (state === "expired") {
     return (
-      <UI.AuthEntry {...brand} variant="brand">
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="sign-in-expired"
           description={translate("auth.sessionExpired.description")}
@@ -169,7 +169,7 @@ export function SignInScreen(
 
   if (state !== "form") {
     return (
-      <UI.AuthEntry {...brand} variant="brand">
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid={`sign-in-${state}`}
           description={translate(CONTINUATION_COPY.description)}
@@ -196,9 +196,8 @@ export function SignInScreen(
 
   return (
     <UI.AuthEntry
-      {...brand}
+      {...entry}
       context={variant === "context" ? context : undefined}
-      variant={variant}
     >
       <UI.AuthHeading
         data-testid={variant === "context" ? "sign-in-invite" : "sign-in"}

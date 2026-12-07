@@ -215,7 +215,7 @@ export function InvitationPage() {
 
   if (preview.isPending) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.Stack data-testid="invitation-loading" gap="spacious">
           <LoadingArea>
             <UI.Heading level="page" tabIndex={-1}>
@@ -230,7 +230,7 @@ export function InvitationPage() {
 
   if (invitation === null) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.ErrorState
           action={
             <UI.Button onClick={() => void preview.refetch()}>

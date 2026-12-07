@@ -147,7 +147,7 @@ export function RegisterPage(
 
   if (preview.isPending) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.Stack data-testid="register-loading" gap="spacious">
           <LoadingArea>
             <UI.Heading level="page" tabIndex={-1}>
@@ -162,7 +162,7 @@ export function RegisterPage(
 
   if (invitation === null) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.ErrorState
           action={
             <UI.Button onClick={() => void preview.refetch()}>

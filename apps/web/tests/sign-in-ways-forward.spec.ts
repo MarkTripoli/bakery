@@ -315,11 +315,11 @@ for (
   });
 }
 
-test("the theme switch sits at the top end of the form panel, away from the form", async ({ page }) => {
+test("the theme switch sits at the end of the header row, away from the form", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/__fixtures__/auth/login-github-disabled");
   const toggle = page.getByRole("button", { name: /theme/i }).first();
-  const pane = page.locator(".ui-auth-entry__form-pane");
+  const pane = page.locator(".ui-auth-entry__header");
   await expect(toggle).toBeVisible();
   const [toggleBox, paneBox] = await Promise.all([
     toggle.boundingBox(),

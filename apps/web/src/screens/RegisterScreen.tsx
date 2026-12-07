@@ -3,7 +3,7 @@ import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 
 /** `focusFirstInvalidField` targets these; the page and the screen agree. */
 export const REGISTER_NAME_FIELD_ID = "register-name";
@@ -75,10 +75,10 @@ export function RegisterScreen(
   }: RegisterScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
   if (state === "submitted") {
     return (
-      <UI.AuthEntry {...brand} context={context} variant="context">
+      <UI.AuthEntry {...entry} context={context}>
         <UI.AuthHeading
           data-testid="register-submitted"
           description={translate("auth.signUp.submittedDescription")}
@@ -92,7 +92,7 @@ export function RegisterScreen(
   }
 
   return (
-    <UI.AuthEntry {...brand} context={context} variant="context">
+    <UI.AuthEntry {...entry} context={context}>
       <UI.AuthHeading
         data-testid="register"
         description={translate("auth.register.description")}

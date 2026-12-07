@@ -211,7 +211,7 @@ test("dark AuthEntry wordmark has transparent art without a plate", async ({ pag
     [],
   );
   const image = page.locator(
-    ".ui-auth-entry__brand-content .ui-logo-mark--wordmark img:visible",
+    ".ui-auth-entry__brand .ui-logo-mark--wordmark img:visible",
   );
   await expect(image).toHaveAttribute("data-logo-variant", "color-dark");
   await expect(image).toHaveAttribute("data-logo-art", "lockup");
@@ -222,24 +222,9 @@ test("dark AuthEntry wordmark has transparent art without a plate", async ({ pag
 for (const theme of ["light", "dark"] as const) {
   for (
     const [width, selector, expectedWidth, expectedHeight] of [
-      [
-        1440,
-        ".ui-auth-entry__brand-content",
-        320,
-        127.953125,
-      ],
-      [
-        960,
-        ".ui-auth-entry__brand-content",
-        260,
-        103.96875,
-      ],
-      [
-        390,
-        ".ui-auth-entry__mobile-logo",
-        180,
-        71.96875,
-      ],
+      [1440, ".ui-auth-entry__brand", 120, 32],
+      [960, ".ui-auth-entry__brand", 120, 32],
+      [390, ".ui-auth-entry__brand", 120, 32],
     ] as const
   ) {
     test(`AuthEntry ${theme} logo preserves its base box at ${width}px`, async ({ page }) => {

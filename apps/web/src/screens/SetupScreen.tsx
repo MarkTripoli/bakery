@@ -1,7 +1,7 @@
 import * as UI from "@bakery/ui";
 import { SIGN_IN_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type SetupScreenProps = {
@@ -27,11 +27,11 @@ export type SetupScreenProps = {
  */
 export function SetupScreen({ onContinue, onRetry, state }: SetupScreenProps) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
 
   if (state === "probing") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <LoadingArea>
           <UI.Stack data-testid="setup-loading" gap="spacious">
             <UI.AuthHeading
@@ -47,7 +47,7 @@ export function SetupScreen({ onContinue, onRetry, state }: SetupScreenProps) {
 
   if (state === "unavailable") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.Stack data-testid="setup-unavailable" gap="spacious">
           <UI.AuthHeading
             description={translate("auth.signIn.unavailableDescription")}
@@ -69,7 +69,7 @@ export function SetupScreen({ onContinue, onRetry, state }: SetupScreenProps) {
 
   const ready = state === "ready";
   return (
-    <UI.AuthEntry variant="brand" {...brand}>
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-testid={ready ? "setup-ready" : "setup-default"}
         description={translate(

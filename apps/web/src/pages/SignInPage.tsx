@@ -38,7 +38,7 @@ import { useQueryScopeController } from "../app/query-scope-context.tsx";
 import type { SessionContinuationResult } from "../app/session.ts";
 import { useSessionController } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "../screens/auth-brand.tsx";
+import { useAuthEntryProps } from "../screens/auth-brand.tsx";
 import { InvitationContextCard } from "../screens/InvitationContextCard.tsx";
 import { useInvitationSignInProps } from "../screens/invitation-sign-in.tsx";
 import { InvitationScreen } from "../screens/InvitationScreen.tsx";
@@ -170,7 +170,7 @@ export function SignInPage(
   },
 ) {
   const { locale, translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
   const api = useBakeryApi();
   const session = useSessionController();
   const queryScope = useQueryScopeController();
@@ -493,8 +493,7 @@ export function SignInPage(
   if (movingOn === "two-factor" || (invitation !== null && preview.isPending)) {
     return (
       <UI.AuthEntry
-        {...brand}
-        variant={invitation ? "context" : "brand"}
+        {...entry}
       >
         <UI.Stack data-testid="sign-in-two-factor" gap="spacious">
           {offline && movingOn === null ? <OfflineRead /> : (
