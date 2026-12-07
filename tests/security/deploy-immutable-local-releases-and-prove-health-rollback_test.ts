@@ -8,6 +8,16 @@ import {
   type ReleaseAdapter,
   ReleaseRefused,
 } from "../../apps/server/src/modules/delivery/release-adapter.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { isNotFound } from "@bakery/config/process";
 
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
@@ -27,9 +37,9 @@ async function digestOf(bytes: Uint8Array): Promise<string> {
 
 /** A target inside a parent directory the test can list, so a write outside the root shows. */
 async function world(overrides: Partial<LocalReleaseTargetOptions> = {}) {
-  const parent = await Deno.makeTempDir({ prefix: "bakery-target-parent-" });
+  const parent = await makeTempDir({ prefix: "bakery-target-parent-" });
   const root = join(parent, "target");
-  await Deno.mkdir(root);
+  await mkdir(root);
   const target: ReleaseAdapter = createLocalReleaseTarget({
     root,
     environment: "staging",
@@ -39,7 +49,7 @@ async function world(overrides: Partial<LocalReleaseTargetOptions> = {}) {
     },
     probe: async () => {
       const pointer = JSON.parse(
-        await Deno.readTextFile(join(root, "current.json")),
+        await readFile(join(root, "current.json"), "utf8"),
       );
       return { version: pointer.commitSha, state: "ok" };
     },
@@ -48,7 +58,9 @@ async function world(overrides: Partial<LocalReleaseTargetOptions> = {}) {
   });
   const listParent = async () => {
     const names: string[] = [];
-    for await (const entry of Deno.readDir(parent)) names.push(entry.name);
+    for (const entry of await readdir(parent, { withFileTypes: true })) {
+      names.push(entry.name);
+    }
     return names.sort();
   };
   return { parent, root, target, listParent };
@@ -102,7 +114,7 @@ Deno.test("hostile ids and keys never leave the target's directory (#43 AC3)", a
       "nothing was written beside the target",
     );
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });
 
@@ -121,12 +133,11 @@ Deno.test("an artifact that does not match its digest never becomes a release (#
       ReleaseRefused,
     );
     assertEquals(error.refusal, "digest_mismatch");
-    await assertRejects(
-      () => Deno.stat(join(lying.root, "releases")),
-      Deno.errors.NotFound,
-    );
+    assert(isNotFound(
+      await assertRejects(() => stat(join(lying.root, "releases"))),
+    ));
   } finally {
-    await Deno.remove(lying.parent, { recursive: true });
+    await rm(lying.parent, { recursive: true });
   }
 
   // The caller verified another digest earlier: the build must match it.
@@ -144,7 +155,7 @@ Deno.test("an artifact that does not match its digest never becomes a release (#
     );
     assertEquals(error.refusal, "digest_mismatch");
   } finally {
-    await Deno.remove(honest.parent, { recursive: true });
+    await rm(honest.parent, { recursive: true });
   }
 });
 
@@ -159,7 +170,7 @@ Deno.test("a release edited after it was prepared cannot be deployed or restored
       effectKey: "second",
     });
     // Someone edits the previous release's artifact on disk.
-    await Deno.writeTextFile(
+    await writeFile(
       join(w.root, "releases", first.releaseId, "artifact.bin"),
       "edited",
     );
@@ -174,7 +185,7 @@ Deno.test("a release edited after it was prepared cannot be deployed or restored
     assertEquals(error.refusal, "release_changed");
     // The environment still serves the second release: nothing was switched.
     assertEquals(
-      JSON.parse(await Deno.readTextFile(join(w.root, "current.json")))
+      JSON.parse(await readFile(join(w.root, "current.json"), "utf8"))
         .commitSha,
       SHA_B,
     );
@@ -184,7 +195,7 @@ Deno.test("a release edited after it was prepared cannot be deployed or restored
       ReleaseRefused,
     );
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });
 
@@ -227,6 +238,6 @@ Deno.test("health is healthy only for the exact revision, and an unreachable rel
     assertEquals(evidence.length, 4, "every check keeps its evidence");
     assert(JSON.stringify(evidence.at(-1)).includes("probeError"));
   } finally {
-    await Deno.remove(w.parent, { recursive: true });
+    await rm(w.parent, { recursive: true });
   }
 });

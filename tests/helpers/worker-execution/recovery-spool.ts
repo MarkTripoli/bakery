@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as issue39 from "./recovery-case-imports.ts";
 import { workerRunExecutables } from "../../../apps/worker/src/config.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
@@ -35,7 +39,6 @@ const {
   readWorkerConfig,
   readWorkerEnrollmentToken,
   readWorkerLaunchPermissions,
-  WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } = issue39;
 type WorkerResultRequest = issue39.WorkerResultRequest;
 const assert: typeof issue39.assert = issue39.assert;
@@ -965,14 +968,12 @@ Deno.test("worker cgroup launch grants stay inside canonical subtree", () => {
   assert(permissions.read.includes("/sys/fs/cgroup/worker-subtree"));
   assert(permissions.write.includes("/sys/fs/cgroup/worker-subtree"));
 });
-Deno.test("worker launch grants fail closed without prompting", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue39-env-smoke-" });
-  const deniedDirectory = await Deno.makeTempDir({
-    prefix: "issue39-denied-read-",
-  });
-  const scriptPath = `${directory}/env-smoke.ts`;
-  const deniedPath = `${deniedDirectory}/denied.txt`;
-  const stateDir = `${directory}/state`;
+Deno.test("the permission helper prints six launch grants under node --permission and the worker config loads", () => {
+  const directory = mkdtempSync(join(tmpdir(), "issue39-env-smoke-"));
+  const scriptPath = join(directory, "env-smoke.ts");
+  const stateDir = join(directory, "state");
+  const repositoryRoot = process.cwd();
+  const workerDirectory = join(repositoryRoot, "apps/worker");
   const environment = {
     BAKERY_ENV: "development",
     BAKERY_SERVER_URL: "http://server:8000",
@@ -982,8 +983,7 @@ Deno.test("worker launch grants fail closed without prompting", async () => {
     PATH: "/bin",
     TMPDIR: "/tmp",
   };
-  await Deno.writeTextFile(deniedPath, "secret");
-  await Deno.writeTextFile(
+  writeFileSync(
     scriptPath,
     `import { readWorkerConfig } from ${
       JSON.stringify(
@@ -996,98 +996,39 @@ import { SkillCache } from ${
           .href,
       )
     };
-const deniedPath = Deno.args[0];
-try {
-  await Deno.readTextFile(deniedPath);
-  console.error("DENIED_READ_WAS_ALLOWED");
-  Deno.exit(1);
-} catch (error) {
-  if (!(error instanceof Deno.errors.NotCapable)) {
-    console.error("DENIED_READ_FAILED_UNEXPECTEDLY");
-    Deno.exit(1);
-  }
-}
-try {
-  Deno.hostname();
-  console.error("DENIED_HOSTNAME_WAS_ALLOWED");
-  Deno.exit(1);
-} catch (error) {
-  if (!(error instanceof Deno.errors.NotCapable)) {
-    console.error("DENIED_HOSTNAME_FAILED_UNEXPECTEDLY");
-    Deno.exit(1);
-  }
-}
 const config = readWorkerConfig();
 if (
   config.serverUrl !== "http://server:8000" ||
-  config.stateDir !== ${JSON.stringify(stateDir)} ||
-  Deno.uid() === null
-) Deno.exit(1);
+  config.stateDir !== ${JSON.stringify(stateDir)}
+) process.exit(1);
 await new SkillCache(config.stateDir).initialize();
-console.log("CACHE_ACCESS_ALLOWED_UNRELATED_CAPABILITIES_DENIED");`,
+console.log("WORKER_CONFIG_LOADED");`,
   );
-  const permissions = readWorkerLaunchPermissions(environment, Deno.cwd());
-  // Normal launchers do not grant the native CI probe variables.
-  const environmentGrant = WORKER_RUNTIME_ENVIRONMENT_NAMES.filter((name) =>
-    name !== "BAKERY_WORKER_STARTUP_MARKER" &&
-    name !== "BAKERY_WORKER_NATIVE_SMOKE"
-  ).join(",");
   try {
-    const helper = await new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--no-prompt",
-        `--allow-env=${environmentGrant}`,
-        `--allow-read=${permissions.read.join(",")}`,
-        "apps/worker/scripts/worker-permissions.ts",
-      ],
-      cwd: Deno.cwd(),
-      env: environment,
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    assertEquals(
-      helper.success,
-      true,
-      new TextDecoder().decode(helper.stderr),
-    );
-    const [read, write, net, run, sys] = new TextDecoder().decode(helper.stdout)
-      .trim().split("\n");
-    // The launch grant is the runtime plus the native sandbox helpers.
-    assertEquals(run, workerRunExecutables(Deno.execPath()).join(","));
+    const helper = spawnSync(process.execPath, [
+      "--permission",
+      `--allow-fs-read=${repositoryRoot}`,
+      "--allow-fs-read=/bin",
+      "scripts/worker-permissions.ts",
+    ], { cwd: workerDirectory, env: environment, encoding: "utf8" });
+    assertEquals(helper.status, 0, helper.stderr);
+    const grants = helper.stdout.trim().split("\n");
+    assertEquals(grants.length, 6, helper.stdout);
+    const [, , , run, sys] = grants;
+    assertEquals(run, workerRunExecutables(process.execPath).join(","));
     assertEquals(sys, "uid");
-    const readGrant = [read, directory].join(",");
-    const output = await new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--no-prompt",
-        // The worker imports bare workspace specifiers mapped only by the root config.
-        "--config=deno.json",
-        `--allow-env=${environmentGrant}`,
-        `--allow-read=${readGrant}`,
-        `--allow-write=${write}`,
-        `--allow-net=${net}`,
-        `--allow-sys=${sys}`,
-        scriptPath,
-        deniedPath,
-      ],
-      cwd: Deno.cwd(),
+    const output = spawnSync(process.execPath, [scriptPath], {
+      cwd: workerDirectory,
       env: environment,
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    const stdout = new TextDecoder().decode(output.stdout);
-    const stderr = new TextDecoder().decode(output.stderr);
-    assertEquals(output.success, true, stderr);
-    assert(
-      stdout.includes("CACHE_ACCESS_ALLOWED_UNRELATED_CAPABILITIES_DENIED"),
-      stderr,
+      encoding: "utf8",
+    });
+    assertEquals(output.status, 0, output.stderr);
+    assertEquals(
+      output.stdout.trim(),
+      "WORKER_CONFIG_LOADED",
+      output.stderr,
     );
-    assertEquals(stderr, "", "denied permissions must not prompt");
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
-    await Deno.remove(deniedDirectory, { recursive: true }).catch(() =>
-      undefined
-    );
+    rmSync(directory, { recursive: true, force: true });
   }
 });

@@ -20,6 +20,8 @@ import {
   SLACK_THREAD_CHANNEL,
 } from "../helpers/slack-thread-world.ts";
 import { SLACK_COPY_DELIVERED_EVENT } from "../../apps/server/src/modules/integrations/slack-outbound.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 
 const encoder = new TextEncoder();
 const BASE_URL = "https://bakery.example.test";
@@ -47,11 +49,11 @@ async function sign(timestamp: string, body: string, secret: string) {
 type Workspace = SlackInstallation & { secret: string; secretId: string };
 
 async function world(appCount = 2) {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-slack-interactions-",
   });
   const keyFile = `${directory}/key`;
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const fixture = await openInstallationFixture(true, {
@@ -94,7 +96,7 @@ async function world(appCount = 2) {
     }
   } catch (error) {
     await fixture.finish();
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
     throw error;
   }
   const app = new Hono<{ Variables: AuthVariables }>();
@@ -164,7 +166,7 @@ async function world(appCount = 2) {
         try {
           await fixture.finish();
         } finally {
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
         }
       }
     },

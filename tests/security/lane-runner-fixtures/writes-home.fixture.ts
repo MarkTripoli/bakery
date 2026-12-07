@@ -2,9 +2,12 @@
 // (tests/rails/lane-home-isolation_test.ts) runs through the real lane runner to
 // see the runner report what a lane wrote into its isolated HOME. Two entries
 // at the top of HOME, one of them a directory.
+import process from "node:process";
+import { mkdir, writeFile } from "node:fs/promises";
+
 Deno.test("writes two entries into the isolated HOME", async () => {
-  const home = Deno.env.get("HOME")!;
-  await Deno.writeTextFile(`${home}/written-a`, "x");
-  await Deno.mkdir(`${home}/.written-dir`);
-  await Deno.writeTextFile(`${home}/.written-dir/b`, "x");
+  const home = process.env.HOME!;
+  await writeFile(`${home}/written-a`, "x");
+  await mkdir(`${home}/.written-dir`);
+  await writeFile(`${home}/.written-dir/b`, "x");
 });

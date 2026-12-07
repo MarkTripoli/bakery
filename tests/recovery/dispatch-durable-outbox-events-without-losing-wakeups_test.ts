@@ -1,4 +1,5 @@
 import { assertEquals, assertThrows } from "@std/assert";
+import process from "node:process";
 import {
   reserveProcessLoopbackPort,
   retryOnPortCollision,
@@ -8,6 +9,7 @@ import {
   openOutboxTestFixture,
   type OutboxTestFixture,
 } from "../helpers/outbox-fixture.ts";
+import { commandOutput } from "./child-process.ts";
 
 const secrets = {
   appPassword: "bakery-issue32-recovery-app",
@@ -96,15 +98,12 @@ async function runDocker(
   env: Record<string, string>,
   allowFailure = false,
 ): Promise<string> {
-  const result = await new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  const output = `${new TextDecoder().decode(result.stdout)}${
-    new TextDecoder().decode(result.stderr)
+  const result = await commandOutput("docker", args, {
+    cwd: process.cwd(),
+    env: { ...process.env, ...env },
+  });
+  const output = `${result.stdout.toString("utf8")}${
+    result.stderr.toString("utf8")
   }`;
   if (!allowFailure && !result.success) {
     throw new Error(`docker ${args.join(" ")} failed:\n${output}`);
@@ -117,15 +116,12 @@ async function runDockerCommand(
   env: Record<string, string>,
   allowFailure = false,
 ): Promise<string> {
-  const result = await new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  const output = `${new TextDecoder().decode(result.stdout)}${
-    new TextDecoder().decode(result.stderr)
+  const result = await commandOutput("docker", args, {
+    cwd: process.cwd(),
+    env: { ...process.env, ...env },
+  });
+  const output = `${result.stdout.toString("utf8")}${
+    result.stderr.toString("utf8")
   }`;
   if (!allowFailure && !result.success) {
     throw new Error(`docker ${args.join(" ")} failed:\n${output}`);
@@ -135,7 +131,7 @@ async function runDockerCommand(
 
 function recoveryEnvironment(): Record<string, string> {
   return {
-    ...Deno.env.toObject(),
+    ...process.env,
     BAKERY_ENV: "development",
     BAKERY_INNGEST_EVENT_KEY: secrets.eventKey,
     BAKERY_INNGEST_SIGNING_KEY: secrets.signingKey,
@@ -342,8 +338,9 @@ await response.text();
     "--use-aliases",
     "-T",
     "server",
-    "deno",
-    "eval",
+    "node",
+    "--input-type=module",
+    "--eval",
     script,
   ], env);
   return barrierId;
@@ -463,15 +460,16 @@ async function startConsumer(
   consumerName: string,
 ): Promise<void> {
   const script = `
-import { Inngest } from "npm:inngest@4.20.0";
-import { serve } from "npm:inngest@4.20.0/deno/fresh";
-import postgres from "npm:postgres@3.4.7";
+import { createServer } from "node:http";
+import { Inngest } from "inngest";
+import { serve } from "inngest/node";
+import pg from "pg";
 
-const bakery = postgres(${
+const bakery = new pg.Pool({ connectionString: ${
     JSON.stringify(
       `postgres://bakery:${secrets.bakeryPassword}@postgres:5432/bakery`,
     )
-  });
+  } });
 
 const inngest = new Inngest({
   id: ${JSON.stringify(consumerAppName)},
@@ -493,17 +491,19 @@ const consumer = inngest.createFunction(
     }
     await step.run("record-admission", async () => {
       console.log("INNGEST_CONSUMER_FUNCTION_INVOKED:" + event.data.eventId);
-      await bakery\`
-        insert into public.issue32_recovery_admissions (event_id)
-        values (\${event.data.eventId})\`;
+      await bakery.query(
+        "insert into public.issue32_recovery_admissions (event_id) values ($1)",
+        [event.data.eventId],
+      );
       console.log("INNGEST_CONSUMER_ADMISSION_RECORDED:" + event.data.eventId);
       return { eventId: event.data.eventId };
     });
     return await step.run("record-completion-barrier", async () => {
       const barrierId = "bakery-recovery-barrier-" + event.data.eventId;
-    await bakery\`
-      insert into public.issue32_recovery_barriers (barrier_id, target_event_id)
-        values (\${barrierId}, \${event.data.eventId})\`;
+      await bakery.query(
+        "insert into public.issue32_recovery_barriers (barrier_id, target_event_id) values ($1, $2)",
+        [barrierId, event.data.eventId],
+      );
       return { barrierId };
     });
   },
@@ -513,23 +513,21 @@ const handler = serve({
   functions: [consumer],
   serveOrigin: "http://server:8000",
 });
-const server = Deno.serve({ hostname: "0.0.0.0", port: 8000 }, async (request) => {
-  console.log("INNGEST_CONSUMER_REQUEST:" + request.method + ":" + new URL(request.url).pathname);
-  const response = await handler(request);
-  console.log("INNGEST_CONSUMER_RESPONSE:" + response.status);
-  return response;
+const server = createServer((request, response) => {
+  console.log("INNGEST_CONSUMER_REQUEST:" + request.method + ":" + new URL(request.url, "http://server:8000").pathname);
+  response.on("finish", () => console.log("INNGEST_CONSUMER_RESPONSE:" + response.statusCode));
+  handler(request, response);
 });
-await new Promise((resolve) => setTimeout(resolve, 1_000));
+await new Promise((resolve) => server.listen(8000, "0.0.0.0", resolve));
 const response = await fetch("http://server:8000/api/inngest", {
   method: "PUT",
 });
 const responseText = await response.text();
 if (!response.ok) {
   console.error("INNGEST_CONSUMER_REGISTRATION_FAILED:" + response.status + ":" + responseText);
-  Deno.exit(1);
+  process.exit(1);
 }
 console.log("INNGEST_CONSUMER_REGISTERED:" + responseText);
-await server.finished;
 `;
   await runDocker([
     ...compose,
@@ -538,7 +536,7 @@ await server.finished;
     "--no-deps",
     "--use-aliases",
     "--workdir",
-    "/tmp",
+    "/workspace/apps/server",
     "--name",
     consumerName,
     "-e",
@@ -546,9 +544,9 @@ await server.finished;
     "-e",
     `INNGEST_SIGNING_KEY=${secrets.signingKey}`,
     "server",
-    "deno",
-    "eval",
-    "--node-modules-dir=auto",
+    "node",
+    "--input-type=module",
+    "--eval",
     script,
   ], env);
 }
@@ -569,9 +567,9 @@ const config = readInngestEventConfig();
 const native = createInngestEventClient({ baseUrl: config.url, eventKey: config.eventKey });
 const engine = {
   async send(event, signal) {
-    if (${JSON.stringify(crashPoint)} === "before-admission") Deno.exit(137);
+    if (${JSON.stringify(crashPoint)} === "before-admission") process.exit(137);
     const result = await native.send(event, signal);
-    if (${JSON.stringify(crashPoint)} === "after-admission") Deno.exit(137);
+    if (${JSON.stringify(crashPoint)} === "after-admission") process.exit(137);
     return result;
   },
 };
@@ -585,8 +583,9 @@ console.error(JSON.stringify(summary));
 if (summary.claimed !== 1) throw new Error("RECOVERY_ROW_NOT_CLAIMED");
 await database.end();
 `;
-  const result = await new Deno.Command("docker", {
-    args: [
+  const result = await commandOutput(
+    "docker",
+    [
       ...compose,
       "run",
       "--rm",
@@ -601,19 +600,18 @@ await database.end();
       "-e",
       "BAKERY_INNGEST_LOCAL_COMPOSE=1",
       "server",
-      "deno",
-      "eval",
+      "node",
+      "--input-type=module",
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+      "--eval",
       script,
     ],
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+    { cwd: process.cwd(), env: { ...process.env, ...env } },
+  );
   return {
     code: result.code,
-    output: `${new TextDecoder().decode(result.stdout)}${
-      new TextDecoder().decode(result.stderr)
+    output: `${result.stdout.toString("utf8")}${
+      result.stderr.toString("utf8")
     }`,
   };
 }

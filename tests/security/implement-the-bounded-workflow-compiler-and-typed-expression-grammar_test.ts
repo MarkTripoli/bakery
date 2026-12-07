@@ -9,6 +9,7 @@ import {
   WORKFLOW_COMPILER_MESSAGES,
   type WorkflowCompilerDiagnostic,
 } from "../../packages/contracts/src/workflow-compiler/mod.ts";
+import { readdir, readFile } from "node:fs/promises";
 
 const SENTINEL = "SENTINEL-9f3a!@#$%^&*()secret";
 
@@ -166,15 +167,15 @@ const IMPORT_CALL_ALLOWLIST: readonly string[] = [];
 
 async function listSources(root: URL, prefix = ""): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(root)) {
-    if (entry.isDirectory) {
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
       files.push(
         ...await listSources(
           new URL(`${entry.name}/`, root),
           `${prefix}${entry.name}/`,
         ),
       );
-    } else if (entry.isFile && entry.name.endsWith(".ts")) {
+    } else if (entry.isFile() && entry.name.endsWith(".ts")) {
       files.push(`${prefix}${entry.name}`);
     }
   }
@@ -198,7 +199,7 @@ Deno.test("no dynamic code execution anywhere in the compiler module", async () 
   assert(files.includes("passes/flow.ts"), "scan must reach nested passes");
   assert(files.length >= 20, `scan saw only ${files.length} files`);
   for (const file of files) {
-    const source = await Deno.readTextFile(new URL(file, root));
+    const source = await readFile(new URL(file, root), "utf8");
     for (const pattern of forbidden) {
       const match = pattern.exec(source);
       if (match === null) continue;

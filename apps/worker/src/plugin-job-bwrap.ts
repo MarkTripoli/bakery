@@ -13,6 +13,15 @@ import type {
   PluginJobSpec,
   RunningPluginJob,
 } from "./plugin-job-runtime.ts";
+import {
+  holdsTypeScript,
+  runStripStep,
+  STRIP_LIMITS,
+  type StripRunner,
+  stripTypeScriptInBoundary,
+  TYPESCRIPT_HOOK_MOUNT,
+  withStrippedLoader,
+} from "./plugin-job-typescript.ts";
 
 /**
  * The bubblewrap containment runtime for plugin jobs (#29, B14.02, slice B).
@@ -155,6 +164,7 @@ export type BwrapRuntimeOptions = Readonly<{
   boundary?: typeof boundaryArgs;
   /** Host directories to hide beyond the defaults, such as the worker's state directory. */
   hide?: readonly string[];
+  stripRunner?: StripRunner;
 }>;
 
 type Output = { code: number; stdout: string; stderr: string };
@@ -248,27 +258,44 @@ export function createBwrapRuntime(
       return judgeProbeOutput("bwrap", probe.stdout);
     },
 
-    start(spec: PluginJobSpec): Promise<RunningPluginJob> {
-      return Promise.resolve(startProcessJob({
+    async start(spec: PluginJobSpec): Promise<RunningPluginJob> {
+      const stripped = spec.command[0] === "node" &&
+          await holdsTypeScript(spec.codeDir)
+        ? await stripTypeScriptInBoundary({
+          codeDir: spec.codeDir,
+          codeMount: BWRAP_CODE_MOUNT,
+          entry: (spec.command.at(-1) ?? "").slice(BWRAP_CODE_MOUNT.length + 1),
+          boundary: boundary(),
+          limitArgs: limitArgs(STRIP_LIMITS),
+          run: options.stripRunner ??
+            ((args, timeoutMs) => runStripStep(bin, args, timeoutMs)),
+        })
+        : null;
+      return startProcessJob({
         bin,
         args: [
           ...boundary(),
           "--ro-bind",
-          spec.codeDir,
+          stripped?.codeDir ?? spec.codeDir,
           BWRAP_CODE_MOUNT,
+          ...(stripped
+            ? ["--ro-bind", stripped.hookDir, TYPESCRIPT_HOOK_MOUNT]
+            : []),
           "--chdir",
           BWRAP_CODE_MOUNT,
           "--",
           ...limitArgs(spec.limits),
-          ...withoutJit(spec.command),
+          ...withoutJit(
+            stripped ? withStrippedLoader(spec.command) : spec.command,
+          ),
         ],
         limits: spec.limits,
-        // The client itself starts with only a path to find `prlimit` by.
         env: { PATH: process.env.PATH ?? JOB_PATH },
-        // `--die-with-parent` and the PID namespace end the job with the
-        // client; nothing else outlives it.
-        cleanup: () => Promise.resolve({ oomKilled: false }),
-      }));
+        cleanup: async () => {
+          await stripped?.remove();
+          return { oomKilled: false };
+        },
+      });
     },
   };
 }

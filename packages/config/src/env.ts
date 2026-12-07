@@ -1353,6 +1353,7 @@ export const REPOSITORY_INSPECTION_LIMITS = Object.freeze({
 export const REPOSITORY_INSPECTION_EXECUTABLES = Object.freeze({
   git: "/usr/bin/git",
   node: "/usr/bin/node",
+  deno: "/usr/bin/deno",
 });
 
 /** How draft isolation starts its worker; see apps/server/src/modules/knowledge/draft-isolation.ts. */

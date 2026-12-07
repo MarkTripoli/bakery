@@ -34,6 +34,21 @@ import {
   COORDINATOR_TURN_ACTION,
 } from "../../packages/contracts/src/coordinator-turn.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import process from "node:process";
+import { rmSync } from "node:fs";
+import { execFile, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
+import { isNotFound } from "@bakery/config/process";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -103,19 +118,19 @@ async function fakeClaude(
   launchMarker?: string,
 ): Promise<string> {
   const authSource = `${dir}/auth-source`;
-  await Deno.mkdir(authSource, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(authSource, { recursive: true, mode: 0o700 });
+  await writeFile(
     `${authSource}/.credentials.json`,
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
   const path = `${dir}/fake-claude`;
-  await Deno.writeTextFile(
+  await writeFile(
     path,
     `#!/bin/sh\n${
       launchMarker === undefined ? "" : `: > '${launchMarker}'\n`
     }${FAKE_CLAUDE_VERSION_PRELUDE}\n${body}\n`,
   );
-  await Deno.chmod(path, 0o755);
+  await chmod(path, 0o755);
   return path;
 }
 
@@ -154,12 +169,12 @@ function executorFor(
 
 async function syntheticAuthSource(dir: string): Promise<string> {
   const source = `${dir}/auth-source`;
-  await Deno.mkdir(source, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(source, { recursive: true, mode: 0o700 });
+  await writeFile(
     source + "/.credentials.json",
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
-  await Deno.writeTextFile(source + "/not-allowlisted.txt", "must-not-copy");
+  await writeFile(source + "/not-allowlisted.txt", "must-not-copy");
   return source;
 }
 async function writeCheckpointSidecar(
@@ -175,14 +190,14 @@ async function writeCheckpointSidecar(
     readonly harnessVersion?: string;
   },
 ): Promise<void> {
-  await Deno.mkdir(statePath, { recursive: true, mode: 0o700 });
+  await mkdir(statePath, { recursive: true, mode: 0o700 });
   const nativeFileSha256 = value.nativeFile
     ? value.nativeFileSha256 ??
       await sha256Hex(
-        await Deno.readFile(`${statePath}/${value.nativeFile}`),
+        await readFile(`${statePath}/${value.nativeFile}`),
       )
     : value.nativeFileSha256;
-  await Deno.writeTextFile(
+  await writeFile(
     `${statePath}/.bakery-checkpoint.json`,
     JSON.stringify({
       schemaVersion: 1,
@@ -207,8 +222,8 @@ async function assertNativeResumeStartsFresh(
   const repositoryId = input.repositoryId as string;
   const statePath =
     `${scratch.dir}/state/claude-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}`;
-  await Deno.mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
+  await writeFile(
     `${statePath}/projects/retained.jsonl`,
     nativeText,
   );
@@ -245,16 +260,17 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     authSourceDir: authSource,
   }).execute(value, new AbortController().signal);
   assertEquals(outcome.status, "completed");
-  assertFalse((await Deno.readTextFile(argsPath)).includes("--resume"));
+  assertFalse((await readFile(argsPath, "utf8")).includes("--resume"));
 }
 
 async function gitHead(dir: string): Promise<string> {
-  const result = await new Deno.Command("git", {
-    args: ["-C", dir, "rev-parse", "HEAD"],
-    stdout: "piped",
-  }).output();
-  if (!result.success) throw new Error("GIT_HEAD_READ_FAILED");
-  return new TextDecoder().decode(result.stdout).trim();
+  const { stdout } = await promisify(execFile)("git", [
+    "-C",
+    dir,
+    "rev-parse",
+    "HEAD",
+  ]);
+  return stdout.trim();
 }
 function outputBinding(attemptId: string): WorkerOutputBinding {
   const id = () => crypto.randomUUID();
@@ -296,7 +312,7 @@ async function nativeCaptureFixture(
   spool: EventSpool;
   capture: NativeOutputCapture;
 }> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-claude-native-capture-",
   });
   const spool = await EventSpool.open({
@@ -383,7 +399,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       "CLAUDE_CODE_OAUTH_TOKEN",
       "ANTHROPIC_API_KEY",
     ];
-    for (const name of parentNames) Deno.env.set(name, "secret-value");
+    for (const name of parentNames) process.env[name] = "secret-value";
     try {
       const value = await assignment();
       const outcome = await executorFor(scratch.dir, fake).execute(
@@ -392,7 +408,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       );
       assertEquals(outcome.status, "completed");
       const variables = Object.fromEntries(
-        (await Deno.readTextFile(envDump)).trim().split("\n").map((line) => {
+        (await readFile(envDump, "utf8")).trim().split("\n").map((line) => {
           const index = line.indexOf("=");
           return [line.slice(0, index), line.slice(index + 1)];
         }),
@@ -408,7 +424,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       // The child never inherits the operator HOME (#418).
       assertEquals(variables.HOME, `${attemptRoot}/home`);
     } finally {
-      for (const name of parentNames) Deno.env.delete(name);
+      for (const name of parentNames) delete process.env[name];
     }
   },
 });
@@ -430,32 +446,32 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     const harnessRoot = `${scratch.dir}/state/claude-harness`;
     const staleDir = `${harnessRoot}/stale-attempt`;
     const sessionsDir = `${harnessRoot}/sessions`;
-    await Deno.mkdir(staleDir, { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(`${staleDir}/.credentials.json`, "stale-oauth");
-    await Deno.mkdir(sessionsDir, { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(`${sessionsDir}/keep.txt`, "keep");
+    await mkdir(staleDir, { recursive: true, mode: 0o700 });
+    await writeFile(`${staleDir}/.credentials.json`, "stale-oauth");
+    await mkdir(sessionsDir, { recursive: true, mode: 0o700 });
+    await writeFile(`${sessionsDir}/keep.txt`, "keep");
     const outcome = await executorFor(scratch.dir, fake, 5_000, {
       authSourceDir: authSource,
     }).execute(value, new AbortController().signal);
     assertEquals(outcome.status, "completed");
     const configDir = `${harnessRoot}/${value.attemptId}`;
     assertEquals(
-      await Deno.readTextFile(`${scratch.dir}/observed-auth`),
+      await readFile(`${scratch.dir}/observed-auth`, "utf8"),
       SYNTHETIC_CLAUDE_CREDENTIALS,
     );
     assertFalse(
-      await Deno.stat(configDir).then(
+      await stat(configDir).then(
         () => true,
         () => false,
       ),
     );
     assertFalse(
-      await Deno.stat(staleDir).then(
+      await stat(staleDir).then(
         () => true,
         () => false,
       ),
     );
-    assertEquals(await Deno.readTextFile(`${sessionsDir}/keep.txt`), "keep");
+    assertEquals(await readFile(`${sessionsDir}/keep.txt`, "utf8"), "keep");
   },
 });
 
@@ -477,7 +493,7 @@ Deno.test({
       "CLAUDE_HARNESS_INPUT_INVALID",
     );
     assertFalse(
-      await Deno.stat(`${scratch.dir}/state/escape`).then(
+      await stat(`${scratch.dir}/state/escape`).then(
         () => true,
         () => false,
       ),
@@ -495,8 +511,8 @@ Deno.test({
       );
       const authSource = `${scratch.dir}/configured-auth`;
       if (mode === "missing-credentials") {
-        await Deno.mkdir(authSource, { recursive: true, mode: 0o700 });
-        await Deno.writeTextFile(`${authSource}/settings.json`, "{}");
+        await mkdir(authSource, { recursive: true, mode: 0o700 });
+        await writeFile(`${authSource}/settings.json`, "{}");
       }
       const marker = `${scratch.dir}/child-launched`;
       const fake = await fakeClaude(
@@ -518,7 +534,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       assertEquals(fault.status, 503);
       assertEquals(fault.retryable, false);
       assertFalse(
-        await Deno.stat(marker).then(
+        await stat(marker).then(
           () => true,
           () => false,
         ),
@@ -538,7 +554,7 @@ Deno.test({
       "bakery-claude-production-grants-",
     );
     const home = `${scratch.dir}/home`;
-    await Deno.mkdir(`${home}/.claude`, { recursive: true, mode: 0o700 });
+    await mkdir(`${home}/.claude`, { recursive: true, mode: 0o700 });
     const marker = `${scratch.dir}/production-child-launched`;
     const fake = await fakeClaude(
       scratch.dir,
@@ -558,13 +574,13 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       BAKERY_CLAUDE_HARNESS_EXECUTABLE: fake,
       HOME: home,
     };
-    const grants = readWorkerLaunchPermissions(environment, Deno.cwd());
+    const grants = readWorkerLaunchPermissions(environment, process.cwd());
     const scriptPath = `${scratch.dir}/production-launch-test.ts`;
     const adapterUrl = new URL(
       "../../apps/worker/src/claude-harness.ts",
       import.meta.url,
     ).href;
-    await Deno.writeTextFile(
+    await writeFile(
       scriptPath,
       `
 import { createClaudeHarnessExecutor } from ${JSON.stringify(adapterUrl)};
@@ -589,12 +605,12 @@ console.log(JSON.stringify({ outcome, publications }));
 `,
     );
     const command = new Deno.Command(Deno.execPath(), {
-      cwd: Deno.cwd(),
+      cwd: process.cwd(),
       args: [
         "run",
         "--no-prompt",
         "--no-check",
-        `--config=${Deno.cwd()}/deno.json`,
+        `--config=${process.cwd()}/deno.json`,
         `--allow-read=${[...grants.read, scratch.dir].join(",")}`,
         `--allow-write=${grants.write.join(",")}`,
         `--allow-net=${grants.net.join(",")}`,
@@ -617,7 +633,7 @@ console.log(JSON.stringify({ outcome, publications }));
     );
     assertEquals(payload.publications, 0);
     assertFalse(
-      await Deno.stat(marker).then(
+      await stat(marker).then(
         () => true,
         () => false,
       ),
@@ -696,7 +712,7 @@ printf '%s\\n' '{"type":"assistant","message":"late"}'`,
       assertEquals(publicationCount.count, 0);
       assertEquals(await gitHead(scratch.dir), beforeHead);
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true });
+      await rm(fixture.directory, { recursive: true });
     }
   },
 });
@@ -765,7 +781,7 @@ printf '%s' '${record}'`,
       assertEquals(publicationCount.count, 0);
       assertEquals(await gitHead(scratch.dir), beforeHead);
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true });
+      await rm(fixture.directory, { recursive: true });
     }
   },
 });
@@ -774,7 +790,7 @@ const oauthSources: string[] = [];
 globalThis.addEventListener("unload", () => {
   for (const source of oauthSources) {
     try {
-      Deno.removeSync(source, { recursive: true });
+      rmSync(source, { recursive: true });
     } catch {
       // Already removed.
     }
@@ -786,9 +802,9 @@ async function oauthAuthSource(
   accessToken: string,
   refreshToken: string,
 ): Promise<string> {
-  const source = await Deno.makeTempDir({ prefix: "bakery-claude-oauth-src-" });
+  const source = await makeTempDir({ prefix: "bakery-claude-oauth-src-" });
   oauthSources.push(source);
-  await Deno.writeTextFile(
+  await writeFile(
     `${source}/.credentials.json`,
     JSON.stringify({ claudeAiOauth: { accessToken, refreshToken } }),
   );
@@ -838,7 +854,7 @@ printf 'err %s %s\\n' '${access}' '${refresh}' >&2`,
         await fixture.capture.finish();
         return JSON.stringify(fixture.spool.records());
       } finally {
-        await Deno.remove(fixture.directory, { recursive: true });
+        await rm(fixture.directory, { recursive: true });
       }
     };
     const control = await run(false);
@@ -900,7 +916,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-claude-oauth-none-");
-    const empty = await Deno.makeTempDir({ prefix: "bakery-claude-empty-" });
+    const empty = await makeTempDir({ prefix: "bakery-claude-empty-" });
     oauthSources.push(empty);
     const fake = await fakeClaude(scratch.dir, "exit 0");
     const value = await assignment();
@@ -921,7 +937,7 @@ Deno.test({
       "CLAUDE_HARNESS_CREDENTIAL_UNAVAILABLE",
     );
     // An unparseable credentials file fails the hook closed.
-    await Deno.writeTextFile(`${empty}/.credentials.json`, "not json");
+    await writeFile(`${empty}/.credentials.json`, "not json");
     await assertRejects(
       () => executor.credentialRedactionSecrets!(value),
       Error,
@@ -1013,7 +1029,7 @@ sleep 60`,
       assertEquals(publicationCount.count, 0);
       assertEquals(await gitHead(scratch.dir), beforeHead);
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true });
+      await rm(fixture.directory, { recursive: true });
     }
   },
 });
@@ -1067,7 +1083,7 @@ Deno.test({
       assert(depth.records <= NATIVE_OUTPUT_LIMITS.outstandingRecords);
       assert(depth.bytes <= NATIVE_OUTPUT_LIMITS.outstandingBytes);
       const persistedBeforeDrain = JSON.parse(
-        await Deno.readTextFile(fixture.spool.path),
+        await readFile(fixture.spool.path, "utf8"),
       ) as Record<string, unknown>;
       const persistedRecords = persistedBeforeDrain.records;
       assert(Array.isArray(persistedRecords));
@@ -1125,7 +1141,7 @@ Deno.test({
       });
       assertEquals(result.type, "result");
     } finally {
-      await Deno.remove(fixture.directory, { recursive: true });
+      await rm(fixture.directory, { recursive: true });
     }
   },
 });
@@ -1151,7 +1167,7 @@ Deno.test({
     const deadline = Date.now() + 5_000;
     while (Date.now() < deadline) {
       try {
-        await Deno.stat(marker);
+        await stat(marker);
         break;
       } catch {
         const { promise, resolve } = Promise.withResolvers<void>();
@@ -1159,7 +1175,7 @@ Deno.test({
         await promise;
       }
     }
-    await Deno.stat(marker);
+    await stat(marker);
     const second = await executor.execute(
       await assignment(),
       new AbortController().signal,
@@ -1174,12 +1190,11 @@ Deno.test({
     controller.abort();
     assertEquals((await first).status, "canceled");
     assertEquals(await gitHead(scratch.dir), beforeHead);
-    const childCheck = await new Deno.Command("kill", {
-      args: ["-0", (await Deno.readTextFile(childPid)).trim()],
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    assertFalse(childCheck.success);
+    const childCheck = spawnSync("kill", [
+      "-0",
+      (await readFile(childPid, "utf8")).trim(),
+    ], { stdio: "ignore" });
+    assertEquals(childCheck.status, 1);
   },
 });
 
@@ -1258,7 +1273,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       new AbortController().signal,
     );
     assertEquals(outcome.status, "completed");
-    assertFalse((await Deno.readTextFile(argsPath)).includes("--resume"));
+    assertFalse((await readFile(argsPath, "utf8")).includes("--resume"));
   },
 });
 
@@ -1293,7 +1308,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     const statePath =
       `${scratch.dir}/state/claude-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}`;
     assertEquals(
-      await Deno.readTextFile(`${statePath}/projects/retained.jsonl`),
+      await readFile(`${statePath}/projects/retained.jsonl`, "utf8"),
       `${nativeRecord}\n`,
     );
     const nativeFileSha256 = await sha256Hex(
@@ -1301,7 +1316,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     );
     assertEquals(
       JSON.parse(
-        await Deno.readTextFile(`${statePath}/.bakery-checkpoint.json`),
+        await readFile(`${statePath}/.bakery-checkpoint.json`, "utf8"),
       ),
       {
         schemaVersion: 1,
@@ -1338,9 +1353,9 @@ Deno.test({
       checkpointToken: "checkpoint-1",
       worktreeRevision: baseSha,
     });
-    await Deno.writeTextFile(`${statePath}/settings.json`, "{}");
-    await Deno.mkdir(`${statePath}/todos`, { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(`${statePath}/todos/unrelated.json`, "[]");
+    await writeFile(`${statePath}/settings.json`, "{}");
+    await mkdir(`${statePath}/todos`, { recursive: true, mode: 0o700 });
+    await writeFile(`${statePath}/todos/unrelated.json`, "[]");
     value.currentCheckpoints = [{
       agentSessionId: value.agentSessionId,
       nativeSessionId: SESSION_ID,
@@ -1363,7 +1378,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       authSourceDir: authSource,
     }).execute(value, new AbortController().signal);
     assertEquals(outcome.status, "completed");
-    assertFalse((await Deno.readTextFile(argsPath)).includes("--resume"));
+    assertFalse((await readFile(argsPath, "utf8")).includes("--resume"));
   },
 });
 
@@ -1450,10 +1465,10 @@ Deno.test({
     const repositoryId = input.repositoryId as string;
     const statePath =
       `${scratch.dir}/state/claude-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}`;
-    await Deno.mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
+    await mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
     const nativeRecord = nativeSessionRecord();
     const nativeFile = `${statePath}/projects/retained.jsonl`;
-    await Deno.writeTextFile(nativeFile, `${nativeRecord}\n`);
+    await writeFile(nativeFile, `${nativeRecord}\n`);
     await writeCheckpointSidecar(statePath, {
       repositoryId,
       agentSessionId: value.agentSessionId!,
@@ -1484,7 +1499,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       authSourceDir: authSource,
     }).execute(value, new AbortController().signal);
     assertEquals(outcome.status, "completed");
-    assertFalse((await Deno.readTextFile(argsPath)).includes("--resume"));
+    assertFalse((await readFile(argsPath, "utf8")).includes("--resume"));
   },
 });
 
@@ -1500,9 +1515,9 @@ Deno.test({
     const repositoryId = input.repositoryId as string;
     const statePath =
       `${scratch.dir}/state/claude-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}`;
-    await Deno.mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
+    await mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
     const nativeRecord = nativeSessionRecord();
-    await Deno.writeTextFile(
+    await writeFile(
       `${statePath}/projects/retained.jsonl`,
       `${nativeRecord}\n`,
     );
@@ -1556,13 +1571,13 @@ Deno.test({
     const repositoryId = input.repositoryId as string;
     const statePath =
       `${scratch.dir}/state/claude-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}`;
-    await Deno.mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(
+    await mkdir(`${statePath}/projects`, { recursive: true, mode: 0o700 });
+    await writeFile(
       `${statePath}/.credentials.json`,
       "synthetic-resume-oauth",
     );
     const nativeRecord = nativeSessionRecord();
-    await Deno.writeTextFile(
+    await writeFile(
       `${statePath}/projects/retained.jsonl`,
       `${nativeRecord}\n`,
     );
@@ -1574,7 +1589,7 @@ Deno.test({
       worktreeRevision: baseSha,
       nativeFile: "projects/retained.jsonl",
     });
-    await Deno.writeTextFile(`${statePath}/ignored.txt`, "must-not-copy");
+    await writeFile(`${statePath}/ignored.txt`, "must-not-copy");
     const checkpoint = {
       agentSessionId: value.agentSessionId,
       nativeSessionId: SESSION_ID,
@@ -1605,19 +1620,19 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
       new AbortController().signal,
     );
     assertEquals(outcome.status, "completed");
-    assert((await Deno.readTextFile(argsPath)).includes("--resume\n"));
+    assert((await readFile(argsPath, "utf8")).includes("--resume\n"));
     const attemptConfig =
       `${scratch.dir}/state/claude-harness/${value.attemptId}`;
     assertEquals(
-      await Deno.readTextFile(`${scratch.dir}/observed-resume-auth`),
+      await readFile(`${scratch.dir}/observed-resume-auth`, "utf8"),
       SYNTHETIC_CLAUDE_CREDENTIALS,
     );
     assertEquals(
-      await Deno.readTextFile(`${scratch.dir}/observed-resume-native`),
+      await readFile(`${scratch.dir}/observed-resume-native`, "utf8"),
       `${nativeRecord}\n`,
     );
     assertFalse(
-      await Deno.stat(attemptConfig).then(
+      await stat(attemptConfig).then(
         () => true,
         () => false,
       ),
@@ -1633,8 +1648,8 @@ Deno.test({
       "bakery-claude-commit-",
     );
     const hook = `${commitScratch.dir}/.git/hooks/pre-commit`;
-    await Deno.writeTextFile(hook, "#!/bin/sh\nexit 1\n");
-    await Deno.chmod(hook, 0o755);
+    await writeFile(hook, "#!/bin/sh\nexit 1\n");
+    await chmod(hook, 0o755);
     const commitFake = await fakeClaude(
       commitScratch.dir,
       `printf '%s\\n' changed > '${commitScratch.dir}/patch.txt'
@@ -1681,12 +1696,13 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
 const PATCH_CANARY = "canary-secret-Zq81xPLm47vN";
 
 async function gitStatusPorcelain(dir: string): Promise<string> {
-  const result = await new Deno.Command("git", {
-    args: ["-C", dir, "status", "--porcelain"],
-    stdout: "piped",
-  }).output();
-  if (!result.success) throw new Error("GIT_STATUS_READ_FAILED");
-  return new TextDecoder().decode(result.stdout);
+  const { stdout } = await promisify(execFile)("git", [
+    "-C",
+    dir,
+    "status",
+    "--porcelain",
+  ], { maxBuffer: Infinity });
+  return stdout;
 }
 
 async function runPatchCanary(
@@ -1785,9 +1801,9 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertEquals(publicationCount.count, 0);
   let started = "";
   try {
-    started = await Deno.readTextFile(marker);
+    started = await readFile(marker, "utf8");
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!isNotFound(error)) throw error;
   }
   assertEquals(started, "");
   assertEquals(await gitHead(scratch.dir), beforeHead);
@@ -1800,7 +1816,7 @@ Deno.test({
   fn: () =>
     runDirtyWorktree(
       "bakery-claude-dirty-tracked-",
-      (dir) => Deno.writeTextFile(`${dir}/notes.txt`, "edited leftover\n"),
+      (dir) => writeFile(`${dir}/notes.txt`, "edited leftover\n"),
     ),
 });
 
@@ -1810,7 +1826,7 @@ Deno.test({
   fn: () =>
     runDirtyWorktree(
       "bakery-claude-dirty-untracked-",
-      (dir) => Deno.writeTextFile(`${dir}/leftover-new.txt`, "leftover\n"),
+      (dir) => writeFile(`${dir}/leftover-new.txt`, "leftover\n"),
     ),
 });
 
@@ -1821,14 +1837,14 @@ async function coordinatorSecurityRun(
   options: { readonly timeLimitMs?: number; readonly signal?: AbortSignal } =
     {},
 ) {
-  await Deno.mkdir(`${auxDir}/auth-source`, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(`${auxDir}/auth-source`, { recursive: true, mode: 0o700 });
+  await writeFile(
     `${auxDir}/auth-source/.credentials.json`,
     "synthetic-oauth",
   );
   const fake = `${auxDir}/fake-claude`;
-  await Deno.writeTextFile(fake, `#!/bin/sh\n${body}\n`);
-  await Deno.chmod(fake, 0o755);
+  await writeFile(fake, `#!/bin/sh\n${body}\n`);
+  await chmod(fake, 0o755);
   const input = buildCoordinatorTurnJobInput({
     turnId: crypto.randomUUID(),
     conversationId: crypto.randomUUID(),
@@ -1870,7 +1886,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-coord-sec-repo-");
-    const aux = await Deno.makeTempDir({ prefix: "bakery-coord-sec-aux-" });
+    const aux = await makeTempDir({ prefix: "bakery-coord-sec-aux-" });
     const dump = `${aux}/dump.txt`;
     const parentNames = [
       "BAKERY_WORKER_ENROLLMENT_TOKEN",
@@ -1878,7 +1894,7 @@ Deno.test({
       "CLAUDE_CODE_OAUTH_TOKEN",
       "ANTHROPIC_API_KEY",
     ];
-    for (const name of parentNames) Deno.env.set(name, "secret-value");
+    for (const name of parentNames) process.env[name] = "secret-value";
     try {
       const { outcome } = await coordinatorSecurityRun(
         scratch.dir,
@@ -1891,7 +1907,7 @@ ${COORDINATOR_STREAM}`,
       );
       assertEquals(outcome.status, "completed");
       const variables = Object.fromEntries(
-        (await Deno.readTextFile(`${dump}.env`)).trim().split("\n").map(
+        (await readFile(`${dump}.env`, "utf8")).trim().split("\n").map(
           (line) => {
             const index = line.indexOf("=");
             return [line.slice(0, index), line.slice(index + 1)];
@@ -1903,29 +1919,29 @@ ${COORDINATOR_STREAM}`,
       }
       assertEquals(variables.CLAUDE_CODE_OAUTH_TOKEN, undefined);
       assertEquals(variables.ANTHROPIC_API_KEY, undefined);
-      const repoReal = await Deno.realPath(scratch.dir);
-      const configDir = await Deno.readTextFile(`${dump}.config`);
+      const repoReal = await realpath(scratch.dir);
+      const configDir = await readFile(`${dump}.config`, "utf8");
       // The attempt root (config dir and child HOME) is removed after the
       // run, so resolve the nearest surviving ancestor instead.
       let ancestor = configDir.slice(0, configDir.lastIndexOf("/"));
-      while (!(await Deno.stat(ancestor).then(() => true, () => false))) {
+      while (!(await stat(ancestor).then(() => true, () => false))) {
         ancestor = ancestor.slice(0, ancestor.lastIndexOf("/"));
       }
-      const configParent = await Deno.realPath(ancestor);
+      const configParent = await realpath(ancestor);
       assert(
         configParent !== repoReal && !configParent.startsWith(`${repoReal}/`),
         `config dir ${configParent} is inside ${repoReal}`,
       );
       assertEquals(
-        await Deno.readTextFile(`${dump}.cred`),
+        await readFile(`${dump}.cred`, "utf8"),
         "synthetic-oauth",
       );
-      const args = (await Deno.readTextFile(`${dump}.args`)).split("\n");
+      const args = (await readFile(`${dump}.args`, "utf8")).split("\n");
       assertFalse(args.includes("--add-dir"));
       assert(args.includes("--restricted"));
       assert(args.includes("--strict-mcp-config"));
     } finally {
-      for (const name of parentNames) Deno.env.delete(name);
+      for (const name of parentNames) delete process.env[name];
     }
   },
 });
@@ -1936,7 +1952,7 @@ Deno.test({
   ...RUN_PERMISSIONS,
   fn: async () => {
     const scratch = await prepareScratchRepository("bakery-coord-sec2-repo-");
-    const aux = await Deno.makeTempDir({ prefix: "bakery-coord-sec2-aux-" });
+    const aux = await makeTempDir({ prefix: "bakery-coord-sec2-aux-" });
     const leaked = await coordinatorSecurityRun(
       scratch.dir,
       aux,
@@ -1948,7 +1964,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     assertFalse(faultText.includes("synthetic-oauth"));
     assertFalse(faultText.includes("sk-ant-leak"));
 
-    const aux2 = await Deno.makeTempDir({ prefix: "bakery-coord-sec3-aux-" });
+    const aux2 = await makeTempDir({ prefix: "bakery-coord-sec3-aux-" });
     const timed = await coordinatorSecurityRun(
       scratch.dir,
       aux2,
@@ -1963,10 +1979,10 @@ wait`,
       (timed.outcome.fault as Record<string, unknown>).code,
       "CLAUDE_COORDINATOR_TIMEOUT",
     );
-    const pid = (await Deno.readTextFile(`${aux2}/child.pid`)).trim();
+    const pid = (await readFile(`${aux2}/child.pid`, "utf8")).trim();
     let alive = true;
     for (let attempt = 0; attempt < 20 && alive; attempt++) {
-      alive = await Deno.stat(`/proc/${pid}`).then(() => true, () => false);
+      alive = await stat(`/proc/${pid}`).then(() => true, () => false);
       if (alive) await new Promise((resolve) => setTimeout(resolve, 50));
     }
     assertFalse(alive, "background child survived the process-group kill");
@@ -2012,7 +2028,7 @@ printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
     );
     const emptyAuth = `${scratch.dir}/no-login`;
-    await Deno.mkdir(emptyAuth, { mode: 0o700 });
+    await mkdir(emptyAuth, { mode: 0o700 });
     const key = `sk-ant-fixture-${crypto.randomUUID()}`;
     const reads: string[] = [];
     const value = await meteredAssignment();
@@ -2029,11 +2045,11 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     assertEquals(await executor.credentialRedactionSecrets?.(value), [key]);
     const outcome = await executor.execute(value, new AbortController().signal);
     assertEquals(outcome.status, "completed");
-    const variables = readEnvDump(await Deno.readTextFile(envDump));
+    const variables = readEnvDump(await readFile(envDump, "utf8"));
     assertEquals(variables.ANTHROPIC_API_KEY, key);
     assertEquals(variables.CLAUDE_CODE_OAUTH_TOKEN, undefined);
     assertFalse(
-      (await Deno.readTextFile(`${scratch.dir}/config-listing`)).includes(
+      (await readFile(`${scratch.dir}/config-listing`, "utf8")).includes(
         ".credentials.json",
       ),
     );
@@ -2057,7 +2073,7 @@ Deno.test({
     });
     const outcome = await executor.execute(value, new AbortController().signal);
     assertEquals(outcome.status, "failed");
-    await assertRejects(() => Deno.stat(launched), Deno.errors.NotFound);
+    assert(isNotFound(await assertRejects(() => stat(launched))));
   },
 });
 
@@ -2087,7 +2103,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     assertEquals(outcome.status, "completed");
     assertFalse(asked);
     assertEquals(
-      readEnvDump(await Deno.readTextFile(envDump)).ANTHROPIC_API_KEY,
+      readEnvDump(await readFile(envDump, "utf8")).ANTHROPIC_API_KEY,
       undefined,
     );
   },
@@ -2123,7 +2139,7 @@ printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","
     });
     assertFalse(result.kind === "credential_unavailable");
     assertEquals(
-      readEnvDump(await Deno.readTextFile(envDump)).ANTHROPIC_API_KEY,
+      readEnvDump(await readFile(envDump, "utf8")).ANTHROPIC_API_KEY,
       key,
     );
   },

@@ -32,6 +32,10 @@ import {
 } from "../fixtures/remote-skill-source.ts";
 import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
 import { SERVER_GIT_LAUNCHER } from "../../apps/server/src/platform/server-exec.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { serve as serveHttp } from "../../apps/server/src/platform/http-serve.ts";
 
 const encoder = new TextEncoder();
 const locator = "http://127.0.0.1:43127/source";
@@ -117,13 +121,11 @@ async function expectSourceError(
   assertEquals(error.code, code);
 }
 
-async function processesNaming(text: string): Promise<string> {
-  const found = await new Deno.Command("/usr/bin/pgrep", {
-    args: ["-af", text],
-    stdout: "piped",
-    stderr: "null",
-  }).output();
-  return new TextDecoder().decode(found.stdout).trim();
+function processesNaming(text: string): string {
+  const found = spawnSync("/usr/bin/pgrep", ["-af", text], {
+    encoding: "utf8",
+  });
+  return found.stdout.trim();
 }
 
 Deno.test("a git fetch that times out leaves no git process behind, under the server's own run grant", async () => {
@@ -132,16 +134,15 @@ Deno.test("a git fetch that times out leaves no git process behind, under the se
   const hold = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
+  const server = await serveHttp(
+    { hostname: "127.0.0.1", port: 0 },
     async () => {
       held.push(hold);
       await hold;
       return new Response(null, { status: 503 });
     },
   );
-  const url =
-    `http://127.0.0.1:${server.addr.port}/hung-${crypto.randomUUID()}.git`;
+  const url = `http://127.0.0.1:${server.port}/hung-${crypto.randomUUID()}.git`;
   try {
     const child = await new Deno.Command(Deno.execPath(), {
       args: [
@@ -166,7 +167,7 @@ Deno.test("a git fetch that times out leaves no git process behind, under the se
       new TextDecoder().decode(child.stderr),
     );
     await new Promise((resolve) => setTimeout(resolve, 1_000));
-    assertEquals(await processesNaming(url), "");
+    assertEquals(processesNaming(url), "");
   } finally {
     release();
     await server.shutdown();
@@ -488,9 +489,12 @@ Deno.test("a branch or tag the Git server does not have fails at once as not fou
     } finally {
       await refusing.close();
     }
-    const closed = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-    const deadPort = (closed.addr as Deno.NetAddr).port;
-    closed.close();
+    const closed = await serveHttp(
+      { hostname: "127.0.0.1", port: 0 },
+      () => new Response(),
+    );
+    const deadPort = closed.port;
+    await closed.shutdown();
     await expectSourceError(
       () =>
         adapter.fetchPinnedSource({
@@ -769,29 +773,27 @@ Deno.test("gzip USTAR rejects manifest, entry, count, type, collision, and end v
 async function archiveWithTool(
   build: (directory: string) => string[] | Promise<string[]>,
 ): Promise<Uint8Array> {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-74-tar-" });
+  const directory = await makeTempDir({ prefix: "bakery-74-tar-" });
   try {
     const top = `${directory}/my-skill-0a1b2c3`;
-    await Deno.mkdir(`${top}/references/${"deep".repeat(30)}`, {
+    await mkdir(`${top}/references/${"deep".repeat(30)}`, {
       recursive: true,
     });
-    await Deno.writeTextFile(`${top}/manifest.json`, "{}");
-    await Deno.writeTextFile(`${top}/SKILL.md`, "# Skill\n");
-    await Deno.writeTextFile(
+    await writeFile(`${top}/manifest.json`, "{}");
+    await writeFile(`${top}/SKILL.md`, "# Skill\n");
+    await writeFile(
       `${top}/references/${"deep".repeat(30)}/notes.md`,
       "notes\n",
     );
     const [command, ...args] = await build(directory);
-    const made = await new Deno.Command(command, {
-      args,
+    const made = spawnSync(command, args, {
       cwd: directory,
-      stdout: "null",
-      stderr: "piped",
-    }).output();
-    assertEquals(made.success, true, new TextDecoder().decode(made.stderr));
-    return await Deno.readFile(`${directory}/out.tar.gz`);
+      encoding: "utf8",
+    });
+    assertEquals(made.status, 0, made.stderr);
+    return await readFile(`${directory}/out.tar.gz`);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }
 
@@ -812,7 +814,7 @@ Deno.test("ordinary tar.gz archives inventory without their shared top folder: G
     "out.tar.gz",
     "my-skill-0a1b2c3",
   ]);
-  const git = await archiveWithTool(async (directory) => {
+  const git = await archiveWithTool((directory) => {
     const top = `${directory}/my-skill-0a1b2c3`;
     for (
       const args of [
@@ -829,8 +831,7 @@ Deno.test("ordinary tar.gz archives inventory without their shared top folder: G
         ],
       ]
     ) {
-      const step = await new Deno.Command("git", { args, cwd: top }).output();
-      assertEquals(step.success, true);
+      assertEquals(spawnSync("git", args, { cwd: top }).status, 0);
     }
     return [
       "git",
@@ -865,7 +866,7 @@ Deno.test("ordinary tar.gz archives inventory without their shared top folder: G
 
 Deno.test("ordinary archives QA found refused or emptied now inventory as expected", async () => {
   const accented = await archiveWithTool(async (directory) => {
-    await Deno.writeTextFile(
+    await writeFile(
       `${directory}/my-skill-0a1b2c3/résumé-übersicht.md`,
       "accented\n",
     );
@@ -927,9 +928,9 @@ Deno.test("ordinary archives QA found refused or emptied now inventory as expect
 
   const repository = await archiveWithTool(async (directory) => {
     const other = `${directory}/my-skill-0a1b2c3/other`;
-    await Deno.mkdir(other);
+    await mkdir(other);
     for (let index = 0; index < 600; index++) {
-      await Deno.writeTextFile(`${other}/${index}.txt`, "x");
+      await writeFile(`${other}/${index}.txt`, "x");
     }
     return ["tar", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
   });
@@ -946,9 +947,9 @@ Deno.test("a chosen folder never imports a same-named folder deeper in an archiv
   for (const nested of ["vendor", "examples"]) {
     const archive = await archiveWithTool(async (directory) => {
       const root = `${directory}/repo`;
-      await Deno.mkdir(`${root}/${nested}/skills/foo`, { recursive: true });
-      await Deno.writeTextFile(`${root}/README.md`, "readme\n");
-      await Deno.writeTextFile(
+      await mkdir(`${root}/${nested}/skills/foo`, { recursive: true });
+      await writeFile(`${root}/README.md`, "readme\n");
+      await writeFile(
         `${root}/${nested}/skills/foo/SKILL.md`,
         "# nested\n",
       );
@@ -977,10 +978,7 @@ Deno.test("without the strip option a top folder stays in every path, and a link
     true,
   );
   const linked = await archiveWithTool(async (directory) => {
-    const linkedUp = await new Deno.Command("ln", {
-      args: ["-s", "SKILL.md", `${directory}/my-skill-0a1b2c3/again.md`],
-    }).output();
-    assertEquals(linkedUp.success, true);
+    await symlink("SKILL.md", `${directory}/my-skill-0a1b2c3/again.md`);
     return ["tar", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
   });
   const error = await assertRejects(

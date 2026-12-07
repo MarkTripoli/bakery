@@ -108,6 +108,12 @@ export function outcomeFor(end: PluginJobEnd): ExecutionOutcome {
         `This worker cannot contain plugin jobs: ${end.reason}.`,
         "Plugin jobs are unavailable on this worker",
       );
+    case "code_rejected":
+      return fault(
+        "UNPROCESSABLE",
+        422,
+        `The job's code could not be prepared to run: ${end.reason}.`,
+      );
     case "start_failed":
       return fault(
         "DEPENDENCY_UNAVAILABLE",

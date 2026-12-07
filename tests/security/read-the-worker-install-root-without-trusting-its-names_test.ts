@@ -6,6 +6,7 @@ import {
   readRecord,
   UnreadableRecord,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import { spawnSync } from "node:child_process";
 
 // #18 (security): the install root is a directory anyone with write access to
 // it could have changed. `status` and `doctor` read three things from it (the
@@ -97,10 +98,8 @@ Deno.test("a name swapped for a FIFO between the look and the open does not bloc
       () =>
         readRecord(path, 100, 10_000, async (opened, flags, mode) => {
           await rm(opened as string);
-          const made = await new Deno.Command("mkfifo", {
-            args: [opened as string],
-          }).output();
-          assert(made.success);
+          const made = spawnSync("mkfifo", [opened as string]);
+          assertEquals(made.status, 0);
           return await openFile(opened, flags, mode);
         }),
       UnreadableRecord,

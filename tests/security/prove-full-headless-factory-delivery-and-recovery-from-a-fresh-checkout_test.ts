@@ -5,6 +5,8 @@ import {
   startPointerHealth,
   withLauncherSandbox,
 } from "../helpers/recovery-launcher-sandbox.ts";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 /**
  * #50 AC3, security: the independent recovery launcher changes nothing without
@@ -30,11 +32,11 @@ Deno.test("rollback and restore change nothing without the target's own name typ
         commitSha: "c".repeat(40),
         deploymentId: "d",
       });
-      await Deno.writeTextFile(join(sandbox.target, "current.json"), pointer);
+      await writeFile(join(sandbox.target, "current.json"), pointer);
       const set = join(sandbox.dir, "sets", "20261122T000000Z-set");
-      await Deno.mkdir(set, { recursive: true });
+      await mkdir(set, { recursive: true });
       const identity = join(sandbox.dir, "identity.txt");
-      await Deno.writeTextFile(identity, "AGE-SECRET-KEY-FAKE\n");
+      await writeFile(identity, "AGE-SECRET-KEY-FAKE\n");
       for (
         const [args, code] of [
           [["rollback"], 64],
@@ -60,7 +62,7 @@ Deno.test("rollback and restore change nothing without the target's own name typ
         "neither runtime.sh nor restore.sh ran",
       );
       assertEquals(
-        await Deno.readTextFile(join(sandbox.target, "current.json")),
+        await readFile(join(sandbox.target, "current.json"), "utf8"),
         pointer,
       );
     },
@@ -82,7 +84,7 @@ Deno.test("the diagnostic report never carries a secret from the host env files 
       }),
     },
     async (sandbox) => {
-      await Deno.writeTextFile(
+      await writeFile(
         join(sandbox.etc, "owner.env"),
         `DATABASE_URL=${SECRETS.OWNER_DATABASE_URL}\n`,
       );
@@ -135,7 +137,7 @@ Deno.test("the launcher cannot be driven over HTTP: it refuses a CGI gateway and
       assertEquals(await sandbox.calls(), [], "nothing ran before the refusal");
     },
   );
-  const source = await Deno.readTextFile(LAUNCHER);
+  const source = await readFile(LAUNCHER, "utf8");
   for (
     const listener of [
       "createServer",
@@ -152,16 +154,13 @@ Deno.test("the launcher cannot be driven over HTTP: it refuses a CGI gateway and
     );
   }
   // Only a root terminal runs it outside the test sandbox.
-  const outside = await new Deno.Command("bash", {
-    args: [LAUNCHER, "diagnose"],
-    clearEnv: true,
+  const outside = spawnSync("bash", [LAUNCHER, "diagnose"], {
     env: {
       PATH: "/usr/bin:/bin",
       BAKERY_BACKUP_SANDBOX: "/nonexistent",
       BAKERY_ENV: "production",
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  assertEquals(outside.code, 64);
+    stdio: "ignore",
+  });
+  assertEquals(outside.status, 64);
 });

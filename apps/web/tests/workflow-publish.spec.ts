@@ -6,7 +6,7 @@ import {
   uuid,
 } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -466,7 +466,7 @@ test.describe("workflow editor: what publishing changes", () => {
   });
 
   for (const width of [360, 430]) {
-    test(`at ${width} wide the message keeps its dismiss beside the words`, async ({ page }) => {
+    test(`at ${width} wide the message keeps its dismiss beside the words`, async ({ page, isMobile }) => {
       await page.setViewportSize({ width, height: 844 });
       await editor(page, { draftSteps: LINE });
       const dialog = await openPublish(page);
@@ -478,12 +478,30 @@ test.describe("workflow editor: what publishing changes", () => {
       const dismiss = (await message.getByRole("button", {
         name: "Dismiss notification",
       }).boundingBox())!;
-      const use = (await message.getByRole("button", {
-        name: "Use this version",
-      }).boundingBox())!;
+      const action = message.getByRole("button", { name: "Use this version" });
+      const use = (await action.boundingBox())!;
+      const labelStart = await action.evaluate((button) => {
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        return label.getBoundingClientRect().x;
+      });
+      expect(Math.abs(labelStart - words.x)).toBeLessThan(1);
+      expect(use.height).toBeGreaterThanOrEqual(isMobile ? 44 : 34);
+      await expect(action).toHaveCSS("font-weight", "600");
+      await expect(action).toHaveCSS("padding-left", "12px");
       expect(dismiss.x).toBeGreaterThanOrEqual(words.x + words.width);
       expect(dismiss.y).toBeLessThan(words.y + words.height);
       expect(use.y).toBeGreaterThanOrEqual(words.y + words.height);
+      await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await windowStill(page, `publish-message-${width}`);
+      await page.keyboard.press("Tab");
+      await action.focus();
+      await expect(action).toHaveCSS("outline-style", "solid");
+      await action.hover();
+      await expect(action).not.toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)",
+      );
     });
   }
 
@@ -611,7 +629,7 @@ test.describe("workflow editor: what publishing changes", () => {
       name: "Try updating the draft again",
     });
     await expect(retry).toBeVisible();
-    await page.locator("[data-card='ask']").click();
+    await page.locator("[data-card='ask']").getByRole("button").first().click();
     const prompt = page.getByRole("textbox", { name: /What you are asking/ });
     await prompt.fill("A question typed since.");
     await retry.click();
