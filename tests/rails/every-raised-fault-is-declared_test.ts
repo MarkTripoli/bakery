@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 
 /**
@@ -23,7 +24,7 @@ async function* serverSources(): AsyncGenerator<string> {
     for await (const entry of Deno.readDir(dir)) {
       const child = new URL(entry.name + (entry.isDirectory ? "/" : ""), dir);
       if (entry.isDirectory) yield* walk(child);
-      else if (entry.name.endsWith(".ts")) yield await Deno.readTextFile(child);
+      else if (entry.name.endsWith(".ts")) yield await readFile(child, "utf8");
     }
   }
   yield* walk(base);
@@ -40,8 +41,9 @@ function raisedFaults(text: string): string[] {
 
 Deno.test("every fault the server raises is a declared fault", async () => {
   const spec = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/transport-schemas.json", root),
+      "utf8",
     ),
   ) as { faults: Record<string, unknown> };
   const declared = new Set(Object.keys(spec.faults));
@@ -64,14 +66,16 @@ Deno.test("every fault a catalogue action names is a declared fault", async () =
   // name a code that does not exist - a caller reading them would write a
   // handler for an impossible response.
   const spec = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/transport-schemas.json", root),
+      "utf8",
     ),
   ) as { faults: Record<string, unknown> };
   const declared = new Set(Object.keys(spec.faults));
   const catalog = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/api-catalog.json", root),
+      "utf8",
     ),
   ) as { actions: { action: string; errors?: string[] | null }[] };
   const dangling: string[] = [];

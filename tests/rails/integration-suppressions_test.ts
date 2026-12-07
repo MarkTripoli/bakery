@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import {
   findSuppressionViolations,
@@ -136,7 +137,7 @@ Deno.test("no source file in the tree suppresses a boundary rule", async () => {
     ]
   ) {
     for await (const file of codeFiles(`${root}${directory}/`)) {
-      const text = await Deno.readTextFile(file);
+      const text = await readFile(file, "utf8");
       if (
         unsuppressableRule(
           text.split("\n").find((line) =>

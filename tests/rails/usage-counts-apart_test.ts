@@ -11,6 +11,7 @@
  * apart: the unknown count asks for `measurement = 'unknown'`, and the
  * unconfirmed count must exclude those same records.
  */
+import { readFile } from "node:fs/promises";
 import { assert, assertStringIncludes } from "@std/assert";
 
 const SOURCE = new URL(
@@ -19,7 +20,7 @@ const SOURCE = new URL(
 );
 
 Deno.test("the two usage counts never count the same record twice", async () => {
-  const source = await Deno.readTextFile(SOURCE);
+  const source = await readFile(SOURCE, "utf8");
 
   // The unknown count and the unconfirmed count, as the query writes them.
   const unknownAt = source.indexOf(

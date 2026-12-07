@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 
 const root = new URL("../../", import.meta.url);
@@ -17,7 +18,7 @@ async function registeredRoutes(): Promise<Set<string>> {
     const file = new URL(`${entry.name}/routes.ts`, modules);
     let text: string;
     try {
-      text = await Deno.readTextFile(file);
+      text = await readFile(file, "utf8");
     } catch {
       continue;
     }
@@ -46,8 +47,9 @@ function normalize(path: string): string {
 /** Every path the API catalogue documents, in the same `:id` spelling. */
 async function cataloguedRoutes(): Promise<Map<string, string>> {
   const catalog = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/api-catalog.json", root),
+      "utf8",
     ),
   ) as {
     actions: {

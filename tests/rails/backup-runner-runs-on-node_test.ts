@@ -1,7 +1,9 @@
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
-const runtime = await Deno.readTextFile(
+const runtime = await readFile(
   new URL("../../scripts/deploy/runtime.sh", import.meta.url),
+  "utf8",
 );
 
 function backupRunnerCase(): string[] {
@@ -71,14 +73,14 @@ Deno.test("the backup runner resolves the release before granting reads under it
 });
 
 async function versionGate(nodeMajor: string): Promise<number> {
-  const runtime = await Deno.readTextFile("scripts/deploy/runtime.sh");
+  const runtime = await readFile("scripts/deploy/runtime.sh", "utf8");
   const gate = runtime.split("\n").map((line) => line.trim()).find((line) =>
     line.includes("backup runner needs node 24 or newer")
   );
   if (!gate) throw new Error("runtime.sh has no Node version gate");
   const bin = await Deno.makeTempDir({ prefix: "bakery-node-gate-" });
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       `${bin}/node`,
       `#!/bin/sh\necho ${nodeMajor}\n`,
       { mode: 0o755 },
@@ -91,7 +93,7 @@ async function versionGate(nodeMajor: string): Promise<number> {
     }).output();
     return run.code;
   } finally {
-    await Deno.remove(bin, { recursive: true });
+    await rm(bin, { recursive: true });
   }
 }
 

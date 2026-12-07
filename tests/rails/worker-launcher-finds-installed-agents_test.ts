@@ -1,3 +1,4 @@
+import { mkdir, rm } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { nodeDirectory } from "../helpers/node-directory.ts";
@@ -9,7 +10,7 @@ Deno.test("run-worker.sh starts the worker able to see each installed agent", as
     const agents = join(base, "agents");
     const versions = join(base, "versions");
     for (const directory of [agents, versions]) {
-      await Deno.mkdir(directory);
+      await mkdir(directory);
     }
     await program(join(versions, "claude-2.1.50"), "#!/bin/sh\nexit 0\n");
     const link = await new Deno.Command("/usr/bin/ln", {
@@ -31,6 +32,6 @@ Deno.test("run-worker.sh starts the worker able to see each installed agent", as
     }
     assert(!visible.includes(join(base, "absent")));
   } finally {
-    await Deno.remove(base, { recursive: true });
+    await rm(base, { recursive: true });
   }
 });

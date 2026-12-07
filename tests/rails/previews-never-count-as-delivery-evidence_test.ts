@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 
@@ -35,7 +36,7 @@ Deno.test("the delivery modules never read a preview to decide health or accepta
     checked += 1;
     const path = `${deliveryRoot}/${entry.name}`;
     violations.push(
-      ...previewReads(path, await Deno.readTextFile(join(root, path))),
+      ...previewReads(path, await readFile(join(root, path), "utf8")),
     );
   }
   assertEquals(violations, []);

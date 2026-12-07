@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { assert, assertEquals, assertMatch } from "@std/assert";
 
 /**
@@ -30,7 +31,7 @@ const migrationPath =
 
 /** Statements with comments stripped, so prose about CASCADE cannot satisfy a check. */
 function statements(): readonly string[] {
-  const sql = Deno.readTextFileSync(`${root}${migrationPath}`);
+  const sql = readFileSync(`${root}${migrationPath}`, "utf8");
   const withoutComments = sql.replace(/--[^\n]*/g, "");
   return withoutComments
     .split(";")

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { readCoordinatorEnv } from "../../apps/server/src/modules/conversation/coordinator.ts";
 
@@ -33,7 +34,7 @@ async function* sources(
       continue;
     }
     if (!entry.name.endsWith(".ts")) continue;
-    yield { path, text: await Deno.readTextFile(path) };
+    yield { path, text: await readFile(path, "utf8") };
   }
 }
 
