@@ -110,6 +110,12 @@ Deno.test("deploy-qa supplies the script every environment variable it reads and
     ),
   );
   assert(!/--allow-(all|fs-write|addons|worker|wasi)/.test(workflow));
+  assert(
+    deployStep.includes(
+      "NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs\n",
+    ),
+  );
+  assert(/^ +BAKERY_NET_ALLOW: ""$/m.test(deployStep));
   assert(read_.size > 0);
   for (const name of read_) {
     assert(

@@ -96,7 +96,7 @@ jobs:
           CANDIDATE_SHA: ${{ steps.candidate.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ -f scripts/deploy/railway-deploy.ts ]; then
+          if [ -f scripts/deploy/railway-deploy.ts ] && [ -f scripts/deploy/net-fence.mjs ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT_NAME" = workflow_dispatch ]; then
             # An operator asked for this SHA, so a green run that deploys
@@ -135,6 +135,8 @@ jobs:
       - name: Deploy and verify QA
         if: steps.script.outputs.present == 'true'
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_QA_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

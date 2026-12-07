@@ -244,6 +244,8 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.typesafe.ai
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
@@ -258,6 +260,8 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.typesafe.ai
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
@@ -437,6 +441,8 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.typesafe.ai
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2843,6 +2849,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
             .tool-versions
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         if: ${{ needs.changes.outputs.route == 'metadata' }}
@@ -2850,9 +2857,11 @@ jobs:
       - name: Carry the checked run's verdict to a metadata run
         if: ${{ needs.changes.outputs.route == 'metadata' }}
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - name: Reject invalid direct lane results
         if: always()
         env:
@@ -3101,6 +3110,8 @@ jobs:
         # fail the workflow. It reports its own failure in the log instead.
         continue-on-error: true
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}

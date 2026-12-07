@@ -59,9 +59,11 @@ jobs:
       - name: Validate live issue metadata
         if: steps.maintainer.outputs.allowed == 'true'
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
           GITHUB_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check issue "$ISSUE_NUMBER"
+        run: node --permission --allow-fs-read=scripts/authoring --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check issue "$ISSUE_NUMBER"
 
   pull-request:
     if: github.event_name == 'pull_request_target'
@@ -119,6 +121,8 @@ jobs:
         id: metadata
         if: steps.maintainer.outputs.allowed == 'true'
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
           GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
@@ -126,7 +130,7 @@ jobs:
           result="$RUNNER_TEMP/description-check.json"
           # Only a format error fails this job. A verification line nobody has
           # ticked at the PR head is not an error: it keeps `verification` skipped.
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check pr "$PR_NUMBER" | tee "$result"
+          node --permission --allow-fs-read=scripts/authoring --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check pr "$PR_NUMBER" | tee "$result"
           open=$(jq '.pending | length' "$result")
           echo "open=$open" >> "$GITHUB_OUTPUT"
           {

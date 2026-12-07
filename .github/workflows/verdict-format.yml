@@ -63,9 +63,11 @@ jobs:
       - name: Check the verdict format
         if: steps.maintainer.outputs.allowed == 'true'
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
           BODY: ${{ github.event.comment.body || github.event.review.body }}
         run: |
-          if result=$(printf '%s' "$BODY" | node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts review -); then
+          if result=$(printf '%s' "$BODY" | node --permission --allow-fs-read=scripts/authoring --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts review -); then
             echo "Verdict is short and well formed."
           else
             echo "::error::Verdict is not in the required format."
