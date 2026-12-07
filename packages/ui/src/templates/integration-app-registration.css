@@ -1,8 +1,9 @@
 .ui-integration-app-registration {
+  hyphens: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  max-inline-size: 760px; /* one settings column width: SettingsContent's measure */
+  max-inline-size: 760px;
   min-inline-size: 0;
   color: var(--ink-primary);
 }

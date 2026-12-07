@@ -2966,9 +2966,8 @@ button.ui-activity-line__row:hover {
   }
 }
 
-/* Access offer (design-ux #73 revision 3): one block under "Will be notified"
-   that asks whether to give a mentioned person access. */
 .ui-access-offer {
+  hyphens: auto;
   align-items: flex-start;
   background: var(--bg-amber-soft);
   border-radius: var(--radius-md);
