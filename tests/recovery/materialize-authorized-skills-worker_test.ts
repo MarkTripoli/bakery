@@ -5,6 +5,7 @@ import { SkillCache } from "../../apps/worker/src/skill-cache.ts";
 import { SkillMaterializer } from "../../apps/worker/src/skill-materializer.ts";
 import type { SkillMaterializationRequest } from "../../apps/worker/src/types.ts";
 import { createFakeSkillFixture } from "../helpers/worker-skill-materialization.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -42,7 +43,7 @@ function successor(
 }
 
 Deno.test("recovery retains active and unconfirmed termination owners and removes only confirmed stale roots", async () => {
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-279-recovery-owners-",
   });
   try {

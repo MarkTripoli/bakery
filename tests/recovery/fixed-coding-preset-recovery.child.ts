@@ -17,6 +17,7 @@ import {
   waitForTerminalRun,
 } from "../helpers/durable-core/preset-stack.ts";
 import type { DurableCoreStack } from "../helpers/durable-core/stack.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 type AttemptRow = {
   id: string;
@@ -72,7 +73,7 @@ Deno.test({
       | undefined;
     let worker: Awaited<ReturnType<typeof launchPresetWorker>> | undefined;
     const stateDirs: string[] = [];
-    const scriptedDir = await Deno.makeTempDir({
+    const scriptedDir = await makeTempDir({
       prefix: "bakery-preset-recovery-",
     });
     try {

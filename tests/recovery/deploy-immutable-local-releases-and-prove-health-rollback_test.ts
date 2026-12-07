@@ -6,6 +6,7 @@ import {
   type LocalReleaseTargetOptions,
 } from "../../apps/server/src/modules/delivery/local-release-target.ts";
 import type { ReleaseAdapter } from "../../apps/server/src/modules/delivery/release-adapter.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
@@ -25,7 +26,7 @@ async function digestOf(bytes: Uint8Array): Promise<string> {
 
 /** A target inside a parent directory the test can list, so a write outside the root shows. */
 async function world(overrides: Partial<LocalReleaseTargetOptions> = {}) {
-  const parent = await Deno.makeTempDir({ prefix: "bakery-target-parent-" });
+  const parent = await makeTempDir({ prefix: "bakery-target-parent-" });
   const root = join(parent, "target");
   await mkdir(root);
   const target: ReleaseAdapter = createLocalReleaseTarget({

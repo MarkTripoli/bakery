@@ -31,6 +31,7 @@ import {
   reconcileServerTruth,
   recoverReleaseMarkers,
 } from "../../apps/worker/src/supervisor-recovery.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 Deno.test(
   "legacy lease adapter preserves non-2xx responses",
   async () => {
@@ -80,7 +81,7 @@ Deno.test(
   },
 );
 Deno.test("recovery releases stale journals and preserves held replay-safe work", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue42-release-recovery-",
   });
   try {
@@ -386,7 +387,7 @@ async function createSeededSupervisor(
 }
 
 Deno.test("explicit unreconciled heartbeat rejects a running attempt", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue42-running-heartbeat-rejection-",
   });
   const assignment = localAssignment();
@@ -469,7 +470,7 @@ Deno.test("explicit unreconciled heartbeat rejects a running attempt", async () 
 Deno.test(
   "restart quarantines a started attempt after quarantine persistence fails",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-started-attempt-restart-",
     });
     const assignment = localAssignment();
@@ -570,7 +571,7 @@ Deno.test(
 Deno.test(
   "restart releases a started attempt as TERMINATION_UNKNOWN before its first heartbeat",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue428-release-before-heartbeat-",
     });
     const assignment = localAssignment();
@@ -647,7 +648,7 @@ Deno.test(
 Deno.test(
   "a restored pending heartbeat listing a released attempt is followed by an immediate heartbeat",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue428-stale-pending-heartbeat-",
     });
     const assignment = localAssignment();
@@ -733,7 +734,7 @@ Deno.test(
 Deno.test(
   "aborted executor rejection remains quarantined across restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-clean-quiescence-restart-",
     });
     const assignment = localAssignment();
@@ -863,7 +864,7 @@ Deno.test(
 Deno.test(
   "explicit termination proof permits clean quiescence marker",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-proven-clean-quiescence-",
     });
     const assignment = localAssignment();
@@ -940,7 +941,7 @@ Deno.test(
 Deno.test(
   "settled completion during drain is quarantined across restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-drain-settled-outcome-",
     });
     const assignment = localAssignment();
@@ -1098,7 +1099,7 @@ Deno.test(
 Deno.test(
   "settled completion at termination evidence capacity cannot resume after restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-drain-evidence-capacity-",
     });
     const assignment = localAssignment();
@@ -1282,7 +1283,7 @@ Deno.test(
 Deno.test(
   "drain quarantines every unsettled attempt before nonretryable flush stop",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-drain-error-quarantine-",
     });
     const assignments = [nonmodelAssignment(), nonmodelAssignment()];
@@ -1461,7 +1462,7 @@ Deno.test(
 Deno.test(
   "standalone event replay preserves durable progress for normal restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-standalone-event-replay-",
     });
     const assignment = localAssignment();
@@ -1614,7 +1615,7 @@ Deno.test(
 Deno.test(
   "standalone replay rejects an active supervisor lifecycle",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-standalone-lifecycle-",
     });
     const registrationStore = new RegistrationStore(
@@ -1679,7 +1680,7 @@ Deno.test(
 Deno.test(
   "standalone replay reserves lifecycle before run",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "issue42-standalone-replay-reservation-",
     });
     const registrationStore = new RegistrationStore(

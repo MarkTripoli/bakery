@@ -55,6 +55,7 @@ import {
   workerFixtureCapabilities,
 } from "../helpers/worker-execution.ts";
 import { childStatus } from "./child-process.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 function now(): string {
   return new Date().toISOString();
@@ -213,7 +214,7 @@ async function createRealWorkerScenario(
   if (typeof enrollment.enrollmentToken !== "string") {
     throw new Error("DURABLE_CORE_WORKER_ENROLLMENT_TOKEN_MISSING");
   }
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-durable-core-worker-",
   });
   return {

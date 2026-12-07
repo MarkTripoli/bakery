@@ -28,6 +28,7 @@ import {
   sha256,
 } from "../helpers/local-skill-publication.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function committedFacts(
   context: Awaited<ReturnType<typeof openPublicationTestContext>>,
@@ -98,7 +99,7 @@ for (
   const boundary of ["after-one-link", "after-all-links"] as const
 ) {
   Deno.test(`restart recovers exact two-link orphan ${boundary}`, async () => {
-    const root = await Deno.makeTempDir({ prefix: `bakery-277-${boundary}-` });
+    const root = await makeTempDir({ prefix: `bakery-277-${boundary}-` });
     let links = 0;
     const crashAt = boundary === "after-one-link" ? 1 : 2;
     const crashingStore = new SkillFileStore(root, process.getuid?.() ?? 0, {
@@ -202,7 +203,7 @@ for (
 }
 
 Deno.test("restart reuses exact identity after readback before finalization", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-after-readback-" });
+  const root = await makeTempDir({ prefix: "bakery-277-after-readback-" });
   const realStore = new SkillFileStore(root);
   let interrupt = true;
   const crashingStore = {
@@ -272,7 +273,7 @@ Deno.test("restart reuses exact identity after readback before finalization", as
 });
 
 Deno.test("lost response restarts into committed replay with no object reads", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-after-commit-" });
+  const root = await makeTempDir({ prefix: "bakery-277-after-commit-" });
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>
     | undefined;
@@ -355,7 +356,7 @@ Deno.test("recovery fails closed for unknown links, changed parents, symlinks, n
   );
 
   const withRoot = async (run: (root: string) => Promise<void>) => {
-    const root = await Deno.makeTempDir({
+    const root = await makeTempDir({
       prefix: "bakery-277-recovery-invalid-",
     });
     try {
