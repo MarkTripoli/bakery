@@ -105,7 +105,7 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
       unrelatedReadPath,
       unrelatedWritePath,
     ];
-    const probe = await new Deno.Command("node", {
+    const probe = await new Deno.Command(process.execPath, {
       args: probeArgs,
       cwd: serverRoot,
       clearEnv: true,

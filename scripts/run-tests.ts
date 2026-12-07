@@ -322,11 +322,13 @@ const [program, programArguments] = NODE_RUNNER_LANES.includes(lane)
     "scripts/node-test/run.mjs",
     `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
     `--preload=${TEMP_CLEANUP_PRELOAD}`,
-    ...(lane === "unit" ? ["--progress", "--compile-cache"] : []),
+    ...(lane === "unit" || lane === "integration" ? ["--compile-cache"] : []),
     ...(requestedLane === "integration"
       ? [`--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`]
       : []),
-    ...(lane === "recovery" || lane === "integration" ? ["--progress"] : []),
+    ...(["unit", "recovery", "integration"].includes(lane)
+      ? ["--progress"]
+      : []),
     ...(requestedLane === "load" ? ["--expose-gc"] : []),
     ...(lane === "security" || lane === "recovery" || lane === "integration"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
