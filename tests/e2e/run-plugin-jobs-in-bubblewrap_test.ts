@@ -333,3 +333,102 @@ bwrapTest(
     }
   },
 );
+
+async function runEntry(
+  files: Record<string, string>,
+  entry: string,
+): Promise<{ code: number | null; lines: string[] }> {
+  const codeDir = await Deno.makeTempDir();
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      await Deno.writeTextFile(`${codeDir}/${name}`, text);
+    }
+    const job = await createBwrapRuntime({ env: ENV }).start({
+      name: "typescript-job",
+      codeDir,
+      command: jobCommand({}, entry, MOUNT),
+      limits: DEFAULT_PLUGIN_JOB_LIMITS,
+    });
+    const lines = await Array.fromAsync(job.lines);
+    const { code } = await job.exited;
+    await job.kill();
+    return { code, lines };
+  } finally {
+    await Deno.remove(codeDir, { recursive: true });
+  }
+}
+
+const goodTypeScript = {
+  "main.ts":
+    'import { greet } from "./greet.ts";\nconsole.log(greet("job"));\n',
+  "greet.ts":
+    "export function greet(name: string): string {\n  return `ran ${name}`;\n}\n",
+};
+
+bwrapTest(
+  "the default job command runs a TypeScript module entry and its TypeScript import",
+  async () => {
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+  },
+);
+
+bwrapTest(
+  "the default job command runs a CommonJS TypeScript entry",
+  async () => {
+    assertEquals(
+      await runEntry({
+        "main.cts":
+          'const { twice } = require("./twice.cts");\nconsole.log(twice(21));\n',
+        "twice.cts":
+          "module.exports = { twice: (value: number): number => value * 2 };\n",
+      }, "main.cts"),
+      { code: 0, lines: ["42"] },
+    );
+  },
+);
+
+bwrapTest(
+  "a TypeScript entry that cannot be read as TypeScript fails to start and is never run as written",
+  async () => {
+    const codeDir = await Deno.makeTempDir();
+    try {
+      await Deno.writeTextFile(
+        `${codeDir}/main.ts`,
+        'const value: = ;\nconsole.log("ran as written");\n',
+      );
+      const error = await createBwrapRuntime({ env: ENV }).start({
+        name: "unreadable-typescript",
+        codeDir,
+        command: jobCommand({}, "main.ts", MOUNT),
+        limits: DEFAULT_PLUGIN_JOB_LIMITS,
+      }).then(() => null, (reason: Error) => reason);
+      assert(error !== null);
+      assertStringIncludes(error.message, "TYPESCRIPT_STRIP_FAILED");
+      assertStringIncludes(error.message, "main.ts");
+    } finally {
+      await Deno.remove(codeDir, { recursive: true });
+    }
+  },
+);
+
+bwrapTest(
+  "a TypeScript job runs after another job's TypeScript file was deeply nested",
+  async () => {
+    const nested = `const value: number = ${"(".repeat(2000)}1${
+      ")".repeat(2000)
+    };\nconsole.log(value);\n`;
+    await runEntry({ "main.ts": nested }, "main.ts").catch(() => null);
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+    await runEntry({ "main.ts": nested }, "main.ts").catch(() => null);
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+  },
+);

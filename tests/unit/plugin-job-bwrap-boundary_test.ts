@@ -1,5 +1,9 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import {
+  TYPESCRIPT_HOOK_MOUNT,
+  withStrippedLoader,
+} from "../../apps/worker/src/plugin-job-typescript.ts";
+import {
   boundaryArgs,
   withoutJit,
   BWRAP_CODE_MOUNT,
@@ -171,4 +175,28 @@ Deno.test("a node job starts without the JIT, which cannot reserve memory under 
     "/tmp/code/main.js",
   ]);
   assertEquals(withoutJit(["sh", "main.sh"]), ["sh", "main.sh"]);
+});
+Deno.test("a TypeScript job runs its stripped entry with the loader that finds stripped imports", () => {
+  assertEquals(
+    withStrippedLoader([
+      "node",
+      "--permission",
+      "--allow-fs-read=/tmp/code",
+      "/tmp/code/main.ts",
+    ]),
+    [
+      "node",
+      `--allow-fs-read=${TYPESCRIPT_HOOK_MOUNT}`,
+      `--import=${TYPESCRIPT_HOOK_MOUNT}/load-stripped.mjs`,
+      "--permission",
+      "--allow-fs-read=/tmp/code",
+      "/tmp/code/main.ts.js",
+    ],
+  );
+  assertEquals(withStrippedLoader(["node", "/tmp/code/main.cts"]), [
+    "node",
+    `--import=${TYPESCRIPT_HOOK_MOUNT}/load-stripped.mjs`,
+    "/tmp/code/main.cts.cjs",
+  ]);
+  assertEquals(withStrippedLoader(["sh", "main.ts"]), ["sh", "main.ts"]);
 });
