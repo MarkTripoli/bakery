@@ -307,7 +307,8 @@ export function NotificationsPage(
           )
           : list.isError && rows.length === 0
           ? (
-            <UI.ErrorState
+            <UI.EmptyState
+              role="alert"
               title={translate("notifications.page.failed")}
               action={
                 <UI.Button onClick={() => void refresh()} variant="secondary">

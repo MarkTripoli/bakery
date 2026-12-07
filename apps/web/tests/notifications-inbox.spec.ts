@@ -61,8 +61,32 @@ for (
       await expect(page.getByRole("alert")).toContainText(
         "Your inbox could not load.",
       );
-      await expect(page.getByRole("button", { name: "Try again" }))
-        .toBeVisible();
+      const retry = page.getByRole("button", { name: "Try again" });
+      await expect(retry).toBeVisible();
+      const [block, button] = await Promise.all([
+        page.getByRole("alert").boundingBox(),
+        retry.boundingBox(),
+      ]);
+      expect(
+        Math.abs(
+          button!.x + button!.width / 2 - (block!.x + block!.width / 2),
+        ),
+      ).toBeLessThanOrEqual(1);
+      const option = page.getByText("All", { exact: true });
+      const [segment, label] = await Promise.all([
+        option.boundingBox(),
+        option.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const { x, width } = range.getBoundingClientRect();
+          return { x, width };
+        }),
+      ]);
+      expect(
+        Math.abs(
+          label.x + label.width / 2 - (segment!.x + segment!.width / 2),
+        ),
+      ).toBeLessThanOrEqual(1);
       await still(page, "notifications-load-failed");
     });
 

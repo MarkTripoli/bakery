@@ -22,6 +22,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-segmented-control__item {
   align-items: center;
   display: inline-flex;
+  justify-content: center;
 }
 
 .ui-button,
