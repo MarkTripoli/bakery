@@ -426,33 +426,31 @@ for (
   });
 }
 
-for (const width of [390]) {
-  test(`the header wordmark lines up with the column's text edge at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/__fixtures__/auth/login-default");
-    const edges = await page.evaluate(() => {
-      const art = document.querySelector<HTMLImageElement>(
-        ".ui-auth-entry__brand .ui-logo-mark--wordmark img",
-      )!;
-      const heading = document.querySelector(
-        ".ui-auth-entry__column h1",
-      )!;
-      const artBox = art.getBoundingClientRect();
-      const fit = getComputedStyle(art);
-      const scale = Math.min(
-        artBox.width / art.naturalWidth,
-        artBox.height / art.naturalHeight,
-      );
-      const drawnWidth = art.naturalWidth * scale;
-      const offset = fit.objectPosition.startsWith("0%") ||
-          fit.objectPosition.startsWith("left")
-        ? 0
-        : (artBox.width - drawnWidth) / 2;
-      return {
-        wordmark: artBox.left + offset,
-        column: heading.getBoundingClientRect().left,
-      };
-    });
-    expect(Math.abs(edges.wordmark - edges.column)).toBeLessThanOrEqual(1);
+test("the header wordmark lines up with the column's text edge at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/__fixtures__/auth/login-default");
+  const edges = await page.evaluate(() => {
+    const art = document.querySelector<HTMLImageElement>(
+      ".ui-auth-entry__brand .ui-logo-mark--wordmark img",
+    )!;
+    const heading = document.querySelector(
+      ".ui-auth-entry__column h1",
+    )!;
+    const artBox = art.getBoundingClientRect();
+    const fit = getComputedStyle(art);
+    const scale = Math.min(
+      artBox.width / art.naturalWidth,
+      artBox.height / art.naturalHeight,
+    );
+    const drawnWidth = art.naturalWidth * scale;
+    const offset = fit.objectPosition.startsWith("0%") ||
+        fit.objectPosition.startsWith("left")
+      ? 0
+      : (artBox.width - drawnWidth) / 2;
+    return {
+      wordmark: artBox.left + offset,
+      column: heading.getBoundingClientRect().left,
+    };
   });
-}
+  expect(Math.abs(edges.wordmark - edges.column)).toBeLessThanOrEqual(1);
+});

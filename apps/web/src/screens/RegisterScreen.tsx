@@ -9,6 +9,7 @@ import {
 } from "./invitation-lead.ts";
 
 export const REGISTER_NAME_FIELD_ID = "register-name";
+const REGISTER_USERNAME_FIELD_ID = "register-username";
 export const REGISTER_PASSWORD_FIELD_ID = "register-password";
 
 export type RegisterScreenProps = {
@@ -103,6 +104,17 @@ export function RegisterScreen(
         }}
       >
         <UI.Stack gap="standard">
+          <UI.VisuallyHidden as="div" hidden>
+            <UI.TextInput
+              autoComplete="username"
+              id={REGISTER_USERNAME_FIELD_ID}
+              name="email"
+              onChange={() => {}}
+              readOnly
+              type="email"
+              value={email}
+            />
+          </UI.VisuallyHidden>
           <UI.Field
             error={nameInvalid
               ? translate("problems.VALIDATION_FAILED.title")

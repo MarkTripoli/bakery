@@ -709,14 +709,14 @@ test.describe("auth journey", () => {
       await expect(inviteePage.getByTestId("invitation-default"))
         .toBeVisible();
 
-      // Paper `register`: the invitation's own address is the account being
-      // created — it is shown read-only, never typed.
       await inviteePage.getByTestId("invitation-create-account").click();
       await expect(inviteePage).toHaveURL(
         `/register?invitation=${invitation.id}`,
       );
       await expect(inviteePage.getByTestId("register")).toBeVisible();
-      await expect(inviteePage.getByLabel("Email")).toHaveValue(invitedEmail);
+      await expect(
+        inviteePage.locator('input[autocomplete="username"]'),
+      ).toHaveValue(invitedEmail);
       await submitUntilAccepted(
         inviteePage,
         "/api/auth/sign-up/email",
