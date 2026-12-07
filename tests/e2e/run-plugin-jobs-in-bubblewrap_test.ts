@@ -13,6 +13,8 @@ import {
   runPluginJob,
 } from "../../apps/worker/src/plugin-job-runtime.ts";
 import { runStripStep } from "../../apps/worker/src/plugin-job-typescript.ts";
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 /**
  * Plugin jobs under bubblewrap (#29, B14.02, slice B). Bubblewrap needs
@@ -342,6 +344,8 @@ async function runEntry(
   const codeDir = await Deno.makeTempDir();
   try {
     for (const [name, text] of Object.entries(files)) {
+      const folder = name.split("/").slice(0, -1).join("/");
+      if (folder) await Deno.mkdir(`${codeDir}/${folder}`, { recursive: true });
       await Deno.writeTextFile(`${codeDir}/${name}`, text);
     }
     const job = await createBwrapRuntime({ env: ENV }).start({
@@ -536,5 +540,39 @@ bwrapTest(
       }, "main.ts"),
       { code: 0, lines: ["1"] },
     );
+  },
+);
+
+bwrapTest("TypeScript in subfolders is stripped and imported", async () => {
+  assertEquals(
+    await runEntry({
+      "main.ts": 'import { a } from "./lib/deep/a.ts";\nconsole.log(a);\n',
+      "lib/deep/a.ts":
+        'import { b } from "../b.mts";\nexport const a: string = b + "!";\n',
+      "lib/b.mts": 'export const b: string = "nested";\n',
+    }, "main.ts"),
+    { code: 0, lines: ["nested!"] },
+  );
+});
+
+bwrapTest(
+  "the stripped copy is removed after a job ends and after a refused one",
+  async () => {
+    const copies = () =>
+      new Set(
+        readdirSync(tmpdir()).filter((name) =>
+          name.startsWith("bakery-plugin-ts-")
+        ),
+      );
+    const before = copies();
+    assertEquals(await runEntry(goodTypeScript, "main.ts"), {
+      code: 0,
+      lines: ["ran job"],
+    });
+    await runEntry({ "main.ts": "export enum E { A }\n" }, "main.ts").then(
+      () => assert(false, "the unstrippable entry started"),
+      () => undefined,
+    );
+    assertEquals([...copies()].filter((name) => !before.has(name)), []);
   },
 );
