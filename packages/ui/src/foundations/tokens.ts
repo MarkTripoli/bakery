@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 4b35009654e58998fede6b0e2433613f9e781c308a40074521ff09c51cd230ef. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 31cdfc93cd578dd2b5ebd7cbf1e9832c25cfb243a9903770d51eefa7dd9c5495. */
 export const semanticTokens = {
   "accent": "--accent",
   "accent.fill": "--accent-fill",
