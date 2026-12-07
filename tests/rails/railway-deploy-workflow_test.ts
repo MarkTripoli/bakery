@@ -87,15 +87,16 @@ Deno.test("deploy-qa pins actions by commit and the Railway CLI by checksum", as
   // The Dockerfiles require the stamp; it must be written before the upload.
   assert(
     workflow.indexOf(".bakery-release-sha") <
-      workflow.indexOf("deno run --no-prompt"),
+      workflow.indexOf("scripts/deploy/railway-deploy.ts --sha"),
   );
 });
 
-Deno.test("deploy-qa grants the script exactly the environment variables it reads", async () => {
+Deno.test("deploy-qa supplies the script every environment variable it reads and grants it only process spawning and reading the checkout", async () => {
   const workflow = await read(workflowPath);
   const script = await read("scripts/deploy/railway-deploy.ts");
-  const flags = /--allow-env=(\S+)/.exec(workflow)?.[1] ?? "";
-  const granted = flags.replace(/\\$/, "").split(",").sort();
+  const deployStep = workflow.slice(
+    workflow.indexOf("name: Deploy and verify QA"),
+  );
   const read_ = new Set<string>();
   for (const match of script.matchAll(/\benv\("([A-Z0-9_]+)"\)/g)) {
     read_.add(match[1]);
@@ -103,13 +104,16 @@ Deno.test("deploy-qa grants the script exactly the environment variables it read
   for (const [, name] of script.matchAll(/SERVICE_ID_ENV[^]*?\{([^}]+)\}/g)) {
     for (const id of name.matchAll(/"(RAILWAY_QA_[A-Z_]+)"/g)) read_.add(id[1]);
   }
-  assertEquals(granted, [...read_].sort());
-  assert(workflow.includes("--allow-run=railway,curl "));
-  assert(!/--allow-(all|run |net|write|read)/.test(workflow));
-  // Every granted variable is supplied to the step.
-  for (const name of granted) {
+  assert(
+    deployStep.includes(
+      'node --permission --allow-child-process --allow-fs-read="$GITHUB_WORKSPACE"',
+    ),
+  );
+  assert(!/--allow-(all|fs-write|addons|worker|wasi)/.test(workflow));
+  assert(read_.size > 0);
+  for (const name of read_) {
     assert(
-      workflow.includes(`${name}: `),
+      deployStep.includes(`${name}: `),
       `${name} is not set in the workflow`,
     );
   }
@@ -120,11 +124,11 @@ Deno.test("deploy-qa skips a candidate that predates the deploy script instead o
   // The check runs right after checkout and before anything that needs the script.
   const check = workflow.indexOf("id: script");
   assert(check > workflow.indexOf("actions/checkout@"));
-  assert(check < workflow.indexOf("denoland/setup-deno@"));
+  assert(check < workflow.indexOf("actions/setup-node@"));
   assert(workflow.includes("[ -f scripts/deploy/railway-deploy.ts ]"));
   // Every step after the check is conditioned on it, so none runs without the script.
   const [checkStep, ...after] = workflow.slice(check).split(/^ {6}- /m);
-  assert(after.length >= 4, "expected the deno, stamp, CLI and deploy steps");
+  assert(after.length >= 4, "expected the node, stamp, CLI and deploy steps");
   // A real `if:` line at step level; a commented-out guard must not pass.
   const guardLine = /^ {8}if: steps\.script\.outputs\.present == 'true'$/m;
   for (const step of after) {

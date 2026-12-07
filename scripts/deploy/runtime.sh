@@ -16,7 +16,7 @@ action=${1:?action required}
 shift
 
 api_environment() {
-  export HOME=/home/bakery-api DENO_DIR=/home/bakery-api/.cache/deno
+  export HOME=/home/bakery-api
   local uid
   uid=$(id -u bakery-api)
   export XDG_RUNTIME_DIR="/run/user/$uid"
@@ -34,7 +34,7 @@ case "$action" in
   dispatch)
     api_environment
     cd "$root/background/apps/server"
-    exec deno run --allow-env "--allow-run=$root/background/infra/server-exec/dispatch.sh" scripts/run-dispatch.ts
+    exec node --permission --allow-child-process "--allow-fs-read=$(readlink -f "$root/background")" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-dispatch.ts
     ;;
   worker)
     export HOME=/home/bakery-worker
@@ -67,6 +67,9 @@ esac
 [[ "$(id -u)" == 0 ]] || { echo ROOT_REQUIRED >&2; exit 77; }
 compose=(docker compose --env-file /etc/bakery/infra.env -f "$root/production/compose.yaml")
 valid_sha() { [[ "$1" =~ ^[a-f0-9]{40}$ ]]; }
+server_task() {
+  runuser --preserve-environment -u bakery-migrate -- node --permission --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "--allow-fs-read=." "--allow-fs-read=../../packages" "--allow-fs-read=../../node_modules" "--allow-fs-read=../../docs/technical-design/api-catalog.json" "--allow-fs-read=../../scripts/deploy/release-contract.mjs" "--allow-fs-read=src/platform/migrations" "--allow-fs-read=src/modules/auth/migrations" "--allow-fs-read=src/modules/work/migrations" "--allow-fs-read=src/modules/projects/migrations" "--allow-fs-read=src/modules/agents/migrations" "--allow-fs-read=src/modules/repository-rules/migrations" "--allow-fs-read=src/modules/artifact-kinds/migrations" "--allow-fs-read=src/modules/integrations/migrations" "--allow-fs-read=src/modules/delivery/migrations" "--allow-fs-read=src/modules/mcp/migrations" "--allow-fs-read=src/modules/knowledge/migrations" "--allow-fs-read=src/modules/catalog/migrations" src/tasks.ts "$@"
+}
 link_release() {
   local target=$1 path=$2
   ln -sfnT "$target" "$path.next"
@@ -102,10 +105,6 @@ import { prepareRelease } from '/opt/bakery/deploy/release.mjs';
 const [sha, checksum] = process.argv.slice(2);
 await prepareRelease({sha, checksum, incoming:'/var/lib/bakery/incoming',quarantine:'/opt/bakery/quarantine',releases:'/opt/bakery/releases'});
 JS
-    export HOME=/home/bakery-api DENO_DIR=/home/bakery-api/.cache/deno
-    (cd "$release" && runuser --preserve-environment -u bakery-api -- deno cache --frozen --node-modules-dir=manual apps/server/src/main.ts apps/server/src/dispatch.ts apps/server/src/modules/knowledge/draft-import-worker.ts)
-    export HOME=/home/bakery-worker DENO_DIR=/home/bakery-worker/.cache/deno
-    (cd "$release" && runuser --preserve-environment -u bakery-worker -- deno cache --frozen --node-modules-dir=manual apps/worker/src/main.ts)
     node --input-type=module - "$release" <<'JS'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -150,9 +149,9 @@ JS
     set -a
     source /etc/bakery/owner.env
     set +a
-    export HOME=/home/bakery-migrate DENO_DIR=/home/bakery-migrate/.cache/deno
+    export HOME=/home/bakery-migrate
     cd "$root/releases/$sha/apps/server"
-    runuser --preserve-environment -u bakery-migrate -- deno run --no-prompt --allow-env --allow-net --allow-read=src/platform/migrations,src/modules/auth/migrations,src/modules/work/migrations,src/modules/projects/migrations,src/modules/agents/migrations,src/modules/repository-rules/migrations,src/modules/artifact-kinds/migrations,src/modules/integrations/migrations,src/modules/delivery/migrations,src/modules/mcp/migrations,src/modules/knowledge/migrations,src/modules/catalog/migrations src/tasks.ts migrate
+    server_task migrate
     ;;
   inngest-stop)
     # restore.sh (issue #64 slice E2): Inngest must not touch Postgres or Redis
@@ -169,9 +168,9 @@ JS
     set -a
     source /etc/bakery/owner.env
     set +a
-    export HOME=/home/bakery-migrate DENO_DIR=/home/bakery-migrate/.cache/deno
+    export HOME=/home/bakery-migrate
     cd "$root/releases/$sha/apps/server"
-    runuser --preserve-environment -u bakery-migrate -- deno run --no-prompt --allow-env --allow-net --allow-read=src/platform/migrations,src/modules/auth/migrations,src/modules/work/migrations,src/modules/projects/migrations,src/modules/agents/migrations,src/modules/repository-rules/migrations,src/modules/artifact-kinds/migrations,src/modules/integrations/migrations,src/modules/delivery/migrations,src/modules/mcp/migrations,src/modules/knowledge/migrations,src/modules/catalog/migrations src/tasks.ts restore-fence "$@"
+    server_task restore-fence "$@"
     ;;
   update)
     # The launcher (release.mjs, issue #59): hold the installation around an
@@ -184,9 +183,9 @@ JS
     set -a
     source /etc/bakery/owner.env
     set +a
-    export HOME=/home/bakery-migrate DENO_DIR=/home/bakery-migrate/.cache/deno
+    export HOME=/home/bakery-migrate
     cd "$root/releases/$sha/apps/server"
-    runuser --preserve-environment -u bakery-migrate -- deno run --no-prompt --allow-env --allow-net --allow-read=src/platform/migrations,src/modules/auth/migrations,src/modules/work/migrations,src/modules/projects/migrations,src/modules/agents/migrations,src/modules/repository-rules/migrations,src/modules/artifact-kinds/migrations,src/modules/integrations/migrations,src/modules/delivery/migrations,src/modules/mcp/migrations,src/modules/knowledge/migrations,src/modules/catalog/migrations src/tasks.ts update "$@"
+    server_task update "$@"
     ;;
   background)
     sha=${1:?sha required}
@@ -248,7 +247,7 @@ JS
     sha=${1:?sha required}
     valid_sha "$sha" || exit 64
     api_environment
-    (cd "$root/releases/$sha" && runuser --preserve-environment -u bakery-api -- deno run --no-prompt --allow-env --allow-read "--allow-run=$root/releases/$sha/infra/server-exec/draft-systemd.mjs" --allow-sys=uid scripts/deploy/probe-native.mjs api)
+    (cd "$root/releases/$sha" && runuser --preserve-environment -u bakery-api -- node --permission "--allow-fs-read=$root/releases/$sha" --allow-child-process scripts/deploy/probe-native.mjs api)
     systemd-run --wait --pipe --collect --unit="bakery-native-probe-$(cat /proc/sys/kernel/random/uuid)" \
       --property=User=bakery-worker --property=Group=bakery-worker --property='Delegate=memory pids' \
       --property=DelegateSubgroup=supervisor --property=EnvironmentFile=/etc/bakery/worker.env \

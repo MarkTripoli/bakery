@@ -83,7 +83,7 @@ start_server() {
 start_server || exit 4
 
 EMAIL="spike-admin@example.test"; PASSWORD="Spike-Admin-Passw0rd-1"
-WEB_AUTH_SEED_PASSWORD="$PASSWORD" deno run --allow-env --allow-net --allow-read \
+WEB_AUTH_SEED_PASSWORD="$PASSWORD" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   tests/helpers/web-auth-seed.ts "$EMAIL" 2>&1 | tail -1 | cut -c1-100
 
 # The reconnect check asks the host to stop and restart the server.
