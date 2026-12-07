@@ -16,9 +16,8 @@ import {
   connectClient,
   listTools,
   type McpResult,
-  READ_AND_OPERATE,
-  TEST_REDIRECT_URI,
 } from "../helpers/oauth-mcp.ts";
+import { registerOauthClient } from "./helpers/register-oauth-client.ts";
 import { type Stack, upStack } from "./helpers/stack.ts";
 
 const NEXT_SECOND_MS = 1_100;
@@ -44,49 +43,6 @@ async function seedSuperuser(
   } finally {
     await closePgDatabase(pgDatabase);
   }
-}
-
-/** Runs the shipped task in a one-off container and returns what it printed. */
-async function registerClientWithTask(stack: Stack): Promise<string> {
-  const containerOwnerUrl = stack.ownerDatabaseUrl.replace(
-    /@[^/]+\//,
-    "@postgres:5432/",
-  );
-  const result = await stack.runOneOff([
-    "run",
-    "--rm",
-    "-T",
-    "-e",
-    `DATABASE_URL=${containerOwnerUrl}`,
-    "server",
-    "deno",
-    "run",
-    "--allow-env",
-    "--allow-net",
-    "--allow-sys=hostname",
-    "--allow-read=apps/server/src/platform/migrations,apps/server/src/modules/auth/migrations,apps/server/src/modules/work/migrations,apps/server/src/modules/projects/migrations,apps/server/src/modules/agents/migrations,apps/server/src/modules/repository-rules/migrations,apps/server/src/modules/artifact-kinds/migrations,apps/server/src/modules/integrations/migrations,apps/server/src/modules/delivery/migrations,apps/server/src/modules/mcp/migrations,apps/server/src/modules/knowledge/migrations,apps/server/src/modules/catalog/migrations",
-    "apps/server/src/tasks.ts",
-    "register-oauth-client",
-    "--name",
-    "E2E harness client",
-    "--redirect-uri",
-    TEST_REDIRECT_URI,
-    "--scopes",
-    READ_AND_OPERATE.join(" "),
-  ]);
-  assert(result.success, `register-oauth-client failed: ${result.output}`);
-  // Compose may add its own status lines; the task itself prints exactly one
-  // token-shaped line, the public client id, and nothing else.
-  const printed = result.output.split("\n").map((line) => line.trim()).filter(
-    (line) => /^[A-Za-z0-9_-]{32,}$/.test(line),
-  );
-  assertEquals(
-    printed.length,
-    1,
-    `the task prints only the client id: ${result.output}`,
-  );
-  const clientId = printed[0];
-  return clientId;
 }
 
 Deno.test(
@@ -134,7 +90,7 @@ Deno.test(
           );
           assertEquals(signIn.status, 200);
           cookie = sessionCookie(signIn);
-          clientId = await registerClientWithTask(stack);
+          clientId = await registerOauthClient(stack, "E2E harness client");
           const rows = await stack.psql<
             { name: string; secret: string | null }
           >(

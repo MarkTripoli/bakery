@@ -69,8 +69,6 @@ import {
   connectClient,
   mcpRequest,
   type McpResult,
-  READ_AND_OPERATE,
-  TEST_REDIRECT_URI,
 } from "../helpers/oauth-mcp.ts";
 import {
   type Authority,
@@ -83,26 +81,12 @@ import {
   seedLoopAgents,
   SubstituteWorker,
 } from "../helpers/review-repair/e2e-world.ts";
+import { registerOauthClient } from "./helpers/register-oauth-client.ts";
 import type { Stack } from "./helpers/stack.ts";
 
 const WEBHOOK_SECRET = "full-acceptance-webhook-secret-test-only";
 const SCRIPT_DIRECTORY = "tests/fixtures/scripted-coordinator";
 const TERMINAL_TIMEOUT_MS = 180_000;
-const MIGRATION_READ_PATHS = [
-  "apps/server/src/platform/migrations",
-  "apps/server/src/modules/auth/migrations",
-  "apps/server/src/modules/work/migrations",
-  "apps/server/src/modules/projects/migrations",
-  "apps/server/src/modules/agents/migrations",
-  "apps/server/src/modules/repository-rules/migrations",
-  "apps/server/src/modules/artifact-kinds/migrations",
-  "apps/server/src/modules/integrations/migrations",
-  "apps/server/src/modules/delivery/migrations",
-  "apps/server/src/modules/mcp/migrations",
-  "apps/server/src/modules/knowledge/migrations",
-  "apps/server/src/modules/catalog/migrations",
-];
-
 const recorded: FullAcceptanceCaseRecord[] = [];
 
 function record(
@@ -142,41 +126,6 @@ function driverFor(stack: DurableCoreStack) {
       },
     },
   };
-}
-
-/** Runs the shipped register-oauth-client task in a one-off server container. */
-async function registerOauthClient(stack: DurableCoreStack): Promise<string> {
-  const containerOwnerUrl = stack.ownerDatabaseUrl.replace(
-    /@[^/]+\//,
-    "@postgres:5432/",
-  );
-  const result = await stack.runOneOff([
-    "run",
-    "--rm",
-    "-T",
-    "-e",
-    "DATABASE_URL=" + containerOwnerUrl,
-    "server",
-    "deno",
-    "run",
-    "--allow-env",
-    "--allow-net",
-    "--allow-sys=hostname",
-    "--allow-read=" + MIGRATION_READ_PATHS.join(","),
-    "apps/server/src/tasks.ts",
-    "register-oauth-client",
-    "--name",
-    "Full acceptance client",
-    "--redirect-uri",
-    TEST_REDIRECT_URI,
-    "--scopes",
-    READ_AND_OPERATE.join(" "),
-  ]);
-  assert(result.success, "register-oauth-client failed: " + result.output);
-  const printed = result.output.split("\n").map((line) => line.trim())
-    .filter((line) => /^[A-Za-z0-9_-]{32,}$/.test(line));
-  assertEquals(printed.length, 1, result.output);
-  return printed[0]!;
 }
 
 async function mcpTool(
@@ -442,7 +391,7 @@ async function main(): Promise<void> {
     );
     assertEquals(restReplayBody.id, restFirst.id);
     assertEquals(restReplay.headers.get("Idempotent-Replayed"), "true");
-    const clientId = await registerOauthClient(live);
+    const clientId = await registerOauthClient(live, "Full acceptance client");
     const driver = driverFor(live);
     const { accessToken } = await connectClient(driver, {
       cookie: world.clients.producer.cookie ?? "",
