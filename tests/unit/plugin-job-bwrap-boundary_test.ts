@@ -1,6 +1,7 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import {
   boundaryArgs,
+  withoutJit,
   BWRAP_CODE_MOUNT,
   HIDDEN_DIRS,
   refusalReason,
@@ -161,4 +162,13 @@ Deno.test("every path the worker keeps secrets in is handed to the boundary", ()
     }),
     ["/s", "/s/spool"],
   );
+});
+
+Deno.test("a node job starts without the JIT, which cannot reserve memory under the data limit", () => {
+  assertEquals(withoutJit(["node", "/tmp/code/main.js"]), [
+    "node",
+    "--jitless",
+    "/tmp/code/main.js",
+  ]);
+  assertEquals(withoutJit(["sh", "main.sh"]), ["sh", "main.sh"]);
 });

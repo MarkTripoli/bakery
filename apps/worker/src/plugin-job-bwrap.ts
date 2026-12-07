@@ -143,6 +143,11 @@ export function limitArgs(limits: PluginJobLimits): string[] {
   ];
 }
 
+export function withoutJit(command: readonly string[]): readonly string[] {
+  const [program, ...rest] = command;
+  return program === "node" ? [program, "--jitless", ...rest] : command;
+}
+
 export type BwrapRuntimeOptions = Readonly<{
   env?: Readonly<Record<string, string | undefined>>;
   bwrap?: string;
@@ -255,7 +260,7 @@ export function createBwrapRuntime(
           BWRAP_CODE_MOUNT,
           "--",
           ...limitArgs(spec.limits),
-          ...spec.command,
+          ...withoutJit(spec.command),
         ],
         limits: spec.limits,
         // The client itself starts with only a path to find `prlimit` by.

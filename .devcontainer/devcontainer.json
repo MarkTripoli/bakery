@@ -8,7 +8,7 @@
   "workspaceFolder": "/workspace",
   "shutdownAction": "stopCompose",
   "overrideCommand": false,
-  "remoteUser": "deno",
+  "remoteUser": "node",
   "forwardPorts": [8000, 8288],
   "portsAttributes": {
     "8000": { "label": "Bakery server", "onAutoForward": "notify" },
@@ -16,13 +16,5 @@
   },
   "mounts": [
     "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached"
-  ],
-  "customizations": {
-    "vscode": {
-      "settings": {
-        "deno.enable": true,
-        "deno.enablePaths": ["/workspace"]
-      }
-    }
-  }
+  ]
 }

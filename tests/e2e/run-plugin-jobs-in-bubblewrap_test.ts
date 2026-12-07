@@ -5,7 +5,9 @@ import {
   BWRAP_FLAG,
   createBwrapRuntime,
 } from "../../apps/worker/src/plugin-job-bwrap.ts";
+import { jobCommand } from "../../apps/worker/src/plugin-job-select.ts";
 import {
+  DEFAULT_PLUGIN_JOB_LIMITS,
   memoryResultSink,
   type PluginJobLimits,
   runPluginJob,
@@ -307,5 +309,27 @@ bwrapTest(
     assertEquals(await readsFile(["/etc/passwd"], "/etc/passwd"), "hidden");
     // Under a hidden directory: the directory is gone for the job.
     assertEquals(await readsFile(["/etc"], "/etc/passwd"), "hidden");
+  },
+);
+
+bwrapTest(
+  "the default job command runs a JavaScript entry inside the default limits",
+  async () => {
+    const codeDir = await Deno.makeTempDir();
+    try {
+      await Deno.writeTextFile(`${codeDir}/main.js`, 'console.log("job ran")');
+      const job = await createBwrapRuntime({ env: ENV }).start({
+        name: "default-command",
+        codeDir,
+        command: jobCommand({}, "main.js", MOUNT),
+        limits: DEFAULT_PLUGIN_JOB_LIMITS,
+      });
+      const lines = await Array.fromAsync(job.lines);
+      assertEquals((await job.exited).code, 0);
+      assertEquals(lines, ["job ran"]);
+      await job.kill();
+    } finally {
+      await Deno.remove(codeDir, { recursive: true });
+    }
   },
 );

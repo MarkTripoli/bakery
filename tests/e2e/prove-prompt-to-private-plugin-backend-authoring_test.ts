@@ -5,6 +5,7 @@ import {
   DEFAULT_JOB_IMAGE,
   DOCKER_FLAG,
 } from "../../apps/worker/src/plugin-job-docker.ts";
+import { jobCommand } from "../../apps/worker/src/plugin-job-select.ts";
 import { PLUGIN_PACKAGE_CHECK_IDS } from "../../apps/server/src/modules/workflows/plugin-authoring/checks.ts";
 import {
   authored,
@@ -14,7 +15,6 @@ import {
   counterPackage,
   localDenoRuntime,
   manifest,
-  PREVIEW_DENO_FLAGS,
   previewRunner,
   scriptedGenerator,
   startRun,
@@ -362,15 +362,7 @@ Deno.test({
     const generator = scriptedGenerator([counterPackage()]);
     const preview = previewRunner(
       createDockerRuntime({ env: { [DOCKER_FLAG]: "1" } }),
-      (mode) => [
-        "env",
-        "DENO_DIR=/tmp/deno",
-        "HOME=/tmp",
-        "deno",
-        ...PREVIEW_DENO_FLAGS,
-        "/code/runner.ts",
-        mode,
-      ],
+      (mode) => [...jobCommand({}, "runner.ts", "/code"), mode],
     );
     return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
       const run = await authored(fixture);

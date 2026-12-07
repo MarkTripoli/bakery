@@ -1,4 +1,4 @@
-switch (Deno.args[0]) {
+switch (process.argv[2]) {
   case "api": {
     const { createDraftIsolation } = await import(
       "../../apps/server/src/modules/knowledge/draft-isolation.ts"

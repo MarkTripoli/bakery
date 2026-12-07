@@ -54,7 +54,7 @@ const release = (sha, migrations = { [migration]: hash }, expand = []) => ({
 });
 
 test("probe assembles validated candidate attribution before enabled production config/permissions", async () => {
-  const deno = (await execute("which", ["deno"])).stdout.trim();
+  const node = process.execPath;
   const environment = {
     PATH: "/usr/bin:/bin",
     BAKERY_ENV: "production",
@@ -70,20 +70,22 @@ test("probe assembles validated candidate attribution before enabled production 
 const names=${
       JSON.stringify(Object.keys(environment).filter((name) => name !== "PATH"))
     };
-const env=Object.fromEntries([...names,'BAKERY_VERSION','BAKERY_SENTRY_RELEASE'].map(n=>[n,Deno.env.get(n)]));
-const permissions=readWorkerLaunchPermissions(env,Deno.cwd());const config=readWorkerConfig(env);
+const env=Object.fromEntries([...names,'BAKERY_VERSION','BAKERY_SENTRY_RELEASE'].map(n=>[n,process.env[n]]));
+const permissions=readWorkerLaunchPermissions(env,process.cwd());const config=readWorkerConfig(env);
 console.log(JSON.stringify({version:config.version,enabled:config.sentry.enabled,release:config.sentry.release,net:permissions.net}));`;
   await assert.rejects(
-    execute(deno, ["eval", "--cached-only", config], { env: environment }),
+    execute(node, ["--input-type=module", "--eval", config], {
+      env: environment,
+    }),
     /SENTRY_CONFIGURATION_INVALID:BAKERY_SENTRY_RELEASE/,
   );
   const { stdout } = await execute("bash", [
     "-c",
-    'source "$1"; probe_release_environment "$2"; exec "$3" eval --cached-only "$4"',
+    'source "$1"; probe_release_environment "$2"; exec "$3" --input-type=module --eval "$4"',
     "probe-test",
     join(process.cwd(), "scripts/deploy/runtime.sh"),
     green,
-    deno,
+    node,
     config,
   ], { env: environment });
   const observed = JSON.parse(stdout);

@@ -25,7 +25,7 @@ Deno.test("the real gate, run with no opt-in, skips without reading the login or
   const code = `import { codexHarnessAvailable } from ${
     JSON.stringify(helper.href)
   };\nconsole.log(JSON.stringify(await codexHarnessAvailable()));`;
-  const child = new Deno.Command(Deno.execPath(), {
+  const child = new Deno.Command("deno", {
     args: [
       "run",
       `--config=${join(REPO, "deno.json")}`,
@@ -635,7 +635,7 @@ async function runChild(
 ): Promise<
   { readonly success: boolean; readonly out: string; readonly err: string }
 > {
-  const child = new Deno.Command(Deno.execPath(), {
+  const child = new Deno.Command("deno", {
     args: [
       "run",
       `--config=${join(REPO, "deno.json")}`,

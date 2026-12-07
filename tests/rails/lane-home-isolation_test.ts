@@ -20,7 +20,7 @@ import { join } from "node:path";
 async function moduleCache(): Promise<string> {
   const fromEnv = process.env.DENO_DIR;
   if (fromEnv !== undefined && fromEnv.length > 0) return fromEnv;
-  const info = await new Deno.Command(Deno.execPath(), {
+  const info = await new Deno.Command("deno", {
     args: ["info", "--json"],
     stdin: "null",
     stdout: "piped",
