@@ -19,6 +19,7 @@ import {
 } from "../helpers/oauth-mcp.ts";
 import { registerOauthClient } from "./helpers/register-oauth-client.ts";
 import { type Stack, upStack } from "./helpers/stack.ts";
+import { driverFor } from "./helpers/stack-driver.ts";
 
 const NEXT_SECOND_MS = 1_100;
 
@@ -53,29 +54,7 @@ Deno.test(
     const suffix = crypto.randomUUID();
     const email = `e2e-oauth-${suffix}@example.test`;
     const password = `E2e-Oauth-${suffix}`;
-    // Redirects are part of the protocol under test, so they must not be followed.
-    const driver = {
-      app: {
-        fetch: (request: Request) => {
-          const url = new URL(request.url);
-          const target = new URL(stack.origin);
-          url.protocol = target.protocol;
-          url.host = target.host;
-          const headers = new Headers(request.headers);
-          if (headers.has("origin")) headers.set("origin", stack.origin);
-          return request.clone().arrayBuffer().then((body) =>
-            fetch(url, {
-              method: request.method,
-              headers,
-              body: request.method === "GET" || request.method === "HEAD"
-                ? undefined
-                : body,
-              redirect: "manual",
-            })
-          );
-        },
-      },
-    };
+    const driver = driverFor(stack.origin);
     const resource = `${stack.origin}/mcp`;
     let cookie = "";
     let clientId = "";

@@ -1,5 +1,8 @@
 import { assertEquals, assertRejects } from "@std/assert";
-import { terminateProcessGroup } from "../e2e/helpers/process-group.ts";
+import {
+  stopAfter,
+  terminateProcessGroup,
+} from "../e2e/helpers/process-group.ts";
 
 Deno.test("owned teardown waits for children after the launcher exits", async () => {
   const signals: string[] = [];
@@ -49,12 +52,19 @@ Deno.test("owned teardown fails closed when its process group survives escalatio
           return Promise.resolve();
         },
         alive: () => Promise.resolve(true),
+        members: () => Promise.resolve("42 1 42 Z vite"),
         exited: Promise.resolve({ code: 0 }),
       }, () => Promise.resolve()),
     Error,
-    "OWNED_PROCESS_GROUP_NOT_CLEANED",
+    "OWNED_PROCESS_GROUP_NOT_CLEANED\n42 1 42 Z vite",
   );
   assertEquals(signals, ["TERM", "KILL"]);
+});
+
+Deno.test("a failing cleanup does not replace the test's own error", async () => {
+  const stop = () => Promise.reject(new Error("CLEANUP_FAILED"));
+  assertEquals(await stopAfter(true, stop), undefined);
+  await assertRejects(() => stopAfter(false, stop), Error, "CLEANUP_FAILED");
 });
 
 Deno.test("owned teardown still awaits the launcher exit after its group drains", async () => {

@@ -83,6 +83,7 @@ import {
 } from "../helpers/review-repair/e2e-world.ts";
 import { registerOauthClient } from "./helpers/register-oauth-client.ts";
 import type { Stack } from "./helpers/stack.ts";
+import { driverFor } from "./helpers/stack-driver.ts";
 
 const WEBHOOK_SECRET = "full-acceptance-webhook-secret-test-only";
 const SCRIPT_DIRECTORY = "tests/fixtures/scripted-coordinator";
@@ -101,31 +102,6 @@ function record(
 /** The e2e Stack shape the shared seeds take; the durable stack carries every member they use. */
 function asStack(stack: DurableCoreStack): Stack {
   return stack as unknown as Stack;
-}
-
-/** A request rewritten onto the stack, redirects left to the caller (the OAuth flow reads them). */
-function driverFor(stack: DurableCoreStack) {
-  return {
-    app: {
-      fetch: async (request: Request): Promise<Response> => {
-        const url = new URL(request.url);
-        const target = new URL(stack.origin);
-        url.protocol = target.protocol;
-        url.host = target.host;
-        const headers = new Headers(request.headers);
-        if (headers.has("origin")) headers.set("origin", stack.origin);
-        const body = request.method === "GET" || request.method === "HEAD"
-          ? undefined
-          : await request.clone().arrayBuffer();
-        return await fetch(url, {
-          method: request.method,
-          headers,
-          body,
-          redirect: "manual",
-        });
-      },
-    },
-  };
 }
 
 async function mcpTool(
@@ -392,7 +368,7 @@ async function main(): Promise<void> {
     assertEquals(restReplayBody.id, restFirst.id);
     assertEquals(restReplay.headers.get("Idempotent-Replayed"), "true");
     const clientId = await registerOauthClient(live, "Full acceptance client");
-    const driver = driverFor(live);
+    const driver = driverFor(live.origin);
     const { accessToken } = await connectClient(driver, {
       cookie: world.clients.producer.cookie ?? "",
       clientId,

@@ -2,6 +2,7 @@ import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import type { InstallationSettingsUpdate } from "../../packages/contracts/src/installation-settings.ts";
 import { InstallationSettingsUpdateSchema } from "../../packages/contracts/src/installation-settings.ts";
 import { createApp } from "../../apps/server/src/app.ts";
+import { reportLostConnections } from "./lost-connections.ts";
 import { agentsBakeryMigrationSource } from "../../apps/server/src/modules/agents/migrations.ts";
 import { repositoryRulesBakeryMigrationSource } from "../../apps/server/src/modules/repository-rules/migrations.ts";
 import { artifactKindsBakeryMigrationSource } from "../../apps/server/src/modules/artifact-kinds/migrations.ts";
@@ -187,6 +188,7 @@ export async function openAuthFixture(options: {
     readTestDatabaseConfig();
   const database = openDatabase(url);
   const pgDatabase = openPgDatabase(url);
+  reportLostConnections(pgDatabase);
   let runtimeDatabase: ReturnType<typeof openDatabase> | undefined;
   let runtimePgDatabase: ReturnType<typeof openPgDatabase> | undefined;
   let priorPolicy: {
@@ -252,6 +254,7 @@ export async function openAuthFixture(options: {
     runtimeDatabase = openDatabase(appUrl);
     // The in-process server pool is sized like the real server's.
     runtimePgDatabase = openPgDatabase(appUrl, SERVER_POOL_MAX);
+    reportLostConnections(runtimePgDatabase);
     const config = readRuntimeConfig({
       BAKERY_ENV: "test",
       BAKERY_APP_DATABASE_URL: appUrl,
