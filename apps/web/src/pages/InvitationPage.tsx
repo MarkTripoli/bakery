@@ -289,7 +289,6 @@ export function InvitationPage() {
         : decline.isPending
         ? "decline"
         : null}
-      signedInName={session.identity?.displayName ?? invitation.email}
       state="authenticated"
     />
   );

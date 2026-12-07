@@ -618,10 +618,6 @@ test.describe("auth journey", () => {
       expect(inviteResponse.ok()).toBe(true);
       const invitation = await inviteResponse.json() as { id: string };
 
-      // `organizationInvitations.preview` is anonymous by design, so the
-      // public `/invitations/<id>` fills Paper's `contextShell` summary
-      // (organization, inviter, role) and the invited address before any
-      // sign-in — `InvitationPage`'s `default` state.
       const inviteeContext = await browser.newContext();
       const inviteePage = await inviteeContext.newPage();
       await inviteePage.goto(`/invitations/${invitation.id}`);
@@ -630,18 +626,12 @@ test.describe("auth journey", () => {
       await expect(
         inviteePage.getByRole("heading", { name: "Join Personal" }),
       ).toBeVisible();
-      const summary = inviteePage.getByRole("complementary");
-      await expect(summary.getByRole("heading")).toContainText(
-        "You’re joining",
-      );
-      await expect(summary.getByRole("heading")).toContainText("Personal");
-      await expect(summary.getByText("Browser Admin")).toBeVisible();
-      await expect(summary.getByText("Invited you")).toBeVisible();
-      await expect(summary.getByText("Developer", { exact: true }))
-        .toBeVisible();
-      await expect(inviteePage.getByText(invitedEmail)).toBeVisible();
-      await expect(inviteePage.getByText("Email on the invitation"))
-        .toBeVisible();
+      await expect(inviteePage.getByRole("complementary")).toHaveCount(0);
+      await expect(
+        inviteePage.getByText(
+          `Browser Admin invited ${invitedEmail} as a Developer. Developers start and run tasks.`,
+        ),
+      ).toBeVisible();
       await expect(inviteePage.getByTestId("invitation-create-account"))
         .toBeVisible();
       await expectNoAxeViolations(inviteePage);
@@ -778,8 +768,7 @@ test.describe("auth journey", () => {
       await expect(
         inviteePage.getByRole("heading", { name: "Join Personal" }),
       ).toBeVisible();
-      await expect(inviteePage.getByText("Signed in as Browser Invited"))
-        .toBeVisible();
+      await expect(inviteePage.getByText(invitedEmail)).toHaveCount(1);
       await expectNoAxeViolations(inviteePage);
 
       await inviteePage.getByTestId("invitation-accept").click();

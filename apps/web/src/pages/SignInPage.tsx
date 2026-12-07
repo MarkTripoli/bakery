@@ -39,8 +39,8 @@ import type { SessionContinuationResult } from "../app/session.ts";
 import { useSessionController } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useAuthEntryProps } from "../screens/auth-brand.tsx";
-import { InvitationContextCard } from "../screens/InvitationContextCard.tsx";
 import { useInvitationSignInProps } from "../screens/invitation-sign-in.tsx";
+import { signInWithPasskey } from "../app/passkey-sign-in.ts";
 import { InvitationScreen } from "../screens/InvitationScreen.tsx";
 import {
   SIGN_IN_EMAIL_FIELD_ID,
@@ -189,6 +189,9 @@ export function SignInPage(
     null,
   );
   const [dismissedExpired, setDismissedExpired] = useState(false);
+  const [passkeyFailure, setPasskeyFailure] = useState<
+    "unsupported" | "failed" | null
+  >(null);
   const [movingOn, setMovingOn] = useState<"two-factor" | null>(null);
   const offline = useOffline();
   const [postAuthenticationFailure, setPostAuthenticationFailure] = useState(
@@ -301,13 +304,7 @@ export function SignInPage(
   const invited = invitation === null ? null : preview.data ?? null;
   const invitedEmail = invited?.email ?? null;
   const invitationSignIn = useInvitationSignInProps({
-    context: invited === null ? null : (
-      <InvitationContextCard
-        inviterDisplayName={invited.inviterDisplayName}
-        organizationName={invited.organizationName}
-        role={invited.role}
-      />
-    ),
+    invitation: invited,
     registerHref: `${REGISTER_PATH}?invitation=${invitation ?? ""}`,
   });
 
@@ -404,6 +401,7 @@ export function SignInPage(
     setPasswordInvalid(passwordBad);
     setFailureCode(null);
     setRetryAfterSeconds(null);
+    setPasskeyFailure(null);
     setPostAuthenticationFailure(false);
     if (emailBad || passwordBad) {
       focusFirstInvalidField([
@@ -488,6 +486,36 @@ export function SignInPage(
     }
   });
 
+  const [passkeyPending, runPasskey] = useSingleFlightSubmit(async () => {
+    setPasskeyFailure(null);
+    setFailureCode(null);
+    setRetryAfterSeconds(null);
+    const controller = new AbortController();
+    abortMutation();
+    mutationAbort.current = controller;
+    const { signal } = controller;
+    try {
+      const outcome = await signInWithPasskey({ auth: api.auth }, signal);
+      if (signal.aborted) return;
+      if (outcome.kind === "failed") {
+        if (outcome.reason !== "canceled") setPasskeyFailure(outcome.reason);
+        return;
+      }
+      setPassword("");
+      if (outcome.kind === "two-factor-required") {
+        if (invitation) rememberInvitationDestination();
+        setMovingOn("two-factor");
+        await navigate({ to: TWO_FACTOR_PATH });
+        return;
+      }
+      await continueAfterAuthentication();
+    } finally {
+      if (mutationAbort.current === controller) {
+        mutationAbort.current = null;
+      }
+    }
+  });
+
   // The invitation variant waits for its preview instead of rendering the
   // brand shell first and swapping columns once the summary arrives.
   if (movingOn === "two-factor" || (invitation !== null && preview.isPending)) {
@@ -509,7 +537,15 @@ export function SignInPage(
     );
   }
 
-  const failureText = failureMessage(failureCode, retryAfterSeconds);
+  const failureText = passkeyFailure === null
+    ? failureMessage(failureCode, retryAfterSeconds)
+    : {
+      key: passkeyFailure === "unsupported"
+        ? "auth.signIn.passkeyUnsupported" as const
+        : "auth.signIn.passkeyFailed" as const,
+      tone: "error" as const,
+      waitSeconds: null,
+    };
   const state = postAuthenticationFailure
     ? "continuation-failed"
     : reason === "expired" && !dismissedExpired
@@ -573,6 +609,8 @@ export function SignInPage(
         setEmail(value);
         setEmailProblem(null);
       }}
+      onPasskeySignIn={invited === null ? () => void runPasskey() : undefined}
+      passkeyPending={passkeyPending}
       onPasswordChange={(value) => {
         setPassword(value);
         setPasswordInvalid(false);

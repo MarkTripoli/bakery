@@ -20,7 +20,6 @@ import {
 import { rememberReturnTo, safeSessionStorage } from "../app/auth-return.ts";
 import { SIGN_IN_PATH } from "../app/auth-required.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { InvitationContextCard } from "../screens/InvitationContextCard.tsx";
 import { InvitationScreen } from "../screens/InvitationScreen.tsx";
 import {
   REGISTER_NAME_FIELD_ID,
@@ -195,15 +194,9 @@ export function RegisterPage(
 
   return (
     <RegisterScreen
-      context={
-        <InvitationContextCard
-          inviterDisplayName={invitation.inviterDisplayName}
-          organizationName={invitation.organizationName}
-          role={invitation.role}
-        />
-      }
       email={invitation.email}
       failure={conflict ? null : failure}
+      invitation={invitation}
       name={name}
       nameInvalid={nameInvalid}
       notice={conflict ? "auth.signUp.accountExists" : null}

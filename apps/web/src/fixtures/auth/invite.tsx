@@ -44,7 +44,6 @@ export const inviteSpecimens: Readonly<Record<string, () => JSX.Element>> = {
   authenticated: specimen({
     ...ACTIONS,
     ...SUBJECT,
-    signedInName: "Alex Morgan",
     state: "authenticated",
   }),
   "wrong-account": specimen({

@@ -1280,8 +1280,9 @@ a.bakery-application-rail__link:hover {
   display: flex;
   gap: var(--space-3);
   justify-content: space-between;
+  inline-size: 100%;
   min-block-size: var(--layout-header);
-  padding-inline: var(--space-6);
+  padding-inline: var(--space-4);
 }
 .ui-auth-entry__brand {
   display: flex;
@@ -1291,6 +1292,10 @@ a.bakery-application-rail__link:hover {
   block-size: var(--size-logo-wordmark-block);
   inline-size: var(--size-logo-wordmark-inline);
   max-inline-size: 100%;
+  object-position: left center;
+}
+.ui-auth-entry__brand .ui-logo-mark--wordmark img:dir(rtl) {
+  object-position: right center;
 }
 .ui-auth-entry__theme {
   display: flex;
@@ -1304,9 +1309,12 @@ a.bakery-application-rail__link:hover {
   inline-size: 100%;
   margin-block-start: 6vh;
   margin-inline: auto;
-  max-inline-size: calc(var(--layout-menu) + var(--space-5));
+  max-inline-size: calc(
+    var(--layout-menu) + var(--space-5) + var(--space-4) + var(--space-4)
+  );
   min-inline-size: 0;
   overflow-wrap: anywhere;
+  padding-inline: var(--space-4);
 }
 .ui-auth-entry__context {
   border-block-end: var(--border-default) solid var(--border-hairline);
@@ -1403,12 +1411,8 @@ a.bakery-application-rail__link:hover {
 }
 
 @media (max-width: 743px) {
-  .ui-auth-entry__header {
-    padding-inline: var(--space-4);
-  }
   .ui-auth-entry__column {
     margin-block-start: 2vh;
-    padding-inline: var(--space-4);
   }
 }
 

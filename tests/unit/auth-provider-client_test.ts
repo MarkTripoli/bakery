@@ -488,3 +488,43 @@ Deno.test("passkey methods map public fields only and classify the last-method r
   );
   assertEquals(unavailable.code, "UNAVAILABLE");
 });
+
+Deno.test("passkey sign-in fetches request options and reads the two-factor flag", async () => {
+  const { fetch: fetchImpl, calls } = stubFetch(({ input }) => {
+    const url = String(input);
+    if (url.endsWith("/generate-authenticate-options")) {
+      return Response.json({ challenge: "xyz", rpId: "localhost" });
+    }
+    return Response.json(
+      calls.length === 2
+        ? { session: { id: "s-1" } }
+        : { session: { id: "s-2" }, twoFactorRedirect: true },
+    );
+  });
+  const client = createAuthProviderClient({ baseUrl, fetch: fetchImpl });
+
+  const options = await client.passkey.generateAuthenticateOptions();
+  assertEquals(options.challenge, "xyz");
+  assertEquals(calls[0].init?.method, "GET");
+  assertEquals(
+    String(calls[0].input),
+    `${baseUrl}/api/auth/passkey/generate-authenticate-options`,
+  );
+
+  assertEquals(
+    await client.passkey.verifyAuthentication({ response: { id: "cred-1" } }),
+    { kind: "signed-in" },
+  );
+  assertEquals(calls[1].init?.method, "POST");
+  assertEquals(
+    String(calls[1].input),
+    `${baseUrl}/api/auth/passkey/verify-authentication`,
+  );
+  assertEquals(JSON.parse(String(calls[1].init?.body)), {
+    response: { id: "cred-1" },
+  });
+  assertEquals(
+    await client.passkey.verifyAuthentication({ response: { id: "cred-1" } }),
+    { kind: "two-factor-required" },
+  );
+});

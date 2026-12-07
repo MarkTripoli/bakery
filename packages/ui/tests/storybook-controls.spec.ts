@@ -200,11 +200,21 @@ test.describe("Storybook coarse controls", () => {
             const column = entry.querySelector(".ui-auth-entry__column")!;
             const columnRect = column.getBoundingClientRect();
             const headerRect = header.getBoundingClientRect();
+            const columnStyle = getComputedStyle(column);
+            const headerStyle = getComputedStyle(header);
+            const columnContentWidth = columnRect.width -
+              parseFloat(columnStyle.paddingLeft) -
+              parseFloat(columnStyle.paddingRight);
             return {
               brandPanes: entry.querySelectorAll(
                 ".ui-auth-entry__brand-pane, .ui-auth-entry__steps",
               ).length,
-              columnWidth: columnRect.width,
+              columnWidth: columnContentWidth,
+              edgeGap: Math.abs(
+                headerRect.left + parseFloat(headerStyle.paddingLeft) -
+                  (columnRect.left + parseFloat(columnStyle.paddingLeft)),
+              ),
+              gutter: parseFloat(columnStyle.paddingLeft),
               entryWidth: rect.width,
               columnCentred: Math.abs(
                 (columnRect.left + columnRect.right) / 2 -
@@ -226,8 +236,9 @@ test.describe("Storybook coarse controls", () => {
           expect(entry.columnBelowHeader, label).toBe(true);
           expect(entry.columnWidth, label).toBeLessThanOrEqual(380);
           expect(entry.columnWidth, label).toBeGreaterThanOrEqual(
-            Math.min(entry.entryWidth, 380) - 1,
+            Math.min(entry.entryWidth - 2 * entry.gutter, 380) - 1,
           );
+          if (width < 744) expect(entry.edgeGap, label).toBeLessThanOrEqual(1);
           expect(entry.columnCentred, label).toBeLessThan(1);
         }
       }

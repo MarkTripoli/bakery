@@ -243,7 +243,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(box?.width).toBe(expectedWidth);
       expect(box?.height).toBe(expectedHeight);
       await expect(image).toHaveCSS("object-fit", "contain");
-      await expect(image).toHaveCSS("object-position", "50% 50%");
+      await expect(image).toHaveCSS("object-position", "0% 50%");
       await expect(image).toHaveCSS("padding", "0px");
     });
   }

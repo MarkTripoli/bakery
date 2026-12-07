@@ -344,3 +344,115 @@ test("change password asks for the new password twice and says the rule before t
   await expect(page.getByText("The two passwords do not match.")).toBeVisible();
   await expect(page.getByLabel("Confirm new password")).toBeFocused();
 });
+
+test("the passkey button comes first, above the divider and the password form", async ({ page }) => {
+  await anonymous(page);
+  await page.goto("/sign-in");
+  const passkey = page.getByTestId("sign-in-passkey");
+  const divider = page.getByTestId("sign-in-password-divider");
+  const email = page.getByLabel("Email");
+  await expect(passkey).toHaveText("Sign in with a passkey");
+  await expect(divider).toHaveAccessibleName("or with your password");
+  const [passkeyBox, dividerBox, emailBox] = await Promise.all([
+    passkey.boundingBox(),
+    divider.boundingBox(),
+    email.boundingBox(),
+  ]);
+  expect(passkeyBox).not.toBeNull();
+  expect(dividerBox).not.toBeNull();
+  expect(emailBox).not.toBeNull();
+  expect(passkeyBox!.y + passkeyBox!.height).toBeLessThanOrEqual(dividerBox!.y);
+  expect(dividerBox!.y + dividerBox!.height).toBeLessThanOrEqual(emailBox!.y);
+  const firstButton = page.locator("main button").first();
+  await expect(firstButton).toHaveAttribute("data-testid", "sign-in-passkey");
+});
+
+test("a passkey sign-in the server cannot start says so under the form", async ({ page }) => {
+  await anonymous(page);
+  await page.route("**/api/auth/passkey/generate-authenticate-options", (
+    route,
+  ) =>
+    route.fulfill({
+      status: 500,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "INTERNAL_SERVER_ERROR" }),
+    }));
+  await page.goto("/sign-in");
+  await page.getByTestId("sign-in-passkey").click();
+  await expect(page.getByTestId("sign-in-failure")).toHaveText(
+    "That passkey didn’t sign you in. Try again or use your password.",
+  );
+  await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+for (
+  const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
+) {
+  const size = `${viewport.width}x${viewport.height}`;
+
+  test(`the invitation names organization, role and email once each at ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/__fixtures__/auth/invite-default");
+    const column = page.locator(".ui-auth-entry__column");
+    await expect(column.getByRole("heading", { level: 1 })).toHaveText(
+      "Join Northstar",
+    );
+    await expect(
+      column.getByText(
+        "Jordan Lee invited alex@example.com as a Developer. Developers start and run tasks.",
+      ),
+    ).toBeVisible();
+    const text = await column.innerText();
+    expect(text.split("Northstar").length - 1).toBe(1);
+    expect(text.match(/\bDeveloper\b/g)?.length).toBe(1);
+    expect(text.split("alex@example.com").length - 1).toBe(1);
+    await expect(page.locator(".ui-auth-entry__context")).toHaveCount(0);
+    await expect(page.getByTestId("invitation-create-account"))
+      .toBeInViewport({ ratio: 1 });
+  });
+
+  test(`register for an invitation keeps its primary button in view at ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/__fixtures__/auth/register-default");
+    const column = page.locator(".ui-auth-entry__column");
+    await expect(column.getByRole("heading", { level: 1 })).toHaveText(
+      "Join Northstar",
+    );
+    const text = await column.innerText();
+    expect(text.split("Northstar").length - 1).toBe(1);
+    expect(text.split("alex@example.com").length - 1).toBe(1);
+    await expect(page.getByTestId("register-submit"))
+      .toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const width of [390]) {
+  test(`the header wordmark lines up with the column's text edge at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/__fixtures__/auth/login-default");
+    const edges = await page.evaluate(() => {
+      const art = document.querySelector<HTMLImageElement>(
+        ".ui-auth-entry__brand .ui-logo-mark--wordmark img",
+      )!;
+      const heading = document.querySelector(
+        ".ui-auth-entry__column h1",
+      )!;
+      const artBox = art.getBoundingClientRect();
+      const fit = getComputedStyle(art);
+      const scale = Math.min(
+        artBox.width / art.naturalWidth,
+        artBox.height / art.naturalHeight,
+      );
+      const drawnWidth = art.naturalWidth * scale;
+      const offset = fit.objectPosition.startsWith("0%") ||
+          fit.objectPosition.startsWith("left")
+        ? 0
+        : (artBox.width - drawnWidth) / 2;
+      return {
+        wordmark: artBox.left + offset,
+        column: heading.getBoundingClientRect().left,
+      };
+    });
+    expect(Math.abs(edges.wordmark - edges.column)).toBeLessThanOrEqual(1);
+  });
+}

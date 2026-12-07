@@ -1,12 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon, type IconProps } from "./Icon.tsx";
 
-/**
- * Named glyphs, path data copied verbatim from the Paper mock's `ICONS`
- * table (`docs/technical-design/auth-mocks/auth.js`) so every consumer
- * renders the exact same shapes the design references show, for settings
- * rows, notice tone icons and list rows.
- */
 export type IconGlyphName =
   | "alert"
   | "arrow"

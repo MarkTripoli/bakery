@@ -134,6 +134,8 @@ const APP_ROUTE_STATES = new Set([
   "offline",
   "organization-admin",
   "partial",
+  "passkey-failed",
+  "passkey-pending",
   "plan-review",
   "prompt",
   "protected",
