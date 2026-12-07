@@ -1,10 +1,11 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   softwareRows,
   softwareUpdate,
 } from "../../apps/web/src/pages/machine-software.ts";
 
-Deno.test("an update is offered only when the available version differs", () => {
+test("an update is offered only when the available version differs", () => {
   assertEquals(softwareUpdate("1.2.0", "1.3.0"), {
     kind: "available",
     version: "1.3.0",
@@ -15,7 +16,7 @@ Deno.test("an update is offered only when the available version differs", () => 
   assertEquals(softwareUpdate("1.2.0", ""), { kind: "notReported" });
 });
 
-Deno.test("software rows keep every component, name an agent by its agent, and carry kind, owner and update", () => {
+test("software rows keep every component, name an agent by its agent, and carry kind, owner and update", () => {
   assertEquals(
     softwareRows([
       {

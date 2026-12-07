@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { capitalized, stepName } from "@bakery/i18n";
 import {
   approvalStep,
@@ -25,7 +26,7 @@ function approval(over: Record<string, unknown>) {
   } as never;
 }
 
-Deno.test("only an open run_step approval of this run is offered, newest first", () => {
+test("only an open run_step approval of this run is offered, newest first", () => {
   const list = [
     approval({ id: "old", createdAt: "2026-11-24T09:00:00.000Z" }),
     approval({ id: "new" }),
@@ -41,7 +42,7 @@ Deno.test("only an open run_step approval of this run is offered, newest first",
   assertEquals(openStepApproval(list.slice(2), RUN), null);
 });
 
-Deno.test("a step key reads as plain words", () => {
+test("a step key reads as plain words", () => {
   assertEquals(stepName("design_signoff"), "design signoff");
   assertEquals(stepName("Design-Review"), "design review");
   assertEquals(stepName(null), "step");
@@ -49,7 +50,7 @@ Deno.test("a step key reads as plain words", () => {
   assertEquals(capitalized("design"), "Design");
 });
 
-Deno.test("the latest step approval is the newest of this run, decided or not", () => {
+test("the latest step approval is the newest of this run, decided or not", () => {
   const list = [
     approval({
       id: "old",
@@ -67,7 +68,7 @@ Deno.test("the latest step approval is the newest of this run, decided or not", 
   assertEquals(latestStepApproval([], RUN), null);
 });
 
-Deno.test("the step an approval is about is the waiting one, else the newest", () => {
+test("the step an approval is about is the waiting one, else the newest", () => {
   const step = (id: string, status: string, createdAt: string) =>
     ({ id, status, createdAt }) as never;
   const steps = [
@@ -83,7 +84,7 @@ Deno.test("the step an approval is about is the waiting one, else the newest", (
   assertEquals(approvalStep([]), null);
 });
 
-Deno.test("a run's outcome is read from the decision, never from its canceled status", () => {
+test("a run's outcome is read from the decision, never from its canceled status", () => {
   const decided = (decision: string, comment: string | null) =>
     approval({
       status: "answered",
@@ -110,7 +111,7 @@ Deno.test("a run's outcome is read from the decision, never from its canceled st
   assertEquals(decisionOf(approval({})), null);
 });
 
-Deno.test("each refusal gets its own sentence key", () => {
+test("each refusal gets its own sentence key", () => {
   const of = (status: number | null, reason: string | null) =>
     refusalOf({ status, reason });
   assertEquals(of(409, "approval_decided"), "decided");
@@ -143,7 +144,7 @@ function seatRoute(deciding: boolean) {
   };
 }
 
-Deno.test("a person seat lists seats before exits, and only exits on the deciding visit", () => {
+test("a person seat lists seats before exits, and only exits on the deciding visit", () => {
   assertEquals(handoverChoices(seatRoute(false)).map((c) => c.name), [
     "writer",
     "done",
@@ -151,7 +152,7 @@ Deno.test("a person seat lists seats before exits, and only exits on the decidin
   assertEquals(handoverChoices(seatRoute(true)).map((c) => c.name), ["done"]);
 });
 
-Deno.test("a handover needs a listed target and a written summary", () => {
+test("a handover needs a listed target and a written summary", () => {
   const route = seatRoute(false);
   assertEquals(handoverProblems(route, null, " "), ["target", "summary"]);
   assertEquals(handoverProblems(route, "qa", "ok"), ["target"]);
@@ -159,7 +160,7 @@ Deno.test("a handover needs a listed target and a written summary", () => {
   assertEquals(handoverProblems(route, "writer", "Fix the intro."), []);
 });
 
-Deno.test("the previous visit links to its newest step row, or to nothing", () => {
+test("the previous visit links to its newest step row, or to nothing", () => {
   const steps = [
     { id: "w1", stepKey: "team@1.writer", createdAt: "2026-11-24T10:00:00Z" },
     { id: "w1b", stepKey: "team@1.writer", createdAt: "2026-11-24T10:05:00Z" },

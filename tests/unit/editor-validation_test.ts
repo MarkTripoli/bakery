@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   answerOrder,
   checkAnswered,
@@ -34,7 +35,7 @@ const GROUPED = {
   ],
 };
 
-Deno.test("a pointer names the deepest node it points into", () => {
+test("a pointer names the deepest node it points into", () => {
   assertEquals(nodeIdAt("/steps/0/steps/1/with", GROUPED), "check");
   assertEquals(nodeIdAt("/steps/0/steps/1/with/items/0/id", GROUPED), "check");
   assertEquals(nodeIdAt("/steps/0", GROUPED), "flow");
@@ -44,7 +45,7 @@ Deno.test("a pointer names the deepest node it points into", () => {
   );
 });
 
-Deno.test("a pointer that names no node names none", () => {
+test("a pointer that names no node names none", () => {
   for (
     const path of [
       "",
@@ -57,7 +58,7 @@ Deno.test("a pointer that names no node names none", () => {
   ) assertEquals(nodeIdAt(path, GROUPED), null, path);
 });
 
-Deno.test("problems sort into their node, the workflow and the undrawn", () => {
+test("problems sort into their node, the workflow and the undrawn", () => {
   const sorted = problemsOf([
     problem("/steps/0/steps/1/uses"),
     problem(""),
@@ -71,7 +72,7 @@ Deno.test("problems sort into their node, the workflow and the undrawn", () => {
   assertEquals(sorted.unmapped.length, 1);
 });
 
-Deno.test("a step's line is its first sentence, with no count", () => {
+test("a step's line is its first sentence, with no count", () => {
   assertEquals(stepProblemLine([]), null);
   // A code with no written sentence falls back to the one sentence we always
   // have, never to the validator's own message (#67 UX ruling 6932934119).
@@ -110,7 +111,7 @@ Deno.test("a step's line is its first sentence, with no count", () => {
   );
 });
 
-Deno.test("the three reasons a skill needs a choice read as one sentence, and it is not the fallback", () => {
+test("the three reasons a skill needs a choice read as one sentence, and it is not the fallback", () => {
   for (
     const code of [
       "step_skill_slot_open",
@@ -131,7 +132,7 @@ Deno.test("the three reasons a skill needs a choice read as one sentence, and it
   );
 });
 
-Deno.test("an unbound agent is advice: it leaves the problems and names its actions", () => {
+test("an unbound agent is advice: it leaves the problems and names its actions", () => {
   const warning = {
     path: "/steps/1/steps/0/uses",
     code: "model_agent_unbound",
@@ -148,7 +149,7 @@ Deno.test("an unbound agent is advice: it leaves the problems and names its acti
   assertEquals(unboundActionsOf([real], definition).size, 0);
 });
 
-Deno.test("the header claims no clean draft before the checker has answered for it", () => {
+test("the header claims no clean draft before the checker has answered for it", () => {
   assertEquals(problemChipOf(0, false, "idle"), "hidden");
   assertEquals(problemChipOf(0, false, "pending"), "hidden");
   assertEquals(problemChipOf(0, false, "answered"), "clean");
@@ -157,12 +158,12 @@ Deno.test("the header claims no clean draft before the checker has answered for 
   assertEquals(problemChipOf(2, true, "answered"), "problems");
 });
 
-Deno.test("a failed check reads as not checked in the header", () => {
+test("a failed check reads as not checked in the header", () => {
   assertEquals(problemChipOf(0, false, "failed"), "unchecked");
   assertEquals(problemChipOf(1, false, "failed"), "problems");
 });
 
-Deno.test("the check state follows the steps and edits it was sent for", () => {
+test("the check state follows the steps and edits it was sent for", () => {
   const steps = ["a"];
   const edits = { again: 3 };
   const input = { steps, edits };
@@ -182,7 +183,7 @@ Deno.test("the check state follows the steps and edits it was sent for", () => {
   );
 });
 
-Deno.test("check again after a failure reads as checking until it answers", () => {
+test("check again after a failure reads as checking until it answers", () => {
   const input = { steps: [], edits: {} };
   const failed = checkFailed(checkSent(NO_CHECK, input), input);
   assertEquals(checkStateOf(failed, input), "failed");
@@ -195,7 +196,7 @@ Deno.test("check again after a failure reads as checking until it answers", () =
   );
 });
 
-Deno.test("the publish dialog claims no problems only once the check answered", () => {
+test("the publish dialog claims no problems only once the check answered", () => {
   assertEquals(publishCheckLineOf("answered", 0, false), "clean");
   assertEquals(publishCheckLineOf("pending", 0, false), "checking");
   assertEquals(publishCheckLineOf("idle", 0, false), "checking");
@@ -204,7 +205,7 @@ Deno.test("the publish dialog claims no problems only once the check answered", 
   assertEquals(publishCheckLineOf("answered", 0, true), "none");
 });
 
-Deno.test("a late answer to an older draft check is ignored, the newest one is kept", () => {
+test("a late answer to an older draft check is ignored, the newest one is kept", () => {
   const order = answerOrder();
   const older = order.send();
   const newer = order.send();
@@ -212,7 +213,7 @@ Deno.test("a late answer to an older draft check is ignored, the newest one is k
   assertEquals(order.isLatest(newer), true);
 });
 
-Deno.test("seat workflow codes read as sentences, not the generic fallback", () => {
+test("seat workflow codes read as sentences, not the generic fallback", () => {
   const generic = problemSentence("no_such_code");
   for (
     const code of [

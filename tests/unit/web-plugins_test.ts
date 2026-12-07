@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   availablePlugins,
   capabilitiesOf,
@@ -88,13 +89,13 @@ const versions = new Map([
   [board.id, [b1]],
 ]);
 
-Deno.test("the latest version is the newest one that finished publishing", () => {
+test("the latest version is the newest one that finished publishing", () => {
   assertEquals(latestVersion([v1, v2, draft])?.id, v2.id);
   assertEquals(latestVersion([draft]), null);
   assertEquals(latestVersion([]), null);
 });
 
-Deno.test("an install shows its state in words and offers an update only when newer", () => {
+test("an install shows its state in words and offers an update only when newer", () => {
   const rows = installedPlugins(
     [
       install(31, notes.id, v1.id, "enabled"),
@@ -112,7 +113,7 @@ Deno.test("an install shows its state in words and offers an update only when ne
   assertEquals(rows[1].installVersion, 3);
 });
 
-Deno.test("no update is offered on the newest version, or over an unfinished one", () => {
+test("no update is offered on the newest version, or over an unfinished one", () => {
   const rows = installedPlugins(
     [
       install(33, notes.id, v2.id, "disabled"),
@@ -124,7 +125,7 @@ Deno.test("no update is offered on the newest version, or over an unfinished one
   assertEquals(rows[0].update, null);
 });
 
-Deno.test("a removed install is not listed, and a failed one reads not working", () => {
+test("a removed install is not listed, and a failed one reads not working", () => {
   const rows = installedPlugins(
     [
       install(34, notes.id, v1.id, "uninstalled"),
@@ -139,7 +140,7 @@ Deno.test("a removed install is not listed, and a failed one reads not working",
   ]]);
 });
 
-Deno.test("available lists what is published and not installed for the organization", () => {
+test("available lists what is published and not installed for the organization", () => {
   const none = availablePlugins([], [notes, board], versions);
   assertEquals(none.map((row) => [row.name, row.versionName]), [
     ["Board", "0.3.0"],
@@ -175,12 +176,12 @@ Deno.test("available lists what is published and not installed for the organizat
   );
 });
 
-Deno.test("a plugin with nothing finished publishing is not offered", () => {
+test("a plugin with nothing finished publishing is not offered", () => {
   const only = new Map([[notes.id, [draft]]]);
   assertEquals(availablePlugins([], [notes], only), []);
 });
 
-Deno.test("what a version can do is its manifest's list, in the page's order", () => {
+test("what a version can do is its manifest's list, in the page's order", () => {
   assertEquals(capabilitiesOf(v2), ["state.read", "ui.page"]);
   assertEquals(capabilitiesOf(v1), []);
   assert(
@@ -191,7 +192,7 @@ Deno.test("what a version can do is its manifest's list, in the page's order", (
   );
 });
 
-Deno.test("what a move between versions adds and takes away", async () => {
+test("what a move between versions adds and takes away", async () => {
   const { capabilityDifference } = await import(
     "../../apps/web/src/app/plugins.ts"
   );
@@ -208,7 +209,7 @@ Deno.test("what a move between versions adds and takes away", async () => {
   });
 });
 
-Deno.test("who may change an install and who may install", async () => {
+test("who may change an install and who may install", async () => {
   const { mayChangeInstall, mayInstall } = await import(
     "../../apps/web/src/app/plugins.ts"
   );
@@ -229,7 +230,7 @@ Deno.test("who may change an install and who may install", async () => {
   assertEquals(mayInstall("personal", viewer), false);
 });
 
-Deno.test("the recorded failure is read off an install, and a malformed one is ignored", async () => {
+test("the recorded failure is read off an install, and a malformed one is ignored", async () => {
   const { updateFailureOf, installedPlugins } = await import(
     "../../apps/web/src/app/plugins.ts"
   );
@@ -261,7 +262,7 @@ Deno.test("the recorded failure is read off an install, and a malformed one is i
   assertEquals(rows[0].updateFailure, read);
 });
 
-Deno.test("a failure carries what the version added and whether data was restored, and a stray capability is dropped", () => {
+test("a failure carries what the version added and whether data was restored, and a stray capability is dropped", () => {
   const withApproval = {
     ...install(62, notes.id, v1.id, "enabled"),
     lastUpdateFailure: {
@@ -278,7 +279,7 @@ Deno.test("a failure carries what the version added and whether data was restore
   assertEquals(failure?.addedCapabilities, ["jobs.schedule"]);
 });
 
-Deno.test("the kept copy of saved data is read off an install, and a malformed one is ignored", () => {
+test("the kept copy of saved data is read off an install, and a malformed one is ignored", () => {
   const copy = {
     versionId: v2.id,
     versionName: "1.1.0",
@@ -302,7 +303,7 @@ Deno.test("the kept copy of saved data is read off an install, and a malformed o
   assertEquals(rows[0].stateCopy, copy);
 });
 
-Deno.test("an install lists the versions that cannot read its saved data and drops anything that is not an id", () => {
+test("an install lists the versions that cannot read its saved data and drops anything that is not an id", () => {
   const unreadable = {
     ...install(64, notes.id, v2.id, "enabled"),
     cannotReadVersionIds: [v1.id, 5, null],
@@ -321,14 +322,14 @@ Deno.test("an install lists the versions that cannot read its saved data and dro
   );
 });
 
-Deno.test("only the two permission refusals are treated as an approval refusal", () => {
+test("only the two permission refusals are treated as an approval refusal", () => {
   assert(isApprovalRefusal("plugin_capabilities_not_approved"));
   assert(isApprovalRefusal("plugin_capability_approval_mismatch"));
   assert(!isApprovalRefusal("plugin_state_incompatible"));
   assert(!isApprovalRefusal(""));
 });
 
-Deno.test("a fingerprint shows its first 8 and last 4 characters", async () => {
+test("a fingerprint shows its first 8 and last 4 characters", async () => {
   const { shortFingerprint } = await import(
     "../../apps/web/src/app/plugins.ts"
   );
@@ -340,7 +341,7 @@ Deno.test("a fingerprint shows its first 8 and last 4 characters", async () => {
   assertEquals(shortFingerprint("sha256:abc"), "abc");
 });
 
-Deno.test("sizes read in bytes, KB and MB", async () => {
+test("sizes read in bytes, KB and MB", async () => {
   const { formatBytes } = await import("../../apps/web/src/app/plugins.ts");
   assertEquals(formatBytes(0, "en"), "0 B");
   assertEquals(formatBytes(812, "en"), "812 B");
@@ -348,7 +349,7 @@ Deno.test("sizes read in bytes, KB and MB", async () => {
   assertEquals(formatBytes(5 * 1024 * 1024, "en"), "5 MB");
 });
 
-Deno.test("the publisher's details become rows in the publisher's words, judged by nothing", async () => {
+test("the publisher's details become rows in the publisher's words, judged by nothing", async () => {
   const { evidenceRows } = await import("../../apps/web/src/app/plugins.ts");
   assertEquals(
     evidenceRows({

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   applyOutputFrame,
   emptyOutputReplay,
@@ -22,7 +23,7 @@ const batch = (sequence: string, text = "line"): OutputSocketServerFrame => ({
     digest: "a".repeat(64),
   },
 });
-Deno.test("output replay resumes lost cursor without duplicate lines", () => {
+test("output replay resumes lost cursor without duplicate lines", () => {
   let state = applyOutputFrame(emptyOutputReplay(streamId), batch("1"));
   state = applyOutputFrame(state, {
     type: "output.cursor",
@@ -38,7 +39,7 @@ Deno.test("output replay resumes lost cursor without duplicate lines", () => {
   state = applyOutputFrame(state, batch("3"));
   assertEquals(state.sequence, "3");
 });
-Deno.test("output replay never acknowledges a hole or another stream", () => {
+test("output replay never acknowledges a hole or another stream", () => {
   let state = emptyOutputReplay(streamId);
   state = applyOutputFrame(state, {
     ...batch("1"),
@@ -57,7 +58,7 @@ Deno.test("output replay never acknowledges a hole or another stream", () => {
   assertEquals(state.cursor, null);
   assertEquals(state.batches.length, 0);
 });
-Deno.test("expired history stops replay and cannot become complete", () => {
+test("expired history stops replay and cannot become complete", () => {
   let state = applyOutputFrame(emptyOutputReplay(streamId), {
     type: "output.reset_required",
     requestId,
@@ -72,7 +73,7 @@ Deno.test("expired history stops replay and cannot become complete", () => {
   assertEquals(state.batches.length, 0);
   assertEquals(state.cursor, null);
 });
-Deno.test("browser output window stays bounded without losing sequence dedupe", () => {
+test("browser output window stays bounded without losing sequence dedupe", () => {
   let state = emptyOutputReplay(streamId);
   for (let n = 1; n <= 100; n++) {
     state = applyOutputFrame(state, batch(String(n), "x".repeat(16000)));

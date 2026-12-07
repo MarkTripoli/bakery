@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   carryOn,
   FRESH_REASONS,
@@ -34,7 +35,7 @@ function manifest(over: Record<string, unknown> = {}) {
   };
 }
 
-Deno.test("a stored manifest is shown as the goal, the next action, decisions, documents, code, checks and outside actions", () => {
+test("a stored manifest is shown as the goal, the next action, decisions, documents, code, checks and outside actions", () => {
   const view = viewManifest(manifest())!;
   assertEquals(view.goal, "Fix the flaky retry test");
   assertEquals(view.nextAction, "Run the suite again");
@@ -47,7 +48,7 @@ Deno.test("a stored manifest is shown as the goal, the next action, decisions, d
   assertEquals(view.unconfirmedEffects, 0);
 });
 
-Deno.test("only outside actions not yet confirmed or failed are counted as unconfirmed", () => {
+test("only outside actions not yet confirmed or failed are counted as unconfirmed", () => {
   const view = viewManifest(manifest({
     pendingEffects: [
       { effectId: UUID, state: "uncertain" },
@@ -59,7 +60,7 @@ Deno.test("only outside actions not yet confirmed or failed are counted as uncon
   assertEquals(view.unconfirmedEffects, 2);
 });
 
-Deno.test("a patch and a paused capture are read from the repository", () => {
+test("a patch and a paused capture are read from the repository", () => {
   const view = viewManifest(manifest({
     repository: {
       commitSha: SHA,
@@ -70,7 +71,7 @@ Deno.test("a patch and a paused capture are read from the repository", () => {
   assertEquals([view.hasPatch, view.capturePaused], [true, true]);
 });
 
-Deno.test("a manifest that is not in the shape the server stored is not shown, never guessed at", () => {
+test("a manifest that is not in the shape the server stored is not shown, never guessed at", () => {
   for (
     const bad of [
       null,
@@ -94,7 +95,7 @@ Deno.test("a manifest that is not in the shape the server stored is not shown, n
   );
 });
 
-Deno.test("an exact pick-up is promised only when the server says exact, the point is safe and no outside action waits", () => {
+test("an exact pick-up is promised only when the server says exact, the point is safe and no outside action waits", () => {
   const view = viewManifest(manifest())!;
   const exact = {
     decisionMode: "exact_harness_resume" as const,
@@ -125,7 +126,7 @@ Deno.test("an exact pick-up is promised only when the server says exact, the poi
   );
 });
 
-Deno.test("every reason the server can give has its own sentence key", () => {
+test("every reason the server can give has its own sentence key", () => {
   assertEquals(FRESH_REASONS.length, 7);
   for (const reason of FRESH_REASONS) {
     assertEquals(reasonKey(reason), `tasks.run.handover.reason.${reason}`);
@@ -133,7 +134,7 @@ Deno.test("every reason the server can give has its own sentence key", () => {
   assertEquals(reasonKey("unknown"), "tasks.run.handover.reason.unknown");
 });
 
-Deno.test("the line after a hand-over says exact, fresh, or that the step waits for an outside action", () => {
+test("the line after a hand-over says exact, fresh, or that the step waits for an outside action", () => {
   assertEquals(
     outcomeKey({ mode: "exact_harness_resume", freshReason: null }, 0),
     "exact",
@@ -172,7 +173,7 @@ Deno.test("the line after a hand-over says exact, fresh, or that the step waits 
   );
 });
 
-Deno.test("each refusal reads as designed: the card stays or closes, and the run is read again when it moved", () => {
+test("each refusal reads as designed: the card stays or closes, and the run is read again when it moved", () => {
   const conflict = (reason: string) =>
     refusalOf({ kind: "problem", problem: { code: "STATE_CONFLICT", reason } });
   assertEquals(
@@ -215,7 +216,7 @@ Deno.test("each refusal reads as designed: the card stays or closes, and the run
   }
 });
 
-Deno.test("a lost answer may have gone through, so the same key is sent again; a definite answer ends the key", () => {
+test("a lost answer may have gone through, so the same key is sent again; a definite answer ends the key", () => {
   assertEquals(outcomeUnknown({ kind: "network" }), true);
   assertEquals(
     outcomeUnknown({
@@ -233,7 +234,7 @@ Deno.test("a lost answer may have gone through, so the same key is sent again; a
   );
 });
 
-Deno.test("a hand-over already made reads from what the server recorded, the same for every reader", () => {
+test("a hand-over already made reads from what the server recorded, the same for every reader", () => {
   const recorded = (over: Record<string, unknown> = {}) => ({
     status: "continued" as const,
     manifest: manifest(),

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { WorkerMaintenanceResponse } from "../../apps/web/src/api/client.ts";
 import {
   currentOperation,
@@ -35,7 +36,7 @@ function operation(
   } as WorkerMaintenanceResponse;
 }
 
-Deno.test("each phase of an update says one thing, and the unknown outcome is never called a failure", () => {
+test("each phase of an update says one thing, and the unknown outcome is never called a failure", () => {
   const card = (
     phase: string,
     result: unknown = null,
@@ -57,7 +58,7 @@ Deno.test("each phase of an update says one thing, and the unknown outcome is ne
   assertEquals(card("expired"), "expired");
 });
 
-Deno.test("Cancel is offered only while the machine has not started the change", () => {
+test("Cancel is offered only while the machine has not started the change", () => {
   const cancelable = (phase: string, result: unknown = null) =>
     isCancelable(operationCard(operation({ phase, result } as never)));
   assertEquals(cancelable("queued"), true);
@@ -72,7 +73,7 @@ Deno.test("Cancel is offered only while the machine has not started the change",
   assertEquals(cancelable("succeeded"), false);
 });
 
-Deno.test("a failed change names why in a fixed set of reasons", () => {
+test("a failed change names why in a fixed set of reasons", () => {
   const reason = (code: string | null) => {
     const card = operationCard(
       operation(
@@ -89,7 +90,7 @@ Deno.test("a failed change names why in a fixed set of reasons", () => {
   assertEquals(reason(null), "other");
 });
 
-Deno.test("the card shows the newest software change, an open one always, a finished one for a day", () => {
+test("the card shows the newest software change, an open one always, a finished one for a day", () => {
   const refresh = operation(
     { verb: "refresh_inventory", phase: "queued" } as never,
   );
@@ -115,7 +116,7 @@ Deno.test("the card shows the newest software change, an open one always, a fini
   assertEquals(currentOperation([], NOW), null);
 });
 
-Deno.test("the machine counts as updating while the change is open, not once it ends", () => {
+test("the machine counts as updating while the change is open, not once it ends", () => {
   const underway = (phase: string, result: unknown = null) =>
     isUnderway(operationCard(operation({ phase, result } as never)));
   assertEquals(underway("waiting_for_idle"), true);

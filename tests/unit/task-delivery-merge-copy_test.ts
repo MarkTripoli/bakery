@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createTranslator } from "@bakery/i18n";
 import {
   MERGE_NOTICE_KEYS,
@@ -50,7 +51,7 @@ const blocked = (
   mayMerge,
 });
 
-Deno.test("while Bakery works the card says so, has nothing for the person to do, and no button", () => {
+test("while Bakery works the card says so, has nothing for the person to do, and no button", () => {
   assertEquals(mergeWorkingCopy(t), {
     title: "Checking before the merge",
     body:
@@ -59,7 +60,7 @@ Deno.test("while Bakery works the card says so, has nothing for the person to do
   });
 });
 
-Deno.test("an approved commit with no check results says so and sends the person to its checks, never offering Merge", () => {
+test("an approved commit with no check results says so and sends the person to its checks, never offering Merge", () => {
   assertEquals(mergeNoChecksCopy(t, "91d0aa3"), {
     title: "No check results for this commit",
     body:
@@ -68,14 +69,14 @@ Deno.test("an approved commit with no check results says so and sends the person
   });
 });
 
-Deno.test("a stopped merge for a moved head reuses the moved card's title", () => {
+test("a stopped merge for a moved head reuses the moved card's title", () => {
   assertEquals(
     mergeBlockedCopy(t, blocked("head_moved")).title,
     t("tasks.delivery.now.mergeMoved.title"),
   );
 });
 
-Deno.test("each reason a merge was stopped says what happened, in the design's words", () => {
+test("each reason a merge was stopped says what happened, in the design's words", () => {
   const cases: ReadonlyArray<readonly [Blocked["reason"], string, string]> = [
     [
       "head_moved",
@@ -125,7 +126,7 @@ Deno.test("each reason a merge was stopped says what happened, in the design's w
   }
 });
 
-Deno.test("each stopped merge has one button at most, and only when pressing it can help", () => {
+test("each stopped merge has one button at most, and only when pressing it can help", () => {
   const actions = (mayMerge: boolean) =>
     Object.fromEntries(
       [
@@ -168,7 +169,7 @@ Deno.test("each stopped merge has one button at most, and only when pressing it 
   });
 });
 
-Deno.test("the Merge step says where the queue is, in its own sentence per stage", () => {
+test("the Merge step says where the queue is, in its own sentence per stage", () => {
   const working = (stage: "queued" | "validating" | "merging") =>
     mergeStepCopy(t, {
       merge: view({ state: "working", stage }),
@@ -196,7 +197,7 @@ const stopped = (over: Partial<MergeView>) =>
     mergeCommit: null,
   });
 
-Deno.test("a stopped merge fails the Merge step: Bakery did not merge, and the short cause", () => {
+test("a stopped merge fails the Merge step: Bakery did not merge, and the short cause", () => {
   const sentences: ReadonlyArray<
     readonly [MergeView["blockedReason"], string]
   > = [
@@ -227,7 +228,7 @@ Deno.test("a stopped merge fails the Merge step: Bakery did not merge, and the s
   }
 });
 
-Deno.test("a merge GitHub did not make and a canceled merge fail the step with their own sentence", () => {
+test("a merge GitHub did not make and a canceled merge fail the step with their own sentence", () => {
   assertEquals(
     mergeStepCopy(t, {
       merge: view({ afterNotMerged: true }),
@@ -246,7 +247,7 @@ Deno.test("a merge GitHub did not make and a canceled merge fail the step with t
   );
 });
 
-Deno.test("the Merge step keeps its built sentences: merged, not yet, unknown", () => {
+test("the Merge step keeps its built sentences: merged, not yet, unknown", () => {
   assertEquals(
     mergeStepCopy(t, {
       merge: null,
@@ -273,7 +274,7 @@ Deno.test("the Merge step keeps its built sentences: merged, not yet, unknown", 
   );
 });
 
-Deno.test("each refusal to start a merge has its own notice, naming the branch or the commit", () => {
+test("each refusal to start a merge has its own notice, naming the branch or the commit", () => {
   const say = (phase: keyof typeof MERGE_NOTICE_KEYS) =>
     t(MERGE_NOTICE_KEYS[phase], { branch: "main", head: "91d0aa3" });
   assertEquals(
@@ -333,7 +334,7 @@ const problem = (
   },
 });
 
-Deno.test("a refused merge request is told by its reason", () => {
+test("a refused merge request is told by its reason", () => {
   const refusals: ReadonlyArray<readonly [number, string, string, string]> = [
     [409, "STATE_CONFLICT", "target_merge_in_progress", "inProgress"],
     [412, "PRECONDITION_FAILED", "head_moved", "conflict"],
@@ -357,7 +358,7 @@ Deno.test("a refused merge request is told by its reason", () => {
   assertEquals(queueFailure(problem(422, "UNPROCESSABLE")), "error");
 });
 
-Deno.test("an answer that never arrived is not a refusal", () => {
+test("an answer that never arrived is not a refusal", () => {
   assertEquals(queueFailure({ kind: "network" }), "noAnswer");
   assertEquals(
     queueFailure(problem(503, "UNAVAILABLE", undefined, true)),
@@ -366,7 +367,7 @@ Deno.test("an answer that never arrived is not a refusal", () => {
   assertEquals(queueFailure(problem(500, "INTERNAL")), "noAnswer");
 });
 
-Deno.test("the Ready card says which branch Merge puts the changes into", () => {
+test("the Ready card says which branch Merge puts the changes into", () => {
   assertEquals(
     mergeReadyCopy(t, {
       kind: "mergeReady",

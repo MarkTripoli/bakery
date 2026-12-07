@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   classifySaveFailure,
   keysRequired,
@@ -40,7 +41,7 @@ const DRAFT = {
   secretAccessKey: "",
 };
 
-Deno.test("a schedule draft starts from what is saved", () => {
+test("a schedule draft starts from what is saved", () => {
   const draft = scheduleDraftOf(SAVED_SCHEDULE);
   assertEquals(draft, {
     enabled: true,
@@ -60,7 +61,7 @@ Deno.test("a schedule draft starts from what is saved", () => {
   );
 });
 
-Deno.test("the schedule time is checked in words", () => {
+test("the schedule time is checked in words", () => {
   const draft = scheduleDraftOf(SAVED_SCHEDULE);
   assertEquals(scheduleProblems(draft), {});
   assertEquals(
@@ -79,7 +80,7 @@ Deno.test("the schedule time is checked in words", () => {
   assertEquals(scheduleProblems({ ...draft, time: "00:00" }), {});
 });
 
-Deno.test("hourly checks the minutes, not the time of day", () => {
+test("hourly checks the minutes, not the time of day", () => {
   const hourly = {
     ...scheduleDraftOf(SAVED_SCHEDULE),
     interval: "hourly" as const,
@@ -98,7 +99,7 @@ Deno.test("hourly checks the minutes, not the time of day", () => {
   assertEquals(scheduleTimeOfDay({ ...hourly, minute: "15" }), "00:15");
 });
 
-Deno.test("days to keep run from 1 to 3650", () => {
+test("days to keep run from 1 to 3650", () => {
   const draft = scheduleDraftOf(SAVED_SCHEDULE);
   for (const days of ["1", "3650", "30"]) {
     assertEquals(scheduleProblems({ ...draft, daysToKeep: days }), {});
@@ -111,7 +112,7 @@ Deno.test("days to keep run from 1 to 3650", () => {
   }
 });
 
-Deno.test("the schedule input is exact or absent", () => {
+test("the schedule input is exact or absent", () => {
   const draft = scheduleDraftOf(SAVED_SCHEDULE);
   assertEquals(scheduleInput({ ...draft, interval: "weekly", time: "04:30" }), {
     enabled: true,
@@ -141,7 +142,7 @@ Deno.test("the schedule input is exact or absent", () => {
   );
 });
 
-Deno.test("the local time is shown only when the zone differs", () => {
+test("the local time is shown only when the zone differs", () => {
   const now = Date.parse("2026-11-23T12:00:00.000Z");
   assertEquals(localTimeOfDay("03:00", now, "en-US", "UTC"), null);
   assertEquals(
@@ -153,7 +154,7 @@ Deno.test("the local time is shown only when the zone differs", () => {
   assertEquals(localTimeOfDay("", now, "en-US", "Asia/Kolkata"), null);
 });
 
-Deno.test("the local time follows daylight saving on the day shown", () => {
+test("the local time follows daylight saving on the day shown", () => {
   const winter = Date.parse("2026-01-15T12:00:00.000Z");
   const summer = Date.parse("2026-07-15T12:00:00.000Z");
   assertEquals(
@@ -166,7 +167,7 @@ Deno.test("the local time follows daylight saving on the day shown", () => {
   );
 });
 
-Deno.test("a weekly time names the day it falls on in the reader's zone", () => {
+test("a weekly time names the day it falls on in the reader's zone", () => {
   const now = Date.parse("2026-12-02T12:00:00.000Z");
   assertEquals(localWeeklyTime("04:30", now, "en-US", "America/New_York"), {
     day: "Sunday",
@@ -184,7 +185,7 @@ Deno.test("a weekly time names the day it falls on in the reader's zone", () => 
   assertEquals(localWeeklyTime("", now, "en-US", "Asia/Tokyo"), null);
 });
 
-Deno.test("a weekly time follows daylight saving on its own Monday", () => {
+test("a weekly time follows daylight saving on its own Monday", () => {
   const saturday = Date.parse("2026-03-07T12:00:00.000Z");
   assertEquals(
     localWeeklyTime("12:00", saturday, "en-US", "America/New_York"),
@@ -195,7 +196,7 @@ Deno.test("a weekly time follows daylight saving on its own Monday", () => {
   );
 });
 
-Deno.test("the service address must be an https origin", () => {
+test("the service address must be an https origin", () => {
   const check = (endpoint: string) =>
     offsiteProblems({ ...DRAFT, endpoint }, SAVED_OFFSITE).endpoint;
   assertEquals(check("https://s3.example.com"), undefined);
@@ -227,7 +228,7 @@ Deno.test("the service address must be an https origin", () => {
   assertEquals(check("HTTPS://s3.example.com"), undefined);
 });
 
-Deno.test("the bucket name follows the contract", () => {
+test("the bucket name follows the contract", () => {
   const check = (bucket: string) =>
     offsiteProblems({
       ...DRAFT,
@@ -261,7 +262,7 @@ Deno.test("the bucket name follows the contract", () => {
   assertEquals(check("a".repeat(63)), undefined);
 });
 
-Deno.test("region and folder have their limits", () => {
+test("region and folder have their limits", () => {
   assertEquals(
     offsiteProblems({
       ...DRAFT,
@@ -283,7 +284,7 @@ Deno.test("region and folder have their limits", () => {
   );
 });
 
-Deno.test("the keys are entered together", () => {
+test("the keys are entered together", () => {
   const both = "installation.backups.settings.offsite.keys.both";
   assertEquals(
     offsiteProblems({ ...DRAFT, accessKeyId: "a" }, SAVED_OFFSITE).keys,
@@ -319,7 +320,7 @@ Deno.test("the keys are entered together", () => {
   );
 });
 
-Deno.test("keys are needed for a first save and for any move", () => {
+test("keys are needed for a first save and for any move", () => {
   assertEquals(keysRequired(DRAFT, SAVED_OFFSITE), false);
   assertEquals(keysRequired({ ...DRAFT, prefix: "x" }, SAVED_OFFSITE), false);
   assertEquals(
@@ -352,7 +353,7 @@ Deno.test("keys are needed for a first save and for any move", () => {
   );
 });
 
-Deno.test("the off-site form is ready only when it can be saved", () => {
+test("the off-site form is ready only when it can be saved", () => {
   assertEquals(offsiteReady(DRAFT, SAVED_OFFSITE), true);
   assertEquals(
     offsiteReady({ ...DRAFT, bucket: "other-bucket" }, SAVED_OFFSITE),
@@ -375,7 +376,7 @@ Deno.test("the off-site form is ready only when it can be saved", () => {
   );
 });
 
-Deno.test("the off-site input leaves the keys out unless both are typed", () => {
+test("the off-site input leaves the keys out unless both are typed", () => {
   assertEquals(
     offsiteInput({ ...DRAFT, endpoint: " https://s3.example.com " }),
     {
@@ -403,7 +404,7 @@ Deno.test("the off-site input leaves the keys out unless both are typed", () => 
   );
 });
 
-Deno.test("a refused save is told apart by status, code and issue", () => {
+test("a refused save is told apart by status, code and issue", () => {
   assertEquals(classifySaveFailure({ status: 412 }), "stale");
   assertEquals(classifySaveFailure({ status: 428 }), "stale");
   assertEquals(
@@ -432,7 +433,7 @@ Deno.test("a refused save is told apart by status, code and issue", () => {
   assertEquals(classifySaveFailure({ status: null }), "failed");
 });
 
-Deno.test("the running record is off, waiting or a window", () => {
+test("the running record is off, waiting or a window", () => {
   const base = {
     enabled: true,
     earliestRestorableAt: "2026-11-20T00:00:00.000Z",
@@ -470,7 +471,7 @@ Deno.test("the running record is off, waiting or a window", () => {
   });
 });
 
-Deno.test("empty required off-site fields each name their own problem when pressed", () => {
+test("empty required off-site fields each name their own problem when pressed", () => {
   const draft = offsiteDraftOf({
     endpoint: null,
     region: null,
@@ -493,7 +494,7 @@ Deno.test("empty required off-site fields each name their own problem when press
   );
 });
 
-Deno.test("an hourly minute must be a whole number from 0 to 59", () => {
+test("an hourly minute must be a whole number from 0 to 59", () => {
   const hourly = {
     ...scheduleDraftOf(SAVED_SCHEDULE),
     interval: "hourly" as const,

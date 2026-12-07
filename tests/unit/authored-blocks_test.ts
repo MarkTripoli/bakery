@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   groupsOfTree,
   stepsOfTree,
@@ -21,7 +22,7 @@ const labels = (step: unknown) =>
 const drawn = (step: unknown) =>
   stepsOfTree(treeOf({ steps: [step] })).map((one) => one.id);
 
-Deno.test("a parallel: block draws the steps of its branches", () => {
+test("a parallel: block draws the steps of its branches", () => {
   const node = {
     id: "fan",
     parallel: {
@@ -35,7 +36,7 @@ Deno.test("a parallel: block draws the steps of its branches", () => {
   assertEquals(drawn(node), ["one", "two"]);
 });
 
-Deno.test("a forEach: block draws its steps and its limit", () => {
+test("a forEach: block draws its steps and its limit", () => {
   const node = {
     id: "each",
     forEach: { items: "$input.list", max: 3, as: "item", steps: [act("one")] },
@@ -45,13 +46,13 @@ Deno.test("a forEach: block draws its steps and its limit", () => {
   assertEquals(drawn(node), ["one"]);
 });
 
-Deno.test("a call: block is drawn as a call, not as a nameless step", () => {
+test("a call: block is drawn as a call, not as a nameless step", () => {
   const node = { id: "sub", call: { workflow: "x" } };
   assertEquals(labels(node), ["call"]);
   assertEquals(drawn(node), []);
 });
 
-Deno.test("repeat:, branch:, wait: and steps: blocks keep their own drawing", () => {
+test("repeat:, branch:, wait: and steps: blocks keep their own drawing", () => {
   assertEquals(
     labels({ id: "r", repeat: { max: 2, steps: [act("one")] } }),
     ["repeat"],
@@ -64,7 +65,7 @@ Deno.test("repeat:, branch:, wait: and steps: blocks keep their own drawing", ()
   assertEquals(drawn({ id: "s", steps: [act("one")] }), ["one"]);
 });
 
-Deno.test("fewest and ask are read from inside repeat:", () => {
+test("fewest and ask are read from inside repeat:", () => {
   const node = {
     id: "r",
     repeat: { min: 2, max: 4, allow: 3, steps: [act("one")] },
@@ -76,7 +77,7 @@ Deno.test("fewest and ask are read from inside repeat:", () => {
   );
 });
 
-Deno.test("a loop inside a parallel branch or a forEach: is written where it is", () => {
+test("a loop inside a parallel branch or a forEach: is written where it is", () => {
   const loop = () => ({ id: "r", repeat: { max: 2, steps: [act("one")] } });
   for (
     const node of [

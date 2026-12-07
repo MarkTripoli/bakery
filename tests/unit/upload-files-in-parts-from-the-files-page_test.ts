@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { ApiFailure } from "../../apps/web/src/api/client.ts";
 import {
   type Upload,
@@ -122,7 +123,7 @@ const folder = {
   folderPath: "/Projects",
 } as const;
 
-Deno.test("a new file goes up in parts and is saved as a new file (#446)", async () => {
+test("a new file goes up in parts and is saved as a new file (#446)", async () => {
   const run = rig();
   run.uploads.add([report()], folder);
   const done = await run.reaches("saved");
@@ -144,7 +145,7 @@ Deno.test("a new file goes up in parts and is saved as a new file (#446)", async
   run.uploads.close();
 });
 
-Deno.test("a taken name waits for the person, then saves the next version of the file that has it (#446)", async () => {
+test("a taken name waits for the person, then saves the next version of the file that has it (#446)", async () => {
   const run = rig({
     save: (_, nth) =>
       nth === 1 ? problem("PRECONDITION_REQUIRED") : ok({
@@ -174,7 +175,7 @@ Deno.test("a taken name waits for the person, then saves the next version of the
   run.uploads.close();
 });
 
-Deno.test("keeping both counts up from 2 until a name is free (#446)", async () => {
+test("keeping both counts up from 2 until a name is free (#446)", async () => {
   const run = rig({
     save: (_, nth) =>
       nth < 3 ? problem("PRECONDITION_REQUIRED") : ok({
@@ -196,7 +197,7 @@ Deno.test("keeping both counts up from 2 until a name is free (#446)", async () 
   run.uploads.close();
 });
 
-Deno.test("a name held by something that takes no new version offers none (#446)", async () => {
+test("a name held by something that takes no new version offers none (#446)", async () => {
   for (
     const holder of [
       entry({ kind: "folder" }),
@@ -219,7 +220,7 @@ Deno.test("a name held by something that takes no new version offers none (#446)
   }
 });
 
-Deno.test("a file over the limit is refused before anything is sent (#446)", async () => {
+test("a file over the limit is refused before anything is sent (#446)", async () => {
   const run = rig();
   run.uploads.add([report("01234567890")], folder);
   const failed = await run.reaches("failed");
@@ -231,7 +232,7 @@ Deno.test("a file over the limit is refused before anything is sent (#446)", asy
   run.uploads.close();
 });
 
-Deno.test("an upload waits while offline and goes on from the part it had reached (#446)", async () => {
+test("an upload waits while offline and goes on from the part it had reached (#446)", async () => {
   const run: ReturnType<typeof rig> = rig({
     uploadPart: (_, nth) => {
       if (nth !== 2) return ok({});
@@ -255,7 +256,7 @@ Deno.test("an upload waits while offline and goes on from the part it had reache
   run.uploads.close();
 });
 
-Deno.test("files still queued when the connection drops show as paused until it returns (#446)", async () => {
+test("files still queued when the connection drops show as paused until it returns (#446)", async () => {
   const run = rig();
   run.connect(false);
   run.uploads.add([report(), report(), report()], folder);
@@ -276,7 +277,7 @@ Deno.test("files still queued when the connection drops show as paused until it 
   run.uploads.close();
 });
 
-Deno.test("a part that keeps failing stops after three retries and Try again resumes it (#446)", async () => {
+test("a part that keeps failing stops after three retries and Try again resumes it (#446)", async () => {
   const run = rig({
     uploadPart: (_, nth) => nth >= 2 && nth <= 5 ? network : ok({}),
   });
@@ -293,7 +294,7 @@ Deno.test("a part that keeps failing stops after three retries and Try again res
   run.uploads.close();
 });
 
-Deno.test("full storage says whose is full and does not retry (#446)", async () => {
+test("full storage says whose is full and does not retry (#446)", async () => {
   const cases = [
     ["organization", "organization"],
     ["project", "project"],
@@ -315,7 +316,7 @@ Deno.test("full storage says whose is full and does not retry (#446)", async () 
   }
 });
 
-Deno.test("a new version asked for on a file that moved on saves over the latest one (#446)", async () => {
+test("a new version asked for on a file that moved on saves over the latest one (#446)", async () => {
   const run = rig({
     save: (_, nth) =>
       nth === 1 ? problem("PRECONDITION_FAILED") : ok({
@@ -338,7 +339,7 @@ Deno.test("a new version asked for on a file that moved on saves over the latest
   run.uploads.close();
 });
 
-Deno.test("two files go up at once and a cancelled one leaves its turn to the next (#446)", async () => {
+test("two files go up at once and a cancelled one leaves its turn to the next (#446)", async () => {
   const run = rig();
   run.uploads.add([report(), report(), report()], folder);
   assertEquals(run.named("uploadLimits").length, 2);

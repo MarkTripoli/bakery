@@ -1,9 +1,10 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { splitFrontMatter } from "../../packages/ui/src/markdown-front-matter.ts";
 
 const file = (...lines: string[]) => lines.join("\n");
 
-Deno.test("name and description lead, then other fields by key, empty ones left out", () => {
+test("name and description lead, then other fields by key, empty ones left out", () => {
   const split = splitFrontMatter(file(
     "---",
     "version: 2",
@@ -32,7 +33,7 @@ Deno.test("name and description lead, then other fields by key, empty ones left 
   });
 });
 
-Deno.test("Windows line ends and a byte order mark still read", () => {
+test("Windows line ends and a byte order mark still read", () => {
   assertEquals(splitFrontMatter("\uFEFF---\r\nname: a\r\n---\r\nBody"), {
     kind: "fields",
     fields: [{ key: "name", value: "a" }],
@@ -40,7 +41,7 @@ Deno.test("Windows line ends and a byte order mark still read", () => {
   });
 });
 
-Deno.test("front matter that cannot be read is kept line for line", () => {
+test("front matter that cannot be read is kept line for line", () => {
   for (
     const source of [
       "description: Use when: asked",
@@ -56,7 +57,7 @@ Deno.test("front matter that cannot be read is kept line for line", () => {
   }
 });
 
-Deno.test("a rule at the top of a document is not front matter", () => {
+test("a rule at the top of a document is not front matter", () => {
   for (
     const text of [
       "---\nJust a line of prose.\n---\nMore",
@@ -69,7 +70,7 @@ Deno.test("a rule at the top of a document is not front matter", () => {
   }
 });
 
-Deno.test("a field named like an object property is only text", () => {
+test("a field named like an object property is only text", () => {
   assertEquals(splitFrontMatter("---\n__proto__: x\n---\n"), {
     kind: "fields",
     fields: [{ key: "__proto__", value: "x" }],

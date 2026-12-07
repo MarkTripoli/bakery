@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type CheckedHealth,
   connectionHealth,
@@ -20,7 +21,7 @@ const facts = (
   lastCheckedAt,
 });
 
-Deno.test("each server status reads as one badge, one sentence and one fix", () => {
+test("each server status reads as one badge, one sentence and one fix", () => {
   const rows: ReadonlyArray<
     [ConnectionStatus, string, string, boolean, string]
   > = [
@@ -39,7 +40,7 @@ Deno.test("each server status reads as one badge, one sentence and one fix", () 
   }
 });
 
-Deno.test("an enabled connection that was never checked says so and offers Check now", () => {
+test("an enabled connection that was never checked says so and offers Check now", () => {
   assertEquals(connectionHealth(facts("enabled", null)).kind, "notChecked");
   assertEquals(connectionHealth(facts("enabled", null)).action, "checkNow");
   // A check the page just ran counts, even before the read catches up.
@@ -49,7 +50,7 @@ Deno.test("an enabled connection that was never checked says so and offers Check
   );
 });
 
-Deno.test("a check's finer answer refines a degraded connection", () => {
+test("a check's finer answer refines a degraded connection", () => {
   const cases: ReadonlyArray<[CheckedHealth, string, string]> = [
     ["auth_required", "authRequired", "danger"],
     ["degraded", "limited", "warning"],
@@ -73,7 +74,7 @@ Deno.test("a check's finer answer refines a degraded connection", () => {
   );
 });
 
-Deno.test("a check never overrides a connection that is off, removed or not set up", () => {
+test("a check never overrides a connection that is off, removed or not set up", () => {
   for (const status of ["disabled", "revoked", "pending"] as const) {
     const plain = connectionHealth(facts(status));
     assertEquals(
@@ -85,7 +86,7 @@ Deno.test("a check never overrides a connection that is off, removed or not set 
   }
 });
 
-Deno.test("setup steps show only while a connection waits to be set up", () => {
+test("setup steps show only while a connection waits to be set up", () => {
   for (
     const status of ["enabled", "disabled", "degraded", "revoked"] as const
   ) {
@@ -106,7 +107,7 @@ Deno.test("setup steps show only while a connection waits to be set up", () => {
   assertEquals(setupSteps(pending, null)?.[1]?.status, "current");
 });
 
-Deno.test("granted permissions list the known ones first in a fixed order", () => {
+test("granted permissions list the known ones first in a fixed order", () => {
   assertEquals(
     permissionsOf({
       checks: "write",
@@ -137,7 +138,7 @@ Deno.test("granted permissions list the known ones first in a fixed order", () =
   ]);
 });
 
-Deno.test("saving a selection sends what was toggled, adding before removing", () => {
+test("saving a selection sends what was toggled, adding before removing", () => {
   const saved = [
     { id: "a", selected: true },
     { id: "b", selected: false },
@@ -162,7 +163,7 @@ Deno.test("saving a selection sends what was toggled, adding before removing", (
   assertEquals(selectionChanges(saved, new Set(["zz"])), []);
 });
 
-Deno.test("a repository loaded after the edit began keeps what was saved for it", () => {
+test("a repository loaded after the edit began keeps what was saved for it", () => {
   const page1 = [{ id: "a", selected: false }, { id: "b", selected: false }];
   const toggled = new Set(["b"]);
   // The next page arrives with a repository that is already selected.
@@ -176,7 +177,7 @@ Deno.test("a repository loaded after the edit began keeps what was saved for it"
   ]);
 });
 
-Deno.test("the repository filter ignores case and spacing and keeps order", () => {
+test("the repository filter ignores case and spacing and keeps order", () => {
   const items = [
     { name: "Acme/Billing" },
     { name: "acme/web" },
@@ -188,7 +189,7 @@ Deno.test("the repository filter ignores case and spacing and keeps order", () =
   assertEquals(SEARCH_AFTER, 10);
 });
 
-Deno.test("a check that never reached the provider does not read as working", () => {
+test("a check that never reached the provider does not read as working", () => {
   const after = {
     status: "enabled",
     lastCheckedAt: "2026-11-27T10:00:00.000Z",
@@ -202,7 +203,7 @@ Deno.test("a check that never reached the provider does not read as working", ()
   );
 });
 
-Deno.test("a partial grant reads limited although the connection stays enabled", () => {
+test("a partial grant reads limited although the connection stays enabled", () => {
   assertEquals(
     connectionHealth({
       status: "enabled",
@@ -214,7 +215,7 @@ Deno.test("a partial grant reads limited although the connection stays enabled",
   );
 });
 
-Deno.test("a degraded connection that reports its scopes says which way it is degraded", () => {
+test("a degraded connection that reports its scopes says which way it is degraded", () => {
   const degraded = {
     status: "degraded",
     lastCheckedAt: null,

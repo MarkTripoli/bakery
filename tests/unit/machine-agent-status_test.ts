@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   agentRows,
   type BindingFacts,
@@ -55,14 +56,14 @@ const statusOf = (
     agentRows([], bindings, [component], failedModelCheckAgents(failed))[0]!,
   );
 
-Deno.test("a reported harness capability names its coding agent", () => {
+test("a reported harness capability names its coding agent", () => {
   assertEquals(
     codingAgents(["git", "harness:claude_code", "harness:codex", "harness:pi"]),
     ["claude", "codex", "pi"],
   );
 });
 
-Deno.test("one status per agent, the one that blocks work first", () => {
+test("one status per agent, the one that blocks work first", () => {
   assertEquals(statusOf(detected("claude_code")), "ready");
   assertEquals(
     statusOf(detected("claude_code", { availableVersion: "2.2.0" })),
@@ -100,7 +101,7 @@ Deno.test("one status per agent, the one that blocks work first", () => {
   );
 });
 
-Deno.test("the newest evidence decides whether an agent is signed in", () => {
+test("the newest evidence decides whether an agent is signed in", () => {
   const out = detected("claude_code", { signIn: "signed_out" });
   assertEquals(
     statusOf(out, [binding({ lastCheckedAt: AFTER })]),
@@ -116,7 +117,7 @@ Deno.test("the newest evidence decides whether an agent is signed in", () => {
   );
 });
 
-Deno.test("a sign-in the machine cannot read stays ready unless its model check failed", () => {
+test("a sign-in the machine cannot read stays ready unless its model check failed", () => {
   const pi = detected("pi", { signIn: "unknown" });
   const [row] = agentRows(["pi"], [], [pi]);
   assertEquals(agentStatus(row!), "ready");
@@ -128,14 +129,14 @@ Deno.test("a sign-in the machine cannot read stays ready unless its model check 
   );
 });
 
-Deno.test("once the machine has reported its agents, one that is gone has no row", () => {
+test("once the machine has reported its agents, one that is gone has no row", () => {
   const rows = agentRows(["claude", "codex"], [binding()], [
     detected("codex"),
   ]);
   assertEquals(rows.map((row) => row.agent), ["codex"]);
 });
 
-Deno.test("the version a person reads comes from the report", () => {
+test("the version a person reads comes from the report", () => {
   const [row] = agentRows([], [], [
     detected("claude_code", { availableVersion: "2.2.0" }),
   ]);
@@ -152,7 +153,7 @@ Deno.test("the version a person reads comes from the report", () => {
   });
 });
 
-Deno.test("an arriving machine says what it found", () => {
+test("an arriving machine says what it found", () => {
   assertEquals(foundAgents(null), { kind: "looking" });
   assertEquals(foundAgents([]), { kind: "none" });
   assertEquals(foundAgents(agentRows(["codex"], [], [])), { kind: "looking" });
@@ -177,7 +178,7 @@ Deno.test("an arriving machine says what it found", () => {
   );
 });
 
-Deno.test("a machine held back only by sign-ins says so instead of needing attention", () => {
+test("a machine held back only by sign-ins says so instead of needing attention", () => {
   const rows = agentRows([], [], [
     detected("claude_code", { signIn: "signed_out" }),
   ]);
@@ -199,7 +200,7 @@ Deno.test("a machine held back only by sign-ins says so instead of needing atten
   assertEquals(arrivalAgents("ready", [], []).kind, "none");
 });
 
-Deno.test("an ACP agent, which cannot run jobs yet, gets no row", () => {
+test("an ACP agent, which cannot run jobs yet, gets no row", () => {
   const acp: ComponentFacts = {
     componentKey: "harness.acp:gemini",
     paymentMethods: [],

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   changedKeys,
   effectiveEntries,
@@ -49,7 +50,7 @@ function draftOnRevision3(): RulesDraft {
   };
 }
 
-Deno.test("a rule changed in both places becomes a conflict on the first newer revision", () => {
+test("a rule changed in both places becomes a conflict on the first newer revision", () => {
   const rebased = rebaseDraft(draftOnRevision3(), 4, revision("guide"));
   assertEquals(rebased?.conflicts, ["commits.semantic"]);
   assertEquals(rebased?.baseRevision, 4);
@@ -58,7 +59,7 @@ Deno.test("a rule changed in both places becomes a conflict on the first newer r
   assertEquals(rebased?.edited["commits.semantic"], semantic("warn"));
 });
 
-Deno.test("an undecided conflict stays when a second newer revision leaves the rule as the first one had it", () => {
+test("an undecided conflict stays when a second newer revision leaves the rule as the first one had it", () => {
   const first = rebaseDraft(draftOnRevision3(), 4, revision("guide"))!;
   // Revision 5 touches only Magic strings: Semantic commits is still Guide.
   const second = rebaseDraft(first, 5, revision("guide", true))!;
@@ -67,13 +68,13 @@ Deno.test("an undecided conflict stays when a second newer revision leaves the r
   assertEquals(second.edited["commits.semantic"], semantic("warn"));
 });
 
-Deno.test("an undecided conflict stays when a second newer revision changes the rule again", () => {
+test("an undecided conflict stays when a second newer revision changes the rule again", () => {
   const first = rebaseDraft(draftOnRevision3(), 4, revision("guide"))!;
   const second = rebaseDraft(first, 5, revision("require"))!;
   assertEquals(second.conflicts, ["commits.semantic"]);
 });
 
-Deno.test("an edit that says what the newer revision says is dropped, conflict or not", () => {
+test("an edit that says what the newer revision says is dropped, conflict or not", () => {
   // Revision 4 now says Warn too: nothing is left to publish.
   assertEquals(rebaseDraft(draftOnRevision3(), 4, revision("warn")), null);
   // The same after a conflict was raised: revision 5 settles it.
@@ -81,7 +82,7 @@ Deno.test("an edit that says what the newer revision says is dropped, conflict o
   assertEquals(rebaseDraft(first, 5, revision("warn")), null);
 });
 
-Deno.test("with no conflict pending, a newer revision that changes another rule only carries the edit over", () => {
+test("with no conflict pending, a newer revision that changes another rule only carries the edit over", () => {
   const rebased = rebaseDraft(
     draftOnRevision3(),
     4,
@@ -92,7 +93,7 @@ Deno.test("with no conflict pending, a newer revision that changes another rule 
   assertEquals(rebased.baseEntries, revision("require", true));
 });
 
-Deno.test("a conflict that was decided with Keep mine does not come back on the next revision", () => {
+test("a conflict that was decided with Keep mine does not come back on the next revision", () => {
   const first = rebaseDraft(draftOnRevision3(), 4, revision("guide"))!;
   // Keep mine: the page removes the key from the conflicts and keeps the edit.
   const decided: RulesDraft = { ...first, conflicts: [] };
@@ -101,13 +102,13 @@ Deno.test("a conflict that was decided with Keep mine does not come back on the 
   assertEquals(second.edited["commits.semantic"], semantic("warn"));
 });
 
-Deno.test("an undecided conflict stays when the newer revision removes the rule", () => {
+test("an undecided conflict stays when the newer revision removes the rule", () => {
   const first = rebaseDraft(draftOnRevision3(), 4, revision("guide"))!;
   const second = rebaseDraft(first, 5, [strings(false)])!;
   assertEquals(second.conflicts, ["commits.semantic"]);
 });
 
-Deno.test("only the rules the draft actually changes count as changed, and the effective rules layer the draft over the published ones", () => {
+test("only the rules the draft actually changes count as changed, and the effective rules layer the draft over the published ones", () => {
   const published = revision("require");
   const draft = draftOnRevision3();
   assertEquals(changedKeys(published, draft), ["commits.semantic"]);

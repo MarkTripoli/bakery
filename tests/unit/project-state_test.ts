@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   addRepositoryErrors,
   branchProblem,
@@ -52,7 +53,7 @@ const resource = (
     ...extra,
   }) as IntegrationResource;
 
-Deno.test("the badge says Not set up without working settings, Archived when archived, and nothing else is guessed", () => {
+test("the badge says Not set up without working settings, Archived when archived, and nothing else is guessed", () => {
   assertEquals(
     repositoryBadge({ activeProfileId: null, archivedAt: null }),
     "notSetUp",
@@ -78,7 +79,7 @@ Deno.test("the badge says Not set up without working settings, Archived when arc
   assertEquals(repositoryName({ owner: "acme", name: "web" }), "acme/web");
 });
 
-Deno.test("a short name comes from a name: lowercase, one dash between words, trimmed, never ending in a dash", () => {
+test("a short name comes from a name: lowercase, one dash between words, trimmed, never ending in a dash", () => {
   assertEquals(deriveSlug("Payments Web"), "payments-web");
   assertEquals(deriveSlug("  --Acme__API!! "), "acme-api");
   assertEquals(deriveSlug("Café Ünïcode"), "cafe-unicode");
@@ -87,7 +88,7 @@ Deno.test("a short name comes from a name: lowercase, one dash between words, tr
   assertEquals(deriveSlug("x".repeat(99) + " y", 100), "x".repeat(99));
 });
 
-Deno.test("owner/name is split only when it is exactly that", () => {
+test("owner/name is split only when it is exactly that", () => {
   assertEquals(splitFullName("acme/web"), { owner: "acme", name: "web" });
   assertEquals(splitFullName("acme/web/extra"), null);
   assertEquals(splitFullName("web"), null);
@@ -95,7 +96,7 @@ Deno.test("owner/name is split only when it is exactly that", () => {
   assertEquals(splitFullName("<img>/x"), null);
 });
 
-Deno.test("the picker offers what the connection selected and made available, marking what is already added", () => {
+test("the picker offers what the connection selected and made available, marking what is already added", () => {
   const list = candidates(
     [
       resource("1", "acme/web"),
@@ -136,7 +137,7 @@ Deno.test("the picker offers what the connection selected and made available, ma
   assertEquals(matching(list, "  ").length, 2);
 });
 
-Deno.test("step two names what is missing: an application, a short name that fits, a branch", () => {
+test("step two names what is missing: an application, a short name that fits, a branch", () => {
   assertEquals(
     addRepositoryErrors({ slug: "web", branch: "main", applicationId: "a" }),
     {},
@@ -163,7 +164,7 @@ Deno.test("step two names what is missing: an application, a short name that fit
   );
 });
 
-Deno.test("a default branch must be a name Git accepts", () => {
+test("a default branch must be a name Git accepts", () => {
   for (const good of ["main", "release/1.2", "feature/x-y_z", "v2.0", "a@b"]) {
     assertEquals(branchProblem(good), null, good);
   }
@@ -207,7 +208,7 @@ Deno.test("a default branch must be a name Git accepts", () => {
   );
 });
 
-Deno.test("sections keep the order read, hide archived ones unless asked, and count what is hidden", () => {
+test("sections keep the order read, hide archived ones unless asked, and count what is hidden", () => {
   const apps = [application("a"), application("b", "2026-01-01T00:00:00Z")];
   const repos = [
     repository("1", "a"),

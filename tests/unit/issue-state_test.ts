@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   issueLinks,
   issueMatchesFilter,
@@ -44,7 +45,7 @@ const readiness = (verdict: string, checks: unknown[]) => ({
   checks,
 });
 
-Deno.test("an issue never checked is unknown, never ready to start", () => {
+test("an issue never checked is unknown, never ready to start", () => {
   assertEquals(issueStatus(ticket()), {
     status: "unknown",
     reason: "not_checked",
@@ -53,7 +54,7 @@ Deno.test("an issue never checked is unknown, never ready to start", () => {
   assertEquals(issueMatchesFilter(ticket(), "open"), true);
 });
 
-Deno.test("the readiness verdict decides ready, waiting and cannot start, with the reason of the deciding check", () => {
+test("the readiness verdict decides ready, waiting and cannot start, with the reason of the deciding check", () => {
   assertEquals(
     issueStatus(
       ticket({
@@ -91,7 +92,7 @@ Deno.test("the readiness verdict decides ready, waiting and cannot start, with t
   );
 });
 
-Deno.test("a request already running outranks the verdict, and closed issues are closed", () => {
+test("a request already running outranks the verdict, and closed issues are closed", () => {
   const verdict = readiness("ready", [check("source_live", "pass", "ok")]);
   for (const disposition of ["admitted", "active"]) {
     assertEquals(
@@ -141,7 +142,7 @@ Deno.test("a request already running outranks the verdict, and closed issues are
   assertEquals(issueMatchesFilter(closed, "open"), false);
 });
 
-Deno.test("in a switched-off repository an open issue reads Repository off and cannot start, while running and closed work keep their status", () => {
+test("in a switched-off repository an open issue reads Repository off and cannot start, while running and closed work keep their status", () => {
   const ready = ticket({ latestReadiness: readiness("ready", []) });
   assertEquals(issueStatus(ready, true), {
     status: "repositoryOff",
@@ -156,14 +157,14 @@ Deno.test("in a switched-off repository an open issue reads Repository off and c
   assertEquals(issueStatus(closed, true).status, "closed");
 });
 
-Deno.test("only trouble that stops a read counts as GitHub being unreadable", () => {
+test("only trouble that stops a read counts as GitHub being unreadable", () => {
   assertEquals(unreadableOf("degraded"), "degraded");
   assertEquals(unreadableOf("authRequired"), "authRequired");
   assertEquals(unreadableOf("unknown"), null);
   assertEquals(unreadableOf(null), null);
 });
 
-Deno.test("the filters sort issues into can start, open, in progress and closed", () => {
+test("the filters sort issues into can start, open, in progress and closed", () => {
   const ready = ticket({
     latestReadiness: readiness("ready", [check("source_live", "pass", "ok")]),
   });
@@ -191,7 +192,7 @@ Deno.test("the filters sort issues into can start, open, in progress and closed"
   );
 });
 
-Deno.test("a saved copy with missing or odd fields reads as empty, never throws", () => {
+test("a saved copy with missing or odd fields reads as empty, never throws", () => {
   const odd = ticket({ snapshot: 7, number: null, latestReadiness: "x" });
   assertEquals(issueSnapshot(odd).title, "");
   assertEquals(issueSnapshot(odd).labels, []);
@@ -200,7 +201,7 @@ Deno.test("a saved copy with missing or odd fields reads as empty, never throws"
   assertEquals(issueStatus(odd).status, "unknown");
 });
 
-Deno.test("reason codes map to their sentence, the provider ones fold into one and unknown codes stay unknown", () => {
+test("reason codes map to their sentence, the provider ones fold into one and unknown codes stay unknown", () => {
   assertEquals(reasonKey("predecessor_open"), "predecessor_open");
   assertEquals(reasonKey("provider:rate_limited"), "provider_unavailable");
   assertEquals(reasonKey("provider:timeout"), "provider_unavailable");
@@ -209,7 +210,7 @@ Deno.test("reason codes map to their sentence, the provider ones fold into one a
   assertEquals(referencedNumber(null), null);
 });
 
-Deno.test("Start work is offered only when ready, Start when ready only when dependencies are all that is in the way", () => {
+test("Start work is offered only when ready, Start when ready only when dependencies are all that is in the way", () => {
   const ready = ticket({
     latestReadiness: readiness("ready", [check("source_live", "pass", "ok")]),
   });
@@ -250,7 +251,7 @@ Deno.test("Start work is offered only when ready, Start when ready only when dep
   assertEquals(startOffer(ticket()), "none");
 });
 
-Deno.test("each reason leads to where the fix lives", () => {
+test("each reason leads to where the fix lives", () => {
   assertEquals(reasonAction("acceptance_missing"), {
     kind: "github",
     label: "addCriteria",
@@ -266,7 +267,7 @@ Deno.test("each reason leads to where the fix lives", () => {
   assertEquals(reasonAction("brand_new_code"), { kind: "none" });
 });
 
-Deno.test("dependencies take their state from the check's evidence, and unread links are said to be incomplete", () => {
+test("dependencies take their state from the check's evidence, and unread links are said to be incomplete", () => {
   const withLinks = (links: unknown, row: Record<string, unknown> = {}) =>
     ticket({
       snapshot: {
@@ -323,7 +324,7 @@ Deno.test("dependencies take their state from the check's evidence, and unread l
   );
 });
 
-Deno.test("a reason that names no issue or label says so in words, never with an empty number or label", () => {
+test("a reason that names no issue or label says so in words, never with an empty number or label", () => {
   const rowWith = (id: string, reason: string, evidence: string[] = []) =>
     ticket({
       latestReadiness: readiness("waiting", [

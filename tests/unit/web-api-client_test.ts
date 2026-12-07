@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { HealthResponse } from "../../packages/contracts/src/health.ts";
 import {
   createBakeryApiClient,
@@ -31,14 +32,14 @@ function fetchReturning(response: () => Response): typeof fetch {
   return (() => Promise.resolve(response())) as typeof fetch;
 }
 
-Deno.test("readiness treats a 503 health payload as typed data", async () => {
+test("readiness treats a 503 health payload as typed data", async () => {
   const client = createBakeryApiClient({
     fetchImpl: fetchReturning(() => Response.json(health, { status: 503 })),
   });
   assertEquals(await client.readiness(), { ok: true, data: health });
 });
 
-Deno.test("readiness rejects malformed success payloads", async () => {
+test("readiness rejects malformed success payloads", async () => {
   const client = createBakeryApiClient({
     fetchImpl: fetchReturning(() => Response.json({ state: "ok" })),
   });
@@ -48,7 +49,7 @@ Deno.test("readiness rejects malformed success payloads", async () => {
   });
 });
 
-Deno.test("tasks list uses generated parameters and returns bounded Problems", async () => {
+test("tasks list uses generated parameters and returns bounded Problems", async () => {
   let captured: Request | undefined;
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -82,7 +83,7 @@ Deno.test("tasks list uses generated parameters and returns bounded Problems", a
   assertEquals(captured?.credentials, "include");
 });
 
-Deno.test("task creation dispatches the generated operation with the reviewed profile", async () => {
+test("task creation dispatches the generated operation with the reviewed profile", async () => {
   const organizationId = "00000000-0000-4000-8000-000000000000";
   const applicationId = "00000000-0000-4000-8000-000000000001";
   const repositoryId = "00000000-0000-4000-8000-000000000010";
@@ -146,7 +147,7 @@ Deno.test("task creation dispatches the generated operation with the reviewed pr
   );
 });
 
-Deno.test("run control dispatches exact path, input, headers, and signal", async () => {
+test("run control dispatches exact path, input, headers, and signal", async () => {
   const runId = "00000000-0000-4000-8000-000000000002";
   const organizationId = "00000000-0000-4000-8000-000000000000";
   const controller = new AbortController();
@@ -220,7 +221,7 @@ Deno.test("run control dispatches exact path, input, headers, and signal", async
   assertEquals(captured?.signal.aborted, true);
 });
 
-Deno.test("run control capabilities dispatches canonical GET with scope and signal", async () => {
+test("run control capabilities dispatches canonical GET with scope and signal", async () => {
   const runId = "00000000-0000-4000-8000-000000000002";
   const organizationId = "00000000-0000-4000-8000-000000000000";
   const controller = new AbortController();
@@ -261,7 +262,7 @@ Deno.test("run control capabilities dispatches canonical GET with scope and sign
   assertEquals(captured?.signal?.aborted, true);
 });
 
-Deno.test("run control capabilities rejects wrong IDs and malformed payloads", async () => {
+test("run control capabilities rejects wrong IDs and malformed payloads", async () => {
   const runId = "00000000-0000-4000-8000-000000000002";
   const options = { organizationId: "org-a", runId };
   const wrongIdClient = createBakeryApiClient({
@@ -287,7 +288,7 @@ Deno.test("run control capabilities rejects wrong IDs and malformed payloads", a
   });
 });
 
-Deno.test("run control preserves typed forbidden and conflict Problems", async () => {
+test("run control preserves typed forbidden and conflict Problems", async () => {
   for (
     const [status, code] of [[403, "AUTH_FORBIDDEN"], [
       409,
@@ -316,7 +317,7 @@ Deno.test("run control preserves typed forbidden and conflict Problems", async (
 });
 
 for (const reason of ["target_hidden", "target_deleted"]) {
-  Deno.test(`a decision refused with ${reason} keeps its reason (#446)`, async () => {
+  test(`a decision refused with ${reason} keeps its reason (#446)`, async () => {
     const failure = {
       ...problem,
       status: 403,
@@ -343,7 +344,7 @@ for (const reason of ["target_hidden", "target_deleted"]) {
   });
 }
 
-Deno.test("auth.signOut reaches the sign-out endpoint through the injected baseUrl and fetchImpl", async () => {
+test("auth.signOut reaches the sign-out endpoint through the injected baseUrl and fetchImpl", async () => {
   let captured: Request | undefined;
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -358,7 +359,7 @@ Deno.test("auth.signOut reaches the sign-out endpoint through the injected baseU
   assertEquals(captured?.url, "https://bakery.example/api/auth/sign-out");
 });
 
-Deno.test("Problem media type and required fields fail closed", async () => {
+test("Problem media type and required fields fail closed", async () => {
   for (
     const response of [
       () => Response.json(problem, { status: 401 }),
@@ -382,7 +383,7 @@ Deno.test("Problem media type and required fields fail closed", async () => {
   }
 });
 
-Deno.test("fetch rejection and abort collapse to network failure", async () => {
+test("fetch rejection and abort collapse to network failure", async () => {
   const client = createBakeryApiClient({
     fetchImpl: (() =>
       Promise.reject(new Error("secret transport text"))) as typeof fetch,
@@ -420,7 +421,7 @@ const repositoryProfile = {
   version: 1,
 };
 
-Deno.test("updateRepository and createRepositoryProfile substitute the path id and forward concurrency/idempotency headers", async () => {
+test("updateRepository and createRepositoryProfile substitute the path id and forward concurrency/idempotency headers", async () => {
   const repositoryId = repository.id;
   const organizationId = "00000000-0000-4000-8000-000000000000";
 
@@ -491,7 +492,7 @@ Deno.test("updateRepository and createRepositoryProfile substitute the path id a
   });
 });
 
-Deno.test("task reads carry exact filters, authority and cancellation across the generated boundary", async () => {
+test("task reads carry exact filters, authority and cancellation across the generated boundary", async () => {
   const requests: Request[] = [];
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -537,7 +538,7 @@ Deno.test("task reads carry exact filters, authority and cancellation across the
   });
 });
 
-Deno.test("run reads and sync use generated queries, authority, cancellation, and failures", async () => {
+test("run reads and sync use generated queries, authority, cancellation, and failures", async () => {
   const requests: Request[] = [];
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -640,7 +641,7 @@ Deno.test("run reads and sync use generated queries, authority, cancellation, an
   assertEquals(failure, { ok: false, error: { kind: "problem", problem } });
 });
 
-Deno.test("sync preserves validated cursor reset problem metadata", async () => {
+test("sync preserves validated cursor reset problem metadata", async () => {
   const resetProblem = {
     type: "https://bakery.example/problems/state-conflict",
     title: "State conflict",
@@ -685,7 +686,7 @@ function capturing(body: unknown, sink: { request?: Request }): typeof fetch {
   }) as typeof fetch;
 }
 
-Deno.test("profile update sends the version as a strong If-Match with an idempotency key", async () => {
+test("profile update sends the version as a strong If-Match with an idempotency key", async () => {
   const sink: { request?: Request } = {};
   const profile = {
     principalId: SETTINGS_PRINCIPAL_ID,
@@ -716,7 +717,7 @@ Deno.test("profile update sends the version as a strong If-Match with an idempot
   assertEquals(sink.request?.headers.get("Bakery-Organization-Id"), null);
 });
 
-Deno.test("preference update scopes to the organization and carries the CAS version in the body", async () => {
+test("preference update scopes to the organization and carries the CAS version in the body", async () => {
   const sink: { request?: Request } = {};
   const preferences = {
     id: null,
@@ -758,7 +759,7 @@ Deno.test("preference update scopes to the organization and carries the CAS vers
   );
 });
 
-Deno.test("organization update sends defaultLocale with a strong If-Match", async () => {
+test("organization update sends defaultLocale with a strong If-Match", async () => {
   const sink: { request?: Request } = {};
   const organization = {
     id: SETTINGS_ORGANIZATION_ID,
@@ -798,7 +799,7 @@ Deno.test("organization update sends defaultLocale with a strong If-Match", asyn
   );
 });
 
-Deno.test("effective access is a scoped read that refuses another organization's answer", async () => {
+test("effective access is a scoped read that refuses another organization's answer", async () => {
   const sink: { request?: Request } = {};
   const access = {
     organizationId: SETTINGS_ORGANIZATION_ID,
@@ -835,7 +836,7 @@ Deno.test("effective access is a scoped read that refuses another organization's
   assertEquals(refused.ok, false);
 });
 
-Deno.test("organization reads reject a record for a different organization", async () => {
+test("organization reads reject a record for a different organization", async () => {
   const sink: { request?: Request } = {};
   const client = createBakeryApiClient({
     baseUrl: "https://bakery.example",
@@ -857,7 +858,7 @@ Deno.test("organization reads reject a record for a different organization", asy
   assertEquals(result.ok, false);
 });
 
-Deno.test("installation capabilities are a public enum projection with no organization scope", async () => {
+test("installation capabilities are a public enum projection with no organization scope", async () => {
   const sink: { request?: Request } = {};
   const availability = {
     registration: "invitation",
@@ -880,7 +881,7 @@ Deno.test("installation capabilities are a public enum projection with no organi
   assertEquals(sink.request?.headers.get("Bakery-Organization-Id"), null);
 });
 
-Deno.test("installation settings save sends the read version and explicit stable replay key", async () => {
+test("installation settings save sends the read version and explicit stable replay key", async () => {
   const sink: { request?: Request } = {};
   const record = {
     registrationMode: "closed",
@@ -918,7 +919,7 @@ Deno.test("installation settings save sends the read version and explicit stable
   assertEquals(sink.request?.headers.get("Bakery-Organization-Id"), null);
 });
 
-Deno.test("a byte-range read asks the server for one byte and no more", async () => {
+test("a byte-range read asks the server for one byte and no more", async () => {
   const organizationId = "00000000-0000-4000-8000-000000000000";
   const fileId = "00000000-0000-4000-8000-0000000000aa";
   let captured: Request | undefined;
@@ -953,7 +954,7 @@ Deno.test("a byte-range read asks the server for one byte and no more", async ()
   assertEquals(captured?.url.includes("range="), false);
 });
 
-Deno.test("a file read with no range asks for the whole file", async () => {
+test("a file read with no range asks for the whole file", async () => {
   const organizationId = "00000000-0000-4000-8000-000000000000";
   const fileId = "00000000-0000-4000-8000-0000000000ab";
   let captured: Request | undefined;
@@ -982,7 +983,7 @@ Deno.test("a file read with no range asks for the whole file", async () => {
   assertEquals(captured?.headers.get("Range"), null);
 });
 
-Deno.test("changing a repository name sends the version as a strong If-Match", async () => {
+test("changing a repository name sends the version as a strong If-Match", async () => {
   const sink: { request?: Request } = {};
   const binding = {
     id: "00000000-0000-4000-8000-0000000000a1",

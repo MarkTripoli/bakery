@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   offersDownload,
   previewActions,
@@ -7,7 +8,7 @@ import {
 const retry = { label: "Try again", onClick: () => {} };
 const download = { label: "Download", onClick: () => {} };
 
-Deno.test("a file fault earns no button, on a surface with or without Download", () => {
+test("a file fault earns no button, on a surface with or without Download", () => {
   // The task pane has no Download of its own. Before this rule it passed the
   // retry as the fallback action, so a damaged file offered "Try again" -- the
   // one promise a damaged file cannot keep (#437, UX review).
@@ -28,7 +29,7 @@ Deno.test("a file fault earns no button, on a surface with or without Download",
   }
 });
 
-Deno.test("a host that could not check the file earns Try again, and Download too", () => {
+test("a host that could not check the file earns Try again, and Download too", () => {
   assertEquals(
     previewActions({ kind: "host-unavailable" }, { retry, download }),
     { action: retry, secondaryAction: download },
@@ -43,7 +44,7 @@ Deno.test("a host that could not check the file earns Try again, and Download to
   );
 });
 
-Deno.test("a file that does not match its record is never offered", () => {
+test("a file that does not match its record is never offered", () => {
   assert(!offersDownload({ mismatch: true, contentRemoved: false }));
   assert(!offersDownload({ mismatch: false, contentRemoved: true }));
   assert(offersDownload({ mismatch: false, contentRemoved: false }));

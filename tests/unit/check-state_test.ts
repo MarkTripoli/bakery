@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   checkView,
   isBlocking,
@@ -63,7 +64,7 @@ const base = {
   observationFailed: false,
 };
 
-Deno.test("no known check is none; a read that failed is unreadable, never a guess", () => {
+test("no known check is none; a read that failed is unreadable, never a guess", () => {
   assertEquals(checkView({ ...base, known: false }), { kind: "none" });
   assertEquals(checkView({ ...base, readFailed: true }), {
     kind: "unreadable",
@@ -71,7 +72,7 @@ Deno.test("no known check is none; a read that failed is unreadable, never a gue
   assertEquals(checkView(base), { kind: "loading" });
 });
 
-Deno.test("queued and running are in progress; a failed refresh while running is unreadable", () => {
+test("queued and running are in progress; a failed refresh while running is unreadable", () => {
   assertEquals(
     checkView({ ...base, onboarding: onboarding({ status: "queued" }) }),
     { kind: "waiting", startedAt: "2026-01-01T00:00:00.000Z" },
@@ -90,7 +91,7 @@ Deno.test("queued and running are in progress; a failed refresh while running is
   );
 });
 
-Deno.test("failed, cancelled and a completed check without a result are their own views", () => {
+test("failed, cancelled and a completed check without a result are their own views", () => {
   assertEquals(
     checkView({ ...base, onboarding: onboarding({ status: "failed" }) }),
     { kind: "failed" },
@@ -105,7 +106,7 @@ Deno.test("failed, cancelled and a completed check without a result are their ow
   );
 });
 
-Deno.test("a completed check waits for its result, and a result that cannot be read is unreadable", () => {
+test("a completed check waits for its result, and a result that cannot be read is unreadable", () => {
   assertEquals(checkView({ ...base, onboarding: onboarding({}) }), {
     kind: "loading",
   });
@@ -115,7 +116,7 @@ Deno.test("a completed check waits for its result, and a result that cannot be r
   );
 });
 
-Deno.test("the files the check skipped are kept with their reasons, by path", () => {
+test("the files the check skipped are kept with their reasons, by path", () => {
   const outcome = outcomeOf(
     observation([check("a")], "eligible", [], [
       { path: "a/scripts/x.mjs", reason: "too_large" },
@@ -129,7 +130,7 @@ Deno.test("the files the check skipped are kept with their reasons, by path", ()
   assertEquals(outcomeOf(observation([check("a")])).skipped.size, 0);
 });
 
-Deno.test("required checks decide Ready; optional ones never block", () => {
+test("required checks decide Ready; optional ones never block", () => {
   const ready = outcomeOf(
     observation([
       check("a"),
@@ -150,7 +151,7 @@ Deno.test("required checks decide Ready; optional ones never block", () => {
   ]);
 });
 
-Deno.test("the server's word is not trusted over the checks it lists", () => {
+test("the server's word is not trusted over the checks it lists", () => {
   const lying = outcomeOf(
     observation([check("a", { status: "failed", reason: "exit_nonzero" })]),
   );
@@ -159,7 +160,7 @@ Deno.test("the server's word is not trusted over the checks it lists", () => {
   assertEquals(cautious.ready, false);
 });
 
-Deno.test("the tools a machine lacks are named in the order it listed them", () => {
+test("the tools a machine lacks are named in the order it listed them", () => {
   const host = {
     workerHostId: "h",
     os: "linux",
@@ -178,7 +179,7 @@ Deno.test("the tools a machine lacks are named in the order it listed them", () 
   );
 });
 
-Deno.test("the header stands Ready only for a passed check of the version in use, Check failed for a failed one (also of a newer version that was not put in use), and says nothing otherwise", () => {
+test("the header stands Ready only for a passed check of the version in use, Check failed for a failed one (also of a newer version that was not put in use), and says nothing otherwise", () => {
   const result = (blocking: boolean) =>
     ({
       kind: "result",
