@@ -8,7 +8,7 @@ MKTEMP=/usr/bin/mktemp
 
 usage() {
   printf '%s\n' \
-    'usage: launch.sh (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--env NAME]... [--no-net] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
+    'usage: launch.sh (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--env NAME]... [--no-net] [--hosts FILE] [--uid N] [--gid N] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
     '--proc gives the command its own pid namespace and a fresh /proc; the launcher then stays as its parent, forwards TERM, INT and HUP to it and returns its exit status' \
     '--exec binds a binary and its libraries read-only; nothing else of the host tree is visible, so a listed shell script also needs its interpreter listed' \
     '--ro-root binds / read-only; --hide empties a path, then --ro and --rw rebind what must stay readable or writable' \
@@ -42,6 +42,9 @@ no_net=0
 proc=0
 hostname_value=
 cwd=
+hosts=
+uid=
+gid=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --exec) [ "$#" -ge 2 ] || usage; absolute "$2"; execs+=("$2"); shift 2 ;;
@@ -69,6 +72,15 @@ while [ "$#" -gt 0 ]; do
       shift 2
       ;;
     --cwd) [ "$#" -ge 2 ] || usage; absolute "$2"; cwd=$2; shift 2 ;;
+    --hosts) [ "$#" -ge 2 ] || usage; absolute "$2"; hosts=$2; shift 2 ;;
+    --uid | --gid)
+      [ "$#" -ge 2 ] || usage
+      case "$2" in
+        "" | *[!0-9]*) usage ;;
+      esac
+      if [ "$1" = --uid ]; then uid=$2; else gid=$2; fi
+      shift 2
+      ;;
     --ro-root) rooted=1; shift ;;
     --no-net) no_net=1; shift ;;
     --proc) proc=1; shift ;;
@@ -150,6 +162,8 @@ args+=(--dev /dev --tmpfs /tmp)
 [ "$no_net" -eq 0 ] || args+=(--unshare-net)
 [ -z "$hostname_value" ] || args+=(--unshare-uts --hostname "$hostname_value")
 [ -z "$cwd" ] || args+=(--chdir "$cwd")
+[ -z "$uid" ] || args+=(--uid "$uid")
+[ -z "$gid" ] || args+=(--gid "$gid")
 [ "$proc" -eq 0 ] || args+=(--unshare-pid --proc /proc)
 
 for path in "${hides[@]}"; do
@@ -167,6 +181,11 @@ for path in "${rws[@]}"; do
   [ -e "$path" ] || refuse "missing $path"
   args+=(--bind "$path" "$path")
 done
+
+if [ -n "$hosts" ]; then
+  [ -f "$hosts" ] || refuse "missing $hosts"
+  args+=(--ro-bind "$hosts" /etc/hosts)
+fi
 
 trial=("$TRUE")
 command_prefix=()
@@ -193,7 +212,7 @@ fi
 if ! "$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" > /dev/null 2>&1; then
   restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
   if [ -r "$restriction" ] && [ "$(< "$restriction")" = 1 ]; then
-    refuse "trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server (infra/exec-boundary/apparmor) and start with infra/compose.apparmor.yaml"
+    refuse "trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server (run once on the host from the checkout: sudo apparmor_parser -r infra/exec-boundary/apparmor/bakery-server) and start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)"
   fi
   refuse "trial run failed"
 fi

@@ -494,6 +494,14 @@ Deno.test("tokenized dialog width accepts multiline CSS and rejects raw substitu
     validateCss("fixture.css", source.replaceAll("\n    ", " "), variables),
     [],
   );
+  assertEquals(
+    validateCss(
+      "fixture.css",
+      ".dialog {\n  inline-size: min(\n    calc(var(--layout-dialog) - var(--space-10)),\n    calc(100dvi - var(--space-8))\n  );\n}",
+      variables,
+    ),
+    [],
+  );
   for (
     const replacement of [
       value.replace("var(--space-10)", "40px"),
@@ -1457,7 +1465,7 @@ Deno.test("command CodeBlock preserves K-0 invariant Paper roles and enrollment 
       "background: var(--color-dark-surface)",
       "border: var(--border-default) solid var(--color-dark-border-strong)",
       "color: var(--color-dark-fg-secondary)",
-      "border-radius: var(--radius-overlay)",
+      "border-radius: var(--radius-lg)",
       "padding: var(--space-4)",
       "font: var(--type-data)",
       "white-space: pre-wrap",
@@ -1510,8 +1518,8 @@ Deno.test("diff signs and counts read on the light surface and keep the pastels 
     '.ui-code-diff__count[data-change="added"],\n.ui-code-block__line[data-change="added"] .ui-code-diff__sign';
   const removed =
     '.ui-code-diff__count[data-change="removed"],\n.ui-code-block__line[data-change="removed"] .ui-code-diff__sign';
-  assert(rule(added).includes("color: var(--color-status-success)"));
-  assert(rule(removed).includes("color: var(--color-destructive)"));
+  assert(rule(added).includes("color: var(--status-green)"));
+  assert(rule(removed).includes("color: var(--status-red)"));
   assert(
     css.includes(
       '.ui-code-block .ui-code-diff__count[data-change="added"],',

@@ -139,7 +139,6 @@ export function useSuggestions(
   const listed = useMemo(
     () => inDocumentOrder(document, listedSuggestions(items)),
     // The text moving is the reason to order again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [document, documentTick, items],
   );
 

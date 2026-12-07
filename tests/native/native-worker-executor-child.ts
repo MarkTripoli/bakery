@@ -3,6 +3,7 @@ import {
   type NativeActionDefinition,
 } from "../../apps/worker/src/executor.ts";
 import type { NativeOutputSink } from "../../apps/worker/src/native-output.ts";
+import { nodeFixtureArguments } from "../helpers/native-fixture-runtime.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 
 const [cgroupRoot, stateDir, markerPath, crashWindow] = Deno.args;
@@ -26,7 +27,7 @@ const script = crashWindow === "after-remove" ? "Deno.exit(0);" : [
 const action: NativeActionDefinition = {
   action: "harness.implement",
   executable: Deno.execPath(),
-  args: ["eval", script],
+  args: nodeFixtureArguments(script),
 };
 const executor = createNativeExecutor({
   cgroupRoot,

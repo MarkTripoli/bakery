@@ -14,11 +14,6 @@ export type ReportedFailure = {
   readonly error: unknown;
 };
 
-/**
- * Root unit tests cannot name the query library themselves, because Deno
- * resolves a bare specifier against the importing file's own node_modules;
- * this module reads it from inside `apps/web`.
- */
 export { QueryObserver };
 
 /**

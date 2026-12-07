@@ -460,7 +460,9 @@ export async function finalizeOrDenyReview(
         subReason: typeof subReason === "string" ? subReason : null,
       },
     });
-    if (inserted !== 1) throw new Error("REVIEW_DENIAL_AUDIT_INSERT_FAILED");
+    if (inserted !== 1) {
+      throw new Error("REVIEW_DENIAL_AUDIT_INSERT_FAILED", { cause: error });
+    }
     return { denied: error };
   }
 }
@@ -695,7 +697,9 @@ export async function recordReviewJobFailure(
         faultCode: auditedFaultCode(input.faultCode),
       },
     });
-    if (inserted !== 1) throw new Error("REVIEW_STOP_AUDIT_INSERT_FAILED");
+    if (inserted !== 1) {
+      throw new Error("REVIEW_STOP_AUDIT_INSERT_FAILED", { cause: error });
+    }
     return null;
   }
 }

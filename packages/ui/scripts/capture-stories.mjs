@@ -1714,7 +1714,7 @@ async function captureDesignCaseOnce(
     });
   const ownsContext = !contextPool;
   const page = await browserContext.newPage();
-  let contentBox = null;
+  let contentBox;
   const safeUrl = (value) => {
     if (typeof value !== "string" || value.length > 2048) return null;
     try {
@@ -2038,6 +2038,7 @@ export function changedPaths({
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(
       `Unable to discover changed paths for ${range}: ${message}`,
+      { cause: error },
     );
   }
 }

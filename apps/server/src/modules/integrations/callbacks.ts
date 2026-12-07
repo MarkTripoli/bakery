@@ -1395,16 +1395,17 @@ export function createGitHubCallbackRunner(
     // The claim spent the state and the code is single-use: a browser
     // disconnect must not cancel the exchange; the client keeps its timeout.
     const signal = new AbortController().signal;
-    let accessToken: string;
+    const setupToken = { value: "" };
     try {
       const key = await loadSecretKey(dependencies.secretsKey);
-      ({ accessToken } = await dependencies.github.exchangeCode({
-        clientId: credentials.clientId,
-        clientSecret: await openAppSecret(key, credentials.clientSecret),
-        code: parsed.code,
-        codeVerifier: await openVerifier(key, claim),
-        redirectUri: gitHubOAuthCallbackUrl(dependencies.publicBaseUrl),
-      }, signal));
+      ({ accessToken: setupToken.value } = await dependencies.github
+        .exchangeCode({
+          clientId: credentials.clientId,
+          clientSecret: await openAppSecret(key, credentials.clientSecret),
+          code: parsed.code,
+          codeVerifier: await openVerifier(key, claim),
+          redirectUri: gitHubOAuthCallbackUrl(dependencies.publicBaseUrl),
+        }, signal));
     } catch (error) {
       // Whether GitHub spent the code is unknown: fresh authorization only.
       logCallbackFailure(
@@ -1420,13 +1421,13 @@ export function createGitHubCallbackRunner(
     try {
       installationIds = await listInstallationIds(
         dependencies.github,
-        accessToken,
+        setupToken.value,
         credentials.appId,
         signal,
       );
       discovered = await discoverRepositories(
         dependencies.github,
-        accessToken,
+        setupToken.value,
         discoveryTargets(claim.setupInstallationId, installationIds),
         signal,
         (error) =>
@@ -1448,7 +1449,7 @@ export function createGitHubCallbackRunner(
     } finally {
       // Setup-only user token: never stored, logged or kept past the
       // installation and repository listings.
-      accessToken = "";
+      setupToken.value = "";
     }
     let attempt: CallbackAttempt | null;
     try {

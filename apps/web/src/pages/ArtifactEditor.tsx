@@ -276,7 +276,6 @@ function DraftEditor(
       }),
     ],
     // documentVersion is the rebuild signal; the document object changes with it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [session, snapshot.documentVersion],
   );
 
@@ -623,7 +622,6 @@ function useSizeNote(
       new TextEncoder().encode(session.document.getText("body").toString())
         .length,
     // The document's own changes are the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [session, version, changedAt],
   );
 }

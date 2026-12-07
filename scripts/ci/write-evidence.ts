@@ -1,3 +1,5 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 export type EvidenceInput = {
   readonly lane: string;
   readonly command: string;
@@ -42,16 +44,16 @@ export async function digestArtifacts(
   handOffDir?: string,
 ): Promise<string> {
   const entries = await Promise.all(paths.map(async (path) => {
-    const bytes = await Deno.readFile(path).catch(() => null);
+    const bytes = await readFile(path).catch(() => null);
     if (!bytes) return `${path}:missing`;
     if (handOffDir) {
       const target = `${handOffDir}/${path}`;
-      await Deno.mkdir(target.slice(0, target.lastIndexOf("/")), {
+      await mkdir(target.slice(0, target.lastIndexOf("/")), {
         recursive: true,
       });
-      await Deno.writeFile(target, bytes);
+      await writeFile(target, bytes);
     }
-    const digest = await crypto.subtle.digest("SHA-256", bytes.slice());
+    const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
     const hex = Array.from(new Uint8Array(digest)).map((byte) =>
       byte.toString(16).padStart(2, "0")
     ).join("");
@@ -65,8 +67,8 @@ export async function writeEvidence(
   directory = "evidence",
 ): Promise<void> {
   const exitCode = input.status === "success" ? "0" : "1";
-  await Deno.mkdir(directory, { recursive: true });
-  await Deno.writeTextFile(
+  await mkdir(directory, { recursive: true });
+  await writeFile(
     `${directory}/${input.lane}.txt`,
     [
       `lane=${input.lane}`,
@@ -75,7 +77,7 @@ export async function writeEvidence(
       `workflow_sha=${input.workflow}`,
       `run_id=${input.runId}`,
       `run_attempt=${input.runAttempt}`,
-      "dependencies=deno:2.9.8,node:22.22.0,pnpm:12.23.0",
+      "dependencies=deno:2.9.8,node:24.23.0,pnpm:12.23.0",
       `command=${input.command}`,
       `exit_code=${exitCode}`,
       `test_cases=${input.testCases}`,
@@ -88,22 +90,26 @@ export async function writeEvidence(
 }
 
 if (import.meta.main) {
-  const input = evidenceInputFrom(Deno.args, Deno.env.toObject());
+  const args = process.argv.slice(2);
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([, value]) => value !== undefined),
+  ) as Record<string, string>;
+  const input = evidenceInputFrom(args, env);
   if (!input) {
     console.error(
       "Evidence requires lane, command, test cases, candidate SHA, base SHA, workflow SHA, run ID, and run attempt",
     );
-    Deno.exit(2);
+    process.exit(2);
   }
-  const artifactPaths = Deno.args[3];
+  const artifactPaths = args[3];
   const finalInput = artifactPaths
     ? {
       ...input,
       artifacts: await digestArtifacts(
         artifactPaths.split(","),
-        Deno.env.get("ARTIFACT_DIR"),
+        process.env.ARTIFACT_DIR,
       ),
     }
     : input;
-  await writeEvidence(finalInput, Deno.env.get("EVIDENCE_DIR"));
+  await writeEvidence(finalInput, process.env.EVIDENCE_DIR);
 }

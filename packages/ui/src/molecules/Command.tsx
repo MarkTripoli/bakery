@@ -1,12 +1,14 @@
-import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
+import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 import "../data.css";
 
 export type CommandItem = {
   disabled?: boolean;
   id: string;
+  group?: ReactNode;
   label: ReactNode;
   searchText?: string;
+  shortcut?: string;
 };
 export type CommandProps = {
   emptyMessage?: ReactNode;
@@ -35,6 +37,10 @@ export function Command(
 ) {
   const [internalSearch, setInternalSearch] = useState("");
   const [focusWithin, setFocusWithin] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const instanceId = useId();
+  const listId = `${instanceId}-list`;
+  const rowId = (id: string) => `${instanceId}-row-${id}`;
   const search = query ?? internalSearch;
   const visibleItems = search
     ? items.filter((item) =>
@@ -43,6 +49,21 @@ export function Command(
         .toLocaleLowerCase().includes(search.toLocaleLowerCase())
     )
     : items;
+  const enabledItems = visibleItems.filter((item) => !item.disabled);
+  const active = enabledItems.find((item) => item.id === activeId) ??
+    enabledItems[0];
+  const moveActive = (step: 1 | -1, panel: HTMLElement, from: EventTarget) => {
+    if (enabledItems.length === 0) return;
+    const index = active ? enabledItems.indexOf(active) : 0;
+    const next = (index + step + enabledItems.length) % enabledItems.length;
+    const nextId = enabledItems[next].id;
+    setActiveId(nextId);
+    if (from instanceof HTMLButtonElement) {
+      panel.querySelector<HTMLElement>(
+        `button[data-command-id="${CSS.escape(nextId)}"]`,
+      )?.focus();
+    }
+  };
   const resolvedState = focusWithin
     ? "focused"
     : visibleItems.length === 0
@@ -76,34 +97,73 @@ export function Command(
         }
       }}
       onFocusCapture={() => setFocusWithin(true)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          moveActive(
+            event.key === "ArrowDown" ? 1 : -1,
+            event.currentTarget,
+            event.target,
+          );
+        } else if (
+          event.key === "Enter" && active &&
+          event.target instanceof HTMLInputElement
+        ) {
+          event.preventDefault();
+          onRun?.(active.id);
+        }
+      }}
     >
       <label>
-        {inputLabel}
+        <VisuallyHidden>{inputLabel}</VisuallyHidden>
         <input
+          aria-activedescendant={active ? rowId(active.id) : undefined}
+          aria-controls={listId}
+          aria-expanded="true"
           aria-label={inputLabel}
+          placeholder={inputLabel}
           autoComplete="off"
           onChange={(event) => {
             const next = event.currentTarget.value;
+            setActiveId(null);
             if (query === undefined) setInternalSearch(next);
             onQueryChange?.(next);
           }}
+          role="combobox"
           type="search"
           value={search}
         />
       </label>
       {scope ? <p className="ui-command__scope">{scope}</p> : null}
-      <ul>
+      <ul id={listId}>
         {visibleItems.length
-          ? visibleItems.map((item) => (
-            <li key={item.id}>
-              <button
-                disabled={item.disabled}
-                onClick={() => onRun?.(item.id)}
-                type="button"
-              >
-                {item.label}
-              </button>
-            </li>
+          ? visibleItems.map((item, index) => (
+            <Fragment key={item.id}>
+              {item.group && item.group !== visibleItems[index - 1]?.group
+                ? <li className="ui-command__group">{item.group}</li>
+                : null}
+              <li>
+                <button
+                  data-active={item.id === active?.id || undefined}
+                  data-command-id={item.id}
+                  id={rowId(item.id)}
+                  disabled={item.disabled}
+                  onClick={() => onRun?.(item.id)}
+                  onFocus={() => setActiveId(item.id)}
+                  onMouseEnter={() => setActiveId(item.id)}
+                  type="button"
+                >
+                  {item.label}
+                  {item.shortcut
+                    ? (
+                      <kbd className="ui-command__shortcut">
+                        {item.shortcut}
+                      </kbd>
+                    )
+                    : null}
+                </button>
+              </li>
+            </Fragment>
           ))
           : <li>{emptyMessage}</li>}
       </ul>

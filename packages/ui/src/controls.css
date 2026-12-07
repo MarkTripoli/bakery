@@ -43,65 +43,88 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-icon-button {
   align-items: center;
   border: var(--border-default) solid transparent;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   display: inline-flex;
-  font: var(--type-control);
+  font: var(--text-list);
   gap: var(--space-2);
   justify-content: center;
-  min-block-size: max(var(--size-control), var(--target-min));
+  min-block-size: max(var(--size-field), var(--target-min));
 }
 
 .ui-button {
   max-inline-size: 100%;
   overflow-wrap: anywhere;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
 }
 .ui-icon-button {
-  inline-size: max(var(--size-control), var(--target-min));
-  padding: var(--space-2);
-}
-.ui-icon-button--compact {
+  inline-size: max(var(--size-icon-button), var(--target-min));
+  min-block-size: max(var(--size-icon-button), var(--target-min));
   padding: var(--space-1);
 }
+.ui-icon-button--compact {
+  padding: var(--space-0-5);
+}
 .ui-icon-button--destructive {
-  background: var(--color-destructive);
-  color: var(--color-surface);
+  background: var(--bg-danger-soft);
+  color: var(--status-red);
 }
 .ui-button--primary {
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+}
+.ui-button--primary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--accent-hover);
 }
 .ui-button--preview.ui-button--primary {
-  border-color: var(--color-primary);
+  border-color: var(--accent-fill);
 }
 .ui-button--secondary {
-  background: var(--color-surface);
-  border-color: var(--color-control-border);
-  color: var(--color-fg);
+  background: var(--bg-subtle);
+  color: var(--ink-strong);
+}
+.ui-button--secondary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--bg-hover-strong);
 }
 .ui-button--outline {
-  background: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-fg);
+  background: transparent;
+  border-color: var(--border-control);
+  color: var(--ink-strong);
   padding-block: var(--space-0);
+}
+.ui-button--outline:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--bg-hover);
 }
 .ui-button--outline .ui-icon {
   stroke-width: var(--icon-stroke-compact);
 }
-.ui-button--quiet,
+.ui-button--quiet {
+  background: transparent;
+  color: var(--ink-secondary);
+}
+.ui-button--quiet:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
 .ui-icon-button {
   background: transparent;
-  color: var(--color-fg);
+  color: var(--ink-muted);
+}
+.ui-icon-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
 }
 .ui-button--destructive {
-  background: var(--color-destructive);
-  color: var(--color-surface);
+  background: var(--bg-danger-soft);
+  color: var(--status-red);
+}
+.ui-button--destructive:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--bg-hover-strong);
 }
 .ui-button--destructive-outline {
-  background: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-destructive);
+  background: transparent;
+  border-color: var(--border-control);
+  color: var(--status-red);
   padding-block: var(--space-0);
   padding-inline: var(--space-3-5);
 }
@@ -109,37 +132,23 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-button[aria-disabled="true"],
 .ui-icon-button:disabled {
   cursor: not-allowed;
-  opacity: .55;
+  opacity: 0.55;
 }
-/* The primary fill is the light colour in the dark theme, so a disabled primary
-   button faded to 55% was still the brightest thing on the page. There it takes
-   the subtle surface with the disabled ink instead, and no fade.
-
-   The disabled ink is --color-fg-tertiary, not --color-fg-disabled: disabled
-   measures 2.67:1 on that surface, under the 4.5:1 floor, so the "Working…"
-   label on every auth loading state was near-invisible. Tertiary measures
-   4.61:1 - above the floor, and still below both the enabled (16.45:1) and the
-   disabled secondary (5.66:1), so it is readable and remains the dimmest of
-   the three. --color-fg-muted would also clear the floor (7.29:1) but it is the
-   token for text that is really pressable, so it made a disabled primary
-   out-shout a disabled secondary and read as available. */
-[data-theme="dark"] .ui-button--primary:disabled,
-[data-theme="dark"] .ui-button--primary[aria-disabled="true"] {
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border);
-  color: var(--color-fg-tertiary);
-  opacity: 1;
+.ui-button[aria-busy="true"] {
+  cursor: progress;
 }
 .ui-link {
-  color: var(--color-selection);
-  text-underline-offset: var(--underline-offset); /* auth.css:8 a{text-underline-offset:3px} */
+  color: var(--accent);
+  text-underline-offset: var(
+    --underline-offset
+  ); /* auth.css:8 a{text-underline-offset:3px} */
 }
 .ui-link--sentence {
   display: inline;
   min-block-size: 0;
 }
 .ui-link--quiet {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   /* A quiet link often carries a glyph after its words ("Open on GitHub ^").
      The button variants get their gap from `.ui-button`; without this the
      glyph sat flush against the last letter (qa3, PR 482).
@@ -149,7 +158,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   gap: var(--space-1);
 }
 .ui-link[data-state="visited"] {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .ui-link--external::after {
   content: " ↗";
@@ -162,15 +171,15 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   content: "↗" / "";
 }
 .ui-search-field__message {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-search-field[data-state="error"] .ui-search-field__message {
-  color: var(--color-destructive);
+  color: var(--status-red);
 }
 .ui-field {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
 }
 .ui-combobox-field {
   display: grid;
@@ -227,8 +236,8 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   gap: var(--space-0-5);
 }
 .ui-field__note {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-muted);
+  font: var(--text-small);
 }
 .ui-field__body {
   display: grid;
@@ -242,33 +251,33 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   }
 }
 .ui-field__hint {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-muted);
+  font: var(--text-small);
 }
 .ui-field__counter {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   text-align: end;
 }
 .ui-field__counter[data-over] {
-  color: var(--color-destructive);
+  color: var(--status-red);
 }
 .ui-field__error {
-  color: var(--color-destructive);
-  font: var(--type-hint);
+  color: var(--status-red);
+  font: var(--text-small);
   overflow-wrap: anywhere;
 }
 .ui-search-field {
   position: relative;
 }
 .ui-search-field__input {
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-control-border);
-  border-radius: var(--radius-control);
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-input);
+  border-radius: var(--radius-sm);
   box-sizing: border-box;
-  color: var(--color-fg);
-  font: var(--type-body);
-  min-block-size: max(var(--size-control), var(--target-min));
+  color: var(--ink-primary);
+  font: var(--text-body);
+  min-block-size: max(var(--size-field), var(--target-min));
   padding: var(--space-2) var(--space-3);
   inline-size: 100%;
 }
@@ -276,11 +285,11 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-radio,
 .ui-switch {
   align-items: center;
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  font: var(--type-body);
+  font: var(--text-body);
   max-inline-size: 100%;
 }
 .ui-switch {
@@ -290,7 +299,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-checkbox input,
 .ui-radio input,
 .ui-switch input {
-  accent-color: var(--color-selection);
+  accent-color: var(--accent);
   block-size: var(--size-checkbox);
   inline-size: var(--size-checkbox);
   margin: var(--space-0);
@@ -311,71 +320,86 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   translate: 0 -50%;
 }
 .ui-switch input::before {
-  background: var(--color-control-border);
-  block-size: var(--size-checkbox);
+  background: var(--border-input);
+  block-size: calc(var(--size-checkbox) + var(--space-0-5));
   border-radius: var(--radius-pill);
   inline-size: var(--size-switch);
   inset-inline-start: 50%;
   margin-inline-start: calc(var(--size-switch) / -2);
 }
 .ui-switch input::after {
-  background: var(--color-surface);
-  block-size: calc(var(--size-checkbox) - var(--space-1));
+  background: var(--bg-workspace);
+  block-size: calc(var(--size-checkbox) - var(--space-0-5));
   border-radius: var(--radius-circle);
-  inline-size: calc(var(--size-checkbox) - var(--space-1));
+  inline-size: calc(var(--size-checkbox) - var(--space-0-5));
   inset-inline-start: 50%;
   margin-inline-start: calc(var(--size-switch) / -2 + var(--space-0-5));
 }
 .ui-switch input:checked::before {
-  background: var(--color-selection);
+  background: var(--accent-fill);
 }
 .ui-switch input:checked::after {
-  translate: calc(var(--size-switch) - var(--size-checkbox)) -50%;
+  background: var(--accent-ink);
+  translate: calc(var(--size-switch) - var(--size-checkbox) - var(--space-0-5))
+    -50%;
 }
 :dir(rtl) .ui-switch input:checked::after {
-  translate: calc(var(--size-checkbox) - var(--size-switch)) -50%;
+  translate: calc(var(--size-checkbox) + var(--space-0-5) - var(--size-switch))
+    -50%;
 }
-/* A disabled switch reads as disabled at a glance: the track takes the disabled
-   foreground instead of fading the whole control, and the label stays in the
-   muted text colour so it can still be read. */
 .ui-switch[data-state="disabled"],
 .ui-checkbox[data-state="disabled"] {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .ui-switch input:disabled {
   cursor: not-allowed;
 }
+.ui-checkbox[data-state="invalid"] input,
+.ui-radio[data-state="invalid"] input {
+  accent-color: var(--status-red);
+  outline: var(--border-default) solid var(--status-red);
+  outline-offset: var(--space-0-5);
+}
 .ui-switch input:disabled::before {
-  background: var(--color-fg-disabled);
+  background: var(--ink-ghost);
 }
 .ui-segmented-control {
   border: var(--border-none);
   display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
   margin: var(--space-0);
   max-inline-size: 100%;
   padding: var(--space-0);
 }
 .ui-segmented-control__item {
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-control-border);
-  border-radius: var(--radius-control);
-  color: var(--color-fg);
+  background: transparent;
+  border: var(--border-none);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
   cursor: pointer;
-  padding: var(--space-2) var(--space-3);
+  font: var(--text-list);
+  min-block-size: max(var(--size-icon-button), var(--target-min));
+  padding: var(--space-0) var(--space-2-5);
+}
+.ui-segmented-control__item:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+.ui-segmented-control__input:focus-visible + .ui-segmented-control__item {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
 }
 .ui-segmented-control__input {
   position: absolute;
   opacity: 0;
 }
 .ui-segmented-control__input:checked + .ui-segmented-control__item {
-  background: var(--color-selection-surface);
-  border-color: var(--color-selection);
-  color: var(--color-selection);
+  background: var(--bg-selected);
+  color: var(--ink-primary);
 }
 .ui-tabs {
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
 }
 /* Tabs that are routes lead to content of their own below: no rule closes it. */
 .ui-tabs--route {
@@ -430,14 +454,20 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   background: transparent;
   border: var(--border-none);
   border-block-end: var(--border-emphasis) solid transparent;
-  color: var(--color-fg-muted);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
   cursor: pointer;
   flex: 0 0 auto;
-  padding: var(--space-2) var(--space-3);
+  font: var(--text-small-medium);
+  padding: var(--space-0) var(--space-2-5);
+}
+.ui-tabs__tab:hover {
+  color: var(--ink-primary);
 }
 .ui-tabs__tab[aria-selected="true"] {
-  border-block-end-color: var(--color-selection);
-  color: var(--color-fg);
+  background: var(--bg-subtle);
+  border-block-end-color: transparent;
+  color: var(--ink-primary);
 }
 .ui-tabs__panel {
   padding-block: var(--space-4);
@@ -446,41 +476,64 @@ input.ui-text-input,
 textarea.ui-text-input,
 input.ui-password-input__field,
 input.ui-one-time-code-input {
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-control-border);
-  border-radius: var(--radius-control);
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-input);
+  border-radius: var(--radius-sm);
   box-sizing: border-box;
-  color: var(--color-fg);
-  font: var(--type-field);
-  min-block-size: max(var(--size-control), var(--target-coarse));
+  color: var(--ink-primary);
+  font: var(--text-body);
+  min-block-size: max(var(--size-field), var(--target-min));
   inline-size: 100%;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1-5) var(--space-2-5);
 }
-/* A bare textarea inside a textarea Field gets the same recipe, so app code
-   needs no class. */
+@media (max-width: 743px) {
+  input.ui-text-input,
+  textarea.ui-text-input,
+  input.ui-password-input__field,
+  input.ui-one-time-code-input,
+  .ui-field--textarea textarea:not(.ui-text-input) {
+    font: var(--text-field-narrow);
+    min-block-size: var(--target-coarse);
+  }
+}
 .ui-field--textarea textarea:not(.ui-text-input) {
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-control-border);
-  border-radius: var(--radius-control);
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-input);
+  border-radius: var(--radius-sm);
   box-sizing: border-box;
-  color: var(--color-fg);
-  font: var(--type-field);
+  color: var(--ink-primary);
+  font: var(--text-body);
   inline-size: 100%;
-  min-block-size: max(var(--size-control), var(--target-coarse));
-  padding: var(--space-2) var(--space-3);
+  min-block-size: max(var(--size-field), var(--target-min));
+  padding: var(--space-1-5) var(--space-2-5);
   resize: vertical;
+}
+.ui-field
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], .ui-text-input, .ui-password-input__field, .ui-one-time-code-input),
+.ui-field select {
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-input);
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+  color: var(--ink-primary);
+  font: var(--text-body);
+  inline-size: 100%;
+  min-block-size: max(var(--size-field), var(--target-min));
+  padding: var(--space-1-5) var(--space-2-5);
 }
 input.ui-text-input::placeholder,
 textarea.ui-text-input::placeholder,
 input.ui-password-input__field::placeholder,
 input.ui-one-time-code-input::placeholder {
-  color: var(--color-fg-muted); /* auth.css:8 input::placeholder */
+  color: var(--ink-muted);
   opacity: 1;
 }
 .ui-text-input[aria-invalid="true"],
 .ui-password-input[data-state="invalid"] .ui-password-input__field,
-.ui-one-time-code-input[aria-invalid="true"] {
-  border-color: var(--color-destructive);
+.ui-one-time-code-input[aria-invalid="true"],
+.ui-field[data-state="invalid"]
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+  border-color: var(--status-red);
 }
 /* auth.css:21 .otp-input: the six-digit authenticator field is a wider,
    monospaced, letter-spaced box; the backup-code kind keeps the plain
@@ -492,16 +545,19 @@ input.ui-one-time-code-input[data-kind="totp"] {
   max-inline-size: 280px; /* auth.css:21 .otp-input */
 }
 .ui-text-input:disabled,
+.ui-field input:disabled,
+.ui-field select:disabled,
 .ui-field--textarea textarea:disabled:not(.ui-text-input),
 .ui-password-input[data-state="disabled"] .ui-password-input__field,
 .ui-one-time-code-input:disabled {
   cursor: not-allowed;
-  opacity: .55;
+  opacity: 0.55;
 }
 .ui-text-input[readonly],
+.ui-field input[readonly],
 .ui-field--textarea textarea[readonly]:not(.ui-text-input) {
-  border-color: var(--color-border);
-  background: var(--color-surface-subtle);
+  border-color: var(--border-hairline);
+  background: var(--bg-subtle);
 }
 .ui-password-input {
   align-items: center;
@@ -531,8 +587,8 @@ input.ui-password-input__field {
   gap: var(--space-3);
 }
 .ui-recovery-codes__status {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 /* Navigation with a secondary-button frame (Paper 5J-0 "Open session"). The
    frame is 36px; the anchor overhangs it to keep a 44px target where the
@@ -540,27 +596,29 @@ input.ui-password-input__field {
 .ui-link--button,
 .ui-link--primaryButton {
   align-items: center;
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: flex;
-  font: var(--type-control);
+  font: var(--text-list);
   gap: var(--space-2);
   isolation: isolate;
   justify-content: center;
-  margin-block: calc((var(--size-control) - max(var(--size-control),
-    var(--target-min))) / 2);
-  min-block-size: max(var(--size-control), var(--target-min));
+  margin-block: calc(
+    (var(--size-field) - max(var(--size-field), var(--target-min))) / 2
+  );
+  min-block-size: max(var(--size-field), var(--target-min));
   padding-inline: var(--space-3);
   position: relative;
   text-decoration: none;
 }
 .ui-link--button::before,
 .ui-link--primaryButton::before {
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-control);
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
   content: "";
-  inset: calc((max(var(--size-control), var(--target-min)) -
-    var(--size-control)) / 2) var(--space-0);
+  inset: calc(
+    (max(var(--size-field), var(--target-min)) - var(--size-field)) / 2
+  ) var(--space-0);
   position: absolute;
   z-index: var(--layer-behind);
 }
@@ -569,10 +627,10 @@ input.ui-password-input__field {
    against it instead of the surface behind the pseudo-element. Like
    `.ui-button`, the frame is as tall as the target (36px fine, 44px coarse). */
 .ui-link--primaryButton {
-  background: var(--color-primary);
-  border: var(--border-default) solid var(--color-primary);
-  border-radius: var(--radius-control);
-  color: var(--color-primary-foreground);
+  background: var(--accent-fill);
+  border: var(--border-default) solid var(--accent-fill);
+  border-radius: var(--radius-sm);
+  color: var(--accent-ink);
   margin-block: var(--space-0);
 }
 .ui-link--primaryButton::before {
@@ -580,7 +638,7 @@ input.ui-password-input__field {
 }
 .ui-link--button:focus-visible,
 .ui-link--primaryButton:focus-visible {
-  outline: var(--focus-width) solid var(--color-focus);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
 .ui-link--button .ui-icon,
@@ -590,16 +648,16 @@ input.ui-password-input__field {
 /* Paper E8-0 phone primary action: 44px ink square, 4px radius. */
 .ui-link--primaryIcon {
   align-items: center;
-  background: var(--color-primary);
+  background: var(--accent-fill);
   block-size: var(--target-coarse);
-  border-radius: var(--radius-control);
-  color: var(--color-primary-foreground);
+  border-radius: var(--radius-sm);
+  color: var(--accent-ink);
   display: inline-flex;
   inline-size: var(--target-coarse);
   justify-content: center;
 }
 .ui-link--primaryIcon:focus-visible {
-  outline: var(--focus-width) solid var(--color-focus);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
 .ui-link--primaryIcon .ui-icon {
@@ -620,7 +678,7 @@ input.ui-password-input__field {
 @media (min-width: 744px) {
   @media (pointer: fine) {
     .ui-button--preview {
-      min-block-size: var(--size-control);
+      min-block-size: var(--size-field);
       padding-inline: calc(var(--space-3) + var(--space-1) / 2);
       font: var(--type-control-preview-compact);
     }
@@ -629,8 +687,8 @@ input.ui-password-input__field {
 
 /* Full-size static control artwork. Opt-in: existing compact previews unchanged. */
 .ui-button--preview[data-density="standard"] {
-  font: var(--type-control);
-  border-radius: var(--radius-surface);
+  font: var(--text-list);
+  border-radius: var(--radius-md);
   padding-inline: calc(var(--space-3) + var(--space-1) / 2);
 }
 
@@ -642,11 +700,11 @@ input.ui-password-input__field {
 
 /* Static source artwork only; operational controls retain their hit areas. */
 .ui-button--preview[data-density="static-compact"] {
-  min-block-size: var(--size-control);
-  font: var(--type-control);
+  min-block-size: var(--size-field);
+  font: var(--text-list);
   padding-block: var(--space-2);
   padding-inline: calc(var(--space-3) + var(--space-1) / 2);
-  border-radius: var(--radius-surface);
+  border-radius: var(--radius-md);
 }
 
 /* New-task composer: one column on every viewport (full screen on phone, the
@@ -658,7 +716,7 @@ input.ui-password-input__field {
   min-inline-size: 0;
 }
 .ui-task-composer :is(h1, h2, h3) {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
@@ -681,8 +739,8 @@ input.ui-password-input__field {
 /* Paper p-18-0 inline mode switch: a 6px subtle plate with 2px padding; the
    chosen mode is a raised 4px chip. */
 .ui-segmented-control--inline {
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-surface);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
   flex-wrap: nowrap;
   gap: var(--space-0);
   padding: var(--space-0-5);
@@ -690,23 +748,25 @@ input.ui-password-input__field {
 .ui-segmented-control--inline .ui-segmented-control__item {
   background: transparent;
   border: var(--border-none);
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   min-block-size: var(--space-0);
   min-inline-size: var(--space-0);
   padding: var(--space-1) var(--space-2-5);
 }
-.ui-segmented-control--inline .ui-segmented-control__input:checked + .ui-segmented-control__item {
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-border);
-  color: var(--color-fg);
+.ui-segmented-control--inline
+  .ui-segmented-control__input:checked
+  + .ui-segmented-control__item {
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-hairline);
+  color: var(--ink-primary);
   font-weight: var(--weight-medium);
 }
 
 /* Quiet 44px icon link, such as the phone back control. */
 .ui-link--icon {
   block-size: var(--target-coarse);
-  color: var(--color-fg);
+  color: var(--ink-primary);
   inline-size: var(--target-coarse);
   justify-content: center;
 }
@@ -725,7 +785,7 @@ input.ui-password-input__field {
 .ui-button--destructive-quiet {
   background: transparent;
   border: var(--border-none);
-  color: var(--color-destructive);
+  color: var(--status-red);
   min-block-size: var(--target-coarse);
   padding-inline: var(--space-0);
 }
@@ -742,11 +802,12 @@ input.ui-password-input__field {
     position: relative;
   }
   .ui-segmented-control--inline::before {
-    background: var(--color-surface-subtle);
-    border-radius: var(--radius-surface);
+    background: var(--bg-subtle);
+    border-radius: var(--radius-md);
     content: "";
-    inset-block: calc((var(--target-coarse) - var(--space-8) - var(--space-0-5))
-      / 2);
+    inset-block: calc(
+      (var(--target-coarse) - var(--space-8) - var(--space-0-5)) / 2
+    );
     inset-inline: var(--space-0);
     position: absolute;
   }
@@ -765,8 +826,8 @@ input.ui-password-input__field {
 }
 .ui-button--text {
   background: transparent;
-  color: var(--color-selection);
-  font: var(--type-label);
+  color: var(--accent);
+  font: var(--text-small-medium);
   justify-content: flex-start;
   /* The 20px label line keeps its Paper box; the hit area grows to the
      pointer's target around it without moving layout. */
@@ -781,14 +842,14 @@ input.ui-password-input__field {
 /* Disclosure: a text control with a chevron, and its facts beneath when open. */
 .ui-disclosure__summary {
   align-items: center;
-  border-radius: var(--radius-control);
-  color: var(--color-selection);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
   cursor: pointer;
   display: inline-flex;
-  font: var(--type-control);
+  font: var(--text-list);
   gap: var(--space-2);
   list-style: none;
-  min-block-size: max(var(--size-control), var(--target-min));
+  min-block-size: max(var(--size-field), var(--target-min));
 }
 .ui-disclosure[data-variant="row"] > .ui-disclosure__summary {
   display: flex;
@@ -798,7 +859,7 @@ input.ui-password-input__field {
   display: none;
 }
 .ui-disclosure__summary:focus-visible {
-  outline: var(--focus-width) solid var(--color-focus);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
 .ui-disclosure[open] > .ui-disclosure__summary .ui-icon {

@@ -20,21 +20,6 @@ const preset = (id: string) => {
   return found.spec as unknown;
 };
 
-function actionsIn(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap(actionsIn);
-  if (typeof value !== "object" || value === null) return [];
-  const node = value as Record<string, unknown>;
-  const own = typeof node.uses === "string" ? [node.uses] : [];
-  return [
-    ...own,
-    ...actionsIn(node.steps),
-    ...actionsIn(node.branch),
-    ...actionsIn(node.repeat),
-    ...actionsIn(node.then),
-    ...actionsIn(node.else),
-  ];
-}
-
 const translate = (key: never) => `t:${key}`;
 
 Deno.test("a preset's repair loop is drawn as one Fix until it passes block with its limit", () => {

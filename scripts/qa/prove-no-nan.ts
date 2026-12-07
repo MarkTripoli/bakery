@@ -5,6 +5,7 @@
  * Every call site passes an already formatted size ("310.3 KB"), so these keys
  * must take `{size}` as text; `{size, number}` turns that string into NaN.
  */
+import process from "node:process";
 import { createTranslator } from "../../packages/i18n/src/index.ts";
 
 const t = createTranslator({ locale: "en" });
@@ -29,4 +30,4 @@ for (const [key, args] of cases) {
   console.log(`${wrong ? "BAD " : "ok  "} ${key} => ${out}`);
 }
 console.log(bad === 0 ? "no NaN, no placeholder left" : `${bad} bad`);
-Deno.exit(bad === 0 ? 0 : 1);
+process.exit(bad === 0 ? 0 : 1);

@@ -1,4 +1,5 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Connection } from "./offsite.ts";
 import { backupTimestamp } from "./retention.ts";
@@ -54,10 +55,10 @@ export type WalShipOutcome = {
 /** The spool's archived files, oldest first by name (WAL order). */
 export async function listSpool(spool: string): Promise<SpoolFile[]> {
   const files: SpoolFile[] = [];
-  for await (const entry of Deno.readDir(spool)) {
-    if (!entry.isFile || !ARCHIVED.test(entry.name)) continue;
-    const info = await Deno.stat(join(spool, entry.name));
-    files.push({ name: entry.name, modifiedAt: info.mtime ?? new Date(0) });
+  for (const entry of await readdir(spool, { withFileTypes: true })) {
+    if (!entry.isFile() || !ARCHIVED.test(entry.name)) continue;
+    const info = await stat(join(spool, entry.name));
+    files.push({ name: entry.name, modifiedAt: info.mtime });
   }
   return files.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 }
@@ -81,7 +82,7 @@ export async function shipWal(deps: WalShipDeps): Promise<WalShipOutcome> {
     if (files.length > 0) {
       await markWalBroken(deps.spool, deps.now?.() ?? new Date());
     }
-    for (const file of files) await Deno.remove(join(deps.spool, file.name));
+    for (const file of files) await rm(join(deps.spool, file.name));
     return { shipped: 0, pruned: files.length, reported: false };
   }
   const { client, destination } = deps.connection;
@@ -99,7 +100,7 @@ export async function shipWal(deps: WalShipDeps): Promise<WalShipOutcome> {
       }),
       { abortSignal: deps.signal },
     );
-    await Deno.remove(path);
+    await rm(path);
     shipped += 1;
     if (/^[0-9A-F]{24}$/.test(file.name)) latest = file;
   }
@@ -122,7 +123,7 @@ export async function shipWal(deps: WalShipDeps): Promise<WalShipOutcome> {
 export const WAL_UNBROKEN_SINCE_FILE = ".wal-unbroken-since";
 
 async function markWalBroken(spool: string, at: Date): Promise<void> {
-  await Deno.writeTextFile(
+  await writeFile(
     join(spool, WAL_UNBROKEN_SINCE_FILE),
     at.toISOString() + "\n",
   );
@@ -132,14 +133,17 @@ async function markWalBroken(spool: string, at: Date): Promise<void> {
 export async function walUnbrokenSince(spool: string): Promise<Date | null> {
   try {
     const at = new Date(
-      (await Deno.readTextFile(join(spool, WAL_UNBROKEN_SINCE_FILE))).trim(),
+      (await readFile(join(spool, WAL_UNBROKEN_SINCE_FILE), "utf8")).trim(),
     );
-    // An unreadable marker cannot prove anything: treat the chain as broken now.
     return Number.isNaN(at.getTime()) ? new Date() : at;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return null;
+    if (isNotFound(error)) return null;
     throw error;
   }
+}
+
+export function isNotFound(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 /** The base backup file a set holds when Restore to any minute was on. */
@@ -156,20 +160,20 @@ export async function earliestBaseBackup(
 ): Promise<Date | null> {
   let earliest: Date | null = null;
   try {
-    for await (const entry of Deno.readDir(root)) {
-      if (!entry.isDirectory) continue;
+    for (const entry of await readdir(root, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
       const at = backupTimestamp(entry.name);
       if (at === null) continue;
       if (unbrokenSince !== null && at < unbrokenSince) continue;
       try {
-        await Deno.stat(join(root, entry.name, BASE_BACKUP_FILE));
+        await stat(join(root, entry.name, BASE_BACKUP_FILE));
       } catch {
         continue;
       }
       if (earliest === null || at < earliest) earliest = at;
     }
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return null;
+    if (isNotFound(error)) return null;
     throw error;
   }
   return earliest;

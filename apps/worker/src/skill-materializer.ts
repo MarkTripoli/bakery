@@ -301,6 +301,7 @@ export class SkillMaterializer {
         throw new AggregateError(
           [error, releaseError],
           "SKILL_MATERIALIZATION_PREPARE_AND_RELEASE_FAILED",
+          { cause: releaseError },
         );
       }
       throw error;

@@ -1,4 +1,9 @@
+import { spawn } from "node:child_process";
+import { statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { findSuppressionViolations } from "./check-suppressions.ts";
+import { runCommand } from "./run-command.ts";
 
 const CODE_EXTENSIONS = new Set([
   ".ts",
@@ -17,21 +22,17 @@ function isCodePath(path: string): boolean {
 }
 
 async function stagedCodeFiles(): Promise<string[]> {
-  const output = await new Deno.Command("git", {
-    args: [
-      "diff",
-      "--cached",
-      "--name-only",
-      "--diff-filter=ACM",
-      "-z",
-    ],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const output = await runCommand("git", [
+    "diff",
+    "--cached",
+    "--name-only",
+    "--diff-filter=ACM",
+    "-z",
+  ]);
   if (output.code !== 0) {
     const message = new TextDecoder().decode(output.stderr).trim();
     console.error(`[bakery] could not list staged files: ${message}`);
-    Deno.exit(1);
+    process.exit(1);
   }
   return new TextDecoder()
     .decode(output.stdout)
@@ -40,7 +41,7 @@ async function stagedCodeFiles(): Promise<string[]> {
     .filter(isCodePath)
     .filter((path) => {
       try {
-        return Deno.statSync(path).isFile;
+        return statSync(path).isFile();
       } catch {
         return false;
       }
@@ -51,10 +52,6 @@ function normalise(path: string): string {
   return path.replace(/^(\.\/)+/, "");
 }
 
-/** True when `path` falls under a deno.json exclude entry. An entry ending in
- *  `/` matches that directory and everything below it; any other entry
- *  matches the exact path or a directory of that name. Entries are literal:
- *  `*` is not expanded. */
 export function isExcluded(path: string, excludes: Iterable<string>): boolean {
   const target = normalise(path);
   for (const raw of excludes) {
@@ -66,59 +63,51 @@ export function isExcluded(path: string, excludes: Iterable<string>): boolean {
   return false;
 }
 
-/** Paths excluded from `deno fmt` / `deno lint` in deno.json; passing only
- *  excluded files makes Deno exit 1 with "No target files found". Entries
- *  ending in `/` exclude every file under that directory. */
-async function excludedPaths(tool: "fmt" | "lint"): Promise<string[]> {
-  const config = JSON.parse(await Deno.readTextFile("deno.json")) as {
-    fmt?: { exclude?: string[] };
-    lint?: { exclude?: string[] };
-  };
-  return config[tool]?.exclude ?? [];
-}
-
 async function run(command: string, args: string[]): Promise<number> {
-  const child = new Deno.Command(command, {
-    args,
-    stdout: "inherit",
-    stderr: "inherit",
-  }).spawn();
-  return (await child.status).code;
+  return await new Promise<number>((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+    child.on("error", reject);
+    child.on("close", (code) => resolve(code ?? 1));
+  });
 }
 
 async function main(): Promise<void> {
   const files = await stagedCodeFiles();
   if (files.length === 0) return;
 
-  const deno = Deno.execPath();
-  const fmtExcluded = await excludedPaths("fmt");
-  const fmtFiles = files.filter((file) => !isExcluded(file, fmtExcluded));
-  const fmtCode = fmtFiles.length === 0
-    ? 0
-    : await run(deno, ["fmt", "--check", ...fmtFiles]);
+  const fmtCode = await run("node_modules/.bin/dprint", [
+    "check",
+    "--allow-no-files",
+    ...files,
+  ]);
   if (fmtCode !== 0) {
     console.error(
-      "[bakery] deno fmt --check failed. Run `deno fmt` on these files, then re-stage.",
+      "[bakery] dprint check failed. Run `pnpm fmt` on these files, then re-stage.",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 
-  const lintExcluded = await excludedPaths("lint");
-  const lintFiles = files.filter((file) => !isExcluded(file, lintExcluded));
-  const lintCode = lintFiles.length === 0 ? 0 : await run(deno, [
-    "lint",
-    ...lintFiles,
+  const lintCode = await run(process.execPath, [
+    "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+    "packages/lint/node_modules/eslint/bin/eslint.js",
+    "--quiet",
+    "--no-warn-ignored",
+    "--config",
+    "packages/lint/eslint.config.mjs",
+    ...files,
   ]);
   if (lintCode !== 0) {
     console.error(
-      "[bakery] deno lint failed. Fix the issues before committing.",
+      "[bakery] eslint failed. Fix the issues before committing.",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 
   const violations = [];
   for (const file of files) {
-    const text = await Deno.readTextFile(file);
+    const text = await readFile(file, "utf8");
     violations.push(...findSuppressionViolations(file, text));
   }
   if (violations.length > 0) {
@@ -132,7 +121,7 @@ async function main(): Promise<void> {
     console.error(
       'See docs/engineering-rules.md "Local validation contract" for the allowed forms.',
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 }
 

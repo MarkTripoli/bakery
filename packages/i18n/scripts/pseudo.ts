@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 /**
  * Deterministic pseudo-locale generator. Fills only the rows a pseudo catalog
  * is missing, never rewrites an existing key:
@@ -135,10 +137,10 @@ export function fillMissingRows(
 
 if (import.meta.main) {
   const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
-  const checkOnly = Deno.args.includes("--check");
+  const checkOnly = process.argv.slice(2).includes("--check");
   const read = async (locale: string) =>
     JSON.parse(
-      await Deno.readTextFile(`${root}locales/${locale}.json`),
+      await readFile(`${root}locales/${locale}.json`, "utf8"),
     ) as Record<string, string>;
   const english = await read("en");
   let missingTotal = 0;
@@ -153,7 +155,7 @@ if (import.meta.main) {
     const missing = Object.keys(filled).length - Object.keys(existing).length;
     missingTotal += missing;
     if (missing > 0 && !checkOnly) {
-      await Deno.writeTextFile(
+      await writeFile(
         `${root}locales/${locale}.json`,
         `${JSON.stringify(filled, null, 2)}\n`,
       );
@@ -164,5 +166,5 @@ if (import.meta.main) {
       }.`,
     );
   }
-  if (checkOnly && missingTotal > 0) Deno.exit(1);
+  if (checkOnly && missingTotal > 0) process.exit(1);
 }

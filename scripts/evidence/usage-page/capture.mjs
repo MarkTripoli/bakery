@@ -28,7 +28,11 @@ const MODE = args.get("--mode") ?? "seeded";
 const EMAIL = args.get("--email") ?? "evidence@example.test";
 const PASSWORD = args.get("--password") ?? "Evidence-Pass-1";
 const SEED = new URL("./seed.ts", import.meta.url).pathname;
-const NODE_FLAG = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
+const NODE_FLAGS = [
+  "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+  "--import",
+  new URL("../../node-test/register.mjs", import.meta.url).href,
+];
 
 const VIEWPORTS = [
   ["desktop-1440x900", { width: 1440, height: 900 }],
@@ -37,7 +41,7 @@ const VIEWPORTS = [
 const THEMES = ["light", "dark"];
 
 const seed = spawnSync(process.execPath, [
-  NODE_FLAG,
+  ...NODE_FLAGS,
   SEED,
   MODE === "empty" ? "clear" : "usage",
 ], {

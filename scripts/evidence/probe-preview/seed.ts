@@ -1,7 +1,7 @@
 /**
  * Seeds the preview states the probe can earn, on one real organization.
  *
- *   deno run -A scripts/evidence/probe-preview/seed.ts
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/probe-preview/seed.ts
  *
  * The files are written the way the product writes them -- an entry, a version with
  * its bytes and digest, and (where an answer exists) a `blob_probes` row keyed on the
@@ -15,6 +15,7 @@
  * Environment: source the stack's env file first, because the seed reads DATABASE_URL
  * and the auth environment from it.
  */
+import { readFile } from "node:fs/promises";
 import {
   readDatabaseConfig,
   readEnvironmentSnapshot,
@@ -29,7 +30,6 @@ import {
   openPgDatabase,
 } from "../../../apps/server/src/platform/database.ts";
 import { createSuperuser } from "../../../apps/server/src/modules/auth/index.ts";
-import type { QueryResultRow } from "pg";
 import { sha256Bytes } from "../../../apps/server/src/modules/knowledge/bytes.ts";
 import { ensurePersonalFolder } from "../../../apps/server/src/modules/knowledge/storage-working-areas.ts";
 
@@ -59,7 +59,7 @@ const authConfig = readRuntimeConfig(
 ).auth!;
 const pg = openPgDatabase(databaseConfig.url);
 
-async function q<T extends QueryResultRow = Record<string, unknown>>(
+async function q<T extends Record<string, unknown> = Record<string, unknown>>(
   sql: string,
   values: unknown[] = [],
 ): Promise<T[]> {
@@ -463,7 +463,7 @@ try {
 
   const files: Record<string, { id: string; path: string; name: string }> = {};
   // The two-second clip is used by the artifact page and by the Files panel.
-  const clip = await Deno.readFile(
+  const clip = await readFile(
     new URL("./evidence-clip.mp4", import.meta.url),
   );
   // 1. A text file the sandbox read: the facts line has something to say, and the

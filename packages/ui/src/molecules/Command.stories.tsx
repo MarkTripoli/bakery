@@ -15,10 +15,26 @@ export const Contract: StoryObj = {
       <Stack>
         <Command
           inputLabel="Search commands"
-          items={[{ id: "new", label: "Create task" }, {
-            id: "search",
-            label: "Search work",
-          }, { id: "settings", label: "Open settings" }]}
+          items={[
+            {
+              id: "new",
+              label: "Create task",
+              group: "Actions",
+              shortcut: "N",
+            },
+            {
+              id: "search",
+              label: "Search work",
+              group: "Actions",
+              shortcut: "/",
+            },
+            {
+              id: "settings",
+              label: "Open settings",
+              group: "Go to",
+              shortcut: "G S",
+            },
+          ]}
           onRun={setValue}
         />
         <Command

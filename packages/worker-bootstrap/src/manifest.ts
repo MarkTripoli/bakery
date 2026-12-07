@@ -297,7 +297,7 @@ export function verifySignedManifest(
 
   const trusted = options.trustRoot.find((key) => key.keyId === keyId);
   if (!trusted) throw new BootstrapError("MANIFEST_KEY_UNKNOWN");
-  let valid = false;
+  let valid;
   try {
     valid = verify(null, payload, trustedPublicKey(trusted), signature);
   } catch (cause) {

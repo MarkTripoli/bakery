@@ -250,7 +250,6 @@ test.describe("account security journey", () => {
       "the fixture default only applies when BAKERY_ENV=test",
   );
 
-  // deno-lint-ignore no-empty-pattern
   test.beforeEach(({}, testInfo) => {
     test.skip(
       testInfo.project.name !== "desktop-shared-admin",
@@ -258,7 +257,6 @@ test.describe("account security journey", () => {
     );
   });
 
-  // deno-lint-ignore no-empty-pattern
   test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
     runScript(seedScriptPath, [ADMIN_EMAIL], {

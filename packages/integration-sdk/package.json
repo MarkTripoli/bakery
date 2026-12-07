@@ -11,8 +11,8 @@
     "./web": "./web.ts"
   },
   "scripts": {
-    "build": "deno check mod.ts testing.ts",
-    "typecheck": "deno check mod.ts testing.ts"
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@bakery/contracts": "workspace:*",

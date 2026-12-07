@@ -149,7 +149,7 @@ export function createScimAuthPlugins(host: ScimHost): BetterAuthPlugin[] {
         handler: createAuthMiddleware(async (ctx) => {
           const method = ctx.request?.method ?? "GET";
           const token = bearerToken(ctx.request?.headers);
-          let verified: Awaited<ReturnType<typeof verifySecret>> = null;
+          let verified: Awaited<ReturnType<typeof verifySecret>>;
           try {
             verified = token ? await verifySecret(host, token) : null;
           } catch {

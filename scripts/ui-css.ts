@@ -1,3 +1,5 @@
+import { readdir, readFile, stat } from "node:fs/promises";
+
 export type CssPolicy = "shared" | "consumer";
 
 export type CssDefect = {
@@ -220,7 +222,8 @@ export function validateCss(
   }
   for (const match of source.matchAll(/\b([a-z-]+):\s*([^;{}]+)/g)) {
     const property = match[1];
-    const value = match[2].trim();
+    const value = match[2].trim().replace(/\s+/g, " ").replace(/\(\s+/g, "(")
+      .replace(/\s+\)/g, ")");
     const declaration = `${property}: ${value}`;
     if (
       colorProperties.has(property) &&
@@ -293,12 +296,12 @@ export function formatCssDefect(defect: CssDefect): string {
 }
 
 async function collectStylesheets(dir: string, files: string[]) {
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
     const full = `${dir}/${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       await collectStylesheets(full, files);
-    } else if (entry.isFile && entry.name.endsWith(".css")) {
+    } else if (entry.isFile() && entry.name.endsWith(".css")) {
       files.push(full);
     }
   }
@@ -307,39 +310,39 @@ async function collectStylesheets(dir: string, files: string[]) {
 export async function discoverStylesheets(
   root: string,
 ): Promise<DiscoveredStylesheet[]> {
-  const manifest = JSON.parse(await Deno.readTextFile(`${root}/package.json`));
+  const manifest = JSON.parse(await readFile(`${root}/package.json`, "utf8"));
   const discovered: DiscoveredStylesheet[] = [];
   for (const pattern of manifest.workspaces ?? []) {
     const [base, leaf] = pattern.split("/");
     const baseDir = `${root}/${base}`;
     let baseStat;
     try {
-      baseStat = await Deno.stat(baseDir);
+      baseStat = await stat(baseDir);
     } catch {
       continue;
     }
-    if (!baseStat.isDirectory) continue;
-    for await (const entry of Deno.readDir(baseDir)) {
-      if (!entry.isDirectory) continue;
+    if (!baseStat.isDirectory()) continue;
+    for (const entry of await readdir(baseDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
       if (leaf && leaf !== "*" && leaf !== entry.name) continue;
       const dir = `${baseDir}/${entry.name}`;
       let packageStat;
       try {
-        packageStat = await Deno.stat(`${dir}/package.json`);
+        packageStat = await stat(`${dir}/package.json`);
       } catch {
         continue;
       }
-      if (!packageStat.isFile) continue;
+      if (!packageStat.isFile()) continue;
       const srcDir = `${dir}/src`;
       let srcStat;
       try {
-        srcStat = await Deno.stat(srcDir);
+        srcStat = await stat(srcDir);
       } catch {
         continue;
       }
-      if (!srcStat.isDirectory) continue;
+      if (!srcStat.isDirectory()) continue;
       const name = JSON.parse(
-        await Deno.readTextFile(`${dir}/package.json`),
+        await readFile(`${dir}/package.json`, "utf8"),
       ).name as string | undefined;
       const shared = name === "@bakery/ui";
       const files: string[] = [];

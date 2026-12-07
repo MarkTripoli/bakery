@@ -9,6 +9,7 @@ import {
   type S3Client,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
+import { open, readdir, readFile, rm } from "node:fs/promises";
 import {
   checkDestinationHost,
   createPinnedAgents,
@@ -178,7 +179,7 @@ export function uploadOrder(artifact: Artifact) {
   );
 }
 
-async function putFile(
+export async function putFile(
   client: S3Client,
   bucket: string,
   key: string,
@@ -193,7 +194,7 @@ async function putFile(
       new PutObjectCommand({
         Bucket: bucket,
         Key: key,
-        Body: await Deno.readFile(path),
+        Body: await readFile(path),
         ContentLength: size,
       }),
       { abortSignal },
@@ -210,7 +211,7 @@ async function putFile(
   }
   try {
     const parts: { ETag: string; PartNumber: number }[] = [];
-    using file = await Deno.open(path, { read: true });
+    await using file = await open(path, "r");
     for (
       let number = 1, offset = 0;
       offset < size;
@@ -220,9 +221,9 @@ async function putFile(
       const chunk = new Uint8Array(length);
       let read = 0;
       while (read < length) {
-        const n = await file.read(chunk.subarray(read));
-        if (n === null) throw new Error("The backup file ended early.");
-        read += n;
+        const { bytesRead } = await file.read(chunk, read, length - read);
+        if (bytesRead === 0) throw new Error("The backup file ended early.");
+        read += bytesRead;
       }
       const sent = await client.send(
         new UploadPartCommand({
@@ -402,11 +403,9 @@ export async function pruneLocal(options: {
   readonly now: Date;
 }): Promise<string[]> {
   const names: string[] = [];
-  for await (const entry of Deno.readDir(options.root)) {
-    // Only real directories named like a set: a symlink or a file that happens
-    // to carry such a name is not ours to remove.
+  for (const entry of await readdir(options.root, { withFileTypes: true })) {
     if (
-      entry.isDirectory && !entry.isSymlink &&
+      entry.isDirectory() && !entry.isSymbolicLink() &&
       backupTimestamp(entry.name) !== null
     ) {
       names.push(entry.name);
@@ -428,7 +427,7 @@ export async function pruneLocal(options: {
     incomplete,
   });
   for (const name of expired) {
-    await Deno.remove(`${options.root}/${name}`, { recursive: true });
+    await rm(`${options.root}/${name}`, { recursive: true });
   }
   return expired;
 }

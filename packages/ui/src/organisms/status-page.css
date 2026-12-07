@@ -14,8 +14,8 @@
   inline-size: calc(var(--layout-inspector) + var(--space-10));
 }
 .ui-status-page__title {
-  color: var(--color-fg);
-  font: var(--type-heading-page);
+  color: var(--ink-primary);
+  font: var(--text-heading);
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
@@ -23,17 +23,17 @@
   outline-color: transparent;
 }
 .ui-status-page__description {
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
 .ui-status-page__detail {
   align-items: center;
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   display: flex;
   flex-wrap: wrap;
-  font: var(--type-body);
+  font: var(--text-body);
   gap: var(--space-2);
   justify-content: center;
   overflow-wrap: anywhere;

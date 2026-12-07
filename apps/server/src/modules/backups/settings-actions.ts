@@ -777,7 +777,7 @@ export async function releaseRunnerSettings(
     ? await openBackupCredentials(transaction, dependencies.secretsKey, offsite)
     : null;
   if (configured) {
-    let endpointHost: string | null = null;
+    let endpointHost: string | null;
     try {
       endpointHost = new URL(offsite.endpoint).hostname;
     } catch {
