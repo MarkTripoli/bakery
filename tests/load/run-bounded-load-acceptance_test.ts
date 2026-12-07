@@ -126,16 +126,12 @@ function withinBudget(name: string, measured: number, budget: number) {
  * connections, not this one, so wait out that interval before reading;
  * otherwise a seq scan they made would not be counted yet.
  */
-async function sequentialScans(
+async function assertLargeTables(
   database: {
     query: (sql: string, values?: unknown[]) => Promise<{ rows: unknown[] }>;
   },
   tables: readonly LargeTable[],
-): Promise<Record<string, number>> {
-  // Only a table the test made large is checked: on a table of a few rows a
-  // sequential scan is the planner's right choice, so counting it would fail
-  // the lane whenever autovacuum happened to re-analyze a table that an earlier
-  // test emptied. Each checked table must really hold the reference rows.
+): Promise<void> {
   const sizes = await database.query(
     `select relname, count_rows from (
        select 'tasks' as relname, (select count(*) from bakery.tasks)::int as count_rows
@@ -150,6 +146,14 @@ async function sequentialScans(
       `${row.relname} holds ${row.count_rows} rows, not a large table`,
     );
   }
+}
+
+async function sequentialScans(
+  database: {
+    query: (sql: string, values?: unknown[]) => Promise<{ rows: unknown[] }>;
+  },
+  tables: readonly LargeTable[],
+): Promise<Record<string, number>> {
   const read = async () => {
     const result = await database.query(
       `select relname, coalesce(seq_scan, 0)::int as seq_scan
@@ -246,6 +250,7 @@ Deno.test("AC2/AC3: task lists stay inside their latency budget over the referen
     await database.query("vacuum analyze bakery.tasks");
     await database.query("vacuum analyze bakery.domain_events");
 
+    await assertLargeTables(database, ["tasks", "domain_events"]);
     const before = await sequentialScans(database, ["tasks", "domain_events"]);
     const firstPage: number[] = [];
     const deepPage: number[] = [];
@@ -424,6 +429,7 @@ Deno.test("AC2/AC3: fifty event clients replay and receive live events inside bu
     );
     await database.query("vacuum analyze bakery.domain_events");
     const heapBefore = settledHeap();
+    await assertLargeTables(database, ["domain_events"]);
     const before = await sequentialScans(database, ["domain_events"]);
     const stopWatching = watchPool(database, "server");
 
