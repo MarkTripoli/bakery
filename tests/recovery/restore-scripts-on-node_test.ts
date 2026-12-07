@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { execFile } from "node:child_process";
 import {
   copyFileSync,
@@ -96,7 +97,7 @@ async function drillReaches(apiUrl: string) {
   }
 }
 
-Deno.test("the restore drill reaches only the reporting API host, through net, http, https, fetch and a node child", async () => {
+test("the restore drill reaches only the reporting API host, through net, http, https, fetch and a node child", async () => {
   assertEquals(await drillReaches("http://localhost:8080"), {
     "localhost": "connected",
     "ipv6Loopback": "NET_FENCE_REFUSED",
@@ -109,7 +110,7 @@ Deno.test("the restore drill reaches only the reporting API host, through net, h
   });
 });
 
-Deno.test("an IPv6 reporting API address is the one host the restore drill reaches", async () => {
+test("an IPv6 reporting API address is the one host the restore drill reaches", async () => {
   assertEquals(await drillReaches("http://[::1]:8080"), {
     "localhost": "NET_FENCE_REFUSED",
     "ipv6Loopback": "connected",
@@ -122,7 +123,7 @@ Deno.test("an IPv6 reporting API address is the one host the restore drill reach
   });
 });
 
-Deno.test("restore-to-time names a missing node before it reads the target time", async () => {
+test("restore-to-time names a missing node before it reads the target time", async () => {
   const sandbox = mkdtempSync(join(tmpdir(), "pitr-node-"));
   try {
     const set = join(sandbox, "set-1");

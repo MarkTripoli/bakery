@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 
-Deno.test("browser data-layer failures reach Sentry named, private and deduplicated", () => {
+test("browser data-layer failures reach Sentry named, private and deduplicated", () => {
   const result = spawnSync("node", [
     "--test",
     "tests/unit/web-sentry-reporting.node.mjs",

@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import "../helpers/ticket-admission/provider-reads.ts";
 
-Deno.test("issue 82 provider lane is wired", () => {});
+test("issue 82 provider lane is wired", () => {});

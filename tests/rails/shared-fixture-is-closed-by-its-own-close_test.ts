@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { readdir, readFile } from "node:fs/promises";
 
 /**
@@ -29,7 +30,7 @@ async function sources(root: string): Promise<string[]> {
   );
 }
 
-Deno.test("no test closes only the auth fixture inside a repository rules fixture", async () => {
+test("no test closes only the auth fixture inside a repository rules fixture", async () => {
   const offenders: string[] = [];
   let usingTheRulesFixture = 0;
   for (const root of ROOTS) {

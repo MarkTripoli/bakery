@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ const WRAPPER = [
   "",
 ].join("\n");
 
-Deno.test("a failing inner node suite fails the test that wraps it", async () => {
+test("a failing inner node suite fails the test that wraps it", async () => {
   const dir = await mkdtemp(join(tmpdir(), "bakery-inner-suite-"));
   try {
     await writeFile(join(dir, "inner.mjs"), INNER_SUITE);

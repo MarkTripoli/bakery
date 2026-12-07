@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import {
   createFilesApi,
@@ -339,7 +344,7 @@ async function bakery(
   };
 }
 
-Deno.test("ls at the top lists the top-level folders and sends the token and organization", async () => {
+test("ls at the top lists the top-level folders and sends the token and organization", async () => {
   const result = await bakery(["files", "ls"]);
   assertEquals(result.code, 0);
   assertEquals(result.lines, ["projects/", "shared/", `users/${id(40)}/`]);
@@ -348,7 +353,7 @@ Deno.test("ls at the top lists the top-level folders and sends the token and org
   assertEquals(request.headers.get("bakery-organization-id"), ORG);
 });
 
-Deno.test("ls reads a folder to its last page", async () => {
+test("ls reads a folder to its last page", async () => {
   const result = await bakery(["files", "ls", "/projects"]);
   assertEquals(result.lines, ["web/", "docs/"]);
   const pages = result.seen.filter((r) =>
@@ -358,7 +363,7 @@ Deno.test("ls reads a folder to its last page", async () => {
   assertStringIncludes(pages[1].search, "cursor=page-2");
 });
 
-Deno.test("a path is found whatever its case and slashes; --long shows kind, size and name", async () => {
+test("a path is found whatever its case and slashes; --long shows kind, size and name", async () => {
   const result = await bakery(["files", "ls", "-l", "//Projects/WEB/"]);
   assertEquals(result.code, 0);
   assertEquals(result.lines.length, 2);
@@ -368,7 +373,7 @@ Deno.test("a path is found whatever its case and slashes; --long shows kind, siz
   assertStringIncludes(result.lines[1], "2.0 KiB");
 });
 
-Deno.test("a top-level folder of two segments is walked into, and the folder listed names its entries by their own name", async () => {
+test("a top-level folder of two segments is walked into, and the folder listed names its entries by their own name", async () => {
   const home = await bakery(["files", "ls", `/users/${id(40)}`]);
   assertEquals(home.code, 0);
   assertEquals(home.lines, ["todo.md"]);
@@ -377,13 +382,13 @@ Deno.test("a top-level folder of two segments is walked into, and the folder lis
   assert(stat.lines.some((line) => /^Path\s+\/users\//.test(line)));
 });
 
-Deno.test("ls of a path that is not there says so and exits 1", async () => {
+test("ls of a path that is not there says so and exits 1", async () => {
   const result = await bakery(["files", "ls", "/projects/nothing"]);
   assertEquals(result.code, 1);
   assertEquals(result.errors, ["No such file or folder: /projects/nothing"]);
 });
 
-Deno.test("stat names a file, and a version id names its file, revision and whether it is current", async () => {
+test("stat names a file, and a version id names its file, revision and whether it is current", async () => {
   const byPath = await bakery(["files", "stat", "/projects/web/plan.md"]);
   assertEquals(byPath.code, 0);
   assert(
@@ -403,7 +408,7 @@ Deno.test("stat names a file, and a version id names its file, revision and whet
   ]);
 });
 
-Deno.test("history lists versions newest first and marks the current one", async () => {
+test("history lists versions newest first and marks the current one", async () => {
   const result = await bakery(["files", "history", "/projects/web/plan.md"]);
   assertEquals(result.code, 0);
   assertStringIncludes(result.lines[0], "REV");
@@ -413,19 +418,19 @@ Deno.test("history lists versions newest first and marks the current one", async
   assertStringIncludes(result.lines[2], sha(BODIES["1"]).slice(0, 12));
 });
 
-Deno.test("history of a folder is refused", async () => {
+test("history of a folder is refused", async () => {
   const result = await bakery(["files", "history", "/projects/web"]);
   assertEquals(result.code, 1);
   assertEquals(result.errors, ["/projects/web is a folder, not a file."]);
 });
 
-Deno.test("uses lists the runs that pinned a version", async () => {
+test("uses lists the runs that pinned a version", async () => {
   const result = await bakery(["files", "uses", "/projects/web/plan.md"]);
   assertStringIncludes(result.lines[1], "Ship the web page");
   assertStringIncludes(result.lines[1], "plan");
 });
 
-Deno.test("cat writes the current bytes, a named revision, or one byte range", async () => {
+test("cat writes the current bytes, a named revision, or one byte range", async () => {
   assertEquals(
     (await bakery(["files", "cat", "/projects/web/plan.md"])).bytes,
     "plan v2\n",
@@ -459,7 +464,7 @@ Deno.test("cat writes the current bytes, a named revision, or one byte range", a
   ]);
 });
 
-Deno.test("get saves the file under its name or -o, checks the digest, and will not replace without --force", async () => {
+test("get saves the file under its name or -o, checks the digest, and will not replace without --force", async () => {
   const saved = await bakery([
     "files",
     "get",
@@ -507,7 +512,7 @@ Deno.test("get saves the file under its name or -o, checks the digest, and will 
   ]);
 });
 
-Deno.test("open turns a version id into the path and revision it belongs to", async () => {
+test("open turns a version id into the path and revision it belongs to", async () => {
   assertEquals((await bakery(["files", "open", PLAN_V1])).lines, [
     "/projects/web/plan.md@1",
   ]);
@@ -521,7 +526,7 @@ Deno.test("open turns a version id into the path and revision it belongs to", as
   ]);
 });
 
-Deno.test("search sends the filters and lists the hits; it needs something to look for", async () => {
+test("search sends the filters and lists the hits; it needs something to look for", async () => {
   const result = await bakery([
     "files",
     "search",
@@ -541,7 +546,7 @@ Deno.test("search sends the filters and lists the hits; it needs something to lo
   assertEquals(none.code, 2);
 });
 
-Deno.test("a refusal is said in words, and the token is never printed", async () => {
+test("a refusal is said in words, and the token is never printed", async () => {
   const cases: [number, string][] = [
     [
       401,
@@ -564,7 +569,7 @@ Deno.test("a refusal is said in words, and the token is never printed", async ()
   }
 });
 
-Deno.test("a missing setting is named, a --token flag is refused, and an unknown command exits 2", async () => {
+test("a missing setting is named, a --token flag is refused, and an unknown command exits 2", async () => {
   const noUrl = await bakery(["files", "ls"], fakeServer(), {
     ...ENV,
     BAKERY_URL: undefined,
@@ -585,7 +590,7 @@ Deno.test("a missing setting is named, a --token flag is refused, and an unknown
   assertEquals((await bakery(["ls"])).code, 2);
 });
 
-Deno.test("the token can come from a file", async () => {
+test("the token can come from a file", async () => {
   const lines: string[] = [];
   const server = fakeServer();
   const code = await run(["files", "ls"], {
@@ -606,7 +611,7 @@ Deno.test("the token can come from a file", async () => {
   assertEquals(server.seen[0].headers.get("authorization"), `Bearer ${TOKEN}`);
 });
 
-Deno.test("references: a path, a path at a revision, or a version id", () => {
+test("references: a path, a path at a revision, or a version id", () => {
   assertEquals(parseRef("/a/b.md"), {
     kind: "path",
     path: "/a/b.md",
@@ -625,7 +630,7 @@ Deno.test("references: a path, a path at a revision, or a version id", () => {
   assertEquals(normalizePath("/x/y/"), "/x/y");
 });
 
-Deno.test("versions: an agent's version names the agent and the person, never the person alone", () => {
+test("versions: an agent's version names the agent and the person, never the person alone", () => {
   const base = { makerName: "Ada", agentName: "Reviewer" };
   assertEquals(
     madeBy({ ...base, makerKind: "agent" } as Parameters<typeof madeBy>[0]),
@@ -645,12 +650,12 @@ Deno.test("versions: an agent's version names the agent and the person, never th
   );
 });
 
-Deno.test("stat shows whether a file is pinned", async () => {
+test("stat shows whether a file is pinned", async () => {
   const result = await bakery(["files", "stat", "/projects/web/plan.md"]);
   assert(result.lines.some((line) => /^Pinned\s+no$/.test(line)));
 });
 
-Deno.test("pin and unpin set the pin on the file by its id, with the token, and say what happened", async () => {
+test("pin and unpin set the pin on the file by its id, with the token, and say what happened", async () => {
   const pinned = await bakery(["files", "pin", "/projects/web/plan.md"]);
   assertEquals(pinned.code, 0);
   assertEquals(pinned.lines, ["Pinned /projects/web/plan.md"]);
@@ -676,7 +681,7 @@ Deno.test("pin and unpin set the pin on the file by its id, with the token, and 
   assertEquals(JSON.parse(json.lines.join("\n")).pinned, true);
 });
 
-Deno.test("pin refuses a working-area file, a folder and a revision before asking the server", async () => {
+test("pin refuses a working-area file, a folder and a revision before asking the server", async () => {
   const working = await bakery(["files", "pin", "/projects/web/notes.bin"]);
   assertEquals(working.code, 1);
   assert(/working-area file/.test(working.errors.join(" ")));
@@ -689,7 +694,7 @@ Deno.test("pin refuses a working-area file, a folder and a revision before askin
   assert(revision.seen.every((entry) => entry.method !== "PUT"));
 });
 
-Deno.test("a refused pin says why in words", async () => {
+test("a refused pin says why in words", async () => {
   const forbidden = await bakery(
     ["files", "pin", "/projects/web/plan.md"],
     fakeServer({ problem: 403 }),

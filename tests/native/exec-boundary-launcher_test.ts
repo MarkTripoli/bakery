@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -9,7 +10,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 
 const source = new URL("../../infra/exec-boundary/launch.sh", import.meta.url)
   .pathname;
@@ -47,7 +52,7 @@ function launch(
   return { code: run.status, out: run.stdout, err: run.stderr };
 }
 
-Deno.test("a call with no command, a relative path or a bad name is a usage error", () => {
+test("a call with no command, a relative path or a bad name is a usage error", () => {
   assertEquals(launch([]).code, 64);
   assertEquals(launch(["--exec", CAT, "--", "cat"]).code, 64);
   assertEquals(launch(["--exec", "cat", "--", CAT]).code, 64);
@@ -57,7 +62,7 @@ Deno.test("a call with no command, a relative path or a bad name is a usage erro
   assertEquals(launch(["--exec", CAT]).code, 64);
 });
 
-Deno.test("an allowlisted binary runs and an unlisted one, a shell included, is refused", () => {
+test("an allowlisted binary runs and an unlisted one, a shell included, is refused", () => {
   const listed = launch(["--exec", CAT, "--", CAT, "--version"]);
   assertEquals(listed.code, 0, listed.err);
   const shell = launch(["--exec", CAT, "--", SH, "-c", "exit 7"]);
@@ -68,7 +73,7 @@ Deno.test("an allowlisted binary runs and an unlisted one, a shell included, is 
   assertEquals(viaListedEnv.code, 127);
 });
 
-Deno.test("only listed binaries are visible in the closed mode", () => {
+test("only listed binaries are visible in the closed mode", () => {
   const directory = scratch();
   try {
     const seen = launch([
@@ -90,7 +95,7 @@ Deno.test("only listed binaries are visible in the closed mode", () => {
   }
 });
 
-Deno.test("only the named environment variables reach the command", () => {
+test("only the named environment variables reach the command", () => {
   const run = launch(
     ["--exec", ENV, "--env", "KEEP", "--", ENV],
     { env: { KEEP: "1", DROP: "2", SECRET_TOKEN: "3" } },
@@ -105,7 +110,7 @@ Deno.test("only the named environment variables reach the command", () => {
   }
 });
 
-Deno.test("with no bwrap the launcher refuses with 70 and the command never runs", () => {
+test("with no bwrap the launcher refuses with 70 and the command never runs", () => {
   const directory = scratch();
   try {
     const marker = join(directory, "ran");
@@ -122,7 +127,7 @@ Deno.test("with no bwrap the launcher refuses with 70 and the command never runs
   }
 });
 
-Deno.test("a bwrap that fails its trial run is refused with 70 before the command runs", () => {
+test("a bwrap that fails its trial run is refused with 70 before the command runs", () => {
   const directory = scratch();
   try {
     const marker = join(directory, "ran");
@@ -143,7 +148,7 @@ Deno.test("a bwrap that fails its trial run is refused with 70 before the comman
   }
 });
 
-Deno.test("a missing listed binary or path is refused with 70", () => {
+test("a missing listed binary or path is refused with 70", () => {
   assertEquals(launch(["--exec", "/nonexistent/tool", "--", CAT]).code, 70);
   assertEquals(
     launch(["--ro-root", "--ro", "/nonexistent/dir", "--", CAT]).code,
@@ -165,7 +170,7 @@ Deno.test("a missing listed binary or path is refused with 70", () => {
   assertEquals(missingLdd, 70);
 });
 
-Deno.test("the read-only root refuses writes outside the rw binds and hides what it is told to", () => {
+test("the read-only root refuses writes outside the rw binds and hides what it is told to", () => {
   const directory = scratch();
   try {
     const open = join(directory, "open");
@@ -206,7 +211,7 @@ Deno.test("the read-only root refuses writes outside the rw binds and hides what
   }
 });
 
-Deno.test("--no-net leaves only loopback and --hostname sets a private hostname", () => {
+test("--no-net leaves only loopback and --hostname sets a private hostname", () => {
   const run = launch(
     [
       "--ro-root",
@@ -229,7 +234,7 @@ Deno.test("--no-net leaves only loopback and --hostname sets a private hostname"
   assertStringIncludes(run.out, "boundary-test");
 });
 
-Deno.test("--proc hides host processes, gives a fresh /proc and returns the exit status", () => {
+test("--proc hides host processes, gives a fresh /proc and returns the exit status", () => {
   const listing = launch([
     "--ro-root",
     "--proc",
@@ -248,7 +253,7 @@ Deno.test("--proc hides host processes, gives a fresh /proc and returns the exit
   );
 });
 
-Deno.test("--proc runs a nested bwrap, which a read-only host /proc would refuse", () => {
+test("--proc runs a nested bwrap, which a read-only host /proc would refuse", () => {
   const nested = launch([
     "--ro-root",
     "--proc",
@@ -292,7 +297,7 @@ Deno.test("--proc runs a nested bwrap, which a read-only host /proc would refuse
   assert(withoutProc.code !== 0);
 });
 
-Deno.test("--proc forwards TERM to the command so it can drain, and returns its status", async () => {
+test("--proc forwards TERM to the command so it can drain, and returns its status", async () => {
   const child = spawn(
     source,
     [
