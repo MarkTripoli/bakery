@@ -460,6 +460,9 @@ Deno.test(
     assert(e2eBlock.includes("pnpm exec playwright install chromium"));
     assert(e2eBlock.includes("systemd-run --user --scope"));
     assert(e2eBlock.includes("command -v bwrap"));
+    assert(e2eBlock.includes("services:\n      postgres:"));
+    assert(e2eBlock.includes("Provision migration test roles and database"));
+    assert(e2eBlock.includes("BAKERY_APP_DATABASE_URL="));
 
     const wrapper = await Deno.readTextFile(
       "tests/e2e/fixed-coding-preset-execution_test.ts",
