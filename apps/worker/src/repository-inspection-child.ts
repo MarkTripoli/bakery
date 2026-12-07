@@ -3,12 +3,11 @@ import {
   REPOSITORY_INSPECTION_LIMITS,
 } from "../../../packages/config/src/env.ts";
 
-/** Code-owned child; stdin is withheld until cgroup attach and limits succeed. */
-export const repositoryInspectionChild = (): string => `
+export const repositoryInspectionChild = (
+  tools: Readonly<Record<string, string>> = REPOSITORY_INSPECTION_EXECUTABLES,
+): string => `
 const limits = ${JSON.stringify(REPOSITORY_INSPECTION_LIMITS)};
-const executables = { ...${
-  JSON.stringify(REPOSITORY_INSPECTION_EXECUTABLES)
-}, node: process.execPath };
+const executables = { ...${JSON.stringify(tools)}, node: process.execPath };
 const { spawn } = require('node:child_process');
 const ownerPid = process.ppid;
 const ownerWatch = setInterval(() => { if (process.ppid !== ownerPid) process.exit(125); }, 25);
@@ -25,7 +24,8 @@ async function command(tool, args) {
   const started = performance.now();
   const missing = () => ({ status: 'missing', reason: 'tool_missing', exitCode: null, outputDigest: null, durationMs: Math.min(limits.commandMs, Math.floor(performance.now()-started)), text: '' });
   if (!executables[tool]) return missing();
-  const child = spawn(executables[tool], args, { cwd: sourceDirectory, env: {}, stdio: ['ignore', 'pipe', 'pipe'] });
+  const env = tool === 'deno' ? { DENO_DIR: require('node:path').join(require('node:os').tmpdir(), 'deno-cache') } : {};
+  const child = spawn(executables[tool], args, { cwd: sourceDirectory, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const exited = new Promise(resolve => { child.once('error', () => resolve({ failedToStart: true })); child.once('close', (code, signal) => resolve({ code, signal })); });
   let breach = null;
   let total = 0;

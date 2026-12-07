@@ -3,7 +3,7 @@
 #
 # Railway has no secret-file mounts, so the 32-byte AES key travels as the
 # base64 variable BAKERY_SECRETS_KEY_B64. This writes it to a 0600 file, exports
-# BAKERY_SECRETS_KEY_FILE for run-main.sh (which grants the Deno read on it) and
+# BAKERY_SECRETS_KEY_FILE for run-main.sh (which grants the read on it) and
 # removes the base64 variable from the environment before anything else starts.
 #
 # BAKERY_SECRETS_KEY_B64 unset or empty: nothing is written and credential

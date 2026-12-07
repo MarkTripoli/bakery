@@ -1,8 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  failWhenAwaited,
   HOST_PROFILE_SKIP_REASON,
   isHostProfileMissing,
   LAUNCH_TESTS_SKIPPED,
@@ -55,5 +56,18 @@ Deno.test("skipped launch tests say the other native tests still ran", () => {
   assertEquals(
     warning,
     `::warning title=Native run-worker launch tests skipped::The two run-worker.sh launch tests did not run on this runner; the other native tests still ran: ${HOST_PROFILE_SKIP_REASON}`,
+  );
+});
+
+Deno.test("a background check left unawaited by a skip does not crash the smoke", async () => {
+  failWhenAwaited(Promise.reject(new Error("SETUP_TIMEOUT")));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+});
+
+Deno.test("an awaited background check still fails the smoke", async () => {
+  await assertRejects(
+    failWhenAwaited(Promise.reject(new Error("SETUP_TIMEOUT"))),
+    Error,
+    "SETUP_TIMEOUT",
   );
 });

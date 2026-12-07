@@ -15,9 +15,9 @@ const LIGHT = {
   "--border-input": "#81858f",
   "--accent": "#005cff",
   "--accent-fill": "#005cff",
-  "--status-green": "#137a46",
-  "--status-amber": "#b45309",
-  "--status-red": "#b93819",
+  "--status-green": "#117040",
+  "--status-amber": "#9e4806",
+  "--status-red": "#a93216",
 };
 
 const DARK = {

@@ -17,7 +17,7 @@ done
 [[ -n "$public_ip" && -n "$public_host" && -n "$acme_email" && -f "$deploy_public_key" ]] || exit 64
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes ca-certificates curl git bubblewrap util-linux dbus-user-session uidmap docker.io docker-compose age sudo nftables python3
+DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes ca-certificates curl unzip git bubblewrap util-linux dbus-user-session uidmap docker.io docker-compose age sudo nftables python3
 systemctl enable --now docker
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
@@ -31,6 +31,9 @@ install -m 0755 "$temporary/node-v24.23.0-linux-arm64/bin/node" /usr/bin/node
 download https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_arm64.tar.gz caddy.tar.gz d8fc6d179a5d283028a472a5618564f6ad8a86fed513e64f032b3b0b7cc45e42
 tar -xzf "$temporary/caddy.tar.gz" -C "$temporary" caddy
 install -m 0755 "$temporary/caddy" /usr/bin/caddy
+download https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip deno.zip d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905
+unzip -q "$temporary/deno.zip" -d "$temporary/deno"
+install -m 0755 "$temporary/deno/deno" /usr/bin/deno
 for user in bakery-api bakery-worker bakery-migrate bakery-caddy bakery-deploy; do
   if ! id "$user" > /dev/null 2>&1; then
     useradd --system --create-home --home-dir "/home/$user" --shell /bin/bash "$user"
