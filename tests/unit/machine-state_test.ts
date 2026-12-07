@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   checkCounts,
   codingAgents,
@@ -24,7 +25,7 @@ const ready: Facts = {
 };
 const machine = (over: Partial<Facts> = {}): Facts => ({ ...ready, ...over });
 
-Deno.test("each state of a machine has exactly one badge, in the design's order", () => {
+test("each state of a machine has exactly one badge, in the design's order", () => {
   const cases: [string, Facts, string][] = [
     ["ready", machine(), "ready"],
     ["still checking", machine({ readiness: "checking" }), "checking"],
@@ -88,7 +89,7 @@ Deno.test("each state of a machine has exactly one badge, in the design's order"
   );
 });
 
-Deno.test("a paused machine that is connected is Paused, not Offline", () => {
+test("a paused machine that is connected is Paused, not Offline", () => {
   assertEquals(
     machineBadge(machine({ desiredMode: "paused", status: "offline" })),
     "paused",
@@ -112,7 +113,7 @@ Deno.test("a paused machine that is connected is Paused, not Offline", () => {
   );
 });
 
-Deno.test("only a ready machine is green, and a machine that cannot take work is never neutral about it", () => {
+test("only a ready machine is green, and a machine that cannot take work is never neutral about it", () => {
   assertEquals(machineBadgeTone("ready"), "success");
   assertEquals(machineBadgeTone("needsAttention"), "danger");
   assertEquals(machineBadgeTone("offline"), "danger");
@@ -122,7 +123,7 @@ Deno.test("only a ready machine is green, and a machine that cannot take work is
   }
 });
 
-Deno.test("a machine that cannot take work says why in one sentence's worth of data", () => {
+test("a machine that cannot take work says why in one sentence's worth of data", () => {
   assertEquals(machineReason(machine()), null);
   assertEquals(machineReason(machine({ readiness: "checking" })), null);
   assertEquals(
@@ -168,7 +169,7 @@ Deno.test("a machine that cannot take work says why in one sentence's worth of d
   );
 });
 
-Deno.test("the row's button is Fix only for a machine that needs attention, Open for every other", () => {
+test("the row's button is Fix only for a machine that needs attention, Open for every other", () => {
   assertEquals(
     machineRowAction(machine({ readiness: "needs_attention" })),
     "fix",
@@ -187,7 +188,7 @@ Deno.test("the row's button is Fix only for a machine that needs attention, Open
   for (const facts of open) assertEquals(machineRowAction(facts), "open");
 });
 
-Deno.test("only the coding agents a machine advertises are named, each once, in its order", () => {
+test("only the coding agents a machine advertises are named, each once, in its order", () => {
   assertEquals(codingAgents(["claude", "codex"]), ["claude", "codex"]);
   assertEquals(codingAgents(["Codex", "model", "git", "PI", "codex"]), [
     "codex",
@@ -203,7 +204,7 @@ Deno.test("only the coding agents a machine advertises are named, each once, in 
   assertEquals(codingAgents(["constructor", "__proto__", "toString"]), []);
 });
 
-Deno.test("the filter keeps what it names, and Needs attention also keeps a machine that has stopped answering", () => {
+test("the filter keeps what it names, and Needs attention also keeps a machine that has stopped answering", () => {
   const rows = {
     ready: machine(),
     attention: machine({ readiness: "needs_attention" }),
@@ -226,7 +227,7 @@ Deno.test("the filter keeps what it names, and Needs attention also keeps a mach
   assertEquals(names("offline"), ["offline"]);
 });
 
-Deno.test("a check that could not be run is counted apart from a failed one", () => {
+test("a check that could not be run is counted apart from a failed one", () => {
   const check = (checkId: string, result: "pass" | "fail" | "unknown") => ({
     checkId,
     componentKey: null,

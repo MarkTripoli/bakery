@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   addMention,
   appendLine,
@@ -31,7 +32,7 @@ const ana: Mention = {
   needsSharer: false,
 };
 
-Deno.test("the picker opens on an @ at the start or after a space, never inside a word", () => {
+test("the picker opens on an @ at the start or after a space, never inside a word", () => {
   assertEquals(triggerAt("@sa", 3), { start: 0, query: "sa" });
   assertEquals(triggerAt("hi @sa", 6), { start: 3, query: "sa" });
   assertEquals(triggerAt("hi\n@", 4), { start: 3, query: "" });
@@ -40,7 +41,7 @@ Deno.test("the picker opens on an @ at the start or after a space, never inside 
   assertEquals(triggerAt("no at sign", 4), null);
 });
 
-Deno.test("choosing a person writes @Name and a space, and the caret follows it", () => {
+test("choosing a person writes @Name and a space, and the caret follows it", () => {
   const trigger = triggerAt("Thanks @sa", 10)!;
   assertEquals(insertMention("Thanks @sa", trigger, 10, "Sam Patel"), {
     text: "Thanks @Sam Patel ",
@@ -54,7 +55,7 @@ Deno.test("choosing a person writes @Name and a space, and the caret follows it"
   );
 });
 
-Deno.test("editing the inserted name removes its chip, and a hand-typed @name has none", () => {
+test("editing the inserted name removes its chip, and a hand-typed @name has none", () => {
   assertEquals(reconcile("Hi @Sam Patel and @Ana Ruiz", [sam, ana]), [
     sam,
     ana,
@@ -65,7 +66,7 @@ Deno.test("editing the inserted name removes its chip, and a hand-typed @name ha
   assertEquals(reconcile("a@Sam Patel", [sam]), []);
 });
 
-Deno.test("the same person is one chip, and chosen people are not offered again", () => {
+test("the same person is one chip, and chosen people are not offered again", () => {
   assertEquals(addMention([sam], sam), [sam]);
   assertEquals(addMention([sam], ana), [sam, ana]);
   const rows = [
@@ -85,7 +86,7 @@ Deno.test("the same person is one chip, and chosen people are not offered again"
   assertEquals(offered(rows, [sam]).map((row) => row.principalId), ["p3"]);
 });
 
-Deno.test("a row is ordinary or no access yet, the same in a conversation and on a document", () => {
+test("a row is ordinary or no access yet, the same in a conversation and on a document", () => {
   const has = { hasAccess: true, gainsAccessOnSend: false };
   const gains = { hasAccess: false, gainsAccessOnSend: true };
   const none = { hasAccess: false, gainsAccessOnSend: false };
@@ -95,7 +96,7 @@ Deno.test("a row is ordinary or no access yet, the same in a conversation and on
   assertEquals(rowKind(none), "gains");
 });
 
-Deno.test("only a person without access and without the writer's right to share needs a sharer", () => {
+test("only a person without access and without the writer's right to share needs a sharer", () => {
   const has = { hasAccess: true, gainsAccessOnSend: false };
   const gains = { hasAccess: false, gainsAccessOnSend: true };
   const none = { hasAccess: false, gainsAccessOnSend: false };
@@ -104,13 +105,13 @@ Deno.test("only a person without access and without the writer's right to share 
   assertEquals(needsSharer(has), false);
 });
 
-Deno.test("a refusal that says the writer may not share marks only the refused people", () => {
+test("a refusal that says the writer may not share marks only the refused people", () => {
   const marked = markNeedsSharer([sam, ana], new Set(["p1"]));
   assertEquals(marked[0], { ...sam, gainsAccess: false, needsSharer: true });
   assertEquals(marked[1], ana);
 });
 
-Deno.test("an Ask line goes on its own line at the end and says where it stands", () => {
+test("an Ask line goes on its own line at the end and says where it stands", () => {
   assertEquals(appendLine("", "@Dana can you?"), {
     text: "@Dana can you?",
     start: 0,
@@ -124,7 +125,7 @@ Deno.test("an Ask line goes on its own line at the end and says where it stands"
   assertEquals(appendLine("Hi\n", "x").start, 3);
 });
 
-Deno.test("name parts give the count, the first two and the rest", () => {
+test("name parts give the count, the first two and the rest", () => {
   assertEquals(nameParts([]), { count: 0, first: "", second: "", rest: 0 });
   assertEquals(nameParts(["A"]), { count: 1, first: "A", second: "", rest: 0 });
   assertEquals(nameParts(["A", "B", "C", "D"]), {
@@ -135,7 +136,7 @@ Deno.test("name parts give the count, the first two and the rest", () => {
   });
 });
 
-Deno.test("a refusal names the mentions by place and code, and other failures name none", () => {
+test("a refusal names the mentions by place and code, and other failures name none", () => {
   const failure = {
     kind: "problem" as const,
     problem: {
@@ -160,7 +161,7 @@ Deno.test("a refusal names the mentions by place and code, and other failures na
   assertEquals(refusalsOf({ kind: "network" }), []);
 });
 
-Deno.test("not mentioning someone keeps the name as words and drops only the @", () => {
+test("not mentioning someone keeps the name as words and drops only the @", () => {
   const sam: Mention = {
     principalId: "p2",
     name: "Sam",
@@ -172,13 +173,13 @@ Deno.test("not mentioning someone keeps the name as words and drops only the @",
   assertEquals(withoutAtSign("no mention", sam), "no mention");
 });
 
-Deno.test("a refusal that says a person has no access after all makes the offer come back for them only", () => {
+test("a refusal that says a person has no access after all makes the offer come back for them only", () => {
   const marked = markGainsAccess([sam, ana], new Set(["p2"]));
   assertEquals(marked[0], sam);
   assertEquals(marked[1], { ...ana, gainsAccess: true, needsSharer: false });
 });
 
-Deno.test("the Not sent wording holds only for exactly the people a refusal marked", () => {
+test("the Not sent wording holds only for exactly the people a refusal marked", () => {
   assertEquals(onlyThese([ana], ["p2"]), true);
   // Swapped for someone else: no send involving the new person has failed.
   assertEquals(onlyThese([sam], ["p2"]), false);

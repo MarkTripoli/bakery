@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { BakeryApiClient } from "../../apps/web/src/api/client.ts";
 import {
   allRunStepsQueryOptions,
@@ -13,7 +14,7 @@ const cursorAfter = (page: number, last: number): string | null =>
 const pageOf = (cursor: string | undefined): number =>
   cursor === undefined ? 0 : Number(cursor.slice("page-".length));
 
-Deno.test("archived step output reads every stream page", async () => {
+test("archived step output reads every stream page", async () => {
   const listedCursors: (string | undefined)[] = [];
   const readStreams: string[] = [];
   const client: Pick<BakeryApiClient, "output"> = {
@@ -54,7 +55,7 @@ Deno.test("archived step output reads every stream page", async () => {
   assertEquals(reads.length, 3);
 });
 
-Deno.test("all run steps follows the cursor until it ends", async () => {
+test("all run steps follows the cursor until it ends", async () => {
   const cursors: (string | undefined)[] = [];
   const client: Pick<BakeryApiClient, "listRunSteps"> = {
     listRunSteps: (input) => {

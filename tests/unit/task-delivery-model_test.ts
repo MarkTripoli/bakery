@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   approvalsForRun,
   type DeliveryApproval,
@@ -99,13 +100,13 @@ const input = (over: Partial<DeliveryInput> = {}): DeliveryInput => ({
   ...over,
 });
 
-Deno.test("nothing to show until there are changes", () => {
+test("nothing to show until there are changes", () => {
   const model = deliveryModel(input());
   assertEquals(model.visible, false);
   assertEquals(model.headSha, null);
 });
 
-Deno.test("the current commit is the revision's, else the newest check or review", () => {
+test("the current commit is the revision's, else the newest check or review", () => {
   const checks = [check({ id: "c1", checkId: "tests", headSha: OLD })];
   const reviews = [review({
     headSha: NEW,
@@ -125,7 +126,7 @@ Deno.test("the current commit is the revision's, else the newest check or review
   );
 });
 
-Deno.test("results for an older commit are marked and never count as passed", () => {
+test("results for an older commit are marked and never count as passed", () => {
   const model = deliveryModel(input({
     revisionHeadSha: NEW,
     checks: [
@@ -148,7 +149,7 @@ Deno.test("results for an older commit are marked and never count as passed", ()
   assertEquals(model.review?.olderSha, "4be19c2");
 });
 
-Deno.test("a stale-evidence decision is the out-of-date notice, and the card says checking", () => {
+test("a stale-evidence decision is the out-of-date notice, and the card says checking", () => {
   const model = deliveryModel(input({
     revisionHeadSha: NEW,
     checks: [check({ id: "c1", checkId: "tests" })],
@@ -161,7 +162,7 @@ Deno.test("a stale-evidence decision is the out-of-date notice, and the card say
   assertEquals(model.now, { kind: "checking" });
 });
 
-Deno.test("a check shows its newest result only", () => {
+test("a check shows its newest result only", () => {
   const model = deliveryModel(input({
     checks: [
       check({
@@ -182,7 +183,7 @@ Deno.test("a check shows its newest result only", () => {
   assertEquals([model.checks.passed, model.checks.failed], [1, 0]);
 });
 
-Deno.test("counts every check result on the current commit", () => {
+test("counts every check result on the current commit", () => {
   const results = [
     "passed",
     "failed",
@@ -208,7 +209,7 @@ Deno.test("counts every check result on the current commit", () => {
   );
 });
 
-Deno.test("the review lists open findings, blocking first, and counts the rest", () => {
+test("the review lists open findings, blocking first, and counts the rest", () => {
   const model = deliveryModel(input({
     reviews: [review({
       status: "changes_requested",
@@ -236,7 +237,7 @@ Deno.test("the review lists open findings, blocking first, and counts the rest",
   assertEquals([model.review?.blocking, model.review?.others], [2, 2]);
 });
 
-Deno.test("the newest review cycle governs, by ordinal", () => {
+test("the newest review cycle governs, by ordinal", () => {
   const model = deliveryModel(input({
     reviews: [
       review({ id: "r1", ordinal: 1, status: "approved" }),
@@ -246,7 +247,7 @@ Deno.test("the newest review cycle governs, by ordinal", () => {
   assertEquals(model.review?.status, "approved");
 });
 
-Deno.test("an attempt is a repair decision; the maximum is the latest decision's limit", () => {
+test("an attempt is a repair decision; the maximum is the latest decision's limit", () => {
   const none = deliveryModel(input({
     reviews: [review({ status: "changes_requested" })],
   }));
@@ -273,7 +274,7 @@ Deno.test("an attempt is a repair decision; the maximum is the latest decision's
   assertEquals(model.now, { kind: "fixing", attempt: 2, max: 3 });
 });
 
-Deno.test("the maximum defaults to two when no decision has been made", () => {
+test("the maximum defaults to two when no decision has been made", () => {
   const model = deliveryModel(input({
     reviews: [review({ status: "changes_requested" })],
     decisions: [],
@@ -281,7 +282,7 @@ Deno.test("the maximum defaults to two when no decision has been made", () => {
   assertEquals(model.fixing, null);
 });
 
-Deno.test("each stop reason gives a stopped card with what the sentence needs", () => {
+test("each stop reason gives a stopped card with what the sentence needs", () => {
   const stopped = (reason: string, extra: Partial<DeliveryInput> = {}) =>
     deliveryModel(input({
       reviews: [review({
@@ -331,7 +332,7 @@ Deno.test("each stop reason gives a stopped card with what the sentence needs", 
   });
 });
 
-Deno.test("a verdict stop is a stopped card that names the review to open, with no findings to accept", () => {
+test("a verdict stop is a stopped card that names the review to open, with no findings to accept", () => {
   const model = deliveryModel(input({
     decisions: [
       decision({
@@ -354,7 +355,7 @@ Deno.test("a verdict stop is a stopped card that names the review to open, with 
   });
 });
 
-Deno.test("a stopped card says a merge happened only when an attempt merged", () => {
+test("a stopped card says a merge happened only when an attempt merged", () => {
   const stopped = (attempts: Parameters<typeof attempt>[0][]) =>
     deliveryModel(input({
       reviews: [review({
@@ -381,7 +382,7 @@ Deno.test("a stopped card says a merge happened only when an attempt merged", ()
   assertEquals(merged(stopped([{ state: "merged" }])), true);
 });
 
-Deno.test("the headline counts every check that did not pass: failed, could not run and canceled", () => {
+test("the headline counts every check that did not pass: failed, could not run and canceled", () => {
   const model = deliveryModel(input({
     checks: [
       check({ id: "c1", checkId: "a", result: "failed", exitCode: 1 }),
@@ -394,7 +395,7 @@ Deno.test("the headline counts every check that did not pass: failed, could not 
   assertEquals(model.now, { kind: "checksFailed", failed: 3 });
 });
 
-Deno.test("a review accepted anyway leaves no blocking finding remaining and no stop", () => {
+test("a review accepted anyway leaves no blocking finding remaining and no stop", () => {
   const model = deliveryModel(input({
     reviews: [review({
       status: "changes_requested",
@@ -420,7 +421,7 @@ Deno.test("a review accepted anyway leaves no blocking finding remaining and no 
   assertEquals(model.review?.accepted?.by, "Ana");
 });
 
-Deno.test("a stopped run marks the Fixing step stopped with the blocking count", () => {
+test("a stopped run marks the Fixing step stopped with the blocking count", () => {
   const stopped = (reason: string) =>
     deliveryModel(input({
       reviews: [review({
@@ -458,7 +459,7 @@ Deno.test("a stopped run marks the Fixing step stopped with the blocking count",
   );
 });
 
-Deno.test("an unknown stop reason is not drawn as a stop", () => {
+test("an unknown stop reason is not drawn as a stop", () => {
   const model = deliveryModel(input({
     reviews: [review({ status: "changes_requested" })],
     decisions: [
@@ -468,7 +469,7 @@ Deno.test("an unknown stop reason is not drawn as a stop", () => {
   assertEquals(model.now, { kind: "checking" });
 });
 
-Deno.test("checks_unavailable carries how many checks have no result", () => {
+test("checks_unavailable carries how many checks have no result", () => {
   const model = deliveryModel(input({
     checks: [
       check({ id: "c1", checkId: "a", result: "unavailable" }),
@@ -485,7 +486,7 @@ Deno.test("checks_unavailable carries how many checks have no result", () => {
   );
 });
 
-Deno.test("the card is clean, checks failed, checking or paused from the rows alone", () => {
+test("the card is clean, checks failed, checking or paused from the rows alone", () => {
   assertEquals(
     deliveryModel(input({
       checks: [check({ id: "c1", checkId: "t" })],
@@ -524,7 +525,7 @@ Deno.test("the card is clean, checks failed, checking or paused from the rows al
   );
 });
 
-Deno.test("findingTitle takes the first non-empty line and trims long ones", () => {
+test("findingTitle takes the first non-empty line and trims long ones", () => {
   assertEquals(findingTitle("\n  First line.  \nSecond."), "First line.");
   assertEquals(findingTitle("x".repeat(120)).length, 80);
   assertEquals(findingTitle(""), "");
@@ -562,7 +563,7 @@ const listed = (over: Partial<ListedApproval> = {}): ListedApproval => ({
   ...over,
 });
 
-Deno.test("only this run's run-stage approvals are read, by the run in their scope", () => {
+test("only this run's run-stage approvals are read, by the run in their scope", () => {
   const rows = [
     listed({ id: "mine" }),
     listed({ id: "other-run", scope: { runId: "run-2" } }),
@@ -584,19 +585,19 @@ Deno.test("only this run's run-stage approvals are read, by the run in their sco
   assertEquals(read[0]?.version, 1);
 });
 
-Deno.test("an open approval on a clean candidate asks for the person's decision", () => {
+test("an open approval on a clean candidate asks for the person's decision", () => {
   const model = deliveryModel(clean({ approvals: [approval()] }));
   assertEquals(model.now, { kind: "approval" });
   assertEquals(model.approval, { id: "a0", version: 1, state: "waiting" });
 });
 
-Deno.test("with no approval asked, a clean candidate is clean and has no approval step", () => {
+test("with no approval asked, a clean candidate is clean and has no approval step", () => {
   const model = deliveryModel(clean());
   assertEquals(model.now, { kind: "clean" });
   assertEquals(model.approval, null);
 });
 
-Deno.test("an approval asked about an earlier decision is not current", () => {
+test("an approval asked about an earlier decision is not current", () => {
   const model = deliveryModel(clean({
     decisions: [
       decision({ ordinal: 0 }),
@@ -608,7 +609,7 @@ Deno.test("an approval asked about an earlier decision is not current", () => {
   assertEquals(model.now, { kind: "clean" });
 });
 
-Deno.test("the newest approval for the latest decision governs", () => {
+test("the newest approval for the latest decision governs", () => {
   const model = deliveryModel(clean({
     approvals: [
       approval({ id: "old", status: "expired" }),
@@ -622,7 +623,7 @@ Deno.test("the newest approval for the latest decision governs", () => {
   assertEquals(model.approval, { id: "new", version: 3, state: "waiting" });
 });
 
-Deno.test("results for an older commit cannot be approved: the card keeps saying checking", () => {
+test("results for an older commit cannot be approved: the card keeps saying checking", () => {
   const model = deliveryModel(clean({
     checks: [
       check({ id: "c1", checkId: "tests" }),
@@ -635,7 +636,7 @@ Deno.test("results for an older commit cannot be approved: the card keeps saying
   assertEquals(model.approval?.state, "waiting");
 });
 
-Deno.test("each decision gives its own state and card", () => {
+test("each decision gives its own state and card", () => {
   const cases: [
     DeliveryApproval["decision"],
     string,
@@ -656,7 +657,7 @@ Deno.test("each decision gives its own state and card", () => {
   }
 });
 
-Deno.test("an approval that ended without a decision is closed and the card is clean", () => {
+test("an approval that ended without a decision is closed and the card is clean", () => {
   for (
     const status of ["expired", "withdrawn", "revoked", "superseded"] as const
   ) {
@@ -666,7 +667,7 @@ Deno.test("an approval that ended without a decision is closed and the card is c
   }
 });
 
-Deno.test("failed checks come before an open approval, and a pause before both", () => {
+test("failed checks come before an open approval, and a pause before both", () => {
   const failing = clean({
     checks: [check({ id: "c1", checkId: "tests", result: "failed" })],
     approvals: [approval()],
@@ -678,7 +679,7 @@ Deno.test("failed checks come before an open approval, and a pause before both",
   );
 });
 
-Deno.test("a repair after the approval was asked leaves no current approval", () => {
+test("a repair after the approval was asked leaves no current approval", () => {
   const model = deliveryModel(clean({
     decisions: [
       decision({ ordinal: 0 }),
@@ -690,13 +691,13 @@ Deno.test("a repair after the approval was asked leaves no current approval", ()
   assertEquals(model.now.kind, "fixing");
 });
 
-Deno.test("an approvals read that failed never reads as nothing waiting", () => {
+test("an approvals read that failed never reads as nothing waiting", () => {
   const model = deliveryModel(clean({ approvalsUnavailable: true }));
   assertEquals(model.now, { kind: "approvalUnknown" });
   assertEquals(model.approval, null);
 });
 
-Deno.test("a known approval wins over a failed read, and failed checks over both", () => {
+test("a known approval wins over a failed read, and failed checks over both", () => {
   assertEquals(
     deliveryModel(clean({
       approvals: [approval()],
@@ -721,7 +722,7 @@ Deno.test("a known approval wins over a failed read, and failed checks over both
   );
 });
 
-Deno.test("a failed approvals read says nothing while the run is still being checked", () => {
+test("a failed approvals read says nothing while the run is still being checked", () => {
   const model = deliveryModel(clean({
     reviews: [review({ status: "running" })],
     approvalsUnavailable: true,
@@ -751,14 +752,14 @@ const pullRequest = (
   ...over,
 });
 
-Deno.test("no pull request recorded reads as unknown, never as merged", () => {
+test("no pull request recorded reads as unknown, never as merged", () => {
   const { afterApproval } = deliveryModel(clean({}));
   assertEquals(afterApproval.pullRequest, null);
   assertEquals(afterApproval.others, []);
   assertEquals(afterApproval.badge, "approved");
 });
 
-Deno.test("this run's pull request wins over a newer one from another run", () => {
+test("this run's pull request wins over a newer one from another run", () => {
   const { afterApproval } = deliveryModel(clean({
     pullRequests: [
       pullRequest({ providerNumber: 1, runId: RUN, status: "open" }),
@@ -770,7 +771,7 @@ Deno.test("this run's pull request wins over a newer one from another run", () =
   assertEquals(afterApproval.badge, "waitingForMerge");
 });
 
-Deno.test("a task whose pull requests carry no run shows the most recent", () => {
+test("a task whose pull requests carry no run shows the most recent", () => {
   const { afterApproval } = deliveryModel(clean({
     pullRequests: [
       pullRequest({ providerNumber: 4, status: "closed" }),
@@ -782,7 +783,7 @@ Deno.test("a task whose pull requests carry no run shows the most recent", () =>
   assertEquals(afterApproval.others.map((one) => one.providerNumber), [4]);
 });
 
-Deno.test("the badge never says merged without the merge commit GitHub reported", () => {
+test("the badge never says merged without the merge commit GitHub reported", () => {
   const merged = pullRequest({
     providerNumber: 7,
     status: "merged",
@@ -800,7 +801,7 @@ Deno.test("the badge never says merged without the merge commit GitHub reported"
   );
 });
 
-Deno.test("a pull request closed without merging is not merged", () => {
+test("a pull request closed without merging is not merged", () => {
   const { afterApproval } = deliveryModel(clean({
     pullRequests: [pullRequest({ providerNumber: 9, status: "closed" })],
   }));
@@ -832,7 +833,7 @@ const approvedWithPullRequest = (
     ...over,
   });
 
-Deno.test("an approved candidate at the reviewed head is ready to merge for someone who may", () => {
+test("an approved candidate at the reviewed head is ready to merge for someone who may", () => {
   const model = deliveryModel(approvedWithPullRequest());
   assertEquals(model.merge?.state, "ready");
   assertEquals(model.merge?.method, "squash");
@@ -845,13 +846,13 @@ Deno.test("an approved candidate at the reviewed head is ready to merge for some
   assertEquals(model.afterApproval.badge, "readyToMerge");
 });
 
-Deno.test("someone who may not merge is told so, and no merge is offered", () => {
+test("someone who may not merge is told so, and no merge is offered", () => {
   const model = deliveryModel(approvedWithPullRequest({}, { mayMerge: false }));
   assertEquals(model.merge?.state, "noPermission");
   assertEquals(model.now, { kind: "mergeNoPermission" });
 });
 
-Deno.test("an attempt whose outcome is unknown outranks everything: nothing to merge, a check to make", () => {
+test("an attempt whose outcome is unknown outranks everything: nothing to merge, a check to make", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeAttempts: [attempt({ state: "unknown" })],
   }));
@@ -867,7 +868,7 @@ Deno.test("an attempt whose outcome is unknown outranks everything: nothing to m
   assertEquals(unapproved.merge?.state, "unknown");
 });
 
-Deno.test("only the newest attempt counts: an old unknown settled by a later refusal is a refusal", () => {
+test("only the newest attempt counts: an old unknown settled by a later refusal is a refusal", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeAttempts: [
       attempt({ id: "m2", state: "refused" }),
@@ -882,7 +883,7 @@ Deno.test("only the newest attempt counts: an old unknown settled by a later ref
   });
 });
 
-Deno.test("a pull request that moved after the approval is not offered to merge", () => {
+test("a pull request that moved after the approval is not offered to merge", () => {
   const model = deliveryModel(approvedWithPullRequest({}, { headSha: OLD }));
   assertEquals(model.merge?.state, "moved");
   assertEquals(model.now, {
@@ -901,7 +902,7 @@ Deno.test("a pull request that moved after the approval is not offered to merge"
   assertEquals(model.review?.olderSha, NEW.slice(0, 7));
 });
 
-Deno.test("a pull request that moved after a merge was tried says so", () => {
+test("a pull request that moved after a merge was tried says so", () => {
   const model = deliveryModel(approvedWithPullRequest(
     { mergeAttempts: [attempt({ id: "m1", state: "refused" })] },
     { headSha: OLD },
@@ -914,7 +915,7 @@ Deno.test("a pull request that moved after a merge was tried says so", () => {
   });
 });
 
-Deno.test("a pull request still at the approved commit leaves the results current", () => {
+test("a pull request still at the approved commit leaves the results current", () => {
   const model = deliveryModel(approvedWithPullRequest({}));
   assertEquals(model.headSha, NEW);
   assertEquals(model.outOfDate, false);
@@ -922,7 +923,7 @@ Deno.test("a pull request still at the approved commit leaves the results curren
   assertEquals(model.checks.rows.every((row) => row.olderSha === null), true);
 });
 
-Deno.test("results for an older commit offer no merge and the card keeps saying checking", () => {
+test("results for an older commit offer no merge and the card keeps saying checking", () => {
   const model = deliveryModel(approvedWithPullRequest({
     checks: [
       check({ id: "c1", checkId: "tests" }),
@@ -932,7 +933,7 @@ Deno.test("results for an older commit offer no merge and the card keeps saying 
   assertEquals(model.merge, null);
 });
 
-Deno.test("with no explicit approval, nothing is offered to merge", () => {
+test("with no explicit approval, nothing is offered to merge", () => {
   const model = deliveryModel(clean({
     pullRequests: [pullRequest({ providerNumber: 7, runId: RUN })],
   }));
@@ -940,7 +941,7 @@ Deno.test("with no explicit approval, nothing is offered to merge", () => {
   assertEquals(model.now, { kind: "clean" });
 });
 
-Deno.test("a merged or closed pull request has nothing to merge", () => {
+test("a merged or closed pull request has nothing to merge", () => {
   for (const status of ["merged", "closed"] as const) {
     const model = deliveryModel(
       approvedWithPullRequest({}, { status, mergedSha: NEW }),
@@ -949,7 +950,7 @@ Deno.test("a merged or closed pull request has nothing to merge", () => {
   }
 });
 
-Deno.test("merging never hides a stop or a paused run, except an unknown outcome which says so", () => {
+test("merging never hides a stop or a paused run, except an unknown outcome which says so", () => {
   const paused = deliveryModel(approvedWithPullRequest({ paused: true }));
   assertEquals(paused.now, { kind: "paused" });
   const pausedUnknown = deliveryModel(approvedWithPullRequest({
@@ -966,7 +967,7 @@ Deno.test("merging never hides a stop or a paused run, except an unknown outcome
   assertEquals(stopped.now.kind, "stopped");
 });
 
-Deno.test("attempts that could not be read offer no merge: an unknown outcome might be hiding", () => {
+test("attempts that could not be read offer no merge: an unknown outcome might be hiding", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeUnavailable: true,
   }));
@@ -991,7 +992,7 @@ const blocked = (
   over: Partial<DeliveryMergeEntry> = {},
 ): DeliveryMergeEntry => entry({ status: "blocked", blockedReason, ...over });
 
-Deno.test("a queued merge names the candidate: head, base, run, rules, review and the newest result of every check", () => {
+test("a queued merge names the candidate: head, base, run, rules, review and the newest result of every check", () => {
   const model = deliveryModel(approvedWithPullRequest({
     checks: [
       check({
@@ -1020,7 +1021,7 @@ Deno.test("a queued merge names the candidate: head, base, run, rules, review an
   assertEquals(model.merge?.startable, true);
 });
 
-Deno.test("without a check result on the reviewed commit there is nothing a queued merge could name: the card says so, offers no Merge, and the badge stays Approved", () => {
+test("without a check result on the reviewed commit there is nothing a queued merge could name: the card says so, offers no Merge, and the badge stays Approved", () => {
   const model = deliveryModel(approvedWithPullRequest({ checks: [] }));
   assertEquals(model.merge?.state, "noChecks");
   assertEquals(model.merge?.request, null);
@@ -1029,7 +1030,7 @@ Deno.test("without a check result on the reviewed commit there is nothing a queu
   assertEquals(model.afterApproval.badge, "approved");
 });
 
-Deno.test("someone who may not merge cannot start one, whatever stopped the last", () => {
+test("someone who may not merge cannot start one, whatever stopped the last", () => {
   for (const reason of ["not_permitted", "unavailable", "not_merged"]) {
     const model = deliveryModel(approvedWithPullRequest(
       { mergeEntries: [blocked(reason)] },
@@ -1039,7 +1040,7 @@ Deno.test("someone who may not merge cannot start one, whatever stopped the last
   }
 });
 
-Deno.test("a queued, checking or merging entry shows as Bakery working, with the step's stage and no button", () => {
+test("a queued, checking or merging entry shows as Bakery working, with the step's stage and no button", () => {
   for (const status of ["queued", "validating", "merging"] as const) {
     const model = deliveryModel(approvedWithPullRequest({
       mergeEntries: [entry({ status })],
@@ -1052,7 +1053,7 @@ Deno.test("a queued, checking or merging entry shows as Bakery working, with the
   }
 });
 
-Deno.test("the working card holds even when the run is no longer clean, but not over a pause", () => {
+test("the working card holds even when the run is no longer clean, but not over a pause", () => {
   const working = approvedWithPullRequest({
     mergeEntries: [entry({ status: "merging" })],
   });
@@ -1062,7 +1063,7 @@ Deno.test("the working card holds even when the run is no longer clean, but not 
   });
 });
 
-Deno.test("a merging entry whose newest attempt is unknown is the unknown card, not working", () => {
+test("a merging entry whose newest attempt is unknown is the unknown card, not working", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [entry({ status: "merging" })],
     mergeAttempts: [attempt({ state: "unknown" })],
@@ -1072,7 +1073,7 @@ Deno.test("a merging entry whose newest attempt is unknown is the unknown card, 
   assertEquals(model.afterApproval.badge, "mergeUnknown");
 });
 
-Deno.test("a merging entry whose newest attempt is not unknown is still working", () => {
+test("a merging entry whose newest attempt is not unknown is still working", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [entry({ status: "merging" })],
     mergeAttempts: [attempt({ state: "refused" })],
@@ -1080,7 +1081,7 @@ Deno.test("a merging entry whose newest attempt is not unknown is still working"
   assertEquals(model.merge?.state, "working");
 });
 
-Deno.test("an entry the queue merged on a pull request that still reads open is not offered a second merge", () => {
+test("an entry the queue merged on a pull request that still reads open is not offered a second merge", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [entry({ status: "merged" })],
   }));
@@ -1088,7 +1089,7 @@ Deno.test("an entry the queue merged on a pull request that still reads open is 
   assertEquals(model.merge?.stage, "merging");
 });
 
-Deno.test("each reason a merge was stopped gives its own card, and a button only when pressing it can help", () => {
+test("each reason a merge was stopped gives its own card, and a button only when pressing it can help", () => {
   const expectations: ReadonlyArray<
     readonly [
       string | null,
@@ -1137,7 +1138,7 @@ Deno.test("each reason a merge was stopped gives its own card, and a button only
   }
 });
 
-Deno.test("GitHub's refusal and a merge GitHub did not make are the built cards", () => {
+test("GitHub's refusal and a merge GitHub did not make are the built cards", () => {
   const refused = deliveryModel(approvedWithPullRequest({
     mergeEntries: [blocked("github_refused")],
   }));
@@ -1159,7 +1160,7 @@ Deno.test("GitHub's refusal and a merge GitHub did not make are the built cards"
   assertEquals(notMerged.afterApproval.badge, "readyToMerge");
 });
 
-Deno.test("a canceled merge brings the Ready card back", () => {
+test("a canceled merge brings the Ready card back", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [entry({ status: "canceled" })],
   }));
@@ -1169,7 +1170,7 @@ Deno.test("a canceled merge brings the Ready card back", () => {
   assertEquals(model.now.kind, "mergeReady");
 });
 
-Deno.test("a stopped merge stops showing when the pull request's head changes: the built moved card, tried", () => {
+test("a stopped merge stops showing when the pull request's head changes: the built moved card, tried", () => {
   const model = deliveryModel(approvedWithPullRequest(
     { mergeEntries: [blocked("checks_not_passed")] },
     { headSha: OLD },
@@ -1183,7 +1184,7 @@ Deno.test("a stopped merge stops showing when the pull request's head changes: t
   });
 });
 
-Deno.test("a stopped merge for an older head does not show against a newer one", () => {
+test("a stopped merge for an older head does not show against a newer one", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [blocked("checks_not_passed", { expectedHeadSha: OLD })],
   }));
@@ -1191,7 +1192,7 @@ Deno.test("a stopped merge for an older head does not show against a newer one",
   assertEquals(model.now.kind, "mergeReady");
 });
 
-Deno.test("a newer entry replaces a stopped one", () => {
+test("a newer entry replaces a stopped one", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [
       blocked("unavailable"),
@@ -1220,7 +1221,7 @@ Deno.test("a newer entry replaces a stopped one", () => {
   assertEquals(canceledLater.merge?.canceled, true);
 });
 
-Deno.test("a newer attempt replaces a stopped merge", () => {
+test("a newer attempt replaces a stopped merge", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [blocked("unavailable")],
     mergeAttempts: [
@@ -1246,7 +1247,7 @@ Deno.test("a newer attempt replaces a stopped merge", () => {
   assertEquals(own.merge?.state, "blocked");
 });
 
-Deno.test("an older refusal does not show over a newer canceled entry", () => {
+test("an older refusal does not show over a newer canceled entry", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [entry({ status: "canceled" })],
     mergeAttempts: [
@@ -1259,7 +1260,7 @@ Deno.test("an older refusal does not show over a newer canceled entry", () => {
   assertEquals(model.merge?.state, "ready");
 });
 
-Deno.test("a merged or closed pull request shows no stopped merge", () => {
+test("a merged or closed pull request shows no stopped merge", () => {
   for (const status of ["merged", "closed"] as const) {
     const model = deliveryModel(approvedWithPullRequest(
       { mergeEntries: [blocked("not_open")] },
@@ -1269,7 +1270,7 @@ Deno.test("a merged or closed pull request shows no stopped merge", () => {
   }
 });
 
-Deno.test("queued merges that could not be read offer no merge, like unreadable attempts", () => {
+test("queued merges that could not be read offer no merge, like unreadable attempts", () => {
   const model = deliveryModel(approvedWithPullRequest({
     mergeEntries: [],
     mergeUnavailable: true,
@@ -1277,7 +1278,7 @@ Deno.test("queued merges that could not be read offer no merge, like unreadable 
   assertEquals(model.merge, null);
 });
 
-Deno.test("a refusal reached only through its attempt, or an attempt newer than its entry, is Not merged too", () => {
+test("a refusal reached only through its attempt, or an attempt newer than its entry, is Not merged too", () => {
   const attemptOnly = deliveryModel(approvedWithPullRequest({
     mergeAttempts: [attempt({ state: "refused" })],
   }));
@@ -1293,7 +1294,7 @@ Deno.test("a refusal reached only through its attempt, or an attempt newer than 
   assertEquals(newerThanEntry.afterApproval.badge, "mergeBlocked");
 });
 
-Deno.test("the Ready card names the branch the pull request merges into", () => {
+test("the Ready card names the branch the pull request merges into", () => {
   const model = deliveryModel(
     approvedWithPullRequest({}, { targetBranch: "release/1.0" }),
   );
@@ -1304,7 +1305,7 @@ Deno.test("the Ready card names the branch the pull request merges into", () => 
   );
 });
 
-Deno.test("a check row carries its reason, whether it is a rule, and where its output is", () => {
+test("a check row carries its reason, whether it is a rule, and where its output is", () => {
   const model = deliveryModel(input({
     revisionHeadSha: NEW,
     checks: [
@@ -1345,7 +1346,7 @@ Deno.test("a check row carries its reason, whether it is a rule, and where its o
   );
 });
 
-Deno.test("what Bakery tried: every repair, newest first, with what it was asked to fix", () => {
+test("what Bakery tried: every repair, newest first, with what it was asked to fix", () => {
   const model = deliveryModel(input({
     revisionHeadSha: NEW,
     checks: [
@@ -1392,7 +1393,7 @@ Deno.test("what Bakery tried: every repair, newest first, with what it was asked
   assertEquals(fixing.limits, { max: 3, durationMs: 1_800_000 });
 });
 
-Deno.test("a try whose check is not in the list is named by its id, and a missing time bound is null", () => {
+test("a try whose check is not in the list is named by its id, and a missing time bound is null", () => {
   const model = deliveryModel(input({
     revisionHeadSha: NEW,
     decisions: [decision({
@@ -1406,7 +1407,7 @@ Deno.test("a try whose check is not in the list is named by its id, and a missin
   assertEquals(model.fixing!.limits.durationMs, null);
 });
 
-Deno.test("a review accepted anyway shows who, when and why, from the server's record", () => {
+test("a review accepted anyway shows who, when and why, from the server's record", () => {
   const accepted = deliveryModel(input({
     revisionHeadSha: NEW,
     reviews: [review({
@@ -1435,7 +1436,7 @@ Deno.test("a review accepted anyway shows who, when and why, from the server's r
   );
 });
 
-Deno.test("a run stopped at its repeat limit asks for more tries, even with nothing else to show", () => {
+test("a run stopped at its repeat limit asks for more tries, even with nothing else to show", () => {
   const nothing: DeliveryInput = {
     runId: "r",
     checks: [],
@@ -1474,7 +1475,7 @@ Deno.test("a run stopped at its repeat limit asks for more tries, even with noth
   assert(full.now.kind !== "limit");
 });
 
-Deno.test("a run that ended turns a checking or fixing card into one that says it stopped", () => {
+test("a run that ended turns a checking or fixing card into one that says it stopped", () => {
   const fixing = {
     reviews: [review({ status: "changes_requested" })],
     decisions: [
@@ -1500,14 +1501,14 @@ Deno.test("a run that ended turns a checking or fixing card into one that says i
   });
 });
 
-Deno.test("a run that needs a person stops claiming the checks are going on", () => {
+test("a run that needs a person stops claiming the checks are going on", () => {
   const model = deliveryModel(input({ runEnded: "needsPerson" }));
   assertEquals(model.now, { kind: "ended", ending: "needsPerson", fix: null });
   assertEquals(model.runEnded, true);
   assertEquals(deliveryModel(input()).runEnded, false);
 });
 
-Deno.test("a run that ended keeps a card that already says what happened", () => {
+test("a run that ended keeps a card that already says what happened", () => {
   const stopped = {
     reviews: [review({ status: "changes_requested" })],
     decisions: [

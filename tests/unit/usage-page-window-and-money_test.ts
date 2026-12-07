@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   customWindow,
   isUsagePeriod,
@@ -27,7 +28,7 @@ const now = new Date("2026-11-19T12:00:00.000Z");
 /** The page's wording for an amount under a cent, from the catalogue. */
 const less = (smallest: string) => `Less than ${smallest}`;
 
-Deno.test("a period is only a period when the server could have said it", () => {
+test("a period is only a period when the server could have said it", () => {
   for (const period of ["last7", "last30", "thisMonth", "custom"]) {
     assert(isUsagePeriod(period), period);
   }
@@ -39,7 +40,7 @@ Deno.test("a period is only a period when the server could have said it", () => 
   assertEquals(isUsagePeriod(7), false);
 });
 
-Deno.test("each period names a window that ends now", () => {
+test("each period names a window that ends now", () => {
   for (const period of ["last7", "last30", "thisMonth"] as const) {
     const window = usageWindow(period, now);
     assertEquals(window.to.getTime(), now.getTime(), period);
@@ -57,7 +58,7 @@ Deno.test("each period names a window that ends now", () => {
   );
 });
 
-Deno.test("this month starts on the first day, not thirty days back", () => {
+test("this month starts on the first day, not thirty days back", () => {
   const window = usageWindow("thisMonth", now);
   assertEquals(window.from.getFullYear(), 2026);
   assertEquals(window.from.getMonth(), 10);
@@ -65,7 +66,7 @@ Deno.test("this month starts on the first day, not thirty days back", () => {
   assertEquals(window.from.getHours(), 0);
 });
 
-Deno.test("a custom period with no range is last 30 days, never unbounded", () => {
+test("a custom period with no range is last 30 days, never unbounded", () => {
   const window = usageWindow("custom", now);
   assertEquals(window.to.getTime() - window.from.getTime(), 30 * DAY);
   const chosen = { from: new Date(now.getTime() - 3 * DAY), to: now };
@@ -75,7 +76,7 @@ Deno.test("a custom period with no range is last 30 days, never unbounded", () =
   );
 });
 
-Deno.test("a window at the limit passes and one day over does not", () => {
+test("a window at the limit passes and one day over does not", () => {
   const atLimit = {
     from: new Date(now.getTime() - USAGE_MAX_PERIOD_DAYS * DAY),
     to: now,
@@ -100,7 +101,7 @@ Deno.test("a window at the limit passes and one day over does not", () => {
   );
 });
 
-Deno.test("money adds exactly, not the way floats do", () => {
+test("money adds exactly, not the way floats do", () => {
   // 0.1 + 0.2 is the smallest case that floats get wrong; a total that says
   // 0.30000000000000004 is a total nobody trusts.
   assertEquals(addDecimalStrings("0.1", "0.2"), "0.3");
@@ -110,7 +111,7 @@ Deno.test("money adds exactly, not the way floats do", () => {
   assertEquals(addDecimalStrings("0", "0"), "0");
 });
 
-Deno.test("money keeps every digit the server sent", () => {
+test("money keeps every digit the server sent", () => {
   assertEquals(
     addDecimalStrings("1234567.123456", "0.000001"),
     "1234567.123457",
@@ -121,7 +122,7 @@ Deno.test("money keeps every digit the server sent", () => {
   assertEquals(addDecimalStrings("-1.5", "0.5"), "-1");
 });
 
-Deno.test("money is shown with its unit", () => {
+test("money is shown with its unit", () => {
   assertEquals(usd("12.40", less), "$12.40");
   // Two places always: "$41.5" beside "$500" makes a reader compare digits
   // that are not in the same column, and "$0" is not a figure anyone quotes.
@@ -146,7 +147,7 @@ Deno.test("money is shown with its unit", () => {
   assertEquals(usd("-0.000000", less), "$0.00");
 });
 
-Deno.test("a provider id is not a name, and an unknown id stays itself", () => {
+test("a provider id is not a name, and an unknown id stays itself", () => {
   assertEquals(providerName("anthropic"), "Anthropic");
   assertEquals(providerName("openai"), "OpenAI");
   // A provider this page has no name for keeps its own id. A guessed company
@@ -154,7 +155,7 @@ Deno.test("a provider id is not a name, and an unknown id stays itself", () => {
   assertEquals(providerName("acme-inference"), "acme-inference");
 });
 
-Deno.test("a billing route reads as words, and an unknown one as itself", () => {
+test("a billing route reads as words, and an unknown one as itself", () => {
   assertEquals(billingKey("api"), "installation.usage.billing.payPerUse");
   assertEquals(
     billingKey("subscription"),
@@ -164,7 +165,7 @@ Deno.test("a billing route reads as words, and an unknown one as itself", () => 
   assertEquals(billingKey("credits"), null);
 });
 
-Deno.test("a count of records is a phrase, not a number", () => {
+test("a count of records is a phrase, not a number", () => {
   // The words come from the catalogue; this only picks which row of it, so a
   // language that inflects for one or many is not handed an English rule.
   assertEquals(recordKey(0), "installation.usage.records.other");
@@ -172,7 +173,7 @@ Deno.test("a count of records is a phrase, not a number", () => {
   assertEquals(recordKey(14), "installation.usage.records.other");
 });
 
-Deno.test("no receipt is a dash and a reason, never a zero", () => {
+test("no receipt is a dash and a reason, never a zero", () => {
   const summary = (knownCostUsd: string) =>
     ({ knownCostUsd }) as Parameters<typeof confirmedFigure>[0];
   assertEquals(confirmedFigure(summary("0")), {
@@ -191,7 +192,7 @@ Deno.test("no receipt is a dash and a reason, never a zero", () => {
   assertEquals(confirmedFigure(null), { value: "—", noReceipts: false });
 });
 
-Deno.test("the provider table sums in the table, and the total is a row", () => {
+test("the provider table sums in the table, and the total is a row", () => {
   const rows = providerRows([
     {
       provider: "anthropic",
@@ -244,7 +245,7 @@ Deno.test("the provider table sums in the table, and the total is a row", () => 
   assertEquals(total.subscription, false);
 });
 
-Deno.test("subtracting money is exact: what is left of a limit, to the micro-dollar", () => {
+test("subtracting money is exact: what is left of a limit, to the micro-dollar", () => {
   assertEquals(subtractDecimalStrings("20.00", "12.40"), "7.6");
   assertEquals(subtractDecimalStrings("1", "0.000001"), "0.999999");
   assertEquals(subtractDecimalStrings("0.004", "0.001"), "0.003");
@@ -255,7 +256,7 @@ Deno.test("subtracting money is exact: what is left of a limit, to the micro-dol
   assertEquals(subtractDecimalStrings("-1", "-2"), "1");
 });
 
-Deno.test("a negative zero and padding around a figure do not change the arithmetic", () => {
+test("a negative zero and padding around a figure do not change the arithmetic", () => {
   assertEquals(subtractDecimalStrings("5", "-0"), "5");
   assertEquals(subtractDecimalStrings("-0", "0"), "0");
   assertEquals(subtractDecimalStrings("0", "-0"), "0");
@@ -263,7 +264,7 @@ Deno.test("a negative zero and padding around a figure do not change the arithme
   assertEquals(subtractDecimalStrings("5.10", "-2.40"), "7.5");
 });
 
-Deno.test("comparing money says less, equal or more without rounding", () => {
+test("comparing money says less, equal or more without rounding", () => {
   assertEquals(compareDecimalStrings("12.40", "20.00"), -1);
   assertEquals(compareDecimalStrings("20", "12.4"), 1);
   assertEquals(compareDecimalStrings("1", "1.000000"), 0);
@@ -274,7 +275,7 @@ Deno.test("comparing money says less, equal or more without rounding", () => {
   assertEquals(compareDecimalStrings("-2", "-1"), -1);
 });
 
-Deno.test("money groups and separates by the reader's locale, never always as en-US", () => {
+test("money groups and separates by the reader's locale, never always as en-US", () => {
   const less = (smallest: string) => `Less than ${smallest}`;
   assertEquals(usd("1234.5", less, "de-DE").replace(/\s/g, " "), "1.234,50 $");
   assertEquals(usd("1234.5", less, "en-US"), "$1,234.50");
@@ -285,7 +286,7 @@ Deno.test("money groups and separates by the reader's locale, never always as en
   );
 });
 
-Deno.test("a custom window is whole days, and a reversed or incomplete one is told apart", () => {
+test("a custom window is whole days, and a reversed or incomplete one is told apart", () => {
   const window = customWindow("2026-10-01", "2026-10-10")!;
   assertEquals(window.from.getDate(), 1);
   assertEquals(window.to.getDate(), 10);

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   operationFor,
   reportsFailure,
@@ -21,7 +22,7 @@ function recorder() {
 const failing = { kind: "network" };
 const protectedKey = ["protected", 1, "org-1", "tasks.list", { page: 2 }];
 
-Deno.test("a query key yields its operation and never an input", () => {
+test("a query key yields its operation and never an input", () => {
   assertEquals(operationFor(protectedKey), "tasks.list");
   assertEquals(operationFor(["public", "health", "ready"]), "health");
   assertEquals(
@@ -39,7 +40,7 @@ Deno.test("a query key yields its operation and never an input", () => {
   );
 });
 
-Deno.test("an unnamed or implausible operation stays unknown", () => {
+test("an unnamed or implausible operation stays unknown", () => {
   assertEquals(operationFor(["protected", 7, "org-1"]), "unknown");
   assertEquals(
     operationFor(["protected", 7, "org-1", "Tasks.List"]),
@@ -49,7 +50,7 @@ Deno.test("an unnamed or implausible operation stays unknown", () => {
   assertEquals(operationFor(["public", 42]), "unknown");
 });
 
-Deno.test("an expected failure opts out of the report", () => {
+test("an expected failure opts out of the report", () => {
   assertEquals(reportsFailure(undefined), true);
   assertEquals(reportsFailure({}), true);
   assertEquals(reportsFailure({ report: true }), true);
@@ -57,7 +58,7 @@ Deno.test("an expected failure opts out of the report", () => {
   assertEquals(reportsFailure("report: false"), true);
 });
 
-Deno.test("a failed protected query is reported once with its operation", async () => {
+test("a failed protected query is reported once with its operation", async () => {
   const { client, failures } = recorder();
   await client.fetchQuery({
     queryKey: protectedKey,
@@ -71,7 +72,7 @@ Deno.test("a failed protected query is reported once with its operation", async 
   }]);
 });
 
-Deno.test("a mutation reports the key it declares", async () => {
+test("a mutation reports the key it declares", async () => {
   const { client, failures } = recorder();
   const mutation = client.getMutationCache().build(client, {
     mutationKey: ["connectedClients.revoke"],
@@ -85,7 +86,7 @@ Deno.test("a mutation reports the key it declares", async () => {
   }]);
 });
 
-Deno.test("an opt-out holds for queries and mutations", async () => {
+test("an opt-out holds for queries and mutations", async () => {
   const { client, failures } = recorder();
   await client.fetchQuery({
     queryKey: protectedKey,
@@ -102,7 +103,7 @@ Deno.test("an opt-out holds for queries and mutations", async () => {
   assertEquals(failures, []);
 });
 
-Deno.test("an observer that declines the error still reports from the cache", async () => {
+test("an observer that declines the error still reports from the cache", async () => {
   const { client, failures } = recorder();
   const observer = new QueryObserver(client, {
     queryKey: protectedKey,
@@ -120,7 +121,7 @@ Deno.test("an observer that declines the error still reports from the cache", as
   assertEquals(failures[0]?.operation, "tasks.list");
 });
 
-Deno.test("an observer that rethrows keeps the single channel", async () => {
+test("an observer that rethrows keeps the single channel", async () => {
   const { client, failures } = recorder();
   const observer = new QueryObserver(client, {
     queryKey: protectedKey,
@@ -191,7 +192,7 @@ function mutationCallBodies(source: string): string[] {
   return bodies;
 }
 
-Deno.test("every application mutation declares the operation it reports", async () => {
+test("every application mutation declares the operation it reports", async () => {
   const unnamed: string[] = [];
   let checked = 0;
   for await (const { path, source } of typescriptSources(webSource)) {
@@ -212,7 +213,7 @@ Deno.test("every application mutation declares the operation it reports", async 
   assertEquals(checked > 0, true, "found no useMutation calls to check");
 });
 
-Deno.test("the mutation scan rejects a keyless hook and reads real options", () => {
+test("the mutation scan rejects a keyless hook and reads real options", () => {
   assertEquals(
     mutationCallBodies("const a = useMutation({ mutationFn: f });").length,
     1,

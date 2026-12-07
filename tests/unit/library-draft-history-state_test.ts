@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   changesBetween,
   historyEntries,
@@ -9,7 +10,7 @@ const research = { id: "research", uses: "rpi.research" };
 const implement = { id: "implement", uses: "harness.implement" };
 const review = { id: "review", uses: "review.independent" };
 
-Deno.test("a step only one side has is added or removed; a step with other content is changed", () => {
+test("a step only one side has is added or removed; a step with other content is changed", () => {
   assertEquals(
     changesBetween(spec(research), spec(research, implement)).map((one) => [
       one.kind,
@@ -33,7 +34,7 @@ Deno.test("a step only one side has is added or removed; a step with other conte
   );
 });
 
-Deno.test("moving a step is not a change to the step, and equal drafts have no changes", () => {
+test("moving a step is not a change to the step, and equal drafts have no changes", () => {
   assertEquals(
     changesBetween(spec(research, implement), spec(implement, research)),
     [],
@@ -41,7 +42,7 @@ Deno.test("moving a step is not a change to the step, and equal drafts have no c
   assertEquals(changesBetween(spec(research), spec(research)), []);
 });
 
-Deno.test("steps inside a group count one by one, and the group's own settings are one change", () => {
+test("steps inside a group count one by one, and the group's own settings are one change", () => {
   const group = (...steps: Record<string, unknown>[]) => ({
     id: "loop",
     steps,
@@ -83,7 +84,7 @@ const revision = (
   replacedAt,
 });
 
-Deno.test("each row compares what it replaced with what replaced it; the newest meets the current draft", () => {
+test("each row compares what it replaced with what replaced it; the newest meets the current draft", () => {
   const entries = historyEntries(
     [
       revision("r2", "d2", [research, implement], "2026-02-02T00:00:00.000Z"),
@@ -98,7 +99,7 @@ Deno.test("each row compares what it replaced with what replaced it; the newest 
   assertEquals(entries.map((one) => one.undone), [null, null]);
 });
 
-Deno.test("a row that put back the content from before the change before it is an undo of that change", () => {
+test("a row that put back the content from before the change before it is an undo of that change", () => {
   const entries = historyEntries(
     [
       revision("r2", "d2", [research, implement], "2026-02-02T00:00:00.000Z"),
@@ -113,7 +114,7 @@ Deno.test("a row that put back the content from before the change before it is a
   assertEquals(entries[1]?.undone, null);
 });
 
-Deno.test("the newest row takes its origin from the draft that replaced it", () => {
+test("the newest row takes its origin from the draft that replaced it", () => {
   const entries = historyEntries(
     [revision("r1", "d1", [research], "2026-02-01T00:00:00.000Z")],
     {
@@ -139,7 +140,7 @@ Deno.test("the newest row takes its origin from the draft that replaced it", () 
   assertEquals(person[0]?.origin, { kind: "person", conversationId: null });
 });
 
-Deno.test("a row takes its origin from the content that replaced it: the next newer revision, or the draft for the newest", () => {
+test("a row takes its origin from the content that replaced it: the next newer revision, or the draft for the newest", () => {
   const proposed = {
     ...revision("r2", "d2", [research, implement], "2026-02-02T00:00:00.000Z"),
     originKind: "edit_proposal" as const,
@@ -155,7 +156,7 @@ Deno.test("a row takes its origin from the content that replaced it: the next ne
   ]);
 });
 
-Deno.test("an unnamed team or repeat is labelled by its block word", () => {
+test("an unnamed team or repeat is labelled by its block word", () => {
   const changes = changesBetween({ steps: [] }, {
     steps: [
       {
@@ -171,7 +172,7 @@ Deno.test("an unnamed team or repeat is labelled by its block word", () => {
   ]);
 });
 
-Deno.test("an unnamed group, choice or plan approval is labelled by its block word", () => {
+test("an unnamed group, choice or plan approval is labelled by its block word", () => {
   const changes = changesBetween({ steps: [] }, {
     steps: [
       { id: "group", steps: [research] },

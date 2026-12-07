@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { JobAttemptRead } from "../../apps/web/src/api/client.ts";
 import { runOutcomeState } from "../../apps/web/src/pages/run-outcome.ts";
 const attempt: JobAttemptRead = {
@@ -27,7 +28,7 @@ const attempt: JobAttemptRead = {
     usage: null,
   },
 };
-Deno.test("run state never infers quota, exit or review from a result status", () => {
+test("run state never infers quota, exit or review from a result status", () => {
   assertEquals(runOutcomeState(attempt), "running");
   assertEquals(runOutcomeState(undefined), "unknown");
   assertEquals(
@@ -48,7 +49,7 @@ Deno.test("run state never infers quota, exit or review from a result status", (
     "completed",
   );
 });
-Deno.test("explicit machine reason codes drive quota, timeout and lease-loss notices", () => {
+test("explicit machine reason codes drive quota, timeout and lease-loss notices", () => {
   assertEquals(
     runOutcomeState({
       ...attempt,
@@ -77,7 +78,7 @@ Deno.test("explicit machine reason codes drive quota, timeout and lease-loss not
     "lost-lease",
   );
 });
-Deno.test("cancellation stays pending until termination is explicitly confirmed", () => {
+test("cancellation stays pending until termination is explicitly confirmed", () => {
   const canceled: JobAttemptRead = {
     ...attempt,
     status: "canceled",
@@ -110,7 +111,7 @@ Deno.test("cancellation stays pending until termination is explicitly confirmed"
     "canceled",
   );
 });
-Deno.test("explicit process exit evidence remains distinct from completion", () => {
+test("explicit process exit evidence remains distinct from completion", () => {
   assertEquals(
     runOutcomeState({
       ...attempt,

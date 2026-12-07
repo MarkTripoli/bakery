@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   caseNames,
   compareGroupOf,
@@ -26,14 +27,14 @@ const row = (
   right,
 });
 
-Deno.test("a pair is grouped by what happened to the case between the runs", () => {
+test("a pair is grouped by what happened to the case between the runs", () => {
   assertEquals(compareGroupOf("passed", "failed"), "nowFailing");
   assertEquals(compareGroupOf("failed", "passed"), "nowPassing");
   assertEquals(compareGroupOf("failed", "failed"), "stillFailing");
   assertEquals(compareGroupOf("passed", "passed"), "passingBoth");
 });
 
-Deno.test("a pair with a side that was never measured is never called passing or failing", () => {
+test("a pair with a side that was never measured is never called passing or failing", () => {
   for (
     const state of [
       "error",
@@ -49,7 +50,7 @@ Deno.test("a pair with a side that was never measured is never called passing or
   }
 });
 
-Deno.test("grouping keeps every row in exactly one group", () => {
+test("grouping keeps every row in exactly one group", () => {
   const rows = [
     row("a", "passed", "failed"),
     row("b", "failed", "passed"),
@@ -65,7 +66,7 @@ Deno.test("grouping keeps every row in exactly one group", () => {
   assertEquals(groups.passingBoth.map((r) => r.caseId), ["e"]);
 });
 
-Deno.test("a rate that is not a whole percent never rounds to 0 or 100", () => {
+test("a rate that is not a whole percent never rounds to 0 or 100", () => {
   assertEquals(percentOf(0.996), 99);
   assertEquals(percentOf(0.004), 1);
   assertEquals(percentOf(1), 100);
@@ -73,7 +74,7 @@ Deno.test("a rate that is not a whole percent never rounds to 0 or 100", () => {
   assertEquals(percentOf(0.8), 80);
 });
 
-Deno.test("a measure reads its change from the percents shown, and an unmeasured side has none", () => {
+test("a measure reads its change from the percents shown, and an unmeasured side has none", () => {
   const measures = compareMeasures({
     measures: [
       {
@@ -121,7 +122,7 @@ Deno.test("a measure reads its change from the percents shown, and an unmeasured
   assertEquals(measures[2].change, { kind: "same" });
 });
 
-Deno.test("the cases both runs have are counted once however many scorers measured them", () => {
+test("the cases both runs have are counted once however many scorers measured them", () => {
   assertEquals(
     sharedCaseCount({
       cases: [
@@ -134,7 +135,7 @@ Deno.test("the cases both runs have are counted once however many scorers measur
   );
 });
 
-Deno.test("a refused pair carries one reason, and a compatible pair has none", () => {
+test("a refused pair carries one reason, and a compatible pair has none", () => {
   assertEquals(compareRefusal({ compatible: true, reason: null }), null);
   assertEquals(
     compareRefusal({ compatible: false, reason: "different_scorer_version" }),
@@ -142,7 +143,7 @@ Deno.test("a refused pair carries one reason, and a compatible pair has none", (
   );
 });
 
-Deno.test("two versions of one named thing read as one title, anything else as two", () => {
+test("two versions of one named thing read as one title, anything else as two", () => {
   const run = (
     definitionId: string,
     version: number | null,
@@ -173,7 +174,7 @@ Deno.test("two versions of one named thing read as one title, anything else as t
   );
 });
 
-Deno.test("only runs that are waiting or running are live", () => {
+test("only runs that are waiting or running are live", () => {
   assertEquals(
     liveSides({ state: "running" }, { state: "succeeded" } as never),
     ["left"],
@@ -188,7 +189,7 @@ Deno.test("only runs that are waiting or running are live", () => {
   );
 });
 
-Deno.test("the picker puts runs of the same set first and never offers the run itself", () => {
+test("the picker puts runs of the same set first and never offers the run itself", () => {
   const current = {
     id: "r0",
     datasetDigest: "d1",
@@ -204,14 +205,14 @@ Deno.test("the picker puts runs of the same set first and never offers the run i
   assertEquals(sections.otherSet.map((r) => r.id), ["r2"]);
 });
 
-Deno.test("the older run is always the left side of the comparison", () => {
+test("the older run is always the left side of the comparison", () => {
   const current = { id: "new", createdAt: "2026-11-30T10:00:00Z" };
   const older = { id: "old", createdAt: "2026-11-29T10:00:00Z" };
   assertEquals(olderFirst(current, older), { id: "old", other: "new" });
   assertEquals(olderFirst(older, current), { id: "old", other: "new" });
 });
 
-Deno.test("case names are looked up by case id", () => {
+test("case names are looked up by case id", () => {
   assertEquals(
     caseNames([{ caseId: "a", caseName: "Refund" }, {
       caseId: "b",

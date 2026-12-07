@@ -1,18 +1,19 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   byName,
   definitionBadge,
   libraryTab,
 } from "../../apps/web/src/pages/library/library-state.ts";
 
-Deno.test("the tab is Agents only when asked for, otherwise Workflows", () => {
+test("the tab is Agents only when asked for, otherwise Workflows", () => {
   assertEquals(libraryTab("agents"), "agents");
   assertEquals(libraryTab("workflows"), "workflows");
   assertEquals(libraryTab(undefined), "workflows");
   assertEquals(libraryTab("anything else"), "workflows");
 });
 
-Deno.test("a turned-off definition is Turned off whatever its version; no version in use is its own badge", () => {
+test("a turned-off definition is Turned off whatever its version; no version in use is its own badge", () => {
   assertEquals(
     definitionBadge({ enabled: true, activeVersionId: "v1" }),
     "inUse",
@@ -31,7 +32,7 @@ Deno.test("a turned-off definition is Turned off whatever its version; no versio
   );
 });
 
-Deno.test("definitions are listed in name order, ties by id, without changing the input", () => {
+test("definitions are listed in name order, ties by id, without changing the input", () => {
   const rows = [
     { id: "b", name: "Beta" },
     { id: "a2", name: "Alpha" },

@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { pluginPageDocumentUrl } from "../../apps/web/src/pages/plugins/page-url.ts";
 
-Deno.test("the frame's address carries the render inputs and the organization", () => {
+test("the frame's address carries the render inputs and the organization", () => {
   assertEquals(
     pluginPageDocumentUrl("inst-1", "release-checklist", "org-1", {
       theme: "dark",
@@ -12,7 +13,7 @@ Deno.test("the frame's address carries the render inputs and the organization", 
   );
 });
 
-Deno.test("an id cannot add a path segment or a query value of its own", () => {
+test("an id cannot add a path segment or a query value of its own", () => {
   const url = pluginPageDocumentUrl("a/../b", "p?x=1", "o&theme=light", {
     theme: "light",
     locale: "en",

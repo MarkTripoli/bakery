@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   laneBudgetMs,
   MINUTE,
@@ -8,19 +9,19 @@ import {
 // #559: a browser test's whole-test budget is written for a fast host and
 // scaled for the slow CI hosts in one place, so no spec holds a bare number.
 
-Deno.test("a budget is unchanged outside CI", () => {
+test("a budget is unchanged outside CI", () => {
   assertEquals(laneBudgetMs(90_000, {}), 90_000);
   assertEquals(laneBudgetMs(3 * MINUTE, {}), 180_000);
 });
 
-Deno.test("a budget is scaled by the slowest measured host in CI", () => {
+test("a budget is scaled by the slowest measured host in CI", () => {
   assertEquals(SLOW_HOST_FACTOR, 2.1);
   assertEquals(laneBudgetMs(100_000, { CI: "true" }), 210_000);
   // Rounded up, never down to a budget shorter than the scaled one.
   assertEquals(laneBudgetMs(45_001, { CI: "true" }), 94_503);
 });
 
-Deno.test("BAKERY_TEST_TIME_SCALE overrides the scale, and a bad value is ignored", () => {
+test("BAKERY_TEST_TIME_SCALE overrides the scale, and a bad value is ignored", () => {
   assertEquals(
     laneBudgetMs(60_000, { CI: "true", BAKERY_TEST_TIME_SCALE: "3" }),
     180_000,

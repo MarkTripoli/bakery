@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import { createTranslator } from "@bakery/i18n";
 import {
   durationText,
@@ -9,24 +10,24 @@ import { readFile } from "node:fs/promises";
 
 const t = createTranslator({ locale: "en" });
 
-Deno.test("durationText writes minutes and zero-padded seconds", () => {
+test("durationText writes minutes and zero-padded seconds", () => {
   assertEquals(durationText(6_000), "0:06");
   assertEquals(durationText(30_000), "0:30");
   assertEquals(durationText(125_400), "2:05");
 });
 
-Deno.test("moneyText rounds to the cent and words a sub-cent amount", () => {
+test("moneyText rounds to the cent and words a sub-cent amount", () => {
   assertEquals(moneyText(t, "3.100000"), "$3.10");
   assertEquals(moneyText(t, "1234.5"), "$1,234.50");
   assertStringIncludes(moneyText(t, "0.004"), "Less than");
 });
 
-Deno.test("spendShare is the spent fraction of the cap and zero without a cap", () => {
+test("spendShare is the spent fraction of the cap and zero without a cap", () => {
   assertEquals(spendShare({ spentUsd: "5.000000", capUsd: "20.000000" }), 0.25);
   assertEquals(spendShare({ spentUsd: "5.000000", capUsd: "0" }), 0);
 });
 
-Deno.test("no component module defines the formatters and every user imports the shared one", async () => {
+test("no component module defines the formatters and every user imports the shared one", async () => {
   const root = new URL("../../apps/web/src/pages/", import.meta.url);
   const read = (path: string) => readFile(new URL(path, root), "utf8");
   const panel = await read("task-media/RunMediaPanel.tsx");

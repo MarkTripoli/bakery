@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   agentBindings,
   canUse,
@@ -12,7 +13,7 @@ import {
 const version = (id: string, revision: number, status: string) =>
   ({ id, revision, status }) as never;
 
-Deno.test("a version is draft or retired by its status, in use when it is the one the workflow points at, else published", () => {
+test("a version is draft or retired by its status, in use when it is the one the workflow points at, else published", () => {
   assertEquals(
     versionState({ id: "a", status: "draft" } as never, "a", true),
     "draft",
@@ -39,7 +40,7 @@ Deno.test("a version is draft or retired by its status, in use when it is the on
   );
 });
 
-Deno.test("the version a turned-off workflow points at is paused, not in use; other states do not change", () => {
+test("the version a turned-off workflow points at is paused, not in use; other states do not change", () => {
   assertEquals(
     versionState({ id: "a", status: "published" } as never, "a", false),
     "paused",
@@ -58,14 +59,14 @@ Deno.test("the version a turned-off workflow points at is paused, not in use; ot
   );
 });
 
-Deno.test("only a published version that is not in use can be used", () => {
+test("only a published version that is not in use can be used", () => {
   assertEquals(canUse({ id: "b", status: "published" } as never, "a"), true);
   assertEquals(canUse({ id: "a", status: "published" } as never, "a"), false);
   assertEquals(canUse({ id: "c", status: "draft" } as never, "a"), false);
   assertEquals(canUse({ id: "d", status: "retired" } as never, "a"), false);
 });
 
-Deno.test("versions are newest first, and the page opens on the one in use, else the newest published, else the newest", () => {
+test("versions are newest first, and the page opens on the one in use, else the newest published, else the newest", () => {
   const all = [
     version("v1", 1, "retired"),
     version("v3", 3, "published"),
@@ -79,7 +80,7 @@ Deno.test("versions are newest first, and the page opens on the one in use, else
   assertEquals(defaultVersion([], null), null);
 });
 
-Deno.test("steps are read in order with the agent version a step names, else the workflow's binding for its action", () => {
+test("steps are read in order with the agent version a step names, else the workflow's binding for its action", () => {
   const steps = stepsOf({
     normalizedSpec: {
       kind: "fixed",
@@ -106,7 +107,7 @@ Deno.test("steps are read in order with the agent version a step names, else the
   assertEquals(stepsOf({ normalizedSpec: { steps: "nope" } } as never), []);
 });
 
-Deno.test("an agent version resolves to its agent's name and its number", () => {
+test("an agent version resolves to its agent's name and its number", () => {
   const found = agentBindings(
     [{ id: "a1", name: "Code writer" }, {
       id: "a2",
@@ -122,7 +123,7 @@ Deno.test("an agent version resolves to its agent's name and its number", () => 
   assertEquals(found.get("missing"), undefined);
 });
 
-Deno.test("an exported file is named for the workflow's slug and the version, safely", () => {
+test("an exported file is named for the workflow's slug and the version, safely", () => {
   assertEquals(exportFileName("release-train", 3), "release-train-v3.yaml");
   assertEquals(exportFileName("a b/c", 1), "a-b-c-v1.yaml");
   assertEquals(exportFileName("", 2), "workflow-v2.yaml");

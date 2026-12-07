@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   deriveWorkspaceRequirement,
   isWorkTypeLabel,
@@ -12,7 +13,7 @@ import {
 // never branches on, and step defaults come from a project-level scope profile
 // rather than a repository profile.
 
-Deno.test("a workflow whose steps declare no workspace needs none", () => {
+test("a workflow whose steps declare no workspace needs none", () => {
   const requirement = deriveWorkspaceRequirement([
     { uses: "workflow.noop" },
     { uses: "task.brief", with: { brief: "$input.brief" } },
@@ -22,7 +23,7 @@ Deno.test("a workflow whose steps declare no workspace needs none", () => {
   assertEquals(requirement.reason, "no_step_declares_a_workspace");
 });
 
-Deno.test("a step requiring git makes the run need a workspace", () => {
+test("a step requiring git makes the run need a workspace", () => {
   const requirement = deriveWorkspaceRequirement([
     { uses: "workflow.noop" },
     { uses: "harness.implement", requires: ["git"] },
@@ -31,7 +32,7 @@ Deno.test("a step requiring git makes the run need a workspace", () => {
   assertEquals(requirement.reason, "a_step_requires_a_workspace");
 });
 
-Deno.test("a step naming a workspace alias contributes that workspace", () => {
+test("a step naming a workspace alias contributes that workspace", () => {
   const requirement = deriveWorkspaceRequirement([
     { uses: "tool.call", workspace: { name: "media", access: "write" } },
   ]);
@@ -41,7 +42,7 @@ Deno.test("a step naming a workspace alias contributes that workspace", () => {
   ]);
 });
 
-Deno.test("a workspace backed by a folder needs no repository", () => {
+test("a workspace backed by a folder needs no repository", () => {
   const steps = [
     { uses: "tool.call", workspace: { name: "raw_footage", access: "write" } },
   ];
@@ -60,7 +61,7 @@ Deno.test("a workspace backed by a folder needs no repository", () => {
   );
 });
 
-Deno.test("one read and one write mount of a name keep the writable access", () => {
+test("one read and one write mount of a name keep the writable access", () => {
   const requirement = deriveWorkspaceRequirement([
     { uses: "tool.call", workspace: { name: "media", access: "read" } },
     { uses: "tool.call", workspace: { name: "media", access: "write" } },
@@ -70,7 +71,7 @@ Deno.test("one read and one write mount of a name keep the writable access", () 
   ]);
 });
 
-Deno.test("workspace declarations are ordered by name, not appearance", () => {
+test("workspace declarations are ordered by name, not appearance", () => {
   const requirement = deriveWorkspaceRequirement([
     { uses: "tool.call", workspace: { name: "zeta", access: "read" } },
     { uses: "tool.call", workspace: { name: "alpha", access: "write" } },
@@ -81,7 +82,7 @@ Deno.test("workspace declarations are ordered by name, not appearance", () => {
   );
 });
 
-Deno.test("nested steps are inspected, not only the top level", () => {
+test("nested steps are inspected, not only the top level", () => {
   const requirement = deriveWorkspaceRequirement([
     {
       uses: "workflow.noop",
@@ -91,7 +92,7 @@ Deno.test("nested steps are inspected, not only the top level", () => {
   assert(requirement.required);
 });
 
-Deno.test("a pack predicate is asked about every step inside branch, repeat and parallel lanes", () => {
+test("a pack predicate is asked about every step inside branch, repeat and parallel lanes", () => {
   const seen: string[] = [];
   const requirement = deriveWorkspaceRequirement([
     {
@@ -129,7 +130,7 @@ Deno.test("a pack predicate is asked about every step inside branch, repeat and 
   assertEquals(requirement.reason, "a_step_requires_a_workspace");
 });
 
-Deno.test("a malformed workspace declaration is refused, not ignored", () => {
+test("a malformed workspace declaration is refused, not ignored", () => {
   for (
     const workspace of [
       { access: "read" },
@@ -154,7 +155,7 @@ Deno.test("a malformed workspace declaration is refused, not ignored", () => {
   }
 });
 
-Deno.test("work types are organization labels the kernel does not branch on", () => {
+test("work types are organization labels the kernel does not branch on", () => {
   // The four software-delivery labels stay valid defaults.
   for (const label of ["feature", "bug", "epic", "maintenance"]) {
     assert(isWorkTypeLabel(label), `${label} must stay a valid work type`);
@@ -179,7 +180,7 @@ Deno.test("work types are organization labels the kernel does not branch on", ()
   }
 });
 
-Deno.test("a project scope profile supplies the step defaults", () => {
+test("a project scope profile supplies the step defaults", () => {
   const defaults = resolveScopeProfileDefaults({
     organizationId: "00000000-0000-4000-8000-0000000000o1",
     applicationId: "00000000-0000-4000-8000-0000000000p1",
@@ -196,7 +197,7 @@ Deno.test("a project scope profile supplies the step defaults", () => {
   ]);
 });
 
-Deno.test("an absent project scope profile resolves to the empty baseline", () => {
+test("an absent project scope profile resolves to the empty baseline", () => {
   const defaults = resolveScopeProfileDefaults({
     organizationId: "00000000-0000-4000-8000-0000000000o1",
     applicationId: "00000000-0000-4000-8000-0000000000p1",
@@ -208,7 +209,7 @@ Deno.test("an absent project scope profile resolves to the empty baseline", () =
   assertEquals(defaults.rules, []);
 });
 
-Deno.test("a scope profile from another project is refused", () => {
+test("a scope profile from another project is refused", () => {
   try {
     resolveScopeProfileDefaults({
       organizationId: "00000000-0000-4000-8000-0000000000o1",
@@ -230,7 +231,7 @@ Deno.test("a scope profile from another project is refused", () => {
   throw new Error("a scope profile from another project must be refused");
 });
 
-Deno.test("a stored profile naming its own project supplies its defaults", () => {
+test("a stored profile naming its own project supplies its defaults", () => {
   const defaults = resolveScopeProfileDefaults({
     organizationId: "00000000-0000-4000-8000-0000000000o1",
     applicationId: "00000000-0000-4000-8000-0000000000p1",
@@ -246,7 +247,7 @@ Deno.test("a stored profile naming its own project supplies its defaults", () =>
   assertEquals(defaults.rules, [{ id: "no-secrets" }]);
 });
 
-Deno.test("the task picker offers the four labels and keeps a foreign one visible", async () => {
+test("the task picker offers the four labels and keeps a foreign one visible", async () => {
   const composer = await import(
     "../../packages/ui/src/atoms/task-composer-task-types.ts"
   );

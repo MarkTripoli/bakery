@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   agentNameKey,
   agentWaitOf,
@@ -14,13 +15,13 @@ const step = (id: string, status: StepStatus) => ({
   status,
 });
 
-Deno.test("a run with no wait reason is not waiting on an agent", () => {
+test("a run with no wait reason is not waiting on an agent", () => {
   assertEquals(agentWaitOf(undefined), null);
   assertEquals(agentWaitOf({ agentWaitReason: null }), null);
   assertEquals(agentWaitOf({}), null);
 });
 
-Deno.test("a run that waits carries its agent and machines", () => {
+test("a run that waits carries its agent and machines", () => {
   assertEquals(
     agentWaitOf({
       agentWaitReason: "agent_not_enabled",
@@ -31,14 +32,14 @@ Deno.test("a run that waits carries its agent and machines", () => {
   );
 });
 
-Deno.test("a wait without an agent or machines still reads as a wait", () => {
+test("a wait without an agent or machines still reads as a wait", () => {
   assertEquals(
     agentWaitOf({ agentWaitReason: "agent_not_enabled" }),
     { agentKey: null, machines: [] },
   );
 });
 
-Deno.test("the waiting step is the last one still open", () => {
+test("the waiting step is the last one still open", () => {
   const steps = [
     step("a", "completed"),
     step("b", "running"),
@@ -50,14 +51,14 @@ Deno.test("the waiting step is the last one still open", () => {
   assertEquals(waitingStepOf([]), null);
 });
 
-Deno.test("known agents get a name key and unknown ones get none", () => {
+test("known agents get a name key and unknown ones get none", () => {
   assertEquals(agentNameKey("claude_code"), "machines.agent.claude");
   assertEquals(agentNameKey("codex"), "machines.agent.codex");
   assertEquals(agentNameKey("acp:something"), null);
   assertEquals(agentNameKey(null), null);
 });
 
-Deno.test("only a stale settings version is a conflict", () => {
+test("only a stale settings version is a conflict", () => {
   assertEquals(
     turnOnFailureOf({
       kind: "problem",

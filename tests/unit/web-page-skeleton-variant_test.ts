@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { pageSkeletonVariantFor } from "../../apps/web/src/shell/page-skeleton-variant.ts";
 
 const cases: ReadonlyArray<readonly [string, string]> = [
@@ -26,7 +27,7 @@ const cases: ReadonlyArray<readonly [string, string]> = [
 ];
 
 for (const [path, variant] of cases) {
-  Deno.test(`${path} waits as a ${variant} skeleton`, () => {
+  test(`${path} waits as a ${variant} skeleton`, () => {
     assertEquals(pageSkeletonVariantFor(path), variant);
   });
 }

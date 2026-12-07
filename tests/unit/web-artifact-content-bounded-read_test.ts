@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   ARTIFACT_CONTENT_OVER_LIMIT_STATUS,
   createBakeryApiClient,
@@ -33,7 +34,7 @@ function client(response: () => Response) {
   });
 }
 
-Deno.test("an advertised length over the bound is cancelled before any read", async () => {
+test("an advertised length over the bound is cancelled before any read", async () => {
   const { body, state } = countingBody(8, 1024);
   const result = await client(() =>
     new Response(body, {
@@ -55,7 +56,7 @@ Deno.test("an advertised length over the bound is cancelled before any read", as
   assertEquals(state.pulled < 8 * 1024, true);
 });
 
-Deno.test("a stream that outgrows its advertised length is cancelled at the bound", async () => {
+test("a stream that outgrows its advertised length is cancelled at the bound", async () => {
   // The header claims 1 KiB; the stream keeps going. The bound still holds.
   const { body, state } = countingBody(1000, 1024);
   const result = await client(() =>

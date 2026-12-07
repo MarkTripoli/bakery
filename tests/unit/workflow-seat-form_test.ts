@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   fillOf,
   formOf,
@@ -32,7 +33,7 @@ const workflow: FormWorkflow = { id: "w1", versions: [v3, v2, v1] };
 const lookup = (id: string) => [v1, v2, v3].find((one) => one.id === id);
 const empty = { agentVersionId: null, role: "", call: null } as const;
 
-Deno.test("a seat filled by a workflow opens on that workflow and version", () => {
+test("a seat filled by a workflow opens on that workflow and version", () => {
   const form = formOf({
     kind: "workflow",
     agentVersionId: null,
@@ -44,7 +45,7 @@ Deno.test("a seat filled by a workflow opens on that workflow and version", () =
   assertEquals(form.inputs, { brief: { kind: "handoff" } });
 });
 
-Deno.test("a withdrawn version opens with no version chosen and says so", () => {
+test("a withdrawn version opens with no version chosen and says so", () => {
   const seed = {
     kind: "workflow",
     agentVersionId: null,
@@ -60,7 +61,7 @@ Deno.test("a withdrawn version opens with no version chosen and says so", () => 
   );
 });
 
-Deno.test("choosing a workflow picks its newest published version", () => {
+test("choosing a workflow picks its newest published version", () => {
   const form = pickWorkflow(
     { ...formOf({ kind: "agent", ...empty }, lookup), kind: "workflow" },
     workflow,
@@ -70,7 +71,7 @@ Deno.test("choosing a workflow picks its newest published version", () => {
   assertEquals(pickWorkflow(form, undefined).workflowId, "");
 });
 
-Deno.test("an input named like the handoff starts from the handoff", () => {
+test("an input named like the handoff starts from the handoff", () => {
   const v = version("v4", 4, [{
     name: "handoffNote",
     type: "string",
@@ -83,7 +84,7 @@ Deno.test("an input named like the handoff starts from the handoff", () => {
   assertEquals(form.inputs, { handoffNote: { kind: "handoff" } });
 });
 
-Deno.test("another version keeps the inputs it shares and says when it drops one", () => {
+test("another version keeps the inputs it shares and says when it drops one", () => {
   const start = withInput(
     withInput(
       pickWorkflow(formOf({ kind: "workflow", ...empty }, lookup), {
@@ -103,7 +104,7 @@ Deno.test("another version keeps the inputs it shares and says when it drops one
   assertEquals(pickVersion(moved.form, v2).updated, false);
 });
 
-Deno.test("a required input with no source stops the save, a fixed blank counts as none", () => {
+test("a required input with no source stops the save, a fixed blank counts as none", () => {
   const form = pickWorkflow(
     formOf({ kind: "workflow", ...empty }, lookup),
     workflow,
@@ -117,7 +118,7 @@ Deno.test("a required input with no source stops the save, a fixed blank counts 
   assertEquals(formProblems(filled, v2), []);
 });
 
-Deno.test("no workflow and no version are each their own problem", () => {
+test("no workflow and no version are each their own problem", () => {
   const form = formOf({ kind: "workflow", ...empty }, lookup);
   assertEquals(formProblems(form, undefined).map((one) => one.field), [
     "workflow",
@@ -131,7 +132,7 @@ Deno.test("no workflow and no version are each their own problem", () => {
   assertEquals(formProblems({ ...form, kind: "person" }, undefined), []);
 });
 
-Deno.test("a workflow fill keeps only declared, set inputs and types fixed values", () => {
+test("a workflow fill keeps only declared, set inputs and types fixed values", () => {
   const form = withFixedText(
     withInput(
       pickWorkflow(formOf({ kind: "workflow", ...empty }, lookup), workflow),
@@ -160,7 +161,7 @@ Deno.test("a workflow fill keeps only declared, set inputs and types fixed value
   );
 });
 
-Deno.test("agent and person fills carry what was typed", () => {
+test("agent and person fills carry what was typed", () => {
   const form = formOf({ kind: "agent", ...empty }, lookup);
   assertEquals(fillOf({ ...form, agent: "a-1" }, undefined), {
     kind: "agent",

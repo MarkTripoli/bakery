@@ -1,9 +1,10 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createBakeryApiClient } from "../../apps/web/src/api/client.ts";
 
 const ORG = "00000000-0000-4000-8000-0000000000a1";
 
-Deno.test("metrics reads carry the organization they were asked for", async () => {
+test("metrics reads carry the organization they were asked for", async () => {
   const seen: (string | null)[] = [];
   const fetchImpl = ((input: Request | URL | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);

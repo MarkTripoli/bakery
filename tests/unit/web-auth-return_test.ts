@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AUTH_RETURN_TO_KEY,
   consumeReturnTo,
@@ -24,7 +25,7 @@ function recordingStorage() {
   };
 }
 
-Deno.test("return path keeps one same-origin deep link", () => {
+test("return path keeps one same-origin deep link", () => {
   const storage = recordingStorage();
   assertEquals(
     rememberReturnTo(
@@ -43,7 +44,7 @@ Deno.test("return path keeps one same-origin deep link", () => {
   );
 });
 
-Deno.test("rememberDestination reassembles a TanStack ParsedLocation into a stored deep link", () => {
+test("rememberDestination reassembles a TanStack ParsedLocation into a stored deep link", () => {
   const storage = recordingStorage();
   assertEquals(
     rememberDestination(
@@ -70,7 +71,7 @@ Deno.test("rememberDestination reassembles a TanStack ParsedLocation into a stor
   );
 });
 
-Deno.test("protocol-relative and unavailable storage never store a target", () => {
+test("protocol-relative and unavailable storage never store a target", () => {
   const storage = recordingStorage();
   assertEquals(
     rememberReturnTo(
@@ -96,7 +97,7 @@ Deno.test("protocol-relative and unavailable storage never store a target", () =
   );
 });
 
-Deno.test("consumeReturnTo reads a stored target exactly once", () => {
+test("consumeReturnTo reads a stored target exactly once", () => {
   const storage = recordingStorage();
   storage.entries.set(AUTH_RETURN_TO_KEY, "/settings/appearance?tab=theme");
   assertEquals(consumeReturnTo(storage), "/settings/appearance?tab=theme");
@@ -104,14 +105,14 @@ Deno.test("consumeReturnTo reads a stored target exactly once", () => {
   assertEquals(consumeReturnTo(storage), null);
 });
 
-Deno.test("consumeReturnTo refuses a protocol-relative target and still clears it", () => {
+test("consumeReturnTo refuses a protocol-relative target and still clears it", () => {
   const storage = recordingStorage();
   storage.entries.set(AUTH_RETURN_TO_KEY, "//evil.example");
   assertEquals(consumeReturnTo(storage), null);
   assertEquals(storage.entries.has(AUTH_RETURN_TO_KEY), false);
 });
 
-Deno.test("consumeReturnTo tolerates an empty or unavailable storage", () => {
+test("consumeReturnTo tolerates an empty or unavailable storage", () => {
   const storage = recordingStorage();
   assertEquals(consumeReturnTo(storage), null);
   assertEquals(consumeReturnTo(null), null);
@@ -125,14 +126,14 @@ Deno.test("consumeReturnTo tolerates an empty or unavailable storage", () => {
   assertEquals(consumeReturnTo(failing), null);
 });
 
-Deno.test("consumeReturnTo refuses an absolute cross-origin target and still clears it", () => {
+test("consumeReturnTo refuses an absolute cross-origin target and still clears it", () => {
   const storage = recordingStorage();
   storage.entries.set(AUTH_RETURN_TO_KEY, "https://evil.example/x");
   assertEquals(consumeReturnTo(storage), null);
   assertEquals(storage.entries.has(AUTH_RETURN_TO_KEY), false);
 });
 
-Deno.test("the WHATWG backslash-as-slash trick is refused by remember and consume", () => {
+test("the WHATWG backslash-as-slash trick is refused by remember and consume", () => {
   const storage = recordingStorage();
   assertEquals(
     rememberReturnTo(
@@ -148,7 +149,7 @@ Deno.test("the WHATWG backslash-as-slash trick is refused by remember and consum
   assertEquals(storage.entries.has(AUTH_RETURN_TO_KEY), false);
 });
 
-Deno.test("postSignInDestination lets a public deep link win over the organization chooser", () => {
+test("postSignInDestination lets a public deep link win over the organization chooser", () => {
   const publicReturnTo = recordingStorage();
   publicReturnTo.entries.set(AUTH_RETURN_TO_KEY, "/invitations/abc-123");
   assertEquals(
@@ -180,7 +181,7 @@ Deno.test("postSignInDestination lets a public deep link win over the organizati
   assertEquals(selected.entries.has(AUTH_RETURN_TO_KEY), false);
 });
 
-Deno.test("only the exact desktop sign-in question is a return that leaves the app", () => {
+test("only the exact desktop sign-in question is a return that leaves the app", () => {
   const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
   assertEquals(
     isDesktopSignInReturn(`/api/desktop/sign-in?request=${id}`),
@@ -199,7 +200,7 @@ Deno.test("only the exact desktop sign-in question is a return that leaves the a
   ) assertEquals(isDesktopSignInReturn(target), false, target);
 });
 
-Deno.test("a stored desktop sign-in question wins after sign-in, even before an organization is chosen", () => {
+test("a stored desktop sign-in question wins after sign-in, even before an organization is chosen", () => {
   const storage = recordingStorage();
   const target =
     "/api/desktop/sign-in?request=0f8fad5b-d9cb-469f-a165-70867728950e";

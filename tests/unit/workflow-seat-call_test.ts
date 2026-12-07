@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   callOf,
   carriedInputs,
@@ -25,7 +26,7 @@ import { treeOf } from "../../apps/web/src/pages/library/workflow-tree.ts";
 
 const VERSION = "11111111-1111-4111-8111-111111111111";
 
-Deno.test("a seat call reads back as it was written", () => {
+test("a seat call reads back as it was written", () => {
   const written = {
     workflow: VERSION,
     with: {
@@ -43,7 +44,7 @@ Deno.test("a seat call reads back as it was written", () => {
   assertEquals(callOf(read!), written);
 });
 
-Deno.test("a value the editor cannot show is kept as it is", () => {
+test("a value the editor cannot show is kept as it is", () => {
   const written = {
     workflow: VERSION,
     with: { topic: "$input.topic", rows: [1] },
@@ -54,18 +55,18 @@ Deno.test("a value the editor cannot show is kept as it is", () => {
   assertEquals(callOf(read!), written);
 });
 
-Deno.test("a call with no workflow is not a seat call", () => {
+test("a call with no workflow is not a seat call", () => {
   assertEquals(readSeatCall({ slug: "x" }), null);
   assertEquals(readSeatCall(undefined), null);
 });
 
-Deno.test("a call with no inputs writes no with", () => {
+test("a call with no inputs writes no with", () => {
   assertEquals(callOf({ workflow: VERSION, inputs: {} }), {
     workflow: VERSION,
   });
 });
 
-Deno.test("sources of every kind round trip", () => {
+test("sources of every kind round trip", () => {
   for (
     const value of ["$handoff.summary", { file: "a.md" }, "text", 4, false]
   ) {
@@ -76,7 +77,7 @@ Deno.test("sources of every kind round trip", () => {
   }
 });
 
-Deno.test("declared inputs come from the version's inputs", () => {
+test("declared inputs come from the version's inputs", () => {
   assertEquals(
     declaredInputsOf({
       inputs: {
@@ -92,7 +93,7 @@ Deno.test("declared inputs come from the version's inputs", () => {
   assertEquals(declaredInputsOf(null), []);
 });
 
-Deno.test("an input named like the handoff starts from the handoff", () => {
+test("an input named like the handoff starts from the handoff", () => {
   const declared = declaredInputsOf({
     inputs: {
       handoffSummary: { type: "string", required: true },
@@ -108,7 +109,7 @@ Deno.test("an input named like the handoff starts from the handoff", () => {
   );
 });
 
-Deno.test("a new version drops inputs it no longer has", () => {
+test("a new version drops inputs it no longer has", () => {
   const declared = [{ name: "a", type: "string", required: false }];
   assertEquals(
     carriedInputs({ a: { kind: "handoff" }, b: { kind: "handoff" } }, declared),
@@ -120,7 +121,7 @@ Deno.test("a new version drops inputs it no longer has", () => {
   );
 });
 
-Deno.test("required inputs with no source are reported", () => {
+test("required inputs with no source are reported", () => {
   const declared = [
     { name: "a", type: "string", required: true },
     { name: "b", type: "string", required: true },
@@ -135,14 +136,14 @@ Deno.test("required inputs with no source are reported", () => {
   );
 });
 
-Deno.test("fixed text takes the type of the input", () => {
+test("fixed text takes the type of the input", () => {
   assertEquals(fixedValueOf("3", "integer"), 3);
   assertEquals(fixedValueOf("x", "integer"), "x");
   assertEquals(fixedValueOf("true", "boolean"), true);
   assertEquals(fixedValueOf("true", "string"), "true");
 });
 
-Deno.test("filling a seat swaps what fills it and keeps the rest", () => {
+test("filling a seat swaps what fills it and keeps the rest", () => {
   const seat = {
     id: "helper",
     name: "Helper",
@@ -180,7 +181,7 @@ Deno.test("filling a seat swaps what fills it and keeps the rest", () => {
   );
 });
 
-Deno.test("a seat wrapped in a step is filled inside the wrapper", () => {
+test("a seat wrapped in a step is filled inside the wrapper", () => {
   const seat = {
     step: { id: "helper", uses: "agent.freeform" },
     handsTo: ["done"],
@@ -194,7 +195,7 @@ Deno.test("a seat wrapped in a step is filled inside the wrapper", () => {
   );
 });
 
-Deno.test("a problem names the seat and the field it belongs to", () => {
+test("a problem names the seat and the field it belongs to", () => {
   const at = (code: string, path: string) => seatProblemOf({ code, path });
   assertEquals(
     at("route_seat_runs_itself", "steps/0/route/seats/1/call/workflow"),
@@ -225,7 +226,7 @@ Deno.test("a problem names the seat and the field it belongs to", () => {
   assertEquals(at("step_id_duplicate", "steps/0"), null);
 });
 
-Deno.test("problems are placed on the seat they name, by its id", () => {
+test("problems are placed on the seat they name, by its id", () => {
   const placed = seatProblemsOf([
     {
       code: "call_input_missing",
@@ -253,7 +254,7 @@ Deno.test("problems are placed on the seat they name, by its id", () => {
   }]);
 });
 
-Deno.test("a route's problems are grouped by seat", () => {
+test("a route's problems are grouped by seat", () => {
   const problem = (index: number) => ({
     index,
     field: "seat" as const,
@@ -268,7 +269,7 @@ Deno.test("a route's problems are grouped by seat", () => {
   assertEquals(at.get("a")?.length, 2);
 });
 
-Deno.test("a problem path leads back to the route it sits in", () => {
+test("a problem path leads back to the route it sits in", () => {
   assertEquals(routePathOf("steps/0/route/seats/1/call/workflow"), "steps/0");
   assertEquals(routePathOf("steps/2/steps/1/seats/0"), "steps/2/steps/1");
   assertEquals(routePathOf("steps/0"), null);
@@ -288,7 +289,7 @@ const definition = {
   }],
 };
 
-Deno.test("a seat edit fills the seat inside the route and nothing else", () => {
+test("a seat edit fills the seat inside the route and nothing else", () => {
   const node = treeOf(definition).nodes[0];
   const path = node?.kind === "group" && node.route ? [...node.route.path] : [];
   const state = editorReducer(editorStateOf([]), {
@@ -311,7 +312,7 @@ Deno.test("a seat edit fills the seat inside the route and nothing else", () => 
   assertEquals(state.past.length, 1);
 });
 
-Deno.test("the same seat edit twice leaves one undo step", () => {
+test("the same seat edit twice leaves one undo step", () => {
   const fill = { kind: "person", role: "Editor" } as const;
   const once = editorReducer(editorStateOf([]), {
     kind: "seat",
@@ -328,7 +329,7 @@ Deno.test("the same seat edit twice leaves one undo step", () => {
   assertEquals(twice, once);
 });
 
-Deno.test("a publish refusal names its issues by path and code", () => {
+test("a publish refusal names its issues by path and code", () => {
   const failure = {
     kind: "problem",
     problem: {

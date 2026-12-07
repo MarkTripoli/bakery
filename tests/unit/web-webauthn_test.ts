@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   base64urlToBuffer,
   bufferToBase64url,
@@ -19,7 +20,7 @@ function bufferOf(...values: number[]): ArrayBuffer {
   return new Uint8Array(values).buffer;
 }
 
-Deno.test("base64url round-trips every padding length without padding", () => {
+test("base64url round-trips every padding length without padding", () => {
   for (const sample of [[], [251], [251, 255], [251, 255, 190], [0, 1, 2, 3]]) {
     const encoded = bufferToBase64url(bufferOf(...sample));
     assert(!encoded.includes("="), "no padding");
@@ -31,7 +32,7 @@ Deno.test("base64url round-trips every padding length without padding", () => {
   assertEquals(bytes(base64urlToBuffer("-_8=")), [251, 255]);
 });
 
-Deno.test("creation options decode challenge, user.id and excludeCredentials ids", () => {
+test("creation options decode challenge, user.id and excludeCredentials ids", () => {
   const decoded = decodeCreationOptions({
     challenge: "AQID",
     rp: { name: "Bakery" },
@@ -53,7 +54,7 @@ Deno.test("creation options decode challenge, user.id and excludeCredentials ids
   assertEquals(decoded.excludeCredentials?.[1].type, "public-key");
 });
 
-Deno.test("request options decode challenge and allowCredentials ids", () => {
+test("request options decode challenge and allowCredentials ids", () => {
   const decoded = decodeRequestOptions({
     challenge: "AQID",
     allowCredentials: [{ id: "BwgJ", type: "public-key" }],
@@ -107,7 +108,7 @@ function containerReturning(value: unknown): {
   };
 }
 
-Deno.test("a created credential encodes unpadded with id equal to rawId and transports passed through", async () => {
+test("a created credential encodes unpadded with id equal to rawId and transports passed through", async () => {
   const { container, calls } = containerReturning(
     fakeCredential(["internal", "hybrid"]),
   );
@@ -128,7 +129,7 @@ Deno.test("a created credential encodes unpadded with id equal to rawId and tran
   assert(!JSON.stringify(json).includes("="), "no padded base64url anywhere");
 });
 
-Deno.test("a credential without getTransports reports no transports", async () => {
+test("a credential without getTransports reports no transports", async () => {
   const { container } = containerReturning(fakeCredential(null));
   const json = await createPasskeyCredential({
     challenge: "AQID",
@@ -137,7 +138,7 @@ Deno.test("a credential without getTransports reports no transports", async () =
   assertEquals((json.response as Record<string, unknown>).transports, []);
 });
 
-Deno.test("an assertion encodes signature and user handle", async () => {
+test("an assertion encodes signature and user handle", async () => {
   const { container } = containerReturning({
     id: "x",
     rawId: bufferOf(1, 2, 3),
@@ -166,7 +167,7 @@ function namedError(name: string): Error {
   return error;
 }
 
-Deno.test("dismissing the prompt is canceled, missing support is unsupported", async () => {
+test("dismissing the prompt is canceled, missing support is unsupported", async () => {
   assertEquals(
     classifyWebAuthnError(namedError("NotAllowedError")),
     "canceled",
@@ -217,7 +218,7 @@ Deno.test("dismissing the prompt is canceled, missing support is unsupported", a
   );
 });
 
-Deno.test("aborting the signal cancels the pending create and get ceremonies", async () => {
+test("aborting the signal cancels the pending create and get ceremonies", async () => {
   for (const kind of ["create", "get"] as const) {
     let seen: AbortSignal | undefined;
     const pending = (signal?: AbortSignal) =>

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type ConnectivityState,
   initialConnectivityState,
@@ -26,13 +27,13 @@ function run(
   );
 }
 
-Deno.test("connectivity starts offline only when the browser says so", () => {
+test("connectivity starts offline only when the browser says so", () => {
   assertEquals(initialConnectivityState(true).connectivity, "online");
   assertEquals(initialConnectivityState(undefined).connectivity, "online");
   assertEquals(initialConnectivityState(false).connectivity, "offline");
 });
 
-Deno.test("a routine background refetch never reports reconnecting", () => {
+test("a routine background refetch never reports reconnecting", () => {
   const settled = run(
     ["refetch-started", "refetch-settled", "data-updated"],
     true,
@@ -42,7 +43,7 @@ Deno.test("a routine background refetch never reports reconnecting", () => {
   assertEquals(mid.connectivity, "online");
 });
 
-Deno.test("reconnecting follows an outage until one read settles", () => {
+test("reconnecting follows an outage until one read settles", () => {
   const offline = run(["offline"], true);
   assertEquals(offline.connectivity, "offline");
   const back = run(["online"], true, offline);
@@ -58,7 +59,7 @@ Deno.test("reconnecting follows an outage until one read settles", () => {
   assertEquals(run(["data-updated"], true, back).connectivity, "online");
 });
 
-Deno.test("going offline again cancels the wait for a read", () => {
+test("going offline again cancels the wait for a read", () => {
   const back = run(["offline", "online", "refetch-started"], true);
   assertEquals(run(["offline"], true, back), {
     connectivity: "offline",
@@ -67,24 +68,24 @@ Deno.test("going offline again cancels the wait for a read", () => {
   });
 });
 
-Deno.test("a caller with no read to wait for goes straight back online", () => {
+test("a caller with no read to wait for goes straight back online", () => {
   const state = run(["offline", "online"], false);
   assertEquals(state.connectivity, "online");
   assertEquals(state.awaitingRefetch, false);
 });
 
-Deno.test("online while already online keeps the same state object", () => {
+test("online while already online keeps the same state object", () => {
   const start = initialConnectivityState(true);
   assertEquals(reduceConnectivity(start, "online", true), start);
 });
 
-Deno.test("connectivity maps to a settings async notice", () => {
+test("connectivity maps to a settings async notice", () => {
   assertEquals(asyncKindForConnectivity("online"), null);
   assertEquals(asyncKindForConnectivity("offline"), "offline");
   assertEquals(asyncKindForConnectivity("reconnecting"), "reconnecting");
 });
 
-Deno.test("failures classify as forbidden, conflict, offline or error", () => {
+test("failures classify as forbidden, conflict, offline or error", () => {
   const problem = (status: number) => ({
     kind: "problem" as const,
     problem: {
@@ -118,13 +119,13 @@ Deno.test("failures classify as forbidden, conflict, offline or error", () => {
   assertEquals(isForbiddenFailure(new Error("x")), false);
 });
 
-Deno.test("a read older than its window is stale; an unread one is not", () => {
+test("a read older than its window is stale; an unread one is not", () => {
   assertEquals(isStaleRead(0, 100_000, 1_000), false);
   assertEquals(isStaleRead(10_000, 10_500, 1_000), false);
   assertEquals(isStaleRead(10_000, 12_000, 1_000), true);
 });
 
-Deno.test("a second online event while reconnecting does not end it before the read settles", () => {
+test("a second online event while reconnecting does not end it before the read settles", () => {
   const back = run(["offline", "online"], true);
   assertEquals(back.connectivity, "reconnecting");
   const again = run(["online"], true, back);
