@@ -165,7 +165,7 @@ for (
     test("the Issues page links to Batches for someone who may read them", async ({ page }) => {
       await batchesFixture(page);
       await page.goto("/issues");
-      await page.getByRole("button", { name: "Batches" }).click();
+      await page.getByRole("tab", { name: "Batches" }).click();
       await expect(page).toHaveURL(/\/issues\/batches$/);
     });
 

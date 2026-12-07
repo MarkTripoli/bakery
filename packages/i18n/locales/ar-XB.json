@@ -9786,5 +9786,13 @@
   "tasks.run.retry.busy": "⟪Trying again…⟫",
   "tasks.run.retry.forStep": "⟪{label}: {step}⟫",
   "tasks.run.retry.refused": "⟪Bakery can't try this step again. Start a new run instead.⟫",
-  "tasks.run.retry.worked": "⟪{step} worked this time.⟫"
+  "tasks.run.retry.worked": "⟪{step} worked this time.⟫",
+  "issues.tabs.label": "⟪Issues views⟫",
+  "issues.tabs.issues": "⟪Issues⟫",
+  "issues.search.label": "⟪Search issues⟫",
+  "issues.noMatch.title": "⟪No issues match⟫",
+  "issues.noMatch.description": "⟪Try another repository or clear the search.⟫",
+  "issues.noMatch.clear": "⟪Clear filters⟫",
+  "issues.hint.text": "⟪Missing an issue? Check that it has the repository's start label on GitHub. It shows here after Bakery next reads GitHub.⟫",
+  "issues.hint.link": "⟪Repository connection⟫"
 }

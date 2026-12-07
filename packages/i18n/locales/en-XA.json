@@ -9786,5 +9786,13 @@
   "tasks.run.retry.busy": "⟦Ŧŕÿïñĝ àĝàïñ… ŧë⟧",
   "tasks.run.retry.forStep": "⟦{label}: {step} ŧëš⟧",
   "tasks.run.retry.refused": "⟦Ɓàķëŕÿ çàñ'ŧ ŧŕÿ ŧĥïš šŧëþ àĝàïñ. Šŧàŕŧ à ñëŵ ŕûñ ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "tasks.run.retry.worked": "⟦{step} ŵôŕķëð ŧĥïš ŧïɱë. ŧëšŧ ç⟧"
+  "tasks.run.retry.worked": "⟦{step} ŵôŕķëð ŧĥïš ŧïɱë. ŧëšŧ ç⟧",
+  "issues.tabs.label": "⟦Ïššûëš ṽïëŵš ŧë⟧",
+  "issues.tabs.issues": "⟦Ïššûëš…⟧",
+  "issues.search.label": "⟦Šëàŕçĥ ïššûëš ŧë⟧",
+  "issues.noMatch.title": "⟦Ñô ïššûëš ɱàŧçĥ ŧëš⟧",
+  "issues.noMatch.description": "⟦Ŧŕÿ àñôŧĥëŕ ŕëþôšïŧôŕÿ ôŕ çļëàŕ ŧĥë šëàŕçĥ. ŧëšŧ çôþÿ ŧëš⟧",
+  "issues.noMatch.clear": "⟦Çļëàŕ ƒïļŧëŕš ŧë⟧",
+  "issues.hint.text": "⟦Ṁïššïñĝ àñ ïššûë? Çĥëçķ ŧĥàŧ ïŧ ĥàš ŧĥë ŕëþôšïŧôŕÿ'š šŧàŕŧ ļàƀëļ ôñ ĜïŧĤûƀ. Ïŧ šĥôŵš ĥëŕë àƒŧëŕ Ɓàķëŕÿ ñëẋŧ ŕëàðš ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "issues.hint.link": "⟦Ŕëþôšïŧôŕÿ çôññëçŧïôñ ŧëšŧŧ⟧"
 }

@@ -94,7 +94,7 @@ export function BatchesListPage() {
 
   const startButton = lookups.canControl
     ? (
-      <UI.Button variant="primary" onClick={startBatch}>
+      <UI.Button variant="secondary" onClick={startBatch}>
         {translate("batches.start" as never)}
       </UI.Button>
     )
@@ -288,7 +288,19 @@ export function BatchesListPage() {
             id: "merged",
             header: translate("batches.col.merged" as never),
             width: "96px",
-            cell: mergedText,
+            cell: (batch) => (
+              <UI.Stack gap="none">
+                <UI.Text>{mergedText(batch)}</UI.Text>
+                <UI.UsageMeter
+                  label={translate("batches.col.merged" as never)}
+                  reading="progress"
+                  state="ok"
+                  value={batch.issuesDone}
+                  limit={Math.max(batch.maxIssues, 1)}
+                  valueText={mergedText(batch)}
+                />
+              </UI.Stack>
+            ),
           },
           {
             id: "spent",
@@ -343,6 +355,26 @@ export function BatchesListPage() {
           title={translate("batches.title" as never)}
           subtitle={translate("batches.description" as never)}
           actions={startButton !== null && phone ? startButton : null}
+        />
+        <UI.Tabs
+          aria-label={translate("issues.tabs.label" as never)}
+          variant="route"
+          selectedId="batches"
+          onSelect={(id) => {
+            if (id === "issues") void navigate({ to: "/issues" });
+          }}
+          tabs={[
+            {
+              id: "issues",
+              label: translate("issues.tabs.issues" as never),
+              content: null,
+            },
+            {
+              id: "batches",
+              label: translate("batches.link" as never),
+              content: null,
+            },
+          ]}
         />
         {forbidden ? null : toolbar}
         {body}

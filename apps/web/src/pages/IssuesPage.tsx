@@ -50,6 +50,12 @@ import {
   unreadableOf,
 } from "./issue-state.ts";
 
+function issueSearchText(row: IssueRow): string {
+  const { title, repository } = issueSnapshot(row);
+  return [issueNumber(row), title, repository].filter((part) => part !== null)
+    .join(" ").toLocaleLowerCase();
+}
+
 /** Issues are read 25 at a time. */
 const PAGE_SIZE = 25;
 
@@ -76,6 +82,7 @@ export function IssuesPage() {
   const phone = useShellViewport() === "phone";
   const [filter, setFilter] = useState<IssueFilter>("canStart");
   const [sourceId, setSourceId] = useState("");
+  const [query, setQuery] = useState("");
   // The Choose repositories sheet: opened here, or by an issue that says its repository is off.
   const search = useSearch({ strict: false }) as {
     choose?: boolean;
@@ -155,8 +162,10 @@ export function IssuesPage() {
     ) => source.id),
   );
   const repositoryOff = (row: IssueRow) => offSourceIds.has(row.ticketSourceId);
+  const needle = query.trim().toLocaleLowerCase();
   const visible = rows.filter((row) =>
-    issueMatchesFilter(row, filter, repositoryOff(row))
+    issueMatchesFilter(row, filter, repositoryOff(row)) &&
+    (needle === "" || issueSearchText(row).includes(needle))
   );
   const loading = issues.isPending || sources.isPending;
   const searchable = filter === "canStart" || filter === "inProgress";
@@ -270,27 +279,13 @@ export function IssuesPage() {
       </UI.Button>
     )
     : null;
-  // Batches (#58): the way into the list of bounded runs of issues, for those who may read them.
-  const batchesButton = access.data?.capabilities.includes("batch:read")
-    ? (
-      <UI.Button
-        variant="secondary"
-        onClick={() =>
-          void navigate({
-            to: "/issues/batches",
-            search: { repository: undefined },
-          })}
-      >
-        {translate("batches.link" as never)}
-      </UI.Button>
-    )
-    : null;
-  const headerActions = canRefresh || batchesButton !== null
+  const canReadBatches = access.data?.capabilities.includes("batch:read") ===
+    true;
+  const headerActions = canRefresh
     ? (
       <UI.Inline gap="compact">
-        {canRefresh ? refreshButton : null}
+        {refreshButton}
         {moreMenu}
-        {batchesButton}
       </UI.Inline>
     )
     : moreMenu;
@@ -348,6 +343,35 @@ export function IssuesPage() {
           subtitle={translate("issues.description" as never)}
           actions={headerActions !== null && phone ? headerActions : null}
         />
+        {canReadBatches
+          ? (
+            <UI.Tabs
+              aria-label={translate("issues.tabs.label" as never)}
+              variant="route"
+              selectedId="issues"
+              onSelect={(id) => {
+                if (id === "batches") {
+                  void navigate({
+                    to: "/issues/batches",
+                    search: { repository: undefined },
+                  });
+                }
+              }}
+              tabs={[
+                {
+                  id: "issues",
+                  label: translate("issues.tabs.issues" as never),
+                  content: null,
+                },
+                {
+                  id: "batches",
+                  label: translate("batches.link" as never),
+                  content: null,
+                },
+              ]}
+            />
+          )
+          : null}
         {batchNotices.map((notice) => (
           <IssuesBatchNotice
             key={notice.batchId}
@@ -459,7 +483,13 @@ export function IssuesPage() {
           )
           : (
             <UI.Stack gap="standard">
-              <UI.Inline gap="standard">
+              <UI.Inline gap="standard" variant="between">
+                <UI.SearchField
+                  aria-label={translate("issues.search.label" as never)}
+                  placeholder={translate("issues.search.label" as never)}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
                 <UI.SegmentedControl
                   aria-label={translate("issues.filter.label" as never)}
                   name="issue-filter"
@@ -533,6 +563,28 @@ export function IssuesPage() {
                     variant="firstUse"
                   />
                 )
+                : visible.length === 0 && !loading && needle !== ""
+                ? (
+                  <UI.EmptyState
+                    title={translate("issues.noMatch.title" as never)}
+                    description={translate(
+                      "issues.noMatch.description" as never,
+                    )}
+                    action={
+                      <UI.Button
+                        variant="secondary"
+                        onClick={() => {
+                          chosenByHand.current = true;
+                          setQuery("");
+                          setSourceId("");
+                        }}
+                      >
+                        {translate("issues.noMatch.clear" as never)}
+                      </UI.Button>
+                    }
+                    variant="filtered"
+                  />
+                )
                 : visible.length === 0 && !loading
                 ? (
                   <UI.EmptyState
@@ -576,6 +628,27 @@ export function IssuesPage() {
                     />
                   </div>
                 )}
+              <UI.Text variant="muted" data-testid="issues-missing-hint">
+                {translate("issues.hint.text" as never)}
+                {isAdmin
+                  ? (
+                    <>
+                      {" "}
+                      <UI.Link
+                        href="/settings/organization/integrations"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          void navigate({
+                            to: "/settings/organization/integrations",
+                          });
+                        }}
+                      >
+                        {translate("issues.hint.link" as never)}
+                      </UI.Link>
+                    </>
+                  )
+                  : null}
+              </UI.Text>
               {issues.isFetchNextPageError
                 ? (
                   <UI.AlertBanner tone="error">

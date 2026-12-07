@@ -85,7 +85,7 @@ export function DeliveryChart(
         <UI.Button
           aria-pressed={asTable}
           onClick={() => setAsTable(!asTable)}
-          variant="outline"
+          variant="secondary"
         >
           {translate(
             asTable ? "delivery.chart.asChart" : "delivery.chart.asTable",
@@ -102,7 +102,7 @@ export function DeliveryChart(
         ? (
           <UI.ErrorState
             action={
-              <UI.Button onClick={onRetry}>
+              <UI.Button onClick={onRetry} variant="secondary">
                 {translate("delivery.chart.retry")}
               </UI.Button>
             }
