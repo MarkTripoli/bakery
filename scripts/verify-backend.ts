@@ -6,13 +6,15 @@
  *
  *   pnpm verify:backend [--lanes typecheck,rails,unit] [--out path.json]
  */
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { join } from "node:path";
 import { z } from "zod";
 import { BAKERY_MIGRATION_SOURCES } from "../apps/server/src/migration-sources.ts";
 import { loadMigrations } from "../apps/server/src/platform/migration-definition.ts";
 
-/** Every step, in the order it runs. "typecheck" is pnpm typecheck; the rest are scripts/run-tests.ts lanes. */
 export const VERIFY_BACKEND_STEPS = [
   "typecheck",
   "rails",
@@ -130,7 +132,7 @@ export const VerifyBackendStepResultSchema = z.object({
 }).strict().describe("One check verify:backend ran and how it ended.");
 
 export const VerifyBackendManifestSchema = z.object({
-  schema: z.literal("bakery.verify-backend/v1").describe(
+  schema: z.literal("bakery.verify-backend/v2").describe(
     "Manifest format identifier.",
   ),
   startedAt: z.string().datetime().describe(
@@ -147,7 +149,9 @@ export const VerifyBackendManifestSchema = z.object({
       "True when the working tree had uncommitted or untracked changes, so the SHA alone does not name the code.",
     ),
     pnpmLockSha256: Sha256.describe("SHA-256 of pnpm-lock.yaml."),
-    denoLockSha256: Sha256.describe("SHA-256 of deno.lock."),
+    denoLockSha256: Sha256.nullable().describe(
+      "SHA-256 of deno.lock while the test lanes still read it, or null once it is gone.",
+    ),
     images: z.array(
       z.string().regex(/@sha256:[0-9a-f]{64}$/).describe(
         "A container image reference pinned by digest.",
@@ -167,10 +171,7 @@ export const VerifyBackendManifestSchema = z.object({
     "What exactly was checked: code, dependencies, images and schema.",
   ),
   toolchain: z.object({
-    deno: z.string().min(1).describe("Deno version that ran verify:backend."),
-    node: z.string().min(1).nullable().describe(
-      "node --version output, or null when node is not on PATH.",
-    ),
+    node: z.string().min(1).describe("Node version that ran verify:backend."),
   }).strict().describe("Runtime versions on the host that ran the checks."),
   requestedSteps: z.array(
     z.enum(VERIFY_BACKEND_STEPS).describe("A step name."),
@@ -201,15 +202,7 @@ export type VerifyBackendCapture = (
 
 export function stepCommand(step: VerifyBackendStep): string[] {
   if (step === "typecheck") return ["pnpm", "typecheck"];
-  return [
-    Deno.execPath(),
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-run",
-    "scripts/run-tests.ts",
-    step,
-  ];
+  return ["pnpm", "test:" + step];
 }
 
 export function parseVerifyBackendArgs(
@@ -292,32 +285,23 @@ export async function collectRevision(
   if (head.code !== 0 || status.code !== 0) {
     throw new Error("git could not name the revision in " + root);
   }
-  const read = (path: string) => Deno.readFile(root + "/" + path);
+  const read = (path: string) => readFile(root + "/" + path);
   return {
     gitSha: head.stdout.trim(),
     dirty: status.stdout.trim().length > 0,
     pnpmLockSha256: await sha256Hex(await read("pnpm-lock.yaml")),
-    denoLockSha256: await sha256Hex(await read("deno.lock")),
+    denoLockSha256: existsSync(root + "/deno.lock")
+      ? await sha256Hex(await read("deno.lock"))
+      : null,
     images: composeImages(
-      await Deno.readTextFile(root + "/infra/compose.yaml"),
+      await readFile(root + "/infra/compose.yaml", "utf8"),
     ),
     migrations: await migrationSetChecksum(),
   };
 }
 
-export async function collectToolchain(
-  root: string,
-  capture: VerifyBackendCapture,
-): Promise<VerifyBackendToolchain> {
-  const node = await capture(["node", "--version"], { cwd: root }).catch(
-    () => null,
-  );
-  return {
-    deno: Deno.version.deno,
-    node: node && node.code === 0 && node.stdout.trim()
-      ? node.stdout.trim()
-      : null,
-  };
+export function collectToolchain(): Promise<VerifyBackendToolchain> {
+  return Promise.resolve({ node: process.version });
 }
 
 export type VerifyBackendOptions = {
@@ -378,7 +362,7 @@ export async function runVerifyBackend(
   const revision = await (options.revision ??
     (() => collectRevision(options.root, options.capture)))();
   const toolchain = await (options.toolchain ??
-    (() => collectToolchain(options.root, options.capture)))();
+    (() => collectToolchain()))();
   const steps: VerifyBackendManifest["steps"] = [];
   for (const step of parsed.lanes) {
     const command = stepCommand(step);
@@ -398,7 +382,7 @@ export async function runVerifyBackend(
   }
   const failed = steps.some((step) => step.exitCode !== 0);
   const manifest = VerifyBackendManifestSchema.parse({
-    schema: "bakery.verify-backend/v1",
+    schema: "bakery.verify-backend/v2",
     startedAt,
     outcome: failed ? "failed" : "passed",
     revision,
@@ -411,10 +395,10 @@ export async function runVerifyBackend(
       "-" + startedAt.replaceAll(":", "") + ".json";
   const write = options.writeManifest ??
     (async (path: string, text: string) => {
-      await Deno.mkdir(path.slice(0, path.lastIndexOf("/")) || ".", {
+      await mkdir(path.slice(0, path.lastIndexOf("/")) || ".", {
         recursive: true,
       });
-      await Deno.writeTextFile(path, text);
+      await writeFile(path, text);
     });
   await write(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   log("verify:backend: manifest " + manifestPath);
@@ -423,40 +407,42 @@ export async function runVerifyBackend(
   return { exitCode: 0, manifestPath, manifest };
 }
 
-const inheritRunner: VerifyBackendRunner = async (command, { cwd }) => {
+const inheritRunner: VerifyBackendRunner = (command, { cwd }) => {
   const [program, ...args] = command;
-  const status = await new Deno.Command(program!, {
-    args,
-    cwd,
-    stdin: "null",
-    stdout: "inherit",
-    stderr: "inherit",
-  }).spawn().status;
-  return status.code;
+  return new Promise((resolve) => {
+    const child = spawn(program!, args, {
+      cwd,
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+    child.on("error", () => resolve(127));
+    child.on("close", (code) => resolve(code ?? 1));
+  });
 };
 
-const pipedCapture: VerifyBackendCapture = async (command, { cwd }) => {
+const pipedCapture: VerifyBackendCapture = (command, { cwd }) => {
   const [program, ...args] = command;
-  const output = await new Deno.Command(program!, {
-    args,
-    cwd,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "null",
-  }).output();
-  return {
-    code: output.code,
-    stdout: new TextDecoder().decode(output.stdout),
-  };
+  return new Promise((resolve) => {
+    const child = spawn(program!, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    let stdout = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.on("error", () => resolve({ code: 127, stdout }));
+    child.on("close", (code) => resolve({ code: code ?? 1, stdout }));
+  });
 };
 
 if (import.meta.main) {
   const result = await runVerifyBackend({
     root: new URL("..", import.meta.url).pathname.replace(/\/$/, ""),
-    args: Deno.args,
-    environment: Deno.env.toObject(),
+    args: process.argv.slice(2),
+    environment: process.env,
     runner: inheritRunner,
     capture: pipedCapture,
   });
-  Deno.exit(result.exitCode);
+  process.exit(result.exitCode);
 }
