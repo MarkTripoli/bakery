@@ -5,7 +5,7 @@ import {
   DraftIsolationError,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { connect, createServer, type Server } from "node:net";
 import { readDraftIsolationLauncher } from "../../packages/config/src/env.ts";
 import { nodeBinary } from "../helpers/exec-broker.ts";
@@ -13,6 +13,9 @@ import {
   launcherCopy,
   type LauncherOptions,
 } from "../helpers/draft-launcher.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
 
 /**
  * The longest total deadline the launcher's systemd backstop accepts: the
@@ -228,28 +231,27 @@ Deno.test("off-heap memory is bounded too: an ArrayBuffer flood ends the worker"
 });
 
 Deno.test("the launcher execs in place: the worker's parent is the process the server started", async () => {
-  const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-pid-" });
+  const recorded = await makeTempDir({ prefix: "bakery-draft-pid-" });
   const stand = `${recorded}/node`;
-  await Deno.writeTextFile(
+  await writeFile(
     stand,
     `#!/bin/sh\nprintf '%s' "$PPID" > '${recorded}/parent'\n`,
   );
-  await Deno.chmod(stand, 0o700);
+  await chmod(stand, 0o700);
   const copy = await launcherCopy({ nodePath: stand, visible: [recorded] });
   try {
-    const child = new Deno.Command(copy.path, {
-      args: [crypto.randomUUID()],
-      clearEnv: true,
-    }).spawn();
-    const { code } = await child.status;
-    assertEquals(code, 0);
+    const child = spawnSync(copy.path, [crypto.randomUUID()], {
+      env: {},
+      stdio: "ignore",
+    });
+    assertEquals(child.status, 0);
     assertEquals(
-      await Deno.readTextFile(`${recorded}/parent`),
+      await readFile(`${recorded}/parent`, "utf8"),
       String(child.pid),
     );
   } finally {
     await copy.cleanup();
-    await Deno.remove(recorded, { recursive: true });
+    await rm(recorded, { recursive: true });
   }
 });
 
@@ -278,7 +280,7 @@ Deno.test("a process-launched worker has no environment, file, subprocess, netwo
 
 Deno.test("a worker never writes the project lockfile", async () => {
   const lock = new URL("../../deno.lock", import.meta.url);
-  const before = await Deno.readFile(lock);
+  const before = await readFile(lock);
   try {
     await withLauncher(
       { workerPath: fixture("lock-probe.ts") },
@@ -289,14 +291,14 @@ Deno.test("a worker never writes the project lockfile", async () => {
         );
       },
     );
-    assertEquals(await Deno.readFile(lock), before, "deno.lock was written");
+    assertEquals(await readFile(lock), before, "deno.lock was written");
   } finally {
     // Undo a regression's write where this lane may write (it fails anyway).
-    const after = await Deno.readFile(lock);
+    const after = await readFile(lock);
     if (
       after.length !== before.length || after.some((b, i) => b !== before[i])
     ) {
-      await Deno.writeFile(lock, before).catch(() => {});
+      await writeFile(lock, before).catch(() => {});
     }
   }
 });
@@ -499,8 +501,8 @@ Deno.test("a missing launcher reports host isolation unavailable, not a crash", 
 Deno.test("the server starts the launcher with an empty environment and one UUID", async () => {
   const canaryName = "BAKERY_DRAFT_SECRET_CANARY";
   const canary = `canary-${crypto.randomUUID()}`;
-  const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-env-" });
-  Deno.env.set(canaryName, canary);
+  const recorded = await makeTempDir({ prefix: "bakery-draft-env-" });
+  process.env[canaryName] = canary;
   try {
     await withLauncher(
       {
@@ -513,12 +515,12 @@ Deno.test("the server starts the launcher with an empty environment and one UUID
         assertEquals(candidate.text, "cleared");
       },
     );
-    const environ = await Deno.readTextFile(`${recorded}/launcher-env`);
+    const environ = await readFile(`${recorded}/launcher-env`, "utf8");
     assert(!environ.includes(canary), "the server environment leaked");
     for (const name of variableNames(environ)) {
       assert(SHELL_OWN.includes(name), `the launcher was given ${name}`);
     }
-    const args = await Deno.readTextFile(`${recorded}/launcher-args`);
+    const args = await readFile(`${recorded}/launcher-args`, "utf8");
     assert(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
         args,
@@ -526,34 +528,33 @@ Deno.test("the server starts the launcher with an empty environment and one UUID
       `the launcher was given ${JSON.stringify(args)}`,
     );
   } finally {
-    Deno.env.delete(canaryName);
-    await Deno.remove(recorded, { recursive: true });
+    delete process.env[canaryName];
+    await rm(recorded, { recursive: true });
   }
 });
 
 Deno.test("the launcher hands the worker only its fixed variables, whatever it inherits", async () => {
-  const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-env-" });
+  const recorded = await makeTempDir({ prefix: "bakery-draft-env-" });
   const stand = `${recorded}/node`;
-  await Deno.writeTextFile(
+  await writeFile(
     stand,
     `#!/bin/sh\n${record(`${recorded}/worker-env`)}\n`,
   );
-  await Deno.chmod(stand, 0o700);
+  await chmod(stand, 0o700);
   const copy = await launcherCopy({ nodePath: stand, visible: [recorded] });
   try {
-    const output = await new Deno.Command(copy.path, {
-      args: [crypto.randomUUID()],
+    const output = spawnSync(copy.path, [crypto.randomUUID()], {
       env: {
+        ...process.env,
         BAKERY_DRAFT_SECRET_CANARY: "inherited-secret",
         DENO_AUTH_TOKENS: "x@example.com",
         DENO_V8_FLAGS: "--max-old-space-size=99999",
         NODE_OPTIONS: "--max-old-space-size=99999",
       },
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    assertEquals(output.code, 0);
-    const environ = await Deno.readTextFile(`${recorded}/worker-env`);
+      stdio: "ignore",
+    });
+    assertEquals(output.status, 0);
+    const environ = await readFile(`${recorded}/worker-env`, "utf8");
     assert(!environ.includes("inherited-secret"), "inherited variable leaked");
     const names = variableNames(environ).filter((name) =>
       !SHELL_OWN.includes(name)
@@ -561,7 +562,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
     assertEquals(names, ["HOME", "NO_COLOR"]);
   } finally {
     await copy.cleanup();
-    await Deno.remove(recorded, { recursive: true });
+    await rm(recorded, { recursive: true });
   }
 });
 
@@ -584,19 +585,14 @@ Deno.test("the launcher refuses anything but exactly one lower-case UUID", async
         [`${uuid}\n`],
       ]
     ) {
-      const { code } = await new Deno.Command(copy.path, {
-        args,
-        clearEnv: true,
-        stdout: "null",
-        stderr: "null",
-      }).output();
-      assertEquals(code, 64, JSON.stringify(args));
+      const { status } = spawnSync(copy.path, args, {
+        env: {},
+        stdio: "ignore",
+      });
+      assertEquals(status, 64, JSON.stringify(args));
     }
-    const valid = await new Deno.Command(copy.path, {
-      args: [uuid],
-      clearEnv: true,
-    }).output();
-    assertEquals(valid.code, 1);
+    const valid = spawnSync(copy.path, [uuid], { env: {}, stdio: "ignore" });
+    assertEquals(valid.status, 1);
   } finally {
     await copy.cleanup();
   }
@@ -663,13 +659,11 @@ Deno.test("the launcher refuses to start the worker without the boundary", async
   for (const bwrapPath of ["/nonexistent/bwrap", "/bin/false"]) {
     const copy = await launcherCopy({ bwrapPath, nodePath: "/bin/true" });
     try {
-      const { code } = await new Deno.Command(copy.path, {
-        args: [crypto.randomUUID()],
-        clearEnv: true,
-        stdout: "null",
-        stderr: "null",
-      }).output();
-      assertEquals(code, 70, bwrapPath);
+      const { status } = spawnSync(copy.path, [crypto.randomUUID()], {
+        env: {},
+        stdio: "ignore",
+      });
+      assertEquals(status, 70, bwrapPath);
     } finally {
       await copy.cleanup();
     }

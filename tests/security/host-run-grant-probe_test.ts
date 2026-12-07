@@ -15,6 +15,13 @@ import {
 } from "../helpers/run-main-boundary.ts";
 import { nodeBinary, startBroker } from "../helpers/exec-broker.ts";
 import { initializeUnderNode } from "../helpers/draft-isolation-under-node.ts";
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { text as readText } from "node:stream/consumers";
+import process from "node:process";
 
 const root = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 
@@ -60,42 +67,44 @@ console.log(JSON.stringify({
 `;
 
 Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlisted binaries are refused, and only the broker reaches a launcher", async () => {
-  const script = await Deno.readTextFile(RUN_MAIN);
+  const script = await readFile(RUN_MAIN, "utf8");
   const { apiExecs } = runMainBoundary(script);
   const broker = await startBroker();
-  const scratch = await Deno.makeTempDir({ prefix: "bakery-run-grant-" });
+  const scratch = await makeTempDir({ prefix: "bakery-run-grant-" });
   try {
     const probe = `${scratch}/probe.mjs`;
-    await Deno.writeTextFile(probe, PROBE);
+    await writeFile(probe, PROBE);
     const node = realpathSync(nodeBinary());
     const launcher = (name: string) => `${root}/infra/server-exec/${name}.mjs`;
-    const output = await new Deno.Command(EXEC_BOUNDARY, {
-      args: [
-        "--proc",
-        ...[node, ...apiExecs].flatMap((path) => ["--exec", path]),
-        "--ro",
-        root,
-        "--rw",
-        scratch,
-        "--rw",
-        broker.socket,
-        "--env",
-        "PATH",
-        "--",
-        node,
-        probe,
-        launcher("git"),
-        launcher("draft-systemd"),
-        launcher("artifact-probe"),
-        `${root}/node_modules/.bin/deno`,
-        broker.socket,
-      ],
-      env: { PATH: `${dirname(node)}:/usr/bin:/bin` },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    const text = new TextDecoder().decode(output.stdout);
-    assertEquals(output.code, 0, new TextDecoder().decode(output.stderr));
+    const child = spawn(EXEC_BOUNDARY, [
+      "--proc",
+      ...[node, ...apiExecs].flatMap((path) => ["--exec", path]),
+      "--ro",
+      root,
+      "--rw",
+      scratch,
+      "--rw",
+      broker.socket,
+      "--env",
+      "PATH",
+      "--",
+      node,
+      probe,
+      launcher("git"),
+      launcher("draft-systemd"),
+      launcher("artifact-probe"),
+      `${root}/node_modules/.bin/deno`,
+      broker.socket,
+    ], {
+      env: { ...process.env, PATH: `${dirname(node)}:/usr/bin:/bin` },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const [[status], text, errors] = await Promise.all([
+      once(child, "close"),
+      readText(child.stdout),
+      readText(child.stderr),
+    ]);
+    assertEquals(status, 0, errors);
     assertEquals(JSON.parse(text.trim().split("\n").at(-1)!), {
       sh: "denied",
       bash: "denied",
@@ -115,7 +124,7 @@ Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlis
       brokerSystemdLink: "BROKER_ARGUMENTS_INVALID",
     });
   } finally {
-    await Deno.remove(scratch, { recursive: true });
+    await rm(scratch, { recursive: true });
     await broker.stop();
   }
 });
@@ -127,13 +136,13 @@ Deno.test("a draft runs through the systemd launcher, and a host without systemd
   );
   assertEquals(candidate, { text: "through the launcher" });
 
-  const directory = await Deno.makeTempDir({ prefix: "bakery-no-systemd-" });
+  const directory = await makeTempDir({ prefix: "bakery-no-systemd-" });
   try {
     const copy = `${directory}/draft-systemd.mjs`;
-    const script = (await Deno.readTextFile(SERVER_DRAFT_SYSTEMD_LAUNCHER))
+    const script = (await readFile(SERVER_DRAFT_SYSTEMD_LAUNCHER, "utf8"))
       .replaceAll("/usr/bin/systemd-run", "/nonexistent/systemd-run");
-    await Deno.writeTextFile(copy, script);
-    await Deno.chmod(copy, 0o700);
+    await writeFile(copy, script);
+    await chmod(copy, 0o700);
     const { error } = await initializeUnderNode(
       { launcher: "systemd", systemdLauncherPath: copy },
       "x",
@@ -142,83 +151,68 @@ Deno.test("a draft runs through the systemd launcher, and a host without systemd
     assertEquals(error?.kind, "unavailable");
     assertEquals(error?.message, "HOST_ISOLATION_UNAVAILABLE");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
 Deno.test("on a host without systemd, bad input is still 64 and only valid calls are 69", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-no-systemd-" });
+  const directory = await makeTempDir({ prefix: "bakery-no-systemd-" });
   try {
     const copy = `${directory}/draft-systemd.mjs`;
-    await Deno.writeTextFile(
+    await writeFile(
       copy,
-      (await Deno.readTextFile(SERVER_DRAFT_SYSTEMD_LAUNCHER)).replaceAll(
+      (await readFile(SERVER_DRAFT_SYSTEMD_LAUNCHER, "utf8")).replaceAll(
         "/usr/bin/systemd-run",
         "/nonexistent/systemd-run",
       ),
     );
-    await Deno.chmod(copy, 0o700);
-    const code = async (args: string[]) =>
-      (await new Deno.Command(copy, {
-        args,
-        clearEnv: true,
-        stdout: "null",
-        stderr: "null",
-      }).output()).code;
-    assertEquals(await code(["link", "/tmp/x.service"]), 64);
-    assertEquals(await code(["run", "not-a-uuid", "1"]), 64);
-    assertEquals(await code(["stop", crypto.randomUUID()]), 69);
-    assertEquals(await code(["run", crypto.randomUUID(), "1"]), 69);
+    await chmod(copy, 0o700);
+    const code = (args: string[]) =>
+      spawnSync(copy, args, { env: {}, stdio: "ignore" }).status;
+    assertEquals(code(["link", "/tmp/x.service"]), 64);
+    assertEquals(code(["run", "not-a-uuid", "1"]), 64);
+    assertEquals(code(["stop", crypto.randomUUID()]), 69);
+    assertEquals(code(["run", crypto.randomUUID(), "1"]), 69);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
-Deno.test("dispatch.sh takes no arguments and the systemd launcher only runs under Node", async () => {
+Deno.test("dispatch.sh takes no arguments and the systemd launcher only runs under Node", () => {
   const dispatch = SERVER_DRAFT_SYSTEMD_LAUNCHER.replace(
     "draft-systemd.sh",
     "dispatch.sh",
   );
   for (const args of [["x"], ["eval", "Deno.exit(7)"], ["--allow-all"]]) {
-    const { code } = await new Deno.Command(dispatch, {
-      args,
-      clearEnv: true,
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    assertEquals(code, 64, JSON.stringify(args));
+    const { status } = spawnSync(dispatch, args, { env: {}, stdio: "ignore" });
+    assertEquals(status, 64, JSON.stringify(args));
   }
-  const { code } = await new Deno.Command("/bin/sh", {
-    args: [
-      "-c",
-      `'${SERVER_DRAFT_SYSTEMD_LAUNCHER}' run ${crypto.randomUUID()} 1; exit $?`,
-    ],
-    clearEnv: true,
-    stdout: "null",
-    stderr: "null",
-  }).output();
-  assertEquals(code, 70);
+  const { status } = spawnSync("/bin/sh", [
+    "-c",
+    `'${SERVER_DRAFT_SYSTEMD_LAUNCHER}' run ${crypto.randomUUID()} 1; exit $?`,
+  ], { env: {}, stdio: "ignore" });
+  assertEquals(status, 70);
 });
 
 Deno.test("the server hands the launcher the per-isolation backstop as its run operand", async () => {
   // The slow-start tests use the raw systemd-run path (they inject a worker);
   // production goes through the launcher, whose own 1-30 check cannot tell 7
   // from 1. A recording stub shows exactly what the server passes.
-  const directory = await Deno.makeTempDir({ prefix: "bakery-operand-" });
+  const directory = await makeTempDir({ prefix: "bakery-operand-" });
   try {
     const log = `${directory}/calls`;
     const stub = `${directory}/draft-systemd.sh`;
-    await Deno.writeTextFile(
+    await writeFile(
       stub,
       `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexit 69\n`,
     );
-    await Deno.chmod(stub, 0o700);
+    await chmod(stub, 0o700);
     await createDraftIsolation({
       launcher: "systemd",
       systemdLauncherPath: stub,
     })
       .initialize("x").catch(() => undefined);
-    const runs = (await Deno.readTextFile(log)).split("\n").filter((line) =>
+    const runs = (await readFile(log, "utf8")).split("\n").filter((line) =>
       line.startsWith("run ")
     );
     assertEquals(runs.length, 1, runs.join("|"));
@@ -231,6 +225,6 @@ Deno.test("the server hands the launcher the per-isolation backstop as its run o
     ) + 1;
     assertEquals(Number(match[1]), expected);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });

@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { openSecretsFixture } from "../helpers/secrets.ts";
+import { readFile, rm, writeFile } from "node:fs/promises";
 
 Deno.test("denied scope key provider canary and changed live authority fail closed without facts", async () => {
   const f = await openSecretsFixture();
@@ -41,13 +42,13 @@ Deno.test("denied scope key provider canary and changed live authority fail clos
       assert(!(await rejected.text()).includes(candidate.value));
       assertEquals(f.calls(), 0);
     }
-    const original = await Deno.readFile(f.key.file);
-    await Deno.remove(f.key.file);
+    const original = await readFile(f.key.file);
+    await rm(f.key.file);
     const keyFailure = await f.request("/v1/secrets", input);
     assertEquals(keyFailure.status, 409);
     await keyFailure.arrayBuffer();
     assertEquals(f.calls(), 0);
-    await Deno.writeFile(f.key.file, original);
+    await writeFile(f.key.file, original);
     original.fill(0);
     const malicious = await f.request("/v1/secrets", { ...input, name: value });
     assertEquals(malicious.status, 422);
@@ -144,7 +145,7 @@ Deno.test("denied scope key provider canary and changed live authority fail clos
         [metadata.id],
       )
     );
-    await Deno.remove(f.key.file);
+    await rm(f.key.file);
     const replay = await f.request("/v1/secrets", input, key);
     assertEquals(replay.status, 201);
     assert(!(await replay.text()).includes(value));
@@ -455,7 +456,7 @@ Deno.test("revoke denies scope and lost authority before replay, rolls back fail
     }
     assertEquals(await state(), secret);
     assertEquals(await facts(), before);
-    await Deno.remove(f.key.file);
+    await rm(f.key.file);
     const calls = f.calls();
     f.setProvider(() => {
       throw new Error("NO_PROVIDER_ON_REVOKE");

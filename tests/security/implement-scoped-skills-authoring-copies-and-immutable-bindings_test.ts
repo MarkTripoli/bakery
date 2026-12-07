@@ -6,6 +6,8 @@
 import { assert, assertEquals } from "@std/assert";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 
 Deno.test("another member's personal skill answers every probe exactly like an unknown id", async () => {
   const f = await openPersonalSkillFixture();
@@ -79,7 +81,7 @@ Deno.test("another member's personal skill answers every probe exactly like an u
 });
 
 Deno.test("an Admin cannot change a Bakery skill, nor rename or switch off the source that carries it", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-42-global-source-" });
+  const root = await makeTempDir({ prefix: "bakery-42-global-source-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   const send = (
     method: string,
@@ -169,6 +171,6 @@ Deno.test("an Admin cannot change a Bakery skill, nor rename or switch off the s
     assertEquals([skillAfter.enabled, skillAfter.name], [true, skill.name]);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

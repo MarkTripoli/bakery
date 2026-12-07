@@ -35,12 +35,13 @@ import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/cata
 import { projectsBakeryMigrationSource } from "../../apps/server/src/modules/projects/migrations.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
+import process from "node:process";
 
 const {
   databaseUrl: url,
   appDatabaseUrl: appUrl,
   adminDatabaseUrl: adminUrl,
-} = readTestDatabaseConfig(Deno.env.toObject(), { requireAdmin: true });
+} = readTestDatabaseConfig({ ...process.env }, { requireAdmin: true });
 const databaseName = decodeURIComponent(new URL(url).pathname.slice(1));
 if (!/^[A-Za-z0-9_]+$/.test(databaseName)) {
   throw new Error("TEST_DATABASE_NAME_UNSAFE");

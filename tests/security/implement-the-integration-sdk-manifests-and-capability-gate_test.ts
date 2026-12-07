@@ -40,6 +40,7 @@ import {
 } from "../../apps/server/src/modules/catalog/integration-gate-profiles.ts";
 import { deployedIntegrations } from "../../apps/server/src/modules/catalog/integration-gate-registry.ts";
 import { githubIntegration } from "../../apps/server/src/modules/catalog/integration-providers/github.ts";
+import { readdirSync, readFileSync } from "node:fs";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const ACTOR = "00000000-0000-4000-8000-000000000002";
@@ -1766,10 +1767,10 @@ Deno.test("profiles: a manifest naming a test profile id fails activation", () =
 });
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of Deno.readDirSync(dir)) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === "node_modules") continue;
     const path = `${dir}/${entry.name}`;
-    if (entry.isDirectory) sourceFiles(path, out);
+    if (entry.isDirectory()) sourceFiles(path, out);
     else if (/\.(ts|tsx|mts)$/.test(entry.name)) out.push(path);
   }
   return out;
@@ -1790,13 +1791,13 @@ Deno.test("static scan: integration gate and SDK have no dynamic code, env or fi
   const sdk = sourceFiles("packages/integration-sdk");
   assert(gate.length >= 4 && sdk.length >= 8);
   for (const path of [...gate, ...sdk]) {
-    const text = Deno.readTextFileSync(path);
+    const text = readFileSync(path, "utf8");
     for (const pattern of FORBIDDEN_CALLS) {
       assert(!pattern.test(text), `${path} matches ${pattern}`);
     }
   }
   for (const path of sdk) {
-    const text = Deno.readTextFileSync(path);
+    const text = readFileSync(path, "utf8");
     assert(!/\bfetch\s*\(/.test(text), `${path} calls fetch`);
     assert(!/["']node:/.test(text), `${path} imports node:`);
   }
@@ -1804,12 +1805,12 @@ Deno.test("static scan: integration gate and SDK have no dynamic code, env or fi
 
 Deno.test("static scan: no production code imports the broker testing module", () => {
   const importers = sourceFiles("apps/server/src").filter((path) =>
-    Deno.readTextFileSync(path).includes("integration-gate-broker-testing")
+    readFileSync(path, "utf8").includes("integration-gate-broker-testing")
   );
   assertEquals(importers, []);
   for (const path of sourceFiles("packages")) {
     assert(
-      !Deno.readTextFileSync(path).includes("integration-gate-broker-testing"),
+      !readFileSync(path, "utf8").includes("integration-gate-broker-testing"),
       path,
     );
   }
