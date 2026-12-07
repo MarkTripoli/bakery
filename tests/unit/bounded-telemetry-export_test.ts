@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   type BoundedExporterOptions,
   createBoundedExporter,
@@ -67,7 +68,7 @@ function conserved(stats: ReturnType<ReturnType<typeof make>["stats"]>) {
   );
 }
 
-Deno.test("a disabled exporter keeps nothing and costs nothing", () => {
+test("a disabled exporter keeps nothing and costs nothing", () => {
   const exporter = make<number>(undefined);
   const started = performance.now();
   for (let index = 0; index < 200_000; index += 1) {
@@ -87,7 +88,7 @@ Deno.test("a disabled exporter keeps nothing and costs nothing", () => {
   conserved(stats);
 });
 
-Deno.test("offering never runs the sink and never waits for it", async () => {
+test("offering never runs the sink and never waits for it", async () => {
   let calls = 0;
   const exporter = make<number>(() => {
     calls += 1;
@@ -105,7 +106,7 @@ Deno.test("offering never runs the sink and never waits for it", async () => {
   await exporter.close(20);
 });
 
-Deno.test("a sink that never answers cannot make the queue or memory grow", async () => {
+test("a sink that never answers cannot make the queue or memory grow", async () => {
   const exporter = make<number>(() => new Promise(() => {}), {
     sendTimeoutMs: 60_000,
   });
@@ -127,7 +128,7 @@ Deno.test("a sink that never answers cannot make the queue or memory grow", asyn
   conserved(exporter.stats());
 });
 
-Deno.test("a sink that ignores its abort signal is cut off by the timeout and the next batch goes on", async () => {
+test("a sink that ignores its abort signal is cut off by the timeout and the next batch goes on", async () => {
   let call = 0;
   const received: number[][] = [];
   const exporter = make<number>((batch) => {
@@ -149,7 +150,7 @@ Deno.test("a sink that ignores its abort signal is cut off by the timeout and th
   await exporter.close(50);
 });
 
-Deno.test("a batch is retried and then delivered once, not duplicated", async () => {
+test("a batch is retried and then delivered once, not duplicated", async () => {
   let attempts = 0;
   const delivered: number[][] = [];
   const exporter = make<number>((batch) => {
@@ -167,7 +168,7 @@ Deno.test("a batch is retried and then delivered once, not duplicated", async ()
   await exporter.close(20);
 });
 
-Deno.test("a sink that throws, rejects with nothing or throws a string is counted and never escapes", async () => {
+test("a sink that throws, rejects with nothing or throws a string is counted and never escapes", async () => {
   const behaviours = [
     () => {
       throw new Error("sync");
@@ -197,7 +198,7 @@ Deno.test("a sink that throws, rejects with nothing or throws a string is counte
   await exporter.close(20);
 });
 
-Deno.test("sends never overlap", async () => {
+test("sends never overlap", async () => {
   let running = 0;
   let peak = 0;
   const exporter = make<number>(async () => {
@@ -212,7 +213,7 @@ Deno.test("sends never overlap", async () => {
   await exporter.close(20);
 });
 
-Deno.test("closing while a send is in flight never starts a second send", async () => {
+test("closing while a send is in flight never starts a second send", async () => {
   let running = 0;
   let peak = 0;
   const exporter = make<number>(async () => {
@@ -228,7 +229,7 @@ Deno.test("closing while a send is in flight never starts a second send", async 
   assertEquals(exporter.stats().exported, 20);
 });
 
-Deno.test("closing during a retry backoff does not wait the backoff out", async () => {
+test("closing during a retry backoff does not wait the backoff out", async () => {
   let tries = 0;
   const exporter = make<number>(() => {
     tries += 1;
@@ -247,7 +248,7 @@ Deno.test("closing during a retry backoff does not wait the backoff out", async 
   conserved(stats);
 });
 
-Deno.test("items leave in the order they arrived when nothing is dropped", async () => {
+test("items leave in the order they arrived when nothing is dropped", async () => {
   const order: number[] = [];
   const exporter = make<number>((batch) => {
     order.push(...batch);
@@ -259,7 +260,7 @@ Deno.test("items leave in the order they arrived when nothing is dropped", async
   await exporter.close(20);
 });
 
-Deno.test("a sink that never settles is called only a bounded number of times, so abandoned sends cannot pile up", async () => {
+test("a sink that never settles is called only a bounded number of times, so abandoned sends cannot pile up", async () => {
   let calls = 0;
   const exporter = make<number>(() => {
     calls += 1;
@@ -291,7 +292,7 @@ Deno.test("a sink that never settles is called only a bounded number of times, s
   await exporter.close(20);
 });
 
-Deno.test("a stuck send that finally settles lets the exporter send again", async () => {
+test("a stuck send that finally settles lets the exporter send again", async () => {
   const release: Array<() => void> = [];
   let healthy = false;
   const delivered: number[] = [];
@@ -326,7 +327,7 @@ Deno.test("a stuck send that finally settles lets the exporter send again", asyn
   await exporter.close(20);
 });
 
-Deno.test("the caller's own timers keep running while the sink hangs", async () => {
+test("the caller's own timers keep running while the sink hangs", async () => {
   const exporter = make<number>(() => new Promise(() => {}), {
     sendTimeoutMs: 60_000,
   });
@@ -342,7 +343,7 @@ Deno.test("the caller's own timers keep running while the sink hangs", async () 
   await exporter.close(20);
 });
 
-Deno.test("close returns by its deadline with a hung sink, aborts it and counts what was left", async () => {
+test("close returns by its deadline with a hung sink, aborts it and counts what was left", async () => {
   let seen: AbortSignal | undefined;
   const exporter = make<number>((_batch, signal) => {
     seen = signal;
@@ -362,7 +363,7 @@ Deno.test("close returns by its deadline with a hung sink, aborts it and counts 
   conserved(stats);
 });
 
-Deno.test("close flushes a healthy exporter completely before its deadline", async () => {
+test("close flushes a healthy exporter completely before its deadline", async () => {
   const sent: number[] = [];
   const exporter = make<number>((batch) => {
     sent.push(...batch);
@@ -382,7 +383,7 @@ Deno.test("close flushes a healthy exporter completely before its deadline", asy
   conserved(stats);
 });
 
-Deno.test("an exporter that is closed refuses and counts further offers, and closing twice is harmless", async () => {
+test("an exporter that is closed refuses and counts further offers, and closing twice is harmless", async () => {
   const exporter = make<number>(() => Promise.resolve());
   await exporter.close(20);
   await exporter.close(20);
@@ -391,7 +392,7 @@ Deno.test("an exporter that is closed refuses and counts further offers, and clo
   conserved(exporter.stats());
 });
 
-Deno.test("every loss is reported with its reason, and a reporter that throws changes nothing", async () => {
+test("every loss is reported with its reason, and a reporter that throws changes nothing", async () => {
   const losses: ExportLoss[] = [];
   const exporter = make<number>(() => Promise.reject(new Error("down")), {
     capacity: 2,
@@ -427,7 +428,7 @@ Deno.test("every loss is reported with its reason, and a reporter that throws ch
   await exporter.close(20);
 });
 
-Deno.test("no timer is left running by an idle, a failed or a closed exporter", async () => {
+test("no timer is left running by an idle, a failed or a closed exporter", async () => {
   const live = new Set<unknown>();
   const realSet = globalThis.setTimeout;
   const realClear = globalThis.clearTimeout;
@@ -509,7 +510,7 @@ Deno.test("no timer is left running by an idle, a failed or a closed exporter", 
   }
 });
 
-Deno.test("options that would make the queue unbounded or the exporter meaningless are refused", async () => {
+test("options that would make the queue unbounded or the exporter meaningless are refused", async () => {
   const ok = { ...base, send: () => Promise.resolve() };
   const bad: Array<Partial<BoundedExporterOptions<number>>> = [
     { capacity: 0 },
@@ -536,7 +537,7 @@ Deno.test("options that would make the queue unbounded or the exporter meaningle
   await createBoundedExporter<number>(ok).close(1);
 });
 
-Deno.test("under a seeded random schedule of outcomes every item is accounted for and the queue never exceeds its cap", async () => {
+test("under a seeded random schedule of outcomes every item is accounted for and the queue never exceeds its cap", async () => {
   for (const seed of [1, 2, 3, 4, 5]) {
     const random = seeded(seed);
     const exporter = make<number>(() => {
@@ -594,7 +595,7 @@ const mutations: Mutation[] = [
 ];
 
 for (const [name, mutate] of mutations) {
-  Deno.test(`a sink that does ${name} to its batch and then succeeds is counted for every item it was given`, async () => {
+  test(`a sink that does ${name} to its batch and then succeeds is counted for every item it was given`, async () => {
     const exporter = make<number>((batch) => {
       mutate(batch as number[]);
     }, { capacity: 20, batchSize: 6 });
@@ -608,7 +609,7 @@ for (const [name, mutate] of mutations) {
     await exporter.close(50);
   });
 
-  Deno.test(`a sink that does ${name} and then fails is retried with every item, not what it left`, async () => {
+  test(`a sink that does ${name} and then fails is retried with every item, not what it left`, async () => {
     const seen: number[][] = [];
     let attempts = 0;
     const exporter = make<number>((batch) => {
@@ -626,7 +627,7 @@ for (const [name, mutate] of mutations) {
   });
 }
 
-Deno.test("a sink that edits its batch and then never answers is dropped for the size it was given", async () => {
+test("a sink that edits its batch and then never answers is dropped for the size it was given", async () => {
   const exporter = make<number>((batch) => {
     (batch as number[]).splice(0);
     return new Promise(() => {});
@@ -638,7 +639,7 @@ Deno.test("a sink that edits its batch and then never answers is dropped for the
   await exporter.close(50);
 });
 
-Deno.test("a sink that edits its batch and is then abandoned at close is counted for the size it was given", async () => {
+test("a sink that edits its batch and is then abandoned at close is counted for the size it was given", async () => {
   const exporter = make<number>((batch) => {
     (batch as number[]).length = 0;
     return new Promise(() => {});
@@ -652,7 +653,7 @@ Deno.test("a sink that edits its batch and is then abandoned at close is counted
   conserved(stats);
 });
 
-Deno.test("what the sink is handed is not what the exporter keeps: each attempt gets its own array", async () => {
+test("what the sink is handed is not what the exporter keeps: each attempt gets its own array", async () => {
   const handed: Array<readonly number[]> = [];
   const exporter = make<number>((batch) => {
     handed.push(batch);
@@ -669,7 +670,7 @@ Deno.test("what the sink is handed is not what the exporter keeps: each attempt 
 
 // ---- timers ----------------------------------------------------------------
 
-Deno.test("a timer value past what a timer can hold is refused instead of firing at once", () => {
+test("a timer value past what a timer can hold is refused instead of firing at once", () => {
   const ok = { ...base, send: () => Promise.resolve() };
   for (
     const overrides of [
@@ -698,7 +699,7 @@ Deno.test("a timer value past what a timer can hold is refused instead of firing
   }).close(1);
 });
 
-Deno.test("close clamps its deadline: a huge one waits, and a missing or negative one abandons at once", async () => {
+test("close clamps its deadline: a huge one waits, and a missing or negative one abandons at once", async () => {
   for (const huge of [3e9, MAX_TIMER_MS + 1, Number.POSITIVE_INFINITY]) {
     const sent: number[] = [];
     const exporter = make<number>(async (batch) => {
@@ -728,7 +729,7 @@ Deno.test("close clamps its deadline: a huge one waits, and a missing or negativ
 
 // ---- the loss reporter ------------------------------------------------------
 
-Deno.test("a loss reporter that offers more is stopped: those offers are refused and counted, not recursed into", async () => {
+test("a loss reporter that offers more is stopped: those offers are refused and counted, not recursed into", async () => {
   let reports = 0;
   const exporter: ReturnType<typeof make<number>> = make<number>(
     () => Promise.reject(new Error("down")),
@@ -755,7 +756,7 @@ Deno.test("a loss reporter that offers more is stopped: those offers are refused
   conserved(stats);
 });
 
-Deno.test("a slow loss reporter does not slow the offers that cause the reports", async () => {
+test("a slow loss reporter does not slow the offers that cause the reports", async () => {
   let reports = 0;
   let reported = 0;
   const exporter = make<number>(() => new Promise(() => {}), {
@@ -781,7 +782,7 @@ Deno.test("a slow loss reporter does not slow the offers that cause the reports"
   await exporter.close(50);
 });
 
-Deno.test("reports are totals per reason and nothing is lost between them", async () => {
+test("reports are totals per reason and nothing is lost between them", async () => {
   const totals: Record<string, number> = {};
   const exporter = make<number>(() => Promise.reject(new Error("down")), {
     capacity: 3,
@@ -809,7 +810,7 @@ Deno.test("reports are totals per reason and nothing is lost between them", asyn
   conserved(after);
 });
 
-Deno.test("close delivers any report still pending before it returns", async () => {
+test("close delivers any report still pending before it returns", async () => {
   let reported = 0;
   const exporter = make<number>(() => new Promise(() => {}), {
     capacity: 1,
@@ -910,7 +911,7 @@ const reporters: Array<[string, () => unknown]> = [
 ];
 
 for (const [name, report] of reporters) {
-  Deno.test(`a loss reporter that is ${name} neither throws nor leaves an unhandled rejection`, async () => {
+  test(`a loss reporter that is ${name} neither throws nor leaves an unhandled rejection`, async () => {
     let reports = 0;
     const unhandled = await unhandledDuring(async () => {
       const exporter = make<number>(() => Promise.reject(new Error("down")), {
@@ -995,7 +996,7 @@ const feeders: Array<
 ];
 
 for (const [name, offers, start] of feeders) {
-  Deno.test(`a loss reporter that offers ${name} is not reported to again, now or after close`, async () => {
+  test(`a loss reporter that offers ${name} is not reported to again, now or after close`, async () => {
     let reports = 0;
     const exporter: Awaited<ReturnType<typeof fullQueue>> = await fullQueue(
       () => {
@@ -1029,7 +1030,7 @@ for (const [name, offers, start] of feeders) {
   });
 }
 
-Deno.test("what a closed exporter refuses is counted and nothing is reported or scheduled", async () => {
+test("what a closed exporter refuses is counted and nothing is reported or scheduled", async () => {
   const live = new Set<unknown>();
   const realSet = globalThis.setTimeout;
   const realClear = globalThis.clearTimeout;
@@ -1068,7 +1069,7 @@ Deno.test("what a closed exporter refuses is counted and nothing is reported or 
   }
 });
 
-Deno.test("the shutdown total in stats is what was reported plus what was refused after close (#162)", async () => {
+test("the shutdown total in stats is what was reported plus what was refused after close (#162)", async () => {
   const reported: ExportLoss[] = [];
   const exporter = make<number>(() => Promise.reject(new Error("down")), {
     capacity: 10,
@@ -1095,7 +1096,7 @@ Deno.test("the shutdown total in stats is what was reported plus what was refuse
   conserved(stats);
 });
 
-Deno.test("a reporter that is still working does not make the application's own offers fail", async () => {
+test("a reporter that is still working does not make the application's own offers fail", async () => {
   // The first design held the refusal until the reporter's promise settled,
   // which blacked out every offer for as long as an async reporter took.
   let pending = false;
@@ -1128,7 +1129,7 @@ Deno.test("a reporter that is still working does not make the application's own 
   conserved(exporter.stats());
 });
 
-Deno.test("a reporter that offers to a different exporter is not refused there", async () => {
+test("a reporter that offers to a different exporter is not refused there", async () => {
   const other = make<number>(() => Promise.resolve());
   const exporter: Awaited<ReturnType<typeof fullQueue>> = await fullQueue(
     async () => {
@@ -1144,7 +1145,7 @@ Deno.test("a reporter that offers to a different exporter is not refused there",
   await other.close(20);
 });
 
-Deno.test("reports are never closer together than the gap", async () => {
+test("reports are never closer together than the gap", async () => {
   const at: number[] = [];
   const exporter = make<number>(() => new Promise(() => {}), {
     capacity: 1,
@@ -1170,7 +1171,7 @@ Deno.test("reports are never closer together than the gap", async () => {
   await exporter.close(20);
 });
 
-Deno.test("close reports what is pending at once, however recently the last report was", async () => {
+test("close reports what is pending at once, however recently the last report was", async () => {
   let reported = 0;
   const exporter = make<number>(() => new Promise(() => {}), {
     capacity: 1,
@@ -1193,7 +1194,7 @@ Deno.test("close reports what is pending at once, however recently the last repo
   );
 });
 
-Deno.test("a callback the reporter queued from outside its context is still bounded: rate-limited, and over at close", async () => {
+test("a callback the reporter queued from outside its context is still bounded: rate-limited, and over at close", async () => {
   // Async context cannot follow a callback that a timer created earlier drains
   // from a mailbox. The reporter's offers then look like the application's, so
   // the loop is real; what stops it is the gap between reports and close.
@@ -1232,7 +1233,7 @@ Deno.test("a callback the reporter queued from outside its context is still boun
   }
 });
 
-Deno.test("a reporter's then is read once, so a getter cannot answer differently the second time", async () => {
+test("a reporter's then is read once, so a getter cannot answer differently the second time", async () => {
   let reads = 0;
   let reports = 0;
   const exporter = make<number>(() => Promise.reject(new Error("down")), {
@@ -1258,7 +1259,7 @@ Deno.test("a reporter's then is read once, so a getter cannot answer differently
   assertEquals(reads, reports, "one read of then per report");
 });
 
-Deno.test("a long chain of thenables is followed to a bound and then left alone", async () => {
+test("a long chain of thenables is followed to a bound and then left alone", async () => {
   let calls = 0;
   const link = (depth: number): unknown => ({
     then: () => {
@@ -1293,7 +1294,7 @@ Deno.test("a long chain of thenables is followed to a bound and then left alone"
 // so this loads the file as Node would and repeats the loop case there, where
 // AsyncLocalStorage is Node's own.
 
-Deno.test("the exporter loads and holds its guarantees under Node's type stripping", async () => {
+test("the exporter loads and holds its guarantees under Node's type stripping", async () => {
   const url =
     new URL("../../packages/config/src/telemetry-export.ts", import.meta.url)
       .href;
@@ -1395,7 +1396,7 @@ function feedFromOutside(
   };
 }
 
-Deno.test("an outside awaiter fed by the sink cannot starve timers", async () => {
+test("an outside awaiter fed by the sink cannot starve timers", async () => {
   const LIMIT = 100_000;
   let calls = 0;
   let release: (() => void) | undefined;
@@ -1431,7 +1432,7 @@ Deno.test("an outside awaiter fed by the sink cannot starve timers", async () =>
   conserved(exporter.stats());
 });
 
-Deno.test("yielding between batches still drains a large backlog in good time", async () => {
+test("yielding between batches still drains a large backlog in good time", async () => {
   const exported: number[] = [];
   const exporter = make<number>(
     (batch) => {
@@ -1455,7 +1456,7 @@ Deno.test("yielding between batches still drains a large backlog in good time", 
   conserved(exporter.stats());
 });
 
-Deno.test("a closing exporter does not wait out the yield between batches more than a tick", async () => {
+test("a closing exporter does not wait out the yield between batches more than a tick", async () => {
   let calls = 0;
   const exporter = make<number>(
     () => {
@@ -1472,7 +1473,7 @@ Deno.test("a closing exporter does not wait out the yield between batches more t
   conserved(exporter.stats());
 });
 
-Deno.test("an outside awaiter fed by a sink that answers and then fails cannot starve timers either", async () => {
+test("an outside awaiter fed by a sink that answers and then fails cannot starve timers either", async () => {
   // The failure branch needs its own yield: a sink that wakes the waiting
   // producer and then throws drops the batch without ever sending it.
   const LIMIT = 100_000;
@@ -1543,7 +1544,7 @@ async function countingZeroDelayTimers<T>(
   }
 }
 
-Deno.test("close flushes a full queue completely when the budget allows", async () => {
+test("close flushes a full queue completely when the budget allows", async () => {
   // A closing exporter never yields, so a synchronous sink drains as far as its
   // budget lets it. A zero budget keeps its meaning — no timer can preempt the
   // flush, so it drains everything — and a real budget drains a 1000-item queue
@@ -1571,7 +1572,7 @@ Deno.test("close flushes a full queue completely when the budget allows", async 
   }
 });
 
-Deno.test("close stops mid-queue only when the budget is too small to finish", async () => {
+test("close stops mid-queue only when the budget is too small to finish", async () => {
   // The other half of the same contract, and the one #199 was written for: a
   // synchronous sink cannot be preempted, so before the deadline was read
   // between batches a 100,000-item close(10) ran to completion in ~400 ms. Now
@@ -1596,7 +1597,7 @@ Deno.test("close stops mid-queue only when the budget is too small to finish", a
   );
 });
 
-Deno.test("close always offers at least one batch, even when the budget is spent", async () => {
+test("close always offers at least one batch, even when the budget is spent", async () => {
   // The real CI failure ("it flushed nothing at all"), and NOT a pump-start race:
   // close() already started the pump synchronously. The deadline was the problem.
   // close(1) arms a 1 ms timer and the pump begins on the next microtask, so on a
@@ -1639,7 +1640,7 @@ Deno.test("close always offers at least one batch, even when the budget is spent
   );
 });
 
-Deno.test("a closing exporter never yields: no zero-delay timer is made while it flushes", async () => {
+test("a closing exporter never yields: no zero-delay timer is made while it flushes", async () => {
   const exporter = make<number>(() => {}, {
     capacity: 100,
     batchSize: 5,
@@ -1658,7 +1659,7 @@ Deno.test("a closing exporter never yields: no zero-delay timer is made while it
   );
 });
 
-Deno.test("a close that aborts a hung send makes no zero-delay timer after the abort", async () => {
+test("a close that aborts a hung send makes no zero-delay timer after the abort", async () => {
   const exporter = make<number>(() => new Promise(() => {}), {
     capacity: 100,
     batchSize: 5,
@@ -1673,7 +1674,7 @@ Deno.test("a close that aborts a hung send makes no zero-delay timer after the a
   conserved(exporter.stats());
 });
 
-Deno.test("a running exporter yields exactly once between batches: one fewer than it has batches", async () => {
+test("a running exporter yields exactly once between batches: one fewer than it has batches", async () => {
   const exporter = make<number>(() => {}, {
     capacity: 100,
     batchSize: 5,
@@ -1694,7 +1695,7 @@ Deno.test("a running exporter yields exactly once between batches: one fewer tha
 // batch in flight. A timer turn never arrives while such a sink is flushing, so
 // the deadline is read between batches instead.
 
-Deno.test("close stops at its deadline with a synchronous sink (#199)", async () => {
+test("close stops at its deadline with a synchronous sink (#199)", async () => {
   for (const batchSize of [1, 10, 100] as const) {
     let calls = 0;
     const exporter = createBoundedExporter<number>({

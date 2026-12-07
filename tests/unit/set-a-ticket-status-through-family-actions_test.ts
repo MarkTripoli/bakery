@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   githubIntegration,
   githubIssueStateOf,
@@ -33,7 +34,7 @@ function recordingProvider(answer: Record<string, unknown>) {
   };
 }
 
-Deno.test("github's status action maps a status id to state and state_reason", async () => {
+test("github's status action maps a status id to state and state_reason", async () => {
   assertEquals(githubIssueStateOf("open"), {
     state: "open",
     state_reason: null,
@@ -60,7 +61,7 @@ Deno.test("github's status action maps a status id to state and state_reason", a
   }]);
 });
 
-Deno.test("github's status action refuses an unknown status id before sending", async () => {
+test("github's status action refuses an unknown status id before sending", async () => {
   assertEquals(
     setState.input.safeParse({ issueNumber: 7, statusId: "closed:completed" })
       .success,
@@ -80,7 +81,7 @@ Deno.test("github's status action refuses an unknown status id before sending", 
   assertEquals(provider.sent, []);
 });
 
-Deno.test("github declares status.set and the gate writer sends it, or answers provider_capability_missing", async () => {
+test("github declares status.set and the gate writer sends it, or answers provider_capability_missing", async () => {
   assertEquals(ticketFamilyActionsOf("github")["status.set"], {
     id: "github.issue.state.update",
     version: 1,
@@ -125,7 +126,7 @@ Deno.test("github declares status.set and the gate writer sends it, or answers p
   assertEquals(sent.length, 1);
 });
 
-Deno.test("a provider manifest's ticketActions are what the writers resolve, beside the core GitHub map (#407)", () => {
+test("a provider manifest's ticketActions are what the writers resolve, beside the core GitHub map (#407)", () => {
   const comment = { id: "acme.comment.post", version: 2 };
   const declared = ticketFamilyActionsFrom(
     [

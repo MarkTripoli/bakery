@@ -1,18 +1,19 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createSupervisorPhaseTracker,
   supervisorChildTimeoutMessage,
   supervisorPhaseLine,
 } from "../helpers/supervisor-e2e-phase.ts";
 
-Deno.test("a phase line carries the test, the phase and whole elapsed milliseconds", () => {
+test("a phase line carries the test, the phase and whole elapsed milliseconds", () => {
   assertEquals(
     supervisorPhaseLine("stack-restart", "first-claim", 1234.6),
     "SUPERVISOR_E2E_PHASE:stack-restart:first-claim:1235",
   );
 });
 
-Deno.test("the tracker reports no phase until the child prints one", () => {
+test("the tracker reports no phase until the child prints one", () => {
   const phases = createSupervisorPhaseTracker();
 
   assertEquals(phases.last(), "none");
@@ -20,7 +21,7 @@ Deno.test("the tracker reports no phase until the child prints one", () => {
   assertEquals(phases.last(), "none");
 });
 
-Deno.test("the tracker keeps the last complete phase line across chunk boundaries", () => {
+test("the tracker keeps the last complete phase line across chunk boundaries", () => {
   const phases = createSupervisorPhaseTracker();
 
   phases.push(
@@ -42,7 +43,7 @@ Deno.test("the tracker keeps the last complete phase line across chunk boundarie
   assertEquals(phases.last(), "stack-restart:restart-server:61000");
 });
 
-Deno.test("the tracker ignores text that only resembles a phase line", () => {
+test("the tracker ignores text that only resembles a phase line", () => {
   const phases = createSupervisorPhaseTracker();
 
   phases.push(
@@ -52,7 +53,7 @@ Deno.test("the tracker ignores text that only resembles a phase line", () => {
   assertEquals(phases.last(), "none");
 });
 
-Deno.test("a timeout message names the budget, the elapsed time and the last phase", () => {
+test("a timeout message names the budget, the elapsed time and the last phase", () => {
   assertEquals(
     supervisorChildTimeoutMessage(
       180_000,

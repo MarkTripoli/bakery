@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { authorize } from "../../apps/server/src/modules/auth/application/authorize.ts";
 import {
   OrganizationRole,
@@ -18,7 +19,7 @@ const member = {
   capabilities: [],
 } as const;
 
-Deno.test("a document grant permits exactly what its level names", () => {
+test("a document grant permits exactly what its level names", () => {
   const readComment = {
     ...member,
     artifactGrant: { artifactId: crypto.randomUUID(), level: "read_comment" },
@@ -57,7 +58,7 @@ Deno.test("a document grant permits exactly what its level names", () => {
   }
 });
 
-Deno.test("a document grant never helps someone with no role", () => {
+test("a document grant never helps someone with no role", () => {
   const grant = { artifactId: crypto.randomUUID(), level: "edit" } as const;
   const noRole = {
     subject: { principalType: PrincipalType.Human },

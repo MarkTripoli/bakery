@@ -1,8 +1,9 @@
+import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 
 const workerRoot = new URL("../../apps/worker/", import.meta.url).pathname;
@@ -66,7 +67,7 @@ function visibleInside(argv: string[], path: string): string[] {
 }
 
 for (const [name, paths] of Object.entries(classes)) {
-  Deno.test(`the worker boundary hides ${name}`, () => {
+  test(`the worker boundary hides ${name}`, () => {
     const scratch = mkdtempSync(join(tmpdir(), "bakery-hidden-"));
     try {
       const argv = plan(scratch);
@@ -99,7 +100,7 @@ for (const [name, paths] of Object.entries(classes)) {
   });
 }
 
-Deno.test("the worker boundary shows the worker a fixed host name, not the host's", () => {
+test("the worker boundary shows the worker a fixed host name, not the host's", () => {
   const scratch = mkdtempSync(join(tmpdir(), "bakery-hostname-"));
   try {
     const argv = plan(scratch);

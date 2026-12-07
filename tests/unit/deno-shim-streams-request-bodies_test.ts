@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 
 function streamOf(text: string): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
@@ -9,7 +10,7 @@ function streamOf(text: string): ReadableStream<Uint8Array> {
   });
 }
 
-Deno.test("a request built with a stream body needs no duplex option", async () => {
+test("a request built with a stream body needs no duplex option", async () => {
   const request = new Request("http://127.0.0.1/", {
     method: "POST",
     body: streamOf("streamed"),
@@ -17,7 +18,7 @@ Deno.test("a request built with a stream body needs no duplex option", async () 
   assertEquals(await request.text(), "streamed");
 });
 
-Deno.test("a request built from another request keeps its body and is still a Request", async () => {
+test("a request built from another request keeps its body and is still a Request", async () => {
   const first = new Request("http://127.0.0.1/", {
     method: "POST",
     body: "buffered",

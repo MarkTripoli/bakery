@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { StandardError, toProblem } from "../../packages/contracts/src/http.ts";
 import {
   type ApiProblem,
@@ -19,14 +20,14 @@ const reasonOf = (reason: string) =>
     },
   ).reason;
 
-Deno.test("a web-address archive that cannot be read says which way", () => {
+test("a web-address archive that cannot be read says which way", () => {
   assertEquals(reasonOf("SOURCE_UNAVAILABLE"), "SOURCE_UNAVAILABLE");
   assertEquals(reasonOf("SOURCE_TIMEOUT"), "SOURCE_TIMEOUT");
   assertEquals(reasonOf("SOURCE_INVALID"), "SOURCE_INVALID");
   assertEquals(reasonOf("getaddrinfo ENOTFOUND intranet"), undefined);
 });
 
-Deno.test("the page is given the archive reason the server sent", () => {
+test("the page is given the archive reason the server sent", () => {
   const kept = (reason: string) => {
     const failure = toApiFailure(
       new ApiProblemError(

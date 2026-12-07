@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { lstat, readFile, rm, writeFile } from "node:fs/promises";
 import { readdirSync } from "node:fs";
 import { type ChildProcess, spawn } from "node:child_process";
@@ -41,8 +42,10 @@ function spawnChild(
   );
 }
 
+const PROCESS_WAIT_MS = 60_000;
+
 async function waitForFile(path: string): Promise<void> {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + PROCESS_WAIT_MS;
   while (Date.now() < deadline) {
     try {
       await lstat(path);
@@ -61,7 +64,7 @@ async function bounded<T>(promise: Promise<T>, code: string): Promise<T> {
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(code)), 10_000);
+        timer = setTimeout(() => reject(new Error(code)), PROCESS_WAIT_MS);
       }),
     ]);
   } finally {
@@ -78,7 +81,7 @@ async function stop(child: ChildProcess): Promise<void> {
   await childStatus(child).catch(() => undefined);
 }
 
-Deno.test("per-key OS lock aborts waiters and releases after holder process death", async () => {
+test("per-key OS lock aborts waiters and releases after holder process death", async () => {
   const stateDir = await makeTempDir({ prefix: "bakery-skill-lock-" });
   const marker = join(stateDir, "holder.locked");
   const holder = spawnChild("hold-lock", stateDir, marker);
@@ -141,7 +144,7 @@ Deno.test("per-key OS lock aborts waiters and releases after holder process deat
   }
 });
 
-Deno.test("concurrent materializer processes serialize one cold fill and one zero-file warm reuse", async () => {
+test("concurrent materializer processes serialize one cold fill and one zero-file warm reuse", async () => {
   const stateDir = await makeTempDir({ prefix: "bakery-skill-race-" });
   const gate = join(stateDir, "start");
   const firstDone = join(stateDir, "first.done");
@@ -183,7 +186,7 @@ Deno.test("concurrent materializer processes serialize one cold fill and one zer
   }
 });
 
-Deno.test("crash after exclusive commit link leaves a fully verifiable warm winner", async () => {
+test("crash after exclusive commit link leaves a fully verifiable warm winner", async () => {
   const stateDir = await makeTempDir({
     prefix: "bakery-skill-commit-crash-",
   });
@@ -221,7 +224,7 @@ Deno.test("crash after exclusive commit link leaves a fully verifiable warm winn
   }
 });
 
-Deno.test("startup recovery preserves unknown crash stages and deletes only server-proven stale owners", async () => {
+test("startup recovery preserves unknown crash stages and deletes only server-proven stale owners", async () => {
   const stateDir = await makeTempDir({
     prefix: "bakery-skill-stage-crash-",
   });

@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import {
   ticketProgressBody,
   ticketProgressLabelOfCode,
@@ -11,7 +12,7 @@ const waiting = (
   closedUnmerged = false,
 ): TicketDeliveryVerdict => ({ delivered: false, waitingFor, closedUnmerged });
 
-Deno.test("each progress and delivery state names its own phase, and no two share a code", () => {
+test("each progress and delivery state names its own phase, and no two share a code", () => {
   const phases = [
     ticketProgressPhase("admitted", waiting("work")),
     ticketProgressPhase("active", waiting("work")),
@@ -28,17 +29,17 @@ Deno.test("each progress and delivery state names its own phase, and no two shar
   assertEquals(new Set(phases.map((phase) => phase!.code)).size, phases.length);
 });
 
-Deno.test("a request that is not admitted or was rejected has no phase to show", () => {
+test("a request that is not admitted or was rejected has no phase to show", () => {
   assertEquals(ticketProgressPhase("pending", waiting("work")), null);
   assertEquals(ticketProgressPhase("rejected", waiting("work")), null);
 });
 
-Deno.test("a closed pull request is named as not delivered, never as waiting for a merge", () => {
+test("a closed pull request is named as not delivered, never as waiting for a merge", () => {
   const phase = ticketProgressPhase("active", waiting("merge", true))!;
   assertStringIncludes(phase.headline, "closed without merging");
 });
 
-Deno.test("the public note carries no task title and the private one shows it as inert code", () => {
+test("the public note carries no task title and the private one shows it as inert code", () => {
   const phase = ticketProgressPhase("active", waiting("work"))!;
   const input = {
     phase,
@@ -56,7 +57,7 @@ Deno.test("the public note carries no task title and the private one shows it as
   assertEquals(privateNote.includes("<!--"), false);
 });
 
-Deno.test("a run Bakery stopped on its own says its sentence and stays blocked; any other stop reads canceled (#429)", () => {
+test("a run Bakery stopped on its own says its sentence and stays blocked; any other stop reads canceled (#429)", () => {
   const sentence = "The fix and the review disagree.";
   const phase = ticketProgressPhase(
     "canceled",
@@ -86,7 +87,7 @@ Deno.test("a run Bakery stopped on its own says its sentence and stays blocked; 
   );
 });
 
-Deno.test("a note lists at most ten pull requests", () => {
+test("a note lists at most ten pull requests", () => {
   const phase = ticketProgressPhase("active", waiting("merge"))!;
   const note = ticketProgressBody({
     phase,
@@ -103,7 +104,7 @@ Deno.test("a note lists at most ten pull requests", () => {
   );
 });
 
-Deno.test("each phase names a Bakery label or none, and a stored code finds the label it put on", () => {
+test("each phase names a Bakery label or none, and a stored code finds the label it put on", () => {
   const labels = [
     ["admitted", waiting("work"), "bakery:queued"],
     ["active", waiting("work"), "bakery:working"],

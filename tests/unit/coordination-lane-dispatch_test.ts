@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   laneCapacityKey,
   lanesToStart,
@@ -18,11 +19,11 @@ const lane = (
   extra: Partial<LaneToConsider> = {},
 ): LaneToConsider => ({ key, status, runs: true, live: false, ...extra });
 
-Deno.test("a plan's capacity is counted under one key per plan", () => {
+test("a plan's capacity is counted under one key per plan", () => {
   assertEquals(laneCapacityKey("p-1"), "plan:p-1");
 });
 
-Deno.test("ready lanes that name what they run start in plan order, up to the capacity", () => {
+test("ready lanes that name what they run start in plan order, up to the capacity", () => {
   const lanes = [
     lane("a", "ready"),
     lane("b", "ready"),
@@ -34,7 +35,7 @@ Deno.test("ready lanes that name what they run start in plan order, up to the ca
   assertEquals(lanesToStart(16, lanes), ["a", "b", "c"]);
 });
 
-Deno.test("a lane with a live run holds a place, and a full plan starts nothing", () => {
+test("a lane with a live run holds a place, and a full plan starts nothing", () => {
   const lanes = [
     lane("a", "running", { live: true }),
     lane("b", "ready"),
@@ -53,7 +54,7 @@ Deno.test("a lane with a live run holds a place, and a full plan starts nothing"
   );
 });
 
-Deno.test("only a ready lane that names what it runs is started", () => {
+test("only a ready lane that names what it runs is started", () => {
   const lanes = [
     lane("planned", "planned"),
     lane("waiting", "waiting"),
@@ -67,7 +68,7 @@ Deno.test("only a ready lane that names what it runs is started", () => {
   assertEquals(lanesToStart(8, lanes), ["go"]);
 });
 
-Deno.test("deciding again from the same state decides the same thing", () => {
+test("deciding again from the same state decides the same thing", () => {
   const lanes = [lane("a", "ready"), lane("b", "ready")];
   assertEquals(lanesToStart(1, lanes), lanesToStart(1, lanes));
 });
@@ -83,7 +84,7 @@ const base = {
 };
 const WORKFLOW = "00000000-0000-4000-8000-0000000000a1";
 
-Deno.test("a lane names what it runs as a workflow and inputs, and may leave it out", () => {
+test("a lane names what it runs as a workflow and inputs, and may leave it out", () => {
   const without = CoordinationLaneSpecSchema.parse(base);
   assertEquals(Object.hasOwn(without, "run"), false);
   const named = CoordinationLaneSpecSchema.parse({
@@ -98,7 +99,7 @@ Deno.test("a lane names what it runs as a workflow and inputs, and may leave it 
   );
 });
 
-Deno.test("what a lane runs is refused when it is not a workflow id, has extra fields or carries too much", () => {
+test("what a lane runs is refused when it is not a workflow id, has extra fields or carries too much", () => {
   for (
     const run of [
       { workflowId: "not-a-uuid" },
@@ -116,7 +117,7 @@ Deno.test("what a lane runs is refused when it is not a workflow id, has extra f
   }
 });
 
-Deno.test("a plan with lanes that name what they run is a plan like any other", () => {
+test("a plan with lanes that name what they run is a plan like any other", () => {
   const plan = CoordinationPlanSpecSchema.parse({
     lanes: [{ ...base, run: { workflowId: WORKFLOW } }],
     maxConcurrency: 1,

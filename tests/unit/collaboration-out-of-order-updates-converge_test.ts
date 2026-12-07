@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt";
 
 /**
@@ -14,7 +15,7 @@ function edit(doc: LoroDoc, at: number, text: string): Uint8Array {
   return doc.export({ mode: "update", from });
 }
 
-Deno.test("a peer that imports update N+1 before N converges once N arrives", () => {
+test("a peer that imports update N+1 before N converges once N arrives", () => {
   const author = new LoroDoc();
   const first = edit(author, 0, "alpha");
   const second = edit(author, 5, " beta");

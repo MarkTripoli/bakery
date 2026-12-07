@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import "../helpers/github-intake/receipts-contract.ts";
 
-Deno.test("issue 71 contract lane is wired", () => {});
+test("issue 71 contract lane is wired", () => {});

@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -67,7 +68,7 @@ const counter = (until: string, seed = 0) => ({
 
 // --- the pin
 
-Deno.test("a pin names the compiler version, the interpreter revision and the document's digest", async () => {
+test("a pin names the compiler version, the interpreter revision and the document's digest", async () => {
   const document = await sample();
   const pin = await pinWorkflowRuntime(document);
   assertEquals(pin, {
@@ -79,7 +80,7 @@ Deno.test("a pin names the compiler version, the interpreter revision and the do
   assert(/^[0-9a-f]{64}$/.test(pin.semanticDigest));
 });
 
-Deno.test("a pin that is read back must have exactly its three fields", () => {
+test("a pin that is read back must have exactly its three fields", () => {
   const good = {
     compilerVersion: "2",
     interpreterRevision: "1",
@@ -108,7 +109,7 @@ Deno.test("a pin that is read back must have exactly its three fields", () => {
   }
 });
 
-Deno.test("a rejected pin never echoes what it carried", () => {
+test("a rejected pin never echoes what it carried", () => {
   const error = assertThrows(
     () =>
       readWorkflowRuntimePin({
@@ -124,7 +125,7 @@ Deno.test("a rejected pin never echoes what it carried", () => {
 
 // --- AC3: a deploy does not change an old run
 
-Deno.test("AC3: a deployed revision change leaves a run pinned to the old revision on the old semantics", async () => {
+test("AC3: a deployed revision change leaves a run pinned to the old revision on the old semantics", async () => {
   const document = await compiled([
     counter("$repeat.currentCandidate.n >= 2"),
     noop("report", { with: { n: "$step.loop.currentCandidate.n" } }),
@@ -162,7 +163,7 @@ Deno.test("AC3: a deployed revision change leaves a run pinned to the old revisi
   assertEquals(drive(document, grow, {}, newer).trace, []);
 });
 
-Deno.test("AC3: a mid-run resume asks the pinned revision and gets the same next step", async () => {
+test("AC3: a mid-run resume asks the pinned revision and gets the same next step", async () => {
   const document = await sample();
   const pin = await pinWorkflowRuntime(document);
   const steps = new Map([["first", completed({ n: 1 })]]);
@@ -178,7 +179,7 @@ Deno.test("AC3: a mid-run resume asks the pinned revision and gets the same next
   );
 });
 
-Deno.test("a pin to a revision that is no longer deployed is refused, never run on the current one", async () => {
+test("a pin to a revision that is no longer deployed is refused, never run on the current one", async () => {
   const document = await sample();
   const pin = await pinWorkflowRuntime(document);
   const retired = {};
@@ -190,7 +191,7 @@ Deno.test("a pin to a revision that is no longer deployed is refused, never run 
   assert(!error.message.includes(pin.interpreterRevision + pin.semanticDigest));
 });
 
-Deno.test("the deployed revision registry cannot be changed at run time (#212)", () => {
+test("the deployed revision registry cannot be changed at run time (#212)", () => {
   // A revision is never edited or removed while a run can be pinned to it, so a
   // caller must not be able to add, replace or delete one. Modules are strict,
   // so each of these throws on a frozen registry.
@@ -212,7 +213,7 @@ Deno.test("the deployed revision registry cannot be changed at run time (#212)",
   assertEquals("not-deployed" in registry, false);
 });
 
-Deno.test("inherited names are not revisions", async () => {
+test("inherited names are not revisions", async () => {
   const document = await sample();
   const pin = await pinWorkflowRuntime(document);
   for (
@@ -226,7 +227,7 @@ Deno.test("inherited names are not revisions", async () => {
   }
 });
 
-Deno.test("a document that no longer matches its pin is refused", async () => {
+test("a document that no longer matches its pin is refused", async () => {
   const document = await sample();
   const pin = await pinWorkflowRuntime(document);
   const edited = await compiled([
@@ -555,7 +556,7 @@ async function corpusDigest(): Promise<string> {
 const REVISION_1_CORPUS_DIGEST =
   "e55184326cec05e77125ac300decdb70c97379c1128bd552b8e379c83595fb2e";
 
-Deno.test("interpreter revision 1 is frozen: its behavior on the corpus is unchanged", async () => {
+test("interpreter revision 1 is frozen: its behavior on the corpus is unchanged", async () => {
   assertEquals(
     await corpusDigest(),
     REVISION_1_CORPUS_DIGEST,

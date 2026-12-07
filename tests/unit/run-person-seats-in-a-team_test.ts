@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   INTERPRETER_REVISIONS,
   type StepRecord,
@@ -36,7 +37,7 @@ const snapshot = {
   },
 };
 
-Deno.test("a human.approval input carries the team visit it answers", () => {
+test("a human.approval input carries the team visit it answers", () => {
   const parsed = HumanApprovalInputSchema.safeParse({
     prompt: "Review the draft.",
     route: visit,
@@ -51,7 +52,7 @@ Deno.test("a human.approval input carries the team visit it answers", () => {
   );
 });
 
-Deno.test("approve on a person seat must hand the work to an allowed target", () => {
+test("approve on a person seat must hand the work to an allowed target", () => {
   const handoff = { to: "done", summary: "Looks right." };
   assertEquals(refuseApprovalHandoff(visit, "approve", handoff), null);
   assertEquals(
@@ -68,7 +69,7 @@ Deno.test("approve on a person seat must hand the work to an allowed target", ()
   );
 });
 
-Deno.test("request changes and reject end the run and take no handoff", () => {
+test("request changes and reject end the run and take no handoff", () => {
   assertEquals(refuseApprovalHandoff(visit, "reject", undefined), null);
   assertEquals(
     refuseApprovalHandoff(visit, "request_changes", undefined),
@@ -80,7 +81,7 @@ Deno.test("request changes and reject end the run and take no handoff", () => {
   );
 });
 
-Deno.test("an approval outside a team refuses a handoff", () => {
+test("an approval outside a team refuses a handoff", () => {
   assertEquals(refuseApprovalHandoff(null, "approve", undefined), null);
   assertEquals(
     refuseApprovalHandoff(null, "approve", { to: "done", summary: "x" }),
@@ -88,13 +89,13 @@ Deno.test("an approval outside a team refuses a handoff", () => {
   );
 });
 
-Deno.test("a seat reads by its plain name", () => {
+test("a seat reads by its plain name", () => {
   assertEquals(seatTitle("writer"), "Writer");
   assertEquals(seatTitle("code_reviewer"), "Code reviewer");
   assertEquals(seatTitle("qa-lead"), "Qa lead");
 });
 
-Deno.test("the wait step stores the visit and which targets end the team", () => {
+test("the wait step stores the visit and which targets end the team", () => {
   assertEquals(personSeatStepInput("team@2.reviewer", visit, snapshot), {
     route: visit,
     exits: ["done"],
@@ -102,7 +103,7 @@ Deno.test("the wait step stores the visit and which targets end the team", () =>
   assertEquals(personSeatStepInput("team@2.reviewer", visit, null).exits, []);
 });
 
-Deno.test("the previous visit is one hop back at the seat that handed over", () => {
+test("the previous visit is one hop back at the seat that handed over", () => {
   assertEquals(previousVisitKey("team@3.reviewer", "writer"), "team@2.writer");
   assertEquals(
     previousVisitKey("outer@1.team@2.reviewer", "writer"),
@@ -111,7 +112,7 @@ Deno.test("the previous visit is one hop back at the seat that handed over", () 
   assertEquals(previousVisitKey("team@1.reviewer", undefined), null);
 });
 
-Deno.test("the approval read lists seats, then exits, with what came in", () => {
+test("the approval read lists seats, then exits, with what came in", () => {
   const stored = personSeatStepInput("team@2.reviewer", visit, snapshot);
   assertEquals(approvalRouteOf("team@2.reviewer", stored, null), {
     seat: "reviewer",
@@ -149,12 +150,12 @@ Deno.test("the approval read lists seats, then exits, with what came in", () => 
   );
 });
 
-Deno.test("an approval that is not a team turn has no route", () => {
+test("an approval that is not a team turn has no route", () => {
   assertEquals(approvalRouteOf("ask", {}, null), undefined);
   assertEquals(approvalRouteOf(null, null, null), undefined);
 });
 
-Deno.test("a deciding first visit offers only exits and came from the task", () => {
+test("a deciding first visit offers only exits and came from the task", () => {
   const deciding = { seat: "lead", handsTo: ["done"], deciding: true };
   const route = approvalRouteOf(
     "team@1.lead",
@@ -194,7 +195,7 @@ const handTo =
   (_step: Dispatch, trace: readonly string[]): StepRecord =>
     completed({ handoff: { to: targets[trace.length - 1]!, summary: "Go." } });
 
-Deno.test("a person's seat is offered its own targets and never escalate", async () => {
+test("a person's seat is offered its own targets and never escalate", async () => {
   const document = await compiled([personTeam]);
   const run = drive(document, handTo(["reviewer", "done"]), {}, newestRevision);
   const reviewer = run.dispatched[1]!;
@@ -216,7 +217,7 @@ Deno.test("a person's seat is offered its own targets and never escalate", async
   assertEquals(error.code, "route_handoff_invalid");
 });
 
-Deno.test("the approval read lists what the previous seat saved, never on the first visit", () => {
+test("the approval read lists what the previous seat saved, never on the first visit", () => {
   const saved = [{
     artifactId: "6f1e2d3c-4b5a-4968-8776-655443322110",
     versionId: "7f1e2d3c-4b5a-4968-8776-655443322110",

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { checkAgainstSchema } from "../../apps/server/src/modules/mcp/schema-check.ts";
 
 // #435 slice 2b: a tool call's arguments are checked against the input schema the
@@ -21,7 +22,7 @@ const schema = {
   additionalProperties: false,
 };
 
-Deno.test("arguments the schema accepts pass", () => {
+test("arguments the schema accepts pass", () => {
   assertEquals(checkAgainstSchema(schema, { query: "hi" }), null);
   assertEquals(
     checkAgainstSchema(schema, {
@@ -35,7 +36,7 @@ Deno.test("arguments the schema accepts pass", () => {
   );
 });
 
-Deno.test("each kind of mismatch names the place and never the value", () => {
+test("each kind of mismatch names the place and never the value", () => {
   const cases: [unknown, string][] = [
     [{}, "/query"],
     [{ query: 5 }, "/query"],
@@ -59,7 +60,7 @@ Deno.test("each kind of mismatch names the place and never the value", () => {
   }
 });
 
-Deno.test("an unknown keyword, a missing schema or a pointer-like key is not a reason to refuse or to fail", () => {
+test("an unknown keyword, a missing schema or a pointer-like key is not a reason to refuse or to fail", () => {
   assertEquals(checkAgainstSchema({ $ref: "#/x", format: "email" }, "x"), null);
   assertEquals(checkAgainstSchema(undefined, { a: 1 }), null);
   assertEquals(

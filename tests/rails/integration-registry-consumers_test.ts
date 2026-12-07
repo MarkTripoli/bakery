@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert } from "@std/assert";
+import { assert } from "../helpers/assert.ts";
 
 /**
  * Slice 3b, the reachability rail.
@@ -17,7 +18,7 @@ import { assert } from "@std/assert";
  * environment.
  */
 
-Deno.test("app.ts BINDS the activation result instead of discarding it", async () => {
+test("app.ts BINDS the activation result instead of discarding it", async () => {
   const source = await readFile(
     new URL("../../apps/server/src/app.ts", import.meta.url),
     "utf8",
@@ -33,7 +34,7 @@ Deno.test("app.ts BINDS the activation result instead of discarding it", async (
   );
 });
 
-Deno.test("the bound registry reaches the integration dependency graph", async () => {
+test("the bound registry reaches the integration dependency graph", async () => {
   // Binding alone is still a correct-but-unreachable value, which is the defect
   // this slice exists to end. The registry must travel with the other integration
   // dependencies so a consumer holding a provider name actually receives it.
@@ -51,7 +52,7 @@ Deno.test("the bound registry reaches the integration dependency graph", async (
   );
 });
 
-Deno.test("the startup registry is not silently rebuilt from a second source", async () => {
+test("the startup registry is not silently rebuilt from a second source", async () => {
   // If app.ts re-derived providers locally instead of taking the activated
   // registry, there would be two views of "which providers exist" and they could
   // disagree - the exact failure the identity registry exists to prevent.

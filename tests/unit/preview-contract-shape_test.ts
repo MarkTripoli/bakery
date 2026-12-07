@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
 type Schemas = {
@@ -20,7 +21,7 @@ const schemas = JSON.parse(
 const SERVER_ONLY = ["routeKey", "upstreamPort", "workspaceId"];
 const SERVER_ONLY_COLUMNS = ["route_key", "upstream_port", "workspace_id"];
 
-Deno.test("no preview read carries the route key, the port or a workspace", () => {
+test("no preview read carries the route key, the port or a workspace", () => {
   for (
     const [label, entry] of [
       ["projection previews", schemas.projections.previews],

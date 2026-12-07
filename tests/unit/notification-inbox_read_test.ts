@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -99,7 +100,7 @@ function fixtureContext(
   } as ActionContext;
 }
 
-Deno.test("notification list reads only the caller's inbox and resolves the destination", async () => {
+test("notification list reads only the caller's inbox and resolves the destination", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createNotificationHandlers("notification-secret");
   const result = await handlers.list(
@@ -122,7 +123,7 @@ Deno.test("notification list reads only the caller's inbox and resolves the dest
   assertEquals(list.values[1], recipientId);
 });
 
-Deno.test("notification list applies the unread and mentions filters", async () => {
+test("notification list applies the unread and mentions filters", async () => {
   const unread: CapturedQuery[] = [];
   const handlers = createNotificationHandlers("notification-filter-secret");
   await handlers.list(fixtureContext(fixtureTransaction(unread)), {
@@ -140,7 +141,7 @@ Deno.test("notification list applies the unread and mentions filters", async () 
   assertEquals(mentions[0]!.values[3], ["mention", "comment_mention"]);
 });
 
-Deno.test("a cursor from a different filter is rejected as invalid", async () => {
+test("a cursor from a different filter is rejected as invalid", async () => {
   const handlers = createNotificationHandlers("notification-cursor-secret");
   const firstQueries: CapturedQuery[] = [];
   const first = await handlers.list(
@@ -168,7 +169,7 @@ Deno.test("a cursor from a different filter is rejected as invalid", async () =>
   assertEquals(error.code, "INVALID_CURSOR");
 });
 
-Deno.test("a destination the reader can no longer reach withholds its title", async () => {
+test("a destination the reader can no longer reach withholds its title", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createNotificationHandlers("notification-gone-secret");
   const result = await handlers.list(
@@ -182,7 +183,7 @@ Deno.test("a destination the reader can no longer reach withholds its title", as
   });
 });
 
-Deno.test("resolveTarget returns the task route when the destination still resolves", async () => {
+test("resolveTarget returns the task route when the destination still resolves", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createNotificationHandlers("notification-target-secret");
   const target = await handlers.resolveTarget(
@@ -201,7 +202,7 @@ Deno.test("resolveTarget returns the task route when the destination still resol
   }
 });
 
-Deno.test("resolveTarget reports unavailable rather than a protected title", async () => {
+test("resolveTarget reports unavailable rather than a protected title", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createNotificationHandlers(
     "notification-unavailable-secret",
@@ -220,7 +221,7 @@ Deno.test("resolveTarget reports unavailable rather than a protected title", asy
   );
 });
 
-Deno.test("a notification in another inbox is not found", async () => {
+test("a notification in another inbox is not found", async () => {
   const handlers = createNotificationHandlers("notification-own-secret");
   const transaction = {
     query() {
@@ -238,7 +239,7 @@ Deno.test("a notification in another inbox is not found", async () => {
   assertEquals(error.code, "RESOURCE_NOT_FOUND");
 });
 
-Deno.test("setRead refuses a stale revision as a version conflict", async () => {
+test("setRead refuses a stale revision as a version conflict", async () => {
   const handlers = createNotificationHandlers("notification-cas-secret");
   const transaction = {
     query(sql: string) {
@@ -263,7 +264,7 @@ Deno.test("setRead refuses a stale revision as a version conflict", async () => 
   assertEquals(error.code, "VERSION_CONFLICT");
 });
 
-Deno.test("markAllRead is bounded to the snapshot cutoff", async () => {
+test("markAllRead is bounded to the snapshot cutoff", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createNotificationHandlers("notification-bulk-secret");
   const result = await handlers.markAllRead(
@@ -285,7 +286,7 @@ Deno.test("markAllRead is bounded to the snapshot cutoff", async () => {
   assertEquals(result.remainingUnread, 3);
 });
 
-Deno.test("the count prefers null over a false zero", async () => {
+test("the count prefers null over a false zero", async () => {
   const handlers = createNotificationHandlers("notification-count-secret");
   const empty = {
     query() {
@@ -298,7 +299,7 @@ Deno.test("the count prefers null over a false zero", async () => {
   assertEquals(result.revision, null);
 });
 
-Deno.test("NotificationCursorQuery bounds the contract input", () => {
+test("NotificationCursorQuery bounds the contract input", () => {
   assert(
     contractSchemas.NotificationCursorQuery.safeParse({ filter: "mentions" })
       .success,
@@ -313,7 +314,7 @@ Deno.test("NotificationCursorQuery bounds the contract input", () => {
   void otherPrincipalId;
 });
 
-Deno.test("every notification action carries its own authorization guard", async () => {
+test("every notification action carries its own authorization guard", async () => {
   // `CurrentMember` is not one of the base organization policies, so an action
   // that names it without a guard is refused for every caller — the inbox
   // answered 403 to its own owner. Each action must state the guard.
@@ -338,7 +339,7 @@ Deno.test("every notification action carries its own authorization guard", async
   }
 });
 
-Deno.test("a run-step target is scoped through its run, never by a task column", async () => {
+test("a run-step target is scoped through its run, never by a task column", async () => {
   // `bakery.run_steps` has no `task_id`: the step reaches its task through
   // `workflow_runs`. A lookup that names a `task_id` on the step table throws
   // for every step notification, which is a 500 rather than a row.
@@ -360,7 +361,7 @@ Deno.test("a run-step target is scoped through its run, never by a task column",
   );
 });
 
-Deno.test("a page of notifications reads its destinations in a fixed number of queries", async () => {
+test("a page of notifications reads its destinations in a fixed number of queries", async () => {
   const countFor = async (size: number) => {
     const queries: CapturedQuery[] = [];
     const rows = Array.from({ length: size }, (_, index) =>

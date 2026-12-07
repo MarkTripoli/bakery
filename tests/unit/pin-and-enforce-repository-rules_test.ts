@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { organizationEntries } from "../helpers/pinned-rules.ts";
 import {
   EXECUTION_JOB_INPUT_BYTES_MAX,
@@ -79,7 +80,7 @@ async function pinOf(
   );
 }
 
-Deno.test("empty baseline pins revision zero, no entries and the vector digest", async () => {
+test("empty baseline pins revision zero, no entries and the vector digest", async () => {
   const pinned = await pinOf(null);
   assertEquals(pinned, {
     organizationRevision: 0,
@@ -95,7 +96,7 @@ Deno.test("empty baseline pins revision zero, no entries and the vector digest",
   assert(published.digest !== EMPTY_BASELINE_DIGEST);
 });
 
-Deno.test("pin freezes organization revision, provenance and the resolver digest", async () => {
+test("pin freezes organization revision, provenance and the resolver digest", async () => {
   const pinned = await pinOf({ revision: 3, entries: allRuleEntries() }, [
     asOverride(titleEntry(90)),
   ]);
@@ -124,7 +125,7 @@ Deno.test("pin freezes organization revision, provenance and the resolver digest
   assertEquals("supersededOverrides" in pinned, false);
 });
 
-Deno.test("verification fails for every edit of a frozen rule or its digest", async () => {
+test("verification fails for every edit of a frozen rule or its digest", async () => {
   const pinned = await pinOf({ revision: 3, entries: allRuleEntries() });
   assertEquals(await verifyPinnedRepositoryRules(pinned), true);
   const edits: Array<(p: PinnedRepositoryRules) => PinnedRepositoryRules> = [
@@ -166,7 +167,7 @@ Deno.test("verification fails for every edit of a frozen rule or its digest", as
   );
 });
 
-Deno.test("pinned schema rejects duplicate keys, wrong order and contradictory provenance", async () => {
+test("pinned schema rejects duplicate keys, wrong order and contradictory provenance", async () => {
   const pinned = await pinOf({ revision: 3, entries: allRuleEntries() }, [
     asOverride(numbersEntry()),
   ]);
@@ -250,7 +251,7 @@ async function context(
   };
 }
 
-Deno.test("execution context carries pinned rules only for its own profile", async () => {
+test("execution context carries pinned rules only for its own profile", async () => {
   const pinned = await pinOf(null);
   assertEquals(
     RepositoryExecutionContextSchema.safeParse(await context()).success,
@@ -283,7 +284,7 @@ Deno.test("execution context carries pinned rules only for its own profile", asy
   );
 });
 
-Deno.test("only enabled require rules bound to a command need a stage", () => {
+test("only enabled require rules bound to a command need a stage", () => {
   const rule = (extra: Record<string, unknown>) =>
     repositoryRuleStageRequirements({
       entries: organizationEntries([numbersEntry(extra)]),
@@ -353,7 +354,7 @@ const needsNumbers = [{
   commandId: "magic.numbers",
 }];
 
-Deno.test("a required check must exist and run after the last revision-producing stage", () => {
+test("a required check must exist and run after the last revision-producing stage", () => {
   assertEquals(
     repositoryRuleStageViolations(needsNumbers, [
       implement,
@@ -456,7 +457,7 @@ async function assignmentWithRules(
   } as unknown as JobAssignment;
 }
 
-Deno.test("worker verifies the pinned rules digest before any other policy", async () => {
+test("worker verifies the pinned rules digest before any other policy", async () => {
   await enforceWorkerFixedPolicy(await assignmentWithRules((rules) => rules));
   const tampered: Array<
     (rules: PinnedRepositoryRules) => PinnedRepositoryRules
@@ -494,7 +495,7 @@ Deno.test("worker verifies the pinned rules digest before any other policy", asy
   );
 });
 
-Deno.test("the command match is exact: no prefix, suffix, substring or case folding", () => {
+test("the command match is exact: no prefix, suffix, substring or case folding", () => {
   for (
     const near of [
       "magic",
@@ -513,7 +514,7 @@ Deno.test("the command match is exact: no prefix, suffix, substring or case fold
   }
 });
 
-Deno.test("the stage mapping treats repair like implement and reads only literal checks", () => {
+test("the stage mapping treats repair like implement and reads only literal checks", () => {
   const stages = repositoryRuleWorkflowStages([
     { action: "harness.implement", input: {} },
     { action: "harness.repair", input: {} },
@@ -566,7 +567,7 @@ Deno.test("the stage mapping treats repair like implement and reads only literal
   assertEquals(run([["workflow.noop", {}], ["agent.freeform", {}]]), []);
 });
 
-Deno.test("pinned effective entries bind like organization entries", async () => {
+test("pinned effective entries bind like organization entries", async () => {
   const pinned = await pinOf({ revision: 3, entries: [numbersEntry()] }, [
     asOverride(numbersEntry({ mode: "warn" })),
   ]);
@@ -586,7 +587,7 @@ Deno.test("pinned effective entries bind like organization entries", async () =>
   );
 });
 
-Deno.test("the organization rules ceiling leaves the rest of the job input room", () => {
+test("the organization rules ceiling leaves the rest of the job input room", () => {
   // Worst realistic job input for a step: the profile config carrying
   // overrides at their publish cap, the pin (ceiling-sized organization
   // entries plus the same overrides, with provenance on every entry), and the
@@ -604,7 +605,7 @@ Deno.test("the organization rules ceiling leaves the rest of the job input room"
   assert(overridesCap > 10_000 && overridesCap < 20_000, String(overridesCap));
 });
 
-Deno.test("a conditional check stage is mapped as satisfying nothing; delivery order is not enforced", () => {
+test("a conditional check stage is mapped as satisfying nothing; delivery order is not enforced", () => {
   const stages = repositoryRuleWorkflowStages([
     { action: "quality.check", input: { checks: ["a"] }, condition: "x" },
     { action: "quality.check", input: { checks: ["a"] } },
@@ -626,7 +627,7 @@ Deno.test("a conditional check stage is mapped as satisfying nothing; delivery o
   );
 });
 
-Deno.test("organization rule size is measured in UTF-8 bytes of the canonical entries", () => {
+test("organization rule size is measured in UTF-8 bytes of the canonical entries", () => {
   const entry = (template: string) => ({
     ruleKey: "changeRequest.description" as const,
     enabled: true,

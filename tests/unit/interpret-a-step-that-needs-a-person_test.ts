@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   type WorkflowSemanticDocument,
@@ -42,7 +43,7 @@ async function withTags(steps: Step[]): Promise<WorkflowSemanticDocument> {
 
 const needsHuman: StepRecord = { status: "needs_human" };
 
-Deno.test("a waiting step that reports needs_human halts the run needs_human and nothing after it runs", async () => {
+test("a waiting step that reports needs_human halts the run needs_human and nothing after it runs", async () => {
   const document = await withTags([notify(), noop("after")]);
   const { trace, next } = drive(
     document,
@@ -52,7 +53,7 @@ Deno.test("a waiting step that reports needs_human halts the run needs_human and
   assertEquals(next, { kind: "halted", outcome: "needs_human", key: "notify" });
 });
 
-Deno.test("a waiting step that continues on expiry completes expired, so the next step runs and a condition can branch on it", async () => {
+test("a waiting step that continues on expiry completes expired, so the next step runs and a condition can branch on it", async () => {
   const document = await withTags([
     notify({ onExpiry: "continue" }),
     {
@@ -76,7 +77,7 @@ Deno.test("a waiting step that continues on expiry completes expired, so the nex
   assertEquals(next, { kind: "finished" });
 });
 
-Deno.test("needs_human inside a repeat ends the run instead of becoming the repeat's outcome", async () => {
+test("needs_human inside a repeat ends the run instead of becoming the repeat's outcome", async () => {
   const document = await compiled([
     {
       id: "loop",
@@ -99,7 +100,7 @@ Deno.test("needs_human inside a repeat ends the run instead of becoming the repe
   });
 });
 
-Deno.test("needs_human inside a forEach ends the run instead of becoming the loop's outcome", async () => {
+test("needs_human inside a forEach ends the run instead of becoming the loop's outcome", async () => {
   const document = await compiled([
     noop("prepare"),
     {
@@ -128,7 +129,7 @@ Deno.test("needs_human inside a forEach ends the run instead of becoming the loo
   });
 });
 
-Deno.test("a step that fails inside a repeat is still the repeat's outcome, unchanged", async () => {
+test("a step that fails inside a repeat is still the repeat's outcome, unchanged", async () => {
   const document = await compiled([
     {
       id: "loop",
@@ -151,7 +152,7 @@ Deno.test("a step that fails inside a repeat is still the repeat's outcome, unch
   assertEquals(next, { kind: "finished" });
 });
 
-Deno.test("a step that does not wait completes as before and the run goes on", async () => {
+test("a step that does not wait completes as before and the run goes on", async () => {
   const document = await withTags([
     {
       id: "notify",

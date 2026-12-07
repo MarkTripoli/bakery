@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import {
   claimSlackIdentityAttempt,
@@ -65,7 +66,7 @@ async function createInput(sessionId: string) {
   };
 }
 
-Deno.test("create refuses a session id with a NUL byte before the database is touched", async () => {
+test("create refuses a session id with a NUL byte before the database is touched", async () => {
   for (const sessionId of ["session\u0000id", "\u0000", "tail\u0000"]) {
     const { transaction, queries } = recordingTransaction();
     const result = await createSlackIdentityAttempt(
@@ -77,7 +78,7 @@ Deno.test("create refuses a session id with a NUL byte before the database is to
   }
 });
 
-Deno.test("create still accepts an ordinary session id and reaches the database", async () => {
+test("create still accepts an ordinary session id and reaches the database", async () => {
   const { transaction, queries } = recordingTransaction();
   const result = await createSlackIdentityAttempt(
     transaction,
@@ -89,7 +90,7 @@ Deno.test("create still accepts an ordinary session id and reaches the database"
   assertEquals(queries.length, 1);
 });
 
-Deno.test("claim refuses a session id with a NUL byte before the database is touched", async () => {
+test("claim refuses a session id with a NUL byte before the database is touched", async () => {
   for (const sessionId of ["session\u0000id", "\u0000"]) {
     const { transaction, queries } = recordingTransaction();
     const result = await claimSlackIdentityAttempt(transaction, {
@@ -102,7 +103,7 @@ Deno.test("claim refuses a session id with a NUL byte before the database is tou
   }
 });
 
-Deno.test("claim still accepts an ordinary session id and reaches the database", async () => {
+test("claim still accepts an ordinary session id and reaches the database", async () => {
   const { transaction, queries } = recordingTransaction();
   const result = await claimSlackIdentityAttempt(transaction, {
     state: "state-token",
@@ -116,7 +117,7 @@ Deno.test("claim still accepts an ordinary session id and reaches the database",
 
 // ---- #301: the binding is a session row id, and only its hash is stored.
 
-Deno.test("create refuses a session token where a session id belongs", async () => {
+test("create refuses a session token where a session id belongs", async () => {
   // A bearer token is not a session row id, so it never reaches the column.
   const { transaction, queries } = recordingTransaction();
   const result = await createSlackIdentityAttempt(
@@ -127,7 +128,7 @@ Deno.test("create refuses a session token where a session id belongs", async () 
   assertEquals(queries.length, 0, "the database was touched");
 });
 
-Deno.test("claim refuses a session token before the database is touched", async () => {
+test("claim refuses a session token before the database is touched", async () => {
   const { transaction, queries } = recordingTransaction();
   const result = await claimSlackIdentityAttempt(transaction, {
     state: "state-token",
@@ -138,7 +139,7 @@ Deno.test("claim refuses a session token before the database is touched", async 
   assertEquals(queries.length, 0, "the database was touched");
 });
 
-Deno.test("the stored session binding is the hash of the session id, never the id itself", async () => {
+test("the stored session binding is the hash of the session id, never the id itself", async () => {
   const { transaction, params, queries } = recordingTransaction({
     membership: true,
   });
@@ -164,7 +165,7 @@ Deno.test("the stored session binding is the hash of the session id, never the i
   );
 });
 
-Deno.test("claim compares the hash of the presented session id", async () => {
+test("claim compares the hash of the presented session id", async () => {
   const { transaction, params } = recordingTransaction();
   await claimSlackIdentityAttempt(transaction, {
     state: "state-token",

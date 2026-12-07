@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   deliveryIdentity,
   type DeliveryLedger,
@@ -89,7 +90,7 @@ function ports(): {
   };
 }
 
-Deno.test("two subscriptions sharing a long prefix do not collide", async () => {
+test("two subscriptions sharing a long prefix do not collide", async () => {
   // The old identity truncated raw ids to fit the 128-character header, so these
   // two - identical for the first 40 characters - produced one identity for two
   // different delivery streams. That is a collision in the single value a
@@ -109,7 +110,7 @@ Deno.test("two subscriptions sharing a long prefix do not collide", async () => 
   assertEquals(first.length <= 128, true);
 });
 
-Deno.test("the identity does not vary with the attempt number", async () => {
+test("the identity does not vary with the attempt number", async () => {
   // The function takes no attempt argument at all, so this asserts the shape of
   // the contract rather than only its behaviour: an identity that cannot see the
   // attempt cannot vary by it.
@@ -125,7 +126,7 @@ Deno.test("the identity does not vary with the attempt number", async () => {
   );
 });
 
-Deno.test("attempt 2 presents the same identity to the receiver as attempt 1", async () => {
+test("attempt 2 presents the same identity to the receiver as attempt 1", async () => {
   const identities: string[] = [];
   for (const attempt of [1, 2]) {
     const { ledger, transport } = ports();
@@ -157,7 +158,7 @@ Deno.test("attempt 2 presents the same identity to the receiver as attempt 1", a
   );
 });
 
-Deno.test("two different events from one subscription do not share an identity", async () => {
+test("two different events from one subscription do not share an identity", async () => {
   // The other half: collapsing the attempt must not collapse distinct events.
   const identities: string[] = [];
   for (const eventId of ["event-1", "event-2"]) {

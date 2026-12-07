@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   activatedProviders,
   activateProviders,
@@ -49,7 +50,7 @@ const otherProvider = defineServerProvider(
   widenedImpl,
 );
 
-Deno.test("the real registry activates and answers by slug and gate id", () => {
+test("the real registry activates and answers by slug and gate id", () => {
   const activated = activateProviders([linearServerProvider]);
   assertEquals(activated.providers.length, 1);
   // The gate routes by integration id and the connection rows store the slug, so
@@ -65,14 +66,14 @@ Deno.test("the real registry activates and answers by slug and gate id", () => {
   assertEquals(activated.getByIntegrationId("bakery.nope"), undefined);
 });
 
-Deno.test("an empty registry activates to an empty set rather than failing", () => {
+test("an empty registry activates to an empty set rather than failing", () => {
   // A build with no provider packages is legal; it routes nothing. Failing here
   // would make the first provider a bootstrapping problem.
   const activated = activateProviders([]);
   assertEquals(activated.providers, []);
 });
 
-Deno.test("a value that is not a provider shape is refused by its position", () => {
+test("a value that is not a provider shape is refused by its position", () => {
   const error = assertThrows(
     () => activateProviders([{ kind: "integration", manifest: {} }]),
     IntegrationActivationError,
@@ -81,7 +82,7 @@ Deno.test("a value that is not a provider shape is refused by its position", () 
   assert(error.defects[0]?.message.includes("defineServerProvider"));
 });
 
-Deno.test("a forged provider is judged by its manifest, not waved through", () => {
+test("a forged provider is judged by its manifest, not waved through", () => {
   // `isServerProvider` is structural - it reads `kind` - so anything claiming to be
   // one reaches schema validation. That is the honest behaviour: the alternative is
   // trusting a manifest because a string said so.
@@ -95,7 +96,7 @@ Deno.test("a forged provider is judged by its manifest, not waved through", () =
   );
 });
 
-Deno.test("a duplicate slug, gate id or uuid is refused, naming the first owner", () => {
+test("a duplicate slug, gate id or uuid is refused, naming the first owner", () => {
   // One at a time, because the three keys are separate lookups and a test that
   // collided all three at once would pass even if only one check existed.
   for (
@@ -151,7 +152,7 @@ Deno.test("a duplicate slug, gate id or uuid is refused, naming the first owner"
   }
 });
 
-Deno.test("every defect is collected, so one run names them all", () => {
+test("every defect is collected, so one run names them all", () => {
   // The common failure is a package added to one registry line and not the other,
   // which shows up as several faults at once. Reporting only the first would cost a
   // second startup per fault.
@@ -170,7 +171,7 @@ Deno.test("every defect is collected, so one run names them all", () => {
   assert(error.defects.length >= 2, JSON.stringify(error.defects));
 });
 
-Deno.test("a manifest that fails the schema is refused before its ports are judged", () => {
+test("a manifest that fails the schema is refused before its ports are judged", () => {
   // `defineServerProvider` is a type-level guarantee only; the manifest crosses a
   // boundary at runtime, so it is re-validated rather than trusted.
   const wrong = defineServerProvider(
@@ -187,7 +188,7 @@ Deno.test("a manifest that fails the schema is refused before its ports are judg
   );
 });
 
-Deno.test("the activated set is frozen in both directions", () => {
+test("the activated set is frozen in both directions", () => {
   const activated = activatedProviders([widenedLinear, otherProvider]);
   assertEquals(activated.providers.length, 2);
   assertEquals(activated.get("gitlab")?.manifest.slug, "gitlab");

@@ -4,7 +4,13 @@
  * never reach the matcher; the closed translation table is the only place a
  * provider appears.
  */
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   WorkflowStartRefusalReasonSchema,
@@ -32,7 +38,7 @@ const facts = (
   repositoryId: rest.repositoryId ?? null,
 });
 
-Deno.test("a delivery translates into a neutral event with the fields it carries", () => {
+test("a delivery translates into a neutral event with the fields it carries", () => {
   assertEquals(
     neutralEventOf(
       GITHUB_PROVIDER,
@@ -66,7 +72,7 @@ Deno.test("a delivery translates into a neutral event with the fields it carries
   );
 });
 
-Deno.test("a field the delivery does not carry is left out, so a filter on it never matches", () => {
+test("a field the delivery does not carry is left out, so a filter on it never matches", () => {
   const event = neutralEventOf(
     GITHUB_PROVIDER,
     facts("issues", "opened", { repositoryId: 7 }),
@@ -74,7 +80,7 @@ Deno.test("a field the delivery does not carry is left out, so a filter on it ne
   assertEquals(event?.fields, { repositoryId: 7 });
 });
 
-Deno.test("an event or action with no neutral meaning produces no event", () => {
+test("an event or action with no neutral meaning produces no event", () => {
   assertEquals(
     neutralEventOf(GITHUB_PROVIDER, facts("pull_request", "locked")),
     null,
@@ -100,7 +106,7 @@ Deno.test("an event or action with no neutral meaning produces no event", () => 
   );
 });
 
-Deno.test("the vocabulary declares what each kind can be filtered on", () => {
+test("the vocabulary declares what each kind can be filtered on", () => {
   assertEquals(neutralFieldsOf("change_request.opened"), {
     number: "number",
     headSha: "string",
@@ -121,7 +127,7 @@ const on = (
   filter: Record<string, string | number | boolean> = {},
 ) => ({ kind: "event" as const, eventKind, filter });
 
-Deno.test("a start matches the same kind and every filter entry strictly equal", () => {
+test("a start matches the same kind and every filter entry strictly equal", () => {
   assert(startMatches(on("change_request.opened"), event));
   assert(startMatches(on("change_request.opened", { repositoryId: 7 }), event));
   assert(
@@ -143,7 +149,7 @@ Deno.test("a start matches the same kind and every filter entry strictly equal",
   );
 });
 
-Deno.test("matching is strict about type and about fields the event lacks", () => {
+test("matching is strict about type and about fields the event lacks", () => {
   assertFalse(
     startMatches(on("change_request.opened", { repositoryId: "7" }), event),
   );
@@ -181,7 +187,7 @@ const eventStart = (
   filter: Record<string, string | number | boolean> = {},
 ) => [{ id: "s", on: { kind: "event" as const, eventKind, filter } }];
 
-Deno.test("a start no source could fire is refused where it is written", () => {
+test("a start no source could fire is refused where it is written", () => {
   refusedWith(eventStart("pull_request"), "start_event_kind_unknown", "s");
   refusedWith(
     eventStart("change_request.merged"),
@@ -222,7 +228,7 @@ Deno.test("a start no source could fire is refused where it is written", () => {
   );
 });
 
-Deno.test("a start a source can fire is read as written, and schedules still go through the scheduler's parsers", () => {
+test("a start a source can fire is read as written, and schedules still go through the scheduler's parsers", () => {
   assertEquals(
     readStarts(
       parsed(eventStart("change_request.opened", { repositoryId: 7 })),
@@ -255,7 +261,7 @@ Deno.test("a start a source can fire is read as written, and schedules still go 
   });
 });
 
-Deno.test("a schedule start must name a repository, or it is refused where the author can fix it, whatever the workflow's inputs say", () => {
+test("a schedule start must name a repository, or it is refused where the author can fix it, whatever the workflow's inputs say", () => {
   const clock = (inputs?: Record<string, string>) => [{
     id: "clock",
     ...(inputs === undefined ? {} : { inputs }),
@@ -278,14 +284,14 @@ Deno.test("a schedule start must name a repository, or it is refused where the a
   );
 });
 
-Deno.test("an event start needs no static repository: the event supplies it", () => {
+test("an event start needs no static repository: the event supplies it", () => {
   assertEquals(
     readStarts(parsed(eventStart("work_item.ready"))).length,
     1,
   );
 });
 
-Deno.test("every reason a start is refused is a described code of the contract", () => {
+test("every reason a start is refused is a described code of the contract", () => {
   assertEquals(
     WorkflowStartRefusalReasonSchema.options.includes(
       "start_schedule_repository_missing",

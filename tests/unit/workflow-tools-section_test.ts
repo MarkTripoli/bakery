@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocument } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 
@@ -29,7 +30,7 @@ const compile = (document: unknown) =>
 const codes = (result: Awaited<ReturnType<typeof compile>>) =>
   result.ok ? [] : result.diagnostics.map(({ path, code }) => ({ path, code }));
 
-Deno.test("a tools section and a step's references compile into the semantic document, sorted", async () => {
+test("a tools section and a step's references compile into the semantic document, sorted", async () => {
   const result = await compile(workflow({
     tools: {
       docs: {
@@ -59,7 +60,7 @@ Deno.test("a tools section and a step's references compile into the semantic doc
   assertEquals(document.steps[0]!.tools, ["docs", "docs.search"]);
 });
 
-Deno.test("a workflow without a tools section keeps its digest: the section is absent, not empty", async () => {
+test("a workflow without a tools section keeps its digest: the section is absent, not empty", async () => {
   const plain = await compile(
     workflow({}, [{ id: "draft", uses: "workflow.noop" }]),
   );
@@ -67,7 +68,7 @@ Deno.test("a workflow without a tools section keeps its digest: the section is a
   assertEquals("tools" in (plain.document as object), false);
 });
 
-Deno.test("a reference to a missing entry or a tool the entry does not allow is refused by name", async () => {
+test("a reference to a missing entry or a tool the entry does not allow is refused by name", async () => {
   const section = {
     tools: { docs: { connectionId: CONNECTION, allow: ["search"] } },
   };
@@ -93,7 +94,7 @@ Deno.test("a reference to a missing entry or a tool the entry does not allow is 
   );
 });
 
-Deno.test("a malformed tools section is refused: wildcards, repeats, empty lists and unknown keys", async () => {
+test("a malformed tools section is refused: wildcards, repeats, empty lists and unknown keys", async () => {
   const step = [{ id: "draft", uses: "workflow.noop" }];
   for (
     const entry of [

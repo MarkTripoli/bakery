@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { declaredDataVersion } from "../../scripts/ci/check-migration-order.ts";
 import { readdir, readFile } from "node:fs/promises";
 import type { Dirent } from "node:fs";
@@ -40,7 +41,7 @@ async function migrationVersions(): Promise<
   return found;
 }
 
-Deno.test("no two modules claim the same migration version", async () => {
+test("no two modules claim the same migration version", async () => {
   const versions = await migrationVersions();
   assert(
     versions.length > 100,
@@ -66,7 +67,7 @@ Deno.test("no two modules claim the same migration version", async () => {
   );
 });
 
-Deno.test("a migration file name matches the runner's accepted shape", async () => {
+test("a migration file name matches the runner's accepted shape", async () => {
   // The same expression the runner applies before it will execute a file.
   const accepted = /^\d{4}_[a-z0-9_]+$/;
   const rejected = (await migrationVersions())
@@ -75,7 +76,7 @@ Deno.test("a migration file name matches the runner's accepted shape", async () 
   assertEquals(rejected, []);
 });
 
-Deno.test("the notifications migration sorts after every migration it follows", async () => {
+test("the notifications migration sorts after every migration it follows", async () => {
   // Lexicographic on the version prefix is how the runner orders the set, so a
   // renumber has to keep the file where it was or the inbox table would be
   // created before the tables its foreign keys name.
@@ -118,7 +119,7 @@ async function declaredDataVersions(): Promise<
   return found;
 }
 
-Deno.test("no two data migrations declare the same version", async () => {
+test("no two data migrations declare the same version", async () => {
   const versions = await declaredDataVersions();
   assert(
     versions.length > 10,

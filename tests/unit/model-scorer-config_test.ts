@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   MODEL_SCORER_RUBRIC_MAX_LENGTH,
   ModelScorerConfig,
@@ -12,7 +13,7 @@ const PINNED = Object.freeze({
   passThreshold: 0.75,
 });
 
-Deno.test("a model scorer config pins a harness, a model, a rubric and a pass score", () => {
+test("a model scorer config pins a harness, a model, a rubric and a pass score", () => {
   assertEquals(ModelScorerConfig.parse(PINNED), PINNED);
   for (const passThreshold of [0, 1]) {
     assertEquals(
@@ -22,7 +23,7 @@ Deno.test("a model scorer config pins a harness, a model, a rubric and a pass sc
   }
 });
 
-Deno.test("a model scorer config refuses a missing pin, a server call, a key and a score out of range", () => {
+test("a model scorer config refuses a missing pin, a server call, a key and a score out of range", () => {
   const refused = [
     {},
     { ...PINNED, harness: "server" },

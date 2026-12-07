@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 function serviceBlock(compose: string, name: string): string {
   const services = compose.split(/^services:\n/m)[1]?.split(/^\S/m)[0] ?? "";
@@ -8,7 +9,7 @@ function serviceBlock(compose: string, name: string): string {
   ) ?? "";
 }
 
-Deno.test("the server runs as the uid that owns the host files it mounts", async () => {
+test("the server runs as the uid that owns the host files it mounts", async () => {
   const server = serviceBlock(
     await readFile("infra/compose.yaml", "utf8"),
     "server",
@@ -25,7 +26,7 @@ Deno.test("the server runs as the uid that owns the host files it mounts", async
   );
 });
 
-Deno.test("skill-root hands the skill volume to the server uid with only the capabilities it needs", async () => {
+test("skill-root hands the skill volume to the server uid with only the capabilities it needs", async () => {
   const step = serviceBlock(
     await readFile("infra/compose.yaml", "utf8"),
     "skill-root",

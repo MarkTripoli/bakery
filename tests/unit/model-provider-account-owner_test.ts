@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   ModelProviderAccountKind,
   providerAccountKindOf,
   providerAccountPlanLabel,
 } from "../../packages/persistence/src/machine-readiness.ts";
 
-Deno.test("an account signed in with a Bakery-stored key is an API key account; any machine sign-in is a subscription", () => {
+test("an account signed in with a Bakery-stored key is an API key account; any machine sign-in is a subscription", () => {
   assertEquals(
     providerAccountKindOf("api_secret"),
     ModelProviderAccountKind.ApiKey,
@@ -20,7 +21,7 @@ Deno.test("an account signed in with a Bakery-stored key is an API key account; 
   );
 });
 
-Deno.test("a reported plan is kept only as a short single-line label", () => {
+test("a reported plan is kept only as a short single-line label", () => {
   assertEquals(providerAccountPlanLabel("  Max 20x  "), "Max 20x");
   assertEquals(providerAccountPlanLabel("Pro"), "Pro");
   assertEquals(providerAccountPlanLabel("x".repeat(64)), "x".repeat(64));

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { FIXED_CODING_PRESET } from "../../packages/contracts/src/workflow-presets.ts";
 import {
   approvalPolicyDigest,
@@ -8,7 +9,7 @@ import {
 
 // #37 with #57 slice 2: the review stage may wait for a person.
 
-Deno.test("the review stage is policy-selectable in the fixed workflow", () => {
+test("the review stage is policy-selectable in the fixed workflow", () => {
   const review = FIXED_CODING_PRESET.stages.find((stage) =>
     stage.id === "review"
   );
@@ -16,7 +17,7 @@ Deno.test("the review stage is policy-selectable in the fixed workflow", () => {
   assertEquals(review?.waits, "automatic");
 });
 
-Deno.test("a task policy may set review to human_approval, and only the two waits", () => {
+test("a task policy may set review to human_approval, and only the two waits", () => {
   assertEquals(
     parseApprovalPolicy({ plan: "automatic", review: "human_approval" }),
     { plan: "automatic", review: "human_approval" },
@@ -32,7 +33,7 @@ Deno.test("a task policy may set review to human_approval, and only the two wait
   assertThrows(() => parseApprovalPolicy({ plan: "automatic", merge: "x" }));
 });
 
-Deno.test("a plan-only policy keeps its digest and reads review as automatic", async () => {
+test("a plan-only policy keeps its digest and reads review as automatic", async () => {
   const planOnly = { plan: "human_approval" as const };
   assertEquals(
     await approvalPolicyDigest(parseApprovalPolicy(planOnly)),

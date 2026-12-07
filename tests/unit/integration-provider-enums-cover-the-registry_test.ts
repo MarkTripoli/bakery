@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { deployedProviderSlugs } from "../../apps/server/src/modules/integrations/registry.ts";
 
@@ -12,7 +13,7 @@ for (
     ["IntegrationAuthAttempt", contractSchemas.IntegrationAuthAttempt],
   ] as const
 ) {
-  Deno.test(`${name}.provider names every provider this build registers`, () => {
+  test(`${name}.provider names every provider this build registers`, () => {
     const options = providerOptions(schema);
     assertEquals(
       deployedProviderSlugs().filter((slug) => !options.includes(slug)),

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFileSync } from "node:fs";
 
 const css = readFileSync(
@@ -33,7 +34,7 @@ function reducedMotionBlocks(): string[] {
   return blocks;
 }
 
-Deno.test("every animation and transition on the desktop page stops under reduced motion", () => {
+test("every animation and transition on the desktop page stops under reduced motion", () => {
   const outside = css.replace(
     /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\}\s*\}/g,
     "",

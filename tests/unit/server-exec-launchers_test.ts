@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   SYSTEMD_UNIT_PROPERTIES,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
@@ -50,7 +51,7 @@ function runPlan(overrides: DraftHost = {}) {
   );
 }
 
-Deno.test("the systemd draft launcher pins the server's unit properties", async () => {
+test("the systemd draft launcher pins the server's unit properties", async () => {
   const plan = runPlan();
   assertEquals(plan.command, "/usr/bin/systemd-run");
   const properties = plan.args.filter((arg: string) =>
@@ -118,7 +119,7 @@ Deno.test("the systemd draft launcher pins the server's unit properties", async 
   }
 });
 
-Deno.test("the systemd draft launcher runs the worker only under a Node parent, with systemd and the worker present", () => {
+test("the systemd draft launcher runs the worker only under a Node parent, with systemd and the worker present", () => {
   assertEquals(runPlan({ executable: () => false }), { exit: 69 });
   assertEquals(
     draftLauncher.draftSystemdPlan(
@@ -160,7 +161,7 @@ Deno.test("the systemd draft launcher runs the worker only under a Node parent, 
   assertEquals(runPlan({ uid: () => "x" }), { exit: 70 });
 });
 
-Deno.test("the git launcher bounds every local read with a 256 MiB address-space limit", () => {
+test("the git launcher bounds every local read with a 256 MiB address-space limit", () => {
   const local = [
     ["cat-file-type", "/r.git", oid],
     ["cat-file-size", "/r.git", oid],
@@ -205,7 +206,7 @@ Deno.test("the git launcher bounds every local read with a 256 MiB address-space
   ]);
 });
 
-Deno.test("every systemctl and journalctl call maps onto a launcher operation", () => {
+test("every systemctl and journalctl call maps onto a launcher operation", () => {
   const cases: [string[], string[]][] = [
     [["--user", "show", "--property=Version", "--value"], ["manager-version"]],
     [["--user", "kill", "--kill-who=all", "--signal=KILL", unit], [
@@ -269,7 +270,7 @@ Deno.test("every systemctl and journalctl call maps onto a launcher operation", 
   }
 });
 
-Deno.test("the systemd draft launcher refuses everything it does not define", () => {
+test("the systemd draft launcher refuses everything it does not define", () => {
   for (
     const args of [
       [],
@@ -295,7 +296,7 @@ Deno.test("the systemd draft launcher refuses everything it does not define", ()
   }
 });
 
-Deno.test("the connected snapshot fetch leaves out large blobs and caps what it writes", () => {
+test("the connected snapshot fetch leaves out large blobs and caps what it writes", () => {
   assertEquals(gitLauncher.SNAPSHOT_BLOB_BYTES, 1048577);
   const plan = gitLauncher.gitPlan([
     "fetch-snapshot",
@@ -319,7 +320,7 @@ Deno.test("the connected snapshot fetch leaves out large blobs and caps what it 
   );
 });
 
-Deno.test("the dispatch launcher runs its parent Node on the fixed dispatch module and reads only the repository", async () => {
+test("the dispatch launcher runs its parent Node on the fixed dispatch module and reads only the repository", async () => {
   const commands = commandsOf(
     await readFile(SERVER_DISPATCH_LAUNCHER, "utf8"),
   );
@@ -336,7 +337,7 @@ Deno.test("the dispatch launcher runs its parent Node on the fixed dispatch modu
   );
 });
 
-Deno.test("the dispatch launcher refuses arguments and any parent but Node", () => {
+test("the dispatch launcher refuses arguments and any parent but Node", () => {
   for (const args of [["x"], ["eval", "1"], ["--allow-all"]]) {
     const { status } = spawnSync(SERVER_DISPATCH_LAUNCHER, args, {
       env: {},

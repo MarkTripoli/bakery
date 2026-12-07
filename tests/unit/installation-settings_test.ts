@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   InstallationCapabilitiesSchema,
   type InstallationSettings,
@@ -10,7 +11,7 @@ import {
 } from "@bakery/contracts/installation-settings";
 import { createInstallationSettingsReader } from "../../apps/server/src/modules/auth/application/installation-settings.ts";
 
-Deno.test("installation policy accepts only the declared registration modes", () => {
+test("installation policy accepts only the declared registration modes", () => {
   for (const registrationMode of Object.values(RegistrationMode)) {
     assertEquals(
       InstallationSettingsUpdateSchema.parse({
@@ -29,7 +30,7 @@ Deno.test("installation policy accepts only the declared registration modes", ()
   );
 });
 
-Deno.test("installation settings reject secret, authority and invalid revision fields", () => {
+test("installation settings reject secret, authority and invalid revision fields", () => {
   const record = {
     registrationMode: RegistrationMode.Invitation,
     organizationCreationPolicy:
@@ -56,7 +57,7 @@ Deno.test("installation settings reject secret, authority and invalid revision f
   }
 });
 
-Deno.test("public installation capabilities carry no private data", () => {
+test("public installation capabilities carry no private data", () => {
   const capabilities = {
     registration: RegistrationMode.Invitation,
     organizationCreation: OrganizationCreationPolicy.AnyUser,
@@ -74,7 +75,7 @@ Deno.test("public installation capabilities carry no private data", () => {
   );
 });
 
-Deno.test("separate settings readers see a live policy change on the next read", async () => {
+test("separate settings readers see a live policy change on the next read", async () => {
   const stored: InstallationSettings = {
     registrationMode: RegistrationMode.Invitation,
     organizationCreationPolicy:
@@ -106,7 +107,7 @@ Deno.test("separate settings readers see a live policy change on the next read",
   assertEquals(reads, 3);
 });
 
-Deno.test("settings reader fails closed on unavailable or invalid storage", async () => {
+test("settings reader fails closed on unavailable or invalid storage", async () => {
   for (
     const load of [
       () => Promise.reject(new Error("storage unavailable")),
@@ -124,7 +125,7 @@ Deno.test("settings reader fails closed on unavailable or invalid storage", asyn
   }
 });
 
-Deno.test("the update policy is optional to send, required to read, and only go_back or ask", () => {
+test("the update policy is optional to send, required to read, and only go_back or ask", () => {
   const base = {
     registrationMode: RegistrationMode.Invitation,
     organizationCreationPolicy:

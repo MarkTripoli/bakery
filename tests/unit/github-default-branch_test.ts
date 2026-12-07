@@ -1,8 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { GitHubDefaultBranchSchema } from "../../apps/server/src/modules/integrations/github-app.ts";
 
 // #65: a repository's default branch never fails the page it is listed on.
-Deno.test("a default branch GitHub omits, nulls, empties or over-lengthens reads as null", () => {
+test("a default branch GitHub omits, nulls, empties or over-lengthens reads as null", () => {
   const read = (value: unknown) => GitHubDefaultBranchSchema.parse(value);
   assertEquals(read(undefined), null);
   assertEquals(read(null), null);

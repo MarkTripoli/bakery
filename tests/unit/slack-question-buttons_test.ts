@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   decodeSlackQuestionButton,
   encodeSlackAnswerValue,
@@ -32,7 +33,7 @@ function payload(actionId: string, value: string) {
   );
 }
 
-Deno.test("answer and stop values round-trip through encode and decode", () => {
+test("answer and stop values round-trip through encode and decode", () => {
   const answer = { questionId: QUESTION_ID, version: 7, optionIndex: 3 };
   assertEquals(
     decodeSlackQuestionButton("answer", encodeSlackAnswerValue(answer)),
@@ -46,7 +47,7 @@ Deno.test("answer and stop values round-trip through encode and decode", () => {
   assertEquals(encodeSlackAnswerValue(answer).length < 60, true);
 });
 
-Deno.test("tampered or malformed button values are refused", () => {
+test("tampered or malformed button values are refused", () => {
   for (
     const value of [
       "",
@@ -73,7 +74,7 @@ Deno.test("tampered or malformed button values are refused", () => {
   assertThrows(() => encodeSlackStopValue({ turnId: TURN_ID, version: 0 }));
 });
 
-Deno.test("question and stop presses parse into their variants and tampered ones are ignored", () => {
+test("question and stop presses parse into their variants and tampered ones are ignored", () => {
   const value = encodeSlackAnswerValue({
     questionId: QUESTION_ID,
     version: 1,
@@ -105,7 +106,7 @@ Deno.test("question and stop presses parse into their variants and tampered ones
   );
 });
 
-Deno.test("question blocks carry one button per option and stop carries the turn version", () => {
+test("question blocks carry one button per option and stop carries the turn version", () => {
   const blocks = slackQuestionBlocks({
     id: QUESTION_ID,
     version: 3,

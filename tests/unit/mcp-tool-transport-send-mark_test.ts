@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   createRemoteMcpToolTransport,
   McpToolCallError,
@@ -66,7 +67,7 @@ function invoke(answers: (method: string) => McpHttpResult) {
   return { call, methods, marks: () => marks };
 }
 
-Deno.test("a failed handshake marks nothing sent, so no hold is charged (#1349 R3)", async () => {
+test("a failed handshake marks nothing sent, so no hold is charged (#1349 R3)", async () => {
   const failed = invoke(() => ({ kind: "network_error" }));
   const error = await assertRejects(() => failed.call, McpToolCallError);
   assertEquals(error.reason, "network_error");
@@ -74,7 +75,7 @@ Deno.test("a failed handshake marks nothing sent, so no hold is charged (#1349 R
   assertEquals(failed.marks(), 0);
 });
 
-Deno.test("the send is marked once, just before tools/call (#1349 R3)", async () => {
+test("the send is marked once, just before tools/call (#1349 R3)", async () => {
   const sent = invoke((method) =>
     method === "initialize"
       ? rpc(1, { protocolVersion: "2025-06-18" })
@@ -91,7 +92,7 @@ Deno.test("the send is marked once, just before tools/call (#1349 R3)", async ()
   assertEquals(sent.marks(), 1);
 });
 
-Deno.test("a write whose handshake fails on every attempt settles as failed after a bounded number of tries (#442)", async () => {
+test("a write whose handshake fails on every attempt settles as failed after a bounded number of tries (#442)", async () => {
   const outcomes: string[] = [];
   for (let generation = 1; generation <= 8; generation += 1) {
     const attempt = invoke(() => ({ kind: "network_error" }));
@@ -123,7 +124,7 @@ Deno.test("a write whose handshake fails on every attempt settles as failed afte
   ]);
 });
 
-Deno.test("a write that fails after tools/call left is still treated as possibly arrived (#442)", async () => {
+test("a write that fails after tools/call left is still treated as possibly arrived (#442)", async () => {
   const lost = invoke((method) =>
     method === "tools/call"
       ? { kind: "network_error" }

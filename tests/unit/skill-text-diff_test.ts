@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   diffSkillText,
   SKILL_TEXT_DIFF_MAX_BYTES,
@@ -7,7 +8,7 @@ import {
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
-Deno.test("a changed line shows as one removed and one added line in a hunk", () => {
+test("a changed line shows as one removed and one added line in a hunk", () => {
   const result = diffSkillText(
     bytes("one\ntwo\nthree\n"),
     bytes("one\nTWO\nthree\n"),
@@ -18,7 +19,7 @@ Deno.test("a changed line shows as one removed and one added line in a hunk", ()
   });
 });
 
-Deno.test("a file that is added is all added lines and one that is removed is all removed", () => {
+test("a file that is added is all added lines and one that is removed is all removed", () => {
   assertEquals(diffSkillText(null, bytes("a\nb\n")), {
     kind: "diff",
     text: "@@ -1,0 +1,2 @@\n+a\n+b",
@@ -29,14 +30,14 @@ Deno.test("a file that is added is all added lines and one that is removed is al
   });
 });
 
-Deno.test("identical text has no hunks", () => {
+test("identical text has no hunks", () => {
   assertEquals(diffSkillText(bytes("same\n"), bytes("same\n")), {
     kind: "diff",
     text: "",
   });
 });
 
-Deno.test("distant changes are two hunks with three lines of context", () => {
+test("distant changes are two hunks with three lines of context", () => {
   const before = Array.from({ length: 20 }, (_, i) => "line " + i);
   const after = [...before];
   after[1] = "changed one";
@@ -51,7 +52,7 @@ Deno.test("distant changes are two hunks with three lines of context", () => {
   assertEquals(hunks, ["@@ -1,5 +1,5 @@", "@@ -16,5 +16,5 @@"]);
 });
 
-Deno.test("a file that is not text, or is too large, is named instead of shown", () => {
+test("a file that is not text, or is too large, is named instead of shown", () => {
   assertEquals(diffSkillText(new Uint8Array([0, 1, 2]), bytes("x")), {
     kind: "omitted",
     reason: "binary",

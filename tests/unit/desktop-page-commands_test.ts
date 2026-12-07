@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFileSync } from "node:fs";
 
 // The desktop window's page asks the app to do things by command name. A name the app does not register
@@ -23,7 +24,7 @@ function registeredCommands(): string[] {
   return list.split(",").map((name) => name.trim()).filter(Boolean).sort();
 }
 
-Deno.test("every command the desktop page invokes is one the app registers", () => {
+test("every command the desktop page invokes is one the app registers", () => {
   const page = pageCommands();
   const registered = registeredCommands();
   assert(page.length >= 3, `the page's commands were not found: ${page}`);
@@ -32,7 +33,7 @@ Deno.test("every command the desktop page invokes is one the app registers", () 
   assertEquals(missing, [], "the page calls a command the app does not have");
 });
 
-Deno.test("the buttons' command is the one that presses a button", () => {
+test("the buttons' command is the one that presses a button", () => {
   assert(pageCommands().includes("press_button"));
   assertEquals(pageCommands().includes("press"), false);
 });

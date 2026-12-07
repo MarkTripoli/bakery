@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
@@ -48,7 +49,7 @@ const withoutAuthored = (spec: ReturnType<typeof lowerParallelNode>) => ({
   lanes: spec.lanes.map(({ authored: _authored, ...lane }) => lane),
 });
 
-Deno.test("the lowering turns a parallel node into the spec an ad hoc request would send, plus what the author wrote", async () => {
+test("the lowering turns a parallel node into the spec an ad hoc request would send, plus what the author wrote", async () => {
   const mapped = lowerParallelNode(await node());
   assertEquals(withoutAuthored(mapped), fourLaneSpec());
   assertEquals(mapped.lanes.map((lane) => lane.authored?.id), [
@@ -63,7 +64,7 @@ Deno.test("the lowering turns a parallel node into the spec an ad hoc request wo
   );
 });
 
-Deno.test("raising a lowered node gives back the node the author wrote (#422)", async () => {
+test("raising a lowered node gives back the node the author wrote (#422)", async () => {
   const original = await node();
   const lowered = lowerParallelNode(original);
   const raised = raiseToParallelNode(lowered, original.id);
@@ -86,7 +87,7 @@ Deno.test("raising a lowered node gives back the node the author wrote (#422)", 
   assertEquals(lowerParallelNode(raised), lowered);
 });
 
-Deno.test("an author's lanes, an ad hoc request and a split step input are one bakery.split fact (#422)", async () => {
+test("an author's lanes, an ad hoc request and a split step input are one bakery.split fact (#422)", async () => {
   assertEquals(SPLIT_FACT_KIND, "bakery.split");
   assert(SplitFactSchema === CoordinationPlanSpecSchema);
   const lowered = lowerParallelNode(await node());
@@ -99,7 +100,7 @@ Deno.test("an author's lanes, an ad hoc request and a split step input are one b
   assert(!SplitFactSchema.safeParse({ lanes: [], maxConcurrency: 1 }).success);
 });
 
-Deno.test("an authored id and export name that normalization changes survive the round trip", () => {
+test("an authored id and export name that normalization changes survive the round trip", () => {
   const original = findParallelNode({
     steps: [{
       kind: "parallel",
@@ -128,7 +129,7 @@ Deno.test("an authored id and export name that normalization changes survive the
   assertEquals(raised.lanes[1].steps, original.lanes[1].steps);
 });
 
-Deno.test("a split composed without a workflow raises to a node with its keys for ids", () => {
+test("a split composed without a workflow raises to a node with its keys for ids", () => {
   const raised = raiseToParallelNode(
     CoordinationPlanSpecSchema.parse(fourLaneSpec()),
     "split",
@@ -144,7 +145,7 @@ Deno.test("a split composed without a workflow raises to a node with its keys fo
   assertEquals(Object.keys(raised.outputs), ["contract", "web", "mobile"]);
 });
 
-Deno.test("a lane whose authored steps or exports are over the bound is refused, never cut; one at the bound passes the schema too (#422)", () => {
+test("a lane whose authored steps or exports are over the bound is refused, never cut; one at the bound passes the schema too (#422)", () => {
   const nodeWith = (steps: unknown[], outputs: Record<string, unknown> = {}) =>
     findParallelNode({
       steps: [{
@@ -208,7 +209,7 @@ Deno.test("a lane whose authored steps or exports are over the bound is refused,
   );
 });
 
-Deno.test("the mapper normalizes ids and export names and refuses what it cannot map", () => {
+test("the mapper normalizes ids and export names and refuses what it cannot map", () => {
   const withLanes = (lanes: unknown[], outputs: Record<string, unknown> = {}) =>
     findParallelNode({
       steps: [{
@@ -316,7 +317,7 @@ Deno.test("the mapper normalizes ids and export names and refuses what it cannot
   );
 });
 
-Deno.test("a node that is missing or not parallel is refused with a typed error", () => {
+test("a node that is missing or not parallel is refused with a typed error", () => {
   const document = fourLaneWorkflowDocument();
   for (const nodeId of ["define", "nowhere", "contract"]) {
     const error = assertThrows(
@@ -327,7 +328,7 @@ Deno.test("a node that is missing or not parallel is refused with a typed error"
   }
 });
 
-Deno.test("the lane instructions render step ids and action names in authored order", () => {
+test("the lane instructions render step ids and action names in authored order", () => {
   const mapped = lowerParallelNode(findParallelNode({
     steps: [{
       kind: "parallel",
@@ -359,7 +360,7 @@ Deno.test("the lane instructions render step ids and action names in authored or
 
 // --- Origin ------------------------------------------------------------------
 
-Deno.test("origin accepts the three kinds and refuses a non-https or oversized ticket link", async () => {
+test("origin accepts the three kinds and refuses a non-https or oversized ticket link", async () => {
   const ok = [
     { kind: "ad_hoc" },
     { kind: "ticket", provider: "jira", reference: "BAK-1" },
@@ -426,7 +427,7 @@ const current = (
     ]),
   );
 
-Deno.test("a completed lane is stale when a consumed version is no longer current", () => {
+test("a completed lane is stale when a consumed version is no longer current", () => {
   const lanes = [
     {
       key: "a",
@@ -479,7 +480,7 @@ Deno.test("a completed lane is stale when a consumed version is no longer curren
   );
 });
 
-Deno.test("a completed lane that declares inputs but recorded none is stale", () => {
+test("a completed lane that declares inputs but recorded none is stale", () => {
   const lane = (expectsInputs: boolean) => [{
     key: "b",
     prerequisites: ["a"],
@@ -495,7 +496,7 @@ Deno.test("a completed lane that declares inputs but recorded none is stale", ()
   );
 });
 
-Deno.test("a follow-up run that completed later supplies the consumed inputs", () => {
+test("a follow-up run that completed later supplies the consumed inputs", () => {
   const run = (
     id: string,
     status: string,
@@ -538,7 +539,7 @@ Deno.test("a follow-up run that completed later supplies the consumed inputs", (
   );
 });
 
-Deno.test("a stale lane anywhere upstream blocks a dependant in a three-lane chain A -> B -> C", () => {
+test("a stale lane anywhere upstream blocks a dependant in a three-lane chain A -> B -> C", () => {
   const prerequisites = new Map<string, readonly string[]>([
     ["a", []],
     ["b", ["a"]],
@@ -569,7 +570,7 @@ Deno.test("a stale lane anywhere upstream blocks a dependant in a three-lane cha
 
 // --- Projection with stale lanes ----------------------------------------------
 
-Deno.test("projection keeps the parent open while a lane is stale and holds its dependants", () => {
+test("projection keeps the parent open while a lane is stale and holds its dependants", () => {
   const lane = (
     key: string,
     status: Parameters<typeof projectLaneStatuses>[0][number]["status"],

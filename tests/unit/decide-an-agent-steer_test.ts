@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   decideSteer,
   type SteerFacts,
@@ -20,11 +21,11 @@ const ok: SteerFacts = {
   limits: { maxDepth: 3, maxChildren: 5, maxSteers: 20 },
 };
 
-Deno.test("a steer of a spawned run within the bound proceeds", () => {
+test("a steer of a spawned run within the bound proceeds", () => {
   assertEquals(decideSteer(ok), null);
 });
 
-Deno.test("permission refuses first, whatever else is true", () => {
+test("permission refuses first, whatever else is true", () => {
   assertEquals(
     decideSteer({
       ...ok,
@@ -38,14 +39,14 @@ Deno.test("permission refuses first, whatever else is true", () => {
   );
 });
 
-Deno.test("an agent never steers its own run, even though it holds the power", () => {
+test("an agent never steers its own run, even though it holds the power", () => {
   assertEquals(
     decideSteer({ ...ok, targetIsOwnRun: true, targetIsDescendant: false }),
     SteerRefusal.OwnRun,
   );
 });
 
-Deno.test("a run outside the agent's tree answers like one that does not exist", () => {
+test("a run outside the agent's tree answers like one that does not exist", () => {
   assertEquals(
     decideSteer({ ...ok, targetIsDescendant: false }),
     "not_found",
@@ -58,7 +59,7 @@ Deno.test("a run outside the agent's tree answers like one that does not exist",
   );
 });
 
-Deno.test("a reviewer is steered by an agent only with the steer_reviewer power", () => {
+test("a reviewer is steered by an agent only with the steer_reviewer power", () => {
   assertEquals(
     decideSteer({ ...ok, targetIsReviewer: true }),
     SteerRefusal.ReviewerUnavailable,
@@ -83,7 +84,7 @@ Deno.test("a reviewer is steered by an agent only with the steer_reviewer power"
   );
 });
 
-Deno.test("count: the last steer is accepted, the next is refused", () => {
+test("count: the last steer is accepted, the next is refused", () => {
   assertEquals(decideSteer({ ...ok, steersSent: 19 }), null);
   assertEquals(
     decideSteer({ ...ok, steersSent: 20 }),
@@ -91,14 +92,14 @@ Deno.test("count: the last steer is accepted, the next is refused", () => {
   );
 });
 
-Deno.test("a reviewer without the power is refused before count is consulted", () => {
+test("a reviewer without the power is refused before count is consulted", () => {
   assertEquals(
     decideSteer({ ...ok, targetIsReviewer: true, steersSent: 99 }),
     SteerRefusal.ReviewerUnavailable,
   );
 });
 
-Deno.test("a steer's record has one shape; an agent's only adds who it acted for", () => {
+test("a steer's record has one shape; an agent's only adds who it acted for", () => {
   const person = steerRecordDetail("p1", null);
   const agent = steerRecordDetail("p1", { fromRunId: "r1", sessionId: "s1" });
   assertEquals(person, { actorKind: "person" });
@@ -116,7 +117,7 @@ Deno.test("a steer's record has one shape; an agent's only adds who it acted for
   );
 });
 
-Deno.test("a steer that reaches a reviewer is labelled, whoever sent it", () => {
+test("a steer that reaches a reviewer is labelled, whoever sent it", () => {
   assertEquals(steerRecordDetail("p1", null, true), {
     actorKind: "person",
     steersReviewer: true,

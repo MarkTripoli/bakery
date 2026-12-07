@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { RunPlacementSchema } from "../../packages/contracts/src/repository-inspection.ts";
 import { hostMeetsJobRequirements } from "../../packages/persistence/src/job-platform.ts";
 import { withRunPlacement } from "../../packages/persistence/src/repository-admission.ts";
@@ -9,19 +10,19 @@ import { withRunPlacement } from "../../packages/persistence/src/repository-admi
 const linuxGit = { os: "linux", capabilities: ["git", "model"] };
 const linuxNoModel = { os: "linux", capabilities: ["git"] };
 
-Deno.test("a run with no placement leaves a job's requirements untouched", () => {
+test("a run with no placement leaves a job's requirements untouched", () => {
   const job = { capabilities: ["git"], platform: "linux" };
   assertEquals(withRunPlacement(job, null), job);
   assertEquals(withRunPlacement(job, RunPlacementSchema.parse({})), job);
 });
 
-Deno.test("an empty stored placement parses to no constraint", () => {
+test("an empty stored placement parses to no constraint", () => {
   assertEquals(RunPlacementSchema.parse({}), {
     requirements: { capabilities: [] },
   });
 });
 
-Deno.test("placement capabilities join the job's and the claim rule honours them", () => {
+test("placement capabilities join the job's and the claim rule honours them", () => {
   const placement = RunPlacementSchema.parse({
     requirements: { capabilities: ["model", "git"] },
     affinityKey: "run-a",
@@ -32,7 +33,7 @@ Deno.test("placement capabilities join the job's and the claim rule honours them
   assertEquals(hostMeetsJobRequirements(merged, linuxNoModel), false);
 });
 
-Deno.test("placement supplies a platform the job did not name", () => {
+test("placement supplies a platform the job did not name", () => {
   const placement = RunPlacementSchema.parse({
     requirements: { platform: "macos" },
   });
@@ -41,7 +42,7 @@ Deno.test("placement supplies a platform the job did not name", () => {
   assertEquals(hostMeetsJobRequirements(merged, linuxGit), false);
 });
 
-Deno.test("a placement platform that contradicts the job's refuses instead of weakening it", () => {
+test("a placement platform that contradicts the job's refuses instead of weakening it", () => {
   const placement = RunPlacementSchema.parse({
     requirements: { platform: "macos" },
   });

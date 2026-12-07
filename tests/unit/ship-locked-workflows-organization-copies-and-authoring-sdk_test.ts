@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   decodeWorkflowJson,
@@ -28,7 +29,7 @@ function codesOf(text: string): WorkflowCompilerDiagnosticCode[] {
   return result.diagnostics.map((item) => item.code);
 }
 
-Deno.test("YAML 1.2 plain data decodes to the same value as its JSON", () => {
+test("YAML 1.2 plain data decodes to the same value as its JSON", () => {
   const yaml = [
     "# a comment is presentation, not data",
     "apiVersion: bakery.dev/v1",
@@ -66,7 +67,7 @@ Deno.test("YAML 1.2 plain data decodes to the same value as its JSON", () => {
   assertEquals(canonicalJson(accepted(yaml)), canonicalJson(JSON.parse(json)));
 });
 
-Deno.test("YAML 1.2 core schema: yes, no, on, off, dates and underscores stay strings", () => {
+test("YAML 1.2 core schema: yes, no, on, off, dates and underscores stay strings", () => {
   const value = accepted(
     "a: yes\nb: No\nc: on\nd: OFF\ne: 2001-12-14\nf: 1_000\ni: ~\n",
   ) as Record<string, unknown>;
@@ -79,7 +80,7 @@ Deno.test("YAML 1.2 core schema: yes, no, on, off, dates and underscores stay st
   assertEquals(value.i, null);
 });
 
-Deno.test("every explicit tag and every directive is refused, standard or not", () => {
+test("every explicit tag and every directive is refused, standard or not", () => {
   for (
     const text of [
       "a: !!str 12\n",
@@ -107,7 +108,7 @@ Deno.test("every explicit tag and every directive is refused, standard or not", 
   }
 });
 
-Deno.test("anchors and aliases are refused, used or not", () => {
+test("anchors and aliases are refused, used or not", () => {
   for (
     const text of [
       "a: &x 1\nb: *x\n",
@@ -121,7 +122,7 @@ Deno.test("anchors and aliases are refused, used or not", () => {
   }
 });
 
-Deno.test("an alias is refused where it stands, and so is the anchor it points at", () => {
+test("an alias is refused where it stands, and so is the anchor it points at", () => {
   assertEquals(codesOf("a: *x\n"), ["yaml_alias_forbidden"]);
   assertEquals(codesOf("&k a: 1\n"), ["yaml_alias_forbidden"]);
   const result = decodeWorkflowYaml("a: &x 1\nb: *x\n");
@@ -132,13 +133,13 @@ Deno.test("an alias is refused where it stands, and so is the anchor it points a
   );
 });
 
-Deno.test("an explicitly empty document is the JSON null; no document at all is refused", () => {
+test("an explicitly empty document is the JSON null; no document at all is refused", () => {
   assertEquals(accepted("---\n"), null);
   assertEquals(accepted("null\n"), null);
   assertEquals(codesOf(""), ["yaml_syntax_invalid"]);
 });
 
-Deno.test("a merge key is refused whether or not an alias supplies it; a quoted one is a string", () => {
+test("a merge key is refused whether or not an alias supplies it; a quoted one is a string", () => {
   assertEquals(accepted('c:\n  "<<": {b: 2}\n'), { c: { "<<": { b: 2 } } });
   assertEquals(accepted("c:\n  '<<': 1\n"), { c: { "<<": 1 } });
   for (
@@ -157,7 +158,7 @@ Deno.test("a merge key is refused whether or not an alias supplies it; a quoted 
   assertEquals(codesOf("c:\n  <<: {b: 2}\n"), ["yaml_merge_key_forbidden"]);
 });
 
-Deno.test("a repeated key is refused, in a block map and in a flow map", () => {
+test("a repeated key is refused, in a block map and in a flow map", () => {
   for (
     const text of ["a: 1\na: 2\n", "{a: 1, a: 2}\n", "x:\n  b: 1\n  b: 1\n"]
   ) {
@@ -165,7 +166,7 @@ Deno.test("a repeated key is refused, in a block map and in a flow map", () => {
   }
 });
 
-Deno.test("more than one document, or none, is refused", () => {
+test("more than one document, or none, is refused", () => {
   assertEquals(codesOf("a: 1\n---\nb: 2\n"), ["yaml_multiple_documents"]);
   assertEquals(codesOf("---\na: 1\n...\n---\nb: 2\n"), [
     "yaml_multiple_documents",
@@ -175,7 +176,7 @@ Deno.test("more than one document, or none, is refused", () => {
   }
 });
 
-Deno.test("malformed YAML is one fixed diagnostic that never echoes the text", () => {
+test("malformed YAML is one fixed diagnostic that never echoes the text", () => {
   for (
     const [text, code] of [
       ["a: [1, 2\n", "yaml_bracket_unclosed"],
@@ -192,7 +193,7 @@ Deno.test("malformed YAML is one fixed diagnostic that never echoes the text", (
   }
 });
 
-Deno.test("numbers that are not exactly representable JSON numbers are refused", () => {
+test("numbers that are not exactly representable JSON numbers are refused", () => {
   for (
     const text of [
       "a: .inf\n",
@@ -220,7 +221,7 @@ Deno.test("numbers that are not exactly representable JSON numbers are refused",
   });
 });
 
-Deno.test("keys must be strings: numbers, booleans, null and collections are refused", () => {
+test("keys must be strings: numbers, booleans, null and collections are refused", () => {
   for (
     const text of ["1: a\n", "true: a\n", "null: a\n", "? [a, b]\n: c\n"]
   ) {
@@ -229,13 +230,13 @@ Deno.test("keys must be strings: numbers, booleans, null and collections are ref
   assertEquals(accepted('"1": a\n'), { "1": "a" });
 });
 
-Deno.test("a forbidden key is refused as it is for JSON", () => {
+test("a forbidden key is refused as it is for JSON", () => {
   assertEquals(codesOf("__proto__: 1\n"), ["definition_key_forbidden"]);
   assertEquals(codesOf("a:\n  constructor: 1\n"), ["definition_key_forbidden"]);
   assertEquals(codesOf("{prototype: 1}\n"), ["definition_key_forbidden"]);
 });
 
-Deno.test("size, depth and value count are bounded before anything deep is walked", () => {
+test("size, depth and value count are bounded before anything deep is walked", () => {
   const limits = WORKFLOW_COMPILER_LIMITS;
   // Too large is judged on the text, ahead of a parse that would also fail.
   assertEquals(codesOf("[" + "x".repeat(limits.bytes)), [
@@ -271,7 +272,7 @@ Deno.test("size, depth and value count are bounded before anything deep is walke
   assertEquals(codesOf(many), ["definition_too_many_values"]);
 });
 
-Deno.test("every fault is reported at its own path, in document order", () => {
+test("every fault is reported at its own path, in document order", () => {
   const sequence = decodeWorkflowYaml("a: [.inf, 1, .nan]\n");
   assert(!sequence.ok);
   assertEquals(sequence.diagnostics.map((item) => item.path), [
@@ -283,7 +284,7 @@ Deno.test("every fault is reported at its own path, in document order", () => {
   assertEquals(map.diagnostics.map((item) => item.path), ["/x", "/z"]);
 });
 
-Deno.test("a nested document carrying only one fault reports that fault at its path", () => {
+test("a nested document carrying only one fault reports that fault at its path", () => {
   const result = decodeWorkflowYaml("steps:\n  - id: one\n    n: .inf\n");
   assert(!result.ok);
   assertEquals(result.diagnostics.length, 1);
@@ -293,7 +294,7 @@ Deno.test("a nested document carrying only one fault reports that fault at its p
 
 // Export.
 
-Deno.test("export is block YAML with sorted keys and unchanged array order", () => {
+test("export is block YAML with sorted keys and unchanged array order", () => {
   const exported = encodeWorkflowYaml({
     kind: "workflow",
     apiVersion: "bakery.dev/v1",
@@ -315,7 +316,7 @@ Deno.test("export is block YAML with sorted keys and unchanged array order", () 
   );
 });
 
-Deno.test("export refuses what is not plain JSON data, with a diagnostic", () => {
+test("export refuses what is not plain JSON data, with a diagnostic", () => {
   const cyclic: Record<string, unknown> = {};
   cyclic.self = cyclic;
   for (
@@ -337,7 +338,7 @@ Deno.test("export refuses what is not plain JSON data, with a diagnostic", () =>
   }
 });
 
-Deno.test("export never emits an anchor, alias or tag, even for a shared object", () => {
+test("export never emits an anchor, alias or tag, even for a shared object", () => {
   const shared = { x: 1 };
   const exported = encodeWorkflowYaml({ a: shared, b: shared, c: [shared] });
   assert(exported.ok);
@@ -417,7 +418,7 @@ const AWKWARD_STRINGS = [
   "a".repeat(120) + "\n" + "b".repeat(120),
 ];
 
-Deno.test("every awkward string survives export then import as the same string", () => {
+test("every awkward string survives export then import as the same string", () => {
   for (const text of AWKWARD_STRINGS) {
     for (
       const value of [{ k: text }, [text], { [text.slice(0, 40) || "e"]: 1 }]
@@ -469,7 +470,7 @@ function randomValue(random: () => number, depth: number): WorkflowJsonValue {
   return entries;
 }
 
-Deno.test("exported YAML round-trips to the same canonical JSON and digest", async () => {
+test("exported YAML round-trips to the same canonical JSON and digest", async () => {
   const random = prng(35);
   for (let run = 0; run < 400; run += 1) {
     const value = { root: randomValue(random, 0) };
@@ -489,7 +490,7 @@ Deno.test("exported YAML round-trips to the same canonical JSON and digest", asy
   }
 });
 
-Deno.test("a definition that block YAML would push past the ceiling exports as its canonical JSON, which imports", () => {
+test("a definition that block YAML would push past the ceiling exports as its canonical JSON, which imports", () => {
   const limits = WORKFLOW_COMPILER_LIMITS;
   // Block indentation grows with depth: a long list at the bottom of a deep
   // chain is a small definition and a very large block text.
@@ -515,7 +516,7 @@ Deno.test("a definition that block YAML would push past the ceiling exports as i
   assertEquals(small.text, "a:\n  b:\n    - c\n");
 });
 
-Deno.test("export quotes every word a YAML 1.1 reader would read as a boolean, null or merge", () => {
+test("export quotes every word a YAML 1.1 reader would read as a boolean, null or merge", () => {
   for (
     const word of [
       "y",
@@ -553,14 +554,14 @@ Deno.test("export quotes every word a YAML 1.1 reader would read as a boolean, n
   }
 });
 
-Deno.test("a long string is one line of text whatever its length", () => {
+test("a long string is one line of text whatever its length", () => {
   const long = ("word ".repeat(80)).trim();
   const exported = encodeWorkflowYaml({ k: long });
   assert(exported.ok);
   assertEquals(exported.text, `k: ${long}\n`);
 });
 
-Deno.test("export refuses a value past the definition ceiling, as import would", () => {
+test("export refuses a value past the definition ceiling, as import would", () => {
   const result = encodeWorkflowYaml({
     a: "x".repeat(WORKFLOW_COMPILER_LIMITS.bytes),
   });
@@ -570,7 +571,7 @@ Deno.test("export refuses a value past the definition ceiling, as import would",
   ]);
 });
 
-Deno.test("a byte order mark inside a key or value is data: it round-trips to the same digest", () => {
+test("a byte order mark inside a key or value is data: it round-trips to the same digest", () => {
   for (const value of [{ "\ufeffa": 1 }, { "\ufeff": 1 }, { k: "\ufeffx" }]) {
     const exported = encodeWorkflowYaml(value);
     assert(exported.ok);
@@ -581,11 +582,11 @@ Deno.test("a byte order mark inside a key or value is data: it round-trips to th
   }
 });
 
-Deno.test("a byte order mark at the very start of the text is the stream's, and is ignored", () => {
+test("a byte order mark at the very start of the text is the stream's, and is ignored", () => {
   assertEquals(accepted("\ufeffa: 1\n"), { a: 1 });
 });
 
-Deno.test("a definition whose root is not an object exports as its canonical JSON, which imports", () => {
+test("a definition whose root is not an object exports as its canonical JSON, which imports", () => {
   for (
     const root of [
       "  indented\nline",
@@ -609,14 +610,14 @@ Deno.test("a definition whose root is not an object exports as its canonical JSO
   }
 });
 
-Deno.test("the byte ceiling counts bytes, not UTF-16 units", () => {
+test("the byte ceiling counts bytes, not UTF-16 units", () => {
   const text = "#" + "\u20ac".repeat(33_400) + "\na: 1"; // 100,206 bytes, 33,406 units
   const result = decodeWorkflowYaml(text);
   assert(!result.ok);
   assertEquals(result.diagnostics[0]?.code, "definition_too_large");
 });
 
-Deno.test("a raw control character is refused wherever it stands, as the JSON decoder refuses it", () => {
+test("a raw control character is refused wherever it stands, as the JSON decoder refuses it", () => {
   for (
     const char of [
       "\u0000",
@@ -653,7 +654,7 @@ Deno.test("a raw control character is refused wherever it stands, as the JSON de
   assertEquals(accepted('a: "\\u0000\\x7f"\n'), { a: "\u0000\u007f" });
 });
 
-Deno.test("every character from U+0020 up is accepted raw, as the JSON decoder accepts it", () => {
+test("every character from U+0020 up is accepted raw, as the JSON decoder accepts it", () => {
   for (
     const char of [
       "\u007f",
@@ -687,7 +688,7 @@ Deno.test("every character from U+0020 up is accepted raw, as the JSON decoder a
   assertEquals(canonicalJson(fromYaml.value), canonicalJson(fromJson.value));
 });
 
-Deno.test("an exported string with a character the importer refuses raw is written as an escape and imports", () => {
+test("an exported string with a character the importer refuses raw is written as an escape and imports", () => {
   const value = {
     k: "a\u0000b\u007f\u0085\u0090\ufffe\uffff\ud800",
     "\u007f": 1,

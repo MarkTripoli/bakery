@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   checksPassed,
   decideMerge,
@@ -29,7 +30,7 @@ const observed = (
   ...overrides,
 });
 
-Deno.test("the exact candidate the caller verified is the one that dispatches", () => {
+test("the exact candidate the caller verified is the one that dispatches", () => {
   assertEquals(decideMerge(request, observed()), {
     kind: "dispatch",
     headSha: HEAD,
@@ -37,7 +38,7 @@ Deno.test("the exact candidate the caller verified is the one that dispatches", 
   });
 });
 
-Deno.test("a head that moved since the caller verified refuses the merge", () => {
+test("a head that moved since the caller verified refuses the merge", () => {
   assertEquals(decideMerge(request, observed({ headSha: MOVED })), {
     kind: "refused",
     reason: "head_moved",
@@ -55,7 +56,7 @@ Deno.test("a head that moved since the caller verified refuses the merge", () =>
   );
 });
 
-Deno.test("a base that moved refuses it too, because the checks belong to the old base", () => {
+test("a base that moved refuses it too, because the checks belong to the old base", () => {
   assertEquals(
     decideMerge(request, observed({ baseSha: MOVED })),
     { kind: "refused", reason: "base_moved" },
@@ -72,7 +73,7 @@ Deno.test("a base that moved refuses it too, because the checks belong to the ol
   );
 });
 
-Deno.test("an already merged pull request answers with GitHub's merge instead of sending another", () => {
+test("an already merged pull request answers with GitHub's merge instead of sending another", () => {
   assertEquals(
     decideMerge(
       request,
@@ -87,14 +88,14 @@ Deno.test("an already merged pull request answers with GitHub's merge instead of
   );
 });
 
-Deno.test("a closed or missing pull request is never merged", () => {
+test("a closed or missing pull request is never merged", () => {
   assertEquals(
     decideMerge(request, observed({ state: "closed" })),
     { kind: "refused", reason: "not_open" },
   );
 });
 
-Deno.test("a check that has not passed refuses it, including no checks at all", () => {
+test("a check that has not passed refuses it, including no checks at all", () => {
   assertEquals(
     decideMerge(request, observed({ checksPassed: false })),
     { kind: "refused", reason: "checks_not_passed" },

@@ -1,17 +1,18 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   DESKTOP_HANDOFF_PATH,
   handoffNavigationAllowed,
   safeReturnPath,
 } from "../../apps/server/src/modules/auth/domain/desktop-handoff.ts";
 
-Deno.test("a same-origin path is kept as the browser would resolve it", () => {
+test("a same-origin path is kept as the browser would resolve it", () => {
   assertEquals(safeReturnPath("/projects"), "/projects");
   assertEquals(safeReturnPath("/projects?tab=open#x"), "/projects?tab=open#x");
   assertEquals(safeReturnPath("/a/../b"), "/b");
 });
 
-Deno.test("anything that could leave the origin or loop is refused", () => {
+test("anything that could leave the origin or loop is refused", () => {
   for (
     const value of [
       "",
@@ -34,7 +35,7 @@ Deno.test("anything that could leave the origin or loop is refused", () => {
   }
 });
 
-Deno.test("only the app's own navigation may spend a code", () => {
+test("only the app's own navigation may spend a code", () => {
   const site = (value: string | null) => {
     const headers = new Headers();
     if (value !== null) headers.set("sec-fetch-site", value);

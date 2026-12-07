@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   type WorkflowExpressionNode,
@@ -50,7 +51,7 @@ const read =
   (path: Record<string, JsonValue> = {}) => (ref: { path: string[] }) =>
     readFields(path, ref.path);
 
-Deno.test("an optional missing value is null, never false or empty, and a scalar has no fields", () => {
+test("an optional missing value is null, never false or empty, and a scalar has no fields", () => {
   assertEquals(readFields({ a: { b: 1 } }, ["a", "b"]), 1);
   assertEquals(readFields({ a: {} }, ["a", "missing"]), null);
   assertEquals(readFields({ a: null }, ["a", "b", "c"]), null);
@@ -65,7 +66,7 @@ Deno.test("an optional missing value is null, never false or empty, and a scalar
   );
 });
 
-Deno.test("comparisons do not coerce: 1 is not '1', and null equals only null", () => {
+test("comparisons do not coerce: 1 is not '1', and null equals only null", () => {
   const num = (value: number) => ({ kind: "literal", value }) as const;
   const text = (value: string) => ({ kind: "literal", value }) as const;
   const nil = { kind: "literal", value: null } as const;
@@ -91,7 +92,7 @@ Deno.test("comparisons do not coerce: 1 is not '1', and null equals only null", 
   );
 });
 
-Deno.test("'in' takes a scalar and a list, and the connectives take booleans", () => {
+test("'in' takes a scalar and a list, and the connectives take booleans", () => {
   const lit = (value: string | number | boolean | null) =>
     ({ kind: "literal", value }) as const;
   assertEquals(
@@ -135,7 +136,7 @@ Deno.test("'in' takes a scalar and a list, and the connectives take booleans", (
   );
 });
 
-Deno.test("&& and || stop at the operand that decides, so a guard never reads what it rules out", () => {
+test("&& and || stop at the operand that decides, so a guard never reads what it rules out", () => {
   const unreadable: WorkflowExpressionNode = {
     kind: "ref",
     root: "step",
@@ -185,7 +186,7 @@ Deno.test("&& and || stop at the operand that decides, so a guard never reads wh
   );
 });
 
-Deno.test("a condition must be a boolean, not merely truthy", () => {
+test("a condition must be a boolean, not merely truthy", () => {
   assertEquals(
     evaluateCondition({ kind: "literal", value: true }, read()),
     true,
@@ -198,7 +199,7 @@ Deno.test("a condition must be a boolean, not merely truthy", () => {
   }
 });
 
-Deno.test("a value copies its literals, so nothing a run produces aliases the document", () => {
+test("a value copies its literals, so nothing a run produces aliases the document", () => {
   const node = { kind: "literal", value: { list: [1, 2] } } as const;
   const first = evaluateValue(node, read()) as { list: number[] };
   first.list.push(3);
@@ -220,7 +221,7 @@ Deno.test("a value copies its literals, so nothing a run produces aliases the do
 
 // --- a sequence runs in authored order (#157)
 
-Deno.test("steps are dispatched in authored order, each reading what the one before recorded", async () => {
+test("steps are dispatched in authored order, each reading what the one before recorded", async () => {
   const document = await compiled([
     noop("first", { with: { seed: "$input.seed" } }),
     noop("second", { with: { from_first: "$step.first.value" } }),
@@ -242,7 +243,7 @@ Deno.test("steps are dispatched in authored order, each reading what the one bef
   });
 });
 
-Deno.test("a read needs no needs edge to be ordered: the reader waits for the step it reads", async () => {
+test("a read needs no needs edge to be ordered: the reader waits for the step it reads", async () => {
   // doc 06: sequence order is execution order, and `needs` adds a dependency a
   // read does not imply. With no `needs` anywhere the second step still cannot
   // be dispatched before the first has a recorded result.
@@ -265,7 +266,7 @@ Deno.test("a read needs no needs edge to be ordered: the reader waits for the st
   );
 });
 
-Deno.test("a step that fails outside a repeat halts the run and nothing later is dispatched", async () => {
+test("a step that fails outside a repeat halts the run and nothing later is dispatched", async () => {
   const document = await compiled([
     noop("step_a"),
     noop("step_b"),
@@ -281,7 +282,7 @@ Deno.test("a step that fails outside a repeat halts the run and nothing later is
   }
 });
 
-Deno.test("a canceled run dispatches nothing, from the first call on", async () => {
+test("a canceled run dispatches nothing, from the first call on", async () => {
   const document = await compiled([noop("step_a"), noop("step_b")]);
   assertEquals(
     nextStep(document, stateOf({ cancelRequested: true })),
@@ -294,7 +295,7 @@ Deno.test("a canceled run dispatches nothing, from the first call on", async () 
   );
 });
 
-Deno.test("the same state always gives the same answer, and results recorded for other keys change nothing", async () => {
+test("the same state always gives the same answer, and results recorded for other keys change nothing", async () => {
   const document = await compiled([noop("step_a"), noop("step_b")]);
   const steps = new Map<string, StepRecord>([
     ["step_a", completed({ x: 1 })],
@@ -305,7 +306,7 @@ Deno.test("the same state always gives the same answer, and results recorded for
   assertEquals(nextStep(document, stateOf({ steps })), first);
 });
 
-Deno.test("an action carries its checks, its effect key, its agent version and its policy", async () => {
+test("an action carries its checks, its effect key, its agent version and its policy", async () => {
   const agent = "abcdefab-cdef-4abc-8def-abcdefabcdef";
   const document = await compiled([
     noop("seed", { with: { x: 1 } }),
@@ -361,7 +362,7 @@ Deno.test("an action carries its checks, its effect key, its agent version and i
   });
 });
 
-Deno.test("an effect key part that is not a scalar is refused", async () => {
+test("an effect key part that is not a scalar is refused", async () => {
   const document = await compiled([
     noop("seed"),
     {
@@ -384,7 +385,7 @@ Deno.test("an effect key part that is not a scalar is refused", async () => {
 
 // --- skips
 
-Deno.test("a false condition skips a step, and skipping reaches only the steps that need it", async () => {
+test("a false condition skips a step, and skipping reaches only the steps that need it", async () => {
   const document = await compiled([
     noop("gate", { if: '$input.mode == "full"' }),
     noop("needs_gate", { needs: ["gate"] }),
@@ -404,7 +405,7 @@ Deno.test("a false condition skips a step, and skipping reaches only the steps t
 
 // --- waits
 
-Deno.test("a wait is dispatched as a wait, and its recorded outcome feeds the steps after it", async () => {
+test("a wait is dispatched as a wait, and its recorded outcome feeds the steps after it", async () => {
   const document = await compiled([
     { id: "pause", wait: { duration: "5m" } },
     { id: "answer", wait: { event: "question.answered", timeout: "1h" } },
@@ -438,7 +439,7 @@ Deno.test("a wait is dispatched as a wait, and its recorded outcome feeds the st
 
 // --- branches
 
-Deno.test("a branch runs the selected arm under the branch's own key and exports per arm", async () => {
+test("a branch runs the selected arm under the branch's own key and exports per arm", async () => {
   const branchDoc = await compiled([
     {
       id: "choose",
@@ -475,7 +476,7 @@ Deno.test("a branch runs the selected arm under the branch's own key and exports
   });
 });
 
-Deno.test("a sequence groups steps under its own key", async () => {
+test("a sequence groups steps under its own key", async () => {
   const document = await compiled([
     {
       id: "group",
@@ -511,7 +512,7 @@ const counter = (extra: Step = {}): Step => ({
 const bump = (step: Dispatch): StepRecord =>
   completed({ next: ((step as ActionDispatch).input as { n: number }).n + 1 });
 
-Deno.test("a seed that already satisfies until runs zero iterations and is returned unchanged", async () => {
+test("a seed that already satisfies until runs zero iterations and is returned unchanged", async () => {
   const document = await compiled([
     counter({ seed: { currentCandidate: { n: 5 } } }),
     noop("after", {
@@ -531,7 +532,7 @@ Deno.test("a seed that already satisfies until runs zero iterations and is retur
   });
 });
 
-Deno.test("each iteration has its own key, and the accumulator moves only when a whole iteration completed", async () => {
+test("each iteration has its own key, and the accumulator moves only when a whole iteration completed", async () => {
   const document = await compiled([
     counter(),
     noop("after", {
@@ -556,7 +557,7 @@ Deno.test("each iteration has its own key, and the accumulator moves only when a
   });
 });
 
-Deno.test("a repeat that reaches max without satisfying until is exhausted, and a guard on 'completed' skips delivery", async () => {
+test("a repeat that reaches max without satisfying until is exhausted, and a guard on 'completed' skips delivery", async () => {
   const document = await compiled([
     counter({ until: "$repeat.currentCandidate.n >= 99", max: 3 }),
     noop("deliver", {
@@ -582,7 +583,7 @@ Deno.test("a repeat that reaches max without satisfying until is exhausted, and 
   });
 });
 
-Deno.test("the host may allow a repeat more iterations than its document holds, and only the repeat it names", async () => {
+test("the host may allow a repeat more iterations than its document holds, and only the repeat it names", async () => {
   const document = await compiled([
     counter({ until: "$repeat.currentCandidate.n >= 99", max: 2 }),
     noop("report", {
@@ -620,7 +621,7 @@ Deno.test("the host may allow a repeat more iterations than its document holds, 
   );
 });
 
-Deno.test("repeat.min runs that many rounds even when until already holds, and asks until only from then on (#419)", async () => {
+test("repeat.min runs that many rounds even when until already holds, and asks until only from then on (#419)", async () => {
   const report = noop("report", {
     with: { i: "$step.loop.iterations", o: "$step.loop.outcome" },
   });
@@ -654,7 +655,7 @@ Deno.test("repeat.min runs that many rounds even when until already holds, and a
   ]);
 });
 
-Deno.test("repeat.allow pauses the run below max for a limit decision, and no allowance goes past max (#419)", async () => {
+test("repeat.allow pauses the run below max for a limit decision, and no allowance goes past max (#419)", async () => {
   const never = (extra: Step = {}) =>
     counter({ until: "$repeat.currentCandidate.n >= 99", max: 5, ...extra });
   const document = await compiled([
@@ -714,7 +715,7 @@ Deno.test("repeat.allow pauses the run below max for a limit decision, and no al
   );
 });
 
-Deno.test("a repeat that pauses inside another repeat's body pauses the run, not the outer round (#419)", async () => {
+test("a repeat that pauses inside another repeat's body pauses the run, not the outer round (#419)", async () => {
   const document = await compiled([{
     id: "outer",
     repeat: {
@@ -762,7 +763,7 @@ Deno.test("a repeat that pauses inside another repeat's body pauses the run, not
   });
 });
 
-Deno.test("a repeat that pauses inside a forEach pauses the run, not the item (#419)", async () => {
+test("a repeat that pauses inside a forEach pauses the run, not the item (#419)", async () => {
   const document = await compiled([
     {
       id: "cases",
@@ -820,7 +821,7 @@ Deno.test("a repeat that pauses inside a forEach pauses the run, not the item (#
   });
 });
 
-Deno.test("a repeat that pauses inside a parallel lane pauses the run, not the lane (#419)", async () => {
+test("a repeat that pauses inside a parallel lane pauses the run, not the lane (#419)", async () => {
   const document = await compiled([{
     id: "fan",
     parallel: {
@@ -861,7 +862,7 @@ Deno.test("a repeat that pauses inside a parallel lane pauses the run, not the l
   assertEquals(run.next.kind, "paused");
 });
 
-Deno.test("revisions 1 to 3 ignore a repeat's min and allow, so no pinned run changes (#419)", async () => {
+test("revisions 1 to 3 ignore a repeat's min and allow, so no pinned run changes (#419)", async () => {
   const document = await compiled([
     counter({
       seed: { currentCandidate: { n: 5 } },
@@ -885,7 +886,7 @@ Deno.test("revisions 1 to 3 ignore a repeat's min and allow, so no pinned run ch
   );
 });
 
-Deno.test("a failed, canceled or timed-out iteration leaves the prior accumulator and becomes the repeat's outcome", async () => {
+test("a failed, canceled or timed-out iteration leaves the prior accumulator and becomes the repeat's outcome", async () => {
   for (const status of ["failed", "canceled", "timed_out"] as const) {
     const document = await compiled([
       counter({ until: "$repeat.currentCandidate.n >= 99" }),
@@ -920,7 +921,7 @@ Deno.test("a failed, canceled or timed-out iteration leaves the prior accumulato
   }
 });
 
-Deno.test("a failure in the first iteration returns the seed itself", async () => {
+test("a failure in the first iteration returns the seed itself", async () => {
   const document = await compiled([
     counter({
       seed: { currentCandidate: { n: 0 } },
@@ -945,7 +946,7 @@ Deno.test("a failure in the first iteration returns the seed itself", async () =
   });
 });
 
-Deno.test("failed-check evidence sends a clean review into repair, with the failed checks it names", async () => {
+test("failed-check evidence sends a clean review into repair, with the failed checks it names", async () => {
   // The default condition needs BOTH zero blocking findings and passing
   // checks, so a clean review with failed checks still repairs.
   const document = await compiled([
@@ -997,7 +998,7 @@ Deno.test("failed-check evidence sends a clean review into repair, with the fail
   });
 });
 
-Deno.test("a sequence seed runs its steps once under @0 and a clean seed then runs zero iterations", async () => {
+test("a sequence seed runs its steps once under @0 and a clean seed then runs zero iterations", async () => {
   const document = await compiled([
     {
       id: "loop",
@@ -1025,7 +1026,7 @@ Deno.test("a sequence seed runs its steps once under @0 and a clean seed then ru
   assertEquals((dispatched[1] as ActionDispatch).input, { c: { n: 7 }, i: 0 });
 });
 
-Deno.test("a seed step that fails stops the run: there is no accumulator to return", async () => {
+test("a seed step that fails stops the run: there is no accumulator to return", async () => {
   const document = await compiled([{
     id: "loop",
     repeat: {
@@ -1048,7 +1049,7 @@ Deno.test("a seed step that fails stops the run: there is no accumulator to retu
   });
 });
 
-Deno.test("nested repeats key every level, and $repeat means the innermost accumulator", async () => {
+test("nested repeats key every level, and $repeat means the innermost accumulator", async () => {
   const document = await compiled([{
     id: "outer",
     repeat: {
@@ -1097,7 +1098,7 @@ Deno.test("nested repeats key every level, and $repeat means the innermost accum
   assertEquals((dispatched[2] as ActionDispatch).input, { t: 2 });
 });
 
-Deno.test("a sequence seed in a nested repeat reads the OUTER accumulator through $repeat", async () => {
+test("a sequence seed in a nested repeat reads the OUTER accumulator through $repeat", async () => {
   // While a repeat builds its own seed it has no accumulator, so `$repeat`
   // means the repeat around it, in seed steps as well as in a mapping seed.
   const document = await compiled([{
@@ -1136,7 +1137,7 @@ Deno.test("a sequence seed in a nested repeat reads the OUTER accumulator throug
   assertEquals((dispatched[0] as ActionDispatch).input, { outer_total: 10 });
 });
 
-Deno.test("a repeat never dispatches more than seed + max x body, however the run goes", async () => {
+test("a repeat never dispatches more than seed + max x body, however the run goes", async () => {
   for (const max of [1, 2, 4, 8]) {
     const document = await compiled([
       counter({ max, until: "$repeat.currentCandidate.n >= 1000" }),
@@ -1231,7 +1232,7 @@ async function runSpecimen(scenario: Scenario) {
 
 const DELIVERY_TAIL = ["merge", "prepare", "deploy_release", "health"];
 
-Deno.test("specimen: a clean first review repairs nothing and the delivery chain runs in order", async () => {
+test("specimen: a clean first review repairs nothing and the delivery chain runs in order", async () => {
   const { trace, next, dispatched } = await runSpecimen({ blocking: [0] });
   assertEquals(trace, [
     "research",
@@ -1258,7 +1259,7 @@ Deno.test("specimen: a clean first review repairs nothing and the delivery chain
   assertEquals((prepare.input as { headSha: string }).headSha, "merged-ok");
 });
 
-Deno.test("specimen: one repair cycle clears the findings and merge takes the repaired candidate", async () => {
+test("specimen: one repair cycle clears the findings and merge takes the repaired candidate", async () => {
   const { trace, dispatched, next } = await runSpecimen({ blocking: [2, 0] });
   assertEquals(trace, [
     "research",
@@ -1284,7 +1285,7 @@ Deno.test("specimen: one repair cycle clears the findings and merge takes the re
   assertEquals(merge.effectKey, "merge:repo-1:head-1");
 });
 
-Deno.test("specimen: findings that never clear exhaust the repeat, and nothing after it is delivered", async () => {
+test("specimen: findings that never clear exhaust the repeat, and nothing after it is delivered", async () => {
   const { trace, next } = await runSpecimen({ blocking: [3, 2, 1] });
   assertEquals(trace, [
     "research",
@@ -1308,7 +1309,7 @@ Deno.test("specimen: findings that never clear exhaust the repeat, and nothing a
   assertEquals(next, { kind: "finished" });
 });
 
-Deno.test("specimen: a clean review with failed checks still repairs, using the failed-check evidence", async () => {
+test("specimen: a clean review with failed checks still repairs, using the failed-check evidence", async () => {
   const { trace, dispatched } = await runSpecimen({
     blocking: [0, 0],
     checksPass: false,
@@ -1329,7 +1330,7 @@ Deno.test("specimen: a clean review with failed checks still repairs, using the 
 
 // --- what this revision does not run
 
-Deno.test("a parallel group is refused by name, not run wrongly", async () => {
+test("a parallel group is refused by name, not run wrongly", async () => {
   const document = await compiled([{
     id: "fan",
     parallel: {
@@ -1348,7 +1349,7 @@ Deno.test("a parallel group is refused by name, not run wrongly", async () => {
   );
 });
 
-Deno.test("delivery state that the host has not resolved is refused when read", async () => {
+test("delivery state that the host has not resolved is refused when read", async () => {
   const document = await compiled([
     noop("check", { with: { revision: "$delivery.headSha" } }),
   ]);
@@ -1366,7 +1367,7 @@ Deno.test("delivery state that the host has not resolved is refused when read", 
   );
 });
 
-Deno.test("a workspace revision the host has not resolved is refused when read", async () => {
+test("a workspace revision the host has not resolved is refused when read", async () => {
   const document = await compiled([
     noop("edit", { workspace: { name: "project", access: "write" } }),
     noop("check", {
@@ -1392,7 +1393,7 @@ Deno.test("a workspace revision the host has not resolved is refused when read",
   );
 });
 
-Deno.test("a workspace read of any field but revision is refused", async () => {
+test("a workspace read of any field but revision is refused", async () => {
   const document = await compiled([
     noop("edit", { workspace: { name: "project", access: "write" } }),
     noop("check", {
@@ -1428,7 +1429,7 @@ Deno.test("a workspace read of any field but revision is refused", async () => {
   );
 });
 
-Deno.test("an error never echoes what the workflow or the run carried", () => {
+test("an error never echoes what the workflow or the run carried", () => {
   const sentinel = "SENTINEL-VALUE";
   const literal = (value: string | number): WorkflowExpressionNode => ({
     kind: "literal",
@@ -1465,7 +1466,7 @@ Deno.test("an error never echoes what the workflow or the run carried", () => {
 
 // --- #197: a dispatch shares nothing with the run state or the document
 
-Deno.test("mutating a dispatched input changes neither the recorded output nor the next answer", async () => {
+test("mutating a dispatched input changes neither the recorded output nor the next answer", async () => {
   const document = await compiled([
     noop("xx"),
     noop("use", { needs: ["xx"], with: { whole: "$step.xx.payload" } }),
@@ -1490,7 +1491,7 @@ Deno.test("mutating a dispatched input changes neither the recorded output nor t
   assert(again !== first && again.step !== first.step, "answers are shared");
 });
 
-Deno.test("mutating a dispatched policy changes neither the document nor the next answer", async () => {
+test("mutating a dispatched policy changes neither the document nor the next answer", async () => {
   const document = await compiled([
     noop("seed"),
     {
@@ -1523,7 +1524,7 @@ Deno.test("mutating a dispatched policy changes neither the document nor the nex
 
 // --- #196: assertions the interpreter's own mutants showed were missing
 
-Deno.test("ordering is strict where it should be: 5 < 5 is false and 5 <= 5 is true", () => {
+test("ordering is strict where it should be: 5 < 5 is false and 5 <= 5 is true", () => {
   const lit = (value: string | number) => ({ kind: "literal", value }) as const;
   const cmp = (
     op: "lt" | "le" | "gt" | "ge",
@@ -1544,7 +1545,7 @@ Deno.test("ordering is strict where it should be: 5 < 5 is false and 5 <= 5 is t
   assertEquals(cmp("le", "a", "a"), true);
 });
 
-Deno.test("'in' does not coerce: 1 is not in ['1'] and '1' is not in [1]", () => {
+test("'in' does not coerce: 1 is not in ['1'] and '1' is not in [1]", () => {
   const lit = (value: string | number) => ({ kind: "literal", value }) as const;
   const within = (left: string | number, items: (string | number)[]) =>
     evaluateExpression({
@@ -1560,7 +1561,7 @@ Deno.test("'in' does not coerce: 1 is not in ['1'] and '1' is not in [1]", () =>
   assertEquals(within(3, [1, 2]), false);
 });
 
-Deno.test("an absent optional input reads as null, never as an empty string", async () => {
+test("an absent optional input reads as null, never as an empty string", async () => {
   const document = await compiled(
     [noop("use", { with: { x: "$input.opt" } })],
     { opt: { type: "string", required: false } },

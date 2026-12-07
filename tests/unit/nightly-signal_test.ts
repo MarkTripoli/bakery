@@ -10,7 +10,8 @@
  * so each assertion is about what the signal actually did, not about what it
  * would print.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { validateDescription } from "../../scripts/authoring/validate.ts";
 import {
   failingJobs,
@@ -85,7 +86,7 @@ const job = (name: string, conclusion: string | null): Job => ({
   conclusion,
 });
 
-Deno.test("a red run opens one tracking issue naming the failing jobs", async () => {
+test("a red run opens one tracking issue naming the failing jobs", async () => {
   const { gh, calls } = recordingGh({
     jobs: [
       job("fast / format", "success"),
@@ -113,7 +114,7 @@ Deno.test("a red run opens one tracking issue naming the failing jobs", async ()
   assert(created.body.includes(options.runUrl), created.body);
 });
 
-Deno.test("the informational jobs are the three paper parity jobs of the policy", () => {
+test("the informational jobs are the three paper parity jobs of the policy", () => {
   assertEquals(INFORMATIONAL_JOB_NAMES, [
     "ui / paper parity artifacts",
     "ui / paper parity entitlements",
@@ -121,7 +122,7 @@ Deno.test("the informational jobs are the three paper parity jobs of the policy"
   ]);
 });
 
-Deno.test("a run red only on paper parity closes the issue instead of raising it", async () => {
+test("a run red only on paper parity closes the issue instead of raising it", async () => {
   const { gh, calls } = recordingGh({
     jobs: [
       job("fast / format", "success"),
@@ -138,7 +139,7 @@ Deno.test("a run red only on paper parity closes the issue instead of raising it
   assertEquals(calls.map((call) => call.op), ["close"]);
 });
 
-Deno.test("a red run never lists a paper parity job beside a real failure", () => {
+test("a red run never lists a paper parity job beside a real failure", () => {
   assertEquals(
     failingJobs([
       job("full / integration", "failure"),
@@ -150,7 +151,7 @@ Deno.test("a red run never lists a paper parity job beside a real failure", () =
   );
 });
 
-Deno.test("a second red run updates the open issue instead of duplicating it", async () => {
+test("a second red run updates the open issue instead of duplicating it", async () => {
   const { gh, calls } = recordingGh({
     jobs: [job("full / integration", "failure")],
     openIssues: [42],
@@ -170,7 +171,7 @@ Deno.test("a second red run updates the open issue instead of duplicating it", a
   assert(calls.some((call) => call.op === "comment"));
 });
 
-Deno.test("a green run closes the open issue with a link to the green run", async () => {
+test("a green run closes the open issue with a link to the green run", async () => {
   const { gh, calls } = recordingGh({
     jobs: [job("fast / format", "success")],
     openIssues: [42],
@@ -187,7 +188,7 @@ Deno.test("a green run closes the open issue with a link to the green run", asyn
   assert(closed.comment.includes(options.runUrl), closed.comment);
 });
 
-Deno.test("a green run with no open issue writes nothing", async () => {
+test("a green run with no open issue writes nothing", async () => {
   const { gh, calls } = recordingGh({
     jobs: [job("fast / format", "success")],
   });
@@ -198,7 +199,7 @@ Deno.test("a green run with no open issue writes nothing", async () => {
   assertEquals(calls, [], "a green run with nothing open must not write");
 });
 
-Deno.test("an unreadable issue list is never read as 'no issue exists'", async () => {
+test("an unreadable issue list is never read as 'no issue exists'", async () => {
   // The fear this guards: a failed issue list would make the signal believe no
   // issue exists and open a duplicate on every red night.
   const { gh, calls } = recordingGh({
@@ -212,7 +213,7 @@ Deno.test("an unreadable issue list is never read as 'no issue exists'", async (
   assertEquals(calls, [], "an unreadable issue list must write nothing");
 });
 
-Deno.test("an unreadable job list writes nothing", async () => {
+test("an unreadable job list writes nothing", async () => {
   const { gh, calls } = recordingGh({
     failJobs: true,
     openIssues: [42],
@@ -225,7 +226,7 @@ Deno.test("an unreadable job list writes nothing", async () => {
   assertEquals(calls, []);
 });
 
-Deno.test("a conclusion that never arrived counts as failing", async () => {
+test("a conclusion that never arrived counts as failing", async () => {
   // A cancelled or still-running job is not a success. Reading "not success" as
   // "green" would close the tracking issue while CI is actually broken.
   const { gh, calls } = recordingGh({
@@ -240,7 +241,7 @@ Deno.test("a conclusion that never arrived counts as failing", async () => {
   );
 });
 
-Deno.test("the same failing set produces the same body", () => {
+test("the same failing set produces the same body", () => {
   // Two runs that fail the same way must not churn the issue body: a diff that
   // is only reordering makes a reader think something changed.
   const url = "https://github.com/o/r/actions/runs/1";
@@ -289,7 +290,7 @@ const PAGE_TWO = {
   jobs: [{ name: "fast / rails", status: "completed", conclusion: "failure" }],
 };
 
-Deno.test("every page of jobs is read, not only the first", () => {
+test("every page of jobs is read, not only the first", () => {
   const jobs = jobsFromPages([PAGE_ONE, PAGE_TWO]);
   assertEquals(jobs.map((job) => job.name), [
     "fast / unit",
@@ -297,7 +298,7 @@ Deno.test("every page of jobs is read, not only the first", () => {
   ]);
 });
 
-Deno.test("concatenated pages are refused, not read as one page", () => {
+test("concatenated pages are refused, not read as one page", () => {
   // The shape `--paginate` produces without `--slurp`: two documents, parsed as
   // one value. If this were accepted the second page's failure would be dropped
   // and a red run reported as green.
@@ -312,11 +313,11 @@ Deno.test("concatenated pages are refused, not read as one page", () => {
   assertEquals(threw, true);
 });
 
-Deno.test("an empty page list is no jobs, not a failure", () => {
+test("an empty page list is no jobs, not a failure", () => {
   assertEquals(jobsFromPages([]), []);
 });
 
-Deno.test("the body says which kind of run failed", () => {
+test("the body says which kind of run failed", () => {
   // The same code path serves a schedule and a maintainer dispatch. A body that
   // calls a dispatch "the scheduled run" records something that did not happen,
   // and the tracking issue outlives the run that wrote it.
@@ -334,7 +335,7 @@ Deno.test("the body says which kind of run failed", () => {
   );
 });
 
-Deno.test("the body is a valid work item, so a PR that fixes the lane can link it", () => {
+test("the body is a valid work item, so a PR that fixes the lane can link it", () => {
   // The description check validates the issue a PR links. A body without the
   // work-item sections made every such PR fail it.
   const body = redBody(
@@ -347,7 +348,7 @@ Deno.test("the body is a valid work item, so a PR that fixes the lane can link i
   assert(body.includes("`full / integration`, `ui / storybook browser`"));
 });
 
-Deno.test("a green dispatched run closes the issue as a dispatched run", async () => {
+test("a green dispatched run closes the issue as a dispatched run", async () => {
   const { gh, calls } = recordingGh({ jobs: [], openIssues: [42] });
   const outcome = await runNightlySignal(gh, {
     ...options,
@@ -361,7 +362,7 @@ Deno.test("a green dispatched run closes the issue as a dispatched run", async (
   );
 });
 
-Deno.test("the real runner never hands `gh api` a --repo flag it rejects", async () => {
+test("the real runner never hands `gh api` a --repo flag it rejects", async () => {
   // A stand-in for `gh` that refuses `api ... --repo` the way the real one does
   // ("unknown flag: --repo"), prints a URL for create, edit and comment and
   // nothing for close, and records every argv it is given. It is injected, not
@@ -414,7 +415,7 @@ Deno.test("the real runner never hands `gh api` a --repo flag it rejects", async
   }
 });
 
-Deno.test("the signal's own job is never one of the run's failures, so a green run can close the issue", async () => {
+test("the signal's own job is never one of the run's failures, so a green run can close the issue", async () => {
   // While the signal runs its own conclusion has not arrived; read as "never
   // arrived counts as failing" it would be listed, and no run could ever be green.
   const own = job(SIGNAL_JOB_NAME, null);
@@ -434,7 +435,7 @@ Deno.test("the signal's own job is never one of the run's failures, so a green r
   assert(calls.some((call) => call.op === "close"));
 });
 
-Deno.test("the signal job is named in the workflow exactly as the script excludes it", async () => {
+test("the signal job is named in the workflow exactly as the script excludes it", async () => {
   const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   assert(
     workflow.split("\n").some((line) =>

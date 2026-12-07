@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   type ActionDispatch,
   CURRENT_INTERPRETER_REVISION,
@@ -67,7 +68,7 @@ const keysOf = (next: NextStep): string[] =>
 
 const asRevision2 = { interpreter: nextStepWithGroups };
 
-Deno.test("revision 1 still refuses a group by name; revision 2 stays deployed", async () => {
+test("revision 1 still refuses a group by name; revision 2 stays deployed", async () => {
   // still resume on it.
   assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assertEquals(Object.keys(INTERPRETER_REVISIONS), [
@@ -93,7 +94,7 @@ Deno.test("revision 1 still refuses a group by name; revision 2 stays deployed",
   assertEquals(error.code, "parallel_unsupported");
 });
 
-Deno.test("without a group revision 2 answers exactly as revision 1", async () => {
+test("without a group revision 2 answers exactly as revision 1", async () => {
   const document = await compiled([
     noop("first"),
     { id: "pause", needs: ["first"], wait: { duration: "5m" } },
@@ -126,7 +127,7 @@ Deno.test("without a group revision 2 answers exactly as revision 1", async () =
   assertEquals(two.trace, ["first", "pause", "loop@1.bump", "report"]);
 });
 
-Deno.test("two lanes start together in authored order, run their steps in order, join, and export their results", async () => {
+test("two lanes start together in authored order, run their steps in order, join, and export their results", async () => {
   const document = await compiled([
     group(
       [
@@ -178,7 +179,7 @@ Deno.test("two lanes start together in authored order, run their steps in order,
   assertEquals(a2.input, { from: "a1" });
 });
 
-Deno.test("the join is all-required: the step after the group waits for the slowest lane", async () => {
+test("the join is all-required: the step after the group waits for the slowest lane", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [noop("a1")]),
@@ -199,7 +200,7 @@ Deno.test("the join is all-required: the step after the group waits for the slow
   ]);
 });
 
-Deno.test("maxConcurrency bounds the lanes running at once: one lane at a time runs a lane to its end", async () => {
+test("maxConcurrency bounds the lanes running at once: one lane at a time runs a lane to its end", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [noop("a1"), noop("a2")]),
@@ -219,7 +220,7 @@ Deno.test("maxConcurrency bounds the lanes running at once: one lane at a time r
   ]);
 });
 
-Deno.test("with room for two of three lanes, the third starts when a lane ends", async () => {
+test("with room for two of three lanes, the third starts when a lane ends", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [noop("a1"), noop("a2")]),
@@ -241,7 +242,7 @@ Deno.test("with room for two of three lanes, the third starts when a lane ends",
   assertEquals(keysOf(next), ["fan.lane_a.a1", "fan.lane_c.c1"]);
 });
 
-Deno.test("a lane that started keeps its slot only if the host says it is running: the running set is read", async () => {
+test("a lane that started keeps its slot only if the host says it is running: the running set is read", async () => {
   // Lanes E and F both need P; Z is running; room for two lanes.
   const document = await compiled([
     group([
@@ -265,7 +266,7 @@ Deno.test("a lane that started keeps its slot only if the host says it is runnin
   assertEquals(keysOf(unsaid), ["fan.lane_e.e1", "fan.lane_f.f1"]);
 });
 
-Deno.test("at no moment do more lanes run than maxConcurrency, whatever order steps finish in", async () => {
+test("at no moment do more lanes run than maxConcurrency, whatever order steps finish in", async () => {
   const document = await compiled([
     group([
       lane("lane_e", [noop("e1"), noop("e2")], ["lane_p"]),
@@ -307,7 +308,7 @@ Deno.test("at no moment do more lanes run than maxConcurrency, whatever order st
   }
 });
 
-Deno.test("a lane starts only when the lanes it needs are done, and reads their exports", async () => {
+test("a lane starts only when the lanes it needs are done, and reads their exports", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [noop("a1")]),
@@ -324,7 +325,7 @@ Deno.test("a lane starts only when the lanes it needs are done, and reads their 
   assertEquals((done.dispatched[1] as ActionDispatch).input, { got: "a1" });
 });
 
-Deno.test("a failed lane stops only its dependants: independent lanes, started or not, still run, then the group halts", async () => {
+test("a failed lane stops only its dependants: independent lanes, started or not, still run, then the group halts", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [noop("a1")]),
@@ -386,7 +387,7 @@ Deno.test("a failed lane stops only its dependants: independent lanes, started o
   }
 });
 
-Deno.test("with room for one lane, a failed lane does not keep an independent lane from running", async () => {
+test("with room for one lane, a failed lane does not keep an independent lane from running", async () => {
   const document = await compiled([
     group([lane("lane_a", [noop("a1")]), lane("lane_b", [noop("b1")])], {
       maxConcurrency: 1,
@@ -406,7 +407,7 @@ Deno.test("with room for one lane, a failed lane does not keep an independent la
   });
 });
 
-Deno.test("a lane that needs only a healthy lane runs although an unrelated lane failed, and one that needs the failed lane through another does not", async () => {
+test("a lane that needs only a healthy lane runs although an unrelated lane failed, and one that needs the failed lane through another does not", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [noop("a1")]),
@@ -435,7 +436,7 @@ Deno.test("a lane that needs only a healthy lane runs although an unrelated lane
   });
 });
 
-Deno.test("a canceled or timed-out step in a lane halts the group with that outcome", async () => {
+test("a canceled or timed-out step in a lane halts the group with that outcome", async () => {
   const document = await compiled([
     group([lane("lane_a", [noop("a1")]), lane("lane_b", [noop("b1")])]),
   ]);
@@ -454,7 +455,7 @@ Deno.test("a canceled or timed-out step in a lane halts the group with that outc
   }
 });
 
-Deno.test("a run canceled while a group runs halts at once, naming no step", async () => {
+test("a run canceled while a group runs halts at once, naming no step", async () => {
   const document = await compiled([
     group([lane("lane_a", [noop("a1")]), lane("lane_b", [noop("b1")])]),
   ]);
@@ -470,7 +471,7 @@ Deno.test("a run canceled while a group runs halts at once, naming no step", asy
   );
 });
 
-Deno.test("a failed iteration inside a repeat in a lane is the repeat's outcome, not the lane's failure", async () => {
+test("a failed iteration inside a repeat in a lane is the repeat's outcome, not the lane's failure", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [
@@ -504,7 +505,7 @@ Deno.test("a failed iteration inside a repeat in a lane is the repeat's outcome,
   assertEquals(after.input, { how: "failed" });
 });
 
-Deno.test("a wait in a lane is part of the set, as a wait", async () => {
+test("a wait in a lane is part of the set, as a wait", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [{ id: "pause", wait: { duration: "5m" } }, noop("a2")]),
@@ -522,7 +523,7 @@ Deno.test("a wait in a lane is part of the set, as a wait", async () => {
   assertEquals(done.trace.length, 3 + 0);
 });
 
-Deno.test("a group whose condition is false is skipped, and so is what needs it", async () => {
+test("a group whose condition is false is skipped, and so is what needs it", async () => {
   const gated: Step = {
     ...group([lane("lane_a", [noop("a1")]), lane("lane_b", [noop("b1")])]),
     if: "$input.on == true",
@@ -549,7 +550,7 @@ Deno.test("a group whose condition is false is skipped, and so is what needs it"
   assertEquals(on.trace.length, 4);
 });
 
-Deno.test("a single lane answers as a set of one, and a group needs no inFlight to be correct when nothing runs", async () => {
+test("a single lane answers as a set of one, and a group needs no inFlight to be correct when nothing runs", async () => {
   const document = await compiled([
     group([lane("lane_a", [noop("a1")])], { maxConcurrency: 1 }),
   ]);
@@ -563,7 +564,7 @@ Deno.test("a single lane answers as a set of one, and a group needs no inFlight 
   assertEquals(again.steps[0]!.kind === "action" && again.steps[0]!.input, {});
 });
 
-Deno.test("when several lanes failed, the halt names the first in authored order", async () => {
+test("when several lanes failed, the halt names the first in authored order", async () => {
   const document = await compiled([
     group([lane("lane_a", [noop("a1")]), lane("lane_b", [noop("b1")])]),
   ]);
@@ -588,7 +589,7 @@ Deno.test("when several lanes failed, the halt names the first in authored order
   }
 });
 
-Deno.test("a group inside a repeat's body is dispatched as a set under the iteration's keys", async () => {
+test("a group inside a repeat's body is dispatched as a set under the iteration's keys", async () => {
   const document = await compiled([
     {
       id: "loop",
@@ -615,7 +616,7 @@ Deno.test("a group inside a repeat's body is dispatched as a set under the itera
   assertEquals(run.maxRunning, 2);
 });
 
-Deno.test("a lane that reads a failed lane's export is never evaluated: the group halts cleanly", async () => {
+test("a lane that reads a failed lane's export is never evaluated: the group halts cleanly", async () => {
   const document = await compiled([
     group([
       lane("lane_a", [noop("a1")]),
@@ -638,7 +639,7 @@ Deno.test("a lane that reads a failed lane's export is never evaluated: the grou
   assertEquals(run.trace, ["fan.lane_a.a1"]);
 });
 
-Deno.test("a lane between two of its steps still holds its slot: new lanes do not take it", async () => {
+test("a lane between two of its steps still holds its slot: new lanes do not take it", async () => {
   // N and Y both became ready when P finished; G started earlier and has its
   // next step not yet dispatched (nothing of G is running at this moment).
   const document = await compiled([

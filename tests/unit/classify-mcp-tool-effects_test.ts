@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
@@ -182,7 +183,7 @@ async function refused(
   }
 }
 
-Deno.test("each class carries exactly what it needs and nothing it does not", async () => {
+test("each class carries exactly what it needs and nothing it does not", async () => {
   const cases: [string, Record<string, unknown>, string][] = [
     [
       "idempotent without a key",
@@ -250,7 +251,7 @@ Deno.test("each class carries exactly what it needs and nothing it does not", as
   );
 });
 
-Deno.test("a reconcilable write pairs only with a tool already classified read", async () => {
+test("a reconcilable write pairs only with a tool already classified read", async () => {
   const { context, writes } = stand({
     rows: [row({ tool_name: "get_issue", effect_class: "read" })],
   });
@@ -279,7 +280,7 @@ Deno.test("a reconcilable write pairs only with a tool already classified read",
   );
 });
 
-Deno.test("an async write names a key both tools declare and polls through a read", async () => {
+test("an async write names a key both tools declare and polls through a read", async () => {
   const classifiedRead = [
     row({ tool_name: "get_issue", effect_class: "read" }),
     row({ tool_name: "search", effect_class: "read" }),
@@ -339,7 +340,7 @@ Deno.test("an async write names a key both tools declare and polls through a rea
   ]);
 });
 
-Deno.test("a first classification takes no version; a change must carry the one it read", async () => {
+test("a first classification takes no version; a change must carry the one it read", async () => {
   // Nothing there: a version names something that is not.
   {
     const { context, writes } = stand({ expectedVersion: 1 });
@@ -383,7 +384,7 @@ Deno.test("a first classification takes no version; a change must carry the one 
   }
 });
 
-Deno.test("a read tool another tool names as its confirming read cannot stop being a read", async () => {
+test("a read tool another tool names as its confirming read cannot stop being a read", async () => {
   const rows = [
     row({ tool_name: "create_issue", effect_class: "read", version: 2 }),
     row({
@@ -404,7 +405,7 @@ Deno.test("a read tool another tool names as its confirming read cannot stop bei
   assertEquals(writes, []);
 });
 
-Deno.test("who may classify: an Admin an organization connection, the owner a personal one, nobody else", async () => {
+test("who may classify: an Admin an organization connection, the owner a personal one, nobody else", async () => {
   {
     const { context, writes } = stand({ role: "developer" });
     await refused(
@@ -431,7 +432,7 @@ Deno.test("who may classify: an Admin an organization connection, the owner a pe
   }
 });
 
-Deno.test("an unknown tool, a malformed name and an undiscovered connection are absent", async () => {
+test("an unknown tool, a malformed name and an undiscovered connection are absent", async () => {
   for (const name of ["ghost", "has space", "", "../x"]) {
     const { context, writes } = stand();
     (context.params as Record<string, string>).toolName = name;
@@ -456,7 +457,7 @@ Deno.test("an unknown tool, a malformed name and an undiscovered connection are 
   );
 });
 
-Deno.test("the list shows every snapshot tool: unclassified ones as the writes Bakery treats them as, stale ones flagged", async () => {
+test("the list shows every snapshot tool: unclassified ones as the writes Bakery treats them as, stale ones flagged", async () => {
   const { context } = stand({
     rows: [
       row({ tool_name: "search", effect_class: "read", version: 4 }),

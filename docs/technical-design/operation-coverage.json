@@ -1186,6 +1186,9 @@
     }
   },
   "conditionalSkips": {
+    "tests/unit/repository-inspection-child_test.ts": {
+      "reason": "The real type-check case needs a Deno binary on the host; the other cases use stand-ins and always run."
+    },
     "tests/provider/real-cli-conformance_test.ts": {
       "reason": "Runs against a real provider CLI only when the host opts in; owner credentials never enter tests."
     },

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
 // Installing the desktop package must register the bakery:// scheme and hand its address to the app.
@@ -12,13 +13,13 @@ const template = await readFile(
   "utf8",
 );
 
-Deno.test("the desktop entry's Exec passes the address to the app", () => {
+test("the desktop entry's Exec passes the address to the app", () => {
   const exec = template.split("\n").find((line) => line.startsWith("Exec="));
   assert(exec, "the template has an Exec line");
   assert(exec.trim().endsWith("%u"), `Exec must end with %u: ${exec}`);
 });
 
-Deno.test("the package uses that entry and registers the bakery scheme", () => {
+test("the package uses that entry and registers the bakery scheme", () => {
   assertEquals(conf.bundle.linux.deb.desktopTemplate, "bakery.desktop");
   assertEquals(conf.plugins["deep-link"].desktop.schemes, ["bakery"]);
   assert(

@@ -260,7 +260,22 @@ export function findStubs(
 }
 
 const SKIP_CALL =
-  /(?:^|[{,\s])ignore\s*:\s*[^\s/]|\bDeno\.test\.ignore\b|\.(?:ignore|skip)\s*\(|\b(?:xit|xdescribe)\s*\(/m;
+  /(?:^|[{,\s])ignore\s*:\s*[^\s/]|\bDeno\.test\.ignore\b|\.(?:ignore|skip|todo)\s*\(|\b(?:xit|xdescribe)\s*\(/m;
+
+const TITLE_PART = [
+  String.raw`"(?:[^"\\\n]|\\.)*"`,
+  String.raw`'(?:[^'\\\n]|\\.)*'`,
+  "`(?:[^`\\\\]|\\\\.)*`",
+  String.raw`[\w$.]+`,
+].join("|");
+
+const TITLE = String.raw`(?:${TITLE_PART})(?:\s*\+\s*(?:${TITLE_PART}))*`;
+
+const SKIP_OPTION = new RegExp(
+  String
+    .raw`^\s*(?:await\s+)?(?:[\w$]+\.)?(?:test|it|describe|suite)\(\s*(?:${TITLE}\s*,\s*)?\{[^{}]*?(?<![\w$."'-])(?:skip|todo)\s*(?=[:,}])`,
+  "m",
+);
 
 /** Test files that ignore or skip a test and are not in the ledger. */
 export function findUnlistedSkips(
@@ -269,7 +284,7 @@ export function findUnlistedSkips(
 ): string[] {
   const problems: string[] = [];
   for (const [path, text] of Object.entries(tests).sort()) {
-    const skips = SKIP_CALL.test(text);
+    const skips = SKIP_CALL.test(text) || SKIP_OPTION.test(text);
     const listed = Object.hasOwn(allowed, path);
     if (skips && !listed) {
       problems.push(

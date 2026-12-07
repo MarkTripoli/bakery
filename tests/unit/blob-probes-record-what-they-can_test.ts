@@ -7,14 +7,15 @@
  * every open or brand a perfectly good file unreadable for ever because a
  * machine had no user bus one afternoon.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   isStorableProbe,
   probeFromRow,
   type StoredBlobProbe,
 } from "../../apps/server/src/modules/knowledge/blob-probes.ts";
 
-Deno.test("a refusal about the file is worth storing", () => {
+test("a refusal about the file is worth storing", () => {
   for (
     const code of ["too-large", "malformed", "unreadable", "memory"] as const
   ) {
@@ -26,20 +27,20 @@ Deno.test("a refusal about the file is worth storing", () => {
   }
 });
 
-Deno.test("a refusal about the host is never stored", () => {
+test("a refusal about the host is never stored", () => {
   assertEquals(
     isStorableProbe({ status: "refused", code: "sandbox-unavailable" }),
     false,
   );
 });
 
-Deno.test("a timeout is stored: the same bytes will time out again", () => {
+test("a timeout is stored: the same bytes will time out again", () => {
   // The budget is ours, not the file's, but re-probing on every open would pay
   // ten seconds per reader to learn the same thing.
   assertEquals(isStorableProbe({ status: "refused", code: "timeout" }), true);
 });
 
-Deno.test("a described blob is always storable", () => {
+test("a described blob is always storable", () => {
   assertEquals(
     isStorableProbe({
       status: "described",
@@ -53,7 +54,7 @@ Deno.test("a described blob is always storable", () => {
   );
 });
 
-Deno.test("a described row comes back with exactly the fields that were measured", () => {
+test("a described row comes back with exactly the fields that were measured", () => {
   const probedAt = new Date("2026-11-20T02:30:00.000Z");
   const stored = probeFromRow({
     status: "described",
@@ -83,7 +84,7 @@ Deno.test("a described row comes back with exactly the fields that were measured
   assertEquals(stored.probedAt, probedAt);
 });
 
-Deno.test("a text row keeps its line count and its utf8 verdict, including false", () => {
+test("a text row keeps its line count and its utf8 verdict, including false", () => {
   const stored = probeFromRow({
     status: "described",
     kind: "text",
@@ -109,7 +110,7 @@ Deno.test("a text row keeps its line count and its utf8 verdict, including false
   });
 });
 
-Deno.test("a refused row comes back as the code and the limit that was hit", () => {
+test("a refused row comes back as the code and the limit that was hit", () => {
   const stored = probeFromRow({
     status: "refused",
     kind: null,
@@ -131,7 +132,7 @@ Deno.test("a refused row comes back as the code and the limit that was hit", () 
   });
 });
 
-Deno.test("a refusal with no limit has no limit field", () => {
+test("a refusal with no limit has no limit field", () => {
   const stored = probeFromRow({
     status: "refused",
     kind: null,

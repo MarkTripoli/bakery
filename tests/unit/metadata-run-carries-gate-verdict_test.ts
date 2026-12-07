@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AGGREGATE_JOB,
   awaitPriorGateVerdict,
@@ -44,7 +45,7 @@ function metadataRun(id: number, createdAt: string): PriorRun {
   };
 }
 
-Deno.test("a description edit after a failed gate run stays red", () => {
+test("a description edit after a failed gate run stays red", () => {
   const runs = [
     gateRun(46400217751, "2026-11-30T10:27:46Z", "failure"),
     metadataRun(46400392688, "2026-11-30T10:28:53Z"),
@@ -57,7 +58,7 @@ Deno.test("a description edit after a failed gate run stays red", () => {
   });
 });
 
-Deno.test("a description edit after a passing gate run stays green", () => {
+test("a description edit after a passing gate run stays green", () => {
   const runs = [
     gateRun(1, "2026-11-30T10:00:00Z", "failure"),
     gateRun(2, "2026-11-30T10:10:00Z", "success"),
@@ -66,7 +67,7 @@ Deno.test("a description edit after a passing gate run stays green", () => {
   assertEquals(priorGateVerdict(runs, 3).ok, true);
 });
 
-Deno.test("a description edit while the gate run is still going waits for it", () => {
+test("a description edit while the gate run is still going waits for it", () => {
   const running: PriorRun = {
     id: 1,
     createdAt: "2026-11-30T10:00:00Z",
@@ -86,14 +87,14 @@ Deno.test("a description edit while the gate run is still going waits for it", (
   );
 });
 
-Deno.test("a description edit with no checked run for the head is red", () => {
+test("a description edit with no checked run for the head is red", () => {
   assertEquals(
     priorGateVerdict([metadataRun(2, "2026-11-30T10:01:00Z")], 2).ok,
     false,
   );
 });
 
-Deno.test("a cancelled run is passed over for the last finished gate run", () => {
+test("a cancelled run is passed over for the last finished gate run", () => {
   const cancelled: PriorRun = {
     id: 46413318735,
     createdAt: "2026-11-30T11:52:47Z",
@@ -116,7 +117,7 @@ Deno.test("a cancelled run is passed over for the last finished gate run", () =>
   });
 });
 
-Deno.test("an edit while the gate run is still going waits for it to pass", async () => {
+test("an edit while the gate run is still going waits for it to pass", async () => {
   const inProgress: PriorRun = {
     id: 46416662122,
     createdAt: "2026-11-30T12:10:00Z",
@@ -141,7 +142,7 @@ Deno.test("an edit while the gate run is still going waits for it to pass", asyn
   assertEquals([verdict.ok, pauses], [true, 2]);
 });
 
-Deno.test("a finished failure fails at once without waiting", async () => {
+test("a finished failure fails at once without waiting", async () => {
   let pauses = 0;
   const verdict = await awaitPriorGateVerdict(
     () =>
@@ -155,7 +156,7 @@ Deno.test("a finished failure fails at once without waiting", async () => {
   assertEquals([verdict.ok, verdict.pending, pauses], [false, false, 0]);
 });
 
-Deno.test("a gate run that never finishes fails after the last check", async () => {
+test("a gate run that never finishes fails after the last check", async () => {
   const stuck: PriorRun = {
     id: 1,
     createdAt: "2026-11-30T12:10:00Z",

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   describeGivenFact,
   describeGivenFacts,
@@ -12,7 +13,7 @@ const recorded: StepFact = {
   recordedAt: "2026-11-20T10:00:00.000Z",
 };
 
-Deno.test("a fact whose revision is still current reads as given", () => {
+test("a fact whose revision is still current reads as given", () => {
   const given = describeGivenFact(recorded, {
     currentRevisionId: recorded.revisionId,
     status: "active",
@@ -22,7 +23,7 @@ Deno.test("a fact whose revision is still current reads as given", () => {
   assertEquals(given.recordedAt, "2026-11-20T10:00:00.000Z");
 });
 
-Deno.test("a fact with a newer revision reads as corrected since", () => {
+test("a fact with a newer revision reads as corrected since", () => {
   const given = describeGivenFact(recorded, {
     currentRevisionId: "00000000-0000-4000-8000-0000000000c3",
     status: "active",
@@ -30,7 +31,7 @@ Deno.test("a fact with a newer revision reads as corrected since", () => {
   assertEquals(given.state, "corrected_since");
 });
 
-Deno.test("a fact that was stopped reads as stopped since, not corrected", () => {
+test("a fact that was stopped reads as stopped since, not corrected", () => {
   const given = describeGivenFact(recorded, {
     currentRevisionId: recorded.revisionId,
     status: "retired",
@@ -38,11 +39,11 @@ Deno.test("a fact that was stopped reads as stopped since, not corrected", () =>
   assertEquals(given.state, "stopped_since");
 });
 
-Deno.test("a fact the reader can no longer find reads as stopped since", () => {
+test("a fact the reader can no longer find reads as stopped since", () => {
   assertEquals(describeGivenFact(recorded, undefined).state, "stopped_since");
 });
 
-Deno.test("a list keeps the step's order and judges each fact on its own", () => {
+test("a list keeps the step's order and judges each fact on its own", () => {
   const second: StepFact = {
     ...recorded,
     memoryId: "00000000-0000-4000-8000-0000000000c4",

@@ -15,6 +15,7 @@
  * Nothing here changes what a test can observe except that stderr gains this
  * text, on a failure that was going to throw anyway.
  */
+import process from "node:process";
 import { candidatePaths } from "./lane-program.ts";
 import {
   describePathMutations,
@@ -42,7 +43,7 @@ export type SpawnFacts = {
   readonly candidatesAtStart: readonly SpawnCandidate[];
   readonly candidatesNow: readonly SpawnCandidate[];
   readonly permissions: readonly { command: string; state: string }[];
-  readonly processInfo: { pid: number; cwd: string; deno: string };
+  readonly processInfo: { pid: number; cwd: string; runtime: string };
   /** In-process PATH changes, which name what moved the PATH the grant was resolved against. */
   readonly pathMutations: readonly PathMutation[];
   /** How many changes the bounded log dropped before these. */
@@ -95,7 +96,7 @@ function changed(facts: SpawnFacts): string {
     return "unknown (BAKERY_TEST_STARTUP_PATH is not set: this process was not started by scripts/run-tests.ts)";
   }
   if (facts.startupPath === facts.currentPath) return "no";
-  return "YES: the grant was resolved against the startup PATH, so a program that now resolves elsewhere is refused";
+  return "YES: the PATH changed after the lane started";
 }
 
 /** The report for one failed spawn. Bounded: a handful of lines, each cut. */
@@ -132,8 +133,8 @@ export function describeSpawnCapability(facts: SpawnFacts): string {
       ).join("  ") || "(none queried)"
     }`,
     `  GIT_EXECUTABLE:          ${line(facts.gitExecutable)}`,
-    `  process:                 pid ${facts.processInfo.pid}, deno ${
-      line(facts.processInfo.deno)
+    `  process:                 pid ${facts.processInfo.pid}, ${
+      line(facts.processInfo.runtime)
     }, cwd ${line(facts.processInfo.cwd)}`,
   ];
   // Only when there were any: a healthy run prints no part of this section.
@@ -249,7 +250,13 @@ export function gatherSpawnFacts(
     candidatesAtStart,
     candidatesNow,
     permissions: queryPermissions([...commands].slice(0, MAX_PERMISSIONS)),
-    processInfo: { pid: Deno.pid, cwd, deno: Deno.version.deno },
+    processInfo: {
+      pid: process.pid,
+      cwd,
+      runtime: process.versions.deno
+        ? `deno ${process.versions.deno}`
+        : `node ${process.version}`,
+    },
   };
 }
 

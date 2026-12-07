@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   buildLiteralLedger,
   CATALOG_PATH,
@@ -16,7 +17,7 @@ import { PROVIDER_PENDING } from "../../scripts/check-integration-boundaries.ts"
 
 const root = new URL("../..", import.meta.url).pathname;
 
-Deno.test("every neutral zone is recognised and a provider package is not", () => {
+test("every neutral zone is recognised and a provider package is not", () => {
   const zones: Array<[string, string]> = [
     ["apps/server/src/modules/integrations/actions.ts", "integrations-core"],
     ["apps/server/src/modules/work/ticket-store.ts", "work-tickets"],
@@ -43,7 +44,7 @@ Deno.test("every neutral zone is recognised and a provider package is not", () =
   }
 });
 
-Deno.test("a provider-pending file is exempt from the core zone, nothing else is", () => {
+test("a provider-pending file is exempt from the core zone, nothing else is", () => {
   for (const path of PROVIDER_PENDING) {
     assertEquals(zoneFor(path), undefined, `${path} must be exempt`);
   }
@@ -52,7 +53,7 @@ Deno.test("a provider-pending file is exempt from the core zone, nothing else is
   assert(zoneFor("apps/server/src/modules/integrations/github-like.ts"));
 });
 
-Deno.test("the two rails agree on which files are provider-pending", () => {
+test("the two rails agree on which files are provider-pending", () => {
   // B1 and B2 describe the same exemption from opposite directions (imports and
   // text). If they disagreed, one would report a file the other had already
   // declared lifted.
@@ -69,7 +70,7 @@ Deno.test("the two rails agree on which files are provider-pending", () => {
   }
 });
 
-Deno.test("each token is counted where the design says it counts", () => {
+test("each token is counted where the design says it counts", () => {
   const path = "apps/server/src/modules/integrations/actions.ts";
   const hits = (source: string) =>
     literalHits(path, source).map((hit) => hit.token);
@@ -93,7 +94,7 @@ Deno.test("each token is counted where the design says it counts", () => {
   ]);
 });
 
-Deno.test("a comment explaining a provider decision is not coupling", () => {
+test("a comment explaining a provider decision is not coupling", () => {
   const path = "apps/server/src/modules/integrations/actions.ts";
   assertEquals(
     literalHits(
@@ -108,7 +109,7 @@ Deno.test("a comment explaining a provider decision is not coupling", () => {
   );
 });
 
-Deno.test("linear only counts as an identifier, never as the English word", () => {
+test("linear only counts as an identifier, never as the English word", () => {
   const path = "apps/server/src/modules/projects/repository-binding.ts";
   const hits = (source: string) =>
     literalHits(path, source).map((hit) => hit.token);
@@ -121,7 +122,7 @@ Deno.test("linear only counts as an identifier, never as the English word", () =
   assertEquals(hits("const linearProvider = 1;"), ["linear"]);
 });
 
-Deno.test("the catalog counts keys, not translated prose", () => {
+test("the catalog counts keys, not translated prose", () => {
   const catalog =
     '{"settings.integrations.github.heading":"Connect GitHub","core.actions.open":"Open"}';
   assertEquals(literalHits(CATALOG_PATH, catalog).map((hit) => hit.token), [
@@ -139,7 +140,7 @@ Deno.test("the catalog counts keys, not translated prose", () => {
   );
 });
 
-Deno.test("the ledger distinguishes new, grown and stale mentions", () => {
+test("the ledger distinguishes new, grown and stale mentions", () => {
   const path = "apps/server/src/modules/integrations/actions.ts";
   const one = literalHits(path, 'const provider = "github";');
   const ledger = buildLiteralLedger(one);
@@ -159,7 +160,7 @@ Deno.test("the ledger distinguishes new, grown and stale mentions", () => {
   assertEquals(compareLiterals([], ledger).stale, [literalKey(one[0]!)]);
 });
 
-Deno.test("the committed literal ledger matches the tree and may only shrink", async () => {
+test("the committed literal ledger matches the tree and may only shrink", async () => {
   const ledgerText = await readFile(`${root}${LITERAL_LEDGER_PATH}`, "utf8");
   const ledger = JSON.parse(ledgerText) as ReturnType<
     typeof buildLiteralLedger
@@ -175,7 +176,7 @@ Deno.test("the committed literal ledger matches the tree and may only shrink", a
   assertEquals(comparison.stale, []);
 });
 
-Deno.test("the recorded debt is real, not an empty ledger pretending to be clean", async () => {
+test("the recorded debt is real, not an empty ledger pretending to be clean", async () => {
   // A ledger of zero rows would make the ratchet above vacuous: it would pass
   // while measuring nothing. This pins that the neutral zones genuinely still
   // carry provider names, so a slice that clears them is visible as a shrinking

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   assertWorkflowWorkerContract,
@@ -18,7 +19,7 @@ import { workflowRequiresRepository } from "../../apps/server/src/modules/work/r
 
 const quality: ("git" | "shell" | "browser")[] = ["git", "shell", "browser"];
 
-Deno.test("resolved action input uses its registered contract, including transport-only builtins", () => {
+test("resolved action input uses its registered contract, including transport-only builtins", () => {
   assertActionInput("quality.check", {
     repositoryId: crypto.randomUUID(),
     revision: "HEAD",
@@ -49,7 +50,7 @@ for (
     }],
   ] as const
 ) {
-  Deno.test(`resolved action input rejects ${label} without an assignment envelope`, () => {
+  test(`resolved action input rejects ${label} without an assignment envelope`, () => {
     assertThrows(
       () => assertActionInput("quality.check", input),
       StandardError,
@@ -58,7 +59,7 @@ for (
   });
 }
 
-Deno.test("resolved input validation fails closed for an unavailable action", () => {
+test("resolved input validation fails closed for an unavailable action", () => {
   assertThrows(
     () => assertActionInput("unknown.action", {}),
     StandardError,
@@ -66,7 +67,7 @@ Deno.test("resolved input validation fails closed for an unavailable action", ()
   );
 });
 
-Deno.test("rpi.research is admitted with its registered worker capabilities and input (#24)", () => {
+test("rpi.research is admitted with its registered worker capabilities and input (#24)", () => {
   assertEquals(workflowActionCapabilities("rpi.research"), ["model", "web"]);
   assertActionInput("rpi.research", {
     taskId: crypto.randomUUID(),
@@ -77,7 +78,7 @@ Deno.test("rpi.research is admitted with its registered worker capabilities and 
   );
 });
 
-Deno.test("workflow producer retains registry capabilities when requirements are empty or additive", () => {
+test("workflow producer retains registry capabilities when requirements are empty or additive", () => {
   assertEquals(workflowActionCapabilities("quality.check"), quality);
   assertEquals(workflowActionCapabilities("quality.check", []), quality);
   assertEquals(workflowActionCapabilities("quality.check", ["web", "git"]), [
@@ -89,7 +90,7 @@ Deno.test("workflow producer retains registry capabilities when requirements are
 // `workflow.noop` and `rpi.research` moved OUT of this list: both are
 // runtime-implemented, so admission answers for them now.
 for (const action of ["unknown.action"]) {
-  Deno.test(`workflow producer rejects unavailable or control-only action ${action}`, () => {
+  test(`workflow producer rejects unavailable or control-only action ${action}`, () => {
     assertThrows(
       () => workflowActionCapabilities(action),
       StandardError,
@@ -109,7 +110,7 @@ for (
     Array(101).fill("git"),
   ]
 ) {
-  Deno.test(`workflow producer rejects malformed requirements ${JSON.stringify(declared).slice(0, 60)}`, () => {
+  test(`workflow producer rejects malformed requirements ${JSON.stringify(declared).slice(0, 60)}`, () => {
     assertThrows(
       () => workflowActionCapabilities("quality.check", declared),
       StandardError,
@@ -118,7 +119,7 @@ for (
   });
 }
 
-Deno.test("existing transport-only builtins retain registered admission without inventing public metadata", () => {
+test("existing transport-only builtins retain registered admission without inventing public metadata", () => {
   for (
     const action of [
       "mcp.discover",
@@ -132,7 +133,7 @@ Deno.test("existing transport-only builtins retain registered admission without 
   }
 });
 
-Deno.test("nonmodel agent permissions may narrow but never omit required capabilities", () => {
+test("nonmodel agent permissions may narrow but never omit required capabilities", () => {
   assertActionAgentPolicy(quality, null);
   assertActionAgentPolicy(quality, { harness: "pi" });
   assertActionAgentPolicy(quality, {
@@ -159,7 +160,7 @@ Deno.test("nonmodel agent permissions may narrow but never omit required capabil
   );
 });
 
-Deno.test("model policy requires explicit immutable agent and billing", () => {
+test("model policy requires explicit immutable agent and billing", () => {
   assertThrows(
     () => assertActionAgentPolicy(["model"], null),
     StandardError,
@@ -172,7 +173,7 @@ Deno.test("model policy requires explicit immutable agent and billing", () => {
   );
 });
 
-Deno.test("registered git requirements cannot be removed by omitting requires", () => {
+test("registered git requirements cannot be removed by omitting requires", () => {
   for (
     const step of [
       { id: "quality", uses: "quality.check" },
@@ -183,7 +184,7 @@ Deno.test("registered git requirements cannot be removed by omitting requires", 
   }
 });
 
-Deno.test("frozen action metadata and version are checked instead of selecting a new default", () => {
+test("frozen action metadata and version are checked instead of selecting a new default", () => {
   const binding = workflowActionBinding("quality.check", ["web"]);
   const row = {
     stepKey: "quality",
@@ -238,7 +239,7 @@ const contract = {
   outputSchema: metadata.output,
   capabilities: metadata.capabilities,
 };
-Deno.test("existing worker contract agrees with published registry metadata", () => {
+test("existing worker contract agrees with published registry metadata", () => {
   assertWorkflowWorkerContract("quality.check", contract);
 });
 for (
@@ -249,7 +250,7 @@ for (
     ["capabilities", [...quality, "model"]],
   ] as const
 ) {
-  Deno.test(`worker registration mismatch rejects ${field} ${JSON.stringify(value)}`, () => {
+  test(`worker registration mismatch rejects ${field} ${JSON.stringify(value)}`, () => {
     assertThrows(
       () =>
         assertWorkflowWorkerContract("quality.check", {
@@ -262,7 +263,7 @@ for (
   });
 }
 
-Deno.test("harness.implement input carries the frozen brief as bounded instructions", () => {
+test("harness.implement input carries the frozen brief as bounded instructions", () => {
   const repositoryId = crypto.randomUUID();
   const planArtifact = crypto.randomUUID();
   const resolve = (brief: unknown, instructions?: string) =>
@@ -312,7 +313,7 @@ Deno.test("harness.implement input carries the frozen brief as bounded instructi
   );
 });
 
-Deno.test("brief instructions are cut on a code point, stay within the bound and carry the shared truncation marker", () => {
+test("brief instructions are cut on a code point, stay within the bound and carry the shared truncation marker", () => {
   const bounded = actionAndInputFromSnapshot({
     runSnapshot: {
       inputs: {

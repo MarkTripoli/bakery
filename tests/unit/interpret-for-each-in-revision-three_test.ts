@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   allocateStepKey,
   buildWorkflowPlan,
@@ -60,7 +61,7 @@ const withCases = (
 
 const asRevision3 = { interpreter: nextStepWithLoops };
 
-Deno.test("revision 3 is the forEach interpreter, kept beside the current one; revisions 1 and 2 refuse a forEach by name", async () => {
+test("revision 3 is the forEach interpreter, kept beside the current one; revisions 1 and 2 refuse a forEach by name", async () => {
   assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assertEquals(Object.keys(INTERPRETER_REVISIONS), [
     "1",
@@ -91,7 +92,7 @@ Deno.test("revision 3 is the forEach interpreter, kept beside the current one; r
   }
 });
 
-Deno.test("without a forEach revision 3 answers exactly as revision 2", async () => {
+test("without a forEach revision 3 answers exactly as revision 2", async () => {
   const document = await compiled([
     noop("first"),
     {
@@ -137,7 +138,7 @@ Deno.test("without a forEach revision 3 answers exactly as revision 2", async ()
   assertEquals(three.next, { kind: "finished" });
 });
 
-Deno.test("the body runs once per item, in order, and $each reads that item", async () => {
+test("the body runs once per item, in order, and $each reads that item", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([
@@ -188,7 +189,7 @@ Deno.test("the body runs once per item, in order, and $each reads that item", as
   });
 });
 
-Deno.test("#427 shape: one step prepares the batch, then a forEach runs each case", async () => {
+test("#427 shape: one step prepares the batch, then a forEach runs each case", async () => {
   // One offline run per evaluation batch: `prepare` lists the cases, and the
   // loop runs and grades each case as its own steps, keyed per case.
   const document = await compiled([
@@ -210,7 +211,7 @@ Deno.test("#427 shape: one step prepares the batch, then a forEach runs each cas
   assertEquals(inputOf(run.dispatched.at(-1)!), { graded: 12 });
 });
 
-Deno.test("null items run no iteration and an empty list runs none either", async () => {
+test("null items run no iteration and an empty list runs none either", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([noop("run_case", { with: { item: "$each.case" } })]),
@@ -229,7 +230,7 @@ Deno.test("null items run no iteration and an empty list runs none either", asyn
   }
 });
 
-Deno.test("a list longer than max halts the run at the loop before any iteration", async () => {
+test("a list longer than max halts the run at the loop before any iteration", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([noop("run_case")], { max: 2 }),
@@ -254,7 +255,7 @@ Deno.test("a list longer than max halts the run at the loop before any iteration
   ]);
 });
 
-Deno.test("items that are not a list are refused, never iterated", async () => {
+test("items that are not a list are refused, never iterated", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([noop("run_case")]),
@@ -271,7 +272,7 @@ Deno.test("items that are not a list are refused, never iterated", async () => {
   }
 });
 
-Deno.test("a failed iteration stops the loop and becomes its outcome, not the run's", async () => {
+test("a failed iteration stops the loop and becomes its outcome, not the run's", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([noop("run_case"), noop("grade", { needs: ["run_case"] })]),
@@ -304,7 +305,7 @@ Deno.test("a failed iteration stops the loop and becomes its outcome, not the ru
   }
 });
 
-Deno.test("nested loops key both iterations and read both items", async () => {
+test("nested loops key both iterations and read both items", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([
@@ -352,7 +353,7 @@ Deno.test("nested loops key both iterations and read both items", async () => {
   assertEquals(inputOf(byKey.get("cases@2.after")!), { parts: 1 });
 });
 
-Deno.test("a repeat inside a loop reads the loop's item and keys under it", async () => {
+test("a repeat inside a loop reads the loop's item and keys under it", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([
@@ -379,7 +380,7 @@ Deno.test("a repeat inside a loop reads the loop's item and keys under it", asyn
   assertEquals(run.dispatched[2]!.iterationPath, [2, 1]);
 });
 
-Deno.test("a canceled run dispatches nothing more inside a loop", async () => {
+test("a canceled run dispatches nothing more inside a loop", async () => {
   const document = await compiled([noop("prepare"), loop([noop("run_case")])]);
   const state = stateOf({
     steps: new Map([["prepare", completed({ cases: ["a", "b"] })]]),
@@ -392,7 +393,7 @@ Deno.test("a canceled run dispatches nothing more inside a loop", async () => {
   });
 });
 
-Deno.test("the plan allocates every key the loop can dispatch, max per step", async () => {
+test("the plan allocates every key the loop can dispatch, max per step", async () => {
   const document = await compiled([
     noop("prepare"),
     loop([noop("run_case"), noop("grade")], { max: 3 }),
