@@ -4,7 +4,6 @@ import {
   readWorkerEnvironment,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
-import process from "node:process";
 
 const HARNESS_PREFIXES = ["CODEX", "PI", "CLAUDE"] as const;
 
@@ -19,17 +18,17 @@ function withProcessEnvironment(
 ): void {
   const previous = new Map<string, string | undefined>();
   for (const name of Object.keys(values)) {
-    previous.set(name, process.env[name]);
+    previous.set(name, Deno.env.get(name));
   }
   try {
     for (const [name, value] of Object.entries(values)) {
-      process.env[name] = value;
+      Deno.env.set(name, value);
     }
     body();
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
     }
   }
 }

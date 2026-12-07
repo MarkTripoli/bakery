@@ -5,7 +5,6 @@ import {
 } from "@bakery/contracts/workflow-action-registry";
 import { hostMeetsJobRequirements } from "../../packages/persistence/src/job-platform.ts";
 import { readWorkerConfig } from "../../apps/worker/src/config.ts";
-import process from "node:process";
 
 /**
  * #436: no host claims a design step it cannot run. rpi.design needs its design
@@ -33,17 +32,17 @@ function workerCapabilities(
   };
   const previous = new Map<string, string | undefined>();
   for (const name of Object.keys(values)) {
-    previous.set(name, process.env[name]);
+    previous.set(name, Deno.env.get(name));
   }
   try {
     for (const [name, value] of Object.entries(values)) {
-      process.env[name] = value;
+      Deno.env.set(name, value);
     }
     return readWorkerConfig().capabilities;
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
     }
   }
 }
