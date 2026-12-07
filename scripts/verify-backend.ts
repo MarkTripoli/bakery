@@ -149,6 +149,9 @@ export const VerifyBackendManifestSchema = z.object({
       "True when the working tree had uncommitted or untracked changes, so the SHA alone does not name the code.",
     ),
     pnpmLockSha256: Sha256.describe("SHA-256 of pnpm-lock.yaml."),
+    denoLockSha256: Sha256.nullable().describe(
+      "SHA-256 of deno.lock while the test lanes still read it, or null once it is gone.",
+    ),
     images: z.array(
       z.string().regex(/@sha256:[0-9a-f]{64}$/).describe(
         "A container image reference pinned by digest.",
@@ -287,6 +290,9 @@ export async function collectRevision(
     gitSha: head.stdout.trim(),
     dirty: status.stdout.trim().length > 0,
     pnpmLockSha256: await sha256Hex(await read("pnpm-lock.yaml")),
+    denoLockSha256: existsSync(root + "/deno.lock")
+      ? await sha256Hex(await read("deno.lock"))
+      : null,
     images: composeImages(
       await readFile(root + "/infra/compose.yaml", "utf8"),
     ),

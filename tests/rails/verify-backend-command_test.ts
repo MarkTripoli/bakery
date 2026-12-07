@@ -14,6 +14,7 @@ import {
   missingE2eScenarios,
   parseVerifyBackendArgs,
   runVerifyBackend,
+  stepCommand,
   VERIFY_BACKEND_REQUIRED_E2E_SCENARIOS,
   VERIFY_BACKEND_STEPS,
   type VerifyBackendCapture,
@@ -27,6 +28,7 @@ const REVISION: VerifyBackendRevision = {
   gitSha: "a".repeat(40),
   dirty: false,
   pnpmLockSha256: "b".repeat(64),
+  denoLockSha256: "c".repeat(64),
   images: ["postgres:18-alpine@sha256:" + "d".repeat(64)],
   migrations: { count: 3, checksum: "e".repeat(64) },
 };
@@ -228,12 +230,24 @@ Deno.test("revision facts come from this checkout", async () => {
     ]
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
   assertEquals(revision.pnpmLockSha256, await sha("pnpm-lock.yaml"));
+  assertEquals(revision.denoLockSha256, await sha("deno.lock"));
   const compose = await Deno.readTextFile(root + "/infra/compose.yaml");
   assertEquals(revision.images, composeImages(compose));
   assert(revision.images.length > 0);
   assert(revision.images.every((image) => /@sha256:[0-9a-f]{64}$/.test(image)));
   assert(revision.migrations.count > 0);
   assertMatch(revision.migrations.checksum, /^[0-9a-f]{64}$/);
+});
+
+Deno.test("package.json defines the script every verify:backend step runs", async () => {
+  const pkg = JSON.parse(await Deno.readTextFile(root + "/package.json")) as {
+    scripts: Record<string, string>;
+  };
+  const missing = VERIFY_BACKEND_STEPS
+    .map((step) => stepCommand(step))
+    .map((command) => command.at(-1)!)
+    .filter((script) => !pkg.scripts[script]);
+  assertEquals(missing, []);
 });
 
 Deno.test("package.json wires verify:backend to the script", async () => {
