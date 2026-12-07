@@ -1,3 +1,4 @@
-// The Worker half of temp-in-worker.fixture.ts.
+import { parentPort } from "node:worker_threads";
+
 Deno.makeTempDirSync({ prefix: "bakery-fixture-worker-" });
-self.postMessage("made");
+parentPort?.postMessage("made");

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { glob } from "node:fs/promises";
+import { constants } from "node:os";
 import { dirname, join, relative, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveDockerHost } from "./docker-host.mjs";
@@ -47,6 +48,16 @@ async function expand() {
   return [...new Set(files)].sort();
 }
 
+const runningGroups = new Set();
+
+function signalGroup(pid, signal) {
+  try {
+    process.kill(-pid, signal);
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+}
+
 function runFile(file) {
   return new Promise((resolve) => {
     const child = spawn(
@@ -78,9 +89,10 @@ function runFile(file) {
     let output = "";
     let hung;
     let idleTimer;
+    runningGroups.add(child.pid);
     const stop = (reason) => {
       hung = reason;
-      process.kill(-child.pid, "SIGKILL");
+      signalGroup(child.pid, "SIGKILL");
     };
     const armIdle = () => {
       clearTimeout(idleTimer);
@@ -101,6 +113,7 @@ function runFile(file) {
       fileTimeoutMs,
     );
     child.on("close", (code) => {
+      runningGroups.delete(child.pid);
       clearTimeout(timer);
       clearTimeout(idleTimer);
       resolve({ file, code, hung, output });
@@ -153,7 +166,11 @@ async function worker() {
     await resets;
     const result = await runFile(file);
     if (showProgress) {
-      process.stdout.write(`done ${file} exit ${result.code}\n`);
+      process.stdout.write(
+        `done ${file} exit ${result.code} tests ${
+          count(result.output, "tests")
+        }\n`,
+      );
     }
     for (const key of Object.keys(totals)) {
       totals[key] += count(result.output, key);
@@ -173,6 +190,15 @@ async function worker() {
   }
 }
 
+let interruptedBy;
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    interruptedBy ??= signal;
+    notStarted.push(...queue.splice(0));
+    for (const pid of runningGroups) signalGroup(pid, signal);
+  });
+}
+
 await Promise.all(Array.from({ length: concurrency }, worker));
 process.stdout.write(
   `files ${files.length} | tests ${totals.tests} | pass ${totals.pass} | fail ${totals.fail} | skipped ${totals.skipped}\n`,
@@ -189,6 +215,9 @@ for (const file of hungFiles) {
 }
 for (const file of notStarted.sort()) {
   process.stdout.write(`not started: ${file}\n`);
+}
+if (interruptedBy !== undefined) {
+  process.exit(128 + constants.signals[interruptedBy]);
 }
 process.exit(
   files.length > 0 &&
