@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { REPOSITORY_INSPECTION_EXECUTABLES } from "../../packages/config/src/env.ts";
 
 async function pinned(tool: "deno" | "nodejs"): Promise<string> {
   const line = (await Deno.readTextFile(".tool-versions")).split("\n").find((
@@ -28,9 +29,32 @@ Deno.test("the production host installs a checksummed deno for deno.check.v1", a
     [await pinned("deno")],
   );
   assert(
-    script.includes('install -m 0755 "$temporary/deno/deno" /usr/bin/deno'),
+    script.includes(
+      `install -m 0755 "$temporary/deno/deno" ${REPOSITORY_INSPECTION_EXECUTABLES.deno}\n`,
+    ),
   );
   assert(/apt-get install .* unzip /.test(script), "unzip is not installed");
+});
+
+Deno.test("the worker image carries every check tool where the worker looks for it", async () => {
+  const image = await Deno.readTextFile("apps/worker/Dockerfile");
+  assertEquals(
+    [...image.matchAll(/^FROM denoland\/deno:bin-([0-9.]+)@/gm)].map((match) =>
+      match[1]
+    ),
+    [await pinned("deno")],
+  );
+  assert(
+    image.includes(
+      `COPY --from=check-tools /deno ${REPOSITORY_INSPECTION_EXECUTABLES.deno}\n`,
+    ),
+  );
+  for (const path of Object.values(REPOSITORY_INSPECTION_EXECUTABLES)) {
+    assert(
+      image.includes(`test -x ${path} `),
+      `the image never proves ${path}`,
+    );
+  }
 });
 
 Deno.test("CI and the production deploy take their Node version from .tool-versions", async () => {

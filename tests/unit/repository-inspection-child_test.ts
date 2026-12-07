@@ -1,8 +1,13 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertEquals } from "@std/assert";
 import { nodeDirectory } from "../helpers/node-directory.ts";
-import { REPOSITORY_INSPECTION_CHILD } from "../../apps/worker/src/repository-inspection-child.ts";
+import {
+  REPOSITORY_INSPECTION_CHILD,
+  repositoryInspectionChild,
+} from "../../apps/worker/src/repository-inspection-child.ts";
 
 const payload = JSON.stringify({
   input: {
@@ -45,21 +50,57 @@ const payload = JSON.stringify({
   startedAt: new Date().toISOString(),
 });
 
-Deno.test("the inspection child runs on node and reports each tool and check", () => {
+function inspect(child: string, input: string): [string, string][] {
   const run = spawnSync(join(nodeDirectory, "node"), [
     "-e",
-    `(async () => {\n${REPOSITORY_INSPECTION_CHILD}\n})();`,
-  ], { input: payload, encoding: "utf8" });
+    `(async () => {\n${child}\n})();`,
+  ], { input, encoding: "utf8" });
   assertEquals(run.status, 0, run.stderr);
   const report = JSON.parse(run.stdout);
+  assertEquals(report.host.os, "linux");
+  return report.checks.map((check: { id: string; status: string }) => [
+    check.id,
+    check.status,
+  ]);
+}
+
+Deno.test("the inspection child reports a check tool the host lacks as missing", () => {
   assertEquals(
-    report.checks.map((check: { id: string; status: string }) => [
-      check.id,
-      check.status,
-    ]),
+    inspect(
+      repositoryInspectionChild({ deno: "/nonexistent/deno" }),
+      payload,
+    ),
     [["version", "passed"], ["deno", "missing"], ["source", "passed"]],
   );
-  assertEquals(report.host.os, "linux");
+});
+
+Deno.test("deno.check.v1 passes code that type-checks and fails code that does not", () => {
+  const deno = spawnSync("deno", ["eval", "console.log(Deno.execPath())"], {
+    encoding: "utf8",
+  }).stdout.trim();
+  const source = mkdtempSync(join(tmpdir(), "inspection-deno-check-"));
+  try {
+    writeFileSync(join(source, "good.ts"), "export const n: number = 1;\n");
+    writeFileSync(join(source, "bad.ts"), 'export const n: number = "one";\n');
+    const request = JSON.parse(payload);
+    request.sourceDirectory = source;
+    request.input.profile.config.checkPolicy = {
+      tools: [{ tool: "deno" }],
+      checks: ["good", "bad"].map((id) => ({
+        id,
+        template: "deno.check.v1",
+        tool: "deno",
+        required: true,
+        paths: [`${id}.ts`],
+      })),
+    };
+    assertEquals(
+      inspect(repositoryInspectionChild({ deno }), JSON.stringify(request)),
+      [["good", "passed"], ["bad", "failed"]],
+    );
+  } finally {
+    rmSync(source, { recursive: true, force: true });
+  }
 });
 
 Deno.test("an expired receipt stops the inspection child before it reports", () => {

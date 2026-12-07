@@ -3,12 +3,11 @@ import {
   REPOSITORY_INSPECTION_LIMITS,
 } from "../../../packages/config/src/env.ts";
 
-/** Code-owned child; stdin is withheld until cgroup attach and limits succeed. */
-export const repositoryInspectionChild = (): string => `
+export const repositoryInspectionChild = (
+  tools: Readonly<Record<string, string>> = REPOSITORY_INSPECTION_EXECUTABLES,
+): string => `
 const limits = ${JSON.stringify(REPOSITORY_INSPECTION_LIMITS)};
-const executables = { ...${
-  JSON.stringify(REPOSITORY_INSPECTION_EXECUTABLES)
-}, node: process.execPath };
+const executables = { ...${JSON.stringify(tools)}, node: process.execPath };
 const { spawn } = require('node:child_process');
 const ownerPid = process.ppid;
 const ownerWatch = setInterval(() => { if (process.ppid !== ownerPid) process.exit(125); }, 25);
