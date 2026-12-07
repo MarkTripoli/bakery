@@ -132,8 +132,8 @@ async function tempRoot(): Promise<string> {
   return root;
 }
 
-async function codeFile(root: string): Promise<string> {
-  const path = join(root, "..", `code-${Math.random().toString(36).slice(2)}`);
+async function codeFile(): Promise<string> {
+  const path = await Deno.makeTempFile({ prefix: "code-" });
   await writeFile(path, `${SECRET}\n`, { mode: 0o600 });
   return path;
 }
@@ -260,7 +260,7 @@ const setupArgs = (file: string, extra: string[] = []) => [
 Deno.test("setup --release installs the signed release, confirms, then pairs, and the code never leaves its file", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     const h = harness(root, world());
     assertEquals(await runBootstrap(setupArgs(file), h.io), 0);
     assertStringIncludes(h.text(), "Installed release 1.2.3 for linux-x64.\n");
@@ -307,7 +307,7 @@ Deno.test("setup --release installs the signed release, confirms, then pairs, an
 Deno.test("a rerun of the same setup changes nothing and creates nothing: no second install, no second pairing, no second question", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     const first = harness(root, world());
     assertEquals(await runBootstrap(setupArgs(file), first.io), 0);
     const before = await treeOf(root);
@@ -338,7 +338,7 @@ Deno.test("a rerun of the same setup changes nothing and creates nothing: no sec
 Deno.test("a second organization, a second setup, or a different release without consent changes nothing in a paired root", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     assertEquals(
       await runBootstrap(setupArgs(file), harness(root, world()).io),
       0,
@@ -478,7 +478,7 @@ Deno.test("every way the install can fail ends with exit 2, one fixed sentence, 
   for (const [label, over, options, fragment] of cases) {
     const root = await tempRoot();
     try {
-      const file = await codeFile(root);
+      const file = await codeFile();
       const before = await treeOf(root);
       const h = harness(root, world(over), options);
       assertEquals(await runBootstrap(setupArgs(file), h.io), 2, label);
@@ -506,7 +506,7 @@ Deno.test("every way the install can fail ends with exit 2, one fixed sentence, 
 Deno.test("declining at the confirmation keeps the verified install and pairs nothing", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     const h = harness(root, world(), { answer: "n" });
     assertEquals(await runBootstrap(setupArgs(file), h.io), 1);
     assertEquals(
@@ -524,7 +524,7 @@ Deno.test("declining at the confirmation keeps the verified install and pairs no
 Deno.test("setup without a release needs the worker installed already; pair takes no release; a code on the command line is refused", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     const bare = harness(root, world());
     assertEquals(
       await runBootstrap(
@@ -559,9 +559,7 @@ Deno.test("setup without a release needs the worker installed already; pair take
     assertFalse(shortcut.text().includes(SECRET));
     assertEquals(shortcut.calls, []);
     assertEquals(
-      await readdir(root).then((names) =>
-        names.filter((n) => !n.startsWith("code-"))
-      ),
+      await readdir(root),
       [],
     );
   } finally {
@@ -596,7 +594,7 @@ Deno.test("an unknown command, no command, and a range for a release say so and 
 Deno.test("status, doctor and drain run through the same entry and read what setup left", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     assertEquals(
       await runBootstrap(setupArgs(file), harness(root, world()).io),
       0,
@@ -629,7 +627,7 @@ Deno.test("status, doctor and drain run through the same entry and read what set
 Deno.test("plan prints every change and every definition for the machine that was paired, and writes nothing", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     assertEquals(
       await runBootstrap(setupArgs(file), harness(root, world()).io),
       0,
@@ -689,7 +687,7 @@ Deno.test("plan refuses what it cannot plan safely: not paired, another system, 
     const none = harness(root, world());
     assertEquals(await runBootstrap(["plan"], none.io), 2);
     assertStringIncludes(none.text(), "not paired");
-    const file = await codeFile(root);
+    const file = await codeFile();
     assertEquals(
       await runBootstrap(setupArgs(file), harness(root, world()).io),
       0,
@@ -760,7 +758,7 @@ Deno.test("plan refuses what it cannot plan safely: not paired, another system, 
 Deno.test("plan never runs the worker as root or as a system account, and what pairing fixed cannot be replaced", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     assertEquals(
       await runBootstrap(setupArgs(file), harness(root, world()).io),
       0,
@@ -891,7 +889,7 @@ Deno.test("plan never runs the worker as root or as a system account, and what p
 Deno.test("plan for a Mac names the LaunchAgent under the user's home and needs an account; it never needs an administrator", async () => {
   const root = await tempRoot();
   try {
-    const file = await codeFile(root);
+    const file = await codeFile();
     const mac = { ...PREVIEW, os: "macos", architecture: "arm64" };
     // A Mac cannot be set up by this bootstrap yet; the pairing record is what plan reads.
     const paired = harness(root, world({ preview: () => mac }));

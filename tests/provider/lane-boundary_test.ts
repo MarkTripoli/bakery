@@ -10,6 +10,7 @@ import { createSocket } from "node:dgram";
 import { lookup } from "node:dns/promises";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
+import { connect } from "node:net";
 import { Worker } from "node:worker_threads";
 
 const queryRun = (command: string) =>
@@ -84,6 +85,39 @@ Deno.test({
     } finally {
       socket.close();
     }
+  },
+});
+
+const dialled = (answer: Error | null) =>
+  new Promise((resolve, reject) => {
+    const socket = connect({
+      host: "provider.invalid",
+      port: 443,
+      autoSelectFamily: false,
+      lookup: (_host, _options, done) => done(answer, UNROUTABLE, 4),
+    }, () => resolve(undefined));
+    socket.once("error", reject);
+  });
+
+Deno.test({
+  name: "provider lane lets a caller's lookup refuse before the net grant",
+  ignore: realCliOptIn,
+  fn: async () => {
+    await assertRejects(
+      () => dialled(new Error("refused by the caller")),
+      Error,
+      "refused by the caller",
+    );
+    await assertRejects(() => dialled(null), Error, REFUSED);
+  },
+});
+
+Deno.test({
+  name: "provider lane reports a missing program as missing, not refused",
+  ignore: realCliOptIn,
+  fn: () => {
+    const { error } = spawnSync("bakery-no-such-program");
+    assertEquals((error as NodeJS.ErrnoException).code, "ENOENT");
   },
 });
 
