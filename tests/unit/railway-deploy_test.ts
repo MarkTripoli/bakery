@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   checkFinalVersion,
   type Clock,
@@ -336,14 +337,14 @@ const REAL_DEPLOYMENT_LIST = JSON.stringify(
   2,
 );
 
-Deno.test("extractDeploymentId reads the deployment id from the real up --detach --json output", () => {
+test("extractDeploymentId reads the deployment id from the real up --detach --json output", () => {
   assertEquals(
     extractDeploymentId(REAL_UP_OUTPUT),
     "21024b99-b2bb-4d7d-8a46-f2c482c80edf",
   );
 });
 
-Deno.test("extractDeploymentId also tolerates alternative shapes", () => {
+test("extractDeploymentId also tolerates alternative shapes", () => {
   assertEquals(
     extractDeploymentId(
       jsonLines({ message: "Indexing" }, { deployment_id: "dep-snake-case-1" }),
@@ -366,7 +367,7 @@ Deno.test("extractDeploymentId also tolerates alternative shapes", () => {
   );
 });
 
-Deno.test("extractDeploymentId refuses bare ids, two ids, bad shapes and non JSON", () => {
+test("extractDeploymentId refuses bare ids, two ids, bad shapes and non JSON", () => {
   assertEquals(
     extractDeploymentId(JSON.stringify({ id: "dep-bare-0001" })),
     undefined,
@@ -391,7 +392,7 @@ Deno.test("extractDeploymentId refuses bare ids, two ids, bad shapes and non JSO
   assertEquals(extractDeploymentId(""), undefined);
 });
 
-Deno.test("parseDeploymentList reads the message from meta.cliMessage in the real list", () => {
+test("parseDeploymentList reads the message from meta.cliMessage in the real list", () => {
   const cliMessage = "candidate c977a902722fe27a7383d00dff7f9b89a06a652b";
   assertEquals(parseDeploymentList(REAL_DEPLOYMENT_LIST), [
     {
@@ -409,7 +410,7 @@ Deno.test("parseDeploymentList reads the message from meta.cliMessage in the rea
   ]);
 });
 
-Deno.test("parseDeploymentList prefers meta.cliMessage and tolerates other shapes", () => {
+test("parseDeploymentList prefers meta.cliMessage and tolerates other shapes", () => {
   const item = {
     id: "d1",
     status: "success",
@@ -441,7 +442,7 @@ Deno.test("parseDeploymentList prefers meta.cliMessage and tolerates other shape
 
 // --------------------------------------------------------- id fallback ---
 
-Deno.test("up without an id falls back to exactly one message match", async () => {
+test("up without an id falls back to exactly one message match", async () => {
   const world = makeWorld({ upStdout: () => "Deployment started" });
   const { deps, cfg } = harness(world, config({ services: ["api"] }));
   const result = await runRollout(deps, cfg);
@@ -449,7 +450,7 @@ Deno.test("up without an id falls back to exactly one message match", async () =
   assertEquals(result.deployed, ["api"]);
 });
 
-Deno.test("fallback ignores other messages and deployments created before the upload", async () => {
+test("fallback ignores other messages and deployments created before the upload", async () => {
   const world = makeWorld({
     upStdout: () => "",
     extraListed: {
@@ -473,7 +474,7 @@ Deno.test("fallback ignores other messages and deployments created before the up
   assertEquals((await runRollout(deps, cfg)).exitCode, 0);
 });
 
-Deno.test("fallback fails with zero matches", async () => {
+test("fallback fails with zero matches", async () => {
   const world = makeWorld({ upStdout: () => "" });
   const base = harness(world, config({ services: ["api"] }));
   const run = base.deps.run;
@@ -487,7 +488,7 @@ Deno.test("fallback fails with zero matches", async () => {
   assertEquals(base.polls.api, undefined);
 });
 
-Deno.test("fallback fails with two matches instead of guessing", async () => {
+test("fallback fails with two matches instead of guessing", async () => {
   const world = makeWorld({
     upStdout: () => "",
     extraListed: {
@@ -505,7 +506,7 @@ Deno.test("fallback fails with two matches instead of guessing", async () => {
   assert(result.message.startsWith("DEPLOYMENT_ID_AMBIGUOUS"));
 });
 
-Deno.test("two ids in up output fall back instead of picking one", async () => {
+test("two ids in up output fall back instead of picking one", async () => {
   const world = makeWorld({
     upStdout: () =>
       jsonLines({ deploymentId: "dep-one-00001" }, {
@@ -517,7 +518,7 @@ Deno.test("two ids in up output fall back instead of picking one", async () => {
   assert(log.some((line) => line.includes("matching by message")));
 });
 
-Deno.test("a failed upload stops before polling", async () => {
+test("a failed upload stops before polling", async () => {
   const world = makeWorld({ upExit: { api: 1 } });
   const harnessed = harness(world);
   const result = await runRollout(harnessed.deps, harnessed.cfg);
@@ -529,7 +530,7 @@ Deno.test("a failed upload stops before polling", async () => {
 
 // ----------------------------------------------------------------- order ---
 
-Deno.test("services deploy api, dispatcher, web in order and then verify", async () => {
+test("services deploy api, dispatcher, web in order and then verify", async () => {
   const world = makeWorld({
     statuses: { api: (poll) => (poll < 3 ? "BUILDING" : "SUCCESS") },
   });
@@ -545,7 +546,7 @@ Deno.test("services deploy api, dispatcher, web in order and then verify", async
   }
 });
 
-Deno.test("every in-progress status keeps the poll going until SUCCESS", async () => {
+test("every in-progress status keeps the poll going until SUCCESS", async () => {
   const sequence = ["INITIALIZING", "BUILDING", "DEPLOYING", "SUCCESS"];
   const h = harness(
     makeWorld({
@@ -559,7 +560,7 @@ Deno.test("every in-progress status keeps the poll going until SUCCESS", async (
   assertEquals(h.polls.api, sequence.length);
 });
 
-Deno.test("inngest is first when requested and the order never follows input order", async () => {
+test("inngest is first when requested and the order never follows input order", async () => {
   const cfg = config({ services: SERVICE_ORDER });
   const h = harness(makeWorld(), cfg);
   assertEquals((await runRollout(h.deps, cfg)).exitCode, 0);
@@ -571,7 +572,7 @@ Deno.test("inngest is first when requested and the order never follows input ord
 for (
   const status of ["FAILED", "CRASHED", "REMOVING", "REMOVED", "SKIPPED"]
 ) {
-  Deno.test(`api ${status} aborts the rollout before dispatcher and web`, async () => {
+  test(`api ${status} aborts the rollout before dispatcher and web`, async () => {
     const world = makeWorld({
       statuses: { api: () => status },
       logs: () => ok(jsonLines({ message: "pre-deploy command failed" })),
@@ -594,7 +595,7 @@ for (
   });
 }
 
-Deno.test("a failed dispatcher keeps web on the old build", async () => {
+test("a failed dispatcher keeps web on the old build", async () => {
   const h = harness(makeWorld({ statuses: { dispatcher: () => "CRASHED" } }));
   const result = await runRollout(h.deps, h.cfg);
   assertEquals(result.exitCode, 1);
@@ -602,7 +603,7 @@ Deno.test("a failed dispatcher keeps web on the old build", async () => {
   assertEquals(result.deployed, ["api"]);
 });
 
-Deno.test("a drain marker in the logs prints the runbook pointer", async () => {
+test("a drain marker in the logs prints the runbook pointer", async () => {
   const world = makeWorld({
     statuses: { api: () => "FAILED" },
     logs: (_service, kind) =>
@@ -620,7 +621,7 @@ Deno.test("a drain marker in the logs prints the runbook pointer", async () => {
   assert(DRAIN_POINTER.endsWith("learnings/railway-qa-migration-drain.xml"));
 });
 
-Deno.test("the drain marker is found in build logs too", async () => {
+test("the drain marker is found in build logs too", async () => {
   const world = makeWorld({
     statuses: { api: () => "FAILED" },
     logs: (_service, kind) =>
@@ -631,7 +632,7 @@ Deno.test("the drain marker is found in build logs too", async () => {
   assert(h.log.includes(DRAIN_POINTER));
 });
 
-Deno.test("no drain pointer without the marker", async () => {
+test("no drain pointer without the marker", async () => {
   const world = makeWorld({
     statuses: { api: () => "FAILED" },
     logs: () => ok(jsonLines({ message: "migration 0042 failed" })),
@@ -641,7 +642,7 @@ Deno.test("no drain pointer without the marker", async () => {
   assert(!h.log.includes(DRAIN_POINTER));
 });
 
-Deno.test("a deployment stuck on one status times out after 35 minutes with bounded polling", async () => {
+test("a deployment stuck on one status times out after 35 minutes with bounded polling", async () => {
   const h = harness(makeWorld({ statuses: { api: () => "DEPLOYING" } }));
   const result = await runRollout(h.deps, h.cfg);
   assertEquals(result.exitCode, 1);
@@ -657,7 +658,7 @@ Deno.test("a deployment stuck on one status times out after 35 minutes with boun
   );
 });
 
-Deno.test("a deployment id missing from the list keeps polling until the stall timeout", async () => {
+test("a deployment id missing from the list keeps polling until the stall timeout", async () => {
   const world = makeWorld();
   const h = harness(world);
   const run = h.deps.run;
@@ -678,7 +679,7 @@ Deno.test("a deployment id missing from the list keeps polling until the stall t
 // deployment, because the bound was the deployment's total duration. A slow
 // build queue is not a failure, so a deployment that keeps changing status
 // must be allowed to finish however long the queue takes.
-Deno.test("a slow but progressing deployment is not failed by the stall bound", async () => {
+test("a slow but progressing deployment is not failed by the stall bound", async () => {
   // Each status lasts 30 minutes: under the old 25 minute total bound this
   // failed in the first status, and the whole rollout runs 90 minutes.
   const perStatus = 30 * 4; // polls at the 15s interval
@@ -702,7 +703,7 @@ Deno.test("a slow but progressing deployment is not failed by the stall bound", 
   assert(!h.log.some((line) => line.includes("TIMEOUT")));
 });
 
-Deno.test("the rollout cap is shared by every service and reports itself", async () => {
+test("the rollout cap is shared by every service and reports itself", async () => {
   const h = harness(
     makeWorld({ statuses: { api: () => "DEPLOYING" } }),
     config({
@@ -721,14 +722,14 @@ Deno.test("the rollout cap is shared by every service and reports itself", async
   );
 });
 
-Deno.test("repeated list failures fail the service without waiting for the timeout", async () => {
+test("repeated list failures fail the service without waiting for the timeout", async () => {
   const h = harness(makeWorld({ listExit: { api: 1 } }));
   const result = await runRollout(h.deps, h.cfg);
   assertEquals(result.exitCode, 1);
   assert(h.clock.elapsed() < 5 * 60_000);
 });
 
-Deno.test("failure tails are redacted and cannot start a workflow command", async () => {
+test("failure tails are redacted and cannot start a workflow command", async () => {
   const world = makeWorld({
     statuses: { api: () => "FAILED" },
     logs: (_service, kind) =>
@@ -754,7 +755,7 @@ Deno.test("failure tails are redacted and cannot start a workflow command", asyn
   assert(!h.log.some((line) => line.startsWith("::set-output")));
 });
 
-Deno.test("redactLine strips escapes and truncates", () => {
+test("redactLine strips escapes and truncates", () => {
   assertEquals(redactLine("\u001b[31mred\u001b[0m"), "red");
   assert(redactLine("x".repeat(1000)).length < 420);
   assertEquals(redactLine("::error::fake"), ": :error::fake");
@@ -762,7 +763,7 @@ Deno.test("redactLine strips escapes and truncates", () => {
 
 // -------------------------------------------------------------- liveness ---
 
-Deno.test("the dispatcher is checked at least two minutes after it went live", async () => {
+test("the dispatcher is checked at least two minutes after it went live", async () => {
   const h = harness(makeWorld());
   const result = await runRollout(h.deps, h.cfg);
   assertEquals(result.exitCode, 0);
@@ -776,7 +777,7 @@ Deno.test("the dispatcher is checked at least two minutes after it went live", a
   assertEquals(h.clock.elapsed(), 120_000);
 });
 
-Deno.test("a dispatcher that is no longer SUCCESS fails with the recovery pointer", async () => {
+test("a dispatcher that is no longer SUCCESS fails with the recovery pointer", async () => {
   const h = harness(makeWorld({
     statuses: { dispatcher: (poll) => (poll === 1 ? "SUCCESS" : "CRASHED") },
   }));
@@ -790,7 +791,7 @@ Deno.test("a dispatcher that is no longer SUCCESS fails with the recovery pointe
   assert(h.log.includes(DISPATCHER_POINTER));
 });
 
-Deno.test("an error log with a restart marker fails the dispatcher check", async () => {
+test("an error log with a restart marker fails the dispatcher check", async () => {
   const world = makeWorld({
     logs: (service) =>
       service === "dispatcher"
@@ -807,7 +808,7 @@ Deno.test("an error log with a restart marker fails the dispatcher check", async
   assert(h.log.includes(DISPATCHER_POINTER));
 });
 
-Deno.test("error lines without a restart marker and restart text at info level pass", async () => {
+test("error lines without a restart marker and restart text at info level pass", async () => {
   const world = makeWorld({
     logs: (service) =>
       service === "dispatcher"
@@ -826,7 +827,7 @@ Deno.test("error lines without a restart marker and restart text at info level p
 
 // ---------------------------------------------------------- final version ---
 
-Deno.test("the final version must equal the SHA", async () => {
+test("the final version must equal the SHA", async () => {
   const h = harness(makeWorld({ health: () => OLD }));
   const result = await runRollout(h.deps, h.cfg);
   assertEquals(result.exitCode, 1);
@@ -834,7 +835,7 @@ Deno.test("the final version must equal the SHA", async () => {
   assertEquals(h.healthCalls(), 1 + h.cfg.readyAttempts);
 });
 
-Deno.test("the final version check retries until the new API answers", async () => {
+test("the final version check retries until the new API answers", async () => {
   let reads = 0;
   const h = harness(
     makeWorld({
@@ -851,7 +852,7 @@ Deno.test("the final version check retries until the new API answers", async () 
   assertEquals(reads, 4);
 });
 
-Deno.test("checkFinalVersion fails when QA stays unreachable", async () => {
+test("checkFinalVersion fails when QA stays unreachable", async () => {
   const h = harness(makeWorld({ health: () => undefined }));
   await assertRejects(
     () => checkFinalVersion(h.deps, h.cfg),
@@ -942,7 +943,7 @@ const guardTable: GuardRow[] = [
   },
 ];
 for (const row of guardTable) {
-  Deno.test(`containment guard: ${row.name}`, async () => {
+  test(`containment guard: ${row.name}`, async () => {
     let compared = false;
     const h = harness(makeWorld({
       health: () => row.deployed,
@@ -978,7 +979,7 @@ for (const row of guardTable) {
   });
 }
 
-Deno.test("a skipped rollout deploys nothing and exits 0", async () => {
+test("a skipped rollout deploys nothing and exits 0", async () => {
   const h = harness(makeWorld({
     health: () => NEWER,
     compare: (_base, head) => ok(head === "main" ? "ahead" : "ahead"),
@@ -1001,11 +1002,11 @@ const callsTo = (calls: readonly Call[], verb: string, service: ServiceName) =>
 const uploads = (calls: readonly Call[]) =>
   calls.filter((call) => call.command === "railway" && call.args[0] === "up");
 
-Deno.test("the upload message and the one the guard matches share a format", () => {
+test("the upload message and the one the guard matches share a format", () => {
   assertEquals(deploymentMessage(SHA), `main ${SHA}`);
 });
 
-Deno.test("a rerun of the same SHA after a failed dispatcher deploys dispatcher and web, not api", async () => {
+test("a rerun of the same SHA after a failed dispatcher deploys dispatcher and web, not api", async () => {
   // Run 1: the api deploys and serves the SHA, the dispatcher deployment fails,
   // web is never uploaded.
   const first = harness(
@@ -1057,7 +1058,7 @@ const RESTARTING = ok(
 const logCalls = (calls: readonly Call[]) =>
   calls.filter((call) => call.command === "railway" && call.args[0] === "logs");
 
-Deno.test("when every service runs the reported SHA and the dispatcher is healthy the rerun skips", async () => {
+test("when every service runs the reported SHA and the dispatcher is healthy the rerun skips", async () => {
   const h = harness(makeWorld({ health: () => SHA }));
   const result = await runRollout(h.deps, h.cfg);
   assertEquals(result.exitCode, 0);
@@ -1077,7 +1078,7 @@ Deno.test("when every service runs the reported SHA and the dispatcher is health
   assert(h.log.some((line) => line.startsWith("::notice::QA deploy skipped")));
 });
 
-Deno.test("a rerun does not turn green after a failed dispatcher liveness check", async () => {
+test("a rerun does not turn green after a failed dispatcher liveness check", async () => {
   // Run 1: every upload succeeds, then the dispatcher is found restarting.
   const first = harness(makeWorld({
     logs: (service) => (service === "dispatcher" ? RESTARTING : ok("")),
@@ -1103,7 +1104,7 @@ Deno.test("a rerun does not turn green after a failed dispatcher liveness check"
   );
 });
 
-Deno.test("all current but the dispatcher logs are unavailable: exit 1, no upload", async () => {
+test("all current but the dispatcher logs are unavailable: exit 1, no upload", async () => {
   const h = harness(makeWorld({
     health: () => SHA,
     logs: () => fail("logs api down"),
@@ -1115,7 +1116,7 @@ Deno.test("all current but the dispatcher logs are unavailable: exit 1, no uploa
   assertEquals(logCalls(h.calls).length, 1);
 });
 
-Deno.test("on a skip, an unreadable dispatcher list names that cause, not two minutes", async () => {
+test("on a skip, an unreadable dispatcher list names that cause, not two minutes", async () => {
   // The guard's list read works; the liveness check's second one fails.
   let dispatcherLists = 0;
   const h = harness(makeWorld({
@@ -1142,7 +1143,7 @@ Deno.test("on a skip, an unreadable dispatcher list names that cause, not two mi
   assert(h.log.includes(DISPATCHER_POINTER));
 });
 
-Deno.test("on a skip, a dispatcher that is no longer SUCCESS names its status, not two minutes", async () => {
+test("on a skip, a dispatcher that is no longer SUCCESS names its status, not two minutes", async () => {
   let dispatcherLists = 0;
   const h = harness(makeWorld({
     health: () => SHA,
@@ -1168,7 +1169,7 @@ Deno.test("on a skip, a dispatcher that is no longer SUCCESS names its status, n
   assertEquals(uploads(h.calls).length, 0);
 });
 
-Deno.test("a descendant on every service with a restarting dispatcher fails instead of skipping", async () => {
+test("a descendant on every service with a restarting dispatcher fails instead of skipping", async () => {
   const h = harness(makeWorld({
     health: () => NEWER,
     compare: () => ok("ahead"),
@@ -1193,7 +1194,7 @@ for (
   ]
 ) {
   for (const order of ["newest first", "oldest first"] as const) {
-    Deno.test(`web with two SUCCESS records, ${row.name}, listed ${order}`, async () => {
+    test(`web with two SUCCESS records, ${row.name}, listed ${order}`, async () => {
       const newest = listed(
         "dep-web-new",
         "SUCCESS",
@@ -1227,7 +1228,7 @@ for (
   }
 }
 
-Deno.test("a SUCCESS for another SHA with the same first 12 characters counts as lagging", async () => {
+test("a SUCCESS for another SHA with the same first 12 characters counts as lagging", async () => {
   const lookalike = SHA.slice(0, 12) + "b".repeat(28);
   assertEquals(lookalike.length, 40);
   assert(lookalike !== SHA);
@@ -1248,7 +1249,7 @@ Deno.test("a SUCCESS for another SHA with the same first 12 characters counts as
   );
 });
 
-Deno.test("a logged deployment message is redacted", async () => {
+test("a logged deployment message is redacted", async () => {
   const secret = "hunter2hunter2hunter2";
   const h = harness(makeWorld({
     health: () => SHA,
@@ -1307,7 +1308,7 @@ for (
     },
   ]
 ) {
-  Deno.test(`${row.name} counts as lagging`, async () => {
+  test(`${row.name} counts as lagging`, async () => {
     const h = harness(makeWorld({
       health: () => SHA,
       current: (service, reported) =>
@@ -1327,7 +1328,7 @@ for (
   });
 }
 
-Deno.test("a requested inngest that lags is deployed with the other laggards only", async () => {
+test("a requested inngest that lags is deployed with the other laggards only", async () => {
   const cfg = config({ services: SERVICE_ORDER });
   const h = harness(
     makeWorld({
@@ -1349,7 +1350,7 @@ Deno.test("a requested inngest that lags is deployed with the other laggards onl
   assertEquals(result.deployed, ["inngest"]);
 });
 
-Deno.test("a descendant deployed with a lagging service fails and uploads nothing", async () => {
+test("a descendant deployed with a lagging service fails and uploads nothing", async () => {
   const h = harness(makeWorld({
     health: () => NEWER,
     compare: () => ok("ahead"),
@@ -1374,7 +1375,7 @@ Deno.test("a descendant deployed with a lagging service fails and uploads nothin
   assert(error.includes("--force"));
 });
 
-Deno.test("a descendant deployed on every service still skips", async () => {
+test("a descendant deployed on every service still skips", async () => {
   const h = harness(makeWorld({
     health: () => NEWER,
     compare: () => ok("ahead"),
@@ -1401,7 +1402,7 @@ const unreadableLists: ReadonlyArray<
   { name: "an empty list", answer: ok("[]"), why: "no deployments listed" },
 ];
 for (const row of unreadableLists) {
-  Deno.test(`${row.name} for the same SHA deploys the services it cannot prove`, async () => {
+  test(`${row.name} for the same SHA deploys the services it cannot prove`, async () => {
     const h = harness(
       makeWorld({ health: () => SHA, current: () => row.answer }),
     );
@@ -1418,7 +1419,7 @@ for (const row of unreadableLists) {
     );
   });
 
-  Deno.test(`${row.name} for a descendant fails instead of deploying the older SHA`, async () => {
+  test(`${row.name} for a descendant fails instead of deploying the older SHA`, async () => {
     const h = harness(makeWorld({
       health: () => NEWER,
       compare: () => ok("ahead"),
@@ -1432,7 +1433,7 @@ for (const row of unreadableLists) {
   });
 }
 
-Deno.test("--force bypasses the guard", async () => {
+test("--force bypasses the guard", async () => {
   const cfg = config({ force: true });
   const h = harness(makeWorld({ health: () => NEWER }), cfg);
   // End check reads NEWER, so the rollout reports a mismatch after deploying.
@@ -1442,7 +1443,7 @@ Deno.test("--force bypasses the guard", async () => {
   assert(h.log.some((line) => line.includes("bypassed by --force")));
 });
 
-Deno.test("a SHA that is not on main is refused before any deploy", async () => {
+test("a SHA that is not on main is refused before any deploy", async () => {
   for (const status of ["behind", "diverged", undefined]) {
     const h = harness(makeWorld({
       compare: (_base, head) =>
@@ -1483,7 +1484,7 @@ const parse = (
     (name) => name in overrides ? overrides[name] : environment[name],
   );
 
-Deno.test("parseDeployConfig builds the canonical service list", () => {
+test("parseDeployConfig builds the canonical service list", () => {
   const plain = parse(["--sha", SHA]);
   assertEquals(plain.services, ["api", "dispatcher", "web"]);
   assertEquals(plain.force, false);
@@ -1503,7 +1504,7 @@ Deno.test("parseDeployConfig builds the canonical service list", () => {
   );
 });
 
-Deno.test("parseDeployConfig rejects unsafe or incomplete input", () => {
+test("parseDeployConfig rejects unsafe or incomplete input", () => {
   const bad: Array<[string[], Record<string, string | undefined>]> = [
     [[], {}],
     [["--sha", "HEAD"], {}],
@@ -1538,14 +1539,14 @@ Deno.test("parseDeployConfig rejects unsafe or incomplete input", () => {
   }
 });
 
-Deno.test("the inngest service id is not required unless inngest is requested", () => {
+test("the inngest service id is not required unless inngest is requested", () => {
   const config = parse(["--sha", SHA], {
     RAILWAY_QA_INNGEST_SERVICE_ID: undefined,
   });
   assertEquals(config.serviceIds.inngest, undefined);
 });
 
-Deno.test("a configured inngest id is kept without the flag, a malformed one is refused", () => {
+test("a configured inngest id is kept without the flag, a malformed one is refused", () => {
   const kept = parse(["--sha", SHA]);
   assertEquals(kept.services, ["api", "dispatcher", "web"]);
   assertEquals(kept.serviceIds.inngest, IDS.inngest);
@@ -1563,7 +1564,7 @@ Deno.test("a configured inngest id is kept without the flag, a malformed one is 
 const inngestFiles = (...names: string[]) =>
   names.map((filename) => ({ filename }));
 
-Deno.test("a change under infra/railway/inngest* deploys inngest first without the flag", async () => {
+test("a change under infra/railway/inngest* deploys inngest first without the flag", async () => {
   const h = harness(
     makeWorld({
       changedFiles: () =>
@@ -1576,7 +1577,7 @@ Deno.test("a change under infra/railway/inngest* deploys inngest first without t
   assert(h.log.some((line) => line.startsWith("including inngest:")));
 });
 
-Deno.test("inngest.Dockerfile and a rename away from it both count", async () => {
+test("inngest.Dockerfile and a rename away from it both count", async () => {
   for (
     const files of [
       [{ filename: "infra/railway/inngest.Dockerfile" }],
@@ -1592,7 +1593,7 @@ Deno.test("inngest.Dockerfile and a rename away from it both count", async () =>
   }
 });
 
-Deno.test("unrelated changes leave inngest alone", async () => {
+test("unrelated changes leave inngest alone", async () => {
   const h = harness(
     makeWorld({
       changedFiles: () =>
@@ -1616,7 +1617,7 @@ const filesRequests = (calls: readonly Call[]) =>
     String(call.args.at(-1)).includes(`/compare/${OLD}...${SHA}?`)
   );
 
-Deno.test("an inngest file among 150 unrelated files is found on the one files page", async () => {
+test("an inngest file among 150 unrelated files is found on the one files page", async () => {
   const h = harness(makeWorld({
     changedFiles: () => [
       ...unrelatedFiles(150),
@@ -1630,7 +1631,7 @@ Deno.test("an inngest file among 150 unrelated files is found on the one files p
   assert(String(requests[0].args.at(-1)).endsWith("?per_page=1&page=1"));
 });
 
-Deno.test("299 unrelated files, one under GitHub's cap, are a complete list", async () => {
+test("299 unrelated files, one under GitHub's cap, are a complete list", async () => {
   const h = harness(makeWorld({
     changedFiles: () => unrelatedFiles(GITHUB_COMPARE_FILES_CAP - 1),
   }));
@@ -1640,7 +1641,7 @@ Deno.test("299 unrelated files, one under GitHub's cap, are a complete list", as
   assertEquals(filesRequests(h.calls).length, 1);
 });
 
-Deno.test("150 unrelated files leave inngest alone and upload nothing for it", async () => {
+test("150 unrelated files leave inngest alone and upload nothing for it", async () => {
   const h = harness(makeWorld({ changedFiles: () => unrelatedFiles(150) }));
   assertEquals((await runRollout(h.deps, h.cfg)).exitCode, 0);
   assertEquals(h.upOrder(), ["api", "dispatcher", "web"]);
@@ -1648,7 +1649,7 @@ Deno.test("150 unrelated files leave inngest alone and upload nothing for it", a
   assertEquals(filesRequests(h.calls).length, 1);
 });
 
-Deno.test("an unreadable, missing or truncated file list is treated as changed", async () => {
+test("an unreadable, missing or truncated file list is treated as changed", async () => {
   const failing = harness(makeWorld({ filesFail: true }));
   assertEquals((await runRollout(failing.deps, failing.cfg)).exitCode, 0);
   assertEquals(failing.upOrder()[0], "inngest");
@@ -1676,7 +1677,7 @@ Deno.test("an unreadable, missing or truncated file list is treated as changed",
   assertEquals(filesRequests(beyond.calls).length, 1);
 });
 
-Deno.test("a needed inngest redeploy without a configured service id fails before any upload", async () => {
+test("a needed inngest redeploy without a configured service id fails before any upload", async () => {
   const h = harness(
     makeWorld({
       changedFiles: () => inngestFiles("infra/railway/inngest.Dockerfile"),
@@ -1691,7 +1692,7 @@ Deno.test("a needed inngest redeploy without a configured service id fails befor
   assertEquals(h.upOrder(), []);
 });
 
-Deno.test("an explicit inngest request does not repeat the file comparison", async () => {
+test("an explicit inngest request does not repeat the file comparison", async () => {
   const h = harness(
     makeWorld({ filesFail: true }),
     config({ services: ["inngest", "api", "dispatcher", "web"] }),
@@ -1701,7 +1702,7 @@ Deno.test("an explicit inngest request does not repeat the file comparison", asy
   assertEquals(filesRequests(h.calls).length, 0);
 });
 
-Deno.test("a command that exits before reading its input still reports its exit code", async () => {
+test("a command that exits before reading its input still reports its exit code", async () => {
   const output = await realRunner(
     "node",
     ["-e", "process.exit(3)"],

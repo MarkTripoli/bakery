@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { Worker } from "node:worker_threads";
 
-Deno.test("a Worker makes a temp dir the preload cannot see", async () => {
+test("a Worker makes a temp dir the preload cannot see", async () => {
   const worker = new Worker(
     new URL("./temp-in-worker.worker.ts", import.meta.url),
   );

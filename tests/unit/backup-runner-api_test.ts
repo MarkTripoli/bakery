@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   ApiFatal,
   ApiUnavailable,
@@ -57,7 +58,7 @@ function api(fetcher: typeof fetch, sleeps: number[] = []) {
   });
 }
 
-Deno.test("claim and settings are authenticated reads; an idle claim carries nothing", async () => {
+test("claim and settings are authenticated reads; an idle claim carries nothing", async () => {
   const { fetcher, calls } = fakeFetch((call) =>
     call.url.endsWith("/claims")
       ? json(200, {
@@ -79,7 +80,7 @@ Deno.test("claim and settings are authenticated reads; an idle claim carries not
   for (const call of calls) assertEquals(call.auth, `Bearer ${TOKEN}`);
 });
 
-Deno.test("a claim that names a run carries its lease token", async () => {
+test("a claim that names a run carries its lease token", async () => {
   const { fetcher } = fakeFetch(() =>
     json(200, {
       claimed: true,
@@ -97,7 +98,7 @@ Deno.test("a claim that names a run carries its lease token", async () => {
   });
 });
 
-Deno.test("a 5xx or a network error retries the very same report, then succeeds", async () => {
+test("a 5xx or a network error retries the very same report, then succeeds", async () => {
   const sleeps: number[] = [];
   const { fetcher, calls } = fakeFetch((_, n) =>
     n === 1
@@ -126,7 +127,7 @@ Deno.test("a 5xx or a network error retries the very same report, then succeeds"
   assertEquals(sleeps, REPORT_BACKOFF_MS.slice(0, 2));
 });
 
-Deno.test("a report that never gets through is undelivered after a bounded number of tries", async () => {
+test("a report that never gets through is undelivered after a bounded number of tries", async () => {
   const sleeps: number[] = [];
   const { fetcher, calls } = fakeFetch(() => json(502, {}));
   await assertRejects(
@@ -141,7 +142,7 @@ Deno.test("a report that never gets through is undelivered after a bounded numbe
   assertEquals(sleeps, [...REPORT_BACKOFF_MS]);
 });
 
-Deno.test("a 409 is a lost lease and is never retried", async () => {
+test("a 409 is a lost lease and is never retried", async () => {
   for (const reason of ["lease_expired", "run_finished", "sequence_gap"]) {
     const { fetcher, calls } = fakeFetch(() =>
       json(409, { code: "STATE_CONFLICT", reason })
@@ -159,7 +160,7 @@ Deno.test("a 409 is a lost lease and is never retried", async () => {
   }
 });
 
-Deno.test("a refused credential or a malformed request is fatal and never retried", async () => {
+test("a refused credential or a malformed request is fatal and never retried", async () => {
   for (const status of [400, 401, 403, 422]) {
     const { fetcher, calls } = fakeFetch(() =>
       json(status, { code: "AUTH_FORBIDDEN" })
@@ -180,14 +181,14 @@ Deno.test("a refused credential or a malformed request is fatal and never retrie
   await assertRejects(() => api(fetcher).settings(), ApiFatal);
 });
 
-Deno.test("an unreachable server on claim is a retry-later error, not a failure of a run", async () => {
+test("an unreachable server on claim is a retry-later error, not a failure of a run", async () => {
   const { fetcher } = fakeFetch(() => new TypeError("connect ECONNREFUSED"));
   await assertRejects(() => api(fetcher).claim(), ApiUnavailable);
   const { fetcher: five } = fakeFetch(() => json(500, {}));
   await assertRejects(() => api(five).settings(), ApiUnavailable);
 });
 
-Deno.test("no error message carries the runner credential or the lease token", async () => {
+test("no error message carries the runner credential or the lease token", async () => {
   const { fetcher } = fakeFetch(() =>
     new TypeError(`fetch failed for Bearer ${TOKEN} and ${LEASE}`)
   );
@@ -208,7 +209,7 @@ const maintenanceAnswer = {
   retryAfterSeconds: 2,
 };
 
-Deno.test("maintain asks the server to hold the installation for this run, with the runner credential and the lease token", async () => {
+test("maintain asks the server to hold the installation for this run, with the runner credential and the lease token", async () => {
   const { fetcher, calls } = fakeFetch(() => json(200, maintenanceAnswer));
   const answer = await api(fetcher).maintain(RUN, LEASE);
   assertEquals(answer, maintenanceAnswer);
@@ -223,7 +224,7 @@ Deno.test("maintain asks the server to hold the installation for this run, with 
   assertEquals(JSON.parse(calls[0].body ?? "{}"), { leaseToken: LEASE });
 });
 
-Deno.test("maintain maps each refusal: a lost claim stops, anything else is a fatal request, a 5xx is worth asking again", async () => {
+test("maintain maps each refusal: a lost claim stops, anything else is a fatal request, a 5xx is worth asking again", async () => {
   const answerWith = (status: number, body: unknown) => {
     const { fetcher } = fakeFetch(() => json(status, body));
     return api(fetcher).maintain(RUN, LEASE);
@@ -257,7 +258,7 @@ Deno.test("maintain maps each refusal: a lost claim stops, anything else is a fa
   await assertRejects(() => api(fetcher).maintain(RUN, LEASE), ApiUnavailable);
 });
 
-Deno.test("maintain never puts the credential or the lease token in an error", async () => {
+test("maintain never puts the credential or the lease token in an error", async () => {
   const { fetcher } = fakeFetch(() =>
     new Error(`connect failed for ${TOKEN} with ${LEASE}`)
   );

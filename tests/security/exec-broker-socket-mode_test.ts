@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 import { BROKER, nodeBinary } from "../helpers/exec-broker.ts";
 
@@ -26,7 +27,7 @@ rmSync(directory, { recursive: true, force: true });
 process.stdout.write(JSON.stringify({ masksAtBind, mode, maskAfter }));
 `;
 
-Deno.test("the broker socket is private from the moment it is bound", () => {
+test("the broker socket is private from the moment it is bound", () => {
   const result = spawnSync(
     nodeBinary(),
     ["--input-type=module", "--eval", probe, new URL(BROKER, "file://").href],

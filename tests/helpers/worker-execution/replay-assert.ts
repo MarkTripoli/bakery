@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 
 /**
  * A claim replay answers the first response again, except the session

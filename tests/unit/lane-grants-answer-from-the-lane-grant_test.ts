@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   isLocalIpc,
   netRefusal,
@@ -10,14 +11,14 @@ const RESTRICTED = {
   BAKERY_TEST_ALLOW_NET: "(none)",
 };
 
-Deno.test("a lane without a net grant refuses the network and reports it as not granted", () => {
+test("a lane without a net grant refuses the network and reports it as not granted", () => {
   assert(netRefusal(RESTRICTED)?.startsWith("Requires net access"));
   assertEquals(permissionState({ name: "net" }, RESTRICTED), "prompt");
   assertEquals(netRefusal({ BAKERY_TEST_ALLOW_NET: "(all)" }), undefined);
   assertEquals(netRefusal({}), undefined);
 });
 
-Deno.test("a listed lane holds no blanket run access, only its listed binaries", () => {
+test("a listed lane holds no blanket run access, only its listed binaries", () => {
   assertEquals(permissionState({ name: "run" }, RESTRICTED), "prompt");
   assertEquals(
     permissionState({ name: "run", command: "git" }, RESTRICTED),
@@ -30,7 +31,7 @@ Deno.test("a listed lane holds no blanket run access, only its listed binaries",
   assertEquals(permissionState({ name: "run" }, {}), "granted");
 });
 
-Deno.test("a unix socket path is local, a port is the network", () => {
+test("a unix socket path is local, a port is the network", () => {
   assert(isLocalIpc(["/tmp/a.sock"]));
   assert(isLocalIpc([{ path: "/tmp/a.sock" }]));
   assert(isLocalIpc([[{ path: "/tmp/a.sock" }, null]]));
