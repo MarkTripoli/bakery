@@ -9,6 +9,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { shot } from "./helpers/real-api.ts";
+import { chevronOffCentre } from "./helpers/chevron.ts";
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 registerPageHealth(test);
@@ -326,18 +327,8 @@ for (
       expect(await caption(dialog.getByRole("combobox"))).toEqual(
         await caption(dialog.getByLabel("Short name")),
       );
-      const arrowOffCentre = () =>
-        dialog.getByRole("combobox").evaluate((control) => {
-          const centre = (element: Element) => {
-            const box = element.getBoundingClientRect();
-            return box.top + box.height / 2;
-          };
-          return Math.abs(
-            centre(control.closest("label")!.querySelector("svg")!) -
-              centre(control),
-          );
-        });
-      expect(await arrowOffCentre()).toBeLessThan(1);
+      expect(await chevronOffCentre(dialog.getByRole("combobox")))
+        .toBeLessThan(1);
       await dialog.evaluate((element) =>
         (element as HTMLElement).style.setProperty(
           "--target-min",
@@ -345,7 +336,8 @@ for (
         )
       );
       expect((await style(dialog.getByRole("combobox"))).height).toBe(44);
-      expect(await arrowOffCentre()).toBeLessThan(1);
+      expect(await chevronOffCentre(dialog.getByRole("combobox")))
+        .toBeLessThan(1);
       await dialog.evaluate((element) =>
         (element as HTMLElement).style.removeProperty("--target-min")
       );
