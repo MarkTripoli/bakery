@@ -176,6 +176,7 @@ Deno.test({
           BAKERY_WORKER_LAUNCH_ID: workerLaunchId,
         },
         bindToUnit: ownerUnit,
+        killMode: "mixed",
         workerShutdownReceipt: {
           path: workerShutdownReceiptPath(stateDir),
           launchId: workerLaunchId,
