@@ -39,7 +39,10 @@
   padding-inline: var(--space-5);
 }
 .ui-panel[data-state="flush"] .ui-list-row > .ui-list-row__control {
-  border-radius: inherit;
+  border-end-end-radius: inherit;
+  border-end-start-radius: inherit;
+  border-start-end-radius: inherit;
+  border-start-start-radius: inherit;
 }
 .ui-panel-head[data-state="divided"] + .ui-list-row,
 .ui-panel-head[data-state="divided"]
