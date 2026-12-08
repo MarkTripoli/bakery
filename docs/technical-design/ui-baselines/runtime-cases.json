@@ -1751,6 +1751,20 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.dropZone.contract.desktop-light-fine",
+      "catalogId": "ui.dropZone",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-dropzone--contract",
+      "context": "desktop-light-fine"
+    },
+    {
+      "id": "ui.folderCards.contract.desktop-light-fine",
+      "catalogId": "ui.folderCards",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-foldercards--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.sectionTitle.contract.desktop-light-fine",
       "catalogId": "ui.sectionTitle",
       "requiredCaseId": "contract",

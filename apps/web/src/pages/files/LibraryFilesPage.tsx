@@ -22,6 +22,7 @@ import {
   type SearchState,
 } from "./FileSearch.tsx";
 import { filesHref, kindText } from "./files-state.ts";
+import { RootFolders } from "./RootFolders.tsx";
 
 /** Whether a folder path is the read-only mirror of the Library, or inside it. */
 export function isLibraryPath(path: string): boolean {
@@ -195,17 +196,42 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
   const missing = list.isError && list.error.kind === "problem" &&
     list.error.problem.status === 404;
 
+  const place = (
+    <UI.Inline gap="compact">
+      {phone
+        ? (
+          <UI.Link
+            href={back.href ?? "/files"}
+            variant="back"
+            onClick={(event) => {
+              event.preventDefault();
+              goTo(back.href ?? "/files");
+            }}
+          >
+            {translate("files.back", { name: back.label })}
+          </UI.Link>
+        )
+        : (
+          <UI.Breadcrumbs
+            aria-label={translate("files.breadcrumb")}
+            items={crumbs}
+          />
+        )}
+      <UI.Badge tone="neutral">
+        {translate("files.library.readOnly")}
+      </UI.Badge>
+    </UI.Inline>
+  );
+
   if (refused) {
     return (
       <>
         <ShellActiveNavigation id="files" />
         <UI.Stack gap="spacious" data-testid="files-page">
-          <UI.PageHeader
-            variant="list"
-            flush
+          <UI.Hero
             phoneTitle="hidden"
             title={translate("files.title")}
-            subtitle={translate("files.description")}
+            description={translate("files.description")}
           />
           <NoAccess page={translate("files.title")} />
         </UI.Stack>
@@ -217,42 +243,29 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
     <>
       <ShellActiveNavigation id="files" />
       <UI.Stack gap="spacious" data-testid="files-page">
-        <UI.PageHeader
-          variant="list"
-          flush
+        <UI.Hero
           phoneTitle="hidden"
           title={translate("files.title")}
-          subtitle={translate("files.description")}
+          description={translate("files.description")}
         />
-        <UI.Inline gap="compact">
-          {phone
-            ? (
-              <UI.Link
-                href={back.href ?? "/files"}
-                variant="back"
-                onClick={(event) => {
-                  event.preventDefault();
-                  goTo(back.href ?? "/files");
-                }}
-              >
-                {translate("files.back", { name: back.label })}
-              </UI.Link>
-            )
-            : (
-              <UI.Breadcrumbs
-                aria-label={translate("files.breadcrumb")}
-                items={crumbs}
-              />
-            )}
-          <UI.Badge tone="neutral">
-            {translate("files.library.readOnly")}
-          </UI.Badge>
-        </UI.Inline>
+        {phone ? null : (
+          <UI.Stack gap="compact">
+            <UI.SectionTitle title={translate("files.folders.title")} />
+            <RootFolders path={path} />
+          </UI.Stack>
+        )}
+        {phone ? place : null}
         <FileSearchControls
+          title={phone
+            ? undefined
+            : section === undefined
+            ? translate("files.library.name")
+            : sectionName(section)}
           state={searchState}
           atTop={false}
           onChange={setSearch}
         />
+        {phone ? null : place}
         <UI.InlineNotice tone="information">
           <UI.Stack gap="compact">
             <UI.Text variant="body">
@@ -292,113 +305,126 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           )
           : missing
           ? (
-            <UI.EmptyState
-              layout="centered"
-              title={translate("files.notFound.title")}
-              description={translate("files.notFound.description")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void navigate(leaveDeadEnd({ to: "/files" }))}
-                >
-                  {translate("files.notFound.action")}
-                </UI.Button>
-              }
-            />
+            <UI.Panel>
+              <UI.EmptyState
+                layout="centered"
+                title={translate("files.notFound.title")}
+                description={translate("files.notFound.description")}
+                action={
+                  <UI.Button
+                    variant="secondary"
+                    onClick={() =>
+                      void navigate(leaveDeadEnd({ to: "/files" }))}
+                  >
+                    {translate("files.notFound.action")}
+                  </UI.Button>
+                }
+              />
+            </UI.Panel>
           )
           : list.isError
           ? (
-            <UI.ErrorState
-              title={translate("files.error")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void list.refetch()}
-                >
-                  {translate("files.retry")}
-                </UI.Button>
-              }
-            />
+            <UI.Panel>
+              <UI.ErrorState
+                title={translate("files.error")}
+                action={
+                  <UI.Button
+                    variant="secondary"
+                    onClick={() => void list.refetch()}
+                  >
+                    {translate("files.retry")}
+                  </UI.Button>
+                }
+              />
+            </UI.Panel>
           )
           : list.isPending
           ? (
             <LoadingArea page>
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate("files.loading")}
-                gap="compact"
-                role="status"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <UI.Panel>
+                <UI.Stack
+                  aria-busy="true"
+                  aria-label={translate("files.loading")}
+                  gap="compact"
+                  role="status"
+                >
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </UI.Panel>
             </LoadingArea>
           )
           : rows.length === 0
           ? (
-            <UI.EmptyState
-              layout="centered"
-              title={translate("files.empty.title")}
-              description={translate("files.empty.description")}
-            />
+            <UI.Panel>
+              <UI.EmptyState
+                layout="centered"
+                title={translate("files.empty.title")}
+                description={translate("files.empty.description")}
+              />
+            </UI.Panel>
           )
           : (
             <UI.Stack gap="standard">
-              {phone
-                ? (
-                  <UI.Stack
-                    gap="none"
-                    role="list"
-                    aria-label={translate("files.table.caption")}
-                  >
-                    {rows.map((entry) => (
-                      <div key={entry.path} role="listitem">
-                        <UI.StackedRow title={name(entry)}>
-                          <UI.Text variant="caption">
-                            {[
-                              kindName(entry),
-                              entry.createdAt === null
-                                ? ""
-                                : translate("files.library.addedOn", {
-                                  date: added(entry),
-                                }),
-                            ].filter((part) => part !== "").join(" · ")}
-                          </UI.Text>
-                        </UI.StackedRow>
-                      </div>
-                    ))}
-                  </UI.Stack>
-                )
-                : (
-                  <UI.DataTable<LibraryEntry>
-                    caption={translate("files.table.caption")}
-                    captionHidden
-                    variant="ruled"
-                    inset="edge"
-                    rows={[...rows]}
-                    state="ready"
-                    getRowKey={(entry) => entry.path}
-                    columns={[
-                      {
-                        id: "name",
-                        width: "46%",
-                        header: translate("files.table.name"),
-                        cell: name,
-                      },
-                      {
-                        id: "kind",
-                        header: translate("files.table.kind"),
-                        cell: kindName,
-                      },
-                      {
-                        id: "changed",
-                        header: translate("files.library.added"),
-                        cell: added,
-                      },
-                    ]}
-                  />
-                )}
+              <UI.Panel padding="flush">
+                {phone
+                  ? (
+                    <UI.Stack
+                      gap="none"
+                      role="list"
+                      aria-label={translate("files.table.caption")}
+                    >
+                      {rows.map((entry) => (
+                        <div key={entry.path} role="listitem">
+                          <UI.StackedRow title={name(entry)}>
+                            <UI.Text variant="caption">
+                              {[
+                                kindName(entry),
+                                entry.createdAt === null
+                                  ? ""
+                                  : translate("files.library.addedOn", {
+                                    date: added(entry),
+                                  }),
+                              ].filter((part) =>
+                                part !== ""
+                              ).join(" · ")}
+                            </UI.Text>
+                          </UI.StackedRow>
+                        </div>
+                      ))}
+                    </UI.Stack>
+                  )
+                  : (
+                    <UI.DataTable<LibraryEntry>
+                      caption={translate("files.table.caption")}
+                      captionHidden
+                      variant="ruled"
+                      inset="edge"
+                      rows={[...rows]}
+                      state="ready"
+                      getRowKey={(entry) => entry.path}
+                      columns={[
+                        {
+                          id: "name",
+                          width: "46%",
+                          header: translate("files.table.name"),
+                          cell: name,
+                        },
+                        {
+                          id: "kind",
+                          header: translate("files.table.kind"),
+                          cell: kindName,
+                        },
+                        {
+                          id: "changed",
+                          header: translate("files.library.added"),
+                          cell: added,
+                        },
+                      ]}
+                    />
+                  )}
+              </UI.Panel>
               {list.hasNextPage
                 ? (
                   <UI.Button

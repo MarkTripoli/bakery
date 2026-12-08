@@ -162,6 +162,12 @@ for (
       await expect(page.getByText(
         "Your own uploads and scratch files. Only you can see them.",
       )).toBeVisible();
+      await expect(files.getByRole("heading", { name: "Folders", level: 2 }))
+        .toBeVisible();
+      await expect(
+        files.getByRole("list", { name: "Folders" }).getByRole("listitem"),
+      ).toHaveCount(4);
+      await expect(files.getByRole("table")).toHaveCount(0);
       if (viewport.name === "desktop") {
         // The rail lists Files, and marks it as the page the person is on.
         await expect(
@@ -170,6 +176,31 @@ for (
       }
       await page.mouse.move(700, 700);
       await still(page, "files-top");
+    });
+
+    test("the folder cards stay inside a folder with the open one marked, except on a phone", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto("/files/projects/web-app");
+      const files = page.getByTestId("files-page");
+      await expect(files.locator(`[data-entry-id="${uuid(40)}"]`))
+        .toBeVisible();
+      const cards = files.getByRole("list", { name: "Folders" });
+      if (viewport.name === "phone") {
+        await expect(cards).toHaveCount(0);
+        return;
+      }
+      await expect(cards.locator("a[aria-current]")).toHaveText("Projects");
+      await expect(files.getByRole("heading", { name: "web-app", level: 2 }))
+        .toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "files-folder");
+      const shared = cards.getByRole("listitem").filter({
+        has: page.getByRole("link", { name: "Shared", exact: true }),
+      });
+      const box = (await shared.boundingBox())!;
+      await page.mouse.click(box.x + box.width - 8, box.y + box.height - 8);
+      await expect(page).toHaveURL(/\/files\/shared$/);
+      await expect(cards.locator("a[aria-current]")).toHaveText("Shared");
     });
 
     test("inside your personal folder every file shows its own name, and only the top reads Your files", async ({ page }) => {

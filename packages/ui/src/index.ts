@@ -19,6 +19,8 @@ export * from "./molecules/SidePanel.tsx";
 export type { PaneName, PaneSize } from "./foundations/pane-size.ts";
 export * from "./templates/Page.tsx";
 export * from "./molecules/Hero.tsx";
+export * from "./molecules/DropZone.tsx";
+export * from "./molecules/FolderCards.tsx";
 export * from "./molecules/SectionTitle.tsx";
 export * from "./molecules/StepCard.tsx";
 export * from "./molecules/CanvasFrame.tsx";

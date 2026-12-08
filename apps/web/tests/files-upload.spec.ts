@@ -359,8 +359,36 @@ test("an empty file sends no parts and saves (#446)", async ({ page }) => {
 test("an empty folder says how to add files (#446)", async ({ page }) => {
   await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
   await page.goto(FOLDER);
-  await expect(page.getByText("Upload files or drop them here.")).toBeVisible();
+  await expect(page.getByText(
+    page.viewportSize()!.width >= 600
+      ? "Drop files here or paste them, or choose Upload."
+      : "Upload files or drop them here.",
+  )).toBeVisible();
   await still(page, "files-upload-empty-folder");
+});
+
+test("a pasted file uploads into the open folder, and pasted text does not", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 600);
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await expect(page.getByText("Drop files here or paste them")).toBeVisible();
+  await expect(page.getByText("They are saved into web-app.")).toBeVisible();
+  await still(page, "files-upload-drop-zone");
+  const paste = (selector: string, withText: boolean) =>
+    page.evaluate(({ selector, withText }) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File(["pasted"], "pasted.txt"));
+      if (withText) clipboardData.items.add("words", "text/plain");
+      document.querySelector(selector)!.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true }),
+      );
+    }, { selector, withText });
+  await paste('[data-testid="files-search"] input', true);
+  await paste("body", false);
+  await expect(page.getByRole("link", { name: "pasted.txt" })).toBeVisible();
+  expect(server.seen.saves).toEqual([
+    { path: "/projects/web-app/pasted.txt", ifMatch: undefined },
+  ]);
 });
 
 test("a folder the person cannot add to offers no Upload (#446)", async ({ page }) => {
@@ -369,6 +397,7 @@ test("a folder the person cannot add to offers no Upload (#446)", async ({ page 
   await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload", exact: true }))
     .toHaveCount(0);
+  await expect(page.getByText("Drop files here or paste them")).toHaveCount(0);
 });
 
 test("on a phone a folder page names the folder Upload saves into (#446)", async ({ page }) => {

@@ -4470,7 +4470,6 @@
   "files.breadcrumb.root": "⟦Ƒïļëš⟧",
   "files.table.caption": "⟦Ƒïļëš àñð ƒôļðëŕš ŧëš⟧",
   "files.table.name": "⟦Ñàɱë⟧",
-  "files.table.whatIsHere": "⟦Ŵĥàŧ ïš ĥëŕë ŧë⟧",
   "files.table.kind": "⟦Ķïñð⟧",
   "files.table.size": "⟦Šïžë⟧",
   "files.table.changed": "⟦Çĥàñĝëð…⟧",
@@ -9819,5 +9818,10 @@
   "shell.navigation.rail.panel": "⟦Šïðë þàñëļ ŧ⟧",
   "shell.navigation.rail.resize": "⟦Ŕëšïžë ŧĥë šïðë þàñëļ. Àŕŕôŵ ķëÿš çĥàñĝë ŧĥë ŵïðŧĥ, Ëñŧëŕ ɱïñïɱïžëš ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "shell.navigation.rail.minimize": "⟦Ṁïñïɱïžë ŧĥë šïðë þàñëļ ŧëšŧ ç⟧",
-  "shell.navigation.rail.show": "⟦Šĥôŵ ŧĥë šïðë þàñëļ ŧëšŧ⟧"
+  "shell.navigation.rail.show": "⟦Šĥôŵ ŧĥë šïðë þàñëļ ŧëšŧ⟧",
+  "files.folders.title": "⟦Ƒôļðëŕš…⟧",
+  "files.folders.updated": "⟦Ûþðàŧëð {date} ŧë⟧",
+  "files.drop.title": "⟦Ðŕôþ ƒïļëš ĥëŕë ôŕ þàšŧë ŧĥëɱ ŧëšŧ çôþ⟧",
+  "files.drop.hint": "⟦Ŧĥëÿ àŕë šàṽëð ïñŧô {folder}. ŧëšŧ çôþ⟧",
+  "files.drop.emptyHint": "⟦Ðŕôþ ƒïļëš ĥëŕë ôŕ þàšŧë ŧĥëɱ, ôŕ çĥôôšë Ûþļôàð. ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

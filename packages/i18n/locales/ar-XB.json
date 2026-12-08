@@ -4469,7 +4469,6 @@
   "files.breadcrumb.root": "⟪Files⟫",
   "files.table.caption": "⟪Files and folders⟫",
   "files.table.name": "⟪Name⟫",
-  "files.table.whatIsHere": "⟪What is here⟫",
   "files.table.kind": "⟪Kind⟫",
   "files.table.size": "⟪Size⟫",
   "files.table.changed": "⟪Changed⟫",
@@ -9819,5 +9818,10 @@
   "shell.navigation.rail.panel": "⟪Side panel⟫",
   "shell.navigation.rail.resize": "⟪Resize the side panel. Arrow keys change the width, Enter minimizes⟫",
   "shell.navigation.rail.minimize": "⟪Minimize the side panel⟫",
-  "shell.navigation.rail.show": "⟪Show the side panel⟫"
+  "shell.navigation.rail.show": "⟪Show the side panel⟫",
+  "files.folders.title": "⟪Folders⟫",
+  "files.folders.updated": "⟪Updated {date}⟫",
+  "files.drop.title": "⟪Drop files here or paste them⟫",
+  "files.drop.hint": "⟪They are saved into {folder}.⟫",
+  "files.drop.emptyHint": "⟪Drop files here or paste them, or choose Upload.⟫"
 }

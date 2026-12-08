@@ -69,7 +69,8 @@ export function splitFact(
 
 /** The search field and its filters, one row; typing is settled for 250 ms. */
 export function FileSearchControls(
-  { state, atTop, onChange }: {
+  { state, atTop, onChange, title }: {
+    readonly title?: string | undefined;
     readonly state: SearchState;
     readonly atTop: boolean;
     readonly onChange: (next: SearchState) => void;
@@ -297,24 +298,29 @@ export function FileSearchControls(
       />
     </>
   );
+  const searchField = (
+    <UI.SearchField
+      aria-label={translate("files.search.label")}
+      placeholder={translate("files.search.placeholder")}
+      state={overLimit ? "error" : undefined}
+      message={overLimit
+        ? translate("files.search.tooLong", { count: text.trim().length })
+        : undefined}
+      value={text}
+      onChange={(event) => setText(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          setText("");
+          change({ q: "" });
+        }
+      }}
+    />
+  );
   return (
     <UI.Stack gap="compact" data-testid="files-search">
-      <UI.SearchField
-        aria-label={translate("files.search.label")}
-        placeholder={translate("files.search.placeholder")}
-        state={overLimit ? "error" : undefined}
-        message={overLimit
-          ? translate("files.search.tooLong", { count: text.trim().length })
-          : undefined}
-        value={text}
-        onChange={(event) => setText(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            setText("");
-            change({ q: "" });
-          }
-        }}
-      />
+      {title === undefined
+        ? searchField
+        : <UI.SectionTitle title={title} actions={searchField} />}
       {phone
         ? (
           <>

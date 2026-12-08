@@ -44,6 +44,13 @@ export function rootNoteKey(item: StorageFolderItem) {
   }
 }
 
+export function folderName(t: Translator, item: StorageFolderItem): string {
+  if (item.runFolder) return runFolderName(t, item, item.name);
+  if (isOwnFolder(item)) return t("files.root.yoursName");
+  const designed = item.parentId === null ? rootNameKey(item) : null;
+  return designed !== null ? t(designed) : item.displayName ?? item.name;
+}
+
 /** The designed name of a top-level folder, by where it sits. */
 export function rootNameKey(item: StorageFolderItem) {
   return topNameKey(
