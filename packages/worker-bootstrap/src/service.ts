@@ -161,7 +161,7 @@ export function renderSystemdUnit(spec: ServiceSpec): string {
     "Restart=on-failure",
     "RestartSec=3",
     "TimeoutStopSec=45",
-    "KillMode=control-group",
+    "KillMode=mixed",
     "Delegate=memory pids",
     "DelegateSubgroup=supervisor",
     "UMask=0077",

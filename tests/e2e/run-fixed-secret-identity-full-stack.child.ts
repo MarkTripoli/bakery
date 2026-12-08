@@ -152,9 +152,9 @@ Deno.test({
       const ownerUnit = Deno.env.get("BAKERY_E2E_OWNER_UNIT")?.trim();
       if (!ownerUnit) throw new Error("BAKERY_E2E_OWNER_UNIT_REQUIRED");
       worker = await startOwnedSystemdUnit({
-        command: "pnpm",
-        args: ["--filter", "@bakery/worker", "start"],
-        cwd: root,
+        command: "bash",
+        args: ["scripts/run-worker.sh"],
+        cwd: `${root}/apps/worker`,
         environment: {
           PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
           HOME: Deno.env.get("HOME") ?? "/tmp",
@@ -176,6 +176,7 @@ Deno.test({
           BAKERY_WORKER_LAUNCH_ID: workerLaunchId,
         },
         bindToUnit: ownerUnit,
+        killMode: "mixed",
         workerShutdownReceipt: {
           path: workerShutdownReceiptPath(stateDir),
           launchId: workerLaunchId,
@@ -312,7 +313,7 @@ Deno.test({
         providerCallsIncludingCreatePreflight: 2,
         actionProviderCalls: 1,
         nonleakage: true,
-        productionWorkerCommand: "pnpm --filter @bakery/worker start",
+        productionWorkerCommand: "bash apps/worker/scripts/run-worker.sh",
         productionWorkerGracefulShutdownReceipt: true,
       };
 
@@ -349,6 +350,9 @@ Deno.test({
       stateDir = undefined;
       tokenPath = undefined;
       console.log(JSON.stringify(evidence));
+    } catch (error) {
+      console.error(String(error).replaceAll(marker, "[REDACTED]"));
+      throw error;
     } finally {
       if (worker) {
         await stopOwnedSystemdUnit(worker).catch(() => undefined);

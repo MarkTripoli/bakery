@@ -437,11 +437,6 @@ export async function removePaths(paths: readonly string[]): Promise<void> {
   }).output();
 }
 
-/**
- * Enrolls and starts the production worker (`pnpm --filter @bakery/worker
- * start`) as an owned systemd unit bound to the delegated owner scope.
- * `stateDir` reuse restarts the same registered worker.
- */
 export async function launchPresetWorker(
   stack: DurableCoreStack,
   world: PresetWorld,
@@ -458,13 +453,6 @@ export async function launchPresetWorker(
     capabilities?: readonly string[];
     /** Extra worker settings, such as a coding harness repository. */
     environment?: Readonly<Record<string, string>>;
-    /**
-     * `pnpm-start` (default) runs `pnpm --filter @bakery/worker start`, whose
-     * `env -i` list carries no coding-harness setting. `run-worker` runs
-     * `bash scripts/run-worker.sh` from `apps/worker`, the launcher compose and
-     * the deploy script use, so a harness repository reaches the worker.
-     */
-    launcher?: "pnpm-start" | "run-worker";
   },
 ): Promise<PresetWorkerHandle> {
   const ownerUnit = Deno.env.get("BAKERY_E2E_OWNER_UNIT")?.trim();
@@ -506,17 +494,10 @@ export async function launchPresetWorker(
   }
   const launchId = crypto.randomUUID();
   const unit = await startOwnedSystemdUnit({
-    ...(options.launcher === "run-worker"
-      ? {
-        command: "bash",
-        args: ["scripts/run-worker.sh"],
-        cwd: `${Deno.cwd()}/apps/worker`,
-      }
-      : {
-        command: "pnpm",
-        args: ["--filter", "@bakery/worker", "start"],
-        cwd: Deno.cwd(),
-      }),
+    command: "bash",
+    args: ["scripts/run-worker.sh"],
+    cwd: `${Deno.cwd()}/apps/worker`,
+    killMode: "mixed",
     environment: {
       // The lane's mise, cache, XDG and git settings: the unit starts inside
       // `env -i`, and without them mise looks for the operator's own.
@@ -575,6 +556,10 @@ export async function stopPresetWorker(
     stopped.forced,
     false,
     `PRODUCTION_WORKER_SHUTDOWN_FORCED:${ownedSystemdUnitOutput(worker.unit)}`,
+  );
+  assert(
+    stopped.status.success,
+    `PRODUCTION_WORKER_NOT_DRAINED:${ownedSystemdUnitOutput(worker.unit)}`,
   );
 }
 
