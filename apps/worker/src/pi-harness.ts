@@ -55,7 +55,10 @@ import {
   type ExecutionOutcome,
   type WorkerExecutor,
 } from "./executor.ts";
-import type { NativeOutputSink } from "./native-output.ts";
+import {
+  NATIVE_OUTPUT_LIMITS,
+  type NativeOutputSink,
+} from "./native-output.ts";
 import {
   buildRepairPrompt,
   createHarnessBusyLatch,
@@ -1338,27 +1341,43 @@ async function preparePiAuth(
   if (copied === 0) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
 }
 
+const PUBLIC_PROVIDER_HEADER =
+  /^(accept|content-type|user-agent|referer|http-referer|x-title|anthropic-version|anthropic-beta|openai-beta)$/i;
+const ENVIRONMENT_NAME = /^[A-Z][A-Z0-9_]*$/;
+
 function piProviderKeys(models: unknown): unknown {
   const keys = new Set<string>();
-  const walk = (value: unknown, secret: boolean): void => {
-    if (typeof value === "string") {
-      if (secret) value.split(/\s+/).forEach((token) => keys.add(token));
-    } else if (typeof value === "object" && value !== null) {
-      for (const [name, child] of Object.entries(value)) {
-        walk(child, secret || name === "apiKey" || name === "headers");
-      }
+  const take = (value: unknown): void => {
+    if (typeof value !== "string" || value.startsWith("!")) return;
+    for (const token of value.split(/\s+/)) {
+      if (!ENVIRONMENT_NAME.test(token)) keys.add(token);
     }
   };
-  walk(models, false);
+  const walk = (value: unknown): void => {
+    if (typeof value !== "object" || value === null) return;
+    for (const [name, child] of Object.entries(value)) {
+      if (name === "apiKey") take(child);
+      else if (name === "headers" && isRecord(child)) {
+        for (const [header, text] of Object.entries(child)) {
+          if (!PUBLIC_PROVIDER_HEADER.test(header)) take(text);
+        }
+      } else walk(child);
+    }
+  };
+  walk(models);
   return [...keys];
 }
 
 async function piModelKeys(source: string): Promise<readonly string[] | null> {
   try {
-    return await harnessCredentialSecrets(
+    const login = await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
+    const keys = await harnessCredentialSecrets(
       join(source, PI_MODELS_FILE),
       piProviderKeys,
     );
+    const bytes = [...new Set([...login, ...keys])]
+      .reduce((sum, secret) => sum + utf8ByteLength(secret), 0);
+    return bytes > NATIVE_OUTPUT_LIMITS.credentialSecretBytes ? null : keys;
   } catch {
     return null;
   }
