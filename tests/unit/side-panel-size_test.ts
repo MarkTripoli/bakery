@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   initialPaneSize,
   paneAfterKey,
   resizedPane,
 } from "../../packages/ui/src/foundations/pane-size.ts";
 
-Deno.test("panel widths stay inside their limits and snap to quarters", () => {
+test("panel widths stay inside their limits and snap to quarters", () => {
   assertEquals(resizedPane("panels", 5), { width: 18, minimized: false });
   assertEquals(resizedPane("panels", 99), { width: 32, minimized: false });
   assertEquals(resizedPane("panels", 20.13), {
@@ -15,7 +16,7 @@ Deno.test("panel widths stay inside their limits and snap to quarters", () => {
   assertEquals(initialPaneSize("nav"), { width: 15, minimized: true });
 });
 
-Deno.test("panel keys resize toward the pointer side and Enter minimizes", () => {
+test("panel keys resize toward the pointer side and Enter minimizes", () => {
   const size = { width: 23, minimized: false };
   assertEquals(paneAfterKey("panels", size, "ArrowLeft", -1)?.width, 24);
   assertEquals(paneAfterKey("panels", size, "ArrowRight", 1)?.width, 24);
