@@ -85,11 +85,10 @@ export function SidePanel(
 
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const handle = event.currentTarget;
-    const panel = handle.parentElement!;
     const growth = growthOf(handle, side);
     const unit = remInPixels(handle);
     const from = event.clientX;
-    const start = minimized ? panel.offsetWidth / unit : width;
+    const start = width;
     handle.setPointerCapture(event.pointerId);
     const move = (next: globalThis.PointerEvent) =>
       onSizeChange(
@@ -114,6 +113,10 @@ export function SidePanel(
     );
     if (!next) return;
     event.preventDefault();
+    if (next.minimized) {
+      event.currentTarget.parentElement!
+        .querySelector<HTMLElement>("[aria-expanded]")?.focus();
+    }
     onSizeChange(next);
   };
 
@@ -152,7 +155,7 @@ export function SidePanel(
         {side === "end" ? toggle : null}
       </div>
       <div className="ui-side-panel__body" hidden={minimized}>{children}</div>
-      {beside
+      {beside && !minimized
         ? (
           <div
             aria-label={labels.resize}

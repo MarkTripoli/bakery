@@ -115,6 +115,15 @@
   font-weight: var(--step-weight-medium);
   min-inline-size: 0;
   overflow-wrap: anywhere;
+  padding-inline: var(--space-2);
+}
+.ui-side-panel[data-state="minimized"] > .ui-side-panel__bar {
+  justify-content: center;
+  padding-inline: var(--space-0);
+}
+.ui-side-panel[data-state="minimized"][data-variant="end"]
+  .ui-side-panel__toggle {
+  margin-inline-start: var(--space-0);
 }
 .ui-side-panel__toggle {
   display: inline-flex;
