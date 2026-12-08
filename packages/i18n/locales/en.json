@@ -5654,8 +5654,6 @@
   "issues.partial.inProgress": "None of the issues loaded so far are in progress. Load more to look further.",
   "issues.partial.query": "None of the issues loaded so far match your search. Load more to look further.",
   "issues.row.startNamed": "Start work on {title}",
-  "issues.row.openPage": "Open",
-  "issues.row.openPageNamed": "Open {title}",
   "issues.card.startWhenReadyCaption": "Bakery will start this by itself when {dependency} is done.",
   "issues.card.startsWhen": "Bakery will start this when {dependency} is done.",
   "issues.start.planHelpLabel": "About Plan first",

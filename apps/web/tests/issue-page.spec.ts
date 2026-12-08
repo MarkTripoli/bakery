@@ -1271,9 +1271,8 @@ for (
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       expect(seen.starts).toEqual([]);
       await chooseFilter(page, "All open");
-      await page.getByRole("button", {
-        name: "Open #203 Archive old invoices",
-      }).click();
+      await page.getByRole("link", { name: /^#203 Archive old invoices,/ })
+        .click();
       await expect(page).toHaveURL(new RegExp(`/issues/${uuid(203)}$`));
     });
 
