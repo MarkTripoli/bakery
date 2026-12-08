@@ -1142,6 +1142,7 @@ export type HarnessPatchPublicationOptions = {
   readonly commitFailureRetryable?: boolean;
   readonly digestMismatchCode: string;
   readonly gitFailurePrefix?: string;
+  readonly requireChanges?: boolean;
   readonly faultTitle?: string;
   /**
    * Secrets that must never leave the host (lease token plus configured output
@@ -1245,7 +1246,17 @@ export async function publishHarnessPatch(
     options.gitFailurePrefix,
   );
   const artifacts: ArtifactRef[] = [];
-  if (headSha === options.baseSha) return { headSha, artifacts };
+  if (headSha === options.baseSha) {
+    if (!options.requireChanges) return { headSha, artifacts };
+    const prefix = options.gitFailurePrefix ?? "HARNESS";
+    return harnessFault(
+      `${prefix}_NO_CHANGES`,
+      "The agent finished without changing any file. Read its transcript.",
+      422,
+      false,
+      options.faultTitle,
+    );
+  }
 
   const patch = await requireHarnessGit(
     options.repository,
