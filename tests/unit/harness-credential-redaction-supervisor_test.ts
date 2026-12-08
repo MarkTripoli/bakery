@@ -63,6 +63,7 @@ function outputBinding(
 
 async function supervised(
   hook: ((abort: () => void) => Promise<readonly string[]>) | undefined,
+  onResult?: (fault: unknown) => void,
 ): Promise<{ executed: number; persisted: string }> {
   const directory = await makeTempDir({
     prefix: "bakery-credential-redaction-",
@@ -136,6 +137,15 @@ async function supervised(
       executionStarted: true,
       restored: false,
     };
+    if (onResult !== undefined) {
+      const enqueue = spool.enqueueNextResult.bind(spool);
+      spool.enqueueNextResult = async (input, authorized) => {
+        onResult(input.fault);
+        const record = await enqueue(input, authorized);
+        active.leaseDeadline = 0;
+        return record;
+      };
+    }
     let executed = 0;
     let stored = "";
     const state = createSupervisorState({
@@ -210,6 +220,56 @@ test("a credential value from the executor hook is stored as [REDACTED] (#430)",
   assertEquals(redacted.executed, 1);
   assertFalse(redacted.persisted.includes(TOKEN));
   assert(redacted.persisted.includes("[REDACTED]"));
+});
+
+async function failureReport(
+  message: string,
+): Promise<{ detail: unknown; logged: string[] }> {
+  const logged: string[] = [];
+  const warn = console.warn;
+  console.warn = (line: unknown) => {
+    logged.push(String(line));
+  };
+  let detail: unknown;
+  try {
+    await supervised(
+      () => Promise.reject(new Error(message)),
+      (fault) => {
+        detail = (fault as { detail?: unknown }).detail;
+      },
+    );
+  } finally {
+    console.warn = warn;
+  }
+  return {
+    detail,
+    logged: logged.filter((line) => line.includes("executor_failed")),
+  };
+}
+
+test("an executor failure reports and logs only an upper case error code", async () => {
+  const coded = await failureReport("HARNESS_CREDENTIAL_SECRETS_TOO_LARGE");
+  assertEquals(
+    coded.detail,
+    "The worker executor failed: HARNESS_CREDENTIAL_SECRETS_TOO_LARGE.",
+  );
+  assertEquals(coded.logged.map((line) => JSON.parse(line)), [{
+    component: "worker-supervisor",
+    event: "executor_failed",
+    code: "HARNESS_CREDENTIAL_SECRETS_TOO_LARGE",
+  }]);
+
+  for (
+    const message of [
+      `PI_HARNESS_FAILED: ${TOKEN}`,
+      "AKIAEXAMPLEKEYID0003",
+      `E_${"X".repeat(200)}`,
+    ]
+  ) {
+    const withheld = await failureReport(message);
+    assertEquals(withheld.detail, "The worker executor failed.");
+    assertEquals(withheld.logged, []);
+  }
 });
 
 test("a credential the hook cannot read fails the attempt before the executor runs (#430)", async () => {

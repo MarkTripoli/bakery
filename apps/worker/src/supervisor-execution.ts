@@ -129,6 +129,15 @@ async function releaseAttemptForFlush(
   }
 }
 
+const ERROR_CODE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+const ERROR_CODE_MAX_LENGTH = 128;
+
+function errorCode(message: string): string | undefined {
+  return message.length <= ERROR_CODE_MAX_LENGTH && ERROR_CODE.test(message)
+    ? message
+    : undefined;
+}
+
 function boundedSupervisorFault(error: unknown): string {
   const text = error instanceof WorkerRequestError
     ? error.diagnostic ?? `${error.code}:${error.status ?? "unknown"}`
@@ -937,6 +946,16 @@ export async function executeAssignment(
         return;
       }
       if (executorInvoked) executorTerminationConfirmed = true;
+      const code = error instanceof Error
+        ? errorCode(error.message)
+        : undefined;
+      if (!signal.aborted && code !== undefined) {
+        console.warn(JSON.stringify({
+          component: "worker-supervisor",
+          event: "executor_failed",
+          code,
+        }));
+      }
       outcome = signal.aborted
         ? {
           status: "canceled",
@@ -951,7 +970,9 @@ export async function executeAssignment(
           status: "failed",
           fault: errorFault(
             "WORKER_EXECUTION_FAILED",
-            "The worker executor failed.",
+            code === undefined
+              ? "The worker executor failed."
+              : `The worker executor failed: ${code}.`,
           ),
         };
     } finally {
