@@ -13,6 +13,7 @@ import {
   unplacedStepTitle,
 } from "@bakery/i18n";
 import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
+import { quotaResetTime } from "@bakery/contracts/quota-reset";
 import type { RunStepListResponse } from "../api/client.ts";
 import { bakeryReasonKey } from "./step-reason.ts";
 
@@ -362,21 +363,35 @@ export function artifactStepTitle(
 
 const QUOTA_FAULT_CODE = "quota_exceeded";
 
-function quotaFault(step: Pick<RunStep, "error">): boolean {
-  return faultCodeOf(step) === QUOTA_FAULT_CODE;
+export function quotaFailureWords(
+  t: Translator,
+  step: Pick<RunStep, "error">,
+  formatTime: (iso: string) => string,
+): string | undefined {
+  if (faultCodeOf(step) !== QUOTA_FAULT_CODE) return undefined;
+  const resets = quotaResetTime(
+    (step.error as { detail?: unknown } | null | undefined)?.detail,
+  );
+  return resets === undefined
+    ? t("tasks.run.outcome.quota.description")
+    : t("tasks.run.outcome.quota.descriptionResets", {
+      time: formatTime(resets),
+    });
 }
 
 export function knownFailureWords(
   t: Translator,
   step: Pick<RunStep, "error">,
   fixesSetup = true,
+  formatTime: (iso: string) => string = (iso) => iso,
 ): string | undefined {
   if (step.error === null || step.error === undefined) return undefined;
   if (hasHarnessFault(step)) return t("tasks.timeline.stepFault");
   if (reachedSeatLimit(step)) return t("tasks.timeline.seatCapped");
   const budgetKey = budgetFaultReason(step);
   if (budgetKey) return t(budgetKey);
-  if (quotaFault(step)) return t("tasks.run.outcome.quota.description");
+  const quota = quotaFailureWords(t, step, formatTime);
+  if (quota !== undefined) return quota;
   const reasonKey = bakeryReasonKey(faultCodeOf(step), fixesSetup);
   return publishRefusal(step) ?? (reasonKey && t(reasonKey));
 }
@@ -405,6 +420,7 @@ export function endedRunLine(
       status: "failed" | "canceled";
       seatLimitStop: boolean;
       fixesSetup?: boolean;
+      formatTime?: (iso: string) => string;
     }
   >,
   steps: readonly Pick<RunStep, "status" | "error" | "stepKey" | "passes">[],
@@ -418,7 +434,12 @@ export function endedRunLine(
   if (failedStep === undefined || rowExplains(stuckTurnOf(t, failedStep))) {
     return { kind: "none" };
   }
-  const words = knownFailureWords(t, failedStep, run.fixesSetup);
+  const words = knownFailureWords(
+    t,
+    failedStep,
+    run.fixesSetup,
+    run.formatTime,
+  );
   if (words === undefined) return { kind: "unexplained" };
   return content ? { kind: "reason", text: words } : { kind: "none" };
 }
@@ -562,7 +583,7 @@ export function stepTimelineEvents(
   }> = {},
 ): TimelineRow[] {
   const rowWords = (step: RunStep) => {
-    const words = knownFailureWords(t, step, viewer.fixesSetup);
+    const words = knownFailureWords(t, step, viewer.fixesSetup, formatTime);
     return words === viewer.saidAbove ? undefined : words;
   };
   const labels = stepLabels(t, steps, true);

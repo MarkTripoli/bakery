@@ -384,6 +384,85 @@ exit 3
   assertEquals(second.status, "completed");
 });
 
+const USAGE_LIMIT =
+  "You've hit your usage limit. Upgrade to Plus to continue using Codex (https://example.test/plus)";
+
+async function failedRunPrinting(stderr: string) {
+  const scratch = await prepareScratchRepository("bakery-codex-limit-");
+  const executable = `${scratch.dir}/.git/fake-codex`;
+  await writeFile(
+    executable,
+    `#!/bin/sh
+if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
+cat >&2 <<'STDERR'
+${stderr}
+STDERR
+exit 1
+`,
+  );
+  await chmod(executable, 0o755);
+  return faultOf(
+    await executorFor(scratch.dir, executable).execute(
+      await assignment(scratch.dir),
+      new AbortController().signal,
+    ),
+  );
+}
+
+test("Codex reports a usage-limit stop as quota_exceeded with its reset time", async () => {
+  const fault = await failedRunPrinting(
+    `ERROR: ${USAGE_LIMIT}, or try again at Dec 29th, 2026 7:52 AM.`,
+  );
+  assertEquals(fault.code, "quota_exceeded");
+  assertEquals(fault.status, 429);
+  assertEquals(fault.retryable, false);
+  const resetsAt = new Date(2026, 11, 29, 7, 52).getTime() / 1000;
+  assert(String(fault.detail).endsWith(` resets_at=${resetsAt}`));
+  assertFalse(JSON.stringify(fault).includes("https://"));
+  assertFalse(JSON.stringify(fault).includes("Upgrade"));
+});
+
+test("Codex reports a usage limit with no stated reset time without one", async () => {
+  const fault = await failedRunPrinting(
+    `ERROR: ${USAGE_LIMIT}. Try again later.`,
+  );
+  assertEquals(fault.code, "quota_exceeded");
+  assertFalse(String(fault.detail).includes("resets_at"));
+});
+
+test("Codex reads the error it really prints, twice and then a token count", async () => {
+  const line = `ERROR: ${
+    USAGE_LIMIT.replace("'", "’")
+  }, or try again at 7:52 AM.`;
+  const fault = await failedRunPrinting(
+    `${line}\n${line}\ntokens used\n1,234`,
+  );
+  assertEquals(fault.code, "quota_exceeded");
+  assert(/ resets_at=\d+$/.test(String(fault.detail)));
+});
+
+test("Codex gives no reset time for a date that does not exist", async () => {
+  const fault = await failedRunPrinting(
+    `ERROR: ${USAGE_LIMIT}, or try again at Feb 31st, 2027 7:52 AM.`,
+  );
+  assertEquals(fault.code, "quota_exceeded");
+  assertFalse(String(fault.detail).includes("resets_at"));
+});
+
+test("Codex ignores a usage-limit line that other output follows", async () => {
+  const fault = await failedRunPrinting(
+    `ERROR: ${USAGE_LIMIT}.\n}\nKilled`,
+  );
+  assertEquals(fault.code, "CODEX_HARNESS_EXIT_NONZERO");
+});
+
+test("Codex does not read a usage limit out of output before its own error", async () => {
+  const fault = await failedRunPrinting(
+    `ERROR: ${USAGE_LIMIT}.\nERROR: stream disconnected before completion`,
+  );
+  assertEquals(fault.code, "CODEX_HARNESS_EXIT_NONZERO");
+});
+
 test("Codex child sees only CODEX_HOME/auth.json, never the operator HOME (#418)", async () => {
   const scratch = await prepareScratchRepository("bakery-codex-home-");
   const processHome = process.env.HOME;
@@ -618,6 +697,18 @@ test("Codex freeform answers in its read-only sandbox and publishes the final me
   assert(run.args.includes("--json\n"));
   assertFalse(run.args.includes("workspace-write"));
   assertFalse(run.args.includes("project_doc_max_bytes"));
+});
+
+test("Codex freeform reports a failed turn on the usage limit as quota_exceeded", async () => {
+  const failed = JSON.stringify({
+    type: "turn.failed",
+    error: { message: `${USAGE_LIMIT}. Try again later.` },
+  });
+  const run = await freeformRun(`cat <<'JSONL'\n${failed}\nJSONL\nexit 1`);
+  const fault = faultOf(run.outcome);
+  assertEquals(fault.code, "quota_exceeded");
+  assertEquals(fault.retryable, false);
+  assertFalse(JSON.stringify(fault).includes("https://"));
 });
 
 test("Codex freeform reading a checkout loads none of its project docs (#429)", async () => {

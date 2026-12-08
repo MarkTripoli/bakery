@@ -10,6 +10,14 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import process from "node:process";
+import { quotaResetDetail } from "../../../packages/contracts/src/quota-reset.ts";
+import {
+  codexRecordError,
+  type CodexUsageLimit,
+  codexUsageLimit,
+  createCodexErrorLineReader,
+} from "./codex-usage-limit.ts";
 import { isNotFound } from "@bakery/config/process";
 import { join } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
@@ -203,6 +211,22 @@ function codexHarnessFault(
   );
 }
 
+function codexQuotaFault(limit: CodexUsageLimit): ExecutionOutcome {
+  return codexHarnessFault(
+    "quota_exceeded",
+    `The Codex provider reported exhausted quota or rate limit.${
+      quotaResetDetail(limit.resetsAt)
+    }`,
+    429,
+    false,
+  );
+}
+
+function hostTimeZone(): Record<string, string> {
+  const zone = process.env.TZ;
+  return zone === undefined ? {} : { TZ: zone };
+}
+
 function safeStateSegment(value: string | undefined): value is string {
   return value !== undefined && value !== "." && value !== ".." &&
     /^[A-Za-z0-9._-]{1,128}$/.test(value);
@@ -387,6 +411,7 @@ async function executeCodexHarness(
     restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...codexChildEnvironment(dirs, assignment),
+      ...hostTimeZone(),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
       ...credentials.environment,
     };
@@ -421,9 +446,13 @@ async function executeCodexHarness(
       );
     }
 
+    const errorLines = createCodexErrorLineReader();
     const run = await runBoundedHarness({
       executable: codexExecutable,
       cwd: worktree,
+      onOutput: (channel, chunk) => {
+        if (channel === "stderr") errorLines.feed(chunk);
+      },
       prompt: `${prompt}${context.promptSection}`,
       timeLimitMs: options.timeLimitMs ?? CODEX_HARNESS_DEFAULT_TIME_LIMIT_MS,
       signal,
@@ -468,6 +497,8 @@ async function executeCodexHarness(
       );
     }
     if (run.code !== 0) {
+      const limit = codexUsageLimit(errorLines.last());
+      if (limit) return codexQuotaFault(limit);
       return codexHarnessFault(
         "CODEX_HARNESS_EXIT_NONZERO",
         `codex exec exited with code ${run.code}.`,
@@ -645,6 +676,7 @@ async function executeCodexFreeform(
     const credentialSecrets = credentials.secrets;
     const childEnvironment = {
       ...codexChildEnvironment(dirs, assignment),
+      ...hostTimeZone(),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
       ...credentials.environment,
       ...(readsByRange ? { [LARGE_INPUT_TOKEN_VARIABLE]: gateway.token } : {}),
@@ -684,10 +716,12 @@ async function executeCodexFreeform(
     let turns = 0;
     let tokens = 0;
     let stop: FreeformStop | undefined;
+    let usageLimit: CodexUsageLimit | undefined;
     const stopper = new AbortController();
     const relay = () => stopper.abort();
     signal.addEventListener("abort", relay, { once: true });
     const reader = createJsonlReader((record) => {
+      usageLimit ??= codexUsageLimit(codexRecordError(record));
       if (record.type === "turn.started") {
         turnsStarted++;
       } else if (record.type === "turn.completed") {
@@ -754,6 +788,7 @@ async function executeCodexFreeform(
     if (stop === undefined && run.timedOut) stop = "timeout";
     const answerText = await readFile(answerPath, "utf8").catch(() => "");
     if (stop === undefined && (run.code !== 0 || answerText.trim() === "")) {
+      if (usageLimit) return codexQuotaFault(usageLimit);
       return codexHarnessFault(
         "CODEX_HARNESS_EXIT_NONZERO",
         run.code !== 0

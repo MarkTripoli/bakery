@@ -1326,19 +1326,38 @@ async function scanHarnessPatchForSecrets(
   const encoder = new TextEncoder();
   const encoded = needles.map((needle) => encoder.encode(needle));
   if (containsNeedle(patch, encoded)) return "secret";
-  const names = await requireHarnessGit(repository, [
-    "diff",
-    "--name-only",
-    "-z",
-    "--no-renames",
-    "--diff-filter=d",
-    `${baseSha}..${headSha}`,
-  ], prefix);
-  const paths = new TextDecoder().decode(names).split("\0").filter(Boolean);
+  const range = `${baseSha}..${headSha}`;
+  const commits = new TextDecoder().decode(
+    await requireHarnessGit(repository, ["rev-list", range], prefix),
+  ).split("\n").filter(Boolean);
+  const published: { readonly spec: string; readonly path: string }[] = [];
   let secret = false;
+  for (const commit of commits) {
+    const raw = await requireHarnessGit(
+      repository,
+      ["cat-file", "commit", commit],
+      prefix,
+    );
+    secret ||= containsNeedle(raw, encoded);
+    const names = await requireHarnessGit(repository, [
+      "diff-tree",
+      "-r",
+      "-m",
+      "--root",
+      "--no-commit-id",
+      "--name-only",
+      "-z",
+      "--no-renames",
+      "--diff-filter=d",
+      commit,
+    ], prefix);
+    secret ||= containsNeedle(names, encoded);
+    for (const path of new TextDecoder().decode(names).split("\0")) {
+      if (path) published.push({ spec: `${commit}:${path}`, path });
+    }
+  }
   let tooLarge: string | undefined;
-  for (const path of paths) {
-    const spec = `${headSha}:${path}`;
+  for (const { spec, path } of published) {
     const size = Number(
       new TextDecoder().decode(
         await requireHarnessGit(repository, ["cat-file", "-s", spec], prefix),

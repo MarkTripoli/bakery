@@ -81,6 +81,9 @@
       "@bakery/contracts/publish-refusals": [
         "./packages/contracts/src/publish-refusals.ts"
       ],
+      "@bakery/contracts/quota-reset": [
+        "./packages/contracts/src/quota-reset.ts"
+      ],
       "@bakery/contracts/freeform-tools": [
         "./packages/contracts/src/freeform-tools.ts"
       ],

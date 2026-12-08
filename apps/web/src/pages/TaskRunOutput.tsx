@@ -18,7 +18,9 @@ export function TaskRunOutput(
     onUsageChange,
     quiet,
     saidAbove,
+    quotaWords,
   }: {
+    readonly quotaWords?: string;
     readonly saidAbove?: boolean;
     readonly taskId: string;
     readonly stepId: string;
@@ -84,7 +86,7 @@ export function TaskRunOutput(
               ? (
                 <UI.InlineNotice tone="warning">
                   {t("tasks.run.outcome.quota.title")}:{" "}
-                  {t("tasks.run.outcome.quota.description")}
+                  {quotaWords ?? t("tasks.run.outcome.quota.description")}
                 </UI.InlineNotice>
               )
               : (stepStatus === "failed" || stepStatus === "canceled") && (
@@ -114,6 +116,7 @@ export function TaskRunOutput(
               stream={selected}
               onUsageChange={onUsageChange}
               quiet={quiet}
+              quotaWords={quotaWords}
               onReload={() => void query.refetch()}
             />
           </>

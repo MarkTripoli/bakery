@@ -14,8 +14,11 @@ import {
   pluginTypecheckCommand,
   repositoryAncestorsCommand,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
+  SERVER_EXEC_BROKER_VARIABLE,
   SERVER_GIT_LAUNCHER,
 } from "../../apps/server/src/platform/server-exec.ts";
+import { brokeredGitLauncher } from "../../apps/server/src/modules/delivery/run-branch-push.ts";
+import { createServer as createHttpServer } from "node:http";
 import {
   checkPluginPackage,
   freezeAuthoringPolicy,
@@ -127,6 +130,53 @@ Deno.test("the broker runs a listed launcher under node and returns its output a
     ).output();
     assertEquals(refusedCall.code, 64);
   } finally {
+    rmSync(scratch, { recursive: true, force: true });
+    await broker.stop();
+  }
+});
+
+Deno.test("an authenticated git operation hands its token through the broker", async () => {
+  const token = "ghs_brokeredTokenForThisTestOnly0123456789";
+  const presented: string[] = [];
+  const server = createHttpServer((incoming, response) => {
+    const authorization = incoming.headers.authorization;
+    if (authorization === undefined) {
+      response.writeHead(401, { "www-authenticate": "Basic realm=git" }).end();
+      return;
+    }
+    presented.push(authorization);
+    response.writeHead(403).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  const broker = await startBroker();
+  const scratch = mkdtempSync(join(tmpdir(), "bakery-broker-auth-"));
+  const configured = process.env[SERVER_EXEC_BROKER_VARIABLE];
+  process.env[SERVER_EXEC_BROKER_VARIABLE] = broker.socket;
+  try {
+    const repo = join(scratch, "r.git");
+    assertEquals(
+      spawnSync("/usr/bin/git", ["init", "-q", "--bare", repo]).status,
+      0,
+    );
+    const listed = await brokeredGitLauncher([
+      "ls-remote-auth",
+      repo,
+      `http://127.0.0.1:${port}/r.git`,
+      `127.0.0.1:${port}:127.0.0.1`,
+      "refs/heads/main",
+    ], token);
+    assertEquals(listed.code, 128, new TextDecoder().decode(listed.stderr));
+    assert(presented.length > 0);
+    assertEquals(presented[0], `Basic ${btoa(`x-access-token:${token}`)}`);
+    assert(!new TextDecoder().decode(listed.stderr).includes(token));
+  } finally {
+    if (configured === undefined) {
+      delete process.env[SERVER_EXEC_BROKER_VARIABLE];
+    } else {
+      process.env[SERVER_EXEC_BROKER_VARIABLE] = configured;
+    }
+    server.close();
     rmSync(scratch, { recursive: true, force: true });
     await broker.stop();
   }

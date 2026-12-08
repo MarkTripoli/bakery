@@ -1498,6 +1498,56 @@ test("a failed step with no output stream still shows its outcome", async ({ pag
   ).toBeVisible();
 });
 
+test("a quota-failed stream says when the limit resets", async ({ page }) => {
+  await prepare(page);
+  await page.route(`**/v1/runs/${runId}/steps*`, (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          ...step,
+          stepKey: "implement",
+          status: "failed",
+          error: {
+            code: "quota_exceeded",
+            detail:
+              "The Codex provider reported exhausted quota or rate limit. resets_at=1798545600",
+          },
+        }],
+        nextCursor: null,
+      },
+    }));
+  await page.route(
+    `**/v1/jobs/${stream.jobId}/attempts?*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{
+            ...attempt,
+            status: "failed",
+            leaseState: "closed",
+            outcome: {
+              ...attempt.outcome,
+              resultStatus: "failed",
+              reasonCode: "quota_exceeded",
+            },
+          }],
+          nextCursor: null,
+        },
+      }),
+  );
+  await page.routeWebSocket("**/v1/events?*", () => {});
+  await gotoRun(page);
+  await expect(
+    page.getByRole("status").filter({
+      has: page.getByRole("heading", {
+        name: "Provider quota exceeded",
+        exact: true,
+      }),
+    }),
+  ).toContainText(/It resets .*2026/);
+  await expect(page.getByText("resets_at")).toHaveCount(0);
+});
+
 test("a quota-failed step with no stream shows the quota heading", async ({ page }) => {
   await prepare(page);
   await page.route(`**/v1/runs/${runId}/steps*`, (route) =>

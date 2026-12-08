@@ -1,6 +1,26 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { collected } from "@bakery/config/process";
+import {
+  fixedLauncherCommand,
+  gitLauncherArgs,
+  type RunBranchGitOperation,
+  runBranchLauncherArgs,
+  SERVER_GIT_LAUNCHER,
+} from "../../platform/server-exec.ts";
+import { approveAddress } from "../catalog/source-adapters.ts";
+import { nodeResolver } from "../../platform/telemetry-destinations/address-policy.ts";
+
+export type RunBundle = Readonly<{
+  bytes: Uint8Array;
+  headSha: string;
+}>;
+
 export type RunBranchPushRequest = Readonly<{
   bundleBytes: Uint8Array;
   headSha: string;
+  earlierBundles?: readonly RunBundle[];
   branch: string;
   remoteUrl: string;
   token: string;
@@ -20,45 +40,70 @@ export type RunBranchPushResult =
 export type GitCommandResult = Readonly<{
   code: number;
   stdout: Uint8Array;
+  stderr: Uint8Array;
 }>;
 
-export type GitCommandRunner = (
+export type GitLauncherRunner = (
   args: readonly string[],
-  options: Readonly<{ cwd: string; env: Readonly<Record<string, string>> }>,
+  stdin?: string,
 ) => Promise<GitCommandResult>;
 
 export type RunBranchPushDependencies = Readonly<{
-  runGit?: GitCommandRunner;
+  runLauncher?: GitLauncherRunner;
+  approveRemote?: (remoteUrl: string) => Promise<string>;
   makeTempDir?: () => Promise<string>;
 }>;
-
-export const RUN_BRANCH_TOKEN_ENV = "BAKERY_PUSH_TOKEN";
 
 const GIT_COMMAND_DEADLINE_MS = 120_000;
 
 const CANDIDATE_REF = "refs/bakery/candidate";
 
-const CREDENTIAL_HELPER =
-  `!f() { echo username=x-access-token; echo "password=$${RUN_BRANCH_TOKEN_ENV}"; }; f`;
+const BUNDLE_FILE = "run.bundle";
 
 const SHA = /^[0-9a-f]{40}$/;
 
-export const defaultGitCommandRunner: GitCommandRunner = async (
-  args,
-  options,
-) => {
-  const output = await new Command("git", {
+const GIT_ANSWERS = new Set([0, 1, 128]);
+
+const REMOTE_LACKS_OBJECT =
+  /not our ref|couldn't find remote ref|unadvertised object/;
+
+export const brokeredGitLauncher: GitLauncherRunner = async (args, stdin) => {
+  const command = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
     args: [...args],
-    cwd: options.cwd,
-    env: { ...options.env },
     clearEnv: true,
-    stdin: "null",
+    env: {},
+    stdin: stdin === undefined ? "null" : "piped",
     stdout: "piped",
-    stderr: "null",
+    stderr: "piped",
     signal: AbortSignal.timeout(GIT_COMMAND_DEADLINE_MS),
-  }).output();
-  return { code: output.code, stdout: output.stdout };
+  });
+  if (stdin === undefined) {
+    const output = await command.output();
+    return {
+      code: output.code,
+      stdout: output.stdout,
+      stderr: output.stderr,
+    };
+  }
+  const child = command.spawn();
+  const writer = child.stdin.getWriter();
+  await writer.write(new TextEncoder().encode(`${stdin}\n`));
+  await writer.close();
+  const [stdout, stderr, status] = await Promise.all([
+    collected(child.stdout),
+    collected(child.stderr),
+    child.status,
+  ]);
+  return { code: status.code, stdout, stderr };
 };
+
+export async function approvedRemotePin(remoteUrl: string): Promise<string> {
+  const approved = await approveAddress(
+    { resolveHost: nodeResolver, publicAddressesOnly: true },
+    remoteUrl,
+  );
+  return approved.curlResolve;
+}
 
 export function bundlePrerequisites(bundle: Uint8Array): string[] | null {
   const text = new TextDecoder("latin1").decode(
@@ -88,36 +133,25 @@ function parseHeads(stdout: Uint8Array): { sha: string; ref: string }[] {
   );
 }
 
-function childEnvironment(home: string, token: string): Record<string, string> {
-  return {
-    PATH: process.env.PATH ?? "/usr/bin:/bin",
-    HOME: home,
-    GIT_TERMINAL_PROMPT: "0",
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_ALLOW_PROTOCOL: "https:file",
-    [RUN_BRANCH_TOKEN_ENV]: token,
-  };
-}
-
-function withCredentialHelper(args: readonly string[]): string[] {
-  return [
-    "-c",
-    "credential.helper=",
-    "-c",
-    `credential.helper=${CREDENTIAL_HELPER}`,
-    ...args,
-  ];
-}
+type RunBranchGit = Readonly<{
+  local: (args: readonly string[]) => Promise<GitCommandResult>;
+  operation: (
+    operation: RunBranchGitOperation,
+    stdin?: string,
+  ) => Promise<GitCommandResult>;
+}>;
 
 async function remoteBranchSha(
-  git: (args: readonly string[]) => Promise<GitCommandResult>,
-  remoteUrl: string,
+  git: RunBranchGit,
+  remote: Readonly<{ url: string; pin: string; token: string }>,
   branch: string,
 ): Promise<string | null | "unavailable"> {
-  const listed = await git(
-    withCredentialHelper(["ls-remote", remoteUrl, `refs/heads/${branch}`]),
-  );
+  const listed = await git.operation({
+    kind: "ls-remote-auth",
+    url: remote.url,
+    pin: remote.pin,
+    ref: `refs/heads/${branch}`,
+  }, remote.token);
   if (listed.code !== 0) return "unavailable";
   const line = new TextDecoder().decode(listed.stdout).split("\n")
     .find((entry) => entry.endsWith(`\trefs/heads/${branch}`));
@@ -141,69 +175,93 @@ export async function pushRunBranch(
   request: RunBranchPushRequest,
   dependencies: RunBranchPushDependencies = {},
 ): Promise<RunBranchPushResult> {
-  const runGit = dependencies.runGit ?? defaultGitCommandRunner;
+  const launcher = dependencies.runLauncher ?? brokeredGitLauncher;
+  const runLauncher: GitLauncherRunner = async (args, stdin) => {
+    const result = await launcher(args, stdin);
+    if (!GIT_ANSWERS.has(result.code)) {
+      throw new Error("RUN_BRANCH_GIT_UNAVAILABLE");
+    }
+    return result;
+  };
   const root = await (dependencies.makeTempDir ??
     (() => mkdtemp(join(tmpdir(), "bakery-push-"))))();
   try {
     const repository = `${root}/repository.git`;
-    const bundleFile = `${root}/run.bundle`;
-    await writeFile(bundleFile, request.bundleBytes, { mode: 0o600 });
-    const env = childEnvironment(root, request.token);
-    const git = (args: readonly string[]) =>
-      runGit(args, { cwd: repository, env });
-    const initialized = await runGit(["init", "--bare", repository], {
-      cwd: root,
-      env,
-    });
+    const git: RunBranchGit = {
+      local: (args) => runLauncher(gitLauncherArgs(repository, args)),
+      operation: (operation, stdin) =>
+        runLauncher(runBranchLauncherArgs(repository, operation), stdin),
+    };
+    const initialized = await git.local(["init", "--bare"]);
     if (initialized.code !== 0) return { kind: "unavailable" };
+    const bundles: readonly RunBundle[] = [
+      ...request.earlierBundles ?? [],
+      { bytes: request.bundleBytes, headSha: request.headSha },
+    ];
+    const load = (bundle: RunBundle) =>
+      writeFile(`${repository}/${BUNDLE_FILE}`, bundle.bytes, { mode: 0o600 });
+    const needs = new Map<RunBundle, readonly string[]>();
+    for (const bundle of bundles) {
+      await load(bundle);
+      const listed = await git.operation({ kind: "bundle-heads" });
+      const heads = parseHeads(listed.stdout);
+      const prerequisites = bundlePrerequisites(bundle.bytes);
+      if (
+        listed.code !== 0 || heads.length !== 1 ||
+        heads[0]!.sha !== bundle.headSha || heads[0]!.ref !== CANDIDATE_REF ||
+        prerequisites === null
+      ) {
+        return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
+      }
+      needs.set(bundle, prerequisites);
+    }
 
-    const listed = await git(["bundle", "list-heads", bundleFile]);
-    if (listed.code !== 0) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
-    }
-    const heads = parseHeads(listed.stdout);
-    if (
-      heads.length !== 1 || heads[0]!.sha !== request.headSha ||
-      !heads[0]!.ref.startsWith("refs/")
-    ) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
-    }
-    const prerequisites = bundlePrerequisites(request.bundleBytes);
-    if (prerequisites === null) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
-    }
-
+    const remote = {
+      url: request.remoteUrl,
+      pin: await (dependencies.approveRemote ?? approvedRemotePin)(
+        request.remoteUrl,
+      ),
+      token: request.token,
+    };
     const before = settledBy(
-      await remoteBranchSha(git, request.remoteUrl, request.branch),
+      await remoteBranchSha(git, remote, request.branch),
       request.headSha,
     );
     if (before !== null) return before;
 
-    for (const base of prerequisites) {
-      const fetched = await git(
-        withCredentialHelper([
-          "fetch",
-          "--quiet",
-          "--depth=1",
-          request.remoteUrl,
-          base,
-        ]),
-      );
-      if (fetched.code !== 0) {
-        return { kind: "refused", code: "RUN_BUNDLE_BASE_MISSING" };
+    for (const [bundle, prerequisites] of needs) {
+      for (const base of prerequisites) {
+        const held = await git.local([
+          "rev-parse",
+          "--verify",
+          `${base}^{commit}`,
+        ]);
+        if (held.code === 0) continue;
+        const fetched = await git.operation({
+          kind: "fetch-auth",
+          url: remote.url,
+          pin: remote.pin,
+          sha: base,
+        }, remote.token);
+        if (fetched.code !== 0) {
+          return REMOTE_LACKS_OBJECT.test(
+              new TextDecoder().decode(fetched.stderr),
+            )
+            ? { kind: "refused", code: "RUN_BUNDLE_BASE_MISSING" }
+            : { kind: "unavailable" };
+        }
+      }
+      await load(bundle);
+      const unbundled = await git.operation({ kind: "fetch-bundle" });
+      if (unbundled.code !== 0) {
+        return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
       }
     }
-
-    const unbundled = await git([
-      "fetch",
-      "--quiet",
-      bundleFile,
-      `${heads[0]!.ref}:${CANDIDATE_REF}`,
+    const candidate = await git.local([
+      "rev-parse",
+      "--verify",
+      `${CANDIDATE_REF}^{commit}`,
     ]);
-    if (unbundled.code !== 0) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
-    }
-    const candidate = await git(["rev-parse", "--verify", CANDIDATE_REF]);
     if (
       candidate.code !== 0 ||
       new TextDecoder().decode(candidate.stdout).trim() !== request.headSha
@@ -211,17 +269,16 @@ export async function pushRunBranch(
       return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
     }
 
-    const pushed = await git(
-      withCredentialHelper([
-        "push",
-        "--quiet",
-        request.remoteUrl,
-        `${request.headSha}:refs/heads/${request.branch}`,
-      ]),
-    );
+    const pushed = await git.operation({
+      kind: "push-auth",
+      url: remote.url,
+      pin: remote.pin,
+      sha: request.headSha,
+      branch: request.branch,
+    }, remote.token);
     if (pushed.code === 0) return { kind: "pushed" };
     return settledBy(
-      await remoteBranchSha(git, request.remoteUrl, request.branch),
+      await remoteBranchSha(git, remote, request.branch),
       request.headSha,
     ) ?? { kind: "unavailable" };
   } catch {
@@ -230,8 +287,3 @@ export async function pushRunBranch(
     await rm(root, { recursive: true }).catch(() => undefined);
   }
 }
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import process from "node:process";
-import { Command } from "@bakery/config/process";

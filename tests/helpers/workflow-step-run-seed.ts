@@ -70,6 +70,69 @@ export async function seedRun(fixture: Fixture, seed: Seed): Promise<string> {
   return ids.run;
 }
 
+export async function seedAttempt(
+  fixture: Fixture,
+  organizationId: string,
+  runId: string,
+): Promise<string> {
+  const ids = {
+    step: crypto.randomUUID(),
+    job: crypto.randomUUID(),
+    worker: crypto.randomUUID(),
+    host: crypto.randomUUID(),
+    attempt: crypto.randomUUID(),
+  };
+  const db = fixture.pgDatabase;
+  await db.query(
+    `insert into bakery.run_steps (id, organization_id, run_id, step_key,
+       position, iteration, status, input)
+     values ($1, $2, $3, 'implement', 1, 0, 'running', '{}')`,
+    [ids.step, organizationId, runId],
+  );
+  await db.query(
+    `insert into bakery.jobs (id, organization_id, run_step_id, action, status,
+       current_fence)
+     values ($1, $2, $3, 'harness.implement', 'running', 1)`,
+    [ids.job, organizationId, ids.step],
+  );
+  await db.query(
+    `insert into bakery.principals (id, display_name, principal_type)
+     values ($1, 'Run branch worker', 'worker')`,
+    [ids.worker],
+  );
+  await db.query(
+    `insert into bakery.worker_hosts (id, organization_id, principal_id,
+       principal_type, name, os, architecture, capabilities, slots,
+       credential_hash, worker_session_id, worker_session_generation,
+       adapter_capabilities)
+     values ($1, $2, $3, 'worker', 'Run branch host', 'linux', 'x64', '[]', 1,
+       $4, $5, 0, '[]')`,
+    [
+      ids.host,
+      organizationId,
+      ids.worker,
+      `run-branch-${ids.host}`,
+      crypto.randomUUID(),
+    ],
+  );
+  await db.query(
+    `insert into bakery.job_attempts (id, organization_id, job_id,
+       worker_host_id, worker_session_id, worker_session_generation,
+       attempt_no, fence, lease_token_hash, lease_expires_at, status)
+     values ($1, $2, $3, $4, $5, 0, 1, 1, $6,
+       clock_timestamp() + interval '5 minutes', 'running')`,
+    [
+      ids.attempt,
+      organizationId,
+      ids.job,
+      ids.host,
+      crypto.randomUUID(),
+      `lease-${ids.attempt}`,
+    ],
+  );
+  return ids.attempt;
+}
+
 export async function seedViewer(
   fixture: Fixture,
   organizationId: string,
@@ -116,6 +179,17 @@ export async function removeRunSeed(
       `delete from bakery.${table} where organization_id = $1`,
       [organizationId],
     );
+  }
+  const hosts = await db.query<{ principal_id: string }>(
+    `delete from bakery.worker_hosts
+      where organization_id = $1 and name = 'Run branch host'
+      returning principal_id`,
+    [organizationId],
+  );
+  for (const host of hosts.rows) {
+    await db.query("delete from bakery.principals where id = $1", [
+      host.principal_id,
+    ]);
   }
   await db.query(
     "update bakery.repositories set active_profile_id = null where organization_id = $1",
