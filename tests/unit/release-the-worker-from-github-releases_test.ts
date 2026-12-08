@@ -18,6 +18,7 @@ import {
   type ReleaseConfig,
   verifySignedManifest,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import { SUPPORTED_TARGETS } from "../../packages/worker-bootstrap/src/manifest.ts";
 import {
   publicKeyOf,
   releaseConfigSource,
@@ -474,4 +475,133 @@ test("the release workflow signs for the protocol the worker speaks", async () =
     /^ {2}WORKER_PROTOCOL: "([0-9]+)"$/m.exec(workflow)?.[1],
     String(WORKER_PROTOCOL_VERSION),
   );
+});
+
+const SIGNING = [
+  ...["--release", "1.2.3", "--protocol-min", "2", "--protocol-max", "2"],
+  ...["--state-format", "1", "--valid-days", "90"],
+];
+
+const LINUX_TARGETS = SUPPORTED_TARGETS.filter((target) =>
+  target.startsWith("linux-")
+);
+
+test("one signed manifest installs on every supported Linux architecture", async () => {
+  const key = testSigningKey();
+  const dir = await mkdtemp(join(tmpdir(), "bakery-release-arch-"));
+  try {
+    const files = LINUX_TARGETS.map((target) =>
+      `bakery-worker-1.2.3-${target}`
+    );
+    for (const name of files) await writeFile(join(dir, name), BODY);
+    const out = join(dir, "manifest.json");
+    const signing = {
+      RELEASE_MANIFEST_SIGNING_KEY: key.pem,
+      RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey,
+    };
+    await signReleaseManifest(
+      [
+        ...SIGNING,
+        ...LINUX_TARGETS.flatMap((target, at) => [
+          "--target",
+          target,
+          "--artifact",
+          join(dir, files[at]!),
+        ]),
+        ...["--out", out],
+      ],
+      signing,
+      NOW,
+    );
+    const manifest = await readFile(out, "utf8");
+    const config: ReleaseConfig = {
+      origin: { kind: "github-releases", repository: "MarkTripoli/bakery" },
+      trustRoot: [{
+        keyId: releaseKeyId(key.publicKey),
+        publicKey: key.publicKey,
+      }],
+      protocol: 2,
+      stateFormat: 1,
+    };
+    for (const arch of ["x64", "arm64"]) {
+      const published = network((url) =>
+        new Response(url.endsWith("/manifest.json") ? manifest : BODY)
+      );
+      const result = await installFromOrigin({
+        root: join(dir, arch),
+        release: "1.2.3",
+        config,
+        fetch: published.fetch,
+        now: NOW,
+        platform: "linux",
+        arch,
+      });
+      assertEquals(result.status, "installed");
+      assertEquals(
+        published.urls.at(-1),
+        `${GITHUB}${BASE}/bakery-worker-1.2.3-linux-${arch}`,
+      );
+    }
+    const artifact = join(dir, files[0]!);
+    for (
+      const [pairs, said] of [
+        [
+          ["--target", "linux-x64", "--target", "linux-arm64"],
+          "one --artifact",
+        ],
+        [
+          [
+            ...["--target", "linux-x64", "--target", "linux-x64"],
+            ...["--artifact", artifact],
+          ],
+          "each --target once",
+        ],
+      ] as const
+    ) {
+      await assertRejects(
+        () =>
+          signReleaseManifest(
+            [...SIGNING, ...pairs, "--artifact", artifact, "--out", out],
+            signing,
+            NOW,
+          ),
+        Error,
+        said,
+      );
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the release workflow builds and signs a worker for every supported Linux architecture", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const signed = [
+    ...workflow.matchAll(
+      /--target (\S+)\n +--artifact "dist\/bakery-worker-\$RELEASE-(\S+)"/g,
+    ),
+  ].map(([, target, file]) => {
+    assertEquals(file, target);
+    return target;
+  });
+  assertEquals(signed, [...LINUX_TARGETS]);
+  assert(
+    workflow.includes(
+      'cp "dist/bakery-worker-$RELEASE-linux-x64" "dist/bakery-worker-$RELEASE-linux-arm64"',
+    ),
+  );
+});
+
+test("an expired release says it is too old, after as many days as the workflow signs for", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const days = /^ {2}MANIFEST_VALID_DAYS: "([0-9]+)"$/m.exec(workflow)?.[1];
+  const said = new BootstrapError("MANIFEST_EXPIRED").message;
+  assert(said.includes("too old to install"), said);
+  assert(said.includes(`${days} days after a release is published`), said);
 });

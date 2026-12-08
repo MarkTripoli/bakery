@@ -18,7 +18,7 @@ env:
 
 jobs:
   build:
-    name: release / build linux-x64
+    name: release / build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -70,14 +70,15 @@ jobs:
           --bundle --platform=node --format=esm --target=node22 --legal-comments=none
           '--banner:js=#!/usr/bin/env node'
           --outfile="dist/bakery-worker-bootstrap-$RELEASE.mjs"
-      - name: Build the worker for linux-x64
+      - name: Build the worker for linux
         env:
           RELEASE: ${{ steps.release.outputs.release }}
-        run: >-
-          node --experimental-transform-types --no-warnings
-          packages/worker-bootstrap/scripts/build-worker-release.ts
-          --release "$RELEASE"
-          --out "dist/bakery-worker-$RELEASE-linux-x64"
+        run: |
+          node --experimental-transform-types --no-warnings \
+            packages/worker-bootstrap/scripts/build-worker-release.ts \
+            --release "$RELEASE" \
+            --out "dist/bakery-worker-$RELEASE-linux-x64"
+          cp "dist/bakery-worker-$RELEASE-linux-x64" "dist/bakery-worker-$RELEASE-linux-arm64"
       - name: Digest the built files
         id: files
         working-directory: dist
@@ -88,7 +89,7 @@ jobs:
           key: release-${{ github.run_id }}-${{ steps.files.outputs.sha256 }}
 
   release:
-    name: release / linux-x64
+    name: release / sign and publish
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -130,6 +131,8 @@ jobs:
           --release "$RELEASE"
           --target linux-x64
           --artifact "dist/bakery-worker-$RELEASE-linux-x64"
+          --target linux-arm64
+          --artifact "dist/bakery-worker-$RELEASE-linux-arm64"
           --protocol-min "$WORKER_PROTOCOL"
           --protocol-max "$WORKER_PROTOCOL"
           --state-format "$WORKER_STATE_FORMAT"

@@ -4,6 +4,7 @@ import process from "node:process";
 import { KNOWN_TARGETS } from "../src/manifest.ts";
 import {
   argument,
+  argumentList,
   integerArgument,
   parsePublicKeys,
   publicKeyOf,
@@ -14,6 +15,35 @@ import {
 } from "./release-signing.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function signedTargets(
+  targets: readonly string[],
+  artifacts: readonly string[],
+) {
+  if (targets.length !== artifacts.length) {
+    throw new ReleaseSigningError("Give one --artifact for each --target.");
+  }
+  if (new Set(targets).size !== targets.length) {
+    throw new ReleaseSigningError("Give each --target once.");
+  }
+  const unknown = targets.find((target) =>
+    !(KNOWN_TARGETS as readonly string[]).includes(target)
+  );
+  if (unknown !== undefined) {
+    throw new ReleaseSigningError(`Unknown target ${unknown}.`);
+  }
+  return Object.fromEntries(
+    await Promise.all(targets.map(async (target, at) => {
+      const artifact = artifacts[at]!;
+      const bytes = await readFile(artifact);
+      return [target, {
+        file: basename(artifact),
+        size: bytes.byteLength,
+        sha256: sha256Of(bytes),
+      }] as const;
+    })),
+  );
+}
 
 export async function signReleaseManifest(
   args: readonly string[],
@@ -31,12 +61,10 @@ export async function signReleaseManifest(
       "The signing key does not match any key in RELEASE_MANIFEST_PUBLIC_KEY.",
     );
   }
-  const target = argument(args, "target");
-  if (!(KNOWN_TARGETS as readonly string[]).includes(target)) {
-    throw new ReleaseSigningError(`Unknown target ${target}.`);
-  }
-  const artifact = argument(args, "artifact");
-  const bytes = await readFile(artifact);
+  const targets = await signedTargets(
+    argumentList(args, "target"),
+    argumentList(args, "artifact"),
+  );
   const validDays = integerArgument(args, "valid-days");
   if (validDays < 1) {
     throw new ReleaseSigningError("--valid-days must be at least 1.");
@@ -50,13 +78,7 @@ export async function signReleaseManifest(
       max: integerArgument(args, "protocol-max"),
     },
     stateFormat: integerArgument(args, "state-format"),
-    targets: {
-      [target]: {
-        file: basename(artifact),
-        size: bytes.byteLength,
-        sha256: sha256Of(bytes),
-      },
-    },
+    targets,
   });
   await writeFile(argument(args, "out"), envelope, { mode: 0o644 });
   return envelope;

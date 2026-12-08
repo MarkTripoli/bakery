@@ -150,6 +150,13 @@ export function argument(args: readonly string[], name: string): string {
   return value;
 }
 
+export function argumentList(args: readonly string[], name: string): string[] {
+  const values = args.flatMap((arg, at) =>
+    arg === `--${name}` ? [argument(args.slice(at), name)] : []
+  );
+  return values.length === 0 ? [argument(args, name)] : values;
+}
+
 export function integerArgument(args: readonly string[], name: string): number {
   const value = argument(args, name);
   if (!/^[0-9]{1,7}$/.test(value)) {

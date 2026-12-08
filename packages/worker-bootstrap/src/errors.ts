@@ -11,7 +11,7 @@ export const BOOTSTRAP_ERRORS = {
   MANIFEST_SIGNATURE_INVALID:
     "The release manifest signature does not verify. Nothing was installed.",
   MANIFEST_EXPIRED:
-    "The release manifest has expired. Fetch a current setup command from Bakery.",
+    "This release is too old to install: its signed manifest expired, which happens 90 days after a release is published. Install a newer release.",
   CLOCK_INVALID:
     "This machine's clock did not give a valid time. Nothing was installed.",
   MANIFEST_NOT_YET_VALID:
