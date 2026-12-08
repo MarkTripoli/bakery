@@ -1,11 +1,11 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 191bdc6bb0e114eb95977f356534544a6a1c597acc0b7e297aa0e227bbf8d2a9. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 982455ba9f1a547f7d1876a224f8e0932ecca74498a27d26189a7eda04c8d041. */
 export const semanticTokens = {
   "accent": "--accent",
   "accent.fill": "--accent-fill",
-  "glass.accent-foreground": "--accent-foreground",
   "accent.hover": "--accent-hover",
   "accent.ink": "--accent-ink",
   "glass.accent-wash": "--accent-wash",
+  "glass.accent-wash-foreground": "--accent-wash-foreground",
   "glass.ambient": "--ambient",
   "glass.background": "--background",
   "bg.amber.soft": "--bg-amber-soft",

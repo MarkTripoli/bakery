@@ -34,21 +34,34 @@ test("card rows line up and draw one divider, wrapped in a list or not", async (
     "desktop-light-fine",
     [],
   );
-  for (const name of ["Recent runs", "Audit events", "Machines"]) {
+  const headless = ["Machines", "Sessions"];
+  for (const name of ["Recent runs", "Audit events", ...headless]) {
     expect(await rowLayout(page.getByRole("region", { name })), name).toEqual({
       textStarts: 1,
-      linesAboveFirst: name === "Machines" ? 0 : 1,
+      linesAboveFirst: headless.includes(name) ? 0 : 1,
       lineBetween: 1,
       lineUnderLast: 0,
       dividerColorMatchesHead: true,
     });
   }
-  const last = page.getByRole("button", { name: "northwind/storefront" });
-  await last.focus();
-  expect(
-    await last.evaluate((control) => [
-      getComputedStyle(control).borderEndStartRadius,
-      getComputedStyle(control).borderEndEndRadius,
-    ]),
-  ).not.toContain("0px");
+  for (
+    const [row, block] of [
+      ["northwind/storefront", "End"],
+      ["build-01", "Start"],
+      ["build-02", "End"],
+      ["Laptop", "Start"],
+      ["Phone", "End"],
+    ] as const
+  ) {
+    const radii = await page.getByRole("button", { name: row }).evaluate(
+      (control, edge) => {
+        const style = getComputedStyle(control);
+        return edge === "Start"
+          ? [style.borderStartStartRadius, style.borderStartEndRadius]
+          : [style.borderEndStartRadius, style.borderEndEndRadius];
+      },
+      block,
+    );
+    expect(radii, row).not.toContain("0px");
+  }
 });

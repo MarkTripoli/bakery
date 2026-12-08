@@ -40,6 +40,16 @@ export const Contract: StoryObj = {
         <ListRow detail="Ready" onSelect={() => {}} title="build-01" />
         <ListRow detail="Offline" onSelect={() => {}} title="build-02" />
       </Panel>
+      <Panel aria-label="Sessions" padding="flush">
+        <Stack aria-label="Sessions" gap="none" role="list">
+          <div role="listitem">
+            <ListRow detail="Active now" onSelect={() => {}} title="Laptop" />
+          </div>
+          <div role="listitem">
+            <ListRow detail="2 days ago" onSelect={() => {}} title="Phone" />
+          </div>
+        </Stack>
+      </Panel>
     </div>
   ),
 };

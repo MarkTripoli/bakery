@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 191bdc6bb0e114eb95977f356534544a6a1c597acc0b7e297aa0e227bbf8d2a9. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 982455ba9f1a547f7d1876a224f8e0932ecca74498a27d26189a7eda04c8d041. */
 :root {
   --border-default: 1px;
   --border-emphasis: 2px;
@@ -235,10 +235,10 @@
   --weight-semibold: 600;
   --accent: #005CFF;
   --accent-fill: #005CFF;
-  --accent-foreground: #282a30;
   --accent-hover: #004AD4;
   --accent-ink: #FFFFFF;
   --accent-wash: #0000000f;
+  --accent-wash-foreground: #282a30;
   --ambient: radial-gradient(56rem 36rem at 10% -8%, rgba(94, 106, 210, 0.1), transparent 62%), radial-gradient(44rem 30rem at 94% 2%, rgba(40, 42, 48, 0.07), transparent 60%), radial-gradient(40rem 28rem at 52% 52%, rgba(40, 42, 48, 0.06), transparent 66%), radial-gradient(46rem 30rem at 82% 104%, rgba(94, 106, 210, 0.08), transparent 62%), radial-gradient(30rem 22rem at 16% 82%, rgba(40, 42, 48, 0.05), transparent 66%);
   --background: #eeeef0;
   --bg-amber-soft: rgba(180, 83, 9, 0.06);
