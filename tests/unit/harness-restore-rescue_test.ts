@@ -68,7 +68,7 @@ test("restore resets and cleans when rescuing work throws", async () => {
   assertEquals(steps, [["reset", "--hard", "base"], ["clean", "-fd"]]);
 });
 
-test("crash recovery restores work without persisting secrets or rescuing unscanned work", async () => {
+test("crash recovery saves interrupted work without persisting secrets", async () => {
   const repo = await prepareScratchRepository("harness-marker-rescue-");
   const stateDir = `${repo.dir}/state`;
   const jobId = "job-crash-rescue";
@@ -92,7 +92,10 @@ test("crash recovery restores work without persisting secrets or rescuing unscan
       await recoverHarnessWorktree({ repository: repo.dir, stateDir }),
       "restored",
     );
-    assertEquals(await gitText(repo.dir, ["for-each-ref", rescuedRef]), "");
+    assertEquals(
+      await gitText(repo.dir, ["show", `${rescuedRef}:crashed-work.txt`]),
+      "untracked before crash",
+    );
     assertEquals(
       await gitText(repo.dir, ["show", "HEAD:notes.txt"]),
       "scratch repository baseline",

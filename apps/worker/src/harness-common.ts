@@ -773,7 +773,7 @@ async function rescueHarnessWorktree(
 ): Promise<string | null> {
   if (
     !target.worktree || !target.baseSha || !target.jobId || !target.fence ||
-    !target.secrets || target.rescueDisabled
+    target.rescueDisabled
   ) {
     return null;
   }
@@ -837,7 +837,7 @@ async function rescueHarnessWorktree(
       target.baseSha,
       commitSha,
       patch.stdout,
-      secretNeedleVariants(target.secrets),
+      secretNeedleVariants(target.secrets ?? []),
       "HARNESS_RESCUE",
     ).catch(() => "too-large" as const);
     if (scan !== "clean") return null;
