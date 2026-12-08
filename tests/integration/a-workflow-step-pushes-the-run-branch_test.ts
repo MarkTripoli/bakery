@@ -13,6 +13,7 @@ import {
   type Fixture,
   removeRunSeed,
   type Seed,
+  seedAttempt,
   seedRun,
   seedViewer,
 } from "../helpers/workflow-step-run-seed.ts";
@@ -73,6 +74,7 @@ async function seedBundle(
   fixture: Fixture,
   seed: Seed,
   runId: string,
+  attemptId: string,
   remote: Remote,
 ): Promise<void> {
   const artifactId = crypto.randomUUID();
@@ -86,9 +88,9 @@ async function seedBundle(
     `insert into bakery.artifact_versions (organization_id, artifact_id,
        task_id, revision, author_id, subject_revision, subject_base_revision,
        metadata, content, sha256, size_bytes, media_type, run_id,
-       publication_status)
+       attempt_id, publication_status)
      values ($1, $2, $3, 1, $4, $5, $6, '{"immutable":true}', $7, $8, $9, $10,
-       $11, 'current')`,
+       $11, $12, 'current')`,
     [
       seed.organizationId,
       artifactId,
@@ -101,7 +103,19 @@ async function seedBundle(
       remote.bundle.byteLength,
       RUN_BUNDLE_MEDIA_TYPE,
       runId,
+      attemptId,
     ],
+  );
+}
+
+async function setAttemptStatus(
+  fixture: Fixture,
+  attemptId: string,
+  status: string,
+): Promise<void> {
+  await fixture.pgDatabase.query(
+    "update bakery.job_attempts set status = $2 where id = $1",
+    [attemptId, status],
   );
 }
 
@@ -142,7 +156,8 @@ Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, 
       [seed.organizationId, seed.taskId],
     );
     const runId = await seedRun(fixture, seed);
-    await seedBundle(fixture, seed, runId, remote);
+    const attemptId = await seedAttempt(fixture, seed.organizationId, runId);
+    await seedBundle(fixture, seed, runId, attemptId, remote);
     const registration = {
       database: fixture.runtimePgDatabase!,
       github: fixture.github.client,
@@ -188,6 +203,18 @@ Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, 
       [missing.kind, (missing as { code?: string }).code],
       ["failed", "RUN_BUNDLE_MISSING"],
     );
+
+    for (const status of ["running", "failed", "canceled", "lost"]) {
+      await setAttemptStatus(fixture, attemptId, status);
+      const unfinished = await push.run(step);
+      assertEquals(
+        [unfinished.kind, (unfinished as { code?: string }).code],
+        ["failed", "RUN_BUNDLE_MISSING"],
+        status,
+      );
+    }
+    assertEquals(await remoteBranch(remote, "bakery/run-branch"), null);
+    await setAttemptStatus(fixture, attemptId, "completed");
 
     const pushed = await push.run(step);
     assertEquals(pushed, {

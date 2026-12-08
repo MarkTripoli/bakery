@@ -13,6 +13,9 @@ import { spawnSync } from "node:child_process";
 const gitLauncher = await import(
   new URL("../../infra/server-exec/git.mjs", import.meta.url).href
 );
+const broker = await import(
+  new URL("../../infra/server-exec/broker.mjs", import.meta.url).href
+);
 
 const STAND_IN_URL = "https://remote.test/r.git";
 const STAND_IN_PIN = "remote.test:443:192.0.2.1";
@@ -355,6 +358,95 @@ Deno.test("an unreachable remote is unavailable, not refused", async () => {
     }, record.deps);
     assertEquals(result, { kind: "unavailable" });
     await assertCleanRun(record, result);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("the launcher and broker accept exactly the branch names the step accepts", () => {
+  const names = [
+    "bakery/run-1",
+    "feat/#12",
+    "release+1",
+    "x/-y",
+    "a,b;c",
+    "h\u00e9",
+    "a{b}",
+    "a".repeat(250),
+    "a".repeat(251),
+    "",
+    "@",
+    "-f",
+    "a b",
+    "a\tb",
+    "a\u007fb",
+    "a~b",
+    "a^b",
+    "a:b",
+    "a?b",
+    "a*b",
+    "a[b",
+    "a\\b",
+    "a..b",
+    "a@{b",
+    "a//b",
+    "/a",
+    "a/",
+    "a.",
+    ".a",
+    "a/.b",
+    "a.lock",
+    "a.lock/b",
+  ];
+  const sha = "a".repeat(40);
+  for (const name of names) {
+    const accepted = isGitBranchName(name);
+    const push = [
+      "push-auth",
+      "/r.git",
+      STAND_IN_URL,
+      STAND_IN_PIN,
+      sha,
+      name,
+    ];
+    const listing = [
+      "ls-remote-auth",
+      "/r.git",
+      STAND_IN_URL,
+      STAND_IN_PIN,
+      `refs/heads/${name}`,
+    ];
+    for (const argv of [push, listing]) {
+      assertEquals(!("refused" in gitLauncher.gitPlan(argv)), accepted, name);
+      assertEquals(broker.argumentsAllowed("git", argv), accepted, name);
+    }
+  }
+});
+
+Deno.test("a launcher that refuses, is unreachable or is killed leaves the push unavailable", async () => {
+  const fixture = await openFixture();
+  try {
+    const bundleBytes = await bundleOf(fixture, [fixture.headSha]);
+    for (const operation of ["bundle-heads", "fetch-auth", "fetch-bundle"]) {
+      for (const code of [64, 70, 124, 137]) {
+        const record = recording(fixture.remoteUrl);
+        const result = await pushRunBranch({
+          bundleBytes,
+          headSha: fixture.headSha,
+          branch: "bakery/no-launcher",
+          remoteUrl: fixture.remoteUrl,
+          token: TOKEN,
+        }, {
+          ...record.deps,
+          runLauncher: (args, stdin) =>
+            args[0] === operation
+              ? Promise.resolve({ code, stdout: new Uint8Array() })
+              : record.deps.runLauncher(args, stdin),
+        });
+        assertEquals(result, { kind: "unavailable" }, `${operation} ${code}`);
+      }
+    }
+    assertEquals(await remoteBranch(fixture, "bakery/no-launcher"), null);
   } finally {
     await rm(fixture.root, { recursive: true });
   }

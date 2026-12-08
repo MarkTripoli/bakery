@@ -55,6 +55,8 @@ const BUNDLE_FILE = "run.bundle";
 
 const SHA = /^[0-9a-f]{40}$/;
 
+const GIT_ANSWERS = new Set([0, 1, 128]);
+
 export const brokeredGitLauncher: GitLauncherRunner = async (args, stdin) => {
   const command = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
     args: [...args],
@@ -158,7 +160,14 @@ export async function pushRunBranch(
   request: RunBranchPushRequest,
   dependencies: RunBranchPushDependencies = {},
 ): Promise<RunBranchPushResult> {
-  const runLauncher = dependencies.runLauncher ?? brokeredGitLauncher;
+  const launcher = dependencies.runLauncher ?? brokeredGitLauncher;
+  const runLauncher: GitLauncherRunner = async (args, stdin) => {
+    const result = await launcher(args, stdin);
+    if (!GIT_ANSWERS.has(result.code)) {
+      throw new Error("RUN_BRANCH_GIT_UNAVAILABLE");
+    }
+    return result;
+  };
   const root = await (dependencies.makeTempDir ??
     (() => mkdtemp(join(tmpdir(), "bakery-push-"))))();
   try {
@@ -215,10 +224,7 @@ export async function pushRunBranch(
       }
     }
 
-    const unbundled = await git.operation({
-      kind: "fetch-bundle",
-      ref: heads[0]!.ref,
-    });
+    const unbundled = await git.operation({ kind: "fetch-bundle" });
     if (unbundled.code !== 0) {
       return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
     }

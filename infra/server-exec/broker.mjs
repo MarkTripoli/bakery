@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { isBranchName, isBranchRef } from "./git.mjs";
 import { isCheckDirectory } from "./plugin-typecheck.mjs";
 import { statArguments } from "./repository-ancestors.mjs";
 
@@ -28,9 +29,6 @@ const RUNTIME_SECONDS = /^(?:[1-9]|1[0-9]|2[0-9]|30)$/;
 const SPOOL = /^--spool-dir=\/[^\0]*$/;
 const MAX_FETCH_BLOBS = 257;
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
-const BUNDLE_REF = /^refs\/[A-Za-z0-9._/-]+$/;
-const BRANCH_REF = /^refs\/heads\/[A-Za-z0-9._/-]+$/;
-const BRANCH = /^(?!-)[A-Za-z0-9._/-]+$/;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SOCKET_MASK = 0o177;
@@ -75,12 +73,12 @@ const GIT_OPERATIONS = {
     o.length >= 3 && o.length <= MAX_FETCH_BLOBS + 2 && remote(o) &&
     o.slice(2).every((object) => OBJECT_ID.test(object)),
   "bundle-heads": (o) => o.length === 0,
-  "fetch-bundle": (o) => o.length === 1 && BUNDLE_REF.test(o[0]),
+  "fetch-bundle": (o) => o.length === 0,
   "ls-remote-auth": (o) =>
-    o.length === 3 && remote(o) && BRANCH_REF.test(o[2]),
+    o.length === 3 && remote(o) && isBranchRef(o[2]),
   "fetch-auth": (o) => o.length === 3 && remote(o) && COMMIT_SHA.test(o[2]),
   "push-auth": (o) =>
-    o.length === 4 && remote(o) && COMMIT_SHA.test(o[2]) && BRANCH.test(o[3]),
+    o.length === 4 && remote(o) && COMMIT_SHA.test(o[2]) && isBranchName(o[3]),
 };
 
 const DRAFT_UNIT_OPERATIONS = new Set([

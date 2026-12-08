@@ -366,11 +366,7 @@ test("the dispatch launcher refuses arguments and any parent but Node", () => {
 test("the run branch push maps onto fixed launcher operations", () => {
   const cases: [Parameters<typeof runBranchLauncherArgs>[1], string[]][] = [
     [{ kind: "bundle-heads" }, ["bundle-heads", "/r.git"]],
-    [{ kind: "fetch-bundle", ref: "refs/bakery/tip0" }, [
-      "fetch-bundle",
-      "/r.git",
-      "refs/bakery/tip0",
-    ]],
+    [{ kind: "fetch-bundle" }, ["fetch-bundle", "/r.git"]],
     [
       {
         kind: "ls-remote-auth",
@@ -414,16 +410,12 @@ test("the bundle operations read only run.bundle inside the git directory", () =
     "/r.git/run.bundle",
   ]);
   assertEquals(heads.env, gitLauncher.environment(""));
-  const fetched = gitLauncher.gitPlan([
-    "fetch-bundle",
-    "/r.git",
-    "refs/bakery/tip0",
-  ]);
+  const fetched = gitLauncher.gitPlan(["fetch-bundle", "/r.git"]);
   assertEquals(fetched.command, "/usr/bin/prlimit");
   assert(fetched.args.includes("protocol.allow=never"));
   assertEquals(fetched.args.slice(-2), [
     "/r.git/run.bundle",
-    "refs/bakery/tip0:refs/bakery/candidate",
+    "refs/bakery/candidate:refs/bakery/candidate",
   ]);
   assertEquals(fetched.env, gitLauncher.environment("file"));
   const verified = gitLauncher.gitPlan([
@@ -472,10 +464,8 @@ test("the authenticated operations take the token from stdin, never argv", () =>
 test("the git launcher and broker refuse malformed push operations", () => {
   const refused = [
     ["bundle-heads", "/r.git", "extra"],
-    ["fetch-bundle", "/r.git"],
-    ["fetch-bundle", "/r.git", "refs/bakery/tip0", "extra"],
-    ["fetch-bundle", "/r.git", "tip0"],
-    ["fetch-bundle", "/r.git", "refs/a:refs/heads/main"],
+    ["fetch-bundle", "/r.git", "refs/bakery/candidate"],
+    ["fetch-bundle", "/r.git", "refs/bakery/rescued/1"],
     ["verify-commit", "/r.git", "refs/heads/main"],
     ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/tags/v1"],
     ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/heads/a", "x"],
@@ -505,7 +495,7 @@ test("the git launcher and broker refuse malformed push operations", () => {
   for (
     const argv of [
       ["bundle-heads", "/r.git", "extra"],
-      ["fetch-bundle", "/r.git", "tip0"],
+      ["fetch-bundle", "/r.git", "refs/bakery/candidate"],
       ["verify-commit", "/r.git", "refs/heads/main"],
       ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/tags/v1"],
       ["fetch-auth", "/r.git", pushUrl, pushPin, "main"],

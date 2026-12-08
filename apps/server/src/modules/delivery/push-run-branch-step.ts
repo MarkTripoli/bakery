@@ -88,12 +88,17 @@ async function readRunBundle(
   headSha: string,
 ): Promise<BundleRow | null> {
   const result = await transaction.query<BundleRow>(
-    `select content, blob_id, sha256, size_bytes
-       from bakery.artifact_versions
-      where organization_id = $1 and run_id = $2 and subject_revision = $3
-        and media_type = $4 and publication_status = 'current'
-        and purged_at is null
-      order by created_at desc, id desc
+    `select version.content, version.blob_id, version.sha256,
+            version.size_bytes
+       from bakery.artifact_versions version
+       join bakery.job_attempts attempt
+         on attempt.organization_id = version.organization_id
+        and attempt.id = version.attempt_id
+      where version.organization_id = $1 and version.run_id = $2
+        and version.subject_revision = $3 and version.media_type = $4
+        and version.publication_status = 'current'
+        and version.purged_at is null and attempt.status = 'completed'
+      order by version.created_at desc, version.id desc
       limit 1`,
     [organizationId, runId, headSha, RUN_BUNDLE_MEDIA_TYPE],
   );

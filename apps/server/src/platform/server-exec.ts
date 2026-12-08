@@ -167,7 +167,7 @@ export function gitLauncherArgs(
 
 export type RunBranchGitOperation =
   | Readonly<{ kind: "bundle-heads" }>
-  | Readonly<{ kind: "fetch-bundle"; ref: string }>
+  | Readonly<{ kind: "fetch-bundle" }>
   | Readonly<{ kind: "ls-remote-auth"; url: string; pin: string; ref: string }>
   | Readonly<{ kind: "fetch-auth"; url: string; pin: string; sha: string }>
   | Readonly<{
@@ -186,7 +186,7 @@ export function runBranchLauncherArgs(
     case "bundle-heads":
       return ["bundle-heads", gitDirectory];
     case "fetch-bundle":
-      return ["fetch-bundle", gitDirectory, operation.ref];
+      return ["fetch-bundle", gitDirectory];
     case "ls-remote-auth":
       return [
         "ls-remote-auth",

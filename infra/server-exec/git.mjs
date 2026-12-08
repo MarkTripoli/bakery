@@ -23,6 +23,9 @@ const BRACKETED_WITH_PORT = /^\[.*\]:.*$/s;
 const HOST_WITH_PORT = /^[^[].*:.*$/s;
 const PIN_ADDRESS = /^[0-9A-Fa-f.:[\]]+$/;
 const REVISION = /^[A-Za-z0-9._/-]+$/;
+const BRANCH_REF_PREFIX = "refs/heads/";
+const BRANCH_FORBIDDEN = /[ ~^:?*[\\]/;
+const MAX_BRANCH_LENGTH = 250;
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
 const CANDIDATE_REF = "refs/bakery/candidate";
 const BUNDLE_FILE = "run.bundle";
@@ -178,17 +181,23 @@ function checkCommitSha(value) {
   if (!COMMIT_SHA.test(value)) refuse();
 }
 
-function checkBundleRef(ref) {
-  if (!ref.startsWith("refs/")) refuse();
-  checkRevision(ref);
-  if (ref.endsWith("/") || ref.includes("//")) refuse();
+export function isBranchName(name) {
+  return name.length > 0 && name.length <= MAX_BRANCH_LENGTH &&
+    name !== "@" && !name.startsWith("-") && !name.endsWith(".") &&
+    !hasControlCharacter(name) && !BRANCH_FORBIDDEN.test(name) &&
+    !name.includes("..") && !name.includes("@{") &&
+    name.split("/").every((part) =>
+      part !== "" && !part.startsWith(".") && !part.endsWith(".lock")
+    );
+}
+
+export function isBranchRef(ref) {
+  return ref.startsWith(BRANCH_REF_PREFIX) &&
+    isBranchName(ref.slice(BRANCH_REF_PREFIX.length));
 }
 
 function checkBranchRef(ref) {
-  checkSnapshotRevision(ref);
-  if (ref.endsWith(".lock") || ref.includes("/.") || ref.includes("/-")) {
-    refuse();
-  }
+  if (!isBranchRef(ref)) refuse();
 }
 
 function checkRevision(revision) {
@@ -338,15 +347,14 @@ function operation(name, directory, operands) {
         `${directory}/${BUNDLE_FILE}`,
       ]);
     case "fetch-bundle":
-      requireCount(operands, (n) => n === 1);
-      checkBundleRef(operands[0]);
+      requireCount(operands, (n) => n === 0);
       return localGit(directory, [
         "fetch",
         "--quiet",
         "--no-tags",
         "--",
         `${directory}/${BUNDLE_FILE}`,
-        `${operands[0]}:${CANDIDATE_REF}`,
+        `${CANDIDATE_REF}:${CANDIDATE_REF}`,
       ], "file");
     case "ls-remote-auth": {
       requireCount(operands, (n) => n === 3);
