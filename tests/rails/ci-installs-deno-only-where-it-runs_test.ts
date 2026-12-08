@@ -1,11 +1,13 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { parse } from "yaml";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 
 type Workflow = { jobs: Record<string, { steps?: { uses?: string }[] }> };
 
-Deno.test("only the CI jobs that still start Deno install it", async () => {
+test("only the CI jobs that still start Deno install it", async () => {
   const workflow = parse(
-    await Deno.readTextFile(".github/workflows/ci.yml"),
+    await readFile(".github/workflows/ci.yml", "utf8"),
   ) as Workflow;
   const installing = Object.entries(workflow.jobs)
     .filter(([, job]) =>
