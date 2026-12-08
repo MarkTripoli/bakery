@@ -83,6 +83,8 @@ function rejectingAuth(
     reauthenticate: rejecting,
     passkey: {
       generateRegisterOptions: rejecting,
+      generateAuthenticateOptions: rejecting,
+      verifyAuthentication: rejecting,
       verifyRegistration: rejecting,
       listUserPasskeys: rejecting,
       updatePasskey: rejecting,

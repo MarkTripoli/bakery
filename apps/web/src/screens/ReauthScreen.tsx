@@ -3,7 +3,7 @@ import { RouterLink } from "../app/router-link.tsx";
 import type { SecurityFailure } from "../app/security-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 import { PasswordNotSetNotice } from "./password-not-set.tsx";
 import {
   isDisconnected,
@@ -40,7 +40,7 @@ export type ReauthScreenProps = {
  */
 export function ReauthScreen(props: ReauthScreenProps) {
   const { locale, translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
   const { async, failure } = props;
   const failed = failure !== null && failure.kind !== "offline" &&
     failure.kind !== "passwordNotSet";
@@ -77,8 +77,7 @@ export function ReauthScreen(props: ReauthScreenProps) {
     );
   return (
     <UI.AuthEntry
-      variant="brand"
-      {...brand}
+      {...entry}
     >
       <UI.AuthHeading
         description={translate("settings.reauth.description")}

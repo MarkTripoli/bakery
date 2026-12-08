@@ -365,6 +365,20 @@
   border-block-start: var(--border-default) solid var(--border-hairline);
   margin: var(--space-0);
 }
+.ui-divider--labelled {
+  align-items: center;
+  border-block-start: var(--border-none);
+  color: var(--ink-muted);
+  display: flex;
+  font: var(--text-small);
+  gap: var(--space-2-5);
+}
+.ui-divider--labelled::before,
+.ui-divider--labelled::after {
+  border-block-start: var(--border-default) solid var(--border-hairline);
+  content: "";
+  flex: 1;
+}
 .ui-divider--vertical {
   align-self: stretch;
   border-block-start: var(--border-none);

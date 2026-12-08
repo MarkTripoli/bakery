@@ -3,7 +3,7 @@ import * as UI from "@bakery/ui";
 import { scopeCopy } from "../app/connected-clients.ts";
 import type { ConsentOrganization } from "../app/connected-clients.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 import { isDisconnected } from "./security-async.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
@@ -61,7 +61,7 @@ const ROLE_KEY: Readonly<Record<ConsentOrganization["role"], MessageKey>> = {
  */
 export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
   const {
     async,
     clientName,
@@ -118,7 +118,7 @@ export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
 
   if (state !== "default") {
     return (
-      <UI.AuthEntry {...brand} context={context} variant="context">
+      <UI.AuthEntry {...entry} context={context}>
         <UI.AuthHeading
           data-testid={`consent-${state}`}
           description={translate(
@@ -271,7 +271,7 @@ export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
     );
 
   return (
-    <UI.AuthEntry {...brand} context={context} variant="context">
+    <UI.AuthEntry {...entry} context={context}>
       <UI.AuthHeading
         data-testid="consent-request"
         description={refused

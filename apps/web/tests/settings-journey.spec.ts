@@ -799,7 +799,7 @@ async function inviteAndRegisterDeveloper(
   });
   await expect(page.getByTestId("invitation-authenticated")).toBeVisible();
   await page.getByTestId("invitation-accept").click();
-  await expect(page.getByTestId("invitation-accepted")).toBeVisible();
+  await expect(page.getByTestId("invitation-joined")).toBeVisible();
   await page.getByTestId("invitation-open-organization").click();
   await expect(page).toHaveURL("/");
   return { context, page };
