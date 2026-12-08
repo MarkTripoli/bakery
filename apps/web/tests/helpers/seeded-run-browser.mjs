@@ -222,7 +222,9 @@ async function proveIntake(page, baseUrl, organizationId) {
     await page.keyboard.press("Escape");
     await search.waitFor({ state: "hidden" });
   }
-  await page.getByRole("link", { name: title, exact: true }).click();
+  await page.getByRole("link", { name: title }).and(
+    page.locator(`a[href$="/tasks/${task.id}"]`),
+  ).click();
   await expect(page).toHaveURL(`${baseUrl}/tasks/${task.id}`);
   assert.equal(
     await page.evaluate(() =>
