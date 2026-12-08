@@ -750,7 +750,7 @@ Deno.test("the package never elevates, evals, shells out beyond its read-only pr
       );
       assertMatch(
         source,
-        /\["sudo", "sh", "-c", linuxLinkScript\(binding, host\.root(?:, \w+)?\)\]/,
+        /\[\s*"sudo",\s*"sh",\s*"-c",\s*linuxLinkScript\(\s*binding,\s*host\.root,\s*host\.node(?:,\s*\w+)?,?\s*\),?\s*\]/,
         `${name}: the one sudo runs only the service link script`,
       );
     } else {

@@ -1,5 +1,7 @@
 import { test } from "node:test";
-import { assert, assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
+import { Buffer } from "node:buffer";
+import { LinkStepFailed } from "../../packages/worker-bootstrap/src/link.ts";
 import { execFile } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -10,6 +12,7 @@ import { promisify } from "node:util";
 import {
   BootstrapError,
   boundedDownload,
+  installForLink,
   installFromOrigin,
   meetsNodeRequirement,
   type ReleaseConfig,
@@ -205,6 +208,8 @@ test("the signing script's manifest installs from the GitHub releases layout und
     const configPath = join(dir, "release-config.ts");
     await writeReleaseConfig(
       [
+        "--release",
+        "1.2.3",
         "--repository",
         "MarkTripoli/bakery",
         "--protocol",
@@ -219,6 +224,7 @@ test("the signing script's manifest installs from the GitHub releases layout und
       RELEASE_CONFIG: ReleaseConfig;
     };
     assertEquals(RELEASE_CONFIG, {
+      release: "1.2.3",
       origin: { kind: "github-releases", repository: "MarkTripoli/bakery" },
       trustRoot: [{
         keyId: releaseKeyId(key.publicKey),
@@ -272,6 +278,7 @@ test("the key id is derived from the public key alone and a config can trust two
   assert(/^release-[0-9a-f]{16}$/.test(releaseKeyId(first.publicKey)));
   assert(releaseKeyId(first.publicKey) !== releaseKeyId(second.publicKey));
   const source = releaseConfigSource({
+    release: "1.2.3",
     repository: "MarkTripoli/bakery",
     publicKeys: [first.publicKey, second.publicKey],
     protocol: 2,
@@ -370,5 +377,89 @@ test("setup and link need Node.js 24 or newer", () => {
   }
   for (const version of ["22.12.0", "v23.9.0", "2.9.8", "", "x.1.2", "24"]) {
     assert(!meetsNodeRequirement(version), version);
+  }
+});
+
+test("link in a release build installs that release once and says plainly when it cannot", async () => {
+  const key = testSigningKey();
+  const dir = await mkdtemp(join(tmpdir(), "bakery-link-release-"));
+  try {
+    const artifact = join(dir, FILE);
+    await writeFile(artifact, BODY);
+    const out = join(dir, "manifest.json");
+    await signReleaseManifest(
+      [
+        ...["--release", "1.2.3", "--target", "linux-x64"],
+        ...["--artifact", artifact, "--out", out],
+        ...["--protocol-min", "2", "--protocol-max", "2"],
+        ...["--state-format", "1", "--valid-days", "90"],
+      ],
+      {
+        RELEASE_MANIFEST_SIGNING_KEY: key.pem,
+        RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey,
+      },
+      NOW,
+    );
+    const manifest = await readFile(out, "utf8");
+    const config: ReleaseConfig = {
+      release: "1.2.3",
+      origin: { kind: "github-releases", repository: "MarkTripoli/bakery" },
+      trustRoot: [{
+        keyId: releaseKeyId(key.publicKey),
+        publicKey: key.publicKey,
+      }],
+      protocol: 2,
+      stateFormat: 1,
+    };
+    const published = network((url) =>
+      new Response(url.endsWith("/manifest.json") ? manifest : BODY)
+    );
+    const root = join(dir, "root");
+    const link = (
+      at: string,
+      fake: { fetch: typeof fetch },
+      built: ReleaseConfig,
+    ) =>
+      installForLink({
+        root: at,
+        host: { config: built, platform: "linux", arch: "x64" },
+        fetch: fake.fetch,
+        now: NOW,
+      });
+    await link(root, published, config);
+    assertEquals(
+      await readFile(join(root, "current", "bakery-worker")),
+      Buffer.from(BODY),
+    );
+    assertEquals(published.urls, [
+      `${GITHUB}${BASE}/manifest.json`,
+      `${GITHUB}${BASE}/${FILE}`,
+    ]);
+    await link(root, published, config);
+    assertEquals(published.urls.length, 2);
+
+    const missing = network(() => new Response("no", { status: 404 }));
+    const empty = join(dir, "empty");
+    const failed = await assertRejects(
+      () => link(empty, missing, config),
+      LinkStepFailed,
+    );
+    assertEquals(failed.log, join(empty, "install.log"));
+    assert(
+      (await readFile(failed.log, "utf8")).startsWith(
+        "ARTIFACT_DOWNLOAD_INTERRUPTED: ",
+      ),
+    );
+
+    const unbuilt = network(() => new Response(BODY));
+    const { release: _, ...withoutRelease } = config;
+    const refused = await assertRejects(
+      () => link(join(dir, "none"), unbuilt, withoutRelease),
+      LinkStepFailed,
+    );
+    assert(refused.message.includes("no release to install from"));
+    assertEquals(unbuilt.urls, []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

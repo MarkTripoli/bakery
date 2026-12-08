@@ -1,6 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
+import { isRepository } from "../src/bootstrap.ts";
+import { isExactRelease } from "../src/manifest.ts";
 import {
   argument,
   integerArgument,
@@ -9,7 +11,6 @@ import {
   ReleaseSigningError,
 } from "./release-signing.ts";
 
-const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const DEFAULT_OUTPUT = join(
   new URL("..", import.meta.url).pathname,
   "src/release-config.ts",
@@ -21,10 +22,15 @@ export async function writeReleaseConfig(
   output = DEFAULT_OUTPUT,
 ): Promise<string> {
   const repository = argument(args, "repository");
-  if (!REPOSITORY.test(repository) || repository.includes("..")) {
+  if (!isRepository(repository)) {
     throw new ReleaseSigningError("--repository must be owner/name.");
   }
+  const release = argument(args, "release");
+  if (!isExactRelease(release)) {
+    throw new ReleaseSigningError("--release must be an exact version.");
+  }
   const source = releaseConfigSource({
+    release,
     repository,
     publicKeys: parsePublicKeys(env.RELEASE_MANIFEST_PUBLIC_KEY ?? ""),
     protocol: integerArgument(args, "protocol"),

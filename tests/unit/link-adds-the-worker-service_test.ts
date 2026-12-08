@@ -27,6 +27,7 @@ const BINDING: PairingBinding = {
 };
 
 const SOURCE = "/home/ana/.local/share/bakery-worker";
+const NODE = "/usr/local/bin/node";
 
 function fakeRunner(codes: number[] = [], existing: readonly string[] = []) {
   const runs: (readonly string[])[] = [];
@@ -64,7 +65,7 @@ function fakeRunner(codes: number[] = [], existing: readonly string[] = []) {
 }
 
 test("the Linux service is one sudo script: account, root, worker, settings, unit, start", () => {
-  const script = linuxLinkScript(BINDING, SOURCE);
+  const script = linuxLinkScript(BINDING, SOURCE, NODE);
   const lines = script.split("\n");
   assertEquals(lines[0], "set -eu");
   assert(
@@ -93,6 +94,15 @@ test("the Linux service is one sudo script: account, root, worker, settings, uni
     ),
   );
   assert(script.includes("BAKERY_SERVER_URL=https://bakery.example"));
+  assert(script.includes(`BAKERY_NODE=${NODE}`));
+  const check = lines.indexOf(
+    `runuser -u bakery-worker -- '${NODE}' --version >/dev/null 2>&1 || exit 69`,
+  );
+  assert(check > 0);
+  assert(
+    check < lines.findIndex((line) => line.startsWith("install --directory")),
+    "an unusable node stops the script before anything is written",
+  );
   assert(
     script.includes("BAKERY_WORKER_STATE_DIR=/var/lib/bakery-worker/state"),
   );
@@ -116,12 +126,12 @@ test("the Linux service is one sudo script: account, root, worker, settings, uni
 });
 
 test("rerunning the script keeps the worker's registration", () => {
-  const script = linuxLinkScript(BINDING, SOURCE);
+  const script = linuxLinkScript(BINDING, SOURCE, NODE);
   assert(!script.includes("registration.json"));
 });
 
 test("a path with a quote stays one shell word", () => {
-  const script = linuxLinkScript(BINDING, "/home/o'neil/root");
+  const script = linuxLinkScript(BINDING, "/home/o'neil/root", NODE);
   assert(script.includes("'/home/o'\\''neil/root'/releases"));
 });
 
@@ -131,7 +141,9 @@ test("a link names no coding agent, with or without an agent in its capabilities
       { ...BINDING, capabilities },
       LINK_LINUX_ROOT,
       "bakery-worker",
+      NODE,
     );
+    assertEquals(spec.settings.BAKERY_NODE, NODE);
     assertEquals(
       Object.keys(spec.settings).filter((name) => name.includes("HARNESS")),
       [],
@@ -151,6 +163,7 @@ test("on Linux, link runs the script once under sudo and stops on a failure", as
     home: "/home/ana",
     uid: 1000,
     username: "ana",
+    node: NODE,
   }, ok.runner);
   assertEquals(ok.runs.length, 1);
   assertEquals(ok.runs[0]!.slice(0, 3), ["sudo", "sh", "-c"]);
@@ -163,6 +176,7 @@ test("on Linux, link runs the script once under sudo and stops on a failure", as
         home: "/home/ana",
         uid: 1000,
         username: "ana",
+        node: NODE,
       }, failed.runner),
     LinkStepFailed,
   );
@@ -178,6 +192,7 @@ test("on macOS, link writes the LaunchAgent and loads it in the user's session",
     home: "/Users/ana",
     uid: 501,
     username: "ana",
+    node: NODE,
   }, fake.runner);
   const expected = macLinkService(
     mac,
@@ -185,6 +200,7 @@ test("on macOS, link writes the LaunchAgent and loads it in the user's session",
     "ana",
     "/Users/ana",
     501,
+    NODE,
   );
   assertEquals(fake.directories, ["/Users/ana/Library/LaunchAgents"]);
   assertEquals(fake.files, [{
@@ -211,6 +227,7 @@ test("on macOS, link writes the LaunchAgent and loads it in the user's session",
         home: "/Users/ana",
         uid: 501,
         username: "ana",
+        node: NODE,
       }, refused.runner),
     LinkStepFailed,
   );
@@ -228,6 +245,7 @@ test("a Linux repair for another machine stops with its own words", async () => 
           home: "/home/ana",
           uid: 1000,
           username: "ana",
+          node: NODE,
         },
         fake.runner,
         "0b2d6f43-5c1e-4f8e-8d2a-7e9a1c4b2f02",
@@ -246,6 +264,7 @@ const MAC_HOST = {
   home: "/Users/ana",
   uid: 501,
   username: "ana",
+  node: NODE,
 };
 const REPAIRED = "6c1f0c1e-4b0e-4c55-9a59-3c3e8f6b1a01";
 
@@ -283,7 +302,7 @@ test("a failed macOS repair puts the old registration back, so the same command 
 });
 
 test("a Linux repair keeps the old registration set aside after the service restarts", () => {
-  const lines = linuxLinkScript(BINDING, SOURCE, REPAIRED).split("\n");
+  const lines = linuxLinkScript(BINDING, SOURCE, NODE, REPAIRED).split("\n");
   const registration = "'/var/lib/bakery-worker/state/registration.json'";
   const setAside =
     "'/var/lib/bakery-worker/state/registration.before-repair.json'";
@@ -303,5 +322,27 @@ test("a Linux repair keeps the old registration set aside after the service rest
     "the set-aside stays until a new registration exists",
   );
   assert(!lines.some((line) => line === `rm -f ${registration}`));
-  assert(!linuxLinkScript(BINDING, SOURCE).includes("registration"));
+  assert(!linuxLinkScript(BINDING, SOURCE, NODE).includes("registration"));
+});
+
+test("Linux link says plainly when the service account cannot run this Node.js", async () => {
+  const fake = fakeRunner([69]);
+  const error = await assertRejects(
+    () =>
+      startLinkedService(BINDING, {
+        target: "linux",
+        root: SOURCE,
+        home: "/home/ana",
+        uid: 1000,
+        username: "ana",
+        node: "/home/ana/.nvm/versions/node/v24.0.0/bin/node",
+      }, fake.runner),
+    LinkStepFailed,
+  );
+  assert(
+    error.message.includes(
+      "The bakery-worker account cannot run Node.js at /home/ana/.nvm/versions/node/v24.0.0/bin/node.",
+    ),
+    error.message,
+  );
 });

@@ -4,6 +4,7 @@ import type { PairingBinding } from "./pairing.ts";
 import {
   linuxLinkScript,
   macLinkService,
+  NODE_UNUSABLE_EXIT,
   REGISTRATION_SET_ASIDE,
 } from "./service-link.ts";
 
@@ -22,6 +23,7 @@ export type ServiceHost = Readonly<{
   home: string;
   uid: number | null;
   username: string;
+  node: string;
 }>;
 
 export function serviceLog(root: string): string {
@@ -39,12 +41,23 @@ export async function startLinkedService(
   const log = serviceLog(host.root);
   if (host.target === "linux") {
     const code = await runner.run(
-      ["sudo", "sh", "-c", linuxLinkScript(binding, host.root, repairOf)],
+      [
+        "sudo",
+        "sh",
+        "-c",
+        linuxLinkScript(binding, host.root, host.node, repairOf),
+      ],
       log,
     );
     if (code === REPAIR_HOST_MISMATCH_EXIT && repairOf !== null) {
       throw new LinkStepFailed(
         "This repair command is for another machine. The service was not changed.",
+        log,
+      );
+    }
+    if (code === NODE_UNUSABLE_EXIT) {
+      throw new LinkStepFailed(
+        `The bakery-worker account cannot run Node.js at ${host.node}. The service was left as it was. Install Node.js 24 or newer where every account can run it, then run the command with that Node.js.`,
         log,
       );
     }
@@ -62,6 +75,7 @@ export async function startLinkedService(
     host.username,
     host.home,
     host.uid,
+    host.node,
   );
   const registration = join(host.root, "state", "registration.json");
   const setAside = join(host.root, "state", REGISTRATION_SET_ASIDE);

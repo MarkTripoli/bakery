@@ -16,8 +16,7 @@ import {
 } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { hostname, userInfo } from "node:os";
-import { LinkStepFailed } from "./link.ts";
-import type { ReleaseConfig } from "./bootstrap.ts";
+import { installForLink, type ReleaseConfig } from "./bootstrap.ts";
 import { runBootstrap } from "./main.ts";
 import { systemProbes } from "./probes.ts";
 import { readRecord } from "./bounded-read.ts";
@@ -116,6 +115,9 @@ export async function main(
       lines.close();
     }
   };
+  const host = config === undefined
+    ? undefined
+    : { config, platform: process.platform, arch: process.arch };
   return await runBootstrap(argv, {
     defaultRoot: join(home, ".local", "share", "bakery-worker"),
     environment: process.env,
@@ -125,13 +127,16 @@ export async function main(
       ask,
       fetch,
       now: () => new Date(),
-      release: config === undefined ? undefined : {
-        config,
-        platform: process.platform,
-        arch: process.arch,
-      },
+      release: host,
     },
-    operation: { write, probes: systemProbes(target), target, home },
+    operation: {
+      write,
+      probes: systemProbes(target),
+      target,
+      home,
+      release: config?.release,
+      node: process.execPath,
+    },
     link: {
       isTerminal: process.stdin.isTTY === true,
       registeredHost: async (root) => {
@@ -155,20 +160,7 @@ export async function main(
         arch: process.arch,
         hostname: hostname(),
       },
-      install: async (root) => {
-        let installed;
-        try {
-          installed = (await lstat(join(root, "current"))).isSymbolicLink();
-        } catch {
-          installed = false;
-        }
-        if (!installed) {
-          throw new LinkStepFailed(
-            "The worker is not installed: this build has no release to install from.",
-            join(root, "install.log"),
-          );
-        }
-      },
+      install: (root) => installForLink({ root, host, fetch, now: new Date() }),
       startService: (binding, root, repairOf) =>
         startLinkedService(
           binding,
@@ -178,6 +170,7 @@ export async function main(
             home,
             uid: typeof process.getuid === "function" ? process.getuid() : null,
             username: userInfo().username,
+            node: process.execPath,
           },
           systemServiceRunner,
           repairOf,

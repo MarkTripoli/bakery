@@ -6,9 +6,6 @@ import {
   type KeyObject,
   sign,
 } from "node:crypto";
-
-export const RELEASE_REPOSITORY = "MarkTripoli/bakery";
-
 export type ReleaseTargetEntry = Readonly<{
   file: string;
   size: number;
@@ -25,6 +22,7 @@ export type ManifestInput = Readonly<{
 }>;
 
 export type ReleaseConfigInput = Readonly<{
+  release: string;
   repository: string;
   publicKeys: readonly string[];
   protocol: number;
@@ -127,6 +125,7 @@ export function releaseConfigSource(input: ReleaseConfigInput): string {
     publicKey,
   }));
   const config = {
+    release: input.release,
     origin: { kind: "github-releases", repository: input.repository },
     trustRoot,
     protocol: input.protocol,

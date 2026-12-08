@@ -92,8 +92,9 @@ export {
   systemProbes,
 } from "./probes.ts";
 export {
-  installFromOrigin,
   type GitHubReleases,
+  installForLink,
+  installFromOrigin,
   type InstallFromOriginOptions,
   type ReleaseConfig,
 } from "./bootstrap.ts";

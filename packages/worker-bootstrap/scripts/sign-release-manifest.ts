@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import process from "node:process";
+import { KNOWN_TARGETS } from "../src/manifest.ts";
 import {
   argument,
   integerArgument,
@@ -13,12 +14,6 @@ import {
 } from "./release-signing.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RELEASE_TARGETS = [
-  "linux-x64",
-  "linux-arm64",
-  "darwin-x64",
-  "darwin-arm64",
-];
 
 export async function signReleaseManifest(
   args: readonly string[],
@@ -37,7 +32,7 @@ export async function signReleaseManifest(
     );
   }
   const target = argument(args, "target");
-  if (!RELEASE_TARGETS.includes(target)) {
+  if (!(KNOWN_TARGETS as readonly string[]).includes(target)) {
     throw new ReleaseSigningError(`Unknown target ${target}.`);
   }
   const artifact = argument(args, "artifact");

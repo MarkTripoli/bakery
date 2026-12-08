@@ -1,4 +1,7 @@
+import { appendFile, lstat, mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { BootstrapError } from "./errors.ts";
+import { LinkStepFailed } from "./link.ts";
 import { boundedDownload, GITHUB_ORIGIN } from "./download.ts";
 import { installRelease, type InstallResult } from "./install.ts";
 import {
@@ -14,6 +17,7 @@ export type GitHubReleases = Readonly<{
 }>;
 
 export type ReleaseConfig = Readonly<{
+  release?: string;
   origin: string | GitHubReleases;
   /** Public keys the bootstrap trusts; a manifest signed by any other is refused. */
   trustRoot: readonly TrustedKey[];
@@ -42,6 +46,10 @@ export type InstallFromOriginOptions = Readonly<{
 
 const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 
+export function isRepository(value: string): boolean {
+  return REPOSITORY.test(value) && !value.includes("..");
+}
+
 function releaseLocation(
   origin: ReleaseConfig["origin"],
   release: string,
@@ -50,8 +58,7 @@ function releaseLocation(
     return { origin, base: `/releases/${release}` };
   }
   if (
-    origin.kind !== "github-releases" || !REPOSITORY.test(origin.repository) ||
-    origin.repository.includes("..")
+    origin.kind !== "github-releases" || !isRepository(origin.repository)
   ) throw new BootstrapError("DOWNLOAD_ORIGIN_INVALID");
   return {
     origin: GITHUB_ORIGIN,
@@ -125,4 +132,51 @@ export async function installFromOrigin(
     now: options.now,
     upgrade: options.upgrade,
   });
+}
+
+export type ReleaseHost = Readonly<{
+  config: ReleaseConfig;
+  platform: string;
+  arch: string;
+}>;
+
+async function isActivated(root: string): Promise<boolean> {
+  try {
+    return (await lstat(join(root, "current"))).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+export async function installForLink(
+  options: Readonly<{
+    root: string;
+    host: ReleaseHost | undefined;
+    fetch: typeof fetch;
+    now: Date;
+  }>,
+): Promise<void> {
+  if (await isActivated(options.root)) return;
+  const log = join(options.root, "install.log");
+  const release = options.host?.config.release;
+  if (options.host === undefined || release === undefined) {
+    throw new LinkStepFailed(
+      "The worker is not installed: this build has no release to install from.",
+      log,
+    );
+  }
+  try {
+    await installFromOrigin({
+      ...options.host,
+      root: options.root,
+      release,
+      fetch: options.fetch,
+      now: options.now,
+    });
+  } catch (error) {
+    if (!(error instanceof BootstrapError)) throw error;
+    await mkdir(options.root, { recursive: true, mode: 0o755 });
+    await appendFile(log, `${error.code}: ${error.message}\n`, { mode: 0o600 });
+    throw new LinkStepFailed(error.message, log);
+  }
 }

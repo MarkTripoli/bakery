@@ -14,6 +14,7 @@ import {
 export const LINK_LINUX_ACCOUNT = "bakery-worker";
 export const REGISTRATION_SET_ASIDE = "registration.before-repair.json";
 export const LINK_LINUX_ROOT = "/var/lib/bakery-worker";
+export const NODE_UNUSABLE_EXIT = 69;
 
 export function bindingSettings(
   binding: PairingBinding,
@@ -37,11 +38,13 @@ export function linkServiceSpec(
   binding: PairingBinding,
   root: string,
   account: string,
+  node: string,
 ): ServiceSpec {
   return {
     root,
     account,
     settings: {
+      BAKERY_NODE: node,
       ...bindingSettings(binding, root),
       BAKERY_WORKER_AGENT_WORKSPACE: harnessWorkspace(root),
     },
@@ -69,11 +72,12 @@ function fileFrom(text: string, path: string, mode: string, owner: string) {
 export function linuxLinkScript(
   binding: PairingBinding,
   sourceRoot: string,
+  node: string,
   repairOf: string | null = null,
 ): string {
   const root = LINK_LINUX_ROOT;
   const account = LINK_LINUX_ACCOUNT;
-  const spec = linkServiceSpec(binding, root, account);
+  const spec = linkServiceSpec(binding, root, account, node);
   const source = quoted(sourceRoot);
   const target = quoted(root);
   const registration = quoted(join(root, "state", "registration.json"));
@@ -95,6 +99,9 @@ export function linuxLinkScript(
     "set -eu",
     ...repairCheck,
     `id -u ${account} >/dev/null 2>&1 || useradd --system --user-group --home-dir ${target} --shell /usr/sbin/nologin ${account}`,
+    `runuser -u ${account} -- ${
+      quoted(node)
+    } --version >/dev/null 2>&1 || exit ${NODE_UNUSABLE_EXIT}`,
     `install --directory --owner ${account} --group ${account} --mode 0700 ${target} ${
       quoted(harnessWorkspace(root))
     } ${quoted(join(root, "state"))}`,
@@ -130,6 +137,7 @@ export function macLinkService(
   account: string,
   home: string,
   uid: number,
+  node: string,
 ): MacLinkService {
   const plistPath = join(
     home,
@@ -139,7 +147,7 @@ export function macLinkService(
   );
   return {
     plistPath,
-    plist: renderLaunchAgent(linkServiceSpec(binding, root, account)),
+    plist: renderLaunchAgent(linkServiceSpec(binding, root, account, node)),
     commands: [
       ["launchctl", "bootout", `gui/${uid}/${MACOS_LABEL}`],
       ["launchctl", "bootstrap", `gui/${uid}`, plistPath],
