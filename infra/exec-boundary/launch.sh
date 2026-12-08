@@ -212,7 +212,7 @@ fi
 if ! "$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" > /dev/null 2>&1; then
   restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
   if [ -r "$restriction" ] && [ "$(< "$restriction")" = 1 ]; then
-    refuse "trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server (run once on the host from the checkout: sudo apparmor_parser -r infra/exec-boundary/apparmor/bakery-server) and start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)"
+    refuse "trial run failed; this host restricts user namespaces: install and load the AppArmor profile bakery-server persistently (sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server), then start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)"
   fi
   refuse "trial run failed"
 fi
