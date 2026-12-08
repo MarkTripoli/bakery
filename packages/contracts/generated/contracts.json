@@ -90325,9 +90325,9 @@
               "description": "Reference to the plan artifact version produced by the preceding step (task.brief in the fixed coding preset) that the implement step follows when making its code changes."
             },
             "instructions": {
-              "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
+              "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 32000 characters.",
               "type": "string",
-              "maxLength": 4000
+              "maxLength": 32000
             },
             "phase": {
               "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
@@ -223673,9 +223673,9 @@
                       "description": "Reference to the plan artifact version produced by the preceding step (task.brief in the fixed coding preset) that the implement step follows when making its code changes."
                     },
                     "instructions": {
-                      "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
+                      "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 32000 characters.",
                       "type": "string",
-                      "maxLength": 4000
+                      "maxLength": 32000
                     },
                     "phase": {
                       "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
@@ -355095,9 +355095,9 @@
           "description": "Reference to the plan artifact version produced by the preceding step (task.brief in the fixed coding preset) that the implement step follows when making its code changes."
         },
         "instructions": {
-          "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
+          "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 32000 characters.",
           "type": "string",
-          "maxLength": 4000
+          "maxLength": 32000
         },
         "phase": {
           "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
@@ -488787,9 +488787,9 @@
                   "description": "Reference to the plan artifact version produced by the preceding step (task.brief in the fixed coding preset) that the implement step follows when making its code changes."
                 },
                 "instructions": {
-                  "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
+                  "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 32000 characters.",
                   "type": "string",
-                  "maxLength": 4000
+                  "maxLength": 32000
                 },
                 "phase": {
                   "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",

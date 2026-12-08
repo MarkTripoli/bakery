@@ -466,7 +466,9 @@ Deno.test("multi-byte descriptions at the character limit are admitted with inpu
       } else {
         assert(instructions.length > 4_000);
         assert(instructions.endsWith("\n[truncated]"));
-        assert(whole.startsWith(instructions.slice(0, -"\n[truncated]".length)));
+        assert(
+          whole.startsWith(instructions.slice(0, -"\n[truncated]".length)),
+        );
       }
       assertEquals(row.rows[0].description, description);
     }
