@@ -144,7 +144,7 @@ export function AppShell(
             >
               {skipLink}
               {sidebar}
-              {resizable
+              {resizable && !resizable.size.minimized
                 ? (
                   <PaneHandle
                     label={resizable.resizeLabel}

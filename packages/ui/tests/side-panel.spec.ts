@@ -12,13 +12,27 @@ function openPanels(page: Page, context: string) {
 
 test("panels beside the content offer a grip and a minimize button", async ({ page }) => {
   await openPanels(page, "desktop-light-fine");
-  await expect(page.getByRole("separator")).toHaveCount(3);
+  await expect(page.getByRole("separator")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /^Minimize/ })).toHaveCount(2);
+  await page.getByRole("separator", { name: /Resize Task details/ }).press(
+    "Enter",
+  );
+  await expect(page.getByRole("separator")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Show Task details" }))
+    .toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("separator")).toHaveCount(2);
   const open = page.getByRole("complementary").first();
-  const heading = (await open.getByText("Task details").boundingBox())!;
-  const body = (await open.getByText("Plan revision 3 needs your approval.")
-    .boundingBox())!;
-  expect(heading.x).toBeCloseTo(body.x, 0);
+  const textStart = (text: string) =>
+    open.getByText(text).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().x;
+    });
+  expect(await textStart("Task details")).toBeCloseTo(
+    await textStart("Plan revision 3 needs your approval."),
+    0,
+  );
   const strip = (await page.getByRole("complementary").last().boundingBox())!;
   const rem = await page.locator(".ui-side-panel").first().evaluate((panel) =>
     parseFloat(getComputedStyle(document.documentElement).fontSize) *

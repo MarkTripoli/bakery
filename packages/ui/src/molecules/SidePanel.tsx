@@ -58,6 +58,7 @@ export function SidePanel(
     <span className="ui-side-panel__toggle">
       <IconButton
         aria-expanded={!minimized}
+        data-pane-toggle=""
         label={marked ? `${action}. ${needsYou}` : action}
         onClick={() => onSizeChange({ width, minimized: !minimized })}
         title={action}
@@ -89,7 +90,7 @@ export function SidePanel(
         {side === "end" ? toggle : null}
       </div>
       <div className="ui-side-panel__body" hidden={minimized}>{children}</div>
-      {beside
+      {beside && !minimized
         ? (
           <PaneHandle
             label={labels.resize}

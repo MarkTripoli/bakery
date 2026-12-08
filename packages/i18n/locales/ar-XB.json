@@ -9811,5 +9811,6 @@
   "tasks.timeline.step.review": "⟪Review⟫",
   "tasks.timeline.step.fixFindings": "⟪Fix findings⟫",
   "tasks.timeline.step.checkAgain": "⟪Check again⟫",
-  "tasks.timeline.step.reviewAgain": "⟪Review again⟫"
+  "tasks.timeline.step.reviewAgain": "⟪Review again⟫",
+  "shell.navigation.resizeSidebar": "⟪Resize the navigation⟫"
 }

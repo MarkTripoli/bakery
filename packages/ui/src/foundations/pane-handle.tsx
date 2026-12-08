@@ -49,11 +49,10 @@ export function PaneHandle(
 ) {
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const handle = event.currentTarget;
-    const panel = handle.parentElement!;
     const growth = growthOf(handle, side);
     const unit = remInPixels(handle);
     const from = event.clientX;
-    const start = size.minimized ? panel.offsetWidth / unit : size.width;
+    const start = size.width;
     handle.setPointerCapture(event.pointerId);
     const move = (next: globalThis.PointerEvent) =>
       onSizeChange(
@@ -78,6 +77,10 @@ export function PaneHandle(
     );
     if (!next) return;
     event.preventDefault();
+    if (next.minimized) {
+      event.currentTarget.parentElement!
+        .querySelector<HTMLElement>("[data-pane-toggle]")?.focus();
+    }
     onSizeChange(next);
   };
 

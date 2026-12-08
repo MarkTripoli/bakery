@@ -520,6 +520,8 @@ function ShellSidebar(
       collapse={onCollapseToggle
         ? (
           <UI.IconButton
+            aria-expanded={!compact}
+            data-pane-toggle=""
             label={translate(
               compact
                 ? "shell.navigation.expandSidebar"
