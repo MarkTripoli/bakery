@@ -1,3 +1,5 @@
+import { writeFile, chmod } from "node:fs/promises";
+
 /**
  * Stub launchers for the probe's server-side tests (#437 slice 2).
  *
@@ -14,8 +16,6 @@
  */
 
 /** The sealed answer: the sandbox cut the worker off, which is what we want. */
-import { writeFile, chmod } from "node:fs/promises";
-
 export const SEALED =
   '{"selfTest":"network","reachable":false,"detail":"PermissionDenied"}';
 
