@@ -1054,6 +1054,34 @@ function freeformResult(
   };
 }
 
+test("a Claude session without a version says so", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-version-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}"}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  const detail = String((outcome.fault as Record<string, unknown>).detail);
+  assert(detail.includes("no Claude Code version"), detail);
+});
+
+test("a Claude freeform session that exits non-zero names the code", async () => {
+  const { outcome } = await freeformRun(
+    [INIT, assistant("partial"), resultLine(), "exit 7"].join("\n"),
+  );
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  const detail = String((outcome.fault as Record<string, unknown>).detail);
+  assert(detail.includes("claude exited with code 7"), detail);
+});
+
 test("Claude freeform answers the prompt with read tools only and publishes the answer", async () => {
   const run = await freeformRun(
     [INIT, assistant("thinking"), assistant("the final answer"), resultLine()]
