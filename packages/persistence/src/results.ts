@@ -1,4 +1,5 @@
 import { StandardError } from "@bakery/contracts/http";
+import type { BillingConfig } from "@bakery/contracts/contracts";
 import type { PgTransactionClient } from "./postgres.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { appendAttemptEvent } from "./event-journal.ts";
@@ -42,6 +43,7 @@ export type ResultJob = {
   cancelRequestedAt: Date | string | null;
   currentFence: string | number;
   installationReservationId: string | null;
+  billing: BillingConfig | null;
   status: string;
 };
 
@@ -215,6 +217,7 @@ export function createResultsRepository(
                 job.cancel_requested_at as "cancelRequestedAt",
                 job.current_fence as "currentFence",
                 job.installation_reservation_id as "installationReservationId",
+                job.billing,
                 job.status
            from bakery.jobs job
            left join bakery.run_steps step

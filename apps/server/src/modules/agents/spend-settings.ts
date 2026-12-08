@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
-import { appendAudit } from "@bakery/persistence";
+import { appendAudit, lockSpendLimitsForChange } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 
@@ -35,6 +35,7 @@ export async function putSpendSettings(
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
+  await lockSpendLimitsForChange(transaction, organizationId);
   const stored = await storedSettings(transaction, organizationId, {
     lock: true,
   });

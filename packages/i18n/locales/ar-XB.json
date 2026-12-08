@@ -9828,5 +9828,7 @@
   "tasks.fileViewer.tooLarge": "⟪This file is over 8 MiB, too large to download here.⟫",
   "tasks.fileViewer.openPage": "⟪Open the file page⟫",
   "tasks.run.outcome.quota.descriptionResets": "⟪The account's usage limit is reached. It resets {time}. Wait, or choose another agent for this repository, then start a new run.⟫",
-  "tasks.run.outcome.quota.description": "⟪The account's usage limit is reached. Wait, or choose another agent for this repository, then start a new run.⟫"
+  "tasks.run.outcome.quota.description": "⟪The account's usage limit is reached. Wait, or choose another agent for this repository, then start a new run.⟫",
+  "batches.meter.spend.noLimit": "⟪No spend limit⟫",
+  "batches.start.limits.spendHelpOptional": "⟪Optional. Up to $4,000⟫"
 }

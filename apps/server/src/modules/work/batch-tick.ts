@@ -386,7 +386,9 @@ async function superviseOne(
       continueMode: batch.continueMode as StepBatch["continueMode"],
       maxIssues: batch.maxIssues,
       maxHours: batch.maxHours,
-      maxSpendMicroUsd: parseMicroUsd(batch.maxSpendUsd, "max_spend"),
+      maxSpendMicroUsd: batch.maxSpendUsd === null
+        ? null
+        : parseMicroUsd(batch.maxSpendUsd, "max_spend"),
       startedAt: new Date(batch.startedAt),
       stopCancelledCurrent: batch.stopCancelledCurrent,
       nextApproved: locked.rows[0].nextApproved,

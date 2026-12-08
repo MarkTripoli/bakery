@@ -8,6 +8,7 @@ import {
   nextAggregateVersion,
   spendLimitsEnforced,
 } from "@bakery/persistence";
+import type { PgTransactionClient } from "../../platform/database.ts";
 import { postgresErrorCode } from "../../platform/postgres-errors.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
@@ -101,6 +102,7 @@ type JobRow = {
   cancel_requested_at: Date | string | null;
   billing: Record<string, unknown> | null;
   agent_config: Record<string, unknown> | null;
+  input: Record<string, unknown> | null;
   installation_reservation_id: string | null;
 };
 
@@ -118,6 +120,20 @@ function pinOf(billing: Record<string, unknown>): Pin {
     billingRoute: billing.billingRoute as Pin["billingRoute"],
     billingAccountId: String(billing.billingAccountId),
   };
+}
+
+async function billingIdentityOf(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  route: RouteRow,
+): Promise<string> {
+  const account = (await transaction.query<{ billing_identity: string }>(
+    `select billing_identity from bakery.model_provider_accounts
+      where organization_id = $1 and id = $2`,
+    [organizationId, route.provider_account_id],
+  )).rows[0];
+  if (!account) throw refuse("step_not_pinned_to_route");
+  return account.billing_identity;
 }
 
 export async function admitRouteContinuation(
@@ -149,7 +165,7 @@ export async function admitRouteContinuation(
   )).rows;
   const jobs = (await transaction.query<JobRow>(
     `select j.id, j.status, j.current_fence, j.max_attempts,
-            j.cancel_requested_at, j.billing, j.agent_config,
+            j.cancel_requested_at, j.billing, j.agent_config, j.input,
             j.installation_reservation_id
        from bakery.jobs as j
        join bakery.run_steps as s
@@ -214,11 +230,14 @@ export async function admitRouteContinuation(
   //    offer is stale.
   const moving = jobs.filter((job) => {
     if (TERMINAL_JOB_STATUSES.includes(job.status)) return false;
+    if (job.agent_config?.harness !== source.harness) return false;
     const billing = job.billing;
-    if (billing === null) return false;
+    if (billing === null) {
+      return source.billing_route === "subscription" &&
+        job.input?.model === source.model;
+    }
     return billing.provider === source.provider &&
       billing.model === source.model &&
-      job.agent_config?.harness === source.harness &&
       jobBillingRoute(source.billing_route) === billing.billingRoute;
   });
   if (moving.length === 0) throw refuse("step_not_pinned_to_route");
@@ -242,7 +261,11 @@ export async function admitRouteContinuation(
   const needsPrice = enforced ||
     moving.some((job) => job.installation_reservation_id !== null);
   const pricing = await readRoutePricing(transaction, organizationId, target);
-  if (pricing === null || (needsPrice && pricing.snapshot === null)) {
+  if (
+    pricing === null || (needsPrice && pricing.snapshot === null) ||
+    (pricing.billingRoute !== "subscription" &&
+      moving.some((job) => job.billing === null))
+  ) {
     throw refuse("target_pricing_unavailable");
   }
   const { billingRoute: targetRoute, account, snapshot } = pricing;
@@ -326,8 +349,19 @@ export async function admitRouteContinuation(
       : { pricingMetadataSnapshot: snapshot.pricing_metadata_snapshot }),
   });
   const firstPlan = plans[0]!;
-  const previousPin = pinOf(firstPlan.job.billing!);
-  const newPin = pinOf(newPinFor(firstPlan.job.billing!));
+  const newPin = pinOf(newPinFor(firstPlan.job.billing ?? {}));
+  const previousPin = firstPlan.job.billing === null
+    ? {
+      provider: source.provider,
+      model: source.model,
+      billingRoute: "subscription" as const,
+      billingAccountId: await billingIdentityOf(
+        transaction,
+        organizationId,
+        source,
+      ),
+    }
+    : pinOf(firstPlan.job.billing);
   if (
     previousPin.provider === newPin.provider &&
     previousPin.model === newPin.model &&
@@ -360,7 +394,17 @@ export async function admitRouteContinuation(
       );
       if (requeued.rowCount !== 1) throw refuse("spend_in_flight");
     }
-    const billing = newPinFor(job.billing!);
+    if (job.billing === null) {
+      await transaction.query(
+        `update bakery.jobs
+            set input = jsonb_set(input, '{model}', to_jsonb($3::text)),
+                updated_at = clock_timestamp(), version = version + 1
+          where organization_id = $1 and id = $2`,
+        [organizationId, job.id, target.model],
+      );
+      continue;
+    }
+    const billing = newPinFor(job.billing);
     if (intentId !== null) {
       const intentUpdated = await transaction.query(
         `update bakery.budget_action_intents

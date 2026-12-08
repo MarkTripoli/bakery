@@ -121,7 +121,6 @@ export function BatchStartPage() {
       }));
   }, [moveOn, left, navigate]);
 
-  // The issues a batch would take and the least it can spend, read for the chosen repository.
   const startable = useQuery(
     batchStartableQueryOptions(api, scope, form.repositoryId),
   );
@@ -145,7 +144,8 @@ export function BatchStartPage() {
     ? null
     : startableView(startable.data);
 
-  const errors = validateStart(form, smallest);
+  const spendRequired = startable.data?.spendRequired ?? false;
+  const errors = validateStart(form, smallest, spendRequired);
   const shown = attempted ? errors : {};
   const change = (patch: Partial<StartForm>) => {
     setTyped((current) => ({ ...current, ...patch }));
@@ -159,7 +159,7 @@ export function BatchStartPage() {
   const start = useMutation({
     mutationKey: ["batches.create"],
     mutationFn: async () => {
-      const input = startBody(form);
+      const input = startBody(form, spendRequired);
       if (input === null) throw new Error("form is not valid");
       const result = await api.batches.create({
         organizationId: scope.organizationId as string,
@@ -178,8 +178,9 @@ export function BatchStartPage() {
     onError: (error) => {
       const refused = createRefusal(error);
       setRefusal(refused);
-      // The server judged the amount against its own smallest: read that again.
-      if (refused === "spendLow") void startable.refetch();
+      if (refused === "spendLow" || refused === "spendRequired") {
+        void startable.refetch();
+      }
     },
   });
 
@@ -243,6 +244,8 @@ export function BatchStartPage() {
       shown.maxSpend as never,
       { amount: smallestText ?? "" },
     )
+    : refusal === "spendRequired"
+    ? translate(CREATE_REFUSAL_KEY[refusal] as never)
     : refusalAtSpend
     ? translate(
       (smallestText === null
@@ -754,7 +757,9 @@ export function BatchStartPage() {
               <UI.Field
                 htmlFor="batch-maxSpend"
                 label={translate("batches.start.limits.spend" as never)}
-                hint={smallestText === null
+                hint={!spendRequired
+                  ? translate("batches.start.limits.spendHelpOptional" as never)
+                  : smallestText === null
                   ? translate("batches.start.limits.spendHelp" as never)
                   : translate(
                     "batches.start.limits.spendHelpFrom" as never,
@@ -777,7 +782,8 @@ export function BatchStartPage() {
                 </UI.Inline>
               </UI.Field>
             </UI.Inline>
-            {smallestText === null || spendProblem !== undefined
+            {!spendRequired || smallestText === null ||
+                spendProblem !== undefined
               ? null
               : (
                 <UI.Text variant="hint">

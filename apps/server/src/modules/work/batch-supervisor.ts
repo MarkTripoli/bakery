@@ -27,7 +27,7 @@ export type StepBatch = Readonly<{
   continueMode: "carry_on" | "ask_first";
   maxIssues: number;
   maxHours: number;
-  maxSpendMicroUsd: bigint;
+  maxSpendMicroUsd: bigint | null;
   startedAt: Date;
   stopCancelledCurrent: boolean;
   nextApproved: boolean;
@@ -102,7 +102,10 @@ export function limitReached(
     world.now.getTime() - batch.startedAt.getTime() >=
       batch.maxHours * MS_PER_HOUR
   ) return "time_exhausted";
-  if (world.spentMicroUsd >= batch.maxSpendMicroUsd) return "spend_exhausted";
+  if (
+    batch.maxSpendMicroUsd !== null &&
+    world.spentMicroUsd >= batch.maxSpendMicroUsd
+  ) return "spend_exhausted";
   return null;
 }
 

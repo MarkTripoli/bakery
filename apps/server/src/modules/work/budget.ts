@@ -1670,6 +1670,125 @@ export async function recordProviderUsageReceipt(
   return String(result.rows[0].id);
 }
 
+export type UsageAuthority = Readonly<{
+  organizationId: string;
+  runId: string;
+  runStepId: string;
+  attemptId: string;
+  workerHostId: string;
+  workerSessionId: string;
+  workerSessionGeneration: string;
+  fence: string;
+  resultEventId: string;
+}>;
+
+async function insertUsageRecord(
+  transaction: PgTransactionClient,
+  input: UsageAuthority & {
+    receipt: UsageReceipt;
+    canonicalDigest: string;
+    budgetReservationId: string | null;
+    provenance: "provider-authoritative" | "worker-unverified";
+  },
+): Promise<string> {
+  const { receipt } = input;
+  const usageRecordId = crypto.randomUUID();
+  await transaction.query(
+    `insert into bakery.usage_records (
+       id, organization_id, run_id, run_step_id, attempt_id,
+       worker_host_id, worker_session_id, worker_session_generation, fence,
+       result_event_id, usage_fact_id, canonical_digest, provider,
+       billing_account_id, model, billing_type, input_tokens, output_tokens,
+       cost_usd, measurement, provider_call_id, pricing_metadata_snapshot,
+       dedupe_key, occurred_at, budget_reservation_id,
+       original_input_tokens, original_output_tokens, original_cost_usd,
+       original_measurement, original_occurred_at, provenance, kind,
+       created_at, updated_at, version
+     ) values (
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+       $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
+       $27, $28, $29, $30, $31, 'model', now(), now(), 1
+     )`,
+    [
+      usageRecordId,
+      input.organizationId,
+      input.runId,
+      input.runStepId,
+      input.attemptId,
+      input.workerHostId,
+      input.workerSessionId,
+      input.workerSessionGeneration,
+      input.fence,
+      input.resultEventId,
+      receipt.usageFactId,
+      input.canonicalDigest,
+      receipt.provider,
+      receipt.billingAccountId,
+      receipt.model,
+      receipt.billingRoute,
+      receipt.inputTokens,
+      receipt.outputTokens,
+      receipt.costUsd,
+      receipt.measurement,
+      receipt.providerCallId,
+      receipt.pricingMetadataSnapshot,
+      `${input.organizationId}:${receipt.provider}:${receipt.billingAccountId}:${receipt.providerCallId}`,
+      receipt.occurredAt,
+      input.budgetReservationId,
+      receipt.inputTokens,
+      receipt.outputTokens,
+      receipt.costUsd,
+      receipt.measurement,
+      receipt.occurredAt,
+      input.provenance,
+    ],
+  );
+  return usageRecordId;
+}
+
+export async function recordUnreservedUsage(
+  transaction: PgTransactionClient,
+  options: UsageAuthority & {
+    billing: BillingConfig | null;
+    receipt: ParsedUsageReceipt;
+  },
+): Promise<void> {
+  const receipt = normalizeReceipt(options.receipt);
+  const { billing } = options;
+  if (
+    billing === null
+      ? receipt.billingRoute !== "subscription"
+      : receipt.provider !== billing.provider ||
+        receipt.billingAccountId !== billing.billingAccountId ||
+        receipt.model !== billing.model ||
+        receipt.billingRoute !== billing.billingRoute ||
+        receipt.pricingMetadataSnapshot !== billing.pricingMetadataSnapshot
+  ) conflict("usage_identity_mismatch");
+  const reused = await transaction.query(
+    `select 1 from bakery.usage_records
+      where organization_id = $1
+        and (
+          (provider = $2 and billing_account_id = $3 and provider_call_id = $4)
+          or usage_fact_id = $5
+        )`,
+    [
+      options.organizationId,
+      receipt.provider,
+      receipt.billingAccountId,
+      receipt.providerCallId,
+      receipt.usageFactId,
+    ],
+  );
+  if (reused.rows.length > 0) conflict("usage_identity_reused");
+  await insertUsageRecord(transaction, {
+    ...options,
+    receipt,
+    canonicalDigest: await budgetContentDigest({ ...options, receipt }),
+    budgetReservationId: null,
+    provenance: "worker-unverified",
+  });
+}
+
 export async function settleWorkflowAction(
   transaction: PgTransactionClient,
   options: SettleWorkflowBudgetInput,
@@ -1911,59 +2030,13 @@ async function settleWithinLockedScope(
       ],
     );
   } else {
-    usageRecordId = crypto.randomUUID();
-    await transaction.query(
-      `insert into bakery.usage_records (
-         id, organization_id, run_id, run_step_id, attempt_id,
-         worker_host_id, worker_session_id, worker_session_generation, fence,
-         result_event_id, usage_fact_id, canonical_digest, provider,
-         billing_account_id, model, billing_type, input_tokens, output_tokens,
-         cost_usd, measurement, provider_call_id, pricing_metadata_snapshot,
-         dedupe_key, occurred_at, budget_reservation_id,
-         original_input_tokens, original_output_tokens, original_cost_usd,
-         original_measurement, original_occurred_at, provenance, kind,
-         created_at, updated_at, version
-       ) values (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-         $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
-         $27, $28, $29, $30, $31, 'model', now(), now(), 1
-       )`,
-      [
-        usageRecordId,
-        options.organizationId,
-        options.runId,
-        options.runStepId,
-        options.attemptId,
-        options.workerHostId,
-        options.workerSessionId,
-        options.workerSessionGeneration,
-        options.fence,
-        options.resultEventId,
-        receipt.usageFactId,
-        canonicalDigest,
-        receipt.provider,
-        receipt.billingAccountId,
-        receipt.model,
-        receipt.billingRoute,
-        receipt.inputTokens,
-        receipt.outputTokens,
-        receipt.costUsd,
-        receipt.measurement,
-        receipt.providerCallId,
-        receipt.pricingMetadataSnapshot,
-        `${options.organizationId}:${receipt.provider}:${receipt.billingAccountId}:${receipt.providerCallId}`,
-        receipt.occurredAt,
-        intent.installationReservationId,
-        receipt.inputTokens,
-        receipt.outputTokens,
-        receipt.costUsd,
-        receipt.measurement,
-        receipt.occurredAt,
-        receipt.measurement === "unknown"
-          ? "worker-unverified"
-          : "provider-authoritative",
-      ],
-    );
+    usageRecordId = await insertUsageRecord(transaction, {
+      ...options,
+      receipt,
+      canonicalDigest,
+      budgetReservationId: intent.installationReservationId,
+      provenance: isUnknown ? "worker-unverified" : "provider-authoritative",
+    });
   }
   if (isUnknown) {
     return {

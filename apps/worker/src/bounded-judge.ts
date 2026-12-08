@@ -14,6 +14,7 @@ import {
 } from "./claude-structured-call.ts";
 import type { JobAssignment, JsonValue, UsageReceipt } from "./types.ts";
 import { requestedJobHarness } from "./harness-dispatch.ts";
+import { usageReceipt } from "./measured-usage.ts";
 
 /**
  * The bounded judge behind `evaluation.score` (#44): one model call with a
@@ -135,47 +136,12 @@ export function judgePrompt(
   ].join("\n");
 }
 
-function formatUsd(value: number): string {
-  return value.toFixed(6);
-}
-
-/**
- * The usage receipt of one judge call, against the job's pinned billing
- * policy. Identity fields come from the policy (the server settles only an
- * exact match); the figures come from the provider. No billing policy or no
- * reservation means nothing to settle, so no receipt.
- */
 export function judgeUsageReceipt(
   assignment: JobAssignment,
   usage: JudgeCallUsage,
   occurredAt: Date,
-): UsageReceipt | undefined {
-  const billing = assignment.billing;
-  if (!billing || !assignment.installationReservationId) return undefined;
-  // A subscription call has no marginal price; only an API call's reported
-  // cost is a settlement figure.
-  const cost = billing.billingRoute === "api" && usage.costUsd !== null
-    ? formatUsd(usage.costUsd)
-    : null;
-  return {
-    usageFactId: `evaluation.score:${assignment.attemptId}`,
-    providerCallId: usage.providerCallId,
-    provider: billing.provider,
-    billingAccountId: billing.billingAccountId,
-    model: billing.model,
-    billingRoute: billing.billingRoute,
-    pricingMetadataSnapshot: billing.pricingMetadataSnapshot,
-    ...(usage.inputTokens === null
-      ? {}
-      : { inputTokens: String(usage.inputTokens) }),
-    ...(usage.outputTokens === null
-      ? {}
-      : { outputTokens: String(usage.outputTokens) }),
-    ...(cost === null
-      ? { measurement: "unknown" as const }
-      : { costUsd: cost, measurement: "reported" as const }),
-    occurredAt: occurredAt.toISOString(),
-  };
+): UsageReceipt {
+  return usageReceipt(assignment, usage, usage.providerCallId, occurredAt);
 }
 
 /** What `evaluation.score` reports, plus the receipt when a call was billed. */
@@ -253,9 +219,6 @@ export async function runBoundedJudge(
     case "unavailable":
       return unscored(result.reason);
     case "timeout": {
-      // A call that ran out of time may still have been billed. Record it as
-      // unknown usage against the reservation so the budget never shows it as
-      // free; no session id came back, so the attempt names the call.
       const usage = judgeUsageReceipt(assignment, {
         providerCallId: `evaluation.score.timeout:${assignment.attemptId}`,
         inputTokens: null,
@@ -264,7 +227,7 @@ export async function runBoundedJudge(
       }, now());
       return {
         ...unscored(`the judge did not answer within ${timeLimitMs} ms`),
-        ...(usage ? { usage } : {}),
+        usage,
       };
     }
     case "failed": {
@@ -276,8 +239,9 @@ export async function runBoundedJudge(
       };
     }
   }
-  const usage = judgeUsageReceipt(assignment, result.usage, now());
-  const billed = usage ? { usage } : {};
+  const billed = {
+    usage: judgeUsageReceipt(assignment, result.usage, now()),
+  };
   const envelope = JudgeAnswerEnvelopeSchema.safeParse(result.answer);
   if (!envelope.success || envelope.data.answer === undefined) {
     return {

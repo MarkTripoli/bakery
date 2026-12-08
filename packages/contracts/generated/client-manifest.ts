@@ -35985,7 +35985,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": 1,
           "maximum": 20,
-          "description": "Stop after this many issues have been merged. Required: a batch without all three limits is refused. BatchCreate.maxIssues must be at least 1. BatchCreate.maxIssues must be at most 20."
+          "description": "Stop after this many issues have been merged. Required: a batch without it is refused. BatchCreate.maxIssues must be at least 1. BatchCreate.maxIssues must be at most 20."
         },
         "maxHours": {
           "type": "integer",
@@ -35994,9 +35994,9 @@ export const clientManifest = {
           "description": "Stop starting new issues after this many hours from the start. Checked before each new issue starts, so the issue then running finishes. BatchCreate.maxHours must be at least 1. BatchCreate.maxHours must be at most 24."
         },
         "maxSpendUsd": {
+          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it. Required while the organization enforces spend limits; leave it out for a batch with no spend limit. BatchCreate.maxSpendUsd is checked by its handler to be between 0 and 4000.",
           "type": "string",
-          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it. BatchCreate.maxSpendUsd is checked by its handler to be between 0 and 4000."
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
         "continueMode": {
           "type": "string",
@@ -36012,7 +36012,6 @@ export const clientManifest = {
         "presetId",
         "maxIssues",
         "maxHours",
-        "maxSpendUsd",
         "continueMode"
       ],
       "additionalProperties": false,
@@ -124188,9 +124187,18 @@ export const clientManifest = {
           "description": "Limit: hours before nothing new starts."
         },
         "maxSpendUsd": {
-          "type": "string",
-          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-          "description": "Limit: dollars before nothing new starts."
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+              "description": "Limit: dollars before nothing new starts; null for a batch with no spend limit."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "Batch.maxSpendUsd may be null in the safe projection."
         },
         "continueMode": {
           "type": "string",
@@ -124665,9 +124673,18 @@ export const clientManifest = {
                 "description": "Limit: hours before nothing new starts."
               },
               "maxSpendUsd": {
-                "type": "string",
-                "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                "description": "Limit: dollars before nothing new starts."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                    "description": "Limit: dollars before nothing new starts; null for a batch with no spend limit."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "Batch.maxSpendUsd may be null in the safe projection."
               },
               "continueMode": {
                 "type": "string",
@@ -125231,12 +125248,17 @@ export const clientManifest = {
             }
           ],
           "description": "BatchStartable.smallestSpendUsd may be null in the safe projection."
+        },
+        "spendRequired": {
+          "type": "boolean",
+          "description": "True while the organization enforces spend limits, so a batch needs a spend limit to start."
         }
       },
       "required": [
         "items",
         "nextCursor",
-        "smallestSpendUsd"
+        "smallestSpendUsd",
+        "spendRequired"
       ],
       "additionalProperties": false,
       "description": "The issues a batch in one repository would take now, in the order it takes them, and the smallest spend limit that can start one issue. Returned by `GET /v1/batches/startable`. `nextCursor: null` marks the last page; there are no page numbers or offsets."

@@ -1188,6 +1188,45 @@ Deno.test("batches: the smallest spend is the preset's minimum, and a start belo
     );
   }));
 
+Deno.test("batches: a spend limit is needed only when the organization enforces spend limits", () =>
+  withBatches(async (fx) => {
+    await fx.insertSource({ policy: automaticPolicy(fx) });
+    const setLimits = (enforce: boolean) =>
+      fx.owner.query(
+        `insert into bakery.organization_spend_settings (organization_id, enforce_limits)
+         values ($1, $2)
+         on conflict (organization_id) do update set enforce_limits = excluded.enforce_limits`,
+        [fx.organizationId, enforce],
+      );
+    const listed = () =>
+      createBatchStartableHandler({
+        cursorSecret: "test-secret",
+        budget: presetBudgetPolicy,
+      })(actionContext(fx), { repositoryId: fx.repositoryId } as never);
+    const create = () =>
+      createBatchHandler({ budget: presetBudgetPolicy })(actionContext(fx), {
+        repositoryId: fx.repositoryId,
+        presetId: "fixed-coding",
+        maxIssues: 2,
+        maxHours: 8,
+        continueMode: "carry_on",
+      } as never);
+
+    await setLimits(true);
+    assertEquals((await listed()).spendRequired, true);
+    const refused = await assertRejects(create);
+    assertEquals(
+      (refused as { params?: { issues?: { code: string }[] } }).params
+        ?.issues?.[0]?.code,
+      "max_spend_required",
+    );
+
+    await setLimits(false);
+    assertEquals((await listed()).spendRequired, false);
+    const accepted = await create();
+    assertEquals([accepted.state, accepted.maxSpendUsd], ["running", null]);
+  }));
+
 Deno.test("batches: the list filters by state, keeps its cursor to that filter, and each issue names its ticket", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });

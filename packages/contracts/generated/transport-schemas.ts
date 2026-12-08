@@ -14422,7 +14422,7 @@ const transportSchemas = {
             "min": 1,
             "max": 20
           },
-          "description": "Stop after this many issues have been merged. Required: a batch without all three limits is refused."
+          "description": "Stop after this many issues have been merged. Required: a batch without it is refused."
         },
         {
           "name": "maxHours",
@@ -14437,12 +14437,12 @@ const transportSchemas = {
         {
           "name": "maxSpendUsd",
           "type": "decimal",
-          "required": true,
+          "required": false,
           "bounds": {
             "min": 0,
             "max": 4000
           },
-          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it."
+          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it. Required while the organization enforces spend limits; leave it out for a batch with no spend limit."
         },
         {
           "name": "continueMode",
@@ -14456,7 +14456,7 @@ const transportSchemas = {
         }
       ],
       "rules": [
-        "all of maxIssues, maxHours, maxSpendUsd and continueMode are required",
+        "maxIssues, maxHours and continueMode are required; maxSpendUsd is required while the organization enforces spend limits",
         "one live batch per repository"
       ],
       "description": "Starts a bounded run of issues in one repository. It stops at whichever of the three limits it reaches first, and never skips a plan or merge approval the repository requires."
@@ -38658,7 +38658,8 @@ const transportSchemas = {
         "finishReason",
         "finishedAt",
         "stoppedBy",
-        "waitingOn"
+        "waitingOn",
+        "maxSpendUsd"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -38695,7 +38696,7 @@ const transportSchemas = {
         "startedBy": "The person who started it; their authority is re-checked before every issue.",
         "maxIssues": "Limit: issues to merge.",
         "maxHours": "Limit: hours before nothing new starts.",
-        "maxSpendUsd": "Limit: dollars before nothing new starts.",
+        "maxSpendUsd": "Limit: dollars before nothing new starts; null for a batch with no spend limit.",
         "continueMode": "carry_on or ask_first.",
         "state": "running, waiting (for a person), paused, stopping or finishing (the current issue ends, nothing new starts), finished or stopped.",
         "pauseReason": "Why it is paused: paused_by_person or the named finding of the supervisor; null otherwise.",
@@ -38799,7 +38800,8 @@ const transportSchemas = {
       "fields": [
         "items",
         "nextCursor",
-        "smallestSpendUsd"
+        "smallestSpendUsd",
+        "spendRequired"
       ],
       "nullableFields": [
         "nextCursor",
@@ -38808,13 +38810,15 @@ const transportSchemas = {
       "fieldTypes": {
         "items": "BatchStartableIssue[]",
         "nextCursor": "string",
-        "smallestSpendUsd": "decimal"
+        "smallestSpendUsd": "decimal",
+        "spendRequired": "boolean"
       },
       "description": "The issues a batch in one repository would take now, in the order it takes them, and the smallest spend limit that can start one issue. Returned by `GET /v1/batches/startable`. `nextCursor: null` marks the last page; there are no page numbers or offsets.",
       "fieldDescriptions": {
         "items": "The startable issues on this page, lowest issue number first.",
         "nextCursor": "Opaque cursor for the next page, or null on the last page.",
-        "smallestSpendUsd": "The least a batch's spend limit can be and still start one issue: the reservation of one mandatory path plus one repair cycle. Null when the repository cannot run work now, so no amount would start one."
+        "smallestSpendUsd": "The least a batch's spend limit can be and still start one issue: the reservation of one mandatory path plus one repair cycle. Null when the repository cannot run work now, so no amount would start one.",
+        "spendRequired": "True while the organization enforces spend limits, so a batch needs a spend limit to start."
       }
     },
     "AgentFileGrant": {

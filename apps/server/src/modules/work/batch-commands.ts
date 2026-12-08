@@ -4,6 +4,7 @@ import type { contractSchemas } from "@bakery/contracts/contracts";
 import { BatchImplementedAction } from "@bakery/contracts/implemented-actions";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { workflowPresetById } from "@bakery/contracts/workflow-presets";
+import { spendLimitsEnforced } from "@bakery/persistence";
 import { appendAudit } from "@bakery/persistence";
 import {
   type CursorBinding,
@@ -56,7 +57,7 @@ type Row = {
   started_by: string;
   max_issues: number;
   max_hours: number;
-  max_spend_usd: string;
+  max_spend_usd: string | null;
   continue_mode: string;
   state: string;
   pause_reason: string | null;
@@ -177,7 +178,9 @@ export async function loadBatch(
     startedBy: row.started_by,
     maxIssues: row.max_issues,
     maxHours: row.max_hours,
-    maxSpendUsd: formatUsd(parseMicroUsd(row.max_spend_usd, "max_spend")),
+    maxSpendUsd: row.max_spend_usd === null
+      ? null
+      : formatUsd(parseMicroUsd(row.max_spend_usd, "max_spend")),
     continueMode: row.continue_mode,
     state: row.state,
     pauseReason: row.pause_reason,
@@ -424,13 +427,6 @@ export function createBatchesListHandler(cursorSecret: string) {
   };
 }
 
-/**
- * `batches.create`. Someone who may start work (the same authority a ticket request
- * needs) starts a bounded run in a repository that is taking issues. All three limits
- * and the carry-on choice are required: the schema refuses a body without them, and
- * the amount must be above zero and at least what one issue needs to start (the preset's
- * smallest budget, read live). One live batch per repository, by the table's index.
- */
 export function createBatchHandler(
   dependencies: { budget: BudgetRuntimeConfig | undefined },
 ) {
@@ -447,9 +443,16 @@ export async function createBatch(
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
-  const spend = parseMicroUsd(input.maxSpendUsd, "max_spend");
-  if (spend <= 0n) {
+  const spend = input.maxSpendUsd === undefined
+    ? null
+    : parseMicroUsd(input.maxSpendUsd, "max_spend");
+  if (spend !== null && spend <= 0n) {
     throw unprocessable(["maxSpendUsd"], "max_spend_not_positive");
+  }
+  if (
+    spend === null && await spendLimitsEnforced(transaction, organizationId)
+  ) {
+    throw unprocessable(["maxSpendUsd"], "max_spend_required");
   }
   const repository = await transaction.query(
     `select 1 from bakery.repositories
@@ -467,21 +470,21 @@ export async function createBatch(
   if (taking.rows.length === 0) {
     throw conflict("repository_not_taking_issues");
   }
-  // Below the smallest spend that can start one issue, the batch could never start
-  // anything. When the repository cannot run work now there is no smallest amount to
-  // judge by, and the supervisor says why when it tries to start.
   const preset = workflowPresetById(input.presetId);
   if (preset === undefined) {
     throw unprocessable(["presetId"], "workflow_unknown");
   }
-  const smallest = await smallestBatchSpend(
+  const smallest = spend === null ? null : await smallestBatchSpend(
     transaction,
     organizationId,
     input.repositoryId,
     budget,
     preset,
   );
-  if (smallest !== null && spend < parseMicroUsd(smallest, "smallest_spend")) {
+  if (
+    spend !== null && smallest !== null &&
+    spend < parseMicroUsd(smallest, "smallest_spend")
+  ) {
     throw unprocessable(["maxSpendUsd"], "max_spend_below_smallest");
   }
   let id: string;
@@ -499,7 +502,7 @@ export async function createBatch(
         principalId,
         input.maxIssues,
         input.maxHours,
-        formatUsd(spend),
+        spend === null ? null : formatUsd(spend),
         input.continueMode,
       ],
     )).rows[0]!.id;

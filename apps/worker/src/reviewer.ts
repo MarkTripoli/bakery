@@ -77,6 +77,7 @@ import {
   redactionSourceDir,
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
+import { recordClaudeRun } from "./measured-usage.ts";
 
 /**
  * The independent reviewer (issue #94): the worker executor of
@@ -768,6 +769,7 @@ async function executeReview(
       args,
     });
     parser.finish();
+    recordClaudeRun(parser.state, claude.model);
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (
       run.timedOut && run.teardown !== "not-needed" &&

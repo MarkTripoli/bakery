@@ -5,7 +5,23 @@ import {
   workerFixtureCapabilities,
   workerRequest,
 } from "../helpers/worker-execution.ts";
-import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import {
+  claimAssignment,
+  postWorkerResult,
+  resultBody,
+  withWorkerFixture,
+} from "../helpers/worker-execution/scenarios.ts";
+import {
+  admitWithoutBudget,
+  seedAdmissibleRun,
+} from "../helpers/funded-model-job.ts";
+import { spendLimitsEnforced } from "../../packages/persistence/src/spend-limits.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import {
+  type ProviderRunFigures,
+  usageReceipt,
+} from "../../apps/worker/src/measured-usage.ts";
+import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import {
   admitPresetRun,
   apiCall,
@@ -186,4 +202,135 @@ Deno.test("an admin reads the spend setting, turns it on and off, and a stale ve
       [fixture.organizationId],
     );
     assertEquals(audited.rows[0]?.count, "2");
+  }, { env: presetBudgetEnv }));
+
+async function failWithUsage(
+  fixture: WorkerFixture,
+  figures: ProviderRunFigures,
+) {
+  const worker = await registeredWorker(fixture, {
+    capabilities: workerFixtureCapabilities,
+  });
+  const assignment = await claimAssignment(fixture, worker);
+  const response = await postWorkerResult(
+    fixture,
+    worker,
+    assignment,
+    {
+      ...resultBody(assignment, {
+        status: "failed",
+        fault: {
+          type: "about:blank",
+          title: "Worker execution failed",
+          status: 500,
+          detail: "usage test",
+          code: "USAGE_TEST_FAILURE",
+          requestId: crypto.randomUUID(),
+          retryable: true,
+        },
+      }),
+      usage: usageReceipt(
+        assignment as unknown as JobAssignment,
+        figures,
+        `call-${assignment.attemptId}`,
+        new Date(),
+      ),
+    },
+    crypto.randomUUID(),
+  );
+  assertEquals(response.status, 200, await response.clone().text());
+  await response.body?.cancel();
+  const recorded = await fixture.pgDatabase.query(
+    `select usage.budget_reservation_id, usage.model, usage.billing_type,
+            usage.input_tokens::text as input_tokens,
+            usage.cost_usd::numeric(12, 2)::text as cost_usd, job.status
+       from bakery.usage_records as usage
+       join bakery.job_attempts as attempt on attempt.id = usage.attempt_id
+       join bakery.jobs as job on job.id = attempt.job_id
+      where usage.organization_id = $1 and usage.attempt_id = $2`,
+    [fixture.organizationId, assignment.attemptId],
+  );
+  return recorded.rows;
+}
+
+Deno.test("spend limits off: usage of an agent with no billing is recorded with no reservation", () =>
+  withWorkerFixture(async (fixture) => {
+    await admittedRun(fixture);
+    assertEquals(
+      await failWithUsage(fixture, {
+        model: "gpt-test",
+        inputTokens: 5,
+        outputTokens: 7,
+        costUsd: null,
+      }),
+      [{
+        budget_reservation_id: null,
+        model: "gpt-test",
+        billing_type: "subscription",
+        input_tokens: "5",
+        cost_usd: null,
+        status: "failed",
+      }],
+    );
+  }));
+
+Deno.test("spend limits off: usage of a billed agent is recorded with no reservation", () =>
+  withWorkerFixture(async (fixture) => {
+    const run = await seedAdmissibleRun(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    await fixture.pgDatabase.query(
+      "delete from bakery.organization_spend_settings where organization_id = $1",
+      [fixture.organizationId],
+    );
+    await admitWithoutBudget(fixture.pgDatabase, run, { maxAttempts: 3 });
+    assertEquals(
+      await failWithUsage(fixture, {
+        inputTokens: 11,
+        outputTokens: 1,
+        costUsd: 0.25,
+      }),
+      [{
+        budget_reservation_id: null,
+        model: run.billing!.model,
+        billing_type: "api",
+        input_tokens: "11",
+        cost_usd: "0.25",
+        status: "queued",
+      }],
+    );
+    const report = await expectJson<{ unverifiedCostUsd: string }>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        "/v1/usage?from=2000-01-01T00%3A00%3A00.000Z&to=2100-01-01T00%3A00%3A00.000Z",
+      ),
+      200,
+    );
+    assertEquals(report.unverifiedCostUsd, "0.25");
+  }));
+
+Deno.test("turning spend limits on waits for a transaction that already read them", () =>
+  withWorkerFixture(async (fixture) => {
+    const order: string[] = [];
+    let saving: Promise<Response> | undefined;
+    await withPgTransaction(fixture.pgDatabase, async (transaction) => {
+      assertEquals(
+        await spendLimitsEnforced(transaction, fixture.organizationId),
+        false,
+      );
+      saving = apiCall(fixture, fixture, "PUT", "/v1/spend-settings", {
+        body: { enforceLimits: true },
+      }).then((response) => {
+        order.push("saved");
+        return response;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      order.push("reader committing");
+    });
+    await expectJson(await saving!, 200);
+    assertEquals(order, ["reader committing", "saved"]);
   }, { env: presetBudgetEnv }));

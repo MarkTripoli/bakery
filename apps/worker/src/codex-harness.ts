@@ -18,6 +18,7 @@ import {
   codexUsageLimit,
   createCodexErrorLineReader,
 } from "./codex-usage-limit.ts";
+import { recordProviderRun } from "./measured-usage.ts";
 import { isNotFound } from "@bakery/config/process";
 import { join } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
@@ -126,7 +127,7 @@ import {
  *
  * `codex exec` proves batch execution only. This adapter never advertises
  * steer, resume, or follow-up capabilities, and it contains no API-billing
- * fallback: no usage receipt is ever fabricated for a Codex subscription run.
+ * fallback.
  */
 
 const CODEX_ACTION = "harness.implement";
@@ -482,6 +483,12 @@ async function executeCodexHarness(
         "-",
       ],
     });
+    recordProviderRun({
+      provider: "openai",
+      inputTokens: null,
+      outputTokens: null,
+      costUsd: null,
+    });
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (run.timedOut) {
       if (
@@ -715,6 +722,8 @@ async function executeCodexFreeform(
     let turnsCompleted = 0;
     let turns = 0;
     let tokens = 0;
+    let inputTokens: number | null = null;
+    let outputTokens: number | null = null;
     let stop: FreeformStop | undefined;
     let usageLimit: CodexUsageLimit | undefined;
     const stopper = new AbortController();
@@ -728,6 +737,9 @@ async function executeCodexFreeform(
         turnsCompleted++;
         const usage = record.usage;
         if (usage !== null && typeof usage === "object") {
+          const reported = usage as Record<string, unknown>;
+          inputTokens = addTokens(inputTokens, reported.input_tokens);
+          outputTokens = addTokens(outputTokens, reported.output_tokens);
           for (const value of Object.values(usage as Record<string, unknown>)) {
             if (typeof value === "number" && Number.isFinite(value)) {
               tokens += value;
@@ -781,6 +793,12 @@ async function executeCodexFreeform(
       signal.removeEventListener("abort", relay);
     }
     reader.finish();
+    recordProviderRun({
+      provider: "openai",
+      inputTokens,
+      outputTokens,
+      costUsd: null,
+    });
     if (
       run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
     ) return harnessTeardownFault("CODEX", run.teardown);
@@ -1176,6 +1194,13 @@ export function createCodexJudgeTransport(
         ],
       });
       reader.finish();
+      recordProviderRun({
+        provider: "openai",
+        model,
+        inputTokens: stream.inputTokens,
+        outputTokens: stream.outputTokens,
+        costUsd: null,
+      });
       if (call.signal.aborted) return { kind: "canceled" };
       if (run.timedOut) return { kind: "timeout" };
       const usage: JudgeCallUsage = {

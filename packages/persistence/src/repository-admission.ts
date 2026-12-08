@@ -1632,6 +1632,23 @@ async function agentConfigMatchesFrozen(
   if (
     typeof billing.provider !== "string" || typeof billing.model !== "string"
   ) return false;
+  return await wasContinuedTo(transaction, {
+    organizationId: input.organizationId,
+    jobId: input.jobId,
+    provider: billing.provider,
+    model: billing.model,
+  });
+}
+
+async function wasContinuedTo(
+  transaction: PgTransactionClient,
+  pin: {
+    organizationId: string;
+    jobId: string;
+    provider: string | null;
+    model: string;
+  },
+): Promise<boolean> {
   const continued = await transaction.query(
     `select 1
        from bakery.route_continuations continuation
@@ -1639,11 +1656,39 @@ async function agentConfigMatchesFrozen(
          on target.organization_id = continuation.organization_id
         and target.id = continuation.target_route_id
       where continuation.organization_id = $1 and continuation.job_id = $2
-        and target.provider = $3 and target.model = $4
+        and ($3::text is null or target.provider = $3) and target.model = $4
       limit 1`,
-    [input.organizationId, input.jobId, billing.provider, billing.model],
+    [pin.organizationId, pin.jobId, pin.provider, pin.model],
   );
   return continued.rows.length > 0;
+}
+
+async function jobInputMatchesFrozen(
+  transaction: PgTransactionClient,
+  input: {
+    organizationId: string;
+    jobId: string;
+    jobInput: object;
+    frozenInput: object;
+  },
+): Promise<boolean> {
+  const frozen = canonical(input.frozenInput);
+  if (canonical(input.jobInput, ADMISSION_ADDED_ROOT_KEYS) === frozen) {
+    return true;
+  }
+  const { model } = input.jobInput as { model?: unknown };
+  const pinned = (input.frozenInput as { model?: unknown }).model;
+  return typeof model === "string" && typeof pinned === "string" &&
+    canonical(
+        { ...input.jobInput, model: pinned },
+        ADMISSION_ADDED_ROOT_KEYS,
+      ) === frozen &&
+    await wasContinuedTo(transaction, {
+      organizationId: input.organizationId,
+      jobId: input.jobId,
+      provider: null,
+      model,
+    });
 }
 
 /** Replays and claims must recheck the immutable job tuple, not trust arbitrary job JSON. */
@@ -1754,8 +1799,12 @@ export async function admitRepositoryExecutionJob(
       authorized.input === null || typeof authorized.input !== "object" ||
       Array.isArray(authorized.input) ||
       Object.hasOwn(authorized.input, "repositoryProfile") ||
-      canonical(input, ADMISSION_ADDED_ROOT_KEYS) !==
-        canonical(authorized.input) ||
+      !await jobInputMatchesFrozen(transaction, {
+        organizationId,
+        jobId,
+        jobInput: input,
+        frozenInput: authorized.input,
+      }) ||
       !await stepNotesMatchDeliveries(
         transaction,
         organizationId,

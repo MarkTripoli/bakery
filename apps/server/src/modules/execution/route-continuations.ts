@@ -42,8 +42,9 @@ import { admitRouteContinuation } from "./route-continuation-admit.ts";
  *
  * Nothing records which route a run uses: a job carries only the pin it was
  * admitted with, `agent_config.harness` and `billing` (provider, model, billing
- * route). A step is therefore affected when an active route of the organization
- * has the *same* provider, model, harness and billing route and an open incident.
+ * route), or, with no billing policy, the model in its input on a subscription
+ * route. A step is therefore affected when an active route of the organization
+ * matches that pin and has an open incident.
  * That is derived on read, so there is no second source of truth to drift from
  * the job's real pin.
  *
@@ -68,6 +69,8 @@ type StalledStepRow = {
   source_model: string;
   source_billing_route: string;
   source_health: string;
+  unbilled: boolean;
+  funded: boolean;
   incident_id: string;
   incident_generation: number;
   incident_reason: string;
@@ -94,16 +97,21 @@ const STALLED_STEP_JOINS = `
          join bakery.provider_routes as pr
            on pr.organization_id = r.organization_id
           and pr.status = 'active'
-          and pr.provider = j.billing->>'provider'
-          and pr.model = j.billing->>'model'
           and pr.harness = j.agent_config->>'harness'
-          and pr.billing_route = case j.billing->>'billingRoute'
-                when 'api' then 'api_metered'
-                else j.billing->>'billingRoute' end
+          and case when j.billing->>'model' is null
+                then pr.model = j.input->>'model'
+                  and pr.billing_route = 'subscription'
+                else pr.provider = j.billing->>'provider'
+                  and pr.model = j.billing->>'model'
+                  and pr.billing_route = case j.billing->>'billingRoute'
+                        when 'api' then 'api_metered'
+                        else j.billing->>'billingRoute' end
+              end
          join bakery.model_provider_accounts as a
            on a.organization_id = pr.organization_id
           and a.id = pr.provider_account_id
-          and a.billing_identity = j.billing->>'billingAccountId'
+          and (j.billing->>'model' is null
+               or a.billing_identity = j.billing->>'billingAccountId')
          join bakery.provider_incidents as i
            on i.organization_id = pr.organization_id
           and i.id = pr.incident_id and i.status = 'open'
@@ -287,7 +295,7 @@ const TERMINAL_RUN_STATUSES = [
   "blocked",
   "needs_human",
 ];
-/** Job statuses after which a job produces nothing more. */
+const TERMINAL_JOB_STATUSES = ["completed", "failed", "canceled"];
 /**
  * A step waits on a model only while its job sits queued with no attempt in
  * flight. A leased or running attempt is still working, so one probe timeout on
@@ -355,6 +363,17 @@ export async function listRouteContinuations(
               pr.provider as source_provider, pr.model as source_model,
               pr.billing_route as source_billing_route,
               pr.health as source_health,
+              j.billing->>'model' is null as unbilled,
+              exists (
+                select 1 from bakery.jobs as held
+                 where held.organization_id = r.organization_id
+                   and held.run_step_id = s.id
+                   and held.status <> all($4::text[])
+                   and held.installation_reservation_id is not null
+                   and held.agent_config->>'harness' = pr.harness
+                   and held.billing->>'provider' = pr.provider
+                   and held.billing->>'model' = pr.model
+              ) as funded,
               i.id as incident_id, i.generation as incident_generation,
               i.reason as incident_reason, i.opened_at as incident_opened_at,
               i.next_probe_at as incident_next_probe_at${STALLED_STEP_JOINS}
@@ -362,7 +381,7 @@ export async function listRouteContinuations(
         order by s.id, i.opened_at, pr.id, j.id
      ) as stalled
      order by step_key, run_step_id`,
-    [organizationId, runId, WAITING_JOB_STATUSES],
+    [organizationId, runId, WAITING_JOB_STATUSES, TERMINAL_JOB_STATUSES],
   );
   if (stalled.rows.length === 0) return { runId, offers: [] };
 
@@ -377,21 +396,23 @@ export async function listRouteContinuations(
     [organizationId],
   )).rows;
 
-  // Whether each route has a price does not depend on the step, so it is read
-  // once per route an offer could name, not once per step.
   const enforced = await spendLimitsEnforced(transaction, organizationId);
-  const priced = new Map<string, boolean>();
-  const isPriced = async (candidate: PricedRouteRow & { id: string }) => {
-    const known = priced.get(candidate.id);
-    if (known !== undefined) return known;
-    const pricing = await readRoutePricing(
-      transaction,
-      organizationId,
-      candidate,
-    );
-    const value = pricing !== null && (!enforced || pricing.snapshot !== null);
-    priced.set(candidate.id, value);
-    return value;
+  const pricings = new Map<
+    string,
+    Awaited<ReturnType<typeof readRoutePricing>>
+  >();
+  const isPriced = async (
+    candidate: PricedRouteRow & { id: string },
+    step: Pick<StalledStepRow, "unbilled" | "funded">,
+  ) => {
+    let pricing = pricings.get(candidate.id);
+    if (pricing === undefined) {
+      pricing = await readRoutePricing(transaction, organizationId, candidate);
+      pricings.set(candidate.id, pricing);
+    }
+    return pricing !== null &&
+      (!(enforced || step.funded) || pricing.snapshot !== null) &&
+      (!step.unbilled || pricing.billingRoute === "subscription");
   };
 
   const offers: Offer[] = [];
@@ -415,7 +436,7 @@ export async function listRouteContinuations(
         harness: candidate.harness as Target["harness"],
         billingRoute: candidate.billing_route as Target["billingRoute"],
         health: candidate.health as Target["health"],
-        priced: await isPriced(candidate),
+        priced: await isPriced(candidate, step),
         // Bakery has no forecast of how many tokens a step has left to spend, so
         // it cannot price a continuation yet: null is "unknown", never "free".
         estimatedIncrementalCost: null,
