@@ -1538,15 +1538,13 @@ test("a quota-failed stream says when the limit resets", async ({ page }) => {
   await page.routeWebSocket("**/v1/events?*", () => {});
   await gotoRun(page);
   await expect(
-    page.getByRole("heading", {
-      name: "Provider quota exceeded",
-      exact: true,
+    page.getByRole("status").filter({
+      has: page.getByRole("heading", {
+        name: "Provider quota exceeded",
+        exact: true,
+      }),
     }),
-  ).toBeVisible();
-  await expect(
-    page.locator(".ui-inline-notice").filter({ hasText: /It resets .*2026/ })
-      .first(),
-  ).toBeVisible();
+  ).toContainText(/It resets .*2026/);
   await expect(page.getByText("resets_at")).toHaveCount(0);
 });
 
