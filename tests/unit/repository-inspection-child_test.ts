@@ -2,12 +2,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 import {
   REPOSITORY_INSPECTION_CHILD,
   repositoryInspectionChild,
 } from "../../apps/worker/src/repository-inspection-child.ts";
+import { test } from "node:test";
 
 const payload = JSON.stringify({
   input: {
@@ -72,7 +73,7 @@ function inspect(
   ]);
 }
 
-Deno.test("the inspection child reports a check tool the host lacks as missing", () => {
+test("the inspection child reports a check tool the host lacks as missing", () => {
   assertEquals(
     inspect(
       repositoryInspectionChild({ deno: "/nonexistent/deno" }),
@@ -86,11 +87,10 @@ const hostDeno = spawnSync("deno", ["eval", "console.log(Deno.execPath())"], {
   encoding: "utf8",
 }).stdout?.trim();
 
-Deno.test({
-  name:
-    "deno.check.v1 passes code that type-checks and fails code that does not",
-  ignore: !hostDeno,
-  fn: () => {
+test(
+  "deno.check.v1 passes code that type-checks and fails code that does not",
+  { skip: !hostDeno },
+  () => {
     const source = mkdtempSync(join(tmpdir(), "inspection-deno-check-"));
     try {
       writeFileSync(join(source, "good.ts"), "export const n: number = 1;\n");
@@ -122,9 +122,9 @@ Deno.test({
       rmSync(source, { recursive: true, force: true });
     }
   },
-});
+);
 
-Deno.test("the inspection child gives deno a cache directory under the temporary directory", () => {
+test("the inspection child gives deno a cache directory under the temporary directory", () => {
   const source = mkdtempSync(join(tmpdir(), "inspection-deno-cache-"));
   try {
     const deno = join(source, "deno");
@@ -161,7 +161,7 @@ Deno.test("the inspection child gives deno a cache directory under the temporary
   }
 });
 
-Deno.test("an expired receipt stops the inspection child before it reports", () => {
+test("an expired receipt stops the inspection child before it reports", () => {
   const expired = JSON.parse(payload);
   expired.receipt.expiresAt = new Date(Date.now() - 1_000).toISOString();
   const run = spawnSync(join(nodeDirectory, "node"), [

@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { createHarnessDispatchExecutor } from "../../apps/worker/src/harness-dispatch.ts";
@@ -12,8 +12,8 @@ import { localAssignment } from "../helpers/worker-execution/recovery-support.ts
 import { prepareScratchRepository } from "../helpers/harness.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import { stat, writeFile, chmod, mkdir, readFile } from "node:fs/promises";
-
-const RUN_PERMISSIONS = { sanitizeResources: false, sanitizeOps: false };
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 async function sha256Hex(text: string | Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -106,93 +106,84 @@ function recordingPublisher(published: string[]) {
   };
 }
 
-Deno.test({
-  name:
-    "a readiness pass by an idle harness keeps the work of another harness running in the same checkout",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-two-harnesses-");
-    const repository = scratch.dir;
-    const outside = await Deno.makeTempDir({ prefix: "bakery-two-out-" });
-    const stateDir = `${outside}/state`;
-    await mkdir(stateDir, { mode: 0o700 });
-    const executable = await slowEditingAgent(repository, outside);
-    const published: string[] = [];
-    const publishFor = recordingPublisher(published);
-    const codex = createCodexHarnessExecutor({
+test("a readiness pass by an idle harness keeps the work of another harness running in the same checkout", async () => {
+  const scratch = await prepareScratchRepository("bakery-two-harnesses-");
+  const repository = scratch.dir;
+  const outside = await makeTempDir({ prefix: "bakery-two-out-" });
+  const stateDir = `${outside}/state`;
+  await mkdir(stateDir, { mode: 0o700 });
+  const executable = await slowEditingAgent(repository, outside);
+  const published: string[] = [];
+  const publishFor = recordingPublisher(published);
+  const codex = createCodexHarnessExecutor({
+    publishFor,
+    repositoryFor: () => repository,
+    repository,
+    stateDir,
+    codexExecutable: executable,
+    authSourceDir: syntheticAuthSource("auth.json"),
+    timeLimitMs: 30000,
+  });
+  const claude = createClaudeHarnessExecutor(
+    {
       publishFor,
       repositoryFor: () => repository,
       repository,
       stateDir,
-      codexExecutable: executable,
-      authSourceDir: syntheticAuthSource("auth.json"),
+      claudeExecutable: executable,
+      authSourceDir: syntheticAuthSource(".credentials.json"),
       timeLimitMs: 30000,
-    });
-    const claude = createClaudeHarnessExecutor(
-      {
-        publishFor,
-        repositoryFor: () => repository,
-        repository,
-        stateDir,
-        claudeExecutable: executable,
-        authSourceDir: syntheticAuthSource(".credentials.json"),
-        timeLimitMs: 30000,
-      } as unknown as Parameters<typeof createClaudeHarnessExecutor>[0],
-    );
-    const worker = createHarnessDispatchExecutor(
-      new Map([["claude_code", claude], ["codex", codex]]),
-      claude,
-    );
-    const running = worker.execute(
-      await codexAssignment(repository),
-      new AbortController().signal,
-    );
-    await waitFor(`${outside}/started`);
+    } as unknown as Parameters<typeof createClaudeHarnessExecutor>[0],
+  );
+  const worker = createHarnessDispatchExecutor(
+    new Map([["claude_code", claude], ["codex", codex]]),
+    claude,
+  );
+  const running = worker.execute(
+    await codexAssignment(repository),
+    new AbortController().signal,
+  );
+  await waitFor(`${outside}/started`);
 
-    const checks = await worker.readinessChecks!();
+  const checks = await worker.readinessChecks!();
 
-    assert(await exists(`${repository}/work-in-progress.txt`));
-    assert(
-      (await readFile(`${repository}/README.md`, "utf8")).includes("edited"),
-    );
-    assertEquals(
-      checks.find((check) => check.checkId === "capability:git")?.status,
-      "pass",
-    );
-    await writeFile(`${outside}/release`, "");
-    assertEquals((await running).status, "completed");
-    const patch = published.join("\n");
-    assert(patch.includes("work-in-progress.txt"));
-    assert(patch.includes("+edited"));
-  },
+  assert(await exists(`${repository}/work-in-progress.txt`));
+  assert(
+    (await readFile(`${repository}/README.md`, "utf8")).includes("edited"),
+  );
+  assertEquals(
+    checks.find((check) => check.checkId === "capability:git")?.status,
+    "pass",
+  );
+  await writeFile(`${outside}/release`, "");
+  assertEquals((await running).status, "completed");
+  const patch = published.join("\n");
+  assert(patch.includes("work-in-progress.txt"));
+  assert(patch.includes("+edited"));
 });
 
-Deno.test({
-  name: "harnesses on different checkouts keep independent guards and markers",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const first = await prepareScratchRepository("bakery-checkout-a-");
-    const second = await prepareScratchRepository("bakery-checkout-b-");
-    const stateDir = await Deno.makeTempDir({ prefix: "bakery-state-" });
-    const firstLatch = createHarnessBusyLatch(first.dir);
-    const secondLatch = createHarnessBusyLatch(second.dir);
+test("harnesses on different checkouts keep independent guards and markers", async () => {
+  const first = await prepareScratchRepository("bakery-checkout-a-");
+  const second = await prepareScratchRepository("bakery-checkout-b-");
+  const stateDir = await makeTempDir({ prefix: "bakery-state-" });
+  const firstLatch = createHarnessBusyLatch(first.dir);
+  const secondLatch = createHarnessBusyLatch(second.dir);
 
-    assert(firstLatch.acquire());
-    try {
-      assert(secondLatch.acquire());
-      secondLatch.release();
-      assertEquals(createHarnessBusyLatch(first.dir).isBusy(), true);
-      assertEquals(createHarnessBusyLatch(second.dir).isBusy(), false);
-    } finally {
-      firstLatch.release();
-    }
-    assert(
-      harnessRestoreMarkerPath(stateDir, first.dir) !==
-        harnessRestoreMarkerPath(stateDir, second.dir),
-    );
-    assertEquals(
-      harnessRestoreMarkerPath(stateDir, first.dir),
-      harnessRestoreMarkerPath(stateDir, `${first.dir}/.`),
-    );
-  },
+  assert(firstLatch.acquire());
+  try {
+    assert(secondLatch.acquire());
+    secondLatch.release();
+    assertEquals(createHarnessBusyLatch(first.dir).isBusy(), true);
+    assertEquals(createHarnessBusyLatch(second.dir).isBusy(), false);
+  } finally {
+    firstLatch.release();
+  }
+  assert(
+    harnessRestoreMarkerPath(stateDir, first.dir) !==
+      harnessRestoreMarkerPath(stateDir, second.dir),
+  );
+  assertEquals(
+    harnessRestoreMarkerPath(stateDir, first.dir),
+    harnessRestoreMarkerPath(stateDir, `${first.dir}/.`),
+  );
 });

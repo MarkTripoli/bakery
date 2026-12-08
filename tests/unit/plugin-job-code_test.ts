@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   isSafeRelativePath,
   materializePluginCode,
@@ -8,6 +8,8 @@ import {
 } from "../../apps/worker/src/plugin-job-code.ts";
 import { rm, readdir, readFile, stat } from "node:fs/promises";
 import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 /**
  * A plugin job's code is written from bytes that crossed a network (#29,
@@ -17,7 +19,7 @@ import { readdirSync } from "node:fs";
 const b64 = (text: string) => btoa(text);
 
 async function inTemp<T>(run: (parent: string) => Promise<T>): Promise<T> {
-  const parent = await Deno.makeTempDir({ prefix: "plugin-code-test-" });
+  const parent = await makeTempDir({ prefix: "plugin-code-test-" });
   try {
     return await run(parent);
   } finally {
@@ -38,7 +40,7 @@ async function listing(root: string): Promise<string[]> {
   return found.sort();
 }
 
-Deno.test("plain relative paths pass; anything that can leave the directory does not", () => {
+test("plain relative paths pass; anything that can leave the directory does not", () => {
   for (const good of ["a.js", "jobs/nightly.js", "a/b/c.txt", "é.js"]) {
     assert(isSafeRelativePath(good), good);
   }
@@ -61,7 +63,7 @@ Deno.test("plain relative paths pass; anything that can leave the directory does
   ) assert(!isSafeRelativePath(bad), JSON.stringify(bad));
 });
 
-Deno.test("the files are written readable by the job user, and removing them leaves nothing", () =>
+test("the files are written readable by the job user, and removing them leaves nothing", () =>
   inTemp(async (parent) => {
     const code = await materializePluginCode({
       entry: "jobs/nightly.js",
@@ -86,7 +88,7 @@ Deno.test("the files are written readable by the job user, and removing them lea
     assertEquals([...readdirSync(parent, { withFileTypes: true })].length, 0);
   }));
 
-Deno.test("a hostile or malformed response writes nothing at all", () =>
+test("a hostile or malformed response writes nothing at all", () =>
   inTemp(async (parent) => {
     const ok = { path: "main.js", contentBase64: b64("x") };
     const cases: [string, Parameters<typeof materializePluginCode>[0]][] = [

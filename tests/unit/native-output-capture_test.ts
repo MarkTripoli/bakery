@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { readWorkerConfig } from "../../apps/worker/src/config.ts";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
@@ -13,6 +18,8 @@ import type {
 } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const encoder = new TextEncoder();
 
@@ -45,7 +52,7 @@ function binding(attemptId: string): WorkerOutputBinding {
 async function fixture(
   options: { maxRecords?: number; maxBytes?: number } = {},
 ) {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-output-capture-",
   });
   const spool = await EventSpool.open({
@@ -78,7 +85,7 @@ async function fixture(
   return { directory, spool, assignment, capture };
 }
 
-Deno.test("native capture redacts split secrets and unsafe terminal controls before spool persistence", async () => {
+test("native capture redacts split secrets and unsafe terminal controls before spool persistence", async () => {
   const { directory, spool, capture } = await fixture();
   try {
     const text = encoder.encode("before split-secret after 🔐\n");
@@ -123,7 +130,7 @@ Deno.test("native capture redacts split secrets and unsafe terminal controls bef
   }
 });
 
-Deno.test("decoder loss discards unsafe carry and records interrupted unknown loss", async () => {
+test("decoder loss discards unsafe carry and records interrupted unknown loss", async () => {
   const { directory, spool, capture } = await fixture();
   try {
     await capture.write("stdout", new Uint8Array([0xf0, 0x9f]));
@@ -141,7 +148,7 @@ Deno.test("decoder loss discards unsafe carry and records interrupted unknown lo
   }
 });
 
-Deno.test("one atomic allocator sequences output then exchanges terminal reservation for result", async () => {
+test("one atomic allocator sequences output then exchanges terminal reservation for result", async () => {
   const { directory, spool, assignment, capture } = await fixture();
   try {
     await capture.write("stdout", encoder.encode("owned output"));
@@ -166,7 +173,7 @@ Deno.test("one atomic allocator sequences output then exchanges terminal reserva
   }
 });
 
-Deno.test("status reserve remains available when normal output reaches the native record boundary", async () => {
+test("status reserve remains available when normal output reaches the native record boundary", async () => {
   const { directory, spool, assignment } = await fixture();
   try {
     const payload = {
@@ -221,8 +228,8 @@ Deno.test("status reserve remains available when normal output reaches the nativ
   }
 });
 
-Deno.test("lease loss stops admission without close or fabricated acknowledgement", async () => {
-  const directory = await Deno.makeTempDir({
+test("lease loss stops admission without close or fabricated acknowledgement", async () => {
+  const directory = await makeTempDir({
     prefix: "bakery-output-lease-loss-",
   });
   const spool = await EventSpool.open({
@@ -268,7 +275,7 @@ Deno.test("lease loss stops admission without close or fabricated acknowledgemen
   }
 });
 
-Deno.test("worker config rejects oversized output redaction material", () => {
+test("worker config rejects oversized output redaction material", () => {
   const base = {
     BAKERY_ENV: "test",
     BAKERY_SERVER_URL: "http://127.0.0.1:8000",
@@ -288,7 +295,7 @@ Deno.test("worker config rejects oversized output redaction material", () => {
   );
 });
 
-Deno.test("capture budgets: 4 KiB configured plus 4 KiB credential opens, 4 KiB + 1 in either group throws (#430)", async () => {
+test("capture budgets: 4 KiB configured plus 4 KiB credential opens, 4 KiB + 1 in either group throws (#430)", async () => {
   const { directory, spool, assignment } = await fixture();
   try {
     const open = (
@@ -327,7 +334,7 @@ Deno.test("capture budgets: 4 KiB configured plus 4 KiB credential opens, 4 KiB 
   }
 });
 
-Deno.test("capture redacts a credential value but leaves the other text alone (#430)", async () => {
+test("capture redacts a credential value but leaves the other text alone (#430)", async () => {
   const { directory, spool, assignment } = await fixture();
   try {
     const outputBinding = binding(assignment.attemptId);
@@ -363,7 +370,7 @@ Deno.test("capture redacts a credential value but leaves the other text alone (#
 // A heartbeat fence pauses publication briefly while its commands apply. It is
 // not lost authority: output and the close must wait for it, not vanish.
 async function fencedFixture() {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-output-fence-",
   });
   const spool = await EventSpool.open({
@@ -408,7 +415,7 @@ const outputText = (spool: EventSpool) =>
     spool.records().filter((record) => record.type === "job.output"),
   );
 
-Deno.test("native capture holds output and close through a heartbeat fence", async () => {
+test("native capture holds output and close through a heartbeat fence", async () => {
   const { directory, spool, capture, gate } = await fencedFixture();
   try {
     gate.fenced = true;
@@ -428,7 +435,7 @@ Deno.test("native capture holds output and close through a heartbeat fence", asy
   }
 });
 
-Deno.test("native capture still drops output and close when authority is lost during a fence", async () => {
+test("native capture still drops output and close when authority is lost during a fence", async () => {
   const { directory, spool, capture, gate } = await fencedFixture();
   try {
     gate.fenced = true;
