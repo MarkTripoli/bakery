@@ -839,7 +839,7 @@ async function rescueHarnessWorktree(
       patch.stdout,
       secretNeedleVariants(target.secrets ?? []),
       "HARNESS_RESCUE",
-    ).catch(() => "too-large" as const);
+    ).catch(() => "secret" as const);
     if (scan !== "clean") return null;
     const rescuedRef = `refs/bakery/rescued/${target.jobId}-${target.fence}`;
     const updated = await runHarnessGit(target.worktree, [
@@ -1322,7 +1322,7 @@ async function scanHarnessPatchForSecrets(
   patch: Uint8Array,
   needles: readonly string[],
   prefix: string,
-): Promise<"clean" | "secret" | "too-large"> {
+): Promise<"clean" | "secret" | { readonly tooLarge: string }> {
   const encoder = new TextEncoder();
   const encoded = needles.map((needle) => encoder.encode(needle));
   if (containsNeedle(patch, encoded)) return "secret";
@@ -1336,6 +1336,7 @@ async function scanHarnessPatchForSecrets(
   ], prefix);
   const paths = new TextDecoder().decode(names).split("\0").filter(Boolean);
   let secret = false;
+  let tooLarge: string | undefined;
   for (const path of paths) {
     const spec = `${headSha}:${path}`;
     const size = Number(
@@ -1343,7 +1344,7 @@ async function scanHarnessPatchForSecrets(
         await requireHarnessGit(repository, ["cat-file", "-s", spec], prefix),
       ).trim(),
     );
-    if (!Number.isFinite(size) || size > MAX_ARTIFACT_BYTES) return "too-large";
+    if (!Number.isFinite(size) || size > MAX_ARTIFACT_BYTES) tooLarge ??= path;
     const blob = await requireHarnessGit(
       repository,
       ["cat-file", "blob", spec],
@@ -1351,7 +1352,7 @@ async function scanHarnessPatchForSecrets(
     );
     if (containsNeedle(blob, encoded)) secret = true;
   }
-  return secret ? "secret" : "clean";
+  return secret ? "secret" : tooLarge ? { tooLarge } : "clean";
 }
 
 export type HarnessPatchPublication =
@@ -1433,8 +1434,7 @@ export async function publishHarnessPatch(
       needles,
       prefix,
     );
-    if (scan !== "clean") {
-      // Drop the harness commit and files so the next run starts from base.
+    if (scan === "secret") {
       await disableHarnessRescue(
         options.restoreTarget,
         options.restoreStateDir,
@@ -1444,21 +1444,23 @@ export async function publishHarnessPatch(
         "--hard",
         options.baseSha,
       ]);
-      return scan === "too-large"
-        ? harnessFault(
-          `${prefix}_PATCH_TOO_LARGE`,
-          "A changed file exceeds the artifact size limit and was not published.",
-          422,
-          false,
-          options.faultTitle,
-        )
-        : harnessFault(
-          `${prefix}_PATCH_SECRET_DETECTED`,
-          "The rendered patch contains a configured secret and was not published.",
-          422,
-          false,
-          options.faultTitle,
-        );
+      return harnessFault(
+        `${prefix}_PATCH_SECRET_DETECTED`,
+        "The rendered patch contains a configured secret and was not published.",
+        422,
+        false,
+        options.faultTitle,
+      );
+    }
+    if (typeof scan === "object") {
+      const limitMiB = MAX_ARTIFACT_BYTES / (1024 * 1024);
+      return harnessFault(
+        `${prefix}_PATCH_TOO_LARGE`,
+        `${scan.tooLarge} is larger than the ${limitMiB} MiB artifact limit, so nothing was published.`,
+        422,
+        false,
+        options.faultTitle,
+      );
     }
   }
   let artifact: ArtifactRef;
