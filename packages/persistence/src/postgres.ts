@@ -130,14 +130,19 @@ export function openDatabase(url: string, max = 4): Database {
 export const SERVER_POOL_MAX = 16;
 
 export function openPgDatabase(url: string, max = 4): PgDatabase {
-  return new Pool({
+  const pool = new Pool({
     connectionString: url,
     max,
     idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 5_000,
     options: "-c search_path=public",
   });
+  pool.on("error", ignoreDroppedConnection);
+  pool.on("connect", (client) => client.on("error", ignoreDroppedConnection));
+  return pool;
 }
+
+function ignoreDroppedConnection(): void {}
 
 const PG_CONNECTION_SQLSTATE = /^(08[0-9A-Z]{3}|57P0[123])$/;
 const PG_CONNECTION_ERRNO = new Set([

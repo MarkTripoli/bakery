@@ -112,7 +112,7 @@ bwrapTest(
       identity: "i:j:1",
       sink: memoryResultSink(),
     });
-    assertEquals(end.kind, "result");
+    assertEquals(end.kind, "result", JSON.stringify(end));
     assertEquals((end as { value: unknown }).value, {
       net: "blocked",
       root: "refused",
@@ -192,7 +192,7 @@ bwrapTest(
         identity: "i:j:env",
         sink: memoryResultSink(),
       });
-      assertEquals(end.kind, "result");
+      assertEquals(end.kind, "result", JSON.stringify(end));
       const names = (end as { value: { names: string } }).value.names
         .split(" ").filter(Boolean);
       assertEquals(names.includes("QA_FAKE_SECRET"), false);
@@ -236,7 +236,7 @@ async function readsStateFile(hide: readonly string[]) {
     identity: "i:j:state",
     sink: memoryResultSink(),
   });
-  assertEquals(end.kind, "result");
+  assertEquals(end.kind, "result", JSON.stringify(end));
   return (end as { value: { state: string } }).value.state;
 }
 
@@ -273,7 +273,7 @@ bwrapTest(
       identity: "i:j:ns",
       sink: memoryResultSink(),
     });
-    assertEquals(end.kind, "result");
+    assertEquals(end.kind, "result", JSON.stringify(end));
     const seen = (end as { value: { procs: number; caps: string } }).value;
     // Its own PID namespace: the shell, the tools it runs, and not the host's.
     assert(seen.procs < 12, `the job saw ${seen.procs} processes`);
@@ -297,7 +297,7 @@ async function readsFile(hide: readonly string[], file: string) {
     identity: "i:j:secret",
     sink: memoryResultSink(),
   });
-  assertEquals(end.kind, "result");
+  assertEquals(end.kind, "result", JSON.stringify(end));
   return (end as { value: { state: string } }).value.state;
 }
 
