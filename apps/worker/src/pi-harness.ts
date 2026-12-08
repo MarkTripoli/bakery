@@ -107,7 +107,7 @@ import {
 } from "./model-key.ts";
 
 const PI_ACTION = "harness.implement";
-const MAX_STREAM_LINE_BYTES = 64 * 1024;
+const MAX_STREAM_LINE_BYTES = 32 * 1024 * 1024;
 const MAX_STDERR_BYTES = 8 * 1024;
 const MAX_EVENTS = 512;
 const MAX_EVENT_BYTES = 16 * 1024;
@@ -560,7 +560,8 @@ function replaceMessageBlock(
 }
 
 class PiRpcParser {
-  #pending = new Uint8Array(0);
+  #pending: Uint8Array[] = [];
+  #pendingBytes = 0;
   #overflow = false;
   readonly state: PiStreamState = {
     events: [],
@@ -596,37 +597,48 @@ class PiRpcParser {
 
   feed(chunk: Uint8Array): void {
     if (this.#overflow || chunk.byteLength === 0) return;
-    const combined = new Uint8Array(
-      this.#pending.byteLength + chunk.byteLength,
-    );
-    combined.set(this.#pending);
-    combined.set(chunk, this.#pending.byteLength);
     let start = 0;
-    for (let index = 0; index < combined.byteLength; index++) {
-      if (combined[index] !== 0x0a) continue;
-      let end = index;
-      if (end > start && combined[end - 1] === 0x0d) end--;
-      const line = combined.subarray(start, end);
-      if (line.byteLength > MAX_STREAM_LINE_BYTES) {
-        this.failOverflow();
-        return;
-      }
-      this.parseLine(line);
+    for (
+      let index = chunk.indexOf(0x0a);
+      index !== -1;
+      index = chunk.indexOf(0x0a, start)
+    ) {
+      this.extendLine(chunk.subarray(start, index));
+      if (this.#overflow) return;
+      this.parseLine(this.takeLine());
       if (this.#overflow) return;
       start = index + 1;
     }
-    this.#pending = combined.slice(start);
-    if (this.#pending.byteLength > MAX_STREAM_LINE_BYTES) this.failOverflow();
+    this.extendLine(chunk.subarray(start));
+  }
+
+  private extendLine(part: Uint8Array): void {
+    this.#pending.push(part.slice());
+    this.#pendingBytes += part.byteLength;
+    if (this.#pendingBytes > MAX_STREAM_LINE_BYTES) this.failOverflow();
+  }
+
+  private takeLine(): Uint8Array {
+    const line = new Uint8Array(this.#pendingBytes);
+    let offset = 0;
+    for (const part of this.#pending) {
+      line.set(part, offset);
+      offset += part.byteLength;
+    }
+    this.#pending = [];
+    this.#pendingBytes = 0;
+    return line.at(-1) === 0x0d ? line.subarray(0, -1) : line;
   }
 
   finish(): void {
     if (this.#overflow) return;
-    if (this.#pending.byteLength > 0) {
+    if (this.#pendingBytes > 0) {
       this.state.truncated = true;
       this.state.malformed = true;
       this.state.parseFailure = true;
       this.onParseFailure();
-      this.#pending = new Uint8Array(0);
+      this.#pending = [];
+      this.#pendingBytes = 0;
     }
   }
 

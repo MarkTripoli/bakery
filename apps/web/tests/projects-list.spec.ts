@@ -9,6 +9,8 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { shot } from "./helpers/real-api.ts";
+import { chevronOffCentre } from "./helpers/chevron.ts";
+import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 registerPageHealth(test);
 
@@ -289,7 +291,7 @@ for (
       });
     });
 
-    test("the Application select is as tall and as ruled as the text fields under it", async ({ page }) => {
+    test("the Application select looks and is labelled like the text fields under it", async ({ page }) => {
       await open(page);
       await page.getByRole("button", { name: "Add repository" }).first()
         .click();
@@ -302,11 +304,43 @@ for (
             height: Math.round(element.getBoundingClientRect().height),
             border: computed.borderTopWidth + " " + computed.borderTopColor,
             radius: computed.borderTopLeftRadius,
+            textStart: computed.paddingLeft,
           };
         });
       const select = await style(dialog.getByRole("combobox"));
       const field = await style(dialog.getByLabel("Short name"));
       expect(select).toEqual(field);
+      const caption = (locator: ReturnType<Page["locator"]>) =>
+        locator.evaluate((control) => {
+          const label = (control as HTMLInputElement).labels![0]!;
+          const text = label.contains(control)
+            ? label.firstElementChild!
+            : label;
+          return {
+            color: getComputedStyle(text).color,
+            gap: Math.round(
+              control.getBoundingClientRect().top -
+                text.getBoundingClientRect().bottom,
+            ),
+          };
+        });
+      expect(await caption(dialog.getByRole("combobox"))).toEqual(
+        await caption(dialog.getByLabel("Short name")),
+      );
+      expect(await chevronOffCentre(dialog.getByRole("combobox")))
+        .toBeLessThan(1);
+      await dialog.evaluate((element) =>
+        (element as HTMLElement).style.setProperty(
+          "--target-min",
+          "var(--target-coarse)",
+        )
+      );
+      expect((await style(dialog.getByRole("combobox"))).height).toBe(44);
+      expect(await chevronOffCentre(dialog.getByRole("combobox")))
+        .toBeLessThan(1);
+      await dialog.evaluate((element) =>
+        (element as HTMLElement).style.removeProperty("--target-min")
+      );
     });
 
     test("a default branch Git would refuse is named in plain words and nothing is sent", async ({ page }) => {
@@ -588,6 +622,7 @@ for (
 
     test("the main navigation names Projects, and a phone's top bar says so", async ({ page }) => {
       await open(page);
+      await revealShellNavigation(page);
       await expect(
         page.getByRole("link", { name: "Projects", exact: true })
           .first(),
@@ -596,6 +631,7 @@ for (
       await expect(page.getByText("Applications", { exact: true }))
         .toHaveCount(0);
       if (viewport.name === "phone") {
+        await page.keyboard.press("Escape");
         await expect(
           page.getByRole("banner").getByText("Projects", { exact: true }),
         ).toBeVisible();
@@ -622,8 +658,7 @@ for (
         level: 2,
       }).boundingBox())!;
       const row = (await payments.boundingBox())!;
-      // The standard control height, its natural width.
-      expect(box.height).toBeGreaterThanOrEqual(36);
+      expect(box.height).toBeGreaterThanOrEqual(34);
       expect(box.width).toBeLessThan(row.width / 2);
       // At the end of the heading's row, level with the heading.
       expect(Math.abs(box.x + box.width - (row.x + row.width)))

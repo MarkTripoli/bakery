@@ -957,34 +957,30 @@ test.describe("single sign-on settings", () => {
         probe.remove();
         return color;
       }, token);
-    // No verified provider: neutral surface, and the switch and its label are disabled.
     await expect(page.getByLabel(REQUIRE)).toBeDisabled();
     await shot(page, "sso-require-unavailable");
-    expect(await background()).toBe(await tokenColor("--color-surface"));
+    expect(await background()).toBe(await tokenColor("--bg-workspace"));
     const label = page.locator(".ui-switch").filter({ hasText: REQUIRE });
-    // The label is the muted text colour, so it can be read; the track stays disabled.
     expect(await label.evaluate((node) => getComputedStyle(node).color))
-      .toBe(await tokenColor("--color-fg-muted"));
+      .toBe(await tokenColor("--ink-secondary"));
     expect(
       await page.getByLabel(REQUIRE).evaluate((node) =>
         getComputedStyle(node, "::before").backgroundColor
       ),
-    ).toBe(await tokenColor("--color-fg-disabled"));
-    // Verified, off: still neutral, and the label is back to the normal colour.
+    ).toBe(await tokenColor("--ink-ghost"));
     state.providers = [VERIFIED];
     await page.reload();
     await expect(page.getByLabel(REQUIRE)).toBeEnabled();
     await shot(page, "sso-require-off");
-    expect(await background()).toBe(await tokenColor("--color-surface"));
+    expect(await background()).toBe(await tokenColor("--bg-workspace"));
     expect(await label.evaluate((node) => getComputedStyle(node).color))
-      .not.toBe(await tokenColor("--color-fg-muted"));
-    // On: the warning tone.
+      .not.toBe(await tokenColor("--ink-secondary"));
     await page.getByLabel(REQUIRE).click();
     await page.getByRole("alertdialog", { name: dialogName })
       .getByRole("button", { name: "Require SSO" }).click();
     await expect(page.getByLabel(REQUIRE)).toBeChecked();
     expect(await background()).toBe(
-      await tokenColor("--color-status-warning-surface"),
+      await tokenColor("--bg-amber-soft"),
     );
   });
 
@@ -999,7 +995,6 @@ test.describe("single sign-on settings", () => {
     await expect(secretHint).toBeVisible();
     await expect(idHint).toBeVisible();
     await shot(page, "sso-edit-oidc-keep-secret");
-    // The hints are tied to their inputs.
     await expect(page.getByLabel("Client secret", { exact: true }))
       .toHaveAccessibleDescription(
         /Leave blank to keep the current secret\.$/,
@@ -1008,7 +1003,6 @@ test.describe("single sign-on settings", () => {
       .toHaveAccessibleDescription(
         /Leave blank to keep the current client ID\.$/,
       );
-    // Adding a provider has no such helper: both fields are required there.
     await page.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("button", { name: "Add provider" }).click();
     await expect(secretHint).toHaveCount(0);

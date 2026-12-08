@@ -7066,7 +7066,8 @@ test.describe("a written content task", () => {
   }
 
   test("a quota failure says so once, also with Raw output open (#1020)", async ({ page }) => {
-    const quota = "The recorded failure reports exhausted provider quota.";
+    const quota =
+      "The account's usage limit is reached. Wait, or choose another agent for this repository, then start a new run.";
     await openContentRun(
       page,
       [
@@ -7083,6 +7084,28 @@ test.describe("a written content task", () => {
       .toBeVisible();
     await expect(page.getByText(quota)).toHaveCount(1);
     await still(page, "content-task-quota-once");
+  });
+
+  test("a quota failure with a reset time says when it resets", async ({ page }) => {
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", {
+          code: "quota_exceeded",
+          detail:
+            "The Codex provider reported exhausted quota or rate limit. resets_at=1798545600",
+        }],
+      ],
+      { canWrite: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      /^The account's usage limit is reached\. It resets .*2026.*\. Wait, or choose another agent for this repository, then start a new run\.$/,
+    );
+    await expect(page.getByText("resets_at")).toHaveCount(0);
+    await still(page, "content-task-quota-reset");
   });
 
   test("Start a new run on a failed content run starts one with the Start run action (#442)", async ({ page }) => {

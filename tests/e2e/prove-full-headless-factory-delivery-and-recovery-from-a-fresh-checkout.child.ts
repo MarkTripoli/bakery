@@ -995,7 +995,6 @@ async function main(): Promise<void> {
       repositoryProfileId: loopRepository.profileId,
     }, {
       cgroupRoot: lease!.root,
-      launcher: "run-worker",
       capabilities: ["git", "shell", "browser"],
       environment: {
         BAKERY_CODEX_HARNESS: "1",

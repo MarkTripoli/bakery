@@ -1181,7 +1181,6 @@
   "tasks.run.outcome.timeout.title": "⟪Run timed out⟫",
   "tasks.run.outcome.lost-lease.title": "⟪Task taken back⟫",
   "tasks.run.outcome.quota.title": "⟪Provider quota exceeded⟫",
-  "tasks.run.outcome.quota.description": "⟪The recorded failure reports exhausted provider quota.⟫",
   "tasks.run.outcome.canceling.title": "⟪Cancellation pending⟫",
   "tasks.run.outcome.canceling.description": "⟪Cancellation is recorded; process termination is not yet confirmed.⟫",
   "tasks.run.outcome.canceled.title": "⟪Run canceled⟫",
@@ -9828,8 +9827,11 @@
   "tasks.fileViewer.unpublished": "⟪Nothing has been saved for this file yet.⟫",
   "tasks.fileViewer.tooLarge": "⟪This file is over 8 MiB, too large to download here.⟫",
   "tasks.fileViewer.openPage": "⟪Open the file page⟫",
+  "tasks.run.outcome.quota.descriptionResets": "⟪The account's usage limit is reached. It resets {time}. Wait, or choose another agent for this repository, then start a new run.⟫",
+  "tasks.run.outcome.quota.description": "⟪The account's usage limit is reached. Wait, or choose another agent for this repository, then start a new run.⟫",
   "tasks.fileViewer.copy": "⟪Copy⟫",
   "tasks.fileViewer.copied": "⟪Copied⟫",
+  "tasks.fileViewer.copyFailed": "⟪Couldn't copy⟫",
   "tasks.fileViewer.wrap": "⟪Wrap⟫",
   "tasks.fileViewer.view": "⟪View⟫",
   "tasks.fileViewer.preview": "⟪Preview⟫",
@@ -9838,8 +9840,7 @@
   "tasks.fileViewer.raw": "⟪Raw⟫",
   "tasks.fileViewer.activeAsText": "⟪Shown as text so it cannot run code.⟫",
   "tasks.fileViewer.truncated": "⟪Showing the first 1 MB. Download the file to see all of it.⟫",
+  "tasks.fileViewer.truncatedTooLarge": "⟪Showing the first 1 MB.⟫",
   "tasks.fileViewer.actualSize": "⟪Actual size⟫",
-  "tasks.fileViewer.dimensions": "⟪{width} × {height}⟫",
-  "tasks.fileViewer.copyFailed": "⟪Couldn't copy⟫",
-  "tasks.fileViewer.truncatedTooLarge": "⟪Showing the first 1 MB.⟫"
+  "tasks.fileViewer.dimensions": "⟪{width} × {height}⟫"
 }
