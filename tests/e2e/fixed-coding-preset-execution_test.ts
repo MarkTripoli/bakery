@@ -1,4 +1,5 @@
 import { assertEquals } from "@std/assert";
+import { nodeTestArgs } from "../helpers/node-child.ts";
 
 const CHILD_TIMEOUT_MS = 600_000;
 const CHILD_KILL_GRACE_MS = 5_000;
@@ -34,7 +35,6 @@ Deno.test(
   async () => {
     const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();
     if (!dockerHost) throw new Error("DOCKER_HOST_REQUIRED");
-    const temporaryDirectory = Deno.env.get("TMPDIR")?.trim() || "/tmp";
     const childPath = new URL(
       "./fixed-coding-preset-execution.child.ts",
       import.meta.url,
@@ -51,13 +51,7 @@ Deno.test(
           `--setenv=DOCKER_HOST=${dockerHost}`,
           `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
           Deno.execPath(),
-          "test",
-          "--allow-read",
-          "--allow-env",
-          `--allow-write=${temporaryDirectory}`,
-          "--allow-run",
-          "--allow-net",
-          childPath,
+          ...nodeTestArgs(childPath),
         ],
         stdout: "inherit",
         stderr: "inherit",

@@ -13,13 +13,29 @@ function arrayBlock(script: string, name: string): string[] {
 }
 
 export type RunMainBoundary = {
-  apiExecs: string[];
   hostReads: string[];
 };
 
 export function runMainBoundary(script: string): RunMainBoundary {
   return {
-    apiExecs: arrayBlock(script, "api_execs"),
     hostReads: arrayBlock(script, "host_reads"),
   };
+}
+
+export function runMainStarting(
+  script: string,
+  modulePath: string,
+  repositoryRoot: string,
+): string {
+  const ownPath = "${BASH_SOURCE[0]}";
+  const entry = "src/main.ts";
+  const body = script.trimEnd();
+  if (!body.includes(ownPath) || !body.endsWith(entry)) {
+    throw new Error("RUN_MAIN_ENTRY_CHANGED");
+  }
+  const located = body.slice(0, -entry.length).replace(
+    ownPath,
+    `${repositoryRoot}/apps/server/scripts/run-main.sh`,
+  );
+  return `cd ${repositoryRoot}/apps/server\n${located}${modulePath}\n`;
 }
