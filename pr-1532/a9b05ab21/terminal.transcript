@@ -1,0 +1,30 @@
+Script started on 2026-12-08 17:28:40-05:00 [COMMAND="docker exec -it -w /home/node bakery-dev-add-machine-release-fresh bash -c 'echo '\''$ whoami; node --version'\''; whoami; node --version; echo '\''$ npx -y http://127.0.0.1:18781/v1/worker/link.tgz link --server http://127.0.0.1:18781 --code FA6N-WKTX'\''; npx -y http://127.0.0.1:18781/v1/worker/link.tgz link --server http://127.0.0.1:18781 --code FA6N-WKTX; echo exit=$?'" TERM="xterm-rex" TTY="/dev/pts/1" COLUMNS="-1" LINES="-1"]
+$ whoami; node --version
+node
+v24.23.0
+$ npx -y http://127.0.0.1:18781/v1/worker/link.tgz link --server http://127.0.0.1:18781 --code FA6N-WKTX
+\[1G[0K|[1G[0K/[1G[0KBakery worker · link this machine
+
+  Organization   Personal
+  Machine        fresh-box
+  Tasks at once  1
+  This computer  Linux x86_64
+
+This installs the worker, adds the service bakery-worker
+(asks for your password once) and starts it.
+
+[1G[0JLink this machine? [y/N] [26Gy
+
+✓ Installed worker 0.1.0-rc.1
+The service could not be added.
+Nothing else was changed.
+The log is in /home/node/.local/share/bakery-worker/service.log.
+Fix it, then run the same command again.
+\[1G[0K[1mnpm[22m [96mnotice[39m
+[1mnpm[22m [96mnotice[39m New [31mmajor[39m version of npm available! [31m11.21.3[39m -> [34m12.2.3[39m
+[1mnpm[22m [96mnotice[39m Changelog: [34mhttps://github.com/npm/cli/releases/tag/v12.2.3[39m
+[1mnpm[22m [96mnotice[39m To update run: [4mnpm install -g npm@12.2.3[24m
+[1mnpm[22m [96mnotice[39m
+\[1G[0Kexit=2
+
+Script done on 2026-12-08 17:28:41-05:00 [COMMAND_EXIT_CODE="0"]
