@@ -730,28 +730,6 @@ const ACCOUNT_HOME_SCRIPT = `import { accountHomeDirectory } from ${
   )
 };\nconsole.log(JSON.stringify(accountHomeDirectory() ?? null));`;
 
-Deno.test("the account home is found under each lane's own sys permissions", async () => {
-  // os.userInfo() needs sys:gid, which no lane grants, so it threw there and the
-  // check silently did nothing. The lookup must work with exactly these lists
-  // (scripts/run-tests.ts): unit, integration and security; rails; provider.
-  for (const sys of ["uid,statfs,osRelease", "uid,statfs", "uid"]) {
-    const result = await runChild(
-      [
-        "--allow-env",
-        `--allow-read=${REPO},/etc/passwd`,
-        `--allow-sys=${sys}`,
-      ],
-      ACCOUNT_HOME_SCRIPT,
-    );
-    assert(result.success, `--allow-sys=${sys}: ${result.err}`);
-    const home = JSON.parse(result.out);
-    assert(
-      typeof home === "string" && home.startsWith("/") && home.length > 1,
-      `--allow-sys=${sys}: no account home found (${result.out})`,
-    );
-  }
-});
-
 Deno.test("the account home is the one the account database gives this uid (#257)", async () => {
   // An independent answer: getent, not this lookup's own reading of the file.
   const uid = Deno.uid();

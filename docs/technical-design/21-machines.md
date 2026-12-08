@@ -190,10 +190,10 @@ Terminal interaction:
   Connected. Return to Bakery and select Start Listening.
 
 Existing installation:
-  bakery-worker pair --server https://bakery.example
-  bakery-worker status
-  bakery-worker doctor
-  bakery-worker drain
+  node bakery-worker-bootstrap-<release>.mjs pair --server https://bakery.example
+  node bakery-worker-bootstrap-<release>.mjs status
+  node bakery-worker-bootstrap-<release>.mjs doctor
+  node bakery-worker-bootstrap-<release>.mjs drain
 ```
 
 `npx` executes a package binary and can fetch an exact requested package version
@@ -221,12 +221,144 @@ provenance/signatures where supported, and the bootstrap artifact. Trust-root
 rotation must be authorized by the previous root or an explicit out-of-band
 operator action.
 
-Use `deno compile` to produce platform releases that include the worker runtime.
+### Release origin and trust root
+
+The fixed release origin is the GitHub Releases page of `MarkTripoli/bakery`.
+A release build sets `RELEASE_CONFIG` to the `github-releases` origin form, so
+the bootstrap fetches
+`https://github.com/MarkTripoli/bakery/releases/download/v<release>/manifest.json`
+and then the signed file from the same folder. The downloader refuses any other
+path on github.com, any other host, and plain http (loopback http stays for
+local test releases). GitHub answers a download with a redirect to
+`release-assets.githubusercontent.com` or `objects.githubusercontent.com`; those
+two hosts, over https on the default port, are the only places a redirect may
+lead, inside the same bound of three hops, and their signed query string is
+kept. The committed `release-config.ts` stays `undefined`: only the release
+workflow writes it, with
+`packages/worker-bootstrap/scripts/write-release-config.ts`.
+
+The trust root is one Ed25519 key. Its private half exists only as the secret
+`RELEASE_MANIFEST_SIGNING_KEY` of the GitHub environment `release`. Its public
+half is the repository variable `RELEASE_MANIFEST_PUBLIC_KEY` (raw 32-byte key,
+base64; several keys separated by spaces or commas). The key id is `release-`
+and the first 16 hex characters of the SHA-256 of the raw public key, so the id
+never needs to be stored.
+
+The workflow `.github/workflows/release.yml` runs on a `v*` tag in two jobs.
+The `build` job can only read the repository: it stops unless the tagged commit
+is on `main`, bakes the config, builds the bootstrap and the Linux worker,
+which it publishes under both the linux-x64 and linux-arm64 names because the
+payload is only JavaScript and shell,
+records one digest over the built files and saves them to the Actions cache.
+The `release` job, the only one in the `release` environment and the only one
+with write rights, restores those files, stops unless they match that digest,
+signs the manifest with `sign-release-manifest.ts` (which refuses a key whose
+public half is not in the variable and never prints the key), attests build
+provenance for every file with `actions/attest-build-provenance`, and publishes
+the release; a version with a hyphen is published as a prerelease. Anyone can
+check a file with `gh attestation verify <file> --repo MarkTripoli/bakery`; the
+attestation proves where a file was built, and the manifest signature is what
+the bootstrap trusts.
+
+A signed manifest is valid for 90 days from the moment it is signed
+(`MANIFEST_VALID_DAYS`). After that the bootstrap refuses to download that
+release and says it is too old; workers already installed keep running. Cut a
+new tag before the 90 days are up, so there is always a release that installs.
+
+Before the signing secret is added, the owner must set up two protections in the
+repository settings, because naming an environment in a workflow does not
+restrict it:
+
+1. Create the environment `release` with a required reviewer and a deployment
+   rule that allows only `v*` tags.
+2. Add a tag ruleset for `v*` that limits who may create, move or delete those
+   tags.
+
+What a release ships for a target is one executable file, `bakery-worker`: the
+installer checks its digest and size, stages it, makes it mode 0755, points
+`current` at it, and the systemd unit runs `<root>/current/bakery-worker` with
+no arguments. The file is a POSIX `sh` launcher followed by a gzip tar payload,
+built by `packages/worker-bootstrap/scripts/build-worker-release.ts`. The payload
+keeps the repository layout of what the worker runs today: esbuild bundles of
+`apps/worker/src/main.ts`, `src/net-guard-bootstrap.ts` and the four scripts
+`run-worker.sh` starts (`worker-permissions`, `install-stdio-programs`,
+`probe-native`, `egress-relay`), built in one pass with shared chunks so the
+network and process guards are one module per process, plus `run-worker.sh`
+unchanged and the exec-boundary launchers `launch.sh`, `egress.sh` and
+`egress-inner.sh`. The bundles keep their `.ts` names, are plain JavaScript,
+and run under Node's own type stripping exactly as the checkout does.
+
+The machine needs Node.js 24 or newer; the worker does not bring its own. The
+launcher uses `BAKERY_NODE` or the `node` on `PATH`, and when that is missing
+or older than 24 it prints "Bakery worker needs Node.js 24 or newer: install it
+from nodejs.org and run setup again" and exits 69. The bootstrap's `setup` and
+`link` print the same line and exit 69 before doing anything. `link` records the
+Node.js it runs with as `BAKERY_NODE` in the service settings, and on Linux it
+stops before adding the service when the `bakery-worker` account cannot run that
+file.
+
+On Linux `link` also stops before adding the service, and says which one is
+missing, unless the machine has systemd 254 or newer, has Bubblewrap at
+`/usr/bin/bwrap`, and lets the `bakery-worker` account create user namespaces
+with both `bwrap` and `unshare`. The account must also be able to run the
+programs every run uses: `/usr/bin/ldd`, `/bin/sh`, `/usr/bin/git`,
+`/usr/bin/node`, `/usr/bin/true` and `/usr/bin/ip`. A Node.js installed for one user, as nvm
+and mise do, does not provide `/usr/bin/node`. Where AppArmor restricts unprivileged user
+namespaces (`kernel.apparmor_restrict_unprivileged_userns` is 1), those two
+programs need a profile that allows `userns`.
+
+Otherwise the launcher unpacks the payload into
+`.bakery-worker-<payload sha256>` beside itself, or under
+`$XDG_CACHE_HOME/bakery-worker` (default `~/.cache`) when its own folder is not
+writable. It copies the payload into a temporary folder, checks its digest
+before extracting anything (exit 65 when it does not match), extracts it
+readable by its owner only, writes a digest of the extracted files, syncs and
+renames the folder into place. A later start reuses that folder only when it is
+owned by the same user, holds no links, is not writable by group or others and
+still matches the digest; otherwise it is unpacked again. A failed or
+interrupted unpack removes its temporary folder, one older than an hour is swept
+on a later start, and only the current and the previous unpacked copy are kept.
+
+In a systemd unit with `DelegateSubgroup=supervisor` (systemd 254 or newer) the
+launcher sets `BAKERY_WORKER_CGROUP_ROOT` to the unit's control group and hands
+it the memory and process controllers. It then sets `BAKERY_VERSION` to the
+release it was built from, puts the chosen Node first on `PATH` and runs the
+bundled `run-worker.sh` with the same arguments. It uses no network. The unit
+does not restart on exit 65, 69, 73 or 78 (the control group could not be set
+up), which a restart cannot fix.
+
+The bootstrap file `bakery-worker-bootstrap-<release>.mjs` is the fresh-machine
+entry. `node bakery-worker-bootstrap-<release>.mjs link --server <url>`
+downloads and installs that release when none is installed, adds the service and
+starts it; `setup --release <release> --server <url>` installs and pairs without
+adding a service. The bundle the Bakery server serves at `/v1/worker/link.tgz`
+is built from the committed `release-config.ts`, which stays `undefined`, so its
+`link` has no release to install from and works only where a worker is already
+installed.
+
+The signing key is a PKCS#8 PEM Ed25519 private key. The owner makes it once,
+offline: `openssl genpkey -algorithm ed25519 -out release.pem`, stores it with
+`gh secret set RELEASE_MANIFEST_SIGNING_KEY --env release < release.pem`, sets
+the variable from
+`openssl pkey -in release.pem -pubout -outform DER | tail -c 32 | base64`, and
+then deletes the file.
+
+Rotating the key takes three releases. First, generate the new key and add its
+public half to `RELEASE_MANIFEST_PUBLIC_KEY` next to the old one, still signing
+with the old key, and ship a release: every bootstrap from then on trusts both.
+Second, once those bootstraps are what people run, replace the environment
+secret with the new private key and ship. Third, remove the old public key from
+the variable and ship, so new bootstraps no longer trust it. A suspected leak
+skips the wait: replace the secret and the variable at once and ship, accepting
+that older bootstraps cannot install the new release until they are replaced.
+
+A platform release is one executable holding the worker's code; Node.js comes
+from the machine.
 Initial release targets are tested Linux glibc x64/arm64 and macOS x64/arm64;
 cross-compilation support is not a substitute for running each acceptance lane.
-Deno permissions are fixed at compile time; OS isolation still protects against
-native subprocess access.
-[Deno compile reference](https://docs.deno.com/runtime/reference/cli/compile/)
+`run-worker.sh` starts the worker inside the exec-boundary sandbox with its
+network and process guards; OS isolation still protects against native
+subprocess access.
 
 Linux native capacity also requires the unprivileged `/usr/bin/bwrap` namespace
 probe used by the worker. The readiness check reports `needs_attention` and
@@ -236,8 +368,8 @@ sudo for a harness, or choose a privileged fallback. CI proves the exact probe
 on the target runner; local availability is not treated as evidence for another
 machine or image.
 
-For machines without Node, offer a verified native release download with the
-same `setup` flow. Do not install Node, Xcode, SDKs or harnesses silently. Local
+A machine without Node.js 24 is told to install it. Do not install Node, Xcode,
+SDKs or harnesses silently. Local
 single-machine mode uses the same enrollment/service contracts and the local
 Bakery origin; trusted local HTTPS needs no Cloudflare account. Plain HTTP is
 limited to deliberate loopback development, never a remote worker. No inbound

@@ -55,7 +55,10 @@ import {
   type ExecutionOutcome,
   type WorkerExecutor,
 } from "./executor.ts";
-import type { NativeOutputSink } from "./native-output.ts";
+import {
+  NATIVE_OUTPUT_LIMITS,
+  type NativeOutputSink,
+} from "./native-output.ts";
 import {
   buildRepairPrompt,
   createHarnessBusyLatch,
@@ -119,6 +122,7 @@ const MAX_SESSION_ID_LENGTH = 128;
 const MAX_SESSION_PATH_LENGTH = 1_024;
 const PI_CHECKPOINT_SIDECAR = ".bakery-checkpoint.json";
 const PI_AUTH_FILE = "auth.json";
+const PI_MODELS_FILE = "models.json";
 const PI_STOP_GRACE_MS = 1_000;
 const PI_COMMAND_WAIT_MS = 750;
 const PI_VERSION_WAIT_MS = 2_000;
@@ -1314,18 +1318,78 @@ async function preparePiAuth(
   if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
     throw new Error("PI_HARNESS_AUTH_SOURCE_INVALID");
   }
-  const source = join(sourceRoot, PI_AUTH_FILE);
-  const info = await lstat(source).catch((error) => {
-    if (isNotFound(error)) return undefined;
-    throw error;
-  });
-  if (!info) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
-  if (info.isSymbolicLink() || !info.isFile() || info.size > MAX_STATE_BYTES) {
-    throw new Error("PI_HARNESS_AUTH_FILE_INVALID");
+  const readableModels = await piModelKeys(sourceRoot) !== null;
+  let copied = 0;
+  for (
+    const file of [
+      PI_AUTH_FILE,
+      ...(readableModels ? [PI_MODELS_FILE] : []),
+    ]
+  ) {
+    const source = join(sourceRoot, file);
+    const info = await lstat(source).catch((error) => {
+      if (isNotFound(error)) return undefined;
+      throw error;
+    });
+    if (!info) continue;
+    if (
+      info.isSymbolicLink() || !info.isFile() || info.size > MAX_STATE_BYTES
+    ) throw new Error("PI_HARNESS_AUTH_FILE_INVALID");
+    await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
+    await copyFile(source, join(destinationRoot, file));
+    await chmod(join(destinationRoot, file), 0o600);
+    copied++;
   }
-  await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
-  await copyFile(source, join(destinationRoot, PI_AUTH_FILE));
-  await chmod(join(destinationRoot, PI_AUTH_FILE), 0o600);
+  if (copied === 0) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
+}
+
+const PUBLIC_PROVIDER_HEADER =
+  /^(accept|content-type|user-agent|referer|http-referer|x-title|anthropic-version|anthropic-beta|openai-beta)$/i;
+const ENVIRONMENT_NAME = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+
+function piProviderKeys(models: unknown): unknown {
+  const keys = new Set<string>();
+  const take = (value: unknown): void => {
+    if (typeof value !== "string") return;
+    for (const token of value.split(/[\s'"]+/)) {
+      if (!ENVIRONMENT_NAME.test(token)) keys.add(token);
+    }
+  };
+  const walk = (value: unknown): void => {
+    if (typeof value !== "object" || value === null) return;
+    for (const [name, child] of Object.entries(value)) {
+      if (name === "apiKey") take(child);
+      else if (name === "headers" && isRecord(child)) {
+        for (const [header, text] of Object.entries(child)) {
+          if (!PUBLIC_PROVIDER_HEADER.test(header)) take(text);
+        }
+      } else walk(child);
+    }
+  };
+  walk(models);
+  return [...keys];
+}
+
+async function piModelKeys(source: string): Promise<readonly string[] | null> {
+  try {
+    const login = await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
+    const keys = await harnessCredentialSecrets(
+      join(source, PI_MODELS_FILE),
+      piProviderKeys,
+    );
+    const bytes = [...new Set([...login, ...keys])]
+      .reduce((sum, secret) => sum + utf8ByteLength(secret), 0);
+    return bytes > NATIVE_OUTPUT_LIMITS.credentialSecretBytes ? null : keys;
+  } catch {
+    return null;
+  }
+}
+
+async function piSourceSecrets(source: string): Promise<readonly string[]> {
+  return [
+    ...await harnessCredentialSecrets(join(source, PI_AUTH_FILE)),
+    ...await piModelKeys(source) ?? [],
+  ];
 }
 
 async function piAttemptDirectory(
@@ -2394,8 +2458,7 @@ function piCredentials(
     readModelKey: options.readModelKey,
     variables: PI_MODEL_KEY_VARIABLES,
     prepareNative: async () => preparePiAuth(await source(), destination),
-    nativeSecrets: async () =>
-      harnessCredentialSecrets(join(await source(), PI_AUTH_FILE)),
+    nativeSecrets: async () => piSourceSecrets(await source()),
     unavailable: () =>
       harnessCredentialUnavailable(
         "PI",
@@ -2465,7 +2528,7 @@ export function createPiHarnessExecutor(
         assignment,
         options.piAgentSourceDir,
       );
-      return await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
+      return await piSourceSecrets(source);
     },
     control: (assignment, action, messageId, body) => {
       if (!isHarnessEditAction(assignment.action) || !activeControl) {

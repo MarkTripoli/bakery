@@ -5,22 +5,28 @@ import process from "node:process";
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const SOURCE = join(ROOT, "packages/worker-bootstrap/src");
+const SOURCE_DIRECTORY = "packages/worker-bootstrap/src";
+const SHARED_SOURCES = ["packages/contracts/src/native-runtime-tools.ts"];
+const SOURCE = join(ROOT, SOURCE_DIRECTORY);
 const OUTPUT = join(ROOT, "packages/worker-bootstrap/generated/link-bundle.ts");
 
 export async function workerBootstrapSourceDigest(
   root = ROOT,
 ): Promise<string> {
-  const directory = join(root, "packages/worker-bootstrap/src");
-  const names = (await readdir(directory)).filter((name) =>
+  const names = (await readdir(join(root, SOURCE_DIRECTORY))).filter((name) =>
     name.endsWith(".ts")
   )
     .sort();
   const hash = createHash("sha256");
-  for (const name of names) {
+  for (
+    const [name, path] of [
+      ...names.map((name) => [name, join(SOURCE_DIRECTORY, name)]),
+      ...SHARED_SOURCES.map((path) => [path, path]),
+    ]
+  ) {
     hash.update(name);
     hash.update("\0");
-    hash.update(await readFile(join(directory, name)));
+    hash.update(await readFile(join(root, path)));
     hash.update("\0");
   }
   return hash.digest("hex");
@@ -36,8 +42,15 @@ async function bundle(): Promise<string> {
     target: "node22",
     legalComments: "none",
     write: false,
+    metafile: true,
     logLevel: "warning",
   });
+  const unhashed = Object.keys(result.metafile.inputs).filter((input) =>
+    !input.startsWith(`${SOURCE_DIRECTORY}/`) && !SHARED_SOURCES.includes(input)
+  );
+  if (unhashed.length > 0) {
+    throw new Error(`WORKER_LINK_SOURCE_NOT_HASHED: ${unhashed.join(", ")}`);
+  }
   return result.outputFiles[0].text;
 }
 

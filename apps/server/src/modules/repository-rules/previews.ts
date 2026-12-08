@@ -211,10 +211,14 @@ export const SCAN_SQL = `with page as (
  select page.id, page.application_id, page.name,
         ov.entries as summaries, cm.ids as command_ids
    from page
-   left join bakery.repository_profiles p
-     on p.organization_id = $1
-    and p.repository_id = page.id
-    and p.id = page.active_profile_id
+   left join lateral (
+     select p.config
+       from bakery.repository_profiles p
+      where p.organization_id = $1
+        and p.id = page.active_profile_id
+        and p.repository_id = page.id
+     offset 0
+   ) p on true
    left join lateral (
      select p.config #> '{repositoryRules,entries}' as rules,
             p.config #> '{fixedPolicy,commands}' as commands

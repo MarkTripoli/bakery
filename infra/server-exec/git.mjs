@@ -23,6 +23,18 @@ const BRACKETED_WITH_PORT = /^\[.*\]:.*$/s;
 const HOST_WITH_PORT = /^[^[].*:.*$/s;
 const PIN_ADDRESS = /^[0-9A-Fa-f.:[\]]+$/;
 const REVISION = /^[A-Za-z0-9._/-]+$/;
+const BRANCH_REF_PREFIX = "refs/heads/";
+const BRANCH_FORBIDDEN = /[ ~^:?*[\\]/;
+const MAX_BRANCH_LENGTH = 250;
+export const COMMIT_SHA = /^[0-9a-f]{40}$/;
+export const CANDIDATE_REF = "refs/bakery/candidate";
+const PUSH_DIRECTORY = /\/bakery-push-[A-Za-z0-9._+-]+\/repository\.git$/;
+const BUNDLE_FILE = "run.bundle";
+const MAX_TOKEN_BYTES = 1024;
+const TOKEN_CHARACTERS = /^[\x21-\x7e]+$/;
+export const PUSH_TOKEN_VARIABLE = "BAKERY_PUSH_TOKEN";
+const CREDENTIAL_HELPER =
+  `credential.helper=!f() { echo username=x-access-token; echo "password=$${PUSH_TOKEN_VARIABLE}"; }; f`;
 const TREE_PATH_REFUSED =
   /^$|^-|^\/|^\.\/|^\.\.\/|\/\.\/|\/\.\.\/|\/\.$|\/\.\.$/;
 
@@ -66,7 +78,7 @@ export function environment(protocols) {
   };
 }
 
-function localGit(directory, gitArguments) {
+function localGit(directory, gitArguments, protocols = "") {
   const limit = `${LOCAL_ADDRESS_SPACE_BYTES}:${LOCAL_ADDRESS_SPACE_BYTES}`;
   return {
     command: "/usr/bin/prlimit",
@@ -83,7 +95,7 @@ function localGit(directory, gitArguments) {
       "protocol.allow=never",
       ...gitArguments,
     ],
-    env: environment(""),
+    env: environment(protocols),
   };
 }
 
@@ -152,6 +164,43 @@ function checkedRemote(url, pin) {
   return { protocols, pin };
 }
 
+function authenticated(plan) {
+  return { ...plan, token: PUSH_TOKEN_VARIABLE };
+}
+
+function authenticatedRemoteGit(directory, remote, gitArguments) {
+  return authenticated(
+    remoteGit(directory, remote, UNLIMITED_FILES, [
+      "-c",
+      CREDENTIAL_HELPER,
+      ...gitArguments,
+    ]),
+  );
+}
+
+function checkCommitSha(value) {
+  if (!COMMIT_SHA.test(value)) refuse();
+}
+
+export function isBranchName(name) {
+  return name.length > 0 && name.length <= MAX_BRANCH_LENGTH &&
+    name !== "@" && !name.startsWith("-") && !name.endsWith(".") &&
+    !hasControlCharacter(name) && !BRANCH_FORBIDDEN.test(name) &&
+    !name.includes("..") && !name.includes("@{") &&
+    name.split("/").every((part) =>
+      part !== "" && !part.startsWith(".") && !part.endsWith(".lock")
+    );
+}
+
+export function isBranchRef(ref) {
+  return ref.startsWith(BRANCH_REF_PREFIX) &&
+    isBranchName(ref.slice(BRANCH_REF_PREFIX.length));
+}
+
+function checkBranchRef(ref) {
+  if (!isBranchRef(ref)) refuse();
+}
+
 function checkRevision(revision) {
   if (!REVISION.test(revision) || revision.startsWith("-")) refuse();
   if (revision.includes("..")) refuse();
@@ -191,7 +240,12 @@ function operation(name, directory, operands) {
       return localGit(directory, ["rev-parse", "--is-shallow-repository"]);
     case "verify-commit":
       requireCount(operands, (n) => n === 1);
-      if (!isObjectId(operands[0]) && operands[0] !== "FETCH_HEAD") refuse();
+      if (
+        !isObjectId(operands[0]) && operands[0] !== "FETCH_HEAD" &&
+        operands[0] !== CANDIDATE_REF
+      ) {
+        refuse();
+      }
       return localGit(directory, [
         "rev-parse",
         "--verify",
@@ -286,6 +340,67 @@ function operation(name, directory, operands) {
         ...objects,
       ]);
     }
+    case "bundle-heads":
+      requireCount(operands, (n) => n === 0);
+      return localGit(directory, [
+        "bundle",
+        "list-heads",
+        `${directory}/${BUNDLE_FILE}`,
+      ]);
+    case "fetch-bundle":
+      requireCount(operands, (n) => n === 0);
+      return localGit(directory, [
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--",
+        `${directory}/${BUNDLE_FILE}`,
+        `+${CANDIDATE_REF}:${CANDIDATE_REF}`,
+      ], "file");
+    case "ls-remote-auth": {
+      requireCount(operands, (n) => n === 3);
+      const [url, pin, ref] = operands;
+      const remote = checkedRemote(url, pin);
+      checkBranchRef(ref);
+      return authenticatedRemoteGit(directory, remote, [
+        "ls-remote",
+        "--",
+        url,
+        ref,
+      ]);
+    }
+    case "fetch-auth": {
+      requireCount(operands, (n) => n === 3);
+      const [url, pin, sha] = operands;
+      const remote = checkedRemote(url, pin);
+      checkCommitSha(sha);
+      return authenticatedRemoteGit(directory, remote, [
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--depth=1",
+        "--",
+        url,
+        sha,
+      ]);
+    }
+    case "push-auth": {
+      requireCount(operands, (n) => n === 4);
+      if (!PUSH_DIRECTORY.test(directory)) refuse();
+      const [url, pin, sha, branch] = operands;
+      const remote = checkedRemote(url, pin);
+      checkCommitSha(sha);
+      const ref = `refs/heads/${branch}`;
+      checkBranchRef(ref);
+      return authenticatedRemoteGit(directory, remote, [
+        "push",
+        "--quiet",
+        "--no-verify",
+        "--",
+        url,
+        `${sha}:${ref}`,
+      ]);
+    }
     default:
       return refuse();
   }
@@ -303,6 +418,25 @@ export function gitPlan(argv) {
   }
 }
 
+export function withToken(plan, input) {
+  if (Buffer.byteLength(input) > MAX_TOKEN_BYTES + 1) return { refused: REFUSED };
+  const token = input.endsWith("\n") ? input.slice(0, -1) : input;
+  if (!TOKEN_CHARACTERS.test(token)) return { refused: REFUSED };
+  const { token: variable, ...rest } = plan;
+  return { ...rest, env: { ...plan.env, [variable]: token } };
+}
+
+async function readToken() {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of process.stdin) {
+    size += chunk.length;
+    if (size > MAX_TOKEN_BYTES + 1) return "";
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("latin1");
+}
+
 const SIGNAL_NUMBERS = constants.signals;
 
 function exitLike(code, signal) {
@@ -315,8 +449,11 @@ function exitLike(code, signal) {
 
 const FORWARDED_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT"];
 
-function execChild({ command, args, env }) {
-  const child = spawn(command, args, { env, stdio: "inherit" });
+function execChild({ command, args, env }, stdin = "inherit") {
+  const child = spawn(command, args, {
+    env,
+    stdio: [stdin, "inherit", "inherit"],
+  });
   const forward = (signal) => child.kill(signal);
   for (const signal of FORWARDED_SIGNALS) process.on(signal, forward);
   child.on("error", () => process.exit(127));
@@ -329,5 +466,11 @@ function execChild({ command, args, env }) {
 if (import.meta.main) {
   const plan = gitPlan(process.argv.slice(2));
   if ("refused" in plan) process.exit(plan.refused);
-  execChild(plan);
+  if ("token" in plan) {
+    const ready = withToken(plan, await readToken());
+    if ("refused" in ready) process.exit(ready.refused);
+    execChild(ready, "ignore");
+  } else {
+    execChild(plan);
+  }
 }

@@ -500,6 +500,8 @@ export type OperationIo = Readonly<{
   target: "linux" | "macos";
   /** The user's home directory: only the macOS plan needs it (the LaunchAgent lives there). */
   home?: string;
+  release?: string;
+  node?: string;
 }>;
 
 /**
@@ -584,13 +586,17 @@ async function planText(
   const spec: ServiceSpec = {
     root: operation.root,
     account,
-    settings: { ...fixed, ...operation.settings },
+    settings: {
+      ...(io.node === undefined ? {} : { BAKERY_NODE: io.node }),
+      ...fixed,
+      ...operation.settings,
+    },
   };
   let changes: readonly SystemChange[];
   let definition: string;
   let where: string;
   if (system === "linux") {
-    changes = planLinuxService(spec);
+    changes = planLinuxService(spec, io.release);
     definition = renderSystemdUnit(spec);
     where = LINUX_UNIT_PATH;
   } else {

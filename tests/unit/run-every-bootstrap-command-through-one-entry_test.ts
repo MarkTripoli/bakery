@@ -678,6 +678,23 @@ test("plan prints every change and every definition for the machine that was pai
       "Create the dedicated account bakery-ci",
     );
     assertStringIncludes(more.text(), "BAKERY_CLAUDE_HARNESS=1");
+    const built = harness(root, world());
+    assertEquals(
+      await runBootstrap(["plan"], {
+        ...built.io,
+        operation: {
+          ...built.io.operation,
+          release: "1.2.3",
+          node: "/usr/local/bin/node",
+        },
+      }),
+      0,
+    );
+    assertStringIncludes(
+      built.text(),
+      "node bakery-worker-bootstrap-1.2.3.mjs setup --server",
+    );
+    assertStringIncludes(built.text(), "BAKERY_NODE=/usr/local/bin/node");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

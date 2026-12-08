@@ -5,6 +5,7 @@ import {
   describeChanges,
   environmentFilePath,
   environmentFileText,
+  parseCommand,
   planLinuxService,
   planMacService,
   renderLaunchAgent,
@@ -12,6 +13,12 @@ import {
   type ServiceSpec,
   workerPath,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import {
+  CGROUP_FAILED_EXIT_CODE,
+  PAYLOAD_DAMAGED_EXIT_CODE,
+  UNPACK_FAILED_EXIT_CODE,
+} from "../../packages/worker-bootstrap/scripts/worker-launcher.ts";
+import { NODE_TOO_OLD_EXIT_CODE } from "../../packages/worker-bootstrap/src/node-requirement.ts";
 import { readFile } from "node:fs/promises";
 
 // #18 slice 3: the native service definitions as text, and the exact system
@@ -40,6 +47,21 @@ function refusal(run: () => unknown): string {
   return "accepted";
 }
 
+test("the unit does not restart the launcher failures that a restart cannot fix", () => {
+  const line = renderSystemdUnit(spec()).split("\n").find((entry) =>
+    entry.startsWith("RestartPreventExitStatus=")
+  );
+  assertEquals(
+    line?.split("=")[1]?.split(" ").map(Number),
+    [
+      PAYLOAD_DAMAGED_EXIT_CODE,
+      NODE_TOO_OLD_EXIT_CODE,
+      UNPACK_FAILED_EXIT_CODE,
+      CGROUP_FAILED_EXIT_CODE,
+    ],
+  );
+});
+
 test("the unit runs the worker by absolute path as a dedicated account, from an owner-only settings file", () => {
   assertEquals(
     renderSystemdUnit(spec()),
@@ -57,6 +79,7 @@ test("the unit runs the worker by absolute path as a dedicated account, from an 
       "WorkingDirectory=/var/lib/bakery-worker",
       "Restart=on-failure",
       "RestartSec=3",
+      "RestartPreventExitStatus=65 69 73 78",
       "TimeoutStopSec=45",
       "KillMode=mixed",
       "Delegate=memory pids",
@@ -305,8 +328,30 @@ test("the Linux plan names every change in order and who makes it: the administr
     "bakery-worker",
   ]);
   // Pairing is done by the service account, and never with a code on a command line.
-  const pairing = plan[2]!.command!;
-  assertEquals(pairing.slice(0, 2), ["bakery-worker", "setup"]);
+  const pairing = planLinuxService(spec(), "1.2.3")[2]!.command!;
+  assertEquals(pairing, [
+    "node",
+    "bakery-worker-bootstrap-1.2.3.mjs",
+    "setup",
+    "--server",
+    "<your Bakery address>",
+    "--release",
+    "1.2.3",
+    "--root",
+    ROOT,
+  ]);
+  const parsed = parseCommand(
+    pairing.slice(2).map((word) =>
+      word === "<your Bakery address>" ? "https://bakery.example" : word
+    ),
+    {},
+    { root: "/unused" },
+  );
+  assertEquals([parsed.name, parsed.root, parsed.release], [
+    "setup",
+    ROOT,
+    "1.2.3",
+  ]);
   assertFalse(pairing.some((word) => /token|bk_setup/i.test(word)));
   // No change is a `sudo` anything: the operator decides how to be an administrator.
   for (const change of plan) {
@@ -358,8 +403,8 @@ test("the changes are shown as numbered text, with the actor and the exact comma
       "     $ useradd --system --user-group --home-dir /var/lib/bakery-worker --shell /usr/sbin/nologin bakery-worker",
       "2. [administrator] Create the install root, owned by bakery-worker and private to it.",
       "     $ install --directory --owner bakery-worker --group bakery-worker --mode 0700 /var/lib/bakery-worker",
-      "3. [service-account] Pair the worker installed in the root with your organization, as bakery-worker (never as root). The setup command stops with a message if no worker is installed there yet.",
-      "     $ bakery-worker setup --server <your Bakery address> --root /var/lib/bakery-worker",
+      "3. [service-account] Install the release in the root and pair it with your organization, as bakery-worker (never as root), with the bootstrap file from the release page.",
+      "     $ node bakery-worker-bootstrap-<release>.mjs setup --server <your Bakery address> --release <release> --root /var/lib/bakery-worker",
       "4. [service-account] Write the worker's non-secret settings, readable by its owner only.",
       "     file /var/lib/bakery-worker/worker.env (mode 0600, owner bakery-worker)",
       "5. [administrator] Install the service definition.",
