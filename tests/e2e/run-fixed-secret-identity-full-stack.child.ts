@@ -152,9 +152,9 @@ Deno.test({
       const ownerUnit = Deno.env.get("BAKERY_E2E_OWNER_UNIT")?.trim();
       if (!ownerUnit) throw new Error("BAKERY_E2E_OWNER_UNIT_REQUIRED");
       worker = await startOwnedSystemdUnit({
-        command: "pnpm",
-        args: ["--filter", "@bakery/worker", "start"],
-        cwd: root,
+        command: "bash",
+        args: ["scripts/run-worker.sh"],
+        cwd: `${root}/apps/worker`,
         environment: {
           PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
           HOME: Deno.env.get("HOME") ?? "/tmp",
@@ -313,7 +313,7 @@ Deno.test({
         providerCallsIncludingCreatePreflight: 2,
         actionProviderCalls: 1,
         nonleakage: true,
-        productionWorkerCommand: "pnpm --filter @bakery/worker start",
+        productionWorkerCommand: "bash apps/worker/scripts/run-worker.sh",
         productionWorkerGracefulShutdownReceipt: true,
       };
 
