@@ -9827,5 +9827,19 @@
   "tasks.fileViewer.next": "⟦Ñëẋŧ ƒïļë ŧ⟧",
   "tasks.fileViewer.unpublished": "⟦Ñôŧĥïñĝ ĥàš ƀëëñ šàṽëð ƒôŕ ŧĥïš ƒïļë ÿëŧ. ŧëšŧ çôþÿ ŧë⟧",
   "tasks.fileViewer.tooLarge": "⟦Ŧĥïš ƒïļë ïš ôṽëŕ 8 ṀïƁ, ŧôô ļàŕĝë ŧô ðôŵñļôàð ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "tasks.fileViewer.openPage": "⟦Ôþëñ ŧĥë ƒïļë þàĝë ŧëšŧ⟧"
+  "tasks.fileViewer.openPage": "⟦Ôþëñ ŧĥë ƒïļë þàĝë ŧëšŧ⟧",
+  "tasks.fileViewer.copy": "⟦Çôþÿ⟧",
+  "tasks.fileViewer.copied": "⟦Çôþïëð…⟧",
+  "tasks.fileViewer.wrap": "⟦Ŵŕàþ⟧",
+  "tasks.fileViewer.view": "⟦Ṽïëŵ⟧",
+  "tasks.fileViewer.preview": "⟦Þŕëṽïëŵ…⟧",
+  "tasks.fileViewer.source": "⟦Šôûŕçë…⟧",
+  "tasks.fileViewer.formatted": "⟦Ƒôŕɱàŧŧëð ŧ⟧",
+  "tasks.fileViewer.raw": "⟦Ŕàŵ⟧",
+  "tasks.fileViewer.activeAsText": "⟦Šĥôŵñ àš ŧëẋŧ šô ïŧ çàññôŧ ŕûñ çôðë. ŧëšŧ çôþÿŧ⟧",
+  "tasks.fileViewer.truncated": "⟦Šĥôŵïñĝ ŧĥë ƒïŕšŧ 1 ṀƁ. Ðôŵñļôàð ŧĥë ƒïļë ŧô šëë àļļ ôƒ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.fileViewer.actualSize": "⟦Àçŧûàļ šïžë ŧ⟧",
+  "tasks.fileViewer.dimensions": "⟦{width} × {height} ŧëšŧ⟧",
+  "tasks.fileViewer.copyFailed": "⟦Çôûļðñ'ŧ çôþÿ ŧë⟧",
+  "tasks.fileViewer.truncatedTooLarge": "⟦Šĥôŵïñĝ ŧĥë ƒïŕšŧ 1 ṀƁ. ŧëšŧ ç⟧"
 }

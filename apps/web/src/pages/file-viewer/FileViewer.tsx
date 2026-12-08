@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type {
@@ -7,6 +7,7 @@ import type {
 } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { formatFileSize } from "../file-size.ts";
 import {
@@ -14,7 +15,9 @@ import {
   currentVersionQueryOptions,
 } from "../task-attachments/current-version.ts";
 import { kindText } from "../files/files-state.ts";
+import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
+import { useBlobUrl, useFileContent } from "./use-file-content.ts";
 
 type Version = ArtifactVersionListResponse["items"][number];
 
@@ -23,6 +26,20 @@ function friendlyArtifactName(name: string, changesLabel: string): string {
       .test(name)
     ? changesLabel
     : name;
+}
+
+function scrollsSideways(from: Element): boolean {
+  for (
+    let element: Element | null = from;
+    element;
+    element = element.parentElement
+  ) {
+    if (
+      element.scrollWidth > element.clientWidth &&
+      /auto|scroll/.test(getComputedStyle(element).overflowX)
+    ) return true;
+  }
+  return false;
 }
 
 export function FileViewer({
@@ -75,6 +92,68 @@ export function FileViewer({
     : artifact.artifactType === "plan"
     ? "plan"
     : "file";
+  const heading = friendlyArtifactName(
+    titleOf?.(artifact, version) ?? artifact.name,
+    t("tasks.fileViewer.changes"),
+  );
+  const fileView: FileView = version
+    ? fileViewOf(version.mediaType, artifact.name)
+    : { kind: "other" };
+  const binary = "blobType" in fileView;
+  const textual = !binary && fileView.kind !== "other";
+  const { content, truncated } = useFileContent(
+    open ? version : undefined,
+    fileView,
+  );
+  const url = useBlobUrl(
+    content.data,
+    "blobType" in fileView ? fileView.blobType : undefined,
+  );
+  const text = useMemo(
+    () =>
+      textual && content.data
+        ? new TextDecoder().decode(content.data, { stream: truncated })
+        : undefined,
+    [textual, content.data, truncated],
+  );
+  const formatted = useMemo(
+    () =>
+      fileView.kind === "json" && text !== undefined && !truncated
+        ? formattedJson(text)
+        : null,
+    [fileView.kind, text, truncated],
+  );
+  const markdownLabels = useMarkdownLabels();
+  const switchName = useId();
+  const [asSource, setAsSource] = useState(false);
+  const [wrap, setWrap] = useState(true);
+  const [actualSize, setActualSize] = useState(false);
+  const [copied, setCopied] = useState<
+    Readonly<{ key: string; ok: boolean }> | null
+  >(null);
+  const [dimensions, setDimensions] = useState<
+    Readonly<{ url: string; width: number; height: number }> | null
+  >(null);
+  useEffect(() => {
+    setAsSource(false);
+    setActualSize(false);
+    setCopied(null);
+  }, [open, version?.id]);
+  const rendered = fileView.kind === "markdown" && !asSource;
+  const shownText = formatted !== null && !asSource ? formatted : text;
+  const documentKey = `${version?.id}:${asSource}`;
+  const copy = async () => {
+    if (text === undefined) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied({ key: documentKey, ok: true });
+    } catch {
+      setCopied({ key: documentKey, ok: false });
+    }
+  };
+  const copyOutcome = copied?.key !== documentKey ? null : t(
+    copied.ok ? "tasks.fileViewer.copied" : "tasks.fileViewer.copyFailed",
+  );
   const previous = index > 0 ? artifacts[index - 1] : undefined;
   const next = index >= 0 ? artifacts[index + 1] : undefined;
   const view = (target: ArtifactResponse | undefined) => {
@@ -87,6 +166,13 @@ export function FileViewer({
         return;
       }
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (
+        event.defaultPrevented ||
+        (event.target instanceof Element &&
+          (event.target.closest(
+                "input[type=radio], textarea, select, video, [contenteditable=true]",
+              ) !== null || scrollsSideways(event.target)))
+      ) return;
       event.preventDefault();
       view(event.key === "ArrowLeft" ? previous : next);
     };
@@ -116,7 +202,9 @@ export function FileViewer({
         />
       );
     }
-    if (current.state === "failed" || downloadState === "error") {
+    if (
+      current.state === "failed" || downloadState === "error" || content.isError
+    ) {
       return (
         <UI.ErrorState
           title={t("tasks.fileViewer.error")}
@@ -124,6 +212,7 @@ export function FileViewer({
             <UI.Button
               onClick={() => {
                 if (current.state === "failed") void versions.refetch();
+                else if (content.isError) void content.refetch();
                 else void download();
               }}
               variant="secondary"
@@ -134,8 +223,15 @@ export function FileViewer({
         />
       );
     }
-    if (current.state === "loading") {
-      return <UI.Text variant="muted">{t("tasks.fileViewer.loading")}</UI.Text>;
+    const loading = (
+      <UI.Text variant="muted">{t("tasks.fileViewer.loading")}</UI.Text>
+    );
+    if (current.state === "loading") return loading;
+    if (textual) {
+      return shownText === undefined ? loading : textBody(shownText);
+    }
+    if (binary && !tooLarge) {
+      return url === null ? loading : mediaBody(url);
     }
     return (
       <UI.EmptyState
@@ -160,6 +256,126 @@ export function FileViewer({
       />
     );
   };
+  const textBody = (shown: string) => (
+    <UI.ArtifactViewer
+      content={rendered
+        ? { kind: "markdown", text: shown, labels: markdownLabels }
+        : {
+          kind: "source",
+          text: shown,
+          wrap,
+          documentKey,
+          language: fileView.kind === "markdown"
+            ? "markdown"
+            : fileView.kind === "json"
+            ? formatted === null ? "text" : "json"
+            : fileView.kind === "active"
+            ? "text"
+            : UI.codeLanguage(version?.mediaType ?? "", artifact.name),
+        }}
+      footer={truncated && (
+        <UI.Inline>
+          <UI.Text variant="muted">
+            {t(
+              tooLarge
+                ? "tasks.fileViewer.truncatedTooLarge"
+                : "tasks.fileViewer.truncated",
+            )}
+          </UI.Text>
+          {tooLarge && (
+            <UI.Link
+              href={`/tasks/${taskId}/artifacts/${artifact.id}`}
+              variant="button"
+            >
+              {t("tasks.fileViewer.openPage")}
+            </UI.Link>
+          )}
+        </UI.Inline>
+      )}
+      frame="bare"
+      label={heading}
+      size="fill"
+      toolbar={
+        <UI.Inline>
+          {(fileView.kind === "markdown" || formatted !== null) && (
+            <UI.SegmentedControl
+              aria-label={t("tasks.fileViewer.view")}
+              name={switchName}
+              onChange={(value) => setAsSource(value === "source")}
+              options={[
+                {
+                  value: "shaped",
+                  label: t(
+                    fileView.kind === "markdown"
+                      ? "tasks.fileViewer.preview"
+                      : "tasks.fileViewer.formatted",
+                  ),
+                },
+                {
+                  value: "source",
+                  label: t(
+                    fileView.kind === "markdown"
+                      ? "tasks.fileViewer.source"
+                      : "tasks.fileViewer.raw",
+                  ),
+                },
+              ]}
+              value={asSource ? "source" : "shaped"}
+            />
+          )}
+          {!rendered && (
+            <UI.Switch
+              checked={wrap}
+              onChange={(event) => setWrap(event.currentTarget.checked)}
+            >
+              {t("tasks.fileViewer.wrap")}
+            </UI.Switch>
+          )}
+          {fileView.kind === "active" && (
+            <UI.Text variant="muted">
+              {t("tasks.fileViewer.activeAsText")}
+            </UI.Text>
+          )}
+        </UI.Inline>
+      }
+    />
+  );
+  const mediaBody = (src: string) => (
+    <UI.ArtifactViewer
+      content={fileView.kind === "image"
+        ? {
+          kind: "image",
+          src,
+          alt: heading,
+          unavailableLabel: t("tasks.fileViewer.error"),
+          zoom: {
+            actual: actualSize,
+            label: t("tasks.fileViewer.actualSize"),
+            onToggle: () => setActualSize((actual) => !actual),
+            onDimensions: (width, height) =>
+              setDimensions({ url: src, width, height }),
+          },
+        }
+        : {
+          kind: fileView.kind === "video" ? "video" : "pdf",
+          src,
+          label: heading,
+          unavailableLabel: t("tasks.fileViewer.error"),
+        }}
+      frame="bare"
+      label={heading}
+      size="fill"
+    />
+  );
+  const meta = [
+    typeLabel,
+    version && formatFileSize(version.sizeBytes, locale, translate),
+    dimensions !== null && dimensions.url === url &&
+    translate("tasks.fileViewer.dimensions", {
+      width: String(dimensions.width),
+      height: String(dimensions.height),
+    }),
+  ].filter(Boolean).join(" · ");
   const pager = (
     <>
       <UI.Button
@@ -191,13 +407,24 @@ export function FileViewer({
     <UI.Dialog
       dismissLabel={t("tasks.fileViewer.close")}
       footer={open && index >= 0 && artifacts.length > 1 && pager}
-      headerActions={open && !tooLarge && current.state !== "unpublished" &&
-        downloadButton}
-      meta={open && (version
-        ? `${typeLabel} · ${
-          formatFileSize(version.sizeBytes, locale, translate)
-        }`
-        : typeLabel)}
+      headerActions={open && (
+        <>
+          {textual && (
+            <UI.Button
+              aria-disabled={shownText === undefined}
+              onClick={() => void copy()}
+              variant="secondary"
+            >
+              {copyOutcome ?? t("tasks.fileViewer.copy")}
+            </UI.Button>
+          )}
+          {textual && (
+            <UI.VisuallyHidden role="status">{copyOutcome}</UI.VisuallyHidden>
+          )}
+          {!tooLarge && current.state !== "unpublished" && downloadButton}
+        </>
+      )}
+      meta={open && meta}
       onOpenChange={(opening) => {
         if (!opening) onClose();
       }}
@@ -205,10 +432,7 @@ export function FileViewer({
       title={open && (
         <>
           <UI.IconGlyph name={icon} />
-          {friendlyArtifactName(
-            titleOf?.(artifact, version) ?? artifact.name,
-            t("tasks.fileViewer.changes"),
-          )}
+          {heading}
         </>
       )}
       variant="viewer"

@@ -31,6 +31,7 @@ export type CodeEditorProps = DocumentEditorProps & {
   fold?: CodeFold;
   mutedLines?: readonly number[];
   onProblemFix?: (id: string) => void;
+  wrap?: boolean;
 };
 
 const INDENT = "  ";
@@ -62,6 +63,7 @@ export function CodeEditor(
     placeholder,
     problems = [],
     readOnly = false,
+    wrap = true,
     "data-testid": testId,
   }: CodeEditorProps,
 ) {
@@ -111,6 +113,7 @@ export function CodeEditor(
     onViewChange,
     placeholder,
     readOnly,
+    wrap,
   });
 
   useEffect(() => {

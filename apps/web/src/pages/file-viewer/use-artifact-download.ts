@@ -3,7 +3,7 @@ import type { ArtifactVersionListResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 
-const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
+export const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 
 export function useArtifactDownload(
   name: string,

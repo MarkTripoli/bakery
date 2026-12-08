@@ -9827,5 +9827,19 @@
   "tasks.fileViewer.next": "⟪Next file⟫",
   "tasks.fileViewer.unpublished": "⟪Nothing has been saved for this file yet.⟫",
   "tasks.fileViewer.tooLarge": "⟪This file is over 8 MiB, too large to download here.⟫",
-  "tasks.fileViewer.openPage": "⟪Open the file page⟫"
+  "tasks.fileViewer.openPage": "⟪Open the file page⟫",
+  "tasks.fileViewer.copy": "⟪Copy⟫",
+  "tasks.fileViewer.copied": "⟪Copied⟫",
+  "tasks.fileViewer.wrap": "⟪Wrap⟫",
+  "tasks.fileViewer.view": "⟪View⟫",
+  "tasks.fileViewer.preview": "⟪Preview⟫",
+  "tasks.fileViewer.source": "⟪Source⟫",
+  "tasks.fileViewer.formatted": "⟪Formatted⟫",
+  "tasks.fileViewer.raw": "⟪Raw⟫",
+  "tasks.fileViewer.activeAsText": "⟪Shown as text so it cannot run code.⟫",
+  "tasks.fileViewer.truncated": "⟪Showing the first 1 MB. Download the file to see all of it.⟫",
+  "tasks.fileViewer.actualSize": "⟪Actual size⟫",
+  "tasks.fileViewer.dimensions": "⟪{width} × {height}⟫",
+  "tasks.fileViewer.copyFailed": "⟪Couldn't copy⟫",
+  "tasks.fileViewer.truncatedTooLarge": "⟪Showing the first 1 MB.⟫"
 }
