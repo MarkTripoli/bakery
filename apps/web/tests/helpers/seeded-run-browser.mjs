@@ -218,6 +218,10 @@ async function proveIntake(page, baseUrl, organizationId) {
     search = page.getByLabel("Search titles and descriptions");
   }
   await search.fill(title);
+  if (search !== railSearch) {
+    await page.keyboard.press("Escape");
+    await search.waitFor({ state: "hidden" });
+  }
   await page.getByRole("link", { name: title, exact: true }).click();
   await expect(page).toHaveURL(`${baseUrl}/tasks/${task.id}`);
   assert.equal(
