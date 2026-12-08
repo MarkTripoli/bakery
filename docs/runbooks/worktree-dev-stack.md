@@ -128,7 +128,7 @@ For the worker, Inngest and Redis as well (recovery and end-to-end proofs), use
 the compose file under a project name you own and remove it with its volumes:
 
 ```bash
-docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml up -d --wait postgres redis inngest server worker
+docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml up -d --wait postgres redis inngest server dispatcher worker
 docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml down -v
 ```
 
