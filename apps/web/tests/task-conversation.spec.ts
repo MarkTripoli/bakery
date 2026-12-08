@@ -7105,6 +7105,7 @@ test.describe("a written content task", () => {
       /^The account's usage limit is reached\. It resets .*2026.*\. Wait, or choose another agent for this repository, then start a new run\.$/,
     );
     await expect(page.getByText("resets_at")).toHaveCount(0);
+    await still(page, "content-task-quota-reset");
   });
 
   test("Start a new run on a failed content run starts one with the Start run action (#442)", async ({ page }) => {
