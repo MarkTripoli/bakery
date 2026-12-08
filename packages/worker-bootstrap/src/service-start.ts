@@ -1,11 +1,13 @@
 import { dirname, join } from "node:path";
 import { LinkStepFailed } from "./link.ts";
 import type { PairingBinding } from "./pairing.ts";
+import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../contracts/src/native-runtime-tools.ts";
 import {
   BWRAP_MISSING_EXIT,
   linuxLinkScript,
   macLinkService,
   MINIMUM_SYSTEMD,
+  MISSING_TOOL_EXIT_BASE,
   NAMESPACES_REFUSED_EXIT,
   NODE_UNUSABLE_EXIT,
   REGISTRATION_SET_ASIDE,
@@ -36,8 +38,24 @@ export function serviceLog(root: string): string {
 
 export const REPAIR_HOST_MISMATCH_EXIT = 3;
 
+function toolRemedy(path: string): string {
+  if (path === "/usr/bin/node") {
+    return "Install Node.js 24 or newer system-wide so that /usr/bin/node exists; one installed for a single user, as nvm and mise do, is not enough.";
+  }
+  return path === "/usr/bin/git"
+    ? "Install the git package."
+    : "Install the package that provides it.";
+}
+
 function unmetRequirement(code: number, node: string): string | undefined {
   const unchanged = "The service was left as it was.";
+  const tool =
+    NATIVE_RUNTIME_REQUIRED_EXECUTABLES[code - MISSING_TOOL_EXIT_BASE];
+  if (tool !== undefined) {
+    return `${tool} is missing or the bakery-worker account cannot run it, and every run needs it. ${unchanged} ${
+      toolRemedy(tool)
+    } Then run the command again.`;
+  }
   switch (code) {
     case NODE_UNUSABLE_EXIT:
       return `The bakery-worker account cannot run Node.js at ${node}. ${unchanged} Install Node.js 24 or newer where every account can run it, then run the command with that Node.js.`;

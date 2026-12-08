@@ -1,0 +1,13 @@
+export const NATIVE_RUNTIME_DEPENDENCY_TOOL = "/usr/bin/ldd";
+
+export const NATIVE_RUNTIME_TOOL_EXECUTABLES = [
+  "/bin/sh",
+  "/usr/bin/git",
+  "/usr/bin/node",
+  "/usr/bin/true",
+] as const;
+
+export const NATIVE_RUNTIME_REQUIRED_EXECUTABLES: readonly string[] = [
+  NATIVE_RUNTIME_DEPENDENCY_TOOL,
+  ...NATIVE_RUNTIME_TOOL_EXECUTABLES,
+];

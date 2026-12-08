@@ -6,6 +6,7 @@ import {
   linkServiceSpec,
   linuxLinkScript,
   macLinkService,
+  MISSING_TOOL_EXIT_BASE,
   NAMESPACES_REFUSED_EXIT,
   SYSTEMD_TOO_OLD_EXIT,
 } from "../../packages/worker-bootstrap/src/service-link.ts";
@@ -15,6 +16,8 @@ import {
 } from "../../packages/worker-bootstrap/src/service-start.ts";
 import { LinkStepFailed } from "../../packages/worker-bootstrap/src/link.ts";
 import type { PairingBinding } from "../../packages/worker-bootstrap/src/pairing.ts";
+import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../packages/contracts/src/native-runtime-tools.ts";
+import { GIT_EXECUTABLE } from "../../apps/worker/src/git-executable.ts";
 
 const BINDING: PairingBinding = {
   version: 1,
@@ -376,4 +379,43 @@ test("Linux link names each missing requirement and says the service is unchange
       error.message,
     );
   }
+});
+
+test("Linux link names the program a run needs that the machine lacks", async () => {
+  assert(NATIVE_RUNTIME_REQUIRED_EXECUTABLES.includes(GIT_EXECUTABLE));
+  const script = linuxLinkScript(BINDING, SOURCE, NODE);
+  for (const [at, path] of NATIVE_RUNTIME_REQUIRED_EXECUTABLES.entries()) {
+    const code = MISSING_TOOL_EXIT_BASE + at;
+    assert(
+      script.includes(
+        `runuser -u bakery-worker -- test -x ${path} || exit ${code}`,
+      ),
+      path,
+    );
+    const error = await assertRejects(
+      () =>
+        startLinkedService(BINDING, {
+          target: "linux",
+          root: SOURCE,
+          home: "/home/ana",
+          uid: 1000,
+          username: "ana",
+          node: NODE,
+        }, fakeRunner([code]).runner),
+      LinkStepFailed,
+    );
+    assert(error.message.startsWith(`${path} is missing`), error.message);
+    assert(
+      error.message.includes(
+        path === "/usr/bin/node"
+          ? "Install Node.js 24 or newer system-wide"
+          : "Install the",
+      ),
+      error.message,
+    );
+  }
+  assert(
+    script.indexOf("test -x /usr/bin/true") < script.indexOf("setpriv"),
+    "a missing program is named before the sandbox trials that use it",
+  );
 });

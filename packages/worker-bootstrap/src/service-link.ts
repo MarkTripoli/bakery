@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../contracts/src/native-runtime-tools.ts";
 import { PAIRING_FILE, type PairingBinding, TOKEN_FILE } from "./pairing.ts";
 import {
   environmentFilePath,
@@ -19,6 +20,7 @@ export const SYSTEMD_TOO_OLD_EXIT = 81;
 export const BWRAP_MISSING_EXIT = 82;
 export const NAMESPACES_REFUSED_EXIT = 83;
 export const MINIMUM_SYSTEMD = 254;
+export const MISSING_TOOL_EXIT_BASE = 90;
 const BWRAP = "/usr/bin/bwrap";
 const BWRAP_TRIAL = [
   BWRAP,
@@ -115,6 +117,11 @@ export function linuxLinkScript(
     } ${registration.replaceAll("'", "'\\''")}; fi' EXIT`,
   ];
   const repairDone = repairOf === null ? [] : ["trap - EXIT"];
+  const toolChecks = NATIVE_RUNTIME_REQUIRED_EXECUTABLES.map((path, at) =>
+    `runuser -u ${account} -- test -x ${path} || exit ${
+      MISSING_TOOL_EXIT_BASE + at
+    }`
+  );
   const sandboxTrials = [BWRAP_TRIAL, UNSHARE_TRIAL].map((trial) =>
     `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || exit ${NAMESPACES_REFUSED_EXIT}`
   );
@@ -128,6 +135,7 @@ export function linuxLinkScript(
     `runuser -u ${account} -- ${
       quoted(node)
     } --version >/dev/null 2>&1 || exit ${NODE_UNUSABLE_EXIT}`,
+    ...toolChecks,
     ...sandboxTrials,
     `install --directory --owner ${account} --group ${account} --mode 0700 ${target} ${
       quoted(harnessWorkspace(root))

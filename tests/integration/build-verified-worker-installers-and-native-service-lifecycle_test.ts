@@ -8,6 +8,7 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   chmod,
   lstat,
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -27,11 +28,13 @@ import { execFile } from "node:child_process";
 import {
   BWRAP_MISSING_EXIT,
   linuxLinkScript,
+  MISSING_TOOL_EXIT_BASE,
   NAMESPACES_REFUSED_EXIT,
   NODE_UNUSABLE_EXIT,
   SYSTEMD_TOO_OLD_EXIT,
 } from "../../packages/worker-bootstrap/src/service-link.ts";
 import type { PairingBinding } from "../../packages/worker-bootstrap/src/pairing.ts";
+import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../packages/contracts/src/native-runtime-tools.ts";
 
 // #18 (B08.06), local fixtures (G2): the verified installer end to end against
 // real loopback HTTP servers, a real file system and the real command-line
@@ -589,6 +592,7 @@ type Machine = Readonly<{
   bwrap?: "missing" | "refused";
   unshare?: "refused";
   node?: "refused";
+  without?: string;
 }>;
 
 async function preflight(machine: Machine = {}): Promise<number> {
@@ -611,6 +615,15 @@ async function preflight(machine: Machine = {}): Promise<number> {
       await writeFile(join(dir, name), `#!/bin/sh\n${body}\n`);
       await chmod(join(dir, name), 0o755);
     }
+    const tools = join(dir, "tools");
+    await mkdir(tools);
+    const stand = (path: string) =>
+      join(tools, String(NATIVE_RUNTIME_REQUIRED_EXECUTABLES.indexOf(path)));
+    for (const path of NATIVE_RUNTIME_REQUIRED_EXECUTABLES) {
+      if (path === machine.without) continue;
+      await writeFile(stand(path), "#!/bin/sh\n");
+      await chmod(stand(path), 0o755);
+    }
     const lines = linuxLinkScript(
       PREFLIGHT_BINDING,
       "/home/ana/worker",
@@ -623,6 +636,7 @@ async function preflight(machine: Machine = {}): Promise<number> {
         lines.findIndex((line) => line.startsWith("install --directory")),
       )
       .join("\n")
+      .replace(/test -x (\S+)/g, (_, path) => `test -x ${stand(path)}`)
       .replaceAll("/usr/bin/bwrap", join(dir, "bwrap"))
       .replaceAll("/usr/bin/unshare", join(dir, "unshare"));
     return await new Promise((resolve) => {
@@ -645,6 +659,13 @@ Deno.test("Linux link stops before the service when the machine cannot run the w
   assertEquals(await preflight({ systemd: "" }), SYSTEMD_TOO_OLD_EXIT);
   assertEquals(await preflight({ bwrap: "missing" }), BWRAP_MISSING_EXIT);
   assertEquals(await preflight({ node: "refused" }), NODE_UNUSABLE_EXIT);
+  for (const [at, path] of NATIVE_RUNTIME_REQUIRED_EXECUTABLES.entries()) {
+    assertEquals(
+      await preflight({ without: path }),
+      MISSING_TOOL_EXIT_BASE + at,
+      path,
+    );
+  }
   assertEquals(await preflight({ bwrap: "refused" }), NAMESPACES_REFUSED_EXIT);
   assertEquals(
     await preflight({ unshare: "refused" }),
