@@ -38,6 +38,16 @@ test("the production host installs a checksummed deno for deno.check.v1", async 
   assert(/apt-get install .* unzip /.test(script), "unzip is not installed");
 });
 
+test("the production host installs and loads the persistent server AppArmor profile", async () => {
+  const script = await readFile("scripts/deploy/bootstrap-host.sh", "utf8");
+  assert(/apt-get install .* apparmor /.test(script));
+  assert(
+    script.includes(
+      'install -m 0644 "$repo/infra/exec-boundary/apparmor/bakery-server" /etc/apparmor.d/bakery-server\napparmor_parser -r -W /etc/apparmor.d/bakery-server\n',
+    ),
+  );
+});
+
 test("the worker image carries every check tool where the worker looks for it", async () => {
   const image = await readFile("apps/worker/Dockerfile", "utf8");
   assertEquals(

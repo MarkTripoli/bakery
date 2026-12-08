@@ -143,12 +143,13 @@ session (`systemctl --user cat <engine>.service`) and set `DOCKER_HOST`; see
 ### Hosts that restrict user namespaces (Ubuntu 24.04 and later)
 
 When `/proc/sys/kernel/apparmor_restrict_unprivileged_userns` reads `1`, the
-server's exec boundary cannot start and the server exits 70. Load the repo's
-profile once per host (and again after it changes), then add the overlay to
-every compose command for that host:
+server's exec boundary cannot start and the server exits 70. Install the profile
+under `/etc/apparmor.d` and load it, then add the overlay to every compose
+command for that host:
 
 ```bash
-sudo apparmor_parser -r infra/exec-boundary/apparmor/bakery-server
+sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server
+sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server
 docker compose --project-name <project> -f infra/compose.yaml -f infra/compose.apparmor.yaml up -d --wait server
 ```
 
