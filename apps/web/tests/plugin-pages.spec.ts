@@ -317,12 +317,6 @@ test("a page that cannot be shown says why in place of the frame", async ({ page
   }
 });
 
-/**
- * The turned-off and no-longer-here states draw the default block, like the
- * could-not-load box: a full-strength title at the start, not the quiet centered
- * one. The centered title is muted like its description, so equal colours or a
- * centered section mean the layout came back.
- */
 const expectBlockTitle = async (page: Page, words: string) => {
   const section = page.locator('section[data-ui-component="emptyState"]');
   await expect(section.getByRole("heading", { name: words })).toBeVisible();
@@ -340,7 +334,7 @@ const expectBlockTitle = async (page: Page, words: string) => {
     };
   });
   expect(looks.title).not.toBe(looks.description);
-  expect(looks.align).not.toBe("center");
+  expect(looks.align).toBe("center");
 };
 
 const box = async (locator: Locator) => {

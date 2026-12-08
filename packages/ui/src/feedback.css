@@ -381,10 +381,8 @@
   border-radius: var(--radius-sm);
 }
 
-/* The subtle surface is almost the page colour in the dark theme, so a skeleton
-   drawn in it cannot be seen: there it takes the border colour. */
 [data-theme="dark"] .ui-skeleton {
-  background: var(--border-hairline);
+  background: var(--bg-hover-strong);
 }
 
 .ui-skeleton--text {

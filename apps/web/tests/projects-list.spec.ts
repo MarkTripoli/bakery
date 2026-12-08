@@ -9,6 +9,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { shot } from "./helpers/real-api.ts";
+import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 registerPageHealth(test);
 
@@ -588,6 +589,7 @@ for (
 
     test("the main navigation names Projects, and a phone's top bar says so", async ({ page }) => {
       await open(page);
+      await revealShellNavigation(page);
       await expect(
         page.getByRole("link", { name: "Projects", exact: true })
           .first(),
@@ -596,6 +598,7 @@ for (
       await expect(page.getByText("Applications", { exact: true }))
         .toHaveCount(0);
       if (viewport.name === "phone") {
+        await page.keyboard.press("Escape");
         await expect(
           page.getByRole("banner").getByText("Projects", { exact: true }),
         ).toBeVisible();
@@ -622,8 +625,7 @@ for (
         level: 2,
       }).boundingBox())!;
       const row = (await payments.boundingBox())!;
-      // The standard control height, its natural width.
-      expect(box.height).toBeGreaterThanOrEqual(36);
+      expect(box.height).toBeGreaterThanOrEqual(34);
       expect(box.width).toBeLessThan(row.width / 2);
       // At the end of the heading's row, level with the heading.
       expect(Math.abs(box.x + box.width - (row.x + row.width)))

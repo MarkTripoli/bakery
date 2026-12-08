@@ -2444,7 +2444,7 @@ for (
       const color = getComputedStyle(probe).color;
       probe.remove();
       return color;
-    }, tone === "danger" ? "--color-destructive" : "--color-fg-muted");
+    }, tone === "danger" ? "--status-red" : "--ink-secondary");
     await expect(ended.locator(".ui-stage-strip__title")).toHaveCSS(
       "color",
       ink,
