@@ -26,8 +26,9 @@ const REVISION = /^[A-Za-z0-9._/-]+$/;
 const BRANCH_REF_PREFIX = "refs/heads/";
 const BRANCH_FORBIDDEN = /[ ~^:?*[\\]/;
 const MAX_BRANCH_LENGTH = 250;
-const COMMIT_SHA = /^[0-9a-f]{40}$/;
-const CANDIDATE_REF = "refs/bakery/candidate";
+export const COMMIT_SHA = /^[0-9a-f]{40}$/;
+export const CANDIDATE_REF = "refs/bakery/candidate";
+const PUSH_DIRECTORY = /\/bakery-push-[A-Za-z0-9._+-]+\/repository\.git$/;
 const BUNDLE_FILE = "run.bundle";
 const MAX_TOKEN_BYTES = 1024;
 const TOKEN_CHARACTERS = /^[\x21-\x7e]+$/;
@@ -385,6 +386,7 @@ function operation(name, directory, operands) {
     }
     case "push-auth": {
       requireCount(operands, (n) => n === 4);
+      if (!PUSH_DIRECTORY.test(directory)) refuse();
       const [url, pin, sha, branch] = operands;
       const remote = checkedRemote(url, pin);
       checkCommitSha(sha);

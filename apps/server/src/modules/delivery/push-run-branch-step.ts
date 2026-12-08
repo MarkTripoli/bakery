@@ -70,6 +70,8 @@ type BundleRow = {
   blob_id: string | null;
   sha256: string;
   size_bytes: number;
+  subject_revision: string;
+  subject_base_revision: string | null;
 };
 
 function failed(code: string, message: string): EngineStepResult {
@@ -89,7 +91,8 @@ async function readRunBundle(
 ): Promise<BundleRow | null> {
   const result = await transaction.query<BundleRow>(
     `select version.content, version.blob_id, version.sha256,
-            version.size_bytes
+            version.size_bytes, version.subject_revision,
+            version.subject_base_revision
        from bakery.artifact_versions version
        join bakery.job_attempts attempt
          on attempt.organization_id = version.organization_id
@@ -103,6 +106,30 @@ async function readRunBundle(
     [organizationId, runId, headSha, RUN_BUNDLE_MEDIA_TYPE],
   );
   return result.rows[0] ?? null;
+}
+
+async function readRunBundleChain(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+  headSha: string,
+): Promise<BundleRow[]> {
+  const chain: BundleRow[] = [];
+  const read = new Set<string>();
+  let revision: string | null = headSha;
+  while (revision !== null && !read.has(revision)) {
+    read.add(revision);
+    const row: BundleRow | null = await readRunBundle(
+      transaction,
+      organizationId,
+      runId,
+      revision,
+    );
+    if (row === null) break;
+    chain.unshift(row);
+    revision = row.subject_base_revision;
+  }
+  return chain;
 }
 
 async function runPush(
@@ -161,7 +188,7 @@ async function runPush(
           request.organizationId,
           repositoryId,
         ),
-        bundle: await readRunBundle(
+        bundles: await readRunBundleChain(
           transaction,
           request.organizationId,
           request.runId,
@@ -172,17 +199,26 @@ async function runPush(
     if (branch === read.defaultBranch) {
       return failed("RUN_BRANCH_IS_DEFAULT", "branch_is_default_branch");
     }
-    if (read.bundle === null) {
+    if (read.bundles.length === 0) {
       return failed("RUN_BUNDLE_MISSING", "run_bundle_missing");
     }
-    if (Number(read.bundle.size_bytes) > MAX_ARTIFACT_BYTES) {
+    if (
+      read.bundles.some((row) => Number(row.size_bytes) > MAX_ARTIFACT_BYTES)
+    ) {
       return failed("RUN_BUNDLE_TOO_LARGE", "run_bundle_too_large");
     }
-    const bundleBytes = await readStoredVersionBytes(
-      deps.blobStore,
-      request.organizationId,
-      read.bundle,
-    );
+    const earlierBundles = [];
+    for (const row of read.bundles) {
+      earlierBundles.push({
+        bytes: await readStoredVersionBytes(
+          deps.blobStore,
+          request.organizationId,
+          row,
+        ),
+        headSha: row.subject_revision,
+      });
+    }
+    const head = earlierBundles.pop()!;
     const token = await mintInstallationToken(
       registration,
       tokenAuthorityOf(read.authority, generation, read.credentials),
@@ -196,8 +232,9 @@ async function runPush(
       );
     }
     const pushed = await pushRunBranch({
-      bundleBytes,
+      bundleBytes: head.bytes,
       headSha,
+      earlierBundles,
       branch,
       remoteUrl: (deps.remoteUrl ?? githubRunBranchRemote)(
         read.authority.displayName,

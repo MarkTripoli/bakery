@@ -34,6 +34,7 @@ const broker = await import(
   new URL("../../infra/server-exec/broker.mjs", import.meta.url).href
 );
 const pushUrl = "https://github.com/o/r.git";
+const pushRepository = "/tmp/bakery-push-a1/repository.git";
 const pushPin = "github.com:443:140.82.112.3";
 const pushToken = "ghs_pushTokenThatMustNeverLeak0123456789";
 
@@ -391,11 +392,11 @@ test("the run branch push maps onto fixed launcher operations", () => {
         sha: oid,
         branch: "bakery/run-1",
       },
-      ["push-auth", "/r.git", pushUrl, pushPin, oid, "bakery/run-1"],
+      ["push-auth", pushRepository, pushUrl, pushPin, oid, "bakery/run-1"],
     ],
   ];
   for (const [operation, argv] of cases) {
-    const mapped = runBranchLauncherArgs("/r.git", operation);
+    const mapped = runBranchLauncherArgs(argv[1]!, operation);
     assertEquals(mapped, argv);
     assert(broker.argumentsAllowed("git", mapped), mapped.join(" "));
     assert(!("refused" in gitLauncher.gitPlan(mapped)), mapped.join(" "));
@@ -430,7 +431,7 @@ test("the authenticated operations take the token from stdin, never argv", () =>
   const plans = [
     ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/heads/bakery/run-1"],
     ["fetch-auth", "/r.git", pushUrl, pushPin, oid],
-    ["push-auth", "/r.git", pushUrl, pushPin, oid, "bakery/run-1"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "bakery/run-1"],
   ].map((argv) => gitLauncher.gitPlan(argv));
   for (const plan of plans) {
     assertEquals(plan.command, "/usr/bin/timeout");
@@ -481,13 +482,13 @@ test("the git launcher and broker refuse malformed push operations", () => {
     ["fetch-auth", "/r.git", pushUrl, pushPin, "A".repeat(40)],
     ["fetch-auth", "/r.git", "http://github.com/o/r.git", pushPin, oid],
     ["fetch-auth", "/r.git", "file:///r.git", pushPin, oid],
-    ["push-auth", "/r.git", pushUrl, pushPin, oid],
-    ["push-auth", "/r.git", pushUrl, pushPin, oid, "-f"],
-    ["push-auth", "/r.git", pushUrl, pushPin, oid, "a:b"],
-    ["push-auth", "/r.git", pushUrl, pushPin, oid, "a/../b"],
-    ["push-auth", "/r.git", pushUrl, pushPin, oid, "main", pushToken],
-    ["push-auth", "/r.git", pushUrl, pushPin, "x", "main"],
-    ["push-auth", "/r.git", pushUrl, "", oid, "main"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "-f"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "a:b"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "a/../b"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "main", pushToken],
+    ["push-auth", pushRepository, pushUrl, pushPin, "x", "main"],
+    ["push-auth", pushRepository, pushUrl, "", oid, "main"],
   ];
   for (const argv of refused) {
     assertEquals(gitLauncher.gitPlan(argv), { refused: 64 }, argv.join(" "));
@@ -499,9 +500,9 @@ test("the git launcher and broker refuse malformed push operations", () => {
       ["verify-commit", "/r.git", "refs/heads/main"],
       ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/tags/v1"],
       ["fetch-auth", "/r.git", pushUrl, pushPin, "main"],
-      ["push-auth", "/r.git", pushUrl, pushPin, oid, "-f"],
-      ["push-auth", "/r.git", pushUrl, pushPin, oid, "main", pushToken],
-      ["push-auth", "/r.git", pushUrl, "", oid, "main"],
+      ["push-auth", pushRepository, pushUrl, pushPin, oid, "-f"],
+      ["push-auth", pushRepository, pushUrl, pushPin, oid, "main", pushToken],
+      ["push-auth", pushRepository, pushUrl, "", oid, "main"],
     ]
   ) {
     assert(!broker.argumentsAllowed("git", argv), argv.join(" "));

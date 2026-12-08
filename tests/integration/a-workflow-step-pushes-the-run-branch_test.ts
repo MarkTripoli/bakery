@@ -29,6 +29,8 @@ type Remote = {
   baseSha: string;
   headSha: string;
   bundle: Uint8Array;
+  repairedSha: string;
+  repairBundle: Uint8Array;
 };
 
 async function openRemote(): Promise<Remote> {
@@ -49,17 +51,33 @@ async function openRemote(): Promise<Remote> {
   await gitText(work, ["add", "-A"]);
   await gitText(work, ["commit", "-q", "-m", "change"]);
   const headSha = await gitText(work, ["rev-parse", "HEAD"]);
-  await gitText(work, ["update-ref", "refs/bakery/candidate", headSha]);
-  const file = `${root}/run.bundle`;
-  await gitText(work, [
-    "bundle",
-    "create",
-    "-q",
-    file,
-    "refs/bakery/candidate",
-    `^${baseSha}`,
-  ]);
-  return { root, remote, baseSha, headSha, bundle: await Deno.readFile(file) };
+  const bundleSince = async (base: string, tip: string) => {
+    await gitText(work, ["update-ref", "refs/bakery/candidate", tip]);
+    const file = `${root}/run.bundle`;
+    await gitText(work, [
+      "bundle",
+      "create",
+      "-q",
+      file,
+      "refs/bakery/candidate",
+      `^${base}`,
+    ]);
+    return await Deno.readFile(file);
+  };
+  const bundle = await bundleSince(baseSha, headSha);
+  await Deno.writeTextFile(`${work}/change.txt`, "repaired");
+  await gitText(work, ["commit", "-q", "-a", "-m", "repair"]);
+  const repairedSha = await gitText(work, ["rev-parse", "HEAD"]);
+  const repairBundle = await bundleSince(headSha, repairedSha);
+  return {
+    root,
+    remote,
+    baseSha,
+    headSha,
+    bundle,
+    repairedSha,
+    repairBundle,
+  };
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
@@ -75,14 +93,14 @@ async function seedBundle(
   seed: Seed,
   runId: string,
   attemptId: string,
-  remote: Remote,
+  published: Pick<Remote, "baseSha" | "headSha" | "bundle">,
 ): Promise<void> {
   const artifactId = crypto.randomUUID();
   await fixture.pgDatabase.query(
     `insert into bakery.artifacts (id, organization_id, task_id, artifact_type,
        name)
-     values ($1, $2, $3, 'other', 'run.patch.bundle')`,
-    [artifactId, seed.organizationId, seed.taskId],
+     values ($1, $2, $3, 'other', $4)`,
+    [artifactId, seed.organizationId, seed.taskId, `${artifactId}.bundle`],
   );
   await fixture.pgDatabase.query(
     `insert into bakery.artifact_versions (organization_id, artifact_id,
@@ -96,11 +114,11 @@ async function seedBundle(
       artifactId,
       seed.taskId,
       fixture.adminId,
-      remote.headSha,
-      remote.baseSha,
-      remote.bundle,
-      await sha256(remote.bundle),
-      remote.bundle.byteLength,
+      published.headSha,
+      published.baseSha,
+      published.bundle,
+      await sha256(published.bundle),
+      published.bundle.byteLength,
       RUN_BUNDLE_MEDIA_TYPE,
       runId,
       attemptId,
@@ -243,6 +261,21 @@ Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, 
       assertEquals(token.startsWith("ghs_"), true);
       assertEquals(fixture.github.issuedTokens.includes(token), true);
     }
+
+    await seedBundle(fixture, seed, runId, attemptId, {
+      baseSha: remote.headSha,
+      headSha: remote.repairedSha,
+      bundle: remote.repairBundle,
+    });
+    const repaired = await push.run({
+      ...step,
+      input: { branch: "bakery/repaired", headSha: remote.repairedSha },
+    });
+    assertEquals(repaired.kind, "completed", JSON.stringify(repaired));
+    assertEquals(
+      await remoteBranch(remote, "bakery/repaired"),
+      remote.repairedSha,
+    );
 
     const open = createOpenPullRequestStepRunner({
       database: fixture.runtimePgDatabase!,

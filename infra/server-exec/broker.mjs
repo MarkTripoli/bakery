@@ -5,7 +5,12 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { isBranchName, isBranchRef } from "./git.mjs";
+import {
+  CANDIDATE_REF,
+  COMMIT_SHA,
+  isBranchName,
+  isBranchRef,
+} from "./git.mjs";
 import { isCheckDirectory } from "./plugin-typecheck.mjs";
 import { statArguments } from "./repository-ancestors.mjs";
 
@@ -28,7 +33,6 @@ const OBJECT_TYPES = new Set(["blob", "tree", "commit", "tag"]);
 const RUNTIME_SECONDS = /^(?:[1-9]|1[0-9]|2[0-9]|30)$/;
 const SPOOL = /^--spool-dir=\/[^\0]*$/;
 const MAX_FETCH_BLOBS = 257;
-const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SOCKET_MASK = 0o177;
@@ -62,7 +66,7 @@ const GIT_OPERATIONS = {
   "verify-commit": (o) =>
     o.length === 1 &&
     (OBJECT_ID.test(o[0]) || o[0] === "FETCH_HEAD" ||
-      o[0] === "refs/bakery/candidate"),
+      o[0] === CANDIDATE_REF),
   "hash-object": (o) => o.length === 1 && OBJECT_TYPES.has(o[0]),
   "init-bare": (o) => o.length === 0,
   "ls-tree": (o) => o.length <= 1,

@@ -12,9 +12,15 @@ import {
 import { approveAddress } from "../catalog/source-adapters.ts";
 import { nodeResolver } from "../../platform/telemetry-destinations/address-policy.ts";
 
+export type RunBundle = Readonly<{
+  bytes: Uint8Array;
+  headSha: string;
+}>;
+
 export type RunBranchPushRequest = Readonly<{
   bundleBytes: Uint8Array;
   headSha: string;
+  earlierBundles?: readonly RunBundle[];
   branch: string;
   remoteUrl: string;
   token: string;
@@ -34,6 +40,7 @@ export type RunBranchPushResult =
 export type GitCommandResult = Readonly<{
   code: number;
   stdout: Uint8Array;
+  stderr: Uint8Array;
 }>;
 
 export type GitLauncherRunner = (
@@ -57,6 +64,9 @@ const SHA = /^[0-9a-f]{40}$/;
 
 const GIT_ANSWERS = new Set([0, 1, 128]);
 
+const REMOTE_LACKS_OBJECT =
+  /not our ref|couldn't find remote ref|unadvertised object/;
+
 export const brokeredGitLauncher: GitLauncherRunner = async (args, stdin) => {
   const command = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
     args: [...args],
@@ -64,22 +74,27 @@ export const brokeredGitLauncher: GitLauncherRunner = async (args, stdin) => {
     env: {},
     stdin: stdin === undefined ? "null" : "piped",
     stdout: "piped",
-    stderr: "null",
+    stderr: "piped",
     signal: AbortSignal.timeout(GIT_COMMAND_DEADLINE_MS),
   });
   if (stdin === undefined) {
     const output = await command.output();
-    return { code: output.code, stdout: output.stdout };
+    return {
+      code: output.code,
+      stdout: output.stdout,
+      stderr: output.stderr,
+    };
   }
   const child = command.spawn();
   const writer = child.stdin.getWriter();
   await writer.write(new TextEncoder().encode(`${stdin}\n`));
   await writer.close();
-  const [stdout, status] = await Promise.all([
+  const [stdout, stderr, status] = await Promise.all([
     collected(child.stdout),
+    collected(child.stderr),
     child.status,
   ]);
-  return { code: status.code, stdout };
+  return { code: status.code, stdout, stderr };
 };
 
 export async function approvedRemotePin(remoteUrl: string): Promise<string> {
@@ -179,25 +194,28 @@ export async function pushRunBranch(
     };
     const initialized = await git.local(["init", "--bare"]);
     if (initialized.code !== 0) return { kind: "unavailable" };
-    await writeFile(`${repository}/${BUNDLE_FILE}`, request.bundleBytes, {
-      mode: 0o600,
-    });
-
-    const listed = await git.operation({ kind: "bundle-heads" });
-    if (listed.code !== 0) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
+    const bundles: readonly RunBundle[] = [
+      ...request.earlierBundles ?? [],
+      { bytes: request.bundleBytes, headSha: request.headSha },
+    ];
+    const load = (bundle: RunBundle) =>
+      writeFile(`${repository}/${BUNDLE_FILE}`, bundle.bytes, { mode: 0o600 });
+    const missing = new Set<string>();
+    for (const bundle of bundles) {
+      await load(bundle);
+      const listed = await git.operation({ kind: "bundle-heads" });
+      const heads = parseHeads(listed.stdout);
+      const prerequisites = bundlePrerequisites(bundle.bytes);
+      if (
+        listed.code !== 0 || heads.length !== 1 ||
+        heads[0]!.sha !== bundle.headSha || heads[0]!.ref !== CANDIDATE_REF ||
+        prerequisites === null
+      ) {
+        return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
+      }
+      for (const sha of prerequisites) missing.add(sha);
     }
-    const heads = parseHeads(listed.stdout);
-    if (
-      heads.length !== 1 || heads[0]!.sha !== request.headSha ||
-      heads[0]!.ref !== CANDIDATE_REF
-    ) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
-    }
-    const prerequisites = bundlePrerequisites(request.bundleBytes);
-    if (prerequisites === null) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
-    }
+    for (const bundle of bundles) missing.delete(bundle.headSha);
 
     const remote = {
       url: request.remoteUrl,
@@ -212,7 +230,7 @@ export async function pushRunBranch(
     );
     if (before !== null) return before;
 
-    for (const base of prerequisites) {
+    for (const base of missing) {
       const fetched = await git.operation({
         kind: "fetch-auth",
         url: remote.url,
@@ -220,13 +238,20 @@ export async function pushRunBranch(
         sha: base,
       }, remote.token);
       if (fetched.code !== 0) {
-        return { kind: "refused", code: "RUN_BUNDLE_BASE_MISSING" };
+        return REMOTE_LACKS_OBJECT.test(
+            new TextDecoder().decode(fetched.stderr),
+          )
+          ? { kind: "refused", code: "RUN_BUNDLE_BASE_MISSING" }
+          : { kind: "unavailable" };
       }
     }
 
-    const unbundled = await git.operation({ kind: "fetch-bundle" });
-    if (unbundled.code !== 0) {
-      return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
+    for (const bundle of bundles) {
+      await load(bundle);
+      const unbundled = await git.operation({ kind: "fetch-bundle" });
+      if (unbundled.code !== 0) {
+        return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
+      }
     }
     const candidate = await git.local([
       "rev-parse",
