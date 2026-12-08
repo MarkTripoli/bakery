@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { pluginTypecheckCommand } from "../../../platform/server-exec.ts";
+import {
+  BROKER_REFUSED_EXIT,
+  BROKER_UNREACHABLE_EXIT,
+  pluginTypecheckCommand,
+} from "../../../platform/server-exec.ts";
 import {
   parsePluginManifest,
   PLUGIN_SDK_VERSION,
@@ -534,6 +538,11 @@ const PACKAGE_TSCONFIG = JSON.stringify({
   files: ["runner.ts", HOST_TYPES_FILE],
 });
 
+const TYPECHECK_NEVER_RAN: ReadonlySet<number> = new Set([
+  BROKER_REFUSED_EXIT,
+  BROKER_UNREACHABLE_EXIT,
+]);
+
 async function typescriptCompiler(): Promise<string> {
   const installed = await realpath(TYPESCRIPT_PACKAGE_LINK);
   return join(
@@ -581,6 +590,9 @@ async function checkTypes(
       )];
     }
     if (output.success) return [];
+    if (TYPECHECK_NEVER_RAN.has(output.code)) {
+      throw new Error("the typecheck could not run on this server");
+    }
     const text = new TextDecoder().decode(output.stdout) +
       new TextDecoder().decode(output.stderr);
     return typecheckDiagnostics(text, dir);

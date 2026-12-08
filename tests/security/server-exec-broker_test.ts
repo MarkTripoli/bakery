@@ -16,6 +16,14 @@ import {
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   SERVER_GIT_LAUNCHER,
 } from "../../apps/server/src/platform/server-exec.ts";
+import {
+  checkPluginPackage,
+  freezeAuthoringPolicy,
+} from "../../apps/server/src/modules/workflows/plugin-authoring/checks.ts";
+import { PLUGIN_AUTHORING_KIT_FILES } from "@bakery/contracts/plugin-authoring-kit";
+import { frame } from "../../infra/server-exec/broker.mjs";
+import { createServer } from "node:net";
+import process from "node:process";
 import { brokerRequest, startBroker } from "../helpers/exec-broker.ts";
 
 const request = (launcher: unknown, args: unknown, extra = {}) =>
@@ -254,5 +262,43 @@ Deno.test("the broker typechecks one plugin check folder and nothing else", asyn
   } finally {
     rmSync(base, { recursive: true });
     await broker.stop();
+  }
+});
+
+Deno.test("a typecheck the host cannot run raises and never becomes the author's diagnostic", async () => {
+  const base = mkdtempSync(join(tmpdir(), "bakery-broker-down-"));
+  const socket = join(base, "exec.sock");
+  const previous = process.env.BAKERY_SERVER_EXEC_BROKER;
+  let exit = 0;
+  const broker = createServer({ allowHalfOpen: true }, (connection) => {
+    connection.on("error", () => undefined);
+    connection.resume();
+    connection.write(frame(2, "EXEC_BOUNDARY_UNAVAILABLE: no bwrap\n"));
+    connection.end(frame(3, JSON.stringify({ code: exit, signal: null })));
+  });
+  await new Promise<void>((resolve) => broker.listen(socket, resolve));
+  process.env.BAKERY_SERVER_EXEC_BROKER = socket;
+  const files = {
+    "manifest.json": PLUGIN_AUTHORING_KIT_FILES["example/manifest.json"],
+    "plugin.json": PLUGIN_AUTHORING_KIT_FILES["example/plugin.json"],
+    "job.ts": PLUGIN_AUTHORING_KIT_FILES["example/job.ts"],
+  };
+  try {
+    for (exit of [64, 70]) {
+      const error = await assertRejects(
+        () =>
+          checkPluginPackage(
+            files,
+            freezeAuthoringPolicy(["state.read", "state.write"]),
+          ),
+        Error,
+      );
+      assertEquals(error.message, "the typecheck could not run on this server");
+    }
+  } finally {
+    if (previous === undefined) delete process.env.BAKERY_SERVER_EXEC_BROKER;
+    else process.env.BAKERY_SERVER_EXEC_BROKER = previous;
+    await new Promise((resolve) => broker.close(resolve));
+    rmSync(base, { recursive: true });
   }
 });
