@@ -1306,9 +1306,49 @@ async function sweepPiAttemptDirectories(stateDir: string): Promise<void> {
   }
 }
 
+type PiCredentialFile = typeof PI_AUTH_FILE | typeof PI_MODELS_FILE;
+
+function piProviderPart(
+  file: PiCredentialFile,
+  parsed: unknown,
+  provider: string | undefined,
+): unknown {
+  if (provider === undefined) return parsed;
+  const entries = file === PI_AUTH_FILE
+    ? parsed
+    : isRecord(parsed)
+    ? parsed.providers
+    : undefined;
+  if (!isRecord(entries) || !Object.hasOwn(entries, provider)) return undefined;
+  const only = { [provider]: entries[provider] };
+  return file === PI_AUTH_FILE ? only : { providers: only };
+}
+
+async function piModelProvider(
+  source: string,
+  model: string | undefined,
+): Promise<string | undefined> {
+  const slash = model?.indexOf("/") ?? -1;
+  if (model === undefined || slash <= 0) return undefined;
+  const provider = model.slice(0, slash);
+  let found = false;
+  const search = (file: PiCredentialFile) =>
+    harnessCredentialSecrets(join(source, file), (parsed) => {
+      found ||= piProviderPart(file, parsed, provider) !== undefined;
+    });
+  try {
+    await search(PI_AUTH_FILE);
+  } catch {
+    return undefined;
+  }
+  await search(PI_MODELS_FILE).catch(() => undefined);
+  return found ? provider : undefined;
+}
+
 async function preparePiAuth(
   sourceRoot: string,
   destinationRoot: string,
+  model: string | undefined,
 ): Promise<void> {
   const sourceInfo = await lstat(sourceRoot).catch((error) => {
     if (isNotFound(error)) return undefined;
@@ -1318,14 +1358,13 @@ async function preparePiAuth(
   if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
     throw new Error("PI_HARNESS_AUTH_SOURCE_INVALID");
   }
-  const readableModels = await piModelKeys(sourceRoot) !== null;
+  const provider = await piModelProvider(sourceRoot, model);
+  const readableModels = await piModelKeys(sourceRoot, provider) !== null;
   let copied = 0;
-  for (
-    const file of [
-      PI_AUTH_FILE,
-      ...(readableModels ? [PI_MODELS_FILE] : []),
-    ]
-  ) {
+  const files: readonly PiCredentialFile[] = readableModels
+    ? [PI_AUTH_FILE, PI_MODELS_FILE]
+    : [PI_AUTH_FILE];
+  for (const file of files) {
     const source = join(sourceRoot, file);
     const info = await lstat(source).catch((error) => {
       if (isNotFound(error)) return undefined;
@@ -1335,9 +1374,17 @@ async function preparePiAuth(
     if (
       info.isSymbolicLink() || !info.isFile() || info.size > MAX_STATE_BYTES
     ) throw new Error("PI_HARNESS_AUTH_FILE_INVALID");
+    const part = provider === undefined ? undefined : piProviderPart(
+      file,
+      JSON.parse(await readFile(source, "utf8")),
+      provider,
+    );
+    if (provider !== undefined && part === undefined) continue;
     await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
-    await copyFile(source, join(destinationRoot, file));
-    await chmod(join(destinationRoot, file), 0o600);
+    const destination = join(destinationRoot, file);
+    if (part === undefined) await copyFile(source, destination);
+    else await writeFile(destination, JSON.stringify(part), { mode: 0o600 });
+    await chmod(destination, 0o600);
     copied++;
   }
   if (copied === 0) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
@@ -1370,12 +1417,26 @@ function piProviderKeys(models: unknown): unknown {
   return [...keys];
 }
 
-async function piModelKeys(source: string): Promise<readonly string[] | null> {
+function piAuthSecrets(
+  source: string,
+  provider: string | undefined,
+): Promise<readonly string[]> {
+  return harnessCredentialSecrets(
+    join(source, PI_AUTH_FILE),
+    (parsed) => piProviderPart(PI_AUTH_FILE, parsed, provider),
+  );
+}
+
+async function piModelKeys(
+  source: string,
+  provider: string | undefined,
+): Promise<readonly string[] | null> {
   try {
-    const login = await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
+    const login = await piAuthSecrets(source, provider);
     const keys = await harnessCredentialSecrets(
       join(source, PI_MODELS_FILE),
-      piProviderKeys,
+      (parsed) =>
+        piProviderKeys(piProviderPart(PI_MODELS_FILE, parsed, provider)),
     );
     const bytes = [...new Set([...login, ...keys])]
       .reduce((sum, secret) => sum + utf8ByteLength(secret), 0);
@@ -1385,10 +1446,14 @@ async function piModelKeys(source: string): Promise<readonly string[] | null> {
   }
 }
 
-async function piSourceSecrets(source: string): Promise<readonly string[]> {
+async function piSourceSecrets(
+  source: string,
+  model: string | undefined,
+): Promise<readonly string[]> {
+  const provider = await piModelProvider(source, model);
   return [
-    ...await harnessCredentialSecrets(join(source, PI_AUTH_FILE)),
-    ...await piModelKeys(source) ?? [],
+    ...await piAuthSecrets(source, provider),
+    ...await piModelKeys(source, provider) ?? [],
   ];
 }
 
@@ -2457,8 +2522,9 @@ function piCredentials(
     assignment,
     readModelKey: options.readModelKey,
     variables: PI_MODEL_KEY_VARIABLES,
-    prepareNative: async () => preparePiAuth(await source(), destination),
-    nativeSecrets: async () => piSourceSecrets(await source()),
+    prepareNative: async () =>
+      preparePiAuth(await source(), destination, options.model),
+    nativeSecrets: async () => piSourceSecrets(await source(), options.model),
     unavailable: () =>
       harnessCredentialUnavailable(
         "PI",
@@ -2528,7 +2594,7 @@ export function createPiHarnessExecutor(
         assignment,
         options.piAgentSourceDir,
       );
-      return await piSourceSecrets(source);
+      return await piSourceSecrets(source, options.model);
     },
     control: (assignment, action, messageId, body) => {
       if (!isHarnessEditAction(assignment.action) || !activeControl) {
