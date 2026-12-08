@@ -1107,6 +1107,14 @@ a.bakery-application-rail__link:hover {
   min-block-size: 100%;
 }
 
+.bakery-app-shell__sidebar[data-pane="open"] {
+  flex-shrink: 0;
+}
+
+.bakery-app-shell__sidebar[data-pane="open"] > .bakery-sidebar {
+  inline-size: 100%;
+}
+
 .bakery-app-shell__column {
   display: flex;
   flex: 1 1 var(--layout-dialog);

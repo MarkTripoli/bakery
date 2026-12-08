@@ -53,7 +53,7 @@ import {
 } from "../app/auth-required.tsx";
 import { ORGANIZATION_STORAGE_PATH } from "../app/auth-paths.ts";
 import { isEditing } from "../app/focus.ts";
-import { useSidebarCollapsed } from "./sidebar-collapsed.ts";
+import { usePaneSize } from "./pane-preferences.ts";
 import { searchShortcutHint, useShellShortcuts } from "./shell-shortcuts.ts";
 import { useThemePreference } from "../app/server-presentation.tsx";
 import { useSession } from "../app/session-context.tsx";
@@ -675,7 +675,7 @@ function ShellFrame() {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
-  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+  const [navigationPane, setNavigationPane] = usePaneSize("nav");
   const { resolvedTheme } = UI.useTheme();
   const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
@@ -806,7 +806,7 @@ function ShellFrame() {
     : "rail";
   const sidebarVariant = viewport === "phone"
     ? "drawer"
-    : viewport === "tablet" || sidebarCollapsed
+    : viewport === "tablet" || navigationPane.minimized
     ? "compact"
     : "labelled";
   const fixtureSettings = pathname === "/__fixtures__/settings" ||
@@ -943,6 +943,13 @@ function ShellFrame() {
       navigationDismissLabel={translate("shell.navigation.closeNavigation")}
       navigationLabel={translate("shell.navigation.menu")}
       navigationOpen={navigationOpen}
+      navigationPane={viewport === "desktop"
+        ? {
+          size: navigationPane,
+          onSizeChange: setNavigationPane,
+          resizeLabel: translate("shell.navigation.resizeSidebar"),
+        }
+        : undefined}
       onNavigationOpenChange={setNavigationOpen}
       sectionNavigation={
         /* The phone and tablet picker is not drawn while Bakery is being
@@ -1008,7 +1015,11 @@ function ShellFrame() {
             : undefined}
           fixturePerson={artifactFixturePerson(pathname)}
           onCollapseToggle={viewport === "desktop"
-            ? toggleSidebarCollapsed
+            ? () =>
+              setNavigationPane({
+                ...navigationPane,
+                minimized: !navigationPane.minimized,
+              })
             : undefined}
           onNavigate={shellNavigate}
           onNewTask={openNewTask}

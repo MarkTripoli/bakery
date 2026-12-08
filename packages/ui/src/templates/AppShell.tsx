@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
 import { Sheet } from "../molecules/Sheet.tsx";
+import {
+  PaneHandle,
+  paneInlineSize,
+  useBesideContent,
+} from "../foundations/pane-handle.tsx";
+import type { PaneSize } from "../foundations/pane-size.ts";
+import "../glass.css";
 import "../navigation.css";
 
 export type AppShellProps = {
@@ -13,6 +20,11 @@ export type AppShellProps = {
    * on `sheet` it is shown in the navigation drawer instead.
    */
   sidebar: ReactNode;
+  navigationPane?: {
+    size: PaneSize;
+    onSizeChange: (size: PaneSize) => void;
+    resizeLabel: string;
+  };
   /** `TopBar` for the work column. */
   topBar: ReactNode;
   children: ReactNode;
@@ -72,6 +84,7 @@ export function AppShell(
     navigationDismissLabel,
     navigationLabel,
     navigationOpen = false,
+    navigationPane,
     onNavigationOpenChange,
     sectionNavigation,
     sidebar,
@@ -83,6 +96,9 @@ export function AppShell(
     appearance,
   }: AppShellProps,
 ) {
+  const resizable = useBesideContent("nav") && variant !== "sheet"
+    ? navigationPane
+    : undefined;
   const skipLink = (
     <a className="bakery-app-shell__skip-link" href={`#${APP_SHELL_MAIN_ID}`}>
       {skipLinkLabel}
@@ -119,9 +135,26 @@ export function AppShell(
             <aside
               aria-label={navigationLabel}
               className="bakery-app-shell__sidebar"
+              data-pane={resizable && !resizable.size.minimized
+                ? "open"
+                : undefined}
+              style={resizable && !resizable.size.minimized
+                ? { inlineSize: paneInlineSize(resizable.size) }
+                : undefined}
             >
               {skipLink}
               {sidebar}
+              {resizable
+                ? (
+                  <PaneHandle
+                    label={resizable.resizeLabel}
+                    onSizeChange={resizable.onSizeChange}
+                    pane="nav"
+                    side="start"
+                    size={resizable.size}
+                  />
+                )
+                : null}
             </aside>
           )}
         <div className="bakery-app-shell__column">

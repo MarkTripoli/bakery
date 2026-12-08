@@ -167,10 +167,10 @@
   content: "";
   inline-size: var(--space-0-5);
 }
-.ui-side-panel[data-variant="start"] > .ui-side-panel__handle {
+.ui-side-panel__handle[data-side="start"] {
   inset-inline-end: var(--space-0);
 }
-.ui-side-panel[data-variant="end"] > .ui-side-panel__handle {
+.ui-side-panel__handle[data-side="end"] {
   inset-inline-start: var(--space-0);
 }
 .ui-side-panel__handle:hover::after,
