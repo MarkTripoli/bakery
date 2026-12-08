@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { commandOutput } from "../helpers/command-output.ts";
 
 // #246: the security, integration and e2e lanes start with an empty HOME and no
 // path to the operator's Codex login. This runs the real lane runner over each
@@ -30,7 +31,7 @@ async function moduleCache(): Promise<string> {
 }
 
 async function runLane(lane: string, env: Record<string, string>) {
-  const run = await new Deno.Command("node", {
+  const run = await commandOutput("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",
@@ -38,10 +39,7 @@ async function runLane(lane: string, env: Record<string, string>) {
       `tests/${lane}/lane-home-is-isolated_test.ts`,
     ],
     env,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     code: run.code,
     text: new TextDecoder().decode(run.stdout) +
@@ -137,7 +135,7 @@ async function waitFor(
 Deno.test("a lane that writes into its HOME is told how many entries it wrote", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
   try {
-    const run = await new Deno.Command("node", {
+    const run = await commandOutput("node", {
       args: [
         "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         "scripts/run-tests.ts",
@@ -145,10 +143,7 @@ Deno.test("a lane that writes into its HOME is told how many entries it wrote", 
         `${FIXTURES}/writes-home.fixture.ts`,
       ],
       env: await laneEnvironment(tmp, {}),
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     const text = new TextDecoder().decode(run.stdout) +
       new TextDecoder().decode(run.stderr);
     assertEquals(run.code, 0, text.slice(-1500));
@@ -211,7 +206,7 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
 }
 
 Deno.test("the runner refuses to run when it cannot make an isolated root", async () => {
-  const run = await new Deno.Command("node", {
+  const run = await commandOutput("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",
@@ -219,10 +214,7 @@ Deno.test("the runner refuses to run when it cannot make an isolated root", asyn
       `${FIXTURES}/writes-home.fixture.ts`,
     ],
     env: await laneEnvironment("/nonexistent/bakery-tmp", {}),
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   assertEquals(run.code, 3);
   assert(
     new TextDecoder().decode(run.stderr).includes(

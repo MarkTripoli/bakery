@@ -29,8 +29,8 @@ import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 const suffix = { ts: ".js", mts: ".mjs", cts: ".cjs" };
 const [source, target, jobEntry] = process.argv.slice(1);
-const fail = (code, path) => {
-  process.stderr.write(code + ":" + path.slice(target.length + 1) + "\\n");
+const fail = (code, path, cause) => {
+  process.stderr.write(code + ":" + path.slice(target.length + 1) + (cause ? " (" + cause + ")" : "") + "\\n");
   process.exit(65);
 };
 async function copyTree(from, to) {
@@ -51,7 +51,7 @@ async function copyTree(from, to) {
         await writeFile(stripped, stripTypeScriptTypes(await readFile(input, "utf8")));
       } catch (error) {
         const skippable = ["ERR_INVALID_TYPESCRIPT_SYNTAX", "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX", "ENAMETOOLONG"].includes(error?.code);
-        if (!skippable || output.slice(target.length + 1) === jobEntry) fail("TYPESCRIPT_STRIP_FAILED", output);
+        if (!skippable || output.slice(target.length + 1) === jobEntry) fail("TYPESCRIPT_STRIP_FAILED", output, String(error?.code ?? error?.name ?? "unknown").replace(/[^A-Za-z0-9_]/g, "").slice(0, 60));
       }
     } else await copyFile(input, output);
   }

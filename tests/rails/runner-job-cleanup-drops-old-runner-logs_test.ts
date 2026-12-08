@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const repository = new URL("../../", import.meta.url).pathname;
 const CLEANUP = join(repository, "scripts/runner-host/runner-job-cleanup.sh");
@@ -33,13 +34,13 @@ case "$1" in "${root}"/*) exec /usr/bin/find "$@" ;; esac
     log("stale.log", 3.5);
     log("recent.log", 1);
 
-    const run = await new Deno.Command("bash", {
+    const run = await commandOutput("bash", {
       args: [CLEANUP, "10"],
       env: {
         BAKERY_RUNNER_HOME: join(root, "runner"),
         PATH: `${bin}:/usr/bin:/bin`,
       },
-    }).output();
+    });
 
     assertEquals(run.code, 0);
     assertEquals([...Deno.readDirSync(diag)].map((entry) => entry.name), [

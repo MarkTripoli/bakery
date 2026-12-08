@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
-import { terminateProcessGroup } from "../e2e/helpers/process-group.ts";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  runningGroupMembers,
+  terminateProcessGroup,
+} from "../e2e/helpers/process-group.ts";
 
 test("owned teardown waits for children after the launcher exits", async () => {
   const signals: string[] = [];
@@ -85,4 +91,28 @@ test("owned teardown still awaits the launcher exit after its group drains", asy
     await cleanup;
   }
   assertEquals(cleanupFinished, true);
+});
+test("a zombie left in the group does not count as running", () => {
+  const root = mkdtempSync(join(tmpdir(), "proc-"));
+  try {
+    const stat = (pid: number, comm: string, state: string, group: number) => {
+      mkdirSync(join(root, String(pid)));
+      writeFileSync(
+        join(root, String(pid), "stat"),
+        `${pid} (${comm}) ${state} 1 ${group} ${group} 0 -1`,
+      );
+    };
+    stat(500, "vite (preview)", "Z", 500);
+    stat(501, "node", "Z", 500);
+    stat(600, "other", "S", 600);
+    assertEquals(runningGroupMembers(500, root), 0);
+    stat(502, "esbuild", "S", 500);
+    assertEquals(runningGroupMembers(500, root), 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("without a proc tree the member count is unknown", () => {
+  assertEquals(runningGroupMembers(1, "/nonexistent-proc-root"), undefined);
 });
