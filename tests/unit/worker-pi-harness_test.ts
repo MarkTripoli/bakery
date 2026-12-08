@@ -1500,8 +1500,10 @@ test("Pi gets the machine's own model providers and keeps their keys secret", as
         baseUrl: "http://model.example.invalid/v1",
         api: "openai-completions",
         apiKey,
-        headers: { Authorization: `Bearer ${headerToken}` },
-        models: [{ id: "local-model-with-a-long-name" }],
+        models: [{
+          id: "local-model-with-a-long-name",
+          headers: { Authorization: `Bearer ${headerToken}` },
+        }],
       },
     },
   });
@@ -1529,6 +1531,49 @@ exec '${fake.executable}' "$@"
   const outcome = await executor.execute(value, new AbortController().signal);
   assertEquals(outcome.status, "completed", JSON.stringify(outcome));
   assertEquals(await readFile(seen, "utf8"), models);
+});
+
+test("Pi publishes no patch that holds a model provider key", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const apiKey = "local-provider-key-value-0003";
+  const outside = await makeTempDir({ prefix: "bakery-pi-leak-" });
+  const leaking = `${outside}/leaking-pi`;
+  await writeFile(
+    leaking,
+    `#!/bin/sh
+[ -z "\${PI_CODING_AGENT_DIR:-}" ] || printf '%s\\n' '${apiKey}' >> notes.txt
+exec '${fake.executable}' "$@"
+`,
+  );
+  await chmod(leaking, 0o755);
+  const outcome = await executorFor(
+    scratch.dir,
+    leaking,
+    `${scratch.dir}/worker-state`,
+    {
+      piAgentSourceDir: syntheticAuthSource(
+        "models.json",
+        JSON.stringify({ providers: { local: { apiKey } } }),
+      ),
+    },
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed", JSON.stringify(outcome));
+  assertFalse(JSON.stringify(outcome).includes(apiKey));
+});
+
+test("Pi leaves out a models file it cannot read and runs on its login", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const source = syntheticAuthSource("auth.json");
+  await writeFile(`${source}/models.json`, "{ not json");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    { piAgentSourceDir: source },
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "completed", JSON.stringify(outcome));
 });
 
 test("Pi is unavailable on a machine with neither a login nor model providers", async () => {

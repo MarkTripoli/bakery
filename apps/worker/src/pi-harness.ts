@@ -1313,8 +1313,14 @@ async function preparePiAuth(
   if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
     throw new Error("PI_HARNESS_AUTH_SOURCE_INVALID");
   }
+  const readableModels = await piModelKeys(sourceRoot) !== null;
   let copied = 0;
-  for (const file of [PI_AUTH_FILE, PI_MODELS_FILE]) {
+  for (
+    const file of [
+      PI_AUTH_FILE,
+      ...(readableModels ? [PI_MODELS_FILE] : []),
+    ]
+  ) {
     const source = join(sourceRoot, file);
     const info = await lstat(source).catch((error) => {
       if (isNotFound(error)) return undefined;
@@ -1333,34 +1339,35 @@ async function preparePiAuth(
 }
 
 function piProviderKeys(models: unknown): unknown {
-  const providers = isRecord(models) && isRecord(models.providers)
-    ? Object.values(models.providers).filter(isRecord)
-    : [];
-  return providers.map((provider) => [
-    provider.apiKey,
-    ...[
-      provider,
-      ...(Array.isArray(provider.models) ? provider.models : []),
-      ...(isRecord(provider.modelOverrides)
-        ? Object.values(provider.modelOverrides)
-        : []),
-    ].flatMap((entry) =>
-      isRecord(entry) && isRecord(entry.headers)
-        ? Object.values(entry.headers).flatMap((header) =>
-          typeof header === "string" ? header.split(/\s+/) : []
-        )
-        : []
-    ),
-  ]);
+  const keys = new Set<string>();
+  const walk = (value: unknown, secret: boolean): void => {
+    if (typeof value === "string") {
+      if (secret) value.split(/\s+/).forEach((token) => keys.add(token));
+    } else if (typeof value === "object" && value !== null) {
+      for (const [name, child] of Object.entries(value)) {
+        walk(child, secret || name === "apiKey" || name === "headers");
+      }
+    }
+  };
+  walk(models, false);
+  return [...keys];
+}
+
+async function piModelKeys(source: string): Promise<readonly string[] | null> {
+  try {
+    return await harnessCredentialSecrets(
+      join(source, PI_MODELS_FILE),
+      piProviderKeys,
+    );
+  } catch {
+    return null;
+  }
 }
 
 async function piSourceSecrets(source: string): Promise<readonly string[]> {
   return [
     ...await harnessCredentialSecrets(join(source, PI_AUTH_FILE)),
-    ...await harnessCredentialSecrets(
-      join(source, PI_MODELS_FILE),
-      piProviderKeys,
-    ),
+    ...await piModelKeys(source) ?? [],
   ];
 }
 
