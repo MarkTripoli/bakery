@@ -1,6 +1,6 @@
 type PageSkeletonVariant = "table" | "detail" | "settings" | "task";
 
-export const ROUTE_PENDING_MS = 200;
+export const ROUTE_PENDING_MS = 300;
 
 const SETTINGS_AREAS = /^\/(settings|organization|installation|account)(\/|$)/;
 const TASK_PAGE = /^\/tasks\/(?!new(\/|$))[^/]+(\/|$)/;

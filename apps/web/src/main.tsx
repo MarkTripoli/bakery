@@ -14,6 +14,7 @@ import {
 import { I18nProvider, useI18n } from "./i18n/I18nProvider.tsx";
 import { router } from "./router.tsx";
 import { createReportedQueryClient } from "./app/query-client.ts";
+import { holdPageUntilLoaded } from "./app/hold-page.ts";
 import { rememberLinkedOrganization } from "./app/organization-selection.ts";
 import {
   initializeBrowserMonitoring,
@@ -29,6 +30,7 @@ const queryClient = createReportedQueryClient((failure) =>
   })
 );
 const apiClient = createBakeryApiClient();
+holdPageUntilLoaded(router, queryClient);
 
 /** Reads the session singleton the tree just created and hands it to the router. */
 function RoutedApplication() {

@@ -375,8 +375,11 @@
 }
 
 .ui-skeleton {
-  animation: ui-skeleton-pulse var(--duration-disclosure) var(--ease-standard)
-    infinite alternate;
+  animation:
+    ui-skeleton-appear var(--duration-reduced) linear
+    calc(var(--duration-disclosure) + var(--duration-feedback)) backwards,
+    ui-skeleton-pulse var(--duration-disclosure) var(--ease-standard) infinite
+    alternate;
   background: var(--bg-subtle);
   border-radius: var(--radius-sm);
 }
@@ -702,10 +705,22 @@
   }
 }
 
+@keyframes ui-skeleton-appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton {
-    animation: none;
+    animation: ui-skeleton-appear var(--duration-reduced) linear
+      calc(var(--duration-disclosure) + var(--duration-feedback)) backwards;
   }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
 }
 
 .ui-spinner {
