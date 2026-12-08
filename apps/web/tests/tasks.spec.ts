@@ -1402,6 +1402,7 @@ test("queued run placement notices link to Machines and clear when placement is 
         ...(placementReason ? { placementReason } : {}),
       },
     }));
+  await page.clock.install();
   await page.goto(`/tasks/${id}`);
 
   const accountNotice = page.getByText(
@@ -1421,7 +1422,7 @@ test("queued run placement notices link to Machines and clear when placement is 
     .toHaveAttribute("href", "/machines");
 
   placementReason = undefined;
-  await page.reload();
+  await page.clock.fastForward(16_000);
   await expect(page.getByText(/No machine (has an account|is online)/))
     .toHaveCount(0);
 });

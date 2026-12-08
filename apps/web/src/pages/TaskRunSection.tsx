@@ -355,6 +355,11 @@ export function TaskRunSection(
   const run = useQuery({
     ...runQueryOptions(api, scope, runId),
     enabled: enabled && scope.organizationId !== null,
+    refetchInterval: (query) =>
+      query.state.data?.status === "queued" ||
+        query.state.data?.status === "running"
+        ? 15_000
+        : false,
   });
   const validRun = !run.isError && run.data?.taskId === taskId;
   const activeRun = enabled && validRun;
