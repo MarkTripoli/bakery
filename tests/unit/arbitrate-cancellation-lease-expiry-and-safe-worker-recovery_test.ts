@@ -1801,7 +1801,8 @@ test("a renewal answered after a newer heartbeat keeps the run while its lease l
       executionStarted: true,
       restored: false,
     };
-    return reconcileLeaseResponse({
+    const observedAt = performance.now();
+    const reconciliation = reconcileLeaseResponse({
       active,
       response: {
         value: {
@@ -1816,10 +1817,14 @@ test("a renewal answered after a newer heartbeat keeps the run while its lease l
       workerSessionId: assignment.workerSessionId!,
       workerSessionGeneration: String(assignment.workerSessionGeneration),
       authoritativeServerTimeMs: answeredAt + newerReplyAfterMs,
-      authoritativeObservedAtMs: performance.now(),
+      authoritativeObservedAtMs: observedAt,
       requestStartedAt: performance.now(),
       requestFinishedAt: performance.now(),
     });
+    if (reconciliation.status === "updated") {
+      assert(active.leaseDeadline <= observedAt + 40_001);
+    }
+    return reconciliation;
   };
   assertEquals(reconcile(5_000), {
     status: "updated",
