@@ -137,12 +137,12 @@ export function openPgDatabase(url: string, max = 4): PgDatabase {
     connectionTimeoutMillis: 5_000,
     options: "-c search_path=public",
   });
-  pool.on("error", dropIdleClientFailure);
-  pool.on("connect", (client) => client.on("error", dropIdleClientFailure));
+  pool.on("error", ignoreDroppedConnection);
+  pool.on("connect", (client) => client.on("error", ignoreDroppedConnection));
   return pool;
 }
 
-function dropIdleClientFailure(): void {}
+function ignoreDroppedConnection(): void {}
 
 const PG_CONNECTION_SQLSTATE = /^(08[0-9A-Z]{3}|57P0[123])$/;
 const PG_CONNECTION_ERRNO = new Set([
