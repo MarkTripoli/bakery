@@ -1483,10 +1483,20 @@
 }
 .ui-combobox--field > .ui-icon {
   display: block;
-  inset-block-end: var(--space-3);
+  inset-block-end: var(--space-2);
   inset-inline-end: var(--space-3);
   pointer-events: none;
   position: absolute;
+}
+@media (pointer: coarse) {
+  .ui-combobox--field > .ui-icon {
+    inset-block-end: var(--space-3);
+  }
+}
+@media (max-width: 743px) {
+  .ui-combobox--field > .ui-icon {
+    inset-block-end: var(--space-3);
+  }
 }
 .ui-appearance-preview__row .ui-status-badge {
   align-items: center;
