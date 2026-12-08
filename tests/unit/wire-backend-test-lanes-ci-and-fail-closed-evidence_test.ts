@@ -4,7 +4,7 @@ import {
   assertMatch,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { readdir } from "node:fs/promises";
 import {
   enterpriseDebtCaseIds,
@@ -22,6 +22,9 @@ import { assertWorkflowArtifactTransportPolicy } from "../../scripts/ci/runner-l
 import { AFFECTED_LANES_TABLE } from "../../scripts/ci/classify-changes.ts";
 import { INFORMATIONAL_JOB_NAMES } from "../../scripts/ci/nightly-signal.ts";
 import { writeEvidence } from "../../scripts/ci/write-evidence.ts";
+import { readFile, writeFile, rm, mkdir } from "node:fs/promises";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const candidateSha = "a".repeat(40);
 const baseSha = "b".repeat(40);
@@ -31,7 +34,7 @@ const runAttempt = "2";
 const dependencies = "deno:2.9.8,node:24.23.0,pnpm:12.23.0";
 
 const readWorkflow = (name: string) =>
-  Deno.readTextFile(`.github/workflows/${name}`);
+  readFile(`.github/workflows/${name}`, "utf8");
 
 /** The body of one job of `ci.yml`, from its id line to the next job. */
 const jobBodyOf = (workflow: string, id: string): string => {
@@ -102,7 +105,7 @@ const evidence = (workflow = workflowSha) =>
     "",
   ].join("\n");
 
-Deno.test("aggregate rejects missing, skipped, canceled, and failed evidence", () => {
+test("aggregate rejects missing, skipped, canceled, and failed evidence", () => {
   const required = ["format", "typecheck", "integration"] as const;
   for (
     const status of [undefined, "skipped", "cancelled", "failure"] as const
@@ -117,7 +120,7 @@ Deno.test("aggregate rejects missing, skipped, canceled, and failed evidence", (
   }
 });
 
-Deno.test("aggregate accepts only explicit success for every required lane", () => {
+test("aggregate accepts only explicit success for every required lane", () => {
   const result = evaluateRequiredLanes(
     { format: "success", typecheck: "success", integration: "success" },
     ["format", "typecheck", "integration"],
@@ -125,9 +128,9 @@ Deno.test("aggregate accepts only explicit success for every required lane", () 
   assertEquals(result, { ok: true, failures: [] });
 });
 
-Deno.test("aggregate accepts complete matching evidence", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(`${directory}/format.txt`, evidence());
+test("aggregate accepts complete matching evidence", async () => {
+  const directory = await makeTempDir();
+  await writeFile(`${directory}/format.txt`, evidence());
   assertEquals(
     await evaluateEvidence(
       directory,
@@ -143,9 +146,9 @@ Deno.test("aggregate accepts complete matching evidence", async () => {
   );
 });
 
-Deno.test("aggregate rejects absent or mismatched evidence artifacts", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(`${directory}/format.txt`, evidence("d".repeat(40)));
+test("aggregate rejects absent or mismatched evidence artifacts", async () => {
+  const directory = await makeTempDir();
+  await writeFile(`${directory}/format.txt`, evidence("d".repeat(40)));
   const failures = await evaluateEvidence(
     directory,
     ["format", "unit"],
@@ -160,10 +163,10 @@ Deno.test("aggregate rejects absent or mismatched evidence artifacts", async () 
   assert(failures.every((failure) => failure.includes("evidence")));
 });
 
-Deno.test("evaluator rejects missing and mismatched run identity", async () => {
-  const directory = await Deno.makeTempDir();
+test("evaluator rejects missing and mismatched run identity", async () => {
+  const directory = await makeTempDir();
   try {
-    await Deno.writeTextFile(`${directory}/format.txt`, evidence());
+    await writeFile(`${directory}/format.txt`, evidence());
     for (
       const [expectedRunId, expectedRunAttempt] of [
         ["other-run", runAttempt],
@@ -185,10 +188,7 @@ Deno.test("evaluator rejects missing and mismatched run identity", async () => {
       );
     }
     for (const field of [`run_id=${runId}\n`, `run_attempt=${runAttempt}\n`]) {
-      await Deno.writeTextFile(
-        `${directory}/format.txt`,
-        evidence().replace(field, ""),
-      );
+      await writeFile(`${directory}/format.txt`, evidence().replace(field, ""));
       assertEquals(
         (await evaluateEvidence(
           directory,
@@ -204,12 +204,12 @@ Deno.test("evaluator rejects missing and mismatched run identity", async () => {
       );
     }
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
-Deno.test("evidence writer output passes evaluator run identity checks", async () => {
-  const directory = await Deno.makeTempDir();
+test("evidence writer output passes evaluator run identity checks", async () => {
+  const directory = await makeTempDir();
   try {
     await writeEvidence({
       lane: "native",
@@ -237,78 +237,75 @@ Deno.test("evidence writer output passes evaluator run identity checks", async (
       [],
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
-Deno.test(
-  "evaluator accepts positive prior attempts and rejects invalid attempts",
-  async () => {
-    const directory = await Deno.makeTempDir();
-    try {
-      for (const attempt of ["1", "2"]) {
-        await writeEvidence({
-          lane: "native",
-          command: "deno test tests/native",
-          testCases: "tracked native tests",
-          status: "success",
-          candidate: candidateSha,
-          base: baseSha,
-          workflow: workflowSha,
+test("evaluator accepts positive prior attempts and rejects invalid attempts", async () => {
+  const directory = await makeTempDir();
+  try {
+    for (const attempt of ["1", "2"]) {
+      await writeEvidence({
+        lane: "native",
+        command: "deno test tests/native",
+        testCases: "tracked native tests",
+        status: "success",
+        candidate: candidateSha,
+        base: baseSha,
+        workflow: workflowSha,
+        runId,
+        runAttempt: attempt,
+        artifacts: "none",
+      }, `${directory}/evidence`);
+      assertEquals(
+        await evaluateEvidence(
+          `${directory}/evidence`,
+          ["native"],
+          candidateSha,
+          baseSha,
+          workflowSha,
           runId,
-          runAttempt: attempt,
-          artifacts: "none",
-        }, `${directory}/evidence`);
-        assertEquals(
-          await evaluateEvidence(
-            `${directory}/evidence`,
-            ["native"],
-            candidateSha,
-            baseSha,
-            workflowSha,
-            runId,
-            runAttempt,
-            dependencies,
-          ),
-          [],
-        );
-      }
-      for (const attempt of ["3", "0", "not-an-attempt"]) {
-        await writeEvidence({
-          lane: "native",
-          command: "deno test tests/native",
-          testCases: "tracked native tests",
-          status: "success",
-          candidate: candidateSha,
-          base: baseSha,
-          workflow: workflowSha,
-          runId,
-          runAttempt: attempt,
-          artifacts: "none",
-        }, `${directory}/evidence`);
-        assertEquals(
-          (await evaluateEvidence(
-            `${directory}/evidence`,
-            ["native"],
-            candidateSha,
-            baseSha,
-            workflowSha,
-            runId,
-            runAttempt,
-            dependencies,
-          )).length,
-          1,
-        );
-      }
-    } finally {
-      await Deno.remove(directory, { recursive: true });
+          runAttempt,
+          dependencies,
+        ),
+        [],
+      );
     }
-  },
-);
+    for (const attempt of ["3", "0", "not-an-attempt"]) {
+      await writeEvidence({
+        lane: "native",
+        command: "deno test tests/native",
+        testCases: "tracked native tests",
+        status: "success",
+        candidate: candidateSha,
+        base: baseSha,
+        workflow: workflowSha,
+        runId,
+        runAttempt: attempt,
+        artifacts: "none",
+      }, `${directory}/evidence`);
+      assertEquals(
+        (await evaluateEvidence(
+          `${directory}/evidence`,
+          ["native"],
+          candidateSha,
+          baseSha,
+          workflowSha,
+          runId,
+          runAttempt,
+          dependencies,
+        )).length,
+        1,
+      );
+    }
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
 
-Deno.test("evaluator rejects blank expected workflow SHA", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(`${directory}/format.txt`, evidence());
+test("evaluator rejects blank expected workflow SHA", async () => {
+  const directory = await makeTempDir();
+  await writeFile(`${directory}/format.txt`, evidence());
   assertEquals(
     await evaluateEvidence(
       directory,
@@ -324,9 +321,9 @@ Deno.test("evaluator rejects blank expected workflow SHA", async () => {
   );
 });
 
-Deno.test("evaluator rejects missing workflow field", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(
+test("evaluator rejects missing workflow field", async () => {
+  const directory = await makeTempDir();
+  await writeFile(
     `${directory}/format.txt`,
     evidence().replace(`workflow_sha=${workflowSha}\n`, ""),
   );
@@ -345,9 +342,9 @@ Deno.test("evaluator rejects missing workflow field", async () => {
   );
 });
 
-Deno.test("evaluator rejects mismatched workflow field", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(`${directory}/format.txt`, evidence("d".repeat(40)));
+test("evaluator rejects mismatched workflow field", async () => {
+  const directory = await makeTempDir();
+  await writeFile(`${directory}/format.txt`, evidence("d".repeat(40)));
   assertEquals(
     (await evaluateEvidence(
       directory,
@@ -363,9 +360,9 @@ Deno.test("evaluator rejects mismatched workflow field", async () => {
   );
 });
 
-Deno.test("evaluator rejects duplicate workflow fields", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(
+test("evaluator rejects duplicate workflow fields", async () => {
+  const directory = await makeTempDir();
+  await writeFile(
     `${directory}/format.txt`,
     `${evidence()}workflow_sha=${workflowSha}\n`,
   );
@@ -384,9 +381,9 @@ Deno.test("evaluator rejects duplicate workflow fields", async () => {
   );
 });
 
-Deno.test("evaluator rejects missing artifacts field", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(
+test("evaluator rejects missing artifacts field", async () => {
+  const directory = await makeTempDir();
+  await writeFile(
     `${directory}/format.txt`,
     evidence().replace("artifacts=none\n", ""),
   );
@@ -405,9 +402,9 @@ Deno.test("evaluator rejects missing artifacts field", async () => {
   );
 });
 
-Deno.test("evidence rejects duplicate keys and unpinned dependencies", async () => {
-  const directory = await Deno.makeTempDir();
-  await Deno.writeTextFile(
+test("evidence rejects duplicate keys and unpinned dependencies", async () => {
+  const directory = await makeTempDir();
+  await writeFile(
     `${directory}/format.txt`,
     `${
       evidence().replace(
@@ -431,7 +428,7 @@ Deno.test("evidence rejects duplicate keys and unpinned dependencies", async () 
   );
 });
 
-Deno.test("ci aggregate runs rails and diff checks", async () => {
+test("ci aggregate runs rails and diff checks", async () => {
   const workflow = await readWorkflow("ci.yml");
   assert(workflow.includes("git_diff_check:"));
   const storybookBuild = workflow.indexOf(
@@ -444,52 +441,50 @@ Deno.test("ci aggregate runs rails and diff checks", async () => {
   assert(workflow.includes("WORKFLOW_SHA: ${{ github.workflow_sha }}"));
 });
 
-Deno.test(
-  "ordinary backend e2e launches the preset full stack in a delegated cgroup",
-  async () => {
-    const workflow = await readWorkflow("ci.yml");
-    const e2eStart = workflow.indexOf("\n  e2e:\n");
-    const e2eEnd = workflow.indexOf("\n  ui_catalog:\n", e2eStart);
-    assert(
-      e2eStart >= 0 && e2eEnd > e2eStart,
-      "backend e2e job block not found",
-    );
-    const e2eBlock = workflow.slice(e2eStart, e2eEnd);
-    assert(e2eBlock.includes("run: pnpm test:e2e"));
-    // The web journey drives chromium and runs the worker in a user scope.
-    assert(e2eBlock.includes("pnpm exec playwright install chromium"));
-    assert(e2eBlock.includes("systemd-run --user --scope"));
-    assert(e2eBlock.includes("command -v bwrap"));
-    assert(e2eBlock.includes("services:\n      postgres:"));
-    assert(e2eBlock.includes("Provision migration test roles and database"));
-    assert(e2eBlock.includes("BAKERY_APP_DATABASE_URL="));
+test("ordinary backend e2e launches the preset full stack in a delegated cgroup", async () => {
+  const workflow = await readWorkflow("ci.yml");
+  const e2eStart = workflow.indexOf("\n  e2e:\n");
+  const e2eEnd = workflow.indexOf("\n  ui_catalog:\n", e2eStart);
+  assert(
+    e2eStart >= 0 && e2eEnd > e2eStart,
+    "backend e2e job block not found",
+  );
+  const e2eBlock = workflow.slice(e2eStart, e2eEnd);
+  assert(e2eBlock.includes("run: pnpm test:e2e"));
+  assert(e2eBlock.includes("pnpm exec playwright install chromium"));
+  assert(e2eBlock.includes("systemd-run --user --scope"));
+  assert(e2eBlock.includes("command -v bwrap"));
+  assert(e2eBlock.includes("services:\n      postgres:"));
+  assert(e2eBlock.includes("Provision migration test roles and database"));
+  assert(e2eBlock.includes("BAKERY_APP_DATABASE_URL="));
 
-    const wrapper = await Deno.readTextFile(
-      "tests/e2e/fixed-coding-preset-execution_test.ts",
-    );
-    assert(wrapper.includes('new Deno.Command("systemd-run"'));
-    assert(wrapper.includes('"--property=Delegate=yes"'));
-    assert(wrapper.includes("`--setenv=DOCKER_HOST=${dockerHost}`"));
-    assert(
-      wrapper.includes("`--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`"),
-    );
-    assert(wrapper.includes("...nodeTestArgs(childPath)"));
-    assert(
-      wrapper.includes('"./fixed-coding-preset-execution.child.ts"'),
-    );
+  const wrapper = await readFile(
+    "tests/e2e/fixed-coding-preset-execution_test.ts",
+    "utf8",
+  );
+  assert(wrapper.includes('new Deno.Command("systemd-run"'));
+  assert(wrapper.includes('"--property=Delegate=yes"'));
+  assert(wrapper.includes("`--setenv=DOCKER_HOST=${dockerHost}`"));
+  assert(
+    wrapper.includes("`--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`"),
+  );
+  assert(wrapper.includes("...nodeTestArgs(childPath)"));
+  assert(
+    wrapper.includes('"./fixed-coding-preset-execution.child.ts"'),
+  );
 
-    const child = await Deno.readTextFile(
-      "tests/e2e/fixed-coding-preset-execution.child.ts",
-    );
-    assert(child.includes("provisionDelegatedCgroupV2"));
-    assert(child.includes("startPresetTaskRun"));
-    assert(child.includes("launchPresetWorker"));
-    assert(child.includes("stopPresetWorker"));
-    assert(child.includes("await stack.down()"));
-  },
-);
+  const child = await readFile(
+    "tests/e2e/fixed-coding-preset-execution.child.ts",
+    "utf8",
+  );
+  assert(child.includes("provisionDelegatedCgroupV2"));
+  assert(child.includes("startPresetTaskRun"));
+  assert(child.includes("launchPresetWorker"));
+  assert(child.includes("stopPresetWorker"));
+  assert(child.includes("await stack.down()"));
+});
 
-Deno.test("recovery is a required lane with Postgres roles, bwrap and a user scope", async () => {
+test("recovery is a required lane with Postgres roles, bwrap and a user scope", async () => {
   const workflow = await readWorkflow("ci.yml");
   const start = workflow.indexOf("\n  recovery:\n");
   const end = workflow.indexOf("\n  browser:\n", start);
@@ -509,7 +504,7 @@ Deno.test("recovery is a required lane with Postgres roles, bwrap and a user sco
   assert(aggregate.includes('"$LANE_RECOVERY_TESTS" \\'));
 });
 
-Deno.test("backend rails checks out the base ref history for architecture contraction", async () => {
+test("backend rails checks out the base ref history for architecture contraction", async () => {
   const workflow = await readWorkflow("ci.yml");
   const start = workflow.indexOf("\n  rails:\n");
   const end = workflow.indexOf("\n  git_diff_check:\n", start);
@@ -528,7 +523,7 @@ function workflowJob(jobsBlock: string, name: string): string {
   return found;
 }
 
-Deno.test("web lanes pick free ports instead of fixed shared-host ports", async () => {
+test("web lanes pick free ports instead of fixed shared-host ports", async () => {
   const workflow = await readWorkflow("ci.yml");
   const [, jobsBlock] = workflow.split(/^jobs:\n/m);
   const job = (name: string): string => workflowJob(jobsBlock, name);
@@ -565,7 +560,7 @@ Deno.test("web lanes pick free ports instead of fixed shared-host ports", async 
   assert(portStep < web.indexOf("Wait for API health"));
 });
 
-Deno.test("ordinary ci evidence writers propagate workflow SHA locally", async () => {
+test("ordinary ci evidence writers propagate workflow SHA locally", async () => {
   const workflow = await readWorkflow("ci.yml");
   assertMatch(workflow, /^\x20{2}RUN_ID: \$\{\{ github\.run_id \}\}$/m);
   assertMatch(
@@ -645,9 +640,9 @@ Deno.test("ordinary ci evidence writers propagate workflow SHA locally", async (
   }
 });
 
-Deno.test("required-checks policy matches ci.yml lane wiring exactly", async () => {
+test("required-checks policy matches ci.yml lane wiring exactly", async () => {
   const policy = parsePolicy(
-    await Deno.readTextFile("scripts/ci/required-checks.json"),
+    await readFile("scripts/ci/required-checks.json", "utf8"),
   );
   assertEquals(policy.lanes.map((lane) => lane.lane), expectedLaneOrder);
   const workflow = await readWorkflow("ci.yml");
@@ -678,9 +673,9 @@ Deno.test("required-checks policy matches ci.yml lane wiring exactly", async () 
   }
 });
 
-Deno.test("pull-request lane flags match the workflow gate routing", async () => {
+test("pull-request lane flags match the workflow gate routing", async () => {
   const policy = parsePolicy(
-    await Deno.readTextFile("scripts/ci/required-checks.json"),
+    await readFile("scripts/ci/required-checks.json", "utf8"),
   );
   const workflow = await readWorkflow("ci.yml");
   const [, jobsBlock] = workflow.split(/^jobs:\n/m);
@@ -749,7 +744,7 @@ Deno.test("pull-request lane flags match the workflow gate routing", async () =>
   );
 });
 
-Deno.test("the route job, the docs validation, the aggregate and the description policy run on GitHub-hosted runners", async () => {
+test("the route job, the docs validation, the aggregate and the description policy run on GitHub-hosted runners", async () => {
   // The route job and the docs validation are not required-check lanes, so the
   // per-lane rule does not reach them. The aggregate is the last job of every
   // pull-request run and the description policy answers every issue and
@@ -771,7 +766,7 @@ Deno.test("the route job, the docs validation, the aggregate and the description
   );
 });
 
-Deno.test("fork pull requests are skipped at the root jobs, and no other job is a root", async () => {
+test("fork pull requests are skipped at the root jobs, and no other job is a root", async () => {
   // Four jobs have no `needs`: the route job, the two cheap root lanes and the
   // aggregate. Each skips a fork pull request with the same-repository guard;
   // every other job needs one of them, so a skipped root skips it too.
@@ -799,9 +794,9 @@ Deno.test("fork pull requests are skipped at the root jobs, and no other job is 
   }
 });
 
-Deno.test("affected push routing selects lanes through the classifier union", async () => {
+test("affected push routing selects lanes through the classifier union", async () => {
   const policy = parsePolicy(
-    await Deno.readTextFile("scripts/ci/required-checks.json"),
+    await readFile("scripts/ci/required-checks.json", "utf8"),
   );
   const workflow = await readWorkflow("ci.yml");
   const [, jobsBlock] = workflow.split(/^jobs:\n/m);
@@ -858,7 +853,7 @@ Deno.test("affected push routing selects lanes through the classifier union", as
   );
 });
 
-Deno.test("classify-changes emits a lanes output on every route", async () => {
+test("classify-changes emits a lanes output on every route", async () => {
   const workflow = await readWorkflow("ci.yml");
   assert(
     workflow.includes(
@@ -868,24 +863,21 @@ Deno.test("classify-changes emits a lanes output on every route", async () => {
   );
 });
 
-Deno.test(
-  "candidate Bakery CI has no trusted-verifier labels or reusable calls",
-  async () => {
-    const workflow = await readWorkflow("ci.yml");
-    assert(workflow.includes("on:"));
-    assert(workflow.includes("pull_request:"));
-    assert(workflow.includes("push:"));
-    assert(!workflow.includes("trusted-verifier"));
-    assert(!workflow.includes("aggregate_acquisition"));
-    const aggregate = workflow.slice(workflow.indexOf("  aggregate:"));
-    assert(aggregate.includes("Reject invalid direct lane results"));
-    assert(!aggregate.includes("RUN_LANE_LOG_MANIFEST"));
-    assert(!aggregate.includes("scripts/ci/release-evidence.ts"));
-    assert(!aggregate.includes("scripts/ci/evaluate.ts"));
-  },
-);
+test("candidate Bakery CI has no trusted-verifier labels or reusable calls", async () => {
+  const workflow = await readWorkflow("ci.yml");
+  assert(workflow.includes("on:"));
+  assert(workflow.includes("pull_request:"));
+  assert(workflow.includes("push:"));
+  assert(!workflow.includes("trusted-verifier"));
+  assert(!workflow.includes("aggregate_acquisition"));
+  const aggregate = workflow.slice(workflow.indexOf("  aggregate:"));
+  assert(aggregate.includes("Reject invalid direct lane results"));
+  assert(!aggregate.includes("RUN_LANE_LOG_MANIFEST"));
+  assert(!aggregate.includes("scripts/ci/release-evidence.ts"));
+  assert(!aggregate.includes("scripts/ci/evaluate.ts"));
+});
 
-Deno.test("contract generation compares the candidate with the PR base", async () => {
+test("contract generation compares the candidate with the PR base", async () => {
   const workflow = await readWorkflow("ci.yml");
   assert(workflow.includes("pnpm contracts:generate -- --base-ref"));
   assert(workflow.includes("github.event_name == 'pull_request'"));
@@ -898,7 +890,7 @@ Deno.test("contract generation compares the candidate with the PR base", async (
   assert(workflow.includes("pnpm catalog:literals:check"));
 });
 
-Deno.test("TypeSafe advisory steps can never gate and always run for pull requests", async () => {
+test("TypeSafe advisory steps can never gate and always run for pull requests", async () => {
   const workflow = await readWorkflow("ci.yml");
   // Steps in this workflow start at six-space indentation under `steps:`.
   const steps = workflow.split(/\n(?=\x20{6}- )/);
@@ -948,10 +940,12 @@ Deno.test("TypeSafe advisory steps can never gate and always run for pull reques
   assert(workflow.includes('--pull-request-number "$PR_NUMBER"'));
 });
 
-Deno.test("workflow actions use immutable commit pins", async () => {
-  for await (const entry of Deno.readDir(".github/workflows")) {
-    if (!entry.isFile) continue;
-    const workflow = await Deno.readTextFile(`.github/workflows/${entry.name}`);
+test("workflow actions use immutable commit pins", async () => {
+  for (
+    const entry of await readdir(".github/workflows", { withFileTypes: true })
+  ) {
+    if (!entry.isFile()) continue;
+    const workflow = await readFile(`.github/workflows/${entry.name}`, "utf8");
     for (
       const line of workflow.split("\n").filter((line) => /\buses:/.test(line))
     ) {
@@ -1008,19 +1002,19 @@ async function writeArtifactFixture(
 ): Promise<void> {
   const path = lane.artifacts[0].path;
   const fullPath = `${artifactDir}/${path}`;
-  await Deno.mkdir(fullPath.slice(0, fullPath.lastIndexOf("/")), {
+  await mkdir(fullPath.slice(0, fullPath.lastIndexOf("/")), {
     recursive: true,
   });
   const bytes = new TextEncoder().encode(documentContent);
-  await Deno.writeFile(fullPath, bytes);
+  await writeFile(fullPath, bytes);
   const digest = declaredDigestOverride ?? await sha256Hex(bytes);
-  await Deno.writeTextFile(
+  await writeFile(
     `${evidenceDir}/${lane.lane}.txt`,
     `artifacts=${path}:${digest}\n`,
   );
 }
 
-Deno.test("parsePolicy rejects a duplicate lane id", () => {
+test("parsePolicy rejects a duplicate lane id", () => {
   const text = JSON.stringify({
     workflow: "Bakery CI",
     workflowPath: ".github/workflows/ci.yml",
@@ -1038,7 +1032,7 @@ Deno.test("parsePolicy rejects a duplicate lane id", () => {
   );
 });
 
-Deno.test("parsePolicy rejects a duplicate job name across different lane ids", () => {
+test("parsePolicy rejects a duplicate job name across different lane ids", () => {
   const text = JSON.stringify({
     workflow: "Bakery CI",
     workflowPath: ".github/workflows/ci.yml",
@@ -1056,7 +1050,7 @@ Deno.test("parsePolicy rejects a duplicate job name across different lane ids", 
   );
 });
 
-Deno.test("parsePolicy rejects an unknown verify value", () => {
+test("parsePolicy rejects an unknown verify value", () => {
   const text = JSON.stringify({
     workflow: "Bakery CI",
     workflowPath: ".github/workflows/ci.yml",
@@ -1080,7 +1074,7 @@ Deno.test("parsePolicy rejects an unknown verify value", () => {
   );
 });
 
-Deno.test("parsePolicy rejects a traversal artifact path", () => {
+test("parsePolicy rejects a traversal artifact path", () => {
   const text = JSON.stringify({
     workflow: "Bakery CI",
     workflowPath: ".github/workflows/ci.yml",
@@ -1104,9 +1098,9 @@ Deno.test("parsePolicy rejects a traversal artifact path", () => {
   );
 });
 
-Deno.test("evaluateArtifacts denies a digest mismatch", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a digest mismatch", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     await writeArtifactFixture(
       evidenceDir,
@@ -1122,32 +1116,29 @@ Deno.test("evaluateArtifacts denies a digest mismatch", async () => {
       "ui_capture: artifact artifacts/ui-baseline/runtime/manifest.json missing or digest mismatch",
     ]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies artifacts=none when the policy expects artifacts", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies artifacts=none when the policy expects artifacts", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
-    await Deno.writeTextFile(
-      `${evidenceDir}/ui_capture.txt`,
-      "artifacts=none\n",
-    );
+    await writeFile(`${evidenceDir}/ui_capture.txt`, "artifacts=none\n");
     const failures = await evaluateArtifacts(evidenceDir, artifactDir, [
       runtimeManifestPolicy,
     ]);
     assertEquals(failures, ["ui_capture: artifact declaration mismatch"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies a runtime manifest with coverage.failed = 1", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a runtime manifest with coverage.failed = 1", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     const manifest = {
       ...passingRuntimeManifest,
@@ -1164,14 +1155,14 @@ Deno.test("evaluateArtifacts denies a runtime manifest with coverage.failed = 1"
     ]);
     assertEquals(failures, ["ui_capture: runtime manifest rejects capture"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies a non-JSON runtime manifest instead of throwing", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a non-JSON runtime manifest instead of throwing", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     await writeArtifactFixture(
       evidenceDir,
@@ -1184,14 +1175,14 @@ Deno.test("evaluateArtifacts denies a non-JSON runtime manifest instead of throw
     ]);
     assertEquals(failures, ["ui_capture: runtime manifest rejects capture"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies a paper comparison with threshold = 0.9", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a paper comparison with threshold = 0.9", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     const comparison = { ...passingPaperComparison, threshold: 0.9 };
     await writeArtifactFixture(
@@ -1205,14 +1196,14 @@ Deno.test("evaluateArtifacts denies a paper comparison with threshold = 0.9", as
     ]);
     assertEquals(failures, ["ui_paper: paper comparison not passed"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies a paper comparison with status = blocked", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a paper comparison with status = blocked", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     const comparison = { ...passingPaperComparison, status: "blocked" };
     await writeArtifactFixture(
@@ -1226,8 +1217,8 @@ Deno.test("evaluateArtifacts denies a paper comparison with status = blocked", a
     ]);
     assertEquals(failures, ["ui_paper: paper comparison not passed"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
@@ -1235,9 +1226,9 @@ Deno.test("evaluateArtifacts denies a paper comparison with status = blocked", a
 // "excluded" result with its reason rather than dropping it from the report.
 // The aggregate must accept that, or every run of a branch carrying exclusions
 // is refused for a parity failure that did not happen.
-Deno.test("evaluateArtifacts accepts a paper comparison carrying an excluded artboard", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts accepts a paper comparison carrying an excluded artboard", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     const comparison = {
       ...passingPaperComparison,
@@ -1257,15 +1248,15 @@ Deno.test("evaluateArtifacts accepts a paper comparison carrying an excluded art
     ]);
     assertEquals(failures, []);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
 // Accepting "excluded" must not let a report that compares nothing pass.
-Deno.test("evaluateArtifacts denies a paper comparison that compares no baseline", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a paper comparison that compares no baseline", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     const comparison = {
       ...passingPaperComparison,
@@ -1283,14 +1274,14 @@ Deno.test("evaluateArtifacts denies a paper comparison that compares no baseline
     ]);
     assertEquals(failures, ["ui_paper: paper comparison not passed"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies a non-JSON paper comparison instead of throwing", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a non-JSON paper comparison instead of throwing", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     await writeArtifactFixture(
       evidenceDir,
@@ -1303,14 +1294,14 @@ Deno.test("evaluateArtifacts denies a non-JSON paper comparison instead of throw
     ]);
     assertEquals(failures, ["ui_paper: paper comparison not passed"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts accepts a passing runtime manifest and paper comparison pair", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts accepts a passing runtime manifest and paper comparison pair", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     await writeArtifactFixture(
       evidenceDir,
@@ -1330,8 +1321,8 @@ Deno.test("evaluateArtifacts accepts a passing runtime manifest and paper compar
     ]);
     assertEquals(failures, []);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
@@ -1405,8 +1396,8 @@ async function evaluateEnterprise(
   ledger: unknown = ledgerWithPlanned,
   baselines: unknown = baselinesWithCases,
 ): Promise<string[]> {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     const contents = new Map<string, unknown>([
       [authRuntimeArtifact.path, passingRuntimeManifest],
@@ -1430,14 +1421,14 @@ async function evaluateEnterprise(
         continue;
       }
       const full = `${artifactDir}/${path}`;
-      await Deno.mkdir(full.slice(0, full.lastIndexOf("/")), {
+      await mkdir(full.slice(0, full.lastIndexOf("/")), {
         recursive: true,
       });
       const bytes = new TextEncoder().encode(JSON.stringify(content));
-      await Deno.writeFile(full, bytes);
+      await writeFile(full, bytes);
       declared.push(`${path}:${await sha256Hex(bytes)}`);
     }
-    await Deno.writeTextFile(
+    await writeFile(
       `${evidenceDir}/ui_paper.txt`,
       `artifacts=${declared.join(",")}\n`,
     );
@@ -1449,12 +1440,12 @@ async function evaluateEnterprise(
       () => Promise.resolve(baselines),
     );
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 }
 
-Deno.test("parsePolicy accepts the enterprise verify kinds", () => {
+test("parsePolicy accepts the enterprise verify kinds", () => {
   const policy = parsePolicy(JSON.stringify({
     workflow: "Bakery CI",
     workflowPath: ".github/workflows/ci.yml",
@@ -1473,7 +1464,7 @@ Deno.test("parsePolicy accepts the enterprise verify kinds", () => {
   );
 });
 
-Deno.test("evaluateArtifacts accepts an all-planned enterprise capture with an empty manifest", async () => {
+test("evaluateArtifacts accepts an all-planned enterprise capture with an empty manifest", async () => {
   assertEquals(
     await evaluateEnterprise({
       manifest: emptyEnterpriseManifest,
@@ -1483,7 +1474,7 @@ Deno.test("evaluateArtifacts accepts an all-planned enterprise capture with an e
   );
 });
 
-Deno.test("evaluateArtifacts accepts the manifest self-check result beside planned cases in an empty capture", async () => {
+test("evaluateArtifacts accepts the manifest self-check result beside planned cases in an empty capture", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     results: [
@@ -1520,7 +1511,7 @@ const ledgerWithBaselined = {
   ],
 };
 
-Deno.test("enterpriseNotSelectableIds excludes baselined and planned ids and fails closed", () => {
+test("enterpriseNotSelectableIds excludes baselined and planned ids and fails closed", () => {
   assertEquals(
     [...enterpriseNotSelectableIds(ledgerWithBaselined, baselinesWithCases)],
     ["d"],
@@ -1529,7 +1520,7 @@ Deno.test("enterpriseNotSelectableIds excludes baselined and planned ids and fai
   assertEquals(enterpriseNotSelectableIds(ledgerWithBaselined, null).size, 0);
 });
 
-Deno.test("evaluateArtifacts denies not-selected for a baselined enterprise case", async () => {
+test("evaluateArtifacts denies not-selected for a baselined enterprise case", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     results: [
@@ -1545,7 +1536,7 @@ Deno.test("evaluateArtifacts denies not-selected for a baselined enterprise case
   );
 });
 
-Deno.test("evaluateArtifacts denies not-selected for an id absent from the trusted baselines", async () => {
+test("evaluateArtifacts denies not-selected for an id absent from the trusted baselines", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     results: [{ baselineId: "invented.case", status: "not-selected" }],
@@ -1559,7 +1550,7 @@ Deno.test("evaluateArtifacts denies not-selected for an id absent from the trust
   );
 });
 
-Deno.test("evaluateArtifacts accepts enterprise passed, introduced, excluded and not-selected results", async () => {
+test("evaluateArtifacts accepts enterprise passed, introduced, excluded and not-selected results", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     results: [
@@ -1623,7 +1614,7 @@ const debtComparison = {
   },
 };
 
-Deno.test("enterpriseDebtCaseIds maps debt frames to design cases and fails closed", () => {
+test("enterpriseDebtCaseIds maps debt frames to design cases and fails closed", () => {
   assertEquals(
     [...enterpriseDebtCaseIds(ledgerWithDebt, debtBaselines)].sort(),
     ["session.default.light.desktop", "session.default.light.phone"],
@@ -1638,7 +1629,7 @@ Deno.test("enterpriseDebtCaseIds maps debt frames to design cases and fails clos
   );
 });
 
-Deno.test("evaluateArtifacts accepts debt results the trusted ledger and manifest map to a debt entry", async () => {
+test("evaluateArtifacts accepts debt results the trusted ledger and manifest map to a debt entry", async () => {
   assertEquals(
     await evaluateEnterprise(
       { manifest: emptyEnterpriseManifest, comparison: debtComparison },
@@ -1649,7 +1640,7 @@ Deno.test("evaluateArtifacts accepts debt results the trusted ledger and manifes
   );
 });
 
-Deno.test("evaluateArtifacts denies untrusted debt results", async () => {
+test("evaluateArtifacts denies untrusted debt results", async () => {
   // Ledger without a debt entry: the candidate cannot declare its own debt.
   assertEquals(
     await evaluateEnterprise(
@@ -1695,7 +1686,7 @@ Deno.test("evaluateArtifacts denies untrusted debt results", async () => {
   );
 });
 
-Deno.test("evaluateArtifacts never accepts debt under the auth comparison", async () => {
+test("evaluateArtifacts never accepts debt under the auth comparison", async () => {
   assertEquals(
     await evaluateEnterprise(
       {
@@ -1715,7 +1706,7 @@ Deno.test("evaluateArtifacts never accepts debt under the auth comparison", asyn
   );
 });
 
-Deno.test("evaluateArtifacts denies an enterprise failed result", async () => {
+test("evaluateArtifacts denies an enterprise failed result", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     results: [{ baselineId: "a", status: "failed" }],
@@ -1729,7 +1720,7 @@ Deno.test("evaluateArtifacts denies an enterprise failed result", async () => {
   );
 });
 
-Deno.test("evaluateArtifacts denies an enterprise blocked result and blocked coverage", async () => {
+test("evaluateArtifacts denies an enterprise blocked result and blocked coverage", async () => {
   const blocked = {
     ...passingEnterpriseComparison,
     status: "blocked",
@@ -1756,7 +1747,7 @@ Deno.test("evaluateArtifacts denies an enterprise blocked result and blocked cov
   );
 });
 
-Deno.test("evaluateArtifacts denies an enterprise comparison with missing cases", async () => {
+test("evaluateArtifacts denies an enterprise comparison with missing cases", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     coverage: { ...passingEnterpriseComparison.coverage, missing: ["x"] },
@@ -1770,7 +1761,7 @@ Deno.test("evaluateArtifacts denies an enterprise comparison with missing cases"
   );
 });
 
-Deno.test("evaluateArtifacts denies a planned result for a case the ledger does not mark planned", async () => {
+test("evaluateArtifacts denies a planned result for a case the ledger does not mark planned", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     results: [{ baselineId: "invented.case", status: "planned" }],
@@ -1801,7 +1792,7 @@ Deno.test("evaluateArtifacts denies a planned result for a case the ledger does 
   );
 });
 
-Deno.test("evaluateArtifacts denies every planned result when the ledger is unreadable", async () => {
+test("evaluateArtifacts denies every planned result when the ledger is unreadable", async () => {
   for (const ledger of [null, "nope", { entries: "x" }]) {
     assertEquals(
       await evaluateEnterprise({
@@ -1813,7 +1804,7 @@ Deno.test("evaluateArtifacts denies every planned result when the ledger is unre
   }
 });
 
-Deno.test("evaluateArtifacts denies planned and not-selected results under the auth comparison", async () => {
+test("evaluateArtifacts denies planned and not-selected results under the auth comparison", async () => {
   for (const status of ["planned", "not-selected"]) {
     const authComparison = {
       ...passingPaperComparison,
@@ -1834,7 +1825,7 @@ Deno.test("evaluateArtifacts denies planned and not-selected results under the a
   }
 });
 
-Deno.test("evaluateArtifacts denies an empty enterprise manifest that hides a captured case", async () => {
+test("evaluateArtifacts denies an empty enterprise manifest that hides a captured case", async () => {
   const comparison = {
     ...passingEnterpriseComparison,
     results: [
@@ -1851,7 +1842,7 @@ Deno.test("evaluateArtifacts denies an empty enterprise manifest that hides a ca
   );
 });
 
-Deno.test("evaluateArtifacts denies an enterprise runtime manifest with a failed case", async () => {
+test("evaluateArtifacts denies an enterprise runtime manifest with a failed case", async () => {
   const manifest = {
     ...passingRuntimeManifest,
     cases: [{ status: "passed" }, { status: "failed" }],
@@ -1876,7 +1867,7 @@ Deno.test("evaluateArtifacts denies an enterprise runtime manifest with a failed
   );
 });
 
-Deno.test("evaluateArtifacts denies a missing enterprise artifact and a lane omitting the enterprise declaration", async () => {
+test("evaluateArtifacts denies a missing enterprise artifact and a lane omitting the enterprise declaration", async () => {
   assertEquals(
     await evaluateEnterprise({
       manifest: emptyEnterpriseManifest,
@@ -1887,8 +1878,8 @@ Deno.test("evaluateArtifacts denies a missing enterprise artifact and a lane omi
     ],
   );
   // Evidence that declares only the auth pair against the full policy.
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     await writeArtifactFixture(
       evidenceDir,
@@ -1901,21 +1892,21 @@ Deno.test("evaluateArtifacts denies a missing enterprise artifact and a lane omi
       ["ui_paper: artifact declaration mismatch"],
     );
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies a no-artifact lane that declares a list", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a no-artifact lane that declares a list", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   const noArtifactLane: LanePolicy = {
     lane: "rails",
     job: "fast / backend rails",
     artifacts: [],
   };
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       `${evidenceDir}/rails.txt`,
       `artifacts=some/unexpected/path.json:${"a".repeat(64)}\n`,
     );
@@ -1924,26 +1915,26 @@ Deno.test("evaluateArtifacts denies a no-artifact lane that declares a list", as
     ]);
     assertEquals(failures, ["rails: artifact declaration mismatch"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("evaluateArtifacts denies a declaration carrying an extra path", async () => {
-  const evidenceDir = await Deno.makeTempDir();
-  const artifactDir = await Deno.makeTempDir();
+test("evaluateArtifacts denies a declaration carrying an extra path", async () => {
+  const evidenceDir = await makeTempDir();
+  const artifactDir = await makeTempDir();
   try {
     const path = runtimeManifestPolicy.artifacts[0].path;
     const fullPath = `${artifactDir}/${path}`;
-    await Deno.mkdir(fullPath.slice(0, fullPath.lastIndexOf("/")), {
+    await mkdir(fullPath.slice(0, fullPath.lastIndexOf("/")), {
       recursive: true,
     });
     const bytes = new TextEncoder().encode(
       JSON.stringify(passingRuntimeManifest),
     );
-    await Deno.writeFile(fullPath, bytes);
+    await writeFile(fullPath, bytes);
     const digest = await sha256Hex(bytes);
-    await Deno.writeTextFile(
+    await writeFile(
       `${evidenceDir}/ui_capture.txt`,
       `artifacts=${path}:${digest},extra/unexpected.json:${"b".repeat(64)}\n`,
     );
@@ -1952,14 +1943,14 @@ Deno.test("evaluateArtifacts denies a declaration carrying an extra path", async
     ]);
     assertEquals(failures, ["ui_capture: artifact declaration mismatch"]);
   } finally {
-    await Deno.remove(evidenceDir, { recursive: true });
-    await Deno.remove(artifactDir, { recursive: true });
+    await rm(evidenceDir, { recursive: true });
+    await rm(artifactDir, { recursive: true });
   }
 });
 
-Deno.test("CI handoff preserves policy artifacts and transfers them portably", async () => {
+test("CI handoff preserves policy artifacts and transfers them portably", async () => {
   const policy = parsePolicy(
-    await Deno.readTextFile("scripts/ci/required-checks.json"),
+    await readFile("scripts/ci/required-checks.json", "utf8"),
   );
   const artifactLanes = policy.lanes.filter((lane) => lane.artifacts.length);
   assertEquals(artifactLanes.map((lane) => lane.lane), ["ui_paper_runtime"]);
@@ -2042,11 +2033,13 @@ function extractRunBlocks(workflow: string): string[] {
   return blocks;
 }
 
-Deno.test("every pnpm install across .github/workflows/ carries --ignore-pnpmfile", async () => {
+test("every pnpm install across .github/workflows/ carries --ignore-pnpmfile", async () => {
   let installBlockCount = 0;
-  for await (const entry of Deno.readDir(".github/workflows")) {
-    if (!entry.isFile) continue;
-    const workflow = await Deno.readTextFile(`.github/workflows/${entry.name}`);
+  for (
+    const entry of await readdir(".github/workflows", { withFileTypes: true })
+  ) {
+    if (!entry.isFile()) continue;
+    const workflow = await readFile(`.github/workflows/${entry.name}`, "utf8");
     // Each `run:` step's full logical command is joined into one block
     // first (folding YAML `>`/`|` continuations and any line the step
     // spans), so an install command split across lines cannot slip past a
@@ -2088,14 +2081,14 @@ const forbiddenArtifactActions = /actions\/(?:upload|download)-artifact/i;
 const artifactApiPath = /\bactions\/artifacts\b/;
 
 async function assertArtifactWorkflowPolicy(root: string): Promise<void> {
-  for await (const entry of Deno.readDir(root)) {
+  for (const entry of await readdir(root, { withFileTypes: true })) {
     const path = `${root}/${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       await assertArtifactWorkflowPolicy(path);
       continue;
     }
-    if (!entry.isFile) continue;
-    const content = await Deno.readTextFile(path);
+    if (!entry.isFile()) continue;
+    const content = await readFile(path, "utf8");
     assert(
       !forbiddenArtifactActions.test(content),
       `${path} contains a forbidden Actions artifact transport`,
@@ -2108,14 +2101,12 @@ async function assertArtifactWorkflowPolicy(root: string): Promise<void> {
   }
 }
 
-Deno.test(
-  "every workflow rejects Actions artifact transport and API access",
-  async () => {
-    await assertArtifactWorkflowPolicy(".github/workflows");
+test("every workflow rejects Actions artifact transport and API access", async () => {
+  await assertArtifactWorkflowPolicy(".github/workflows");
 
-    const fixture = await Deno.makeTempDir();
-    const fixtureWorkflow = (body: string) =>
-      `name: fixture
+  const fixture = await makeTempDir();
+  const fixtureWorkflow = (body: string) =>
+    `name: fixture
 on: push
 permissions: {}
 jobs:
@@ -2124,61 +2115,60 @@ jobs:
     steps:
 ${body}
 `;
-    try {
-      await Deno.writeTextFile(
-        `${fixture}/reintroduced.yml`,
-        fixtureWorkflow("      - uses: actions/upload-artifact@deadbeef"),
-      );
-      await assertRejects(
-        () => assertArtifactWorkflowPolicy(fixture),
-        Error,
-        "forbidden Actions artifact transport",
-      );
-      await Deno.writeTextFile(
-        `${fixture}/reintroduced.yml`,
-        fixtureWorkflow(
-          "      - run: echo ok\n      # uses: actions/upload-artifact@v4",
-        ),
-      );
-      await assertRejects(
-        () => assertArtifactWorkflowPolicy(fixture),
-        Error,
-        "forbidden Actions artifact transport",
-      );
-      await Deno.writeTextFile(
-        `${fixture}/reintroduced.yml`,
-        fixtureWorkflow(
-          "      - run: echo ok\n      # uses: actions/upload-artifactLegacy",
-        ),
-      );
-      await assertRejects(
-        () => assertArtifactWorkflowPolicy(fixture),
-        Error,
-        "forbidden Actions artifact transport",
-      );
-      await Deno.writeTextFile(
-        `${fixture}/reintroduced.yml`,
-        fixtureWorkflow(
-          "      - run: gh api repos/example/repo/actions/artifacts",
-        ),
-      );
-      await assertRejects(
-        () => assertArtifactWorkflowPolicy(fixture),
-        Error,
-        "uses the Actions Artifacts API",
-      );
-      await Deno.writeTextFile(
-        `${fixture}/reintroduced.yml`,
-        fixtureWorkflow("      - run: echo ok"),
-      );
-      await assertArtifactWorkflowPolicy(fixture);
-    } finally {
-      await Deno.remove(fixture, { recursive: true });
-    }
-  },
-);
+  try {
+    await writeFile(
+      `${fixture}/reintroduced.yml`,
+      fixtureWorkflow("      - uses: actions/upload-artifact@deadbeef"),
+    );
+    await assertRejects(
+      () => assertArtifactWorkflowPolicy(fixture),
+      Error,
+      "forbidden Actions artifact transport",
+    );
+    await writeFile(
+      `${fixture}/reintroduced.yml`,
+      fixtureWorkflow(
+        "      - run: echo ok\n      # uses: actions/upload-artifact@v4",
+      ),
+    );
+    await assertRejects(
+      () => assertArtifactWorkflowPolicy(fixture),
+      Error,
+      "forbidden Actions artifact transport",
+    );
+    await writeFile(
+      `${fixture}/reintroduced.yml`,
+      fixtureWorkflow(
+        "      - run: echo ok\n      # uses: actions/upload-artifactLegacy",
+      ),
+    );
+    await assertRejects(
+      () => assertArtifactWorkflowPolicy(fixture),
+      Error,
+      "forbidden Actions artifact transport",
+    );
+    await writeFile(
+      `${fixture}/reintroduced.yml`,
+      fixtureWorkflow(
+        "      - run: gh api repos/example/repo/actions/artifacts",
+      ),
+    );
+    await assertRejects(
+      () => assertArtifactWorkflowPolicy(fixture),
+      Error,
+      "uses the Actions Artifacts API",
+    );
+    await writeFile(
+      `${fixture}/reintroduced.yml`,
+      fixtureWorkflow("      - run: echo ok"),
+    );
+    await assertArtifactWorkflowPolicy(fixture);
+  } finally {
+    await rm(fixture, { recursive: true });
+  }
+});
 
-Deno.test("storybook browser lane serves on a free port, not 6006", async () => {
+test("storybook browser lane serves on a free port, not 6006", async () => {
   const workflow = await readWorkflow("ci.yml");
   const [, jobsBlock] = workflow.split(/^jobs:\n/m);
   const body = workflowJob(jobsBlock, "ui_storybook_browser");
@@ -2218,7 +2208,7 @@ Deno.test("storybook browser lane serves on a free port, not 6006", async () => 
   );
 });
 
-Deno.test("only the paper parity jobs may fail without failing the run", async () => {
+test("only the paper parity jobs may fail without failing the run", async () => {
   const workflow = await readWorkflow("ci.yml");
   const informational = jobIdsOf(workflow)
     .map((id) => jobBodyOf(workflow, id))
@@ -2228,7 +2218,7 @@ Deno.test("only the paper parity jobs may fail without failing the run", async (
 });
 
 const requiredChecksPolicy = async () =>
-  parsePolicy(await Deno.readTextFile("scripts/ci/required-checks.json"));
+  parsePolicy(await readFile("scripts/ci/required-checks.json", "utf8"));
 
 const paperLanes = [
   "ui_paper_runtime",
@@ -2241,7 +2231,7 @@ const everyLane = (
   status: (lane: LanePolicy) => LaneStatus,
 ) => Object.fromEntries(policy.lanes.map((lane) => [lane.lane, status(lane)]));
 
-Deno.test("the policy marks the three paper parity lanes informational and no other", async () => {
+test("the policy marks the three paper parity lanes informational and no other", async () => {
   const policy = await requiredChecksPolicy();
   assertEquals(
     policy.lanes.filter((lane) => lane.informational === true)
@@ -2250,7 +2240,7 @@ Deno.test("the policy marks the three paper parity lanes informational and no ot
   );
 });
 
-Deno.test("a failed paper parity lane does not fail the lane expectations of a push or nightly run", async () => {
+test("a failed paper parity lane does not fail the lane expectations of a push or nightly run", async () => {
   const policy = await requiredChecksPolicy();
   const lanes = everyLane(
     policy,
@@ -2270,7 +2260,7 @@ Deno.test("a failed paper parity lane does not fail the lane expectations of a p
   }
 });
 
-Deno.test("a failed lane that is not paper parity still fails a push run", async () => {
+test("a failed lane that is not paper parity still fails a push run", async () => {
   const policy = await requiredChecksPolicy();
   const lanes = everyLane(
     policy,
@@ -2281,7 +2271,7 @@ Deno.test("a failed lane that is not paper parity still fails a push run", async
   ]);
 });
 
-Deno.test("a pull request still expects the paper parity lanes to be skipped", async () => {
+test("a pull request still expects the paper parity lanes to be skipped", async () => {
   const policy = await requiredChecksPolicy();
   const lanes = everyLane(policy, () => "success");
   const failures = evaluateLaneExpectations(lanes, policy, "pull_request")
@@ -2293,7 +2283,7 @@ Deno.test("a pull request still expects the paper parity lanes to be skipped", a
   );
 });
 
-Deno.test("full integration runs only on the fast hosts of the heavy pool", async () => {
+test("full integration runs only on the fast hosts of the heavy pool", async () => {
   const workflow = await readWorkflow("ci.yml");
   assertMatch(
     jobBodyOf(workflow, "integration"),
@@ -2301,7 +2291,7 @@ Deno.test("full integration runs only on the fast hosts of the heavy pool", asyn
   );
 });
 
-Deno.test("every script step holding a credential or untrusted text reaches only its listed hosts", async () => {
+test("every script step holding a credential or untrusted text reaches only its listed hosts", async () => {
   const found: Record<string, string> = {};
   for (const name of await readdir(".github/workflows")) {
     const workflow = await readWorkflow(name);

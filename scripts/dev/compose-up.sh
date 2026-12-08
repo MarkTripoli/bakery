@@ -34,7 +34,7 @@ project="${1:?Usage: scripts/dev/compose-up.sh <project-name> [service...]}"
 shift
 services=("$@")
 if [ "${#services[@]}" -eq 0 ]; then
-  services=(postgres redis inngest server worker)
+  services=(postgres redis inngest server dispatcher worker)
 fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

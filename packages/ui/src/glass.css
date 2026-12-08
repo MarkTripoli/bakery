@@ -90,3 +90,84 @@
   margin-inline-start: auto;
   min-inline-size: 0;
 }
+.ui-side-panel {
+  backdrop-filter: var(--frost);
+  background-color: var(--sidebar);
+  border: var(--border-default) solid var(--sidebar-border);
+  border-radius: var(--corner-lg);
+  box-sizing: border-box;
+  color: var(--sidebar-foreground);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--space-0);
+  position: relative;
+}
+.ui-side-panel__bar {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2) var(--space-0);
+}
+.ui-side-panel__heading {
+  font-size: var(--step-title);
+  font-weight: var(--step-weight-medium);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  padding-inline: var(--space-2);
+}
+.ui-side-panel[data-state="minimized"] > .ui-side-panel__bar {
+  justify-content: flex-end;
+  padding-inline: var(--space-0);
+}
+.ui-side-panel__toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  position: relative;
+}
+.ui-side-panel__toggle:dir(rtl) .ui-icon {
+  transform: scaleX(-1);
+}
+.ui-side-panel__mark {
+  background-color: var(--orange);
+  block-size: var(--space-2);
+  border-radius: var(--radius-circle);
+  inline-size: var(--space-2);
+  inset-block-start: var(--space-0);
+  inset-inline-end: var(--space-0);
+  pointer-events: none;
+  position: absolute;
+}
+.ui-side-panel__body {
+  flex: 1;
+  min-block-size: var(--space-0);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+.ui-side-panel[data-state="stacked"] {
+  inline-size: 100%;
+}
+.ui-side-panel__handle {
+  cursor: col-resize;
+  display: flex;
+  inline-size: var(--space-2-5);
+  inset-block: var(--space-2);
+  inset-inline-start: var(--space-0);
+  justify-content: center;
+  position: absolute;
+  touch-action: none;
+}
+.ui-side-panel__handle::after {
+  border-radius: var(--radius-pill);
+  content: "";
+  inline-size: var(--space-0-5);
+}
+.ui-side-panel__handle:hover::after,
+.ui-side-panel__handle:focus-visible::after,
+.ui-side-panel__handle:active::after {
+  background-color: var(--brand-line);
+}

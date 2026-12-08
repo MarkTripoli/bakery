@@ -9811,5 +9811,7 @@
   "tasks.timeline.step.review": "⟦Ŕëṽïëŵ…⟧",
   "tasks.timeline.step.fixFindings": "⟦Ƒïẋ ƒïñðïñĝš ŧë⟧",
   "tasks.timeline.step.checkAgain": "⟦Çĥëçķ àĝàïñ ŧ⟧",
-  "tasks.timeline.step.reviewAgain": "⟦Ŕëṽïëŵ àĝàïñ ŧë⟧"
+  "tasks.timeline.step.reviewAgain": "⟦Ŕëṽïëŵ àĝàïñ ŧë⟧",
+  "tasks.run.placement.noPermittedAccount": "⟦Ñô ɱàçĥïñë ĥàš àñ àççôûñŧ ŧĥàŧ çàñ ŕûñ ŧĥïš. Šïĝñ ïñ ôñ {machines} > ÿôûŕ ɱàçĥïñë > Àççôûñŧš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.run.placement.noMachineOnline": "⟦Ñô ɱàçĥïñë ïš ôñļïñë. Šŧàŕŧ ôñë ôŕ àðð ôñë ûñðëŕ {machines}. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

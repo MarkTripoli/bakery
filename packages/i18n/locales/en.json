@@ -1159,6 +1159,8 @@
   "tasks.run.blockedWaitingForMany": "Waiting for {count} tasks to finish:",
   "tasks.run.blockedWaitingForOne": "Waiting for {task} to finish.",
   "tasks.run.blockedWaitingMore": "and more",
+  "tasks.run.placement.noPermittedAccount": "No machine has an account that can run this. Sign in on {machines} > your machine > Accounts.",
+  "tasks.run.placement.noMachineOnline": "No machine is online. Start one or add one under {machines}.",
   "tasks.run.step.pending": "Pending",
   "tasks.run.step.running": "Running",
   "tasks.run.step.waiting": "Waiting",

@@ -422,6 +422,7 @@ export async function assertChecksRanOnProductionHost(
   assertEquals([...production.capabilities].sort(), [
     "browser",
     "git",
+    "harness:codex",
     "shell",
   ]);
   assertNotEquals(production.id, world.worker.workerHostId);

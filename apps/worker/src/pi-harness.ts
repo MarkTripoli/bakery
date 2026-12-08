@@ -1638,6 +1638,13 @@ async function executePiHarness(
     );
     if (mismatch) return mismatch;
   }
+  restore.secrets = [
+    assignment.leaseToken,
+    ...(assignment.sessionCredential === undefined
+      ? []
+      : [assignment.sessionCredential]),
+    ...(options.redactionSecrets ?? []),
+  ];
   await recordHarnessRestoreTarget(
     restore,
     worktree,
@@ -1649,7 +1656,7 @@ async function executePiHarness(
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
-    : `bakery: plan artifact ${planArtifact}`;
+    : `chore: apply bakery plan ${planArtifact}`;
   const parserRecorder = options.eventRecorder;
   const resumeCheckpoint = matchingPiResumeCheckpoint(
     assignment,
@@ -1684,6 +1691,7 @@ async function executePiHarness(
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
+    restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...piChildEnvironment(config, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
@@ -1912,6 +1920,7 @@ async function executePiHarness(
       ...credentialSecrets,
       ...refreshedSecrets,
     ];
+    restore.secrets = patchSecrets;
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1927,7 +1936,10 @@ async function executePiHarness(
       commitFailureRetryable: false,
       digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "PI_HARNESS",
+      requireChanges: repair === undefined,
       secrets: patchSecrets,
+      restoreTarget: restore,
+      restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
       faultTitle: "The Pi harness could not complete the bounded task",
     });
     if ("status" in publication) return publication;
@@ -2520,17 +2532,21 @@ export function createPiHarnessExecutor(
           activeControl = control;
           options.registerControl?.(control);
         };
-        return withHarnessRestore((restore) =>
-          executePiHarness(
-            assignment,
-            signal,
-            output,
-            { ...options, registerControl },
-            restore,
-          ), guard?.stateDir).finally(() => {
-            activeControl = undefined;
-            harnessBusy.release();
-          });
+        return withHarnessRestore(
+          (restore) =>
+            executePiHarness(
+              assignment,
+              signal,
+              output,
+              { ...options, registerControl },
+              restore,
+            ),
+          guard?.stateDir,
+          { jobId: assignment.jobId, fence: assignment.fence },
+        ).finally(() => {
+          activeControl = undefined;
+          harnessBusy.release();
+        });
       });
     },
   };
