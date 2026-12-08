@@ -1,4 +1,12 @@
-import { newestPublishedRelease } from "../../../../../packages/worker-bootstrap/src/latest-release.ts";
+import type { ReleaseConfig } from "../../../../../packages/worker-bootstrap/src/bootstrap.ts";
+import {
+  downloadReleaseManifest,
+  newestPublishedRelease,
+} from "../../../../../packages/worker-bootstrap/src/latest-release.ts";
+import {
+  SUPPORTED_TARGETS,
+  verifySignedManifest,
+} from "../../../../../packages/worker-bootstrap/src/manifest.ts";
 import { RELEASE_CONFIG } from "../../../../../packages/worker-bootstrap/src/release-config.ts";
 
 const ANSWER_TTL_MS = 5 * 60_000;
@@ -14,7 +22,7 @@ export type WorkerReleaseStatus =
 
 export type WorkerReleaseLookup = () => Promise<WorkerReleaseStatus>;
 
-export const uncheckedWorkerRelease: WorkerReleaseLookup = () =>
+const uncheckedWorkerRelease: WorkerReleaseLookup = () =>
   Promise.resolve({ workerReleaseState: "unchecked", workerRelease: null });
 
 export function readWorkerRelease(
@@ -23,24 +31,61 @@ export function readWorkerRelease(
   return (options.workerReleases ?? uncheckedWorkerRelease)();
 }
 
+const noWorkerRelease: WorkerReleaseStatus = {
+  workerReleaseState: "none",
+  workerRelease: null,
+};
+
+function verifies(
+  manifest: string,
+  release: string,
+  config: ReleaseConfig,
+  now: Date,
+): boolean {
+  return SUPPORTED_TARGETS.some((target) => {
+    try {
+      verifySignedManifest(manifest, { ...config, release, target, now });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+async function newestInstallable(
+  config: ReleaseConfig,
+  fetcher: typeof fetch,
+  now: Date,
+): Promise<WorkerReleaseStatus> {
+  const release = await newestPublishedRelease(
+    config.origin,
+    fetcher,
+    LOOKUP_TIMEOUT_MS,
+  );
+  if (release === null) return noWorkerRelease;
+  const manifest = await downloadReleaseManifest({
+    origin: config.origin,
+    release,
+    fetch: fetcher,
+    timeoutMs: LOOKUP_TIMEOUT_MS,
+  });
+  return verifies(manifest, release, config, now)
+    ? { workerReleaseState: "published", workerRelease: release }
+    : noWorkerRelease;
+}
+
 export function createWorkerReleaseLookup(
   fetcher: typeof fetch,
   now: () => number = Date.now,
+  config: ReleaseConfig | undefined = RELEASE_CONFIG,
 ): WorkerReleaseLookup {
   let answered: WorkerReleaseStatus | undefined;
   let freshUntil = 0;
   let pending: Promise<WorkerReleaseStatus> | undefined;
   const ask = async (): Promise<WorkerReleaseStatus> => {
     try {
-      if (RELEASE_CONFIG === undefined) return await uncheckedWorkerRelease();
-      const release = await newestPublishedRelease(
-        RELEASE_CONFIG.origin,
-        fetcher,
-        LOOKUP_TIMEOUT_MS,
-      );
-      answered = release === null
-        ? { workerReleaseState: "none", workerRelease: null }
-        : { workerReleaseState: "published", workerRelease: release };
+      if (config === undefined) return await uncheckedWorkerRelease();
+      answered = await newestInstallable(config, fetcher, new Date(now()));
       freshUntil = now() + ANSWER_TTL_MS;
       return answered;
     } catch {

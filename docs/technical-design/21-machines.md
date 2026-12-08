@@ -156,7 +156,7 @@ either drifts from the matrix.
 picks one the Bakery origin serves the command itself: `GET /v1/worker/link.tgz`
 (public, `Cache-Control: public, max-age=300`, ETag) answers an npm tarball
 holding a `package.json` with one `bin` and the bootstrap bundled into one ES
-module that runs under Node 22+ (`npx` takes a tarball URL). The bundle is
+module that runs under Node 24+ (`npx` takes a tarball URL). The bundle is
 committed at `packages/worker-bootstrap/generated/link-bundle.ts`
 (`pnpm worker-link:generate`, built by esbuild; a unit test fails when it is
 older than the bootstrap source), and the server packs it with fixed times,
@@ -344,7 +344,8 @@ The command on **Add machine** runs the bundle the Bakery server serves at
 `https://api.github.com/repos/MarkTripoli/bakery/releases` and installs the
 newest published one: the highest full release, or the highest prerelease while
 there is no full release. A draft, a tag that is not `v<release>` and a release
-without `manifest.json` are not candidates. The manifest and the file are then
+without `manifest.json` are not candidates. Up to ten pages of 100 releases are
+read. The manifest and the file are then
 checked as above, against the keys that came with the bundle from the Bakery
 origin, not from GitHub Releases. Cutting a release needs no code change and no
 server restart. A computer that already has a worker keeps it.
@@ -352,11 +353,12 @@ server restart. A computer that already has a worker keeps it.
 The choice is made on the computer, not by the server, so the served bytes stay
 the same for one commit, `npx` never holds a stale release in its URL cache, and
 the command works when the server cannot reach GitHub. The server asks the same
-question only to tell the Admin: `workers.enroll` and
+question, and checks that manifest against the same keys, only to tell the Admin: `workers.enroll` and
 `workers.repairEnrollment` answer `workerReleaseState` (`published`, `none` or
-`unchecked`) and `workerRelease`. The answer is kept for five minutes, a failed
-read is retried after 30 seconds, and **Add machine** warns only when there is
-no published release.
+`unchecked`) and `workerRelease`. `none` means no release the command can
+install: nothing is published, or the newest manifest has expired or does not
+verify. The answer is kept for five minutes, a failed read is retried after 30
+seconds, and **Add machine** and a repair warn only on `none`.
 
 The signing key is a PKCS#8 PEM Ed25519 private key. The owner makes it once,
 offline: `openssl genpkey -algorithm ed25519 -out release.pem`, stores it with

@@ -1,11 +1,15 @@
 import { Buffer } from "node:buffer";
 import type { ReleaseConfig } from "./bootstrap.ts";
+import { boundedDownload, GITHUB_ORIGIN } from "./download.ts";
 import { BootstrapError } from "./errors.ts";
 import { isExactRelease, isRepository } from "./manifest.ts";
 
 const RELEASE_API_ORIGIN = "https://api.github.com";
 const MAX_LIST_BYTES = 4 * 1024 * 1024;
 const LIST_TIMEOUT_MS = 15_000;
+const LIST_PAGE_SIZE = 100;
+const MAX_LIST_PAGES = 10;
+const MAX_MANIFEST_BYTES = 128 * 1024;
 
 type Listed = Readonly<{ release: string; prerelease: boolean }>;
 
@@ -42,7 +46,7 @@ function compareLists(left: string[], right: string[]): number {
   return left.length - right.length;
 }
 
-export function compareReleases(left: string, right: string): number {
+function compareReleases(left: string, right: string): number {
   const parts = (release: string) => {
     const dash = release.indexOf("-");
     return dash === -1 ? { core: release.split("."), pre: [] } : {
@@ -71,6 +75,33 @@ async function readList(response: Response): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
+async function releasePage(
+  repository: string,
+  page: number,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+): Promise<unknown[]> {
+  const response = await fetcher(
+    `${RELEASE_API_ORIGIN}/repos/${repository}/releases?per_page=${LIST_PAGE_SIZE}&page=${page}`,
+    {
+      headers: {
+        accept: "application/vnd.github+json",
+        "user-agent": "bakery-worker",
+      },
+      credentials: "omit",
+      redirect: "error",
+      signal,
+    },
+  );
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`release list answered ${response.status}`);
+  }
+  const entries = await readList(response);
+  if (!Array.isArray(entries)) throw new TypeError("not a release list");
+  return entries;
+}
+
 export async function newestPublishedRelease(
   origin: ReleaseConfig["origin"],
   fetcher: typeof fetch,
@@ -79,34 +110,67 @@ export async function newestPublishedRelease(
   if (typeof origin === "string" || !isRepository(origin.repository)) {
     throw new BootstrapError("DOWNLOAD_ORIGIN_INVALID");
   }
-  let entries: unknown;
+  const entries: unknown[] = [];
   try {
-    const response = await fetcher(
-      `${RELEASE_API_ORIGIN}/repos/${origin.repository}/releases?per_page=100`,
-      {
-        headers: {
-          accept: "application/vnd.github+json",
-          "user-agent": "bakery-worker",
-        },
-        credentials: "omit",
-        redirect: "error",
-        signal: AbortSignal.timeout(timeoutMs),
-      },
-    );
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`release list answered ${response.status}`);
+    const signal = AbortSignal.timeout(timeoutMs);
+    for (let page = 1; page <= MAX_LIST_PAGES; page += 1) {
+      const batch = await releasePage(origin.repository, page, fetcher, signal);
+      entries.push(...batch);
+      if (batch.length < LIST_PAGE_SIZE) break;
     }
-    entries = await readList(response);
-    if (!Array.isArray(entries)) throw new TypeError("not a release list");
   } catch (error) {
     throw new BootstrapError("RELEASE_LIST_UNAVAILABLE", { cause: error });
   }
-  const listed = (entries as unknown[]).flatMap(installable);
+  const listed = entries.flatMap(installable);
   const full = listed.filter((entry) => !entry.prerelease);
   const newest = (full.length > 0 ? full : listed)
     .map((entry) => entry.release)
     .sort(compareReleases)
     .at(-1);
   return newest ?? null;
+}
+
+export function releaseLocation(
+  origin: ReleaseConfig["origin"],
+  release: string,
+): Readonly<{ origin: string; base: string }> {
+  if (typeof origin === "string") {
+    return { origin, base: `/releases/${release}` };
+  }
+  if (
+    origin.kind !== "github-releases" || !isRepository(origin.repository)
+  ) throw new BootstrapError("DOWNLOAD_ORIGIN_INVALID");
+  return {
+    origin: GITHUB_ORIGIN,
+    base: `/${origin.repository}/releases/download/v${release}`,
+  };
+}
+
+export async function downloadReleaseManifest(
+  options: Readonly<{
+    origin: ReleaseConfig["origin"];
+    release: string;
+    fetch: typeof fetch;
+    timeoutMs?: number;
+  }>,
+): Promise<string> {
+  const { origin, base } = releaseLocation(options.origin, options.release);
+  const chunks: Uint8Array[] = [];
+  for await (
+    const chunk of boundedDownload({
+      origin,
+      path: `${base}/manifest.json`,
+      expectedBytes: MAX_MANIFEST_BYTES,
+      atMost: true,
+      fetch: options.fetch,
+      timeoutMs: options.timeoutMs,
+    })()
+  ) chunks.push(chunk);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      Buffer.concat(chunks),
+    );
+  } catch {
+    throw new BootstrapError("MANIFEST_MALFORMED");
+  }
 }

@@ -82,7 +82,7 @@ async function refusal(work: () => Promise<unknown>): Promise<string> {
 }
 
 const LIST =
-  "https://api.github.com/repos/MarkTripoli/bakery/releases?per_page=100";
+  "https://api.github.com/repos/MarkTripoli/bakery/releases?per_page=100&page=1";
 const ORIGIN = {
   kind: "github-releases",
   repository: "MarkTripoli/bakery",
@@ -740,15 +740,58 @@ test("a release is not signed with a key the served build does not trust", async
   );
 });
 
+async function signedRelease(release: string) {
+  const key = testSigningKey();
+  const dir = await mkdtemp(join(tmpdir(), "bakery-lookup-"));
+  try {
+    const artifact = join(dir, FILE);
+    await writeFile(artifact, BODY);
+    const out = join(dir, "manifest.json");
+    await signReleaseManifest(
+      [
+        ...["--release", release, "--target", "linux-x64"],
+        ...["--artifact", artifact, "--out", out],
+        ...["--protocol-min", "2", "--protocol-max", "2"],
+        ...["--state-format", "1", "--valid-days", "90"],
+      ],
+      {
+        RELEASE_MANIFEST_SIGNING_KEY: key.pem,
+        RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey,
+      },
+      NOW,
+      [key.publicKey],
+    );
+    const config: ReleaseConfig = {
+      origin: ORIGIN,
+      trustRoot: [{
+        keyId: releaseKeyId(key.publicKey),
+        publicKey: key.publicKey,
+      }],
+      protocol: 2,
+      stateFormat: 1,
+    };
+    return { config, manifest: await readFile(out, "utf8") };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 test("the server reports the newest release, asks again after five minutes and keeps its answer through an outage", async () => {
-  let at = 0;
+  const signed = await signedRelease("1.2.3");
+  let at = NOW.getTime();
   let releases: unknown[] | null = null;
-  const fake = network(() =>
+  const fake = network((url) =>
     releases === null
       ? new Response("down", { status: 503 })
+      : url.endsWith("/manifest.json")
+      ? new Response(signed.manifest)
       : Response.json(releases)
   );
-  const lookup = createWorkerReleaseLookup(fake.fetch, () => at);
+  const lookup = createWorkerReleaseLookup(
+    fake.fetch,
+    () => at,
+    signed.config,
+  );
   const unchecked = { workerReleaseState: "unchecked", workerRelease: null };
   assertEquals(await lookup(), unchecked);
   releases = [];
@@ -762,8 +805,49 @@ test("the server reports the newest release, asks again after five minutes and k
   at += 5 * 60_000;
   const found = { workerReleaseState: "published", workerRelease: "1.2.3" };
   assertEquals(await Promise.all([lookup(), lookup()]), [found, found]);
-  assertEquals(fake.urls.length, 3);
+  assertEquals(fake.urls, [
+    LIST,
+    LIST,
+    LIST,
+    `${GITHUB}${BASE}/manifest.json`,
+  ]);
   releases = null;
   at += 5 * 60_000;
   assertEquals(await lookup(), found);
+});
+
+test("the server says there is no release when the command could not install the newest one", async () => {
+  const signed = await signedRelease("1.2.3");
+  const answer = async (config: ReleaseConfig, now: Date, status = 200) => {
+    const fake = network((url) =>
+      url.endsWith("/manifest.json")
+        ? new Response(signed.manifest, { status })
+        : Response.json([listing("1.2.3")])
+    );
+    const lookup = createWorkerReleaseLookup(
+      fake.fetch,
+      () => now.getTime(),
+      config,
+    );
+    return (await lookup()).workerReleaseState;
+  };
+  assertEquals(await answer(signed.config, NOW), "published");
+  const expired = new Date(NOW.getTime() + 91 * 24 * 60 * 60_000);
+  assertEquals(await answer(signed.config, expired), "none");
+  assertEquals(await answer({ ...signed.config, protocol: 3 }, NOW), "none");
+  const other = await signedRelease("1.2.3");
+  assertEquals(await answer(other.config, NOW), "none");
+  assertEquals(await answer(signed.config, NOW, 404), "unchecked");
+});
+
+test("a full release is still found when newer entries fill the first page", async () => {
+  const noise = Array.from(
+    { length: 100 },
+    (_, index) => listing(`2.0.0-rc.${index}`),
+  );
+  const fake = network((url) =>
+    Response.json(url.endsWith("&page=1") ? noise : [listing("1.2.3")])
+  );
+  assertEquals(await newestPublishedRelease(ORIGIN, fake.fetch), "1.2.3");
+  assertEquals(fake.urls.length, 2);
 });

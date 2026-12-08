@@ -13,7 +13,7 @@ export {
   type VerifyOptions,
   verifySignedManifest,
 } from "./manifest.ts";
-export { compareReleases, newestPublishedRelease } from "./latest-release.ts";
+export { newestPublishedRelease } from "./latest-release.ts";
 export {
   type InstallOptions,
   installRelease,

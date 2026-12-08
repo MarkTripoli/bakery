@@ -206,7 +206,10 @@ import {
 } from "./modules/projects/index.ts";
 
 import { createExecutionRoutes } from "./modules/execution/index.ts";
-import { createWorkerReleaseLookup } from "./modules/execution/worker-release.ts";
+import {
+  createWorkerReleaseLookup,
+  type WorkerReleaseLookup,
+} from "./modules/execution/worker-release.ts";
 import {
   type BrokerOperation,
   createPluginBroker,
@@ -280,7 +283,7 @@ export function createApp(options: {
   /** GitHub App API port; the fetch client against api.github.com by default. */
   githubAppClient?: GitHubAppClient;
   oauth2Fetch?: OAuth2Fetch;
-  workerReleaseFetch?: typeof fetch;
+  workerReleases?: WorkerReleaseLookup;
   /**
    * The process's installation token broker; tests inject one to drive a
    * reconcile against the same cache the API uses.
@@ -829,11 +832,10 @@ export function createApp(options: {
     ));
   // One broker per process. Its key and epoch exist only here: the relay calls
   // it with claims the server built, so no token is ever issued or sent.
-  const releaseFetch = options.workerReleaseFetch ??
-    (options.config.environment === "test" ? undefined : fetch);
-  const workerReleases = releaseFetch === undefined
-    ? undefined
-    : createWorkerReleaseLookup(releaseFetch);
+  const workerReleases = options.workerReleases ??
+    (options.config.environment === "test"
+      ? undefined
+      : createWorkerReleaseLookup(fetch));
   const pluginBroker = createPluginBroker({
     key: crypto.getRandomValues(new Uint8Array(32)),
     epoch: crypto.randomUUID(),

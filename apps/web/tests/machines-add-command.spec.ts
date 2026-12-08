@@ -293,9 +293,11 @@ test.describe("add a machine with one command", () => {
   test("with no published release the page says a new computer cannot be set up", async ({ page }) => {
     await open(page, fixture({ release: null }));
     await getTheCommand(page);
-    await expect(page.getByText("No worker release is published yet"))
+    await expect(
+      page.getByText("There is no worker release this command can install"),
+    )
       .toContainText("this command cannot set up a new computer");
-    await expect(page.getByText("It installs worker")).toHaveCount(0);
+    await expect(page.getByText("the newest published release")).toHaveCount(0);
     const command = await page.locator("[data-ui-component=codeBlock]")
       .boundingBox();
     expect(command!.x + command!.width).toBeLessThanOrEqual(
@@ -344,10 +346,12 @@ test.describe("add a machine with one command", () => {
     await expect(page.getByText("macOS is not supported yet.")).toBeVisible();
     await expect(
       page.getByText(
-        "It installs worker 0.1.0-rc.1, the newest published release.",
+        "A computer without the Bakery worker gets version 0.1.0-rc.1, the newest published release.",
       ),
     ).toBeVisible();
-    await expect(page.getByText("No worker release is published yet"))
+    await expect(
+      page.getByText("There is no worker release this command can install"),
+    )
       .toHaveCount(0);
     await expect(status(page)).toHaveText(
       "Waiting for the machine · this page updates by itself",

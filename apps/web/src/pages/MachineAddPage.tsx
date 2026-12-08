@@ -27,19 +27,19 @@ import {
   MachineStatusLine,
   useMachineArrival,
 } from "./machine-arrival.tsx";
-import { MachineCommand } from "./MachineCommand.tsx";
+import { type CommandRelease, MachineCommand } from "./MachineCommand.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
-type Issued = Readonly<{
-  enrollmentId: string;
-  command: string;
-  expiresAt: string;
-  workerReleaseState?: "published" | "none" | "unchecked";
-  workerRelease?: string | null;
-}>;
+type Issued =
+  & CommandRelease
+  & Readonly<{
+    enrollmentId: string;
+    command: string;
+    expiresAt: string;
+  }>;
 
 function settingsLine(
   answers: { name: string; slots: number },
@@ -374,30 +374,15 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           </UI.Stack>
         )
         : null}
-      {hasCommand && issued.workerReleaseState === "none"
-        ? (
-          <UI.AlertBanner tone="warning" role="status">
-            {translate("machines.add.release.none" as never)}
-          </UI.AlertBanner>
-        )
-        : null}
       {hasCommand
         ? (
           <MachineCommand
             command={issued.command}
             expiresAt={issued.expiresAt}
             now={now}
+            release={issued}
             translate={translate}
           />
-        )
-        : null}
-      {hasCommand && issued.workerRelease
-        ? (
-          <UI.Text variant="muted">
-            {translate("machines.add.release.published" as never, {
-              version: issued.workerRelease,
-            })}
-          </UI.Text>
         )
         : null}
       {issued === null && progress?.kind === "waiting"

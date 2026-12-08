@@ -588,15 +588,14 @@ export async function replaceWorkerEnrollment(
     context.req.header("Idempotency-Key"),
   );
   const metadata = requestMetadata(context);
-  const release = await readWorkerRelease(options);
-  return await machineTransaction(
+  const result = await machineTransaction(
     context,
     options,
     "worker:manage",
     "workerEnrollments.replace",
     async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
-      const result = await workflows.replaceEnrollment({
+      return await workflows.replaceEnrollment({
         organizationId: organization,
         principalId: principal.principalId,
         enrollmentId,
@@ -605,10 +604,14 @@ export async function replaceWorkerEnrollment(
         metadata,
         now: new Date(),
       });
-      const response = withLinkCommand(options, result.response, release);
-      return jsonResponse(response, 201, result.replayed);
     },
   );
+  const response = withLinkCommand(
+    options,
+    result.response,
+    await readWorkerRelease(options),
+  );
+  return jsonResponse(response, 201, result.replayed);
 }
 
 export async function repairWorkerEnrollment(
@@ -620,15 +623,14 @@ export async function repairWorkerEnrollment(
     context.req.header("Idempotency-Key"),
   );
   const metadata = requestMetadata(context);
-  const release = await readWorkerRelease(options);
-  return await machineTransaction(
+  const result = await machineTransaction(
     context,
     options,
     "worker:manage",
     "workers.repairEnrollment",
     async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
-      const result = await workflows.repairEnrollment({
+      return await workflows.repairEnrollment({
         organizationId: organization,
         principalId: principal.principalId,
         workerHostId,
@@ -637,10 +639,14 @@ export async function repairWorkerEnrollment(
         metadata,
         now: new Date(),
       });
-      const response = withLinkCommand(options, result.response, release);
-      return jsonResponse(response, 201, result.replayed);
     },
   );
+  const response = withLinkCommand(
+    options,
+    result.response,
+    await readWorkerRelease(options),
+  );
+  return jsonResponse(response, 201, result.replayed);
 }
 
 export async function revokeWorker(

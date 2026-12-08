@@ -106,11 +106,22 @@ Deno.test("Finishing setup lists a setup for 24 hours after it ended, and it sta
     assertEquals(reissued.status, 201);
   }));
 
-Deno.test("every new command says which published release it installs", () =>
-  withWorkerFixture(async (fixture) => {
+Deno.test("every new command says which release it installs, asked after the write", () => {
+  const committedAtLookup: number[] = [];
+  let committed = () => Promise.resolve(0);
+  return withWorkerFixture(async (fixture) => {
+    committed = async () => {
+      const { rows } = await fixture.pgDatabase.query<{ total: number }>(
+        `select count(*)::int as total from bakery.worker_enrollments
+         where organization_id = $1`,
+        [fixture.organizationId],
+      );
+      return rows[0]!.total;
+    };
     const enrolled = contractSchemas.WorkerEnrollment.parse(
       await (await enrollWorker(fixture, { name: "release-named" })).json(),
     );
+    assertEquals(committedAtLookup, [1]);
     const reissued = await post(
       fixture,
       `/v1/worker-enrollments/${enrolled.enrollmentId}/replacements`,
@@ -131,11 +142,9 @@ Deno.test("every new command says which published release it installs", () =>
       assertEquals(command.workerRelease, "1.2.3");
     }
   }, {
-    workerReleaseFetch: () =>
-      Promise.resolve(Response.json([{
-        tag_name: "v1.2.3",
-        draft: false,
-        prerelease: false,
-        assets: [{ name: "manifest.json" }],
-      }])),
-  }));
+    workerReleases: async () => {
+      committedAtLookup.push(await committed());
+      return { workerReleaseState: "published", workerRelease: "1.2.3" };
+    },
+  });
+});

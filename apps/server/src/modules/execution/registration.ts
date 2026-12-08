@@ -71,8 +71,7 @@ export async function enrollWorker(
     context,
     options,
     async (transaction, organization, principal) => {
-      const release = await readWorkerRelease(options);
-      const result = await createWorkerSessionWorkflows(transaction).enroll({
+      return await createWorkerSessionWorkflows(transaction).enroll({
         organizationId: organization,
         principalId: principal.principalId,
         idempotencyKey,
@@ -92,13 +91,14 @@ export async function enrollWorker(
         protect: (value) => protect(options.secret, value),
         unprotect: (value) => unprotect(options.secret, value),
       });
-      return {
-        response: withLinkCommand(options, result.response, release),
-        replayed: result.replayed,
-      };
     },
   );
-  return jsonResponse(result.response, 201, result.replayed);
+  const response = withLinkCommand(
+    options,
+    result.response,
+    await readWorkerRelease(options),
+  );
+  return jsonResponse(response, 201, result.replayed);
 }
 function assertCredentialStrength(value: string): void {
   const decoded = decodeBase64(value);

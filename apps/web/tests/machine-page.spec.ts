@@ -1119,6 +1119,9 @@ test.describe("machine page: mode and Retire", () => {
     );
     await expect(setup).toContainText("Paste it in a terminal on the machine.");
     await expect(setup).toContainText("Works once, for 10 minutes");
+    await expect(setup).toContainText(
+      "gets version 0.1.0-rc.1, the newest published release",
+    );
     await expect(setup.getByTestId("machine-add-status")).toHaveText(
       "Waiting for the machine · this page updates by itself",
     );
