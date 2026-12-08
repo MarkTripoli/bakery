@@ -49,6 +49,9 @@ export BAKERY_PUBLIC_BASE_URL=http://127.0.0.1:$WEB
 export BETTER_AUTH_SECRET=$(head -c 48 /dev/zero | tr '\0' x)
 export DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$PG/bakery
 export BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$PG/bakery
+export BAKERY_BUDGET_INSTALLATION_MONTHLY_LIMIT_USD=100
+export BAKERY_BUDGET_RESERVATION_TTL_SECONDS=3600
+export BAKERY_BUDGET_MAX_RUN_DURATION_SECONDS=86400
 ```
 
 ## 4. Migrate, start the API, seed the admin

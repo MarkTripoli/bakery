@@ -827,7 +827,6 @@
   "tasks.composer.setup.coding_agent_capability_denied": "⟪The coding agent chosen for this repository is not allowed to change code. An organization administrator can choose a different agent.⟫",
   "tasks.composer.setup.profile_effect_denied": "⟪This repository's setup does not allow something this workflow needs to do. Choose a different workflow, or ask an organization administrator to change the repository's setup.⟫",
   "tasks.composer.setup.budget_below_reservation": "⟪The budget for this task is lower than the amount Bakery must set aside to start. Raise the budget.⟫",
-  "tasks.composer.setup.budget_policy_unavailable": "⟪Bakery could not read your organization's budget settings, so it cannot set money aside for this task. Try again in a moment; if it continues, ask whoever runs your Bakery server.⟫",
   "tasks.composer.setup.unknown": "⟪Something in this repository's setup is not ready, and Bakery could not tell what. Check the repository in {projects}, or ask an organization administrator.⟫",
   "tasks.composer.setupHeading": "⟪This workflow cannot start here yet⟫",
   "tasks.composer.repositoryPlaceholder": "⟪Choose a repository⟫",
@@ -9386,7 +9385,6 @@
   "issues.start.refused.reason.profile_effect_denied": "⟪Written content can't start: this repository's setup does not allow what it does.⟫",
   "issues.start.refused.reason.required_check_missing": "⟪Written content can't start: a check this repository requires is not in the workflow.⟫",
   "issues.start.refused.reason.budget_below_reservation": "⟪Written content can't start: its budget is too low.⟫",
-  "issues.start.refused.reason.budget_policy_unavailable": "⟪Written content can't start: no spending limit is set up for Bakery yet.⟫",
   "issues.start.refused.reason.media_connection_missing": "⟪Written content can't start: no connection can make its media.⟫",
   "issues.start.refused.reason.media_connection_ambiguous": "⟪Written content can't start: more than one connection can make its media, and none is chosen.⟫",
   "issues.start.refused.tryAgain": "⟪Try again⟫",
@@ -9811,5 +9809,7 @@
   "tasks.timeline.step.review": "⟪Review⟫",
   "tasks.timeline.step.fixFindings": "⟪Fix findings⟫",
   "tasks.timeline.step.checkAgain": "⟪Check again⟫",
-  "tasks.timeline.step.reviewAgain": "⟪Review again⟫"
+  "tasks.timeline.step.reviewAgain": "⟪Review again⟫",
+  "tasks.composer.setup.budget_policy_unavailable": "⟪Tasks can't start yet: this Bakery server has no spending limit. Ask whoever runs the server to set one.⟫",
+  "issues.start.refused.reason.budget_policy_unavailable": "⟪Tasks can't start yet: this Bakery server has no spending limit. Ask whoever runs the server to set one.⟫"
 }

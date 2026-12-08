@@ -164,7 +164,7 @@ const REASON_COPY: Record<string, string> = {
   budget_below_reservation:
     "The budget for this task is lower than the amount Bakery must set aside to start. Raise the budget.",
   budget_policy_unavailable:
-    "Bakery could not read your organization's budget settings, so it cannot set money aside for this task. Try again in a moment; if it continues, ask whoever runs your Bakery server.",
+    "Tasks can't start yet: this Bakery server has no spending limit. Ask whoever runs the server to set one.",
   required_check_missing:
     "Your organization requires a check that this workflow does not run. Choose a workflow that runs checks, or ask an organization administrator to change the rule in Repository rules.",
 };
