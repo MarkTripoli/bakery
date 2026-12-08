@@ -1,8 +1,10 @@
 import process from "node:process";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { mkdir, symlink, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const repository = new URL("../../", import.meta.url).pathname;
 const OLD_SET = "20261101T030000Z-00000000-0000-4000-8000-000000000001";
@@ -10,7 +12,7 @@ const NEW_SET = "20261120T030000Z-00000000-0000-4000-8000-000000000002";
 const LINKED_SET = "20261102T030000Z-00000000-0000-4000-8000-000000000003";
 
 async function probeOnNode(): Promise<Record<string, Record<string, unknown>>> {
-  const scratch = await Deno.makeTempDir({ prefix: "bakery-runner-node-" });
+  const scratch = await makeTempDir({ prefix: "bakery-runner-node-" });
   try {
     await mkdir(join(scratch, "prune", OLD_SET), { recursive: true });
     await mkdir(join(scratch, "prune", NEW_SET), { recursive: true });
@@ -47,7 +49,7 @@ async function probeOnNode(): Promise<Record<string, Record<string, unknown>>> {
 let probed: ReturnType<typeof probeOnNode> | undefined;
 const probe = () => probed ??= probeOnNode();
 
-Deno.test("on node, the WAL spool is listed, pruned with a break marker, and base backups found", async () => {
+test("on node, the WAL spool is listed, pruned with a break marker, and base backups found", async () => {
   const { wal } = await probe();
   assertEquals(wal.listed, [
     {
@@ -69,7 +71,7 @@ Deno.test("on node, the WAL spool is listed, pruned with a break marker, and bas
   assertEquals(wal.earliestSince, "2026-11-20T03:00:00.000Z");
 });
 
-Deno.test("on node, the backup step reads the set and keeps the script's exit, stderr and cancellation", async () => {
+test("on node, the backup step reads the set and keeps the script's exit, stderr and cancellation", async () => {
   const { step } = await probe();
   assertEquals(step.artifact, {
     name: NEW_SET,
@@ -103,7 +105,7 @@ Deno.test("on node, the backup step reads the set and keeps the script's exit, s
   });
 });
 
-Deno.test("on node, off-site uploads stream parts from the file and local retention skips symlinks", async () => {
+test("on node, off-site uploads stream parts from the file and local retention skips symlinks", async () => {
   const { offsite } = await probe();
   assertEquals(offsite.sent, [
     { name: "PutObjectCommand", body: "abcdefghij" },

@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   BASE_BACKUP_FILE,
@@ -12,12 +12,14 @@ import {
 import type { Connection } from "../../scripts/deploy/backup-runner/offsite.ts";
 import { writeFile, utimes, mkdir, rm, readFile } from "node:fs/promises";
 import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const SEG1 = "000000010000000000000041";
 const SEG2 = "000000010000000000000042";
 
 async function spoolWith(names: string[]): Promise<string> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-wal-spool-" });
+  const dir = await makeTempDir({ prefix: "bakery-wal-spool-" });
   for (const [index, name] of names.entries()) {
     const path = join(dir, name);
     await writeFile(path, "wal " + name);
@@ -54,7 +56,7 @@ const base = (over: Partial<WalShipDeps>, spool: string): WalShipDeps => ({
   ...over,
 });
 
-Deno.test("on, every archived file is shipped oldest first, removed after upload, and the window reported", async () => {
+test("on, every archived file is shipped oldest first, removed after upload, and the window reported", async () => {
   const spool = await spoolWith([SEG2, SEG1, "00000002.history", "stray.tmp"]);
   const { connection, puts } = fakeConnection();
   const reports: unknown[] = [];
@@ -82,7 +84,7 @@ Deno.test("on, every archived file is shipped oldest first, removed after upload
   assertEquals(left, ["stray.tmp"]);
 });
 
-Deno.test("a failed upload keeps that file and every later one for the next pass", async () => {
+test("a failed upload keeps that file and every later one for the next pass", async () => {
   const spool = await spoolWith([SEG1, SEG2]);
   const { connection } = fakeConnection(SEG2);
   await assertRejects(() => shipWal(base({ connection }, spool)));
@@ -92,7 +94,7 @@ Deno.test("a failed upload keeps that file and every later one for the next pass
   );
 });
 
-Deno.test("off, or with no destination, the spool is only pruned and nothing is reported", async () => {
+test("off, or with no destination, the spool is only pruned and nothing is reported", async () => {
   for (const over of [{ enabled: false }, { connection: null }]) {
     const spool = await spoolWith([SEG1, SEG2]);
     let reported = false;
@@ -115,7 +117,7 @@ Deno.test("off, or with no destination, the spool is only pruned and nothing is 
   }
 });
 
-Deno.test("with no base backup kept there is no window to report yet", async () => {
+test("with no base backup kept there is no window to report yet", async () => {
   const spool = await spoolWith([SEG1]);
   const { connection } = fakeConnection();
   const outcome = await shipWal(
@@ -124,8 +126,8 @@ Deno.test("with no base backup kept there is no window to report yet", async () 
   assertEquals(outcome.reported, false);
 });
 
-Deno.test("the earliest base backup is the oldest set that holds one", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-backups-" });
+test("the earliest base backup is the oldest set that holds one", async () => {
+  const root = await makeTempDir({ prefix: "bakery-backups-" });
   for (
     const [name, withBase] of [
       ["20261119T030000Z-00000000-0000-4000-8000-00000000000a", false],
@@ -145,7 +147,7 @@ Deno.test("the earliest base backup is the oldest set that holds one", async () 
   assertEquals(await earliestBaseBackup(join(root, "missing")), null);
 });
 
-Deno.test("a segment still being copied (<segment>.tmp) is never shipped or removed, on or off", async () => {
+test("a segment still being copied (<segment>.tmp) is never shipped or removed, on or off", async () => {
   for (const enabled of [true, false]) {
     const spool = await spoolWith([SEG1, SEG2 + ".tmp"]);
     try {
@@ -171,9 +173,9 @@ Deno.test("a segment still being copied (<segment>.tmp) is never shipped or remo
   }
 });
 
-Deno.test("pruning WAL unshipped marks the chain broken; a base backup from before it no longer opens the window", async () => {
+test("pruning WAL unshipped marks the chain broken; a base backup from before it no longer opens the window", async () => {
   const spool = await spoolWith([SEG1]);
-  const root = await Deno.makeTempDir({ prefix: "bakery-wal-root-" });
+  const root = await makeTempDir({ prefix: "bakery-wal-root-" });
   try {
     // Switch off: nothing shipped, so the chain breaks at this pass.
     assertEquals(await walUnbrokenSince(spool), null);
@@ -230,7 +232,7 @@ Deno.test("pruning WAL unshipped marks the chain broken; a base backup from befo
   }
 });
 
-Deno.test("switch on with no destination also breaks the chain", async () => {
+test("switch on with no destination also breaks the chain", async () => {
   const spool = await spoolWith([SEG1]);
   try {
     await shipWal({
@@ -251,9 +253,9 @@ Deno.test("switch on with no destination also breaks the chain", async () => {
   }
 });
 
-Deno.test("the break is recorded before any WAL is removed: a crash in between never leaves the window at an older base backup", async () => {
+test("the break is recorded before any WAL is removed: a crash in between never leaves the window at an older base backup", async () => {
   const spool = await spoolWith([SEG1]);
-  const root = await Deno.makeTempDir({ prefix: "bakery-wal-root-" });
+  const root = await makeTempDir({ prefix: "bakery-wal-root-" });
   try {
     const set = "20261121T030000Z-00000000-0000-4000-8000-00000000000a";
     await mkdir(join(root, set));
@@ -291,7 +293,7 @@ Deno.test("the break is recorded before any WAL is removed: a crash in between n
   }
 });
 
-Deno.test("an unreadable marker counts as a break now, never as unbroken", async () => {
+test("an unreadable marker counts as a break now, never as unbroken", async () => {
   const spool = await spoolWith([]);
   try {
     await writeFile(join(spool, WAL_UNBROKEN_SINCE_FILE), "garbage\n");

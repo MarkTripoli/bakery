@@ -1,9 +1,11 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { writeFile, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
-Deno.test("a test file whose process never exits is reported by name and the run fails", async () => {
-  const dir = await Deno.makeTempDir();
+test("a test file whose process never exits is reported by name and the run fails", async () => {
+  const dir = await makeTempDir();
   try {
     await writeFile(
       `${dir}/stalls_test.mjs`,

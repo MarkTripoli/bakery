@@ -1,9 +1,11 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { writeFile, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
-Deno.test("a skipped test in a passing file is printed with its name and file", async () => {
-  const dir = await Deno.makeTempDir();
+test("a skipped test in a passing file is printed with its name and file", async () => {
+  const dir = await makeTempDir();
   try {
     await writeFile(
       `${dir}/skips_test.mjs`,
