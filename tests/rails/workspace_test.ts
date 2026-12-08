@@ -15,16 +15,15 @@ import { createStackServices } from "../../scripts/run-stack.ts";
 import { dispatchEnvironment } from "../../apps/server/scripts/run-dispatch.ts";
 import { BOOTSTRAP_ENVIRONMENT_NAMES } from "../../apps/server/scripts/bootstrap-database.ts";
 import { authEnvironmentNames } from "../../apps/server/src/platform/auth-task-config.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
 const read = async (path: string) => await Deno.readTextFile(`${root}${path}`);
 const runPnpmScript = async (command: string): Promise<void> => {
-  const result = await new Deno.Command("pnpm", {
+  const result = await commandOutput("pnpm", {
     args: [command],
     cwd: root,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   const stdout = new TextDecoder().decode(result.stdout);
   const stderr = new TextDecoder().decode(result.stderr);
   assertEquals(
@@ -293,11 +292,8 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   }
   const serverLauncher = await read("apps/server/scripts/run-main.sh");
   assert(serverLauncher.includes('exec env -i "${sanitized_environment[@]}"'));
-  assert(
-    serverLauncher.includes(
-      '"$node_binary" --permission --allow-child-process \\\n',
-    ),
-  );
+  assert(serverLauncher.includes('"$node_binary" --permission \\\n'));
+  assert(!serverLauncher.includes("--allow-child-process"));
   assert(serverLauncher.includes("INNGEST_EVENT_KEY"));
   const allowedLauncherNames = new Set(
     serverLauncher.slice(
@@ -671,7 +667,7 @@ Deno.test("createsuperuser reads only its declared environment variables", async
       "@bakery/server",
       "createsuperuser",
     ];
-  const result = await new Deno.Command("script", {
+  const result = await commandOutput("script", {
     args,
     cwd: root,
     env: {
@@ -682,9 +678,7 @@ Deno.test("createsuperuser reads only its declared environment variables", async
       BAKERY_INNGEST_LOCAL_COMPOSE: "0",
       BETTER_AUTH_SECRET: "short",
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   const output = `${new TextDecoder().decode(result.stdout)}${
     new TextDecoder().decode(result.stderr)
   }`;
@@ -694,7 +688,7 @@ Deno.test("createsuperuser reads only its declared environment variables", async
 });
 
 Deno.test("dispatch starts without auth imports or unrestricted environment access", async () => {
-  const result = await new Deno.Command("pnpm", {
+  const result = await commandOutput("pnpm", {
     args: ["--filter", "@bakery/server", "dispatch"],
     cwd: root,
     env: {
@@ -705,9 +699,7 @@ Deno.test("dispatch starts without auth imports or unrestricted environment acce
       INNGEST_EVENT_KEY: "dispatch-startup-test",
       BAKERY_INNGEST_LOCAL_COMPOSE: "0",
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   const output = `${new TextDecoder().decode(result.stdout)}${
     new TextDecoder().decode(result.stderr)
   }`;

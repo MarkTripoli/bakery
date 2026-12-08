@@ -4,6 +4,7 @@ import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { startupProgram } from "../helpers/lane-program.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 // #229: the bounded coding-harness fixture calls `git` through
 // `tests/helpers/harness.ts`. A bare `git` resolves against the PATH of the
@@ -54,9 +55,9 @@ async function withFixture(
   try {
     const shadow = join(base, "shadow-bin");
     await mkdir(shadow);
-    const link = await new Deno.Command("bash", {
+    const link = await commandOutput("bash", {
       args: ["-c", 'ln -s /usr/bin/git "$1"', "bash", join(shadow, "git")],
-    }).output();
+    });
     assertEquals(link.code, 0, "a git beside the real one could not be made");
     const fixture = join(base, "fixture.ts");
     await writeFile(fixture, FIXTURE);

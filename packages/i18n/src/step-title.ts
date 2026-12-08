@@ -12,6 +12,21 @@ const KNOWN_STEPS = {
   "build_result.stop_on_a_failed_phase": "tasks.timeline.step.everyPhaseCheck",
 } as const satisfies Record<string, MessageKey>;
 
+const PRESET_STEPS = {
+  "flow.brief": "tasks.timeline.step.brief",
+  "flow.implement": "tasks.timeline.step.implement",
+  "flow.check": "tasks.timeline.step.check",
+  "flow.review": "tasks.timeline.step.review",
+} as const satisfies Record<string, MessageKey>;
+
+const PRESET_REPAIR_STEPS = {
+  repair_implement: "tasks.timeline.step.fixFindings",
+  repair_check: "tasks.timeline.step.checkAgain",
+  repair_review: "tasks.timeline.step.reviewAgain",
+} as const satisfies Record<string, MessageKey>;
+
+const PRESET_REPAIR_KEY = /^repair@\d+\.(repair_(?:implement|check|review))$/;
+
 const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
 
 const SIGN_OFF_STEPS = {
@@ -46,7 +61,25 @@ export function signOffOf(stepKey: string): SignOff | undefined {
   return SIGN_OFF_STEPS[leaf as keyof typeof SIGN_OFF_STEPS];
 }
 
+export function presetStepMessage(stepKey: string): MessageKey | undefined {
+  const repair = PRESET_REPAIR_KEY.exec(stepKey)?.[1];
+  return repair === undefined
+    ? PRESET_STEPS[stepKey as keyof typeof PRESET_STEPS]
+    : PRESET_REPAIR_STEPS[repair as keyof typeof PRESET_REPAIR_STEPS];
+}
+
+export function loopedStepTitle(
+  t: Translator,
+  stepKey: string,
+  leaf: string,
+): string {
+  const preset = presetStepMessage(stepKey);
+  return preset === undefined ? unplacedStepTitle(t, leaf) : t(preset);
+}
+
 export function unplacedStepTitle(t: Translator, stepKey: string): string {
+  const preset = presetStepMessage(stepKey);
+  if (preset !== undefined) return t(preset);
   const signOff = signOffOf(stepKey);
   if (signOff !== undefined) return t(`tasks.signOff.title.${signOff}`);
   const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
@@ -56,7 +89,7 @@ export function unplacedStepTitle(t: Translator, stepKey: string): string {
 export function timelineStepName(t: Translator, stepKey: string): string {
   const looped = loopedStep(stepKey);
   if (looped === null) return unplacedStepTitle(t, stepKey);
-  const title = unplacedStepTitle(t, looped.leaf);
+  const title = loopedStepTitle(t, stepKey, looped.leaf);
   return looped.pass === 0
     ? title
     : t("tasks.run.step.numbered", { step: title, number: looped.pass });

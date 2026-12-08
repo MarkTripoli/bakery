@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
 /**
@@ -41,7 +41,12 @@ type FileView = Readonly<{
 }>;
 
 const diskView: FileView = {
-  entries: (directory) => [...Deno.readDirSync(directory)],
+  entries: (directory) =>
+    readdirSync(directory, { withFileTypes: true }).map((entry) => ({
+      name: entry.name,
+      isDirectory: entry.isDirectory(),
+      isFile: entry.isFile(),
+    })),
   text: (path) => readFileSync(path, "utf8"),
   exists: (path) => existsSync(path),
 };
@@ -130,8 +135,6 @@ Deno.test("a TypeScript data migration that names a pin column is found, and a S
 });
 
 Deno.test("the in-memory view agrees with the disk view on the real tree", () => {
-  // Guards the test double: if memoryView drifted from Deno.readDirSync, the
-  // planted-file test above would stop meaning anything.
   const real = [...walk(join(root, "packages", "integration-sdk"), diskView)]
     .map((path) => relative(root, path))
     .sort();

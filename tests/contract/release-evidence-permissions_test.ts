@@ -1,4 +1,5 @@
 import { assertEquals } from "@std/assert";
+import { commandOutput } from "../helpers/command-output.ts";
 
 Deno.test(
   "production GitHub client strips authorization across a real local redirect",
@@ -51,7 +52,7 @@ if (!response.ok || await response.text() !== "private archive") {
 `,
     );
     try {
-      const fetched = await new Deno.Command("node", {
+      const fetched = await commandOutput("node", {
         args: ["--experimental-transform-types", "--no-warnings", script],
         clearEnv: true,
         env: {
@@ -60,9 +61,7 @@ if (!response.ok || await response.text() !== "private archive") {
           GITHUB_REPOSITORY: "owner/repo",
           API_ORIGIN: apiOrigin,
         },
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       assertEquals(
         fetched.success,
         true,

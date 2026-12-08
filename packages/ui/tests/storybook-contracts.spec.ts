@@ -459,3 +459,51 @@ test.describe("Storybook assertion contracts", () => {
       .toBe(expected.dark.toLowerCase());
   });
 });
+
+test("the five wrapping surfaces hyphenate only in narrow columns", async ({ page }) => {
+  const surfaces = [
+    ["Bakery/Molecules/StepList", ".ui-step-list"],
+    ["Bakery/Molecules/AccessCard", ".ui-access-card"],
+    ["Bakery/Organisms/QuestionCard", ".ui-question-card"],
+    ["Bakery/Organisms/AccessOffer", ".ui-access-offer"],
+    [
+      "Bakery/Templates/IntegrationAppRegistration",
+      ".ui-integration-app-registration",
+    ],
+  ] as const;
+  for (
+    const [width, globals, hyphens] of [
+      [320, "viewportMode:zoom-200", "auto"],
+      [1440, "viewportMode:desktop", "manual"],
+    ] as const
+  ) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [title, surface] of surfaces) {
+      await openByTitle(page, title, globals);
+      await expect(
+        page.locator(`${surface} > *`).first(),
+        `${title} at ${width}`,
+      ).toHaveCSS("hyphens", hyphens);
+    }
+  }
+});
+
+test("the app registration title stays whole at 200% zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await openByTitle(
+    page,
+    "Bakery/Templates/IntegrationAppRegistration",
+    "viewportMode:zoom-200",
+  );
+  const title = page
+    .locator(".ui-integration-app-registration__heading .ui-heading")
+    .first();
+  await expect(title).toHaveText("Integrations");
+  expect(
+    await title.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects().length;
+    }),
+  ).toBe(1);
+});

@@ -39,7 +39,12 @@ Deno.test("a fixed corpus is admitted, run and read back on the shipped routes",
         const admit = async (body: Json) =>
           await ok(
             await call(fixture, "POST", "/v1/evaluation-batches", {
-              body: { datasetId: w.dataset.id, candidate: PIN, ...body },
+              body: {
+                datasetId: w.dataset.id,
+                candidate: PIN,
+                budgetLimitUsd: "1",
+                ...body,
+              },
             }),
             201,
           );

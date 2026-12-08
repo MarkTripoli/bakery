@@ -392,6 +392,28 @@ function assertMayRun(command) {
   if (refusal !== undefined) throw new NotCapable(refusal);
 }
 
+function standardStream(name) {
+  const write = (bytes) =>
+    new Promise((resolve, reject) => {
+      process[name].write(
+        bytes,
+        (error) => error ? reject(error) : resolve(bytes.length),
+      );
+    });
+  let writable;
+  return {
+    write,
+    get writable() {
+      writable ??= new WritableStream({
+        write: async (chunk) => {
+          await write(chunk);
+        },
+      });
+      return writable;
+    },
+  };
+}
+
 class Command {
   constructor(command, options = {}) {
     const lowered = nodeCommand(command, options);
@@ -525,6 +547,8 @@ const Deno = {
     NotADirectory,
   },
   Command,
+  stdout: standardStream("stdout"),
+  stderr: standardStream("stderr"),
   cwd: () => process.cwd(),
   chdir: (path) => process.chdir(path),
   uid: () => process.getuid?.() ?? null,

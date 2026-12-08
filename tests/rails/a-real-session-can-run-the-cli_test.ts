@@ -13,10 +13,11 @@
  * third variable, this case fails here rather than in a session.
  */
 
-import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, writeFile, mkdtemp } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { sessionEnvironment } from "../../apps/worker/src/session-credential-file.ts";
+import { tmpdir } from "node:os";
 
 const ROOT = new URL(".", import.meta.url).pathname;
 const CLI = join(ROOT, "../../packages/cli/src/main.ts");
@@ -32,7 +33,10 @@ const REPO = join(ROOT, "../..");
 async function standInGateway(): Promise<
   { url: string; stop: () => Promise<void> }
 > {
-  const script = await Deno.makeTempFile({ suffix: ".ts" });
+  const script = join(
+    await mkdtemp(join(tmpdir(), "bakery-session-script-")),
+    "server.ts",
+  );
   await writeFile(
     script,
     `const server = Deno.serve({ port: 0, hostname: "127.0.0.1" }, (request) => {
@@ -80,14 +84,14 @@ async function standInGateway(): Promise<
     async stop() {
       child.kill();
       await child.status;
-      await rm(script);
+      await rm(dirname(script), { recursive: true });
     },
   };
 }
 
 Deno.test("the CLI runs with exactly the environment the worker gives a session", async () => {
   const gateway = await standInGateway();
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-session-env-" });
+  const stateDir = await mkdtemp(join(tmpdir(), "bakery-session-env-"));
   try {
     const assignment = {
       attemptId: "11111111-1111-4111-8111-111111111111",
@@ -153,7 +157,7 @@ Deno.test("a session command that needs the network fails only on the network", 
   // A command with no gateway to talk to must report that, and not a missing
   // setting: the difference is whether the session is misconfigured or the
   // server is unreachable.
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-session-env-" });
+  const stateDir = await mkdtemp(join(tmpdir(), "bakery-session-env-"));
   try {
     const credentialFile = join(stateDir, "credential");
     await writeFile(

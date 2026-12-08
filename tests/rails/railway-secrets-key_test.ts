@@ -1,5 +1,6 @@
 import process from "node:process";
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const script = `${root}infra/railway/secrets-key.sh`;
@@ -37,7 +38,7 @@ echo "leak_out=$(grep -c -F -- "$LEAK" "$dir/out")"
 echo "leak_err=$(grep -c -F -- "$LEAK" "$dir/err")"
 echo "err=$(tr '\\n' ' ' < "$dir/err")"
 `;
-  const command = new Deno.Command("bash", {
+  const { code, stdout, stderr } = await commandOutput("bash", {
     args: ["-c", body],
     clearEnv: true,
     env: {
@@ -47,7 +48,6 @@ echo "err=$(tr '\\n' ' ' < "$dir/err")"
       ...environment,
     },
   });
-  const { code, stdout, stderr } = await command.output();
   return {
     code,
     stdout: new TextDecoder().decode(stdout),

@@ -10,8 +10,17 @@ import {
   parseDfAvailableBytes,
 } from "../../apps/worker/src/machine-checks.ts";
 import type { WorkerInventoryCheck } from "../../apps/worker/src/types.ts";
-import { chmod, rm, writeFile, readdir, mkdir } from "node:fs/promises";
+import {
+  chmod,
+  rm,
+  writeFile,
+  readdir,
+  mkdir,
+  mkdtemp,
+} from "node:fs/promises";
 import process from "node:process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 /**
  * Issue 70: the worker reports the five machine checks the server requires,
@@ -28,7 +37,7 @@ async function withState<T>(
   work: (facts: MachineCheckFacts, directory: string) => Promise<T>,
   mode = 0o700,
 ): Promise<T> {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-machine-check-" });
+  const directory = await mkdtemp(join(tmpdir(), "bakery-machine-check-"));
   try {
     await chmod(directory, mode);
     return await work({

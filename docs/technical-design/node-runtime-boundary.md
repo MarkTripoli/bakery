@@ -19,7 +19,7 @@ So the boundary now has two layers, each owning what it can enforce:
 | concern                                   | owner after #139                                                                                                                  |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | file reads and writes                     | `node --permission` with `--allow-fs-read` and `--allow-fs-write` pinned to the same paths the Deno flags named                   |
-| starting processes, threads, addons, WASI | `node --permission`, granting `--allow-child-process` only to the processes that start children today                             |
+| starting processes, threads, addons, WASI | `node --permission`, granting `--allow-child-process` only to processes that start children themselves; the API server is not one |
 | network                                   | the operating system unit the child already runs in (systemd `PrivateNetwork=yes` and `RestrictAddressFamilies`), not the runtime |
 | environment                               | the parent passes an explicit, cleared environment to each child, as it already does                                              |
 | cgroup access in the worker               | the existing broker process, called directly instead of through a runtime preload                                                 |
@@ -92,7 +92,7 @@ with read access only. Each Deno grant maps as follows.
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--allow-read` (bundled skills, repository check folder, skill file root, secrets key file, identity fixture file, artifact data folder, trusted repositories) | `--allow-fs-read` for the same paths, plus the repository root, because Node needs read access to load the server's own modules                                                                                                                                                                                 |
 | `--allow-write` (repository check folder, skill file root)                                                                                                     | `--allow-fs-write` for the same paths                                                                                                                                                                                                                                                                           |
-| `--allow-run=$run_grant` (`git.sh`, `draft-systemd.sh`, `artifact-probe.sh`, `/usr/bin/stat`)                                                                  | `--allow-child-process` in Node, plus the exec boundary: `run-main.sh` starts Node through `infra/exec-boundary/launch.sh` in closed mode. Inside it the server can start only Node and `/usr/bin/stat` (`api_execs`). The git, draft-systemd and artifact-probe launchers run outside, through the exec broker |
+| `--allow-run=$run_grant` (`git.sh`, `draft-systemd.sh`, `artifact-probe.sh`, `/usr/bin/stat`) | no `--allow-child-process`, so the server can start no process at all, its own runtime included. `run-main.sh` also starts Node through `infra/exec-boundary/launch.sh` in closed mode, where only Node is bound. Everything the server needs run goes through the exec broker, outside the boundary |
 | `--allow-env`                                                                                                                                                  | the script clears the environment with `env -i`, and the boundary passes on only the names in its allowlist                                                                                                                                                                                                     |
 | `--allow-net`                                                                                                                                                  | no runtime grant; network is left to the container                                                                                                                                                                                                                                                              |
 | `--allow-sys=uid,statfs,osRelease`                                                                                                                             | no Node equivalent, so Node always allows these. They covered reading the user id (checks that a scratch folder belongs to the server), file system usage (artifact capacity warnings and pauses), and the kernel release, which no server code reads after the port                                            |
@@ -110,8 +110,8 @@ server its own process list. If `bwrap` is missing, a listed path is missing or
 the boundary fails a trial run, the script exits 70 before the server starts.
 There is no fallback to starting without it.
 
-Inside the boundary the server finds only Node and `/usr/bin/stat`. Git,
-`prlimit`, `timeout`, `env`, `systemd-run`, `systemctl`, `journalctl`, the user
+Inside the boundary the server finds only Node, and Node's permission model
+refuses every child process, Node itself included. Git, `stat`, `prlimit`, `timeout`, `env`, `systemd-run`, `systemctl`, `journalctl`, the user
 bus, shells and the launcher files themselves are not there.
 
 ### Container
@@ -128,22 +128,27 @@ that enforce AppArmor may also need `apparmor=unconfined`; that is untested.
 
 ### Exec broker
 
-The server still needs git, the draft systemd launcher and the artifact probe.
+The server still needs git, the draft systemd launcher, the artifact probe, the
+folder-ownership check on a trusted repository and the plugin typecheck.
 `run-main.sh` starts `infra/server-exec/broker.mjs` with Node before the
 boundary, outside it, and binds only its socket into the boundary
 (`BAKERY_SERVER_EXEC_BROKER`). The socket is mode 600 in the private check
 folder.
 
 - A request is one JSON line, `{"launcher": ..., "args": [...]}`, and nothing
-  else. The launcher must be `git`, `draft-systemd`, `artifact-probe` or
-  `draft-worker`.
+  else. The launcher must be `git`, `draft-systemd`, `artifact-probe`,
+  `draft-worker`, `repository-ancestors` or `plugin-typecheck`.
 - Each launcher has a fixed argument schema: git takes one of its named
   operations, an absolute directory and the operands that operation takes
   (object ids, object types, a remote and ref); draft-systemd takes
   `run <uuid> <1-30>`, `manager-version`, or one unit operation with a uuid;
   artifact-probe takes a uuid and an optional absolute `--spool-dir`;
   draft-worker takes one uuid and runs `infra/draft-worker/launch.sh`, the
-  process-mode worker launcher, directly.
+  process-mode worker launcher, directly; repository-ancestors takes one
+  absolute path and runs `/usr/bin/stat` on its parent folders;
+  plugin-typecheck takes one `bakery-plugin-check-*` folder and runs the
+  TypeScript compiler on it in a closed boundary that holds only the compiler
+  and that folder, read-only, with no network.
 - Anything else is refused with `BROKER_LAUNCHER_UNKNOWN`,
   `BROKER_ARGUMENTS_INVALID` or `BROKER_REQUEST_INVALID`, and nothing runs. The
   server reads a refusal as exit 64.

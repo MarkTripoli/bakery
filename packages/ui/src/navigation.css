@@ -204,8 +204,10 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar__actions {
+  container: bakery-actions / inline-size;
   display: grid;
   gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .bakery-sidebar__action {
@@ -268,6 +270,16 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar--compact .bakery-sidebar__action-label,
 .bakery-sidebar--compact .bakery-sidebar__action-hint {
   display: none;
+}
+
+@container bakery-actions (max-width: 150px) {
+  .bakery-sidebar__action {
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+  .bakery-sidebar__action-hint {
+    display: none;
+  }
 }
 
 .bakery-sidebar__footer .ui-inline {

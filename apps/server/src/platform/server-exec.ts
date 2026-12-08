@@ -287,7 +287,17 @@ export const SERVER_ARTIFACT_PROBE_LAUNCHER_PATH = fileURLToPath(
 export const SERVER_DRAFT_WORKER_LAUNCHER =
   "/workspace/infra/draft-worker/launch.sh";
 
+export const SERVER_ANCESTORS_LAUNCHER = fileURLToPath(
+  new URL("infra/server-exec/repository-ancestors.mjs", repositoryRoot),
+);
+
+export const SERVER_PLUGIN_TYPECHECK_LAUNCHER = fileURLToPath(
+  new URL("infra/server-exec/plugin-typecheck.mjs", repositoryRoot),
+);
+
 const BROKERED_LAUNCHERS: ReadonlyMap<string, string> = new Map([
+  [SERVER_ANCESTORS_LAUNCHER, "repository-ancestors"],
+  [SERVER_PLUGIN_TYPECHECK_LAUNCHER, "plugin-typecheck"],
   [SERVER_DRAFT_WORKER_LAUNCHER, "draft-worker"],
   [SERVER_GIT_LAUNCHER, "git"],
   [SERVER_DRAFT_SYSTEMD_LAUNCHER, "draft-systemd"],
@@ -341,6 +351,43 @@ export function fixedLauncherCommand(
         stderr: "piped",
       }).output(),
   };
+}
+
+export function repositoryAncestorsCommand(
+  path: string,
+  ancestors: readonly string[],
+  options: CommandOptions,
+  socketPath: string | undefined = brokerSocketPath(),
+): LauncherCommand {
+  return socketPath === undefined
+    ? new Command("/usr/bin/stat", {
+      ...options,
+      args: ["--format=%f:%u", "--", ...ancestors],
+    })
+    : fixedLauncherCommand(
+      SERVER_ANCESTORS_LAUNCHER,
+      { ...options, args: [path] },
+      socketPath,
+    );
+}
+
+export function pluginTypecheckCommand(
+  compiler: string,
+  directory: string,
+  options: CommandOptions,
+  socketPath: string | undefined = brokerSocketPath(),
+): LauncherCommand {
+  return socketPath === undefined
+    ? new Command(compiler, {
+      ...options,
+      args: ["--project", "tsconfig.json"],
+      cwd: directory,
+    })
+    : fixedLauncherCommand(
+      SERVER_PLUGIN_TYPECHECK_LAUNCHER,
+      { ...options, args: [directory] },
+      socketPath,
+    );
 }
 
 export function brokeredChild(
