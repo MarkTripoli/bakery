@@ -45,6 +45,21 @@ for (
       ).toHaveCount(1);
     }
 
+    if (viewport.name === "desktop") {
+      test("the table draws no rule past its panel's rounded corners", async ({ page }) => {
+        await issuesFixture(page);
+        await page.goto("/issues");
+        await expect(row(page, 201)).toBeVisible();
+        const table = page.locator('[data-paged-list="issues"] table');
+        await expect(table.locator("thead th").first())
+          .toHaveCSS("border-top-width", "0px");
+        await expect(table.locator("tbody tr").last().locator("td").first())
+          .toHaveCSS("border-bottom-width", "0px");
+        await expect(table.locator("thead th").first())
+          .toHaveCSS("border-bottom-width", "1px");
+      });
+    }
+
     test("an address that names a repository opens on it, still on Can start", async ({ page }) => {
       await issuesFixture(page, { secondSource: true });
       await page.goto(`/issues?repository=${uuid(903)}`);
