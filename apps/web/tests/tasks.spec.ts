@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import {
   mockAuthenticatedSession,
@@ -9,7 +10,7 @@ import {
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
-import { still } from "./helpers/stills.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import {
   cancelRun,
@@ -3369,6 +3370,7 @@ function storedEntry(
   name: string,
   sizeBytes: number,
   revision = 1,
+  mediaType = "text/x-diff",
 ) {
   const entryId = `00000000-0000-4000-8000-0000000005${suffix}0`;
   const versionId = `00000000-0000-4000-8000-0000000005${suffix}1`;
@@ -3382,7 +3384,7 @@ function storedEntry(
       version: revision + 1,
     },
     versions: [{
-      ...artifactVersion(0, "text/x-diff"),
+      ...artifactVersion(0, mediaType),
       id: versionId,
       artifactId: entryId,
       revision,
@@ -3399,7 +3401,7 @@ test("a task artifact opens in the viewer, pages by arrow key and gives focus ba
       "codex-patch-0b1c2d3e-0000-4000-8000-000000000001-1.diff",
       32,
     ),
-    storedEntry(9, "other", "notes.bin", 32),
+    storedEntry(9, "other", "notes.bin", 32, 1, "application/octet-stream"),
   ];
   await mockArtifacts(page, entries);
   await mockBytes(page, entries);
@@ -3410,15 +3412,16 @@ test("a task artifact opens in the viewer, pages by arrow key and gives focus ba
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
-  await expect(dialog).toContainText(
-    "Bakery can't show this kind of file here.",
-  );
+  await expect(dialog.locator(".cm-content")).toContainText("0".repeat(32));
   const downloading = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download" }).first().click();
   expect((await downloading).suggestedFilename()).toMatch(/^codex-patch-/);
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByRole("heading", { name: "notes.bin" }))
     .toBeVisible();
+  await expect(dialog).toContainText(
+    "Bakery can't show this kind of file here.",
+  );
   await page.keyboard.press("ArrowLeft");
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
@@ -3468,7 +3471,14 @@ test("the pager keeps the arrow keys after its last file, and a file over 8 MiB 
   test.skip(test.info().project.name === "mobile", "no pager on a phone");
   const entries = [
     storedEntry(8, "patch", "first.diff", 32),
-    storedEntry(9, "other", "huge.bin", 9 * 1024 * 1024),
+    storedEntry(
+      9,
+      "other",
+      "huge.bin",
+      9 * 1024 * 1024,
+      1,
+      "application/octet-stream",
+    ),
   ];
   await mockArtifacts(page, entries);
   await page.goto(`/tasks/${id}`);
@@ -3509,6 +3519,352 @@ async function mockBytes(
     );
   }
 }
+
+async function mockFiles(
+  page: Page,
+  files: { name: string; mediaType: string; body: string | Buffer }[],
+) {
+  const entries = files.map((file, index) => {
+    const body = typeof file.body === "string"
+      ? Buffer.from(file.body)
+      : file.body;
+    const entry = storedEntry(
+      index + 1,
+      "other",
+      file.name,
+      body.length,
+      1,
+      file.mediaType,
+    );
+    entry.versions[0].sha256 = createHash("sha256").update(body).digest("hex");
+    return { ...entry, body };
+  });
+  await mockArtifacts(page, entries);
+  const ranges: string[] = [];
+  for (const { versions: [version], body } of entries) {
+    await page.route(
+      `**/v1/artifact-versions/${version.id}/content`,
+      (route) => {
+        const range = route.request().headers()["range"];
+        const asked = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
+        if (range) ranges.push(range);
+        const start = asked ? Number(asked[1]) : 0;
+        const end = asked
+          ? Math.min(Number(asked[2]), body.length - 1)
+          : body.length - 1;
+        const sent = body.subarray(start, end + 1);
+        return route.fulfill({
+          status: asked ? 206 : 200,
+          headers: {
+            "content-type": "application/octet-stream",
+            "content-length": String(sent.length),
+            "content-disposition": 'attachment; filename="file"',
+            etag: `"${version.sha256}"`,
+            ...(asked
+              ? { "content-range": `bytes ${start}-${end}/${body.length}` }
+              : {}),
+          },
+          body: sent,
+        });
+      },
+    );
+  }
+  return { entries, ranges };
+}
+
+async function openFirstFile(page: Page) {
+  await page.goto(`/tasks/${id}`);
+  await page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first().click();
+  return page.getByRole("dialog");
+}
+
+test("the viewer shows source with line numbers, wraps it and copies it", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          document.documentElement.dataset.copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await mockFiles(page, [{
+    name: "main.py",
+    mediaType: "application/octet-stream",
+    body: "def main():\n    return 1\n",
+  }]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog.locator(".cm-content")).toContainText("def main():");
+  await expect(dialog.locator(".cm-lineNumbers")).toBeVisible();
+  await windowStill(page, "viewer-source");
+  await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(1);
+  await dialog.getByRole("switch", { name: "Wrap" }).click();
+  await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-copied",
+    "def main():\n    return 1\n",
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("the viewer renders Markdown and formats JSON, each with its source", async ({ page }) => {
+  await mockFiles(page, [
+    {
+      name: "notes.md",
+      mediaType: "text/markdown",
+      body: "# Findings\n\nAll *good*.",
+    },
+    {
+      name: "data.json",
+      mediaType: "application/json",
+      body: '{"a":1,"b":[true]}',
+    },
+    { name: "broken.json", mediaType: "application/json", body: "{nope" },
+  ]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog.getByRole("heading", { name: "Findings" }))
+    .toBeVisible();
+  await windowStill(page, "viewer-markdown");
+  await dialog.getByText("Source", { exact: true }).click();
+  await expect(dialog.locator(".cm-content")).toContainText("# Findings");
+  await dialog.getByRole("heading", { name: "notes.md" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".cm-line")).toHaveCount(6);
+  await windowStill(page, "viewer-json");
+  await dialog.getByText("Raw", { exact: true }).click();
+  await expect(dialog.locator(".cm-line")).toHaveCount(1);
+  await dialog.getByRole("heading", { name: "data.json" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".cm-content")).toContainText("{nope");
+  await expect(dialog.getByText("Formatted", { exact: true })).toHaveCount(0);
+});
+
+test("the viewer shows SVG and HTML as text and never renders them", async ({ page }) => {
+  await mockFiles(page, [
+    {
+      name: "drawing.svg",
+      mediaType: "image/svg+xml",
+      body:
+        '<svg xmlns="http://www.w3.org/2000/svg" onload="window.ran=1"></svg>',
+    },
+    {
+      name: "page.html",
+      mediaType: "application/octet-stream",
+      body: "<script>window.ran=1</script>",
+    },
+  ]);
+  const dialog = await openFirstFile(page);
+  const note = dialog.getByText("Shown as text so it cannot run code.");
+  await expect(note).toBeVisible();
+  await expect(dialog.locator(".cm-content")).toContainText("<svg");
+  for (const name of ["Copy", "Download"]) {
+    const lines = await dialog.getByRole("button", { name, exact: true })
+      .evaluate((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        return new Set([...text.getClientRects()].map((rect) => rect.top)).size;
+      });
+    expect(lines, name).toBe(1);
+  }
+  await windowStill(page, "viewer-active-as-text");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".cm-content")).toContainText("<script>");
+  await expect(note).toBeVisible();
+  await expect(dialog.locator("iframe, script, object, embed")).toHaveCount(0);
+  expect(await page.evaluate(() => "ran" in window)).toBe(false);
+});
+
+function blankPng(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const frame = Buffer.alloc(body.length + 8);
+    frame.writeUInt32BE(data.length, 0);
+    body.copy(frame, 4);
+    frame.writeUInt32BE(crc32(body), body.length + 4);
+    return frame;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.alloc((width + 1) * height))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test("the viewer fits an image, toggles its full size and names its dimensions", async ({ page }) => {
+  await mockFiles(page, [{
+    name: "wide.png",
+    mediaType: "image/png",
+    body: blankPng(3000, 1800),
+  }]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog).toContainText("3000 × 1800");
+  await windowStill(page, "viewer-image");
+  const shown = () =>
+    dialog.locator("img").evaluate((image) =>
+      image.getBoundingClientRect().width
+    );
+  expect(await shown()).toBeLessThan(1440);
+  const zoom = dialog.getByRole("button", { name: "Actual size" });
+  await expect(zoom).toHaveAttribute("aria-pressed", "false");
+  await zoom.click();
+  await expect(zoom).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(shown).toBe(3000);
+});
+
+test("the viewer says a huge picture is too large, not an unknown kind", async ({ page }) => {
+  await mockArtifacts(page, [
+    storedEntry(1, "other", "huge.png", 9 * 1024 * 1024, 1, "image/png"),
+  ]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog).toContainText("This file is too large to show here.");
+  await expect(dialog).not.toContainText("this kind of file");
+});
+
+test("the viewer picks the view by name where the media type misleads", async ({ page }) => {
+  await mockFiles(page, [
+    { name: "main.ts", mediaType: "video/mp2t", body: "const one = 1;\n" },
+    { name: "notes.md", mediaType: "text/plain", body: "# Findings\n" },
+    {
+      name: "big-numbers.json",
+      mediaType: "application/json",
+      body: '{"id":12345678901234567890,"ratio":1.0,"none":{}}',
+    },
+  ]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog.locator(".cm-content")).toContainText("const one = 1;");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("heading", { name: "Findings" }))
+    .toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".cm-line")).toHaveText([
+    "{",
+    '  "id": 12345678901234567890,',
+    '  "ratio": 1.0,',
+    '  "none": {}',
+    "}",
+  ]);
+});
+
+test("the viewer plays PDF and video from blob URLs and revokes them", async ({ page }) => {
+  await page.addInitScript(() => {
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = (url) => {
+      document.documentElement.dataset.revoked = `${
+        document.documentElement.dataset.revoked ?? ""
+      } ${url}`;
+      revoke(url);
+    };
+  });
+  await mockFiles(page, [
+    { name: "paper.pdf", mediaType: "application/pdf", body: "%PDF-1.4\n" },
+    { name: "clip.webm", mediaType: "video/webm", body: "webm" },
+  ]);
+  const dialog = await openFirstFile(page);
+  const frame = dialog.locator("iframe");
+  await expect(frame).toHaveAttribute("src", /^blob:/);
+  expect(await frame.getAttribute("sandbox")).toBeNull();
+  const pdf = (await frame.getAttribute("src"))!;
+  await dialog.getByRole("heading", { name: "paper.pdf" }).click();
+  await page.keyboard.press("ArrowRight");
+  const video = dialog.locator("video");
+  await expect(video).toHaveAttribute("src", /^blob:/);
+  await expect(video).toHaveAttribute("controls", "");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-revoked",
+    new RegExp(pdf),
+  );
+  const clip = (await video.getAttribute("src"))!;
+  await page.keyboard.press("Escape");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-revoked",
+    new RegExp(clip),
+  );
+});
+
+test("the viewer reads only the first 1 MB of a longer text file", async ({ page }) => {
+  const { ranges } = await mockFiles(page, [{
+    name: "long.log",
+    mediaType: "text/plain",
+    body: `${"x".repeat(63)}\n`.repeat(16 * 1024) + "tail\n",
+  }]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog).toContainText(
+    "Showing the first 1 MB. Download the file to see all of it.",
+  );
+  await expect(dialog.locator(".cm-content")).toContainText("x".repeat(63));
+  await windowStill(page, "viewer-first-megabyte");
+  expect(ranges).toContain("bytes=0-1048575");
+});
+
+test("a file that did not load can be tried again", async ({ page }) => {
+  const { entries } = await mockFiles(page, [{
+    name: "notes.txt",
+    mediaType: "text/plain",
+    body: "back again",
+  }]);
+  const state = { failing: true };
+  await page.route(
+    `**/v1/artifact-versions/${entries[0].versions[0].id}/content`,
+    (route) =>
+      state.failing
+        ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          body: JSON.stringify(problem(404, "NOT_FOUND")),
+        })
+        : route.fallback(),
+  );
+  const dialog = await openFirstFile(page);
+  await expect(dialog).toContainText("This file didn't load.");
+  state.failing = false;
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog.locator(".cm-content")).toContainText("back again");
+});
+
+test("bytes that arrive after paging to another file are ignored", async ({ page }) => {
+  const { entries } = await mockFiles(page, [
+    { name: "first.txt", mediaType: "text/plain", body: "first bytes" },
+    { name: "second.txt", mediaType: "text/plain", body: "second bytes" },
+  ]);
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    `**/v1/artifact-versions/${entries[0].versions[0].id}/content`,
+    async (route) => {
+      await release.promise;
+      await route.fallback();
+    },
+  );
+  const isFirst = (request: { url(): string }) =>
+    request.url().includes(entries[0].versions[0].id) &&
+    request.url().endsWith("/content");
+  const settled = Promise.race([
+    page.waitForEvent("requestfinished", isFirst),
+    page.waitForEvent("requestfailed", isFirst),
+  ]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog).toContainText("Loading file");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".cm-content")).toContainText("second bytes");
+  release.resolve();
+  await settled;
+  await page.evaluate(() =>
+    new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done))
+    )
+  );
+  await expect(dialog.locator(".cm-content")).toContainText("second bytes");
+  await expect(dialog).not.toContainText("first bytes");
+});
 
 async function holdVersions(
   page: Page,
