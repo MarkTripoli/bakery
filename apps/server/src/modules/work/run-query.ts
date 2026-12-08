@@ -45,9 +45,75 @@ import {
 } from "../workflow-adapter/limit-stop.ts";
 import { readWorkflowStop } from "./human-approval-store.ts";
 import { readSeatWait } from "../workflow-adapter/seat-capacity.ts";
+import {
+  permittedAccountPlacement,
+  readJobKeyScope,
+} from "@bakery/persistence/model-key-coverage";
+import { claimableRunStepSql, requiresModel } from "@bakery/persistence/claims";
+import { connectivityState } from "@bakery/persistence/machine-readiness";
 
 const RUN_ORDERING = "createdAt:desc,id:desc";
 const RUN_STEP_ORDERING = "position:asc,iteration:asc,id:asc";
+const PLACEMENT_HOST_CHECK_LIMIT = 32;
+
+export async function readRunPlacementReason(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<RunPlacementReason | undefined> {
+  const queued = await transaction.query<
+    { id: string; requirements: unknown }
+  >(
+    `select job.id, job.requirements
+       from bakery.jobs job
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+      where job.organization_id = $1
+        and step.run_id = $2
+        and job.status = 'queued'
+        and job.available_at <= clock_timestamp()
+        and ${claimableRunStepSql("job")}
+      order by job.created_at asc, job.id asc
+      limit 1`,
+    [organizationId, runId],
+  );
+  const job = queued.rows[0];
+  if (!job) return undefined;
+  const machines = await transaction.query<{
+    id: string;
+    lastHeartbeatAt: Date | string | null;
+    now: Date;
+  }>(
+    `select id, last_heartbeat_at as "lastHeartbeatAt",
+            clock_timestamp() as now
+       from bakery.worker_hosts
+      where organization_id = $1 and status = 'online'
+        and desired_mode = 'accepting'
+        and archived_at is null
+      order by id asc`,
+    [organizationId],
+  );
+  const onlineMachines = machines.rows.filter((machine) =>
+    connectivityState(machine.lastHeartbeatAt, machine.now) === "online"
+  );
+  if (onlineMachines.length === 0) return "no_machine_online";
+  if (!requiresModel(job.requirements)) return undefined;
+  const keyScope = await readJobKeyScope(transaction, organizationId, job.id);
+  const checkedMachines = onlineMachines.slice(0, PLACEMENT_HOST_CHECK_LIMIT);
+  for (const machine of checkedMachines) {
+    if (
+      (await permittedAccountPlacement(
+        transaction,
+        organizationId,
+        machine.id,
+        keyScope,
+      )).ok
+    ) return undefined;
+  }
+  if (onlineMachines.length > PLACEMENT_HOST_CHECK_LIMIT) return undefined;
+  return "no_permitted_account";
+}
 
 const RUN_COLUMNS =
   "id, kind, task_id, workflow_version_id, skill_source_id, repository_profile_id, " +
@@ -122,6 +188,7 @@ export const RUN_STEP_COLUMNS =
 type CursorQuery = z.output<typeof contractSchemas.CursorQuery>;
 type RunOutput = z.output<typeof contractSchemas.Run>;
 type RunStepOutput = z.output<typeof contractSchemas.RunStep>;
+export type RunPlacementReason = "no_machine_online" | "no_permitted_account";
 const runStepStatuses: Record<RunStepOutput["status"], true> = {
   pending: true,
   running: true,
@@ -580,6 +647,11 @@ export function createRunQueryHandlers(secret: string) {
           params: { reason: "run_kind_unsupported" },
         });
       }
+      const placementReason = await readRunPlacementReason(
+        transaction,
+        organizationId,
+        run.id,
+      );
       return {
         ...toRun(
           run,
@@ -589,6 +661,7 @@ export function createRunQueryHandlers(secret: string) {
             limitUsd: String(run.budget_limit_usd),
           }),
         ),
+        ...(placementReason ? { placementReason } : {}),
         ...await readRunBlocking(transaction, organizationId, run),
         waitingOnModel: (await readRunsWaitingOnModel(
           transaction,

@@ -46339,6 +46339,14 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "placementReason": {
+                "description": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
+                "type": "string",
+                "enum": [
+                  "no_machine_online",
+                  "no_permitted_account"
+                ]
               }
             },
             "required": [
@@ -70827,6 +70835,14 @@ export const clientManifest = {
               "type": "null",
               "description": "Null indicates that the value is unavailable."
             }
+          ]
+        },
+        "placementReason": {
+          "description": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
+          "type": "string",
+          "enum": [
+            "no_machine_online",
+            "no_permitted_account"
           ]
         }
       },
