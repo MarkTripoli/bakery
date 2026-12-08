@@ -1,5 +1,5 @@
 import { BootstrapError } from "./errors.ts";
-import { boundedDownload } from "./download.ts";
+import { boundedDownload, GITHUB_ORIGIN } from "./download.ts";
 import { installRelease, type InstallResult } from "./install.ts";
 import {
   detectTarget,
@@ -8,24 +8,13 @@ import {
   verifySignedManifest,
 } from "./manifest.ts";
 
-/**
- * Installing from the release origin (#18, last slice): fetch the signed
- * manifest for the one release the setup command names, verify it against the
- * trust root this bootstrap was built with, then download exactly the signed
- * file and let `installRelease` stage, verify and activate it. Every step before
- * `installRelease` changes nothing on disk, and `installRelease` leaves a prior
- * working install intact on any failure, so a bad network, a bad signature, an
- * unsupported target or a refused permission never costs the machine what it
- * already runs.
- *
- * What is fixed at build time is the origin and the trust root, never anything
- * the person or the network can supply. The layout under the origin is
- * `/releases/<release>/manifest.json` and `/releases/<release>/<file>`.
- */
+export type GitHubReleases = Readonly<{
+  kind: "github-releases";
+  repository: string;
+}>;
 
 export type ReleaseConfig = Readonly<{
-  /** The fixed release origin: https, or loopback http for local test releases. */
-  origin: string;
+  origin: string | GitHubReleases;
   /** Public keys the bootstrap trusts; a manifest signed by any other is refused. */
   trustRoot: readonly TrustedKey[];
   /** The worker protocol version this bootstrap pairs for. */
@@ -50,6 +39,25 @@ export type InstallFromOriginOptions = Readonly<{
   /** Explicit consent to replace a different installed release. */
   upgrade?: boolean;
 }>;
+
+const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+
+function releaseLocation(
+  origin: ReleaseConfig["origin"],
+  release: string,
+): Readonly<{ origin: string; base: string }> {
+  if (typeof origin === "string") {
+    return { origin, base: `/releases/${release}` };
+  }
+  if (
+    origin.kind !== "github-releases" || !REPOSITORY.test(origin.repository) ||
+    origin.repository.includes("..")
+  ) throw new BootstrapError("DOWNLOAD_ORIGIN_INVALID");
+  return {
+    origin: GITHUB_ORIGIN,
+    base: `/${origin.repository}/releases/download/v${release}`,
+  };
+}
 
 async function readAll(
   stream: AsyncIterable<Uint8Array>,
@@ -77,11 +85,14 @@ export async function installFromOrigin(
   }
   const target = detectTarget(options.platform, options.arch);
   if (target === null) throw new BootstrapError("MANIFEST_TARGET_UNSUPPORTED");
-  const base = `/releases/${options.release}`;
+  const { origin, base } = releaseLocation(
+    options.config.origin,
+    options.release,
+  );
 
   const bytes = await readAll(
     boundedDownload({
-      origin: options.config.origin,
+      origin,
       path: `${base}/manifest.json`,
       expectedBytes: MAX_MANIFEST_BYTES,
       atMost: true,
@@ -106,7 +117,7 @@ export async function installFromOrigin(
     root: options.root,
     manifest,
     download: boundedDownload({
-      origin: options.config.origin,
+      origin,
       path: `${base}/${manifest.file}`,
       expectedBytes: manifest.size,
       fetch: options.fetch,

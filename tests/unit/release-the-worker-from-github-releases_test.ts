@@ -1,0 +1,364 @@
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import { execFile } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+import { promisify } from "node:util";
+import {
+  BootstrapError,
+  boundedDownload,
+  installFromOrigin,
+  type ReleaseConfig,
+  verifySignedManifest,
+} from "../../packages/worker-bootstrap/src/index.ts";
+import {
+  publicKeyOf,
+  releaseConfigSource,
+  releaseKeyId,
+  sha256Of,
+} from "../../packages/worker-bootstrap/scripts/release-signing.ts";
+import { signReleaseManifest } from "../../packages/worker-bootstrap/scripts/sign-release-manifest.ts";
+import { writeReleaseConfig } from "../../packages/worker-bootstrap/scripts/write-release-config.ts";
+
+const run = promisify(execFile);
+const GITHUB = "https://github.com";
+const BASE = "/MarkTripoli/bakery/releases/download/v1.2.3";
+const FILE = "bakery-worker-1.2.3-linux-x64";
+const BODY = new TextEncoder().encode("#!/bin/sh\necho bakery worker 1.2.3\n");
+const NOW = new Date("2026-12-07T00:00:00.000Z");
+const ASSET =
+  "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc?sp=r&sig=x";
+const SIGN_SCRIPT = new URL(
+  "../../packages/worker-bootstrap/scripts/sign-release-manifest.ts",
+  import.meta.url,
+).pathname;
+
+function testSigningKey() {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const pem = privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+  return { privateKey, pem, publicKey: publicKeyOf(privateKey) };
+}
+
+function network(answer: (url: string, index: number) => Response) {
+  const urls: string[] = [];
+  return {
+    urls,
+    fetch: ((url: string) => {
+      urls.push(String(url));
+      return Promise.resolve(answer(String(url), urls.length - 1));
+    }) as unknown as typeof fetch,
+  };
+}
+
+const redirect = (location: string) =>
+  new Response(null, { status: 302, headers: { location } });
+
+async function drain(iterable: AsyncIterable<Uint8Array>): Promise<number> {
+  let total = 0;
+  for await (const chunk of iterable) total += chunk.byteLength;
+  return total;
+}
+
+async function refusal(work: () => Promise<unknown>): Promise<string> {
+  try {
+    await work();
+  } catch (error) {
+    assert(error instanceof BootstrapError, `a BootstrapError, got ${error}`);
+    return error.code;
+  }
+  return "no error";
+}
+
+const download = (
+  fake: { fetch: typeof fetch },
+  path = `${BASE}/${FILE}`,
+  origin = GITHUB,
+) =>
+  drain(
+    boundedDownload({
+      origin,
+      path,
+      expectedBytes: BODY.byteLength,
+      fetch: fake.fetch,
+    })(),
+  );
+
+test("a GitHub release download follows the redirect to the release asset host and keeps its signed query", async () => {
+  for (
+    const host of [
+      "release-assets.githubusercontent.com",
+      "objects.githubusercontent.com",
+    ]
+  ) {
+    const asset =
+      `https://${host}/github-production-release-asset/1/abc?sp=r&sig=x`;
+    const fake = network((_, index) =>
+      index === 0 ? redirect(asset) : new Response(BODY)
+    );
+    assertEquals(await download(fake), BODY.byteLength);
+    assertEquals(fake.urls, [`${GITHUB}${BASE}/${FILE}`, asset]);
+  }
+});
+
+test("a GitHub release path outside /releases/download/ is refused before any request", async () => {
+  for (
+    const path of [
+      `/MarkTripoli/bakery/archive/v1.2.3/${FILE}`,
+      `/MarkTripoli/bakery/releases/latest/${FILE}`,
+      `/MarkTripoli/bakery/releases/download/1.2.3/${FILE}`,
+      `/MarkTripoli/releases/download/v1.2.3/${FILE}`,
+      `/MarkTripoli/bakery/releases/download/v1.2.3/sub/${FILE}`,
+    ]
+  ) {
+    const fake = network(() => new Response(BODY));
+    assertEquals(
+      await refusal(() => download(fake, path)),
+      "DOWNLOAD_PATH_INVALID",
+      path,
+    );
+    assertEquals(fake.urls, []);
+  }
+});
+
+test("a GitHub release redirect to any other host, scheme, port or path is refused", async () => {
+  for (
+    const location of [
+      "https://evil.example/github-production-release-asset/1/abc",
+      "http://release-assets.githubusercontent.com/github-production-release-asset/1/abc",
+      "https://release-assets.githubusercontent.com:8443/github-production-release-asset/1/abc",
+      "https://user:pass@objects.githubusercontent.com/a",
+      "https://githubusercontent.com/a",
+      "https://raw.githubusercontent.com/MarkTripoli/bakery/main/x",
+      "https://objects.githubusercontent.com/a#frag",
+      `https://objects.githubusercontent.com/a?${"x".repeat(5000)}`,
+      "/MarkTripoli/bakery/archive/x",
+    ]
+  ) {
+    const fake = network((_, index) =>
+      index === 0 ? redirect(location) : new Response(BODY)
+    );
+    assertEquals(
+      await refusal(() => download(fake)),
+      "DOWNLOAD_REDIRECT_REFUSED",
+      location,
+    );
+    assertEquals(fake.urls.length, 1);
+  }
+});
+
+test("asset hosts are only redirect targets of the GitHub origin, never an origin of their own", async () => {
+  const fake = network((_, index) =>
+    index === 0 ? redirect(ASSET) : new Response(BODY)
+  );
+  assertEquals(
+    await refusal(() =>
+      download(fake, "/releases/1.2.3/x", "https://releases.bakery.example")
+    ),
+    "DOWNLOAD_REDIRECT_REFUSED",
+  );
+  assertEquals(
+    await refusal(() =>
+      download(network(() => new Response(BODY)), "/a", "http://github.com")
+    ),
+    "DOWNLOAD_ORIGIN_INVALID",
+  );
+});
+
+test("the signing script's manifest installs from the GitHub releases layout under a baked config", async () => {
+  const key = testSigningKey();
+  const dir = await mkdtemp(join(tmpdir(), "bakery-release-"));
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-root-"));
+  try {
+    const artifact = join(dir, FILE);
+    await writeFile(artifact, BODY);
+    const out = join(dir, "manifest.json");
+    await signReleaseManifest(
+      [
+        "--release",
+        "1.2.3",
+        "--target",
+        "linux-x64",
+        "--artifact",
+        artifact,
+        "--protocol-min",
+        "2",
+        "--protocol-max",
+        "2",
+        "--state-format",
+        "1",
+        "--valid-days",
+        "90",
+        "--out",
+        out,
+      ],
+      {
+        RELEASE_MANIFEST_SIGNING_KEY: key.pem,
+        RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey,
+      },
+      NOW,
+    );
+    const manifest = await readFile(out, "utf8");
+    const configPath = join(dir, "release-config.ts");
+    await writeReleaseConfig(
+      [
+        "--repository",
+        "MarkTripoli/bakery",
+        "--protocol",
+        "2",
+        "--state-format",
+        "1",
+      ],
+      { RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey },
+      configPath,
+    );
+    const { RELEASE_CONFIG } = await import(configPath) as {
+      RELEASE_CONFIG: ReleaseConfig;
+    };
+    assertEquals(RELEASE_CONFIG, {
+      origin: { kind: "github-releases", repository: "MarkTripoli/bakery" },
+      trustRoot: [{
+        keyId: releaseKeyId(key.publicKey),
+        publicKey: key.publicKey,
+      }],
+      protocol: 2,
+      stateFormat: 1,
+    });
+    const verified = verifySignedManifest(manifest, {
+      trustRoot: RELEASE_CONFIG.trustRoot,
+      release: "1.2.3",
+      target: "linux-x64",
+      now: NOW,
+      protocol: 2,
+      stateFormat: 1,
+    });
+    assertEquals(verified.sha256, sha256Of(BODY));
+    assertEquals(verified.size, BODY.byteLength);
+    assertEquals(verified.file, FILE);
+    assertEquals(verified.expiresAt, "2027-03-07T00:00:00.000Z");
+
+    const fake = network((url) => {
+      if (url === `${GITHUB}${BASE}/manifest.json`) {
+        return redirect(`${ASSET}&f=m`);
+      }
+      if (url === `${GITHUB}${BASE}/${FILE}`) return redirect(`${ASSET}&f=b`);
+      if (url.endsWith("&f=m")) return new Response(manifest);
+      if (url.endsWith("&f=b")) return new Response(BODY);
+      return new Response("not found", { status: 404 });
+    });
+    const result = await installFromOrigin({
+      root,
+      release: "1.2.3",
+      config: RELEASE_CONFIG,
+      fetch: fake.fetch,
+      now: NOW,
+      platform: "linux",
+      arch: "x64",
+    });
+    assertEquals(result.status, "installed");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the key id is derived from the public key alone and a config can trust two keys during rotation", () => {
+  const first = testSigningKey();
+  const second = testSigningKey();
+  assertEquals(releaseKeyId(first.publicKey), releaseKeyId(first.publicKey));
+  assert(/^release-[0-9a-f]{16}$/.test(releaseKeyId(first.publicKey)));
+  assert(releaseKeyId(first.publicKey) !== releaseKeyId(second.publicKey));
+  const source = releaseConfigSource({
+    repository: "MarkTripoli/bakery",
+    publicKeys: [first.publicKey, second.publicKey],
+    protocol: 2,
+    stateFormat: 1,
+  });
+  assert(source.includes(releaseKeyId(first.publicKey)));
+  assert(source.includes(releaseKeyId(second.publicKey)));
+});
+
+test("an unconfigured repository form is refused before any request", async () => {
+  const fake = network(() => new Response(BODY));
+  for (const repository of ["MarkTripoli", "a/b/c", "../x", "MarkTripoli/.."]) {
+    assertEquals(
+      await refusal(() =>
+        installFromOrigin({
+          root: "/nonexistent",
+          release: "1.2.3",
+          config: {
+            origin: { kind: "github-releases", repository },
+            trustRoot: [],
+            protocol: 2,
+            stateFormat: 1,
+          },
+          fetch: fake.fetch,
+          now: NOW,
+          platform: "linux",
+          arch: "x64",
+        })
+      ),
+      "DOWNLOAD_ORIGIN_INVALID",
+      repository,
+    );
+  }
+  assertEquals(fake.urls, []);
+});
+
+test("the signing script refuses a key that is not the published one and never prints the key", async () => {
+  const key = testSigningKey();
+  const other = testSigningKey();
+  const dir = await mkdtemp(join(tmpdir(), "bakery-release-"));
+  try {
+    const artifact = join(dir, FILE);
+    await writeFile(artifact, BODY);
+    const failure = await run(
+      process.execPath,
+      [
+        "--experimental-transform-types",
+        "--no-warnings",
+        SIGN_SCRIPT,
+        "--release",
+        "1.2.3",
+        "--target",
+        "linux-x64",
+        "--artifact",
+        artifact,
+        "--protocol-min",
+        "2",
+        "--protocol-max",
+        "2",
+        "--state-format",
+        "1",
+        "--valid-days",
+        "90",
+        "--out",
+        join(dir, "manifest.json"),
+      ],
+      {
+        env: {
+          PATH: process.env.PATH ?? "",
+          RELEASE_MANIFEST_SIGNING_KEY: key.pem,
+          RELEASE_MANIFEST_PUBLIC_KEY: other.publicKey,
+        },
+      },
+    ).then(
+      () => undefined,
+      (error: { code: number; stdout: string; stderr: string }) => error,
+    );
+    assert(failure !== undefined, "the script must fail");
+    assertEquals(failure.code, 1);
+    assertEquals(
+      failure.stderr.trim(),
+      "The signing key does not match any key in RELEASE_MANIFEST_PUBLIC_KEY.",
+    );
+    const keyBody = key.pem.split("\n")[1];
+    assert(
+      !failure.stdout.includes(keyBody) && !failure.stderr.includes(keyBody),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

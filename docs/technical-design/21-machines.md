@@ -221,7 +221,71 @@ provenance/signatures where supported, and the bootstrap artifact. Trust-root
 rotation must be authorized by the previous root or an explicit out-of-band
 operator action.
 
-Use `deno compile` to produce platform releases that include the worker runtime.
+### Release origin and trust root
+
+The fixed release origin is the GitHub Releases page of `MarkTripoli/bakery`.
+A release build sets `RELEASE_CONFIG` to the `github-releases` origin form, so
+the bootstrap fetches
+`https://github.com/MarkTripoli/bakery/releases/download/v<release>/manifest.json`
+and then the signed file from the same folder. The downloader refuses any other
+path on github.com, any other host, and plain http (loopback http stays for
+local test releases). GitHub answers a download with a redirect to
+`release-assets.githubusercontent.com` or `objects.githubusercontent.com`; those
+two hosts, over https on the default port, are the only places a redirect may
+lead, inside the same bound of three hops, and their signed query string is
+kept. The committed `release-config.ts` stays `undefined`: only the release
+workflow writes it, with
+`packages/worker-bootstrap/scripts/write-release-config.ts`.
+
+The trust root is one Ed25519 key. Its private half exists only as the secret
+`RELEASE_MANIFEST_SIGNING_KEY` of the GitHub environment `release`, which
+only tag pushes may use. Its public half is the repository variable
+`RELEASE_MANIFEST_PUBLIC_KEY` (raw 32-byte key, base64; several keys separated
+by spaces or commas). The key id is `release-` and the first 16 hex characters
+of the SHA-256 of the raw public key, so the id never needs to be stored. The
+workflow `.github/workflows/release.yml` runs on a `v*` tag: it bakes the
+config, builds the bootstrap and the linux-x64 worker, signs the manifest with
+`sign-release-manifest.ts` (which refuses a key whose public half is not in the
+variable and never prints the key), attests build provenance for every file with
+`actions/attest-build-provenance`, and publishes the release. Anyone can check a
+file with `gh attestation verify <file> --repo MarkTripoli/bakery`; the
+attestation proves where a file was built, and the manifest signature is what
+the bootstrap trusts.
+
+What a release must ship for a target is one self-contained executable: the
+installer verifies its digest and size, stages it as `bakery-worker`, makes it
+mode 0755, points `current` at it, and the systemd unit runs
+`<root>/current/bakery-worker` with no arguments. No such build exists yet. The
+worker runs today under Node through `apps/worker/scripts/run-worker.sh`, with
+the sandbox launcher, the egress launcher and the net-guard import, and the
+installer tests use a stand-in shell script. `deno compile` of
+`apps/worker/src/main.ts` fails type checking and would drop that launch path,
+so the workflow's worker step stops the release with an error until a packaged
+worker that keeps the launch path is built and proven on a real host. The
+bootstrap file `bakery-worker-bootstrap-<release>.mjs` is the fresh-machine
+entry: `node bakery-worker-bootstrap-<release>.mjs setup --release <release>
+--server <url>`. The bundle the Bakery server serves at `/v1/worker/link.tgz`
+is built from the committed `release-config.ts`, which stays `undefined`, so
+`link` keeps using a worker already installed until the public key is
+committed there.
+
+The signing key is a PKCS#8 PEM Ed25519 private key. The owner makes it once,
+offline: `openssl genpkey -algorithm ed25519 -out release.pem`, stores it with
+`gh secret set RELEASE_MANIFEST_SIGNING_KEY --env release < release.pem`, sets
+the variable from
+`openssl pkey -in release.pem -pubout -outform DER | tail -c 32 | base64`, and
+then deletes the file.
+
+Rotating the key takes three releases. First, generate the new key and add its
+public half to `RELEASE_MANIFEST_PUBLIC_KEY` next to the old one, still signing
+with the old key, and ship a release: every bootstrap from then on trusts both.
+Second, once those bootstraps are what people run, replace the environment
+secret with the new private key and ship. Third, remove the old public key from
+the variable and ship, so new bootstraps no longer trust it. A suspected leak
+skips the wait: replace the secret and the variable at once and ship, accepting
+that older bootstraps cannot install the new release until they are replaced.
+
+A platform release includes the worker runtime in its one executable.
 Initial release targets are tested Linux glibc x64/arm64 and macOS x64/arm64;
 cross-compilation support is not a substitute for running each acceptance lane.
 Deno permissions are fixed at compile time; OS isolation still protects against

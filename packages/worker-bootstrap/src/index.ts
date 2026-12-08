@@ -93,6 +93,7 @@ export {
 } from "./probes.ts";
 export {
   installFromOrigin,
+  type GitHubReleases,
   type InstallFromOriginOptions,
   type ReleaseConfig,
 } from "./bootstrap.ts";

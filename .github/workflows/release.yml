@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PNPM_VERSION: 12.23.0
+  WORKER_PROTOCOL: "2"
+  WORKER_STATE_FORMAT: "1"
+  MANIFEST_VALID_DAYS: "90"
+
+jobs:
+  release:
+    name: release / linux-x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+      - name: Read the release from the tag
+        id: release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          release="${TAG#v}"
+          if ! [[ "$release" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[0-9A-Za-z.-]{1,32})?$ ]]; then
+            echo "Tag $TAG is not v<exact release>." >&2
+            exit 1
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+      - name: Bake the release origin and trust root into the bootstrap
+        env:
+          RELEASE_MANIFEST_PUBLIC_KEY: ${{ vars.RELEASE_MANIFEST_PUBLIC_KEY }}
+        run: >-
+          node --experimental-transform-types --no-warnings
+          packages/worker-bootstrap/scripts/write-release-config.ts
+          --repository "$GITHUB_REPOSITORY"
+          --protocol "$WORKER_PROTOCOL"
+          --state-format "$WORKER_STATE_FORMAT"
+      - name: Build the bootstrap
+        env:
+          RELEASE: ${{ steps.release.outputs.release }}
+        run: >-
+          pnpm exec esbuild packages/worker-bootstrap/src/bin.ts
+          --bundle --platform=node --format=esm --target=node22 --legal-comments=none
+          '--banner:js=#!/usr/bin/env node'
+          --outfile="dist/bakery-worker-bootstrap-$RELEASE.mjs"
+      - name: Build the worker for linux-x64
+        run: |
+          echo "No proven single-file worker build exists yet; see docs/technical-design/21-machines.md, Release origin and trust root." >&2
+          exit 1
+      - name: Sign the release manifest
+        env:
+          RELEASE: ${{ steps.release.outputs.release }}
+          RELEASE_MANIFEST_PUBLIC_KEY: ${{ vars.RELEASE_MANIFEST_PUBLIC_KEY }}
+          RELEASE_MANIFEST_SIGNING_KEY: ${{ secrets.RELEASE_MANIFEST_SIGNING_KEY }}
+        run: >-
+          node --experimental-transform-types --no-warnings
+          packages/worker-bootstrap/scripts/sign-release-manifest.ts
+          --release "$RELEASE"
+          --target linux-x64
+          --artifact "dist/bakery-worker-$RELEASE-linux-x64"
+          --protocol-min "$WORKER_PROTOCOL"
+          --protocol-max "$WORKER_PROTOCOL"
+          --state-format "$WORKER_STATE_FORMAT"
+          --valid-days "$MANIFEST_VALID_DAYS"
+          --out dist/manifest.json
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/*
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: >-
+          gh release create "$TAG" dist/*
+          --repo "$GITHUB_REPOSITORY"
+          --verify-tag
+          --title "$TAG"
+          --notes "Signed worker release $TAG. Verify provenance with: gh attestation verify <file> --repo $GITHUB_REPOSITORY"

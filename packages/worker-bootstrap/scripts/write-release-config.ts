@@ -1,0 +1,48 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import process from "node:process";
+import {
+  argument,
+  integerArgument,
+  parsePublicKeys,
+  releaseConfigSource,
+  ReleaseSigningError,
+} from "./release-signing.ts";
+
+const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+const DEFAULT_OUTPUT = join(
+  new URL("..", import.meta.url).pathname,
+  "src/release-config.ts",
+);
+
+export async function writeReleaseConfig(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+  output = DEFAULT_OUTPUT,
+): Promise<string> {
+  const repository = argument(args, "repository");
+  if (!REPOSITORY.test(repository) || repository.includes("..")) {
+    throw new ReleaseSigningError("--repository must be owner/name.");
+  }
+  const source = releaseConfigSource({
+    repository,
+    publicKeys: parsePublicKeys(env.RELEASE_MANIFEST_PUBLIC_KEY ?? ""),
+    protocol: integerArgument(args, "protocol"),
+    stateFormat: integerArgument(args, "state-format"),
+  });
+  await writeFile(output, source);
+  return source;
+}
+
+if (import.meta.main) {
+  try {
+    await writeReleaseConfig(process.argv.slice(2), process.env);
+  } catch (error) {
+    console.error(
+      error instanceof ReleaseSigningError
+        ? error.message
+        : "Writing the release config failed.",
+    );
+    process.exit(1);
+  }
+}

@@ -146,10 +146,6 @@ export async function main(
         arch: process.arch,
         hostname: hostname(),
       },
-      // Installing from the release origin needs the build's release origin
-      // and an exact release, which are owner work behind the B00.04
-      // allowlist (see release-config.ts). Until then `link` uses a worker
-      // already installed in the root and says so when there is none.
       install: async (root) => {
         let installed;
         try {
