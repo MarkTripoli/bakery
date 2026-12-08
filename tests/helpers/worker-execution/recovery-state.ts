@@ -1,4 +1,7 @@
 import * as issue39 from "./recovery-case-imports.ts";
+import { makeTempDir } from "../temp.ts";
+import { readFile, writeFile, rm } from "node:fs/promises";
+import { test } from "node:test";
 
 const {
   assertEquals,
@@ -25,176 +28,170 @@ type StateLock = issue39.StateLock;
 type WorkerSupervisor = issue39.WorkerSupervisorInstance;
 
 // Cases are imported from the issue entrypoint.
-Deno.test(
-  "command outcomes survive >25h restart and clear only after server acknowledgement",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue39-command-replay-",
+test("command outcomes survive >25h restart and clear only after server acknowledgement", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue39-command-replay-",
+  });
+  try {
+    const workerHostId = crypto.randomUUID();
+    const commandId = crypto.randomUUID();
+    const registrationPath = `${directory}/registration.json`;
+    const { registrationStore, spool } = await openRecoveryState(directory, {
+      registrationPath,
+      maxRecords: 10,
+      maxBytes: 20_000,
     });
-    try {
-      const workerHostId = crypto.randomUUID();
-      const commandId = crypto.randomUUID();
-      const registrationPath = `${directory}/registration.json`;
-      const { registrationStore, spool } = await openRecoveryState(directory, {
-        registrationPath,
-        maxRecords: 10,
-        maxBytes: 20_000,
-      });
-      await registrationStore.saveRegistered("credential", {
-        workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: crypto.randomUUID(),
-        workerSessionGeneration: "1",
-      });
-      const command = {
-        id: commandId,
-        attemptId: crypto.randomUUID(),
-        messageId: null,
-        commandType: "steer",
-        payload: { message: "unsupported" },
-        status: "delivered",
-        createdAt: new Date().toISOString(),
-      };
-      const firstSupervisorRef: { current?: WorkerSupervisor } = {};
-      const firstClient = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: (input) => {
-          const path = new URL(String(input)).pathname;
-          if (path.endsWith("/heartbeat")) {
-            queueMicrotask(() =>
-              firstSupervisorRef.current?.requestStop("TEST_FIRST")
-            );
-            return Promise.resolve(
-              heartbeatResponse(workerHostId, [command]),
-            );
-          }
-          return Promise.resolve(protocolEmptyResponse({ status: 204 }));
-        },
-      });
-      const firstSupervisor = createRecoverySupervisor(directory, {
-        client: firstClient,
-        registrationStore,
-        spool,
-        executor: createDeterministicExecutor(),
-        sleep: fastSleep,
-      });
-      firstSupervisorRef.current = firstSupervisor;
-      await firstSupervisor.run();
-      assertEquals(
-        (await registrationStore.load())?.commandOutcomes?.[commandId],
-        "rejected",
-      );
+    await registrationStore.saveRegistered("credential", {
+      workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: crypto.randomUUID(),
+      workerSessionGeneration: "1",
+    });
+    const command = {
+      id: commandId,
+      attemptId: crypto.randomUUID(),
+      messageId: null,
+      commandType: "steer",
+      payload: { message: "unsupported" },
+      status: "delivered",
+      createdAt: new Date().toISOString(),
+    };
+    const firstSupervisorRef: { current?: WorkerSupervisor } = {};
+    const firstClient = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/heartbeat")) {
+          queueMicrotask(() =>
+            firstSupervisorRef.current?.requestStop("TEST_FIRST")
+          );
+          return Promise.resolve(
+            heartbeatResponse(workerHostId, [command]),
+          );
+        }
+        return Promise.resolve(protocolEmptyResponse({ status: 204 }));
+      },
+    });
+    const firstSupervisor = createRecoverySupervisor(directory, {
+      client: firstClient,
+      registrationStore,
+      spool,
+      executor: createDeterministicExecutor(),
+      sleep: fastSleep,
+    });
+    firstSupervisorRef.current = firstSupervisor;
+    await firstSupervisor.run();
+    assertEquals(
+      (await registrationStore.load())?.commandOutcomes?.[commandId],
+      "rejected",
+    );
 
-      const oldTimestamp = new Date(
-        Date.now() - 25 * 60 * 60 * 1_000 - 1,
-      ).toISOString();
-      const staleState = JSON.parse(
-        await Deno.readTextFile(registrationPath),
-      ) as Record<string, unknown>;
-      staleState.commandOutcomeCreatedAt = { [commandId]: oldTimestamp };
-      await Deno.writeTextFile(
-        registrationPath,
-        `${JSON.stringify(staleState)}\n`,
-      );
+    const oldTimestamp = new Date(
+      Date.now() - 25 * 60 * 60 * 1_000 - 1,
+    ).toISOString();
+    const staleState = JSON.parse(
+      await readFile(registrationPath, "utf8"),
+    ) as Record<string, unknown>;
+    staleState.commandOutcomeCreatedAt = { [commandId]: oldTimestamp };
+    await writeFile(registrationPath, `${JSON.stringify(staleState)}\n`);
 
-      let replayedWithoutAck: unknown;
-      const secondSupervisorRef: { current?: WorkerSupervisor } = {};
-      const secondClient = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: (input, init) => {
-          const path = new URL(String(input)).pathname;
-          if (path.endsWith("/heartbeat")) {
-            const body = JSON.parse(String(init?.body)) as {
-              ackCommandIds?: unknown;
-              rejectedCommandIds?: unknown;
-            };
-            replayedWithoutAck = {
-              ackCommandIds: body.ackCommandIds,
-              rejectedCommandIds: body.rejectedCommandIds,
-            };
-            queueMicrotask(() =>
-              secondSupervisorRef.current?.requestStop("TEST_SECOND")
-            );
-            return Promise.resolve(heartbeatResponse(workerHostId));
-          }
-          return Promise.resolve(protocolEmptyResponse({ status: 204 }));
-        },
-      });
-      const secondSupervisor = createRecoverySupervisor(directory, {
-        client: secondClient,
-        registrationStore: new RegistrationStore(registrationPath),
-        spool,
-        executor: createDeterministicExecutor(),
-        sleep: fastSleep,
-      });
-      secondSupervisorRef.current = secondSupervisor;
-      await secondSupervisor.run();
-      assertEquals(replayedWithoutAck, {
-        ackCommandIds: [],
-        rejectedCommandIds: [commandId],
-      });
-      assertEquals(
-        (await registrationStore.load())?.commandOutcomes?.[commandId],
-        "rejected",
-      );
+    let replayedWithoutAck: unknown;
+    const secondSupervisorRef: { current?: WorkerSupervisor } = {};
+    const secondClient = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/heartbeat")) {
+          const body = JSON.parse(String(init?.body)) as {
+            ackCommandIds?: unknown;
+            rejectedCommandIds?: unknown;
+          };
+          replayedWithoutAck = {
+            ackCommandIds: body.ackCommandIds,
+            rejectedCommandIds: body.rejectedCommandIds,
+          };
+          queueMicrotask(() =>
+            secondSupervisorRef.current?.requestStop("TEST_SECOND")
+          );
+          return Promise.resolve(heartbeatResponse(workerHostId));
+        }
+        return Promise.resolve(protocolEmptyResponse({ status: 204 }));
+      },
+    });
+    const secondSupervisor = createRecoverySupervisor(directory, {
+      client: secondClient,
+      registrationStore: new RegistrationStore(registrationPath),
+      spool,
+      executor: createDeterministicExecutor(),
+      sleep: fastSleep,
+    });
+    secondSupervisorRef.current = secondSupervisor;
+    await secondSupervisor.run();
+    assertEquals(replayedWithoutAck, {
+      ackCommandIds: [],
+      rejectedCommandIds: [commandId],
+    });
+    assertEquals(
+      (await registrationStore.load())?.commandOutcomes?.[commandId],
+      "rejected",
+    );
 
-      let replayedWithAck: unknown;
-      const thirdSupervisorRef: { current?: WorkerSupervisor } = {};
-      const thirdClient = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: (input, init) => {
-          const path = new URL(String(input)).pathname;
-          if (path.endsWith("/heartbeat")) {
-            const body = JSON.parse(String(init?.body)) as {
-              ackCommandIds?: unknown;
-              rejectedCommandIds?: unknown;
-            };
-            replayedWithAck = {
-              ackCommandIds: body.ackCommandIds,
-              rejectedCommandIds: body.rejectedCommandIds,
-            };
-            queueMicrotask(() =>
-              thirdSupervisorRef.current?.requestStop("TEST_THIRD")
-            );
-            return Promise.resolve(heartbeatResponse(
-              workerHostId,
-              [],
-              [{
-                commandId,
-                status: "rejected",
-                acknowledgedAt: new Date().toISOString(),
-              }],
-            ));
-          }
-          return Promise.resolve(protocolEmptyResponse({ status: 204 }));
-        },
-      });
-      const thirdSupervisor = createRecoverySupervisor(directory, {
-        client: thirdClient,
-        registrationStore: new RegistrationStore(registrationPath),
-        spool,
-        executor: createDeterministicExecutor(),
-        sleep: fastSleep,
-      });
-      thirdSupervisorRef.current = thirdSupervisor;
-      await thirdSupervisor.run();
-      assertEquals(replayedWithAck, {
-        ackCommandIds: [],
-        rejectedCommandIds: [commandId],
-      });
-      assertEquals(
-        (await registrationStore.load())?.commandOutcomes,
-        undefined,
-      );
-    } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-);
-Deno.test("heartbeat active attempt reporting is bounded to the canonical limit", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue39-active-cap-" });
+    let replayedWithAck: unknown;
+    const thirdSupervisorRef: { current?: WorkerSupervisor } = {};
+    const thirdClient = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/heartbeat")) {
+          const body = JSON.parse(String(init?.body)) as {
+            ackCommandIds?: unknown;
+            rejectedCommandIds?: unknown;
+          };
+          replayedWithAck = {
+            ackCommandIds: body.ackCommandIds,
+            rejectedCommandIds: body.rejectedCommandIds,
+          };
+          queueMicrotask(() =>
+            thirdSupervisorRef.current?.requestStop("TEST_THIRD")
+          );
+          return Promise.resolve(heartbeatResponse(
+            workerHostId,
+            [],
+            [{
+              commandId,
+              status: "rejected",
+              acknowledgedAt: new Date().toISOString(),
+            }],
+          ));
+        }
+        return Promise.resolve(protocolEmptyResponse({ status: 204 }));
+      },
+    });
+    const thirdSupervisor = createRecoverySupervisor(directory, {
+      client: thirdClient,
+      registrationStore: new RegistrationStore(registrationPath),
+      spool,
+      executor: createDeterministicExecutor(),
+      sleep: fastSleep,
+    });
+    thirdSupervisorRef.current = thirdSupervisor;
+    await thirdSupervisor.run();
+    assertEquals(replayedWithAck, {
+      ackCommandIds: [],
+      rejectedCommandIds: [commandId],
+    });
+    assertEquals(
+      (await registrationStore.load())?.commandOutcomes,
+      undefined,
+    );
+  } finally {
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});
+test("heartbeat active attempt reporting is bounded to the canonical limit", async () => {
+  const directory = await makeTempDir({ prefix: "issue39-active-cap-" });
   try {
     const workerHostId = crypto.randomUUID();
     const registrationStore = new RegistrationStore(
@@ -258,11 +255,11 @@ Deno.test("heartbeat active attempt reporting is bounded to the canonical limit"
       heartbeatBody?.activeAttemptIds?.length,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("separate worker stores merge snapshots without dropping state", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue39-store-lock-" });
+test("separate worker stores merge snapshots without dropping state", async () => {
+  const directory = await makeTempDir({ prefix: "issue39-store-lock-" });
   try {
     const spoolPath = `${directory}/spool.json`;
     const first = await EventSpool.open({
@@ -324,11 +321,11 @@ Deno.test("separate worker stores merge snapshots without dropping state", async
     assertEquals(state?.pendingClaimKey, pendingClaimKey);
     assertEquals(state?.commandOutcomes?.[commandId], "rejected");
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("pending claim is reported before replacement-session reconciliation", async () => {
-  const directory = await Deno.makeTempDir({
+test("pending claim is reported before replacement-session reconciliation", async () => {
+  const directory = await makeTempDir({
     prefix: "issue39-pending-claim-",
   });
   try {
@@ -404,11 +401,11 @@ Deno.test("pending claim is reported before replacement-session reconciliation",
     assertEquals(heartbeatBody?.pendingClaimKey, pendingClaimKey);
     assertEquals((await store.load())?.pendingClaimKey, undefined);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 async function runRenewalRecovery(admissionPaused: boolean): Promise<void> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue39-pending-renewal-",
   });
   try {
@@ -536,15 +533,15 @@ async function runRenewalRecovery(admissionPaused: boolean): Promise<void> {
     if (admissionPaused) assertEquals(claimRequests, 0);
     assertEquals((await store.load())?.pendingRenewalKeys, undefined);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 }
-Deno.test("unpaused restart replays expired renewal before executor recovery", () =>
+test("unpaused restart replays expired renewal before executor recovery", () =>
   runRenewalRecovery(false));
-Deno.test("paused restart replays expired renewal before executor recovery", () =>
+test("paused restart replays expired renewal before executor recovery", () =>
   runRenewalRecovery(true));
-Deno.test("terminal result recovery never re-invokes the executor", async () => {
-  const directory = await Deno.makeTempDir({
+test("terminal result recovery never re-invokes the executor", async () => {
+  const directory = await makeTempDir({
     prefix: "issue39-terminal-recovery-",
   });
   try {
@@ -635,50 +632,47 @@ Deno.test("terminal result recovery never re-invokes the executor", async () => 
     assertEquals((await store.load())?.activeAssignments, undefined);
     assertEquals((await spool.records()).length, 0);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test(
-  "a paused live owner keeps the kernel state lock from being stolen",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue39-paused-lock-",
+test("a paused live owner keeps the kernel state lock from being stolen", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue39-paused-lock-",
+  });
+  const lockPath = `${directory}/worker.lock`;
+  const pausedGate = Promise.withResolvers<void>();
+  const resumedGate = Promise.withResolvers<void>();
+  const paused = pausedGate.promise;
+  const resumed = resumedGate.promise;
+  let firstLock: StateLock | undefined;
+  let secondLock: StateLock | undefined;
+  try {
+    const firstPromise = acquireStateLock(lockPath, {
+      beforePublish: async () => {
+        pausedGate.resolve();
+        await resumed;
+      },
     });
-    const lockPath = `${directory}/worker.lock`;
-    const pausedGate = Promise.withResolvers<void>();
-    const resumedGate = Promise.withResolvers<void>();
-    const paused = pausedGate.promise;
-    const resumed = resumedGate.promise;
-    let firstLock: StateLock | undefined;
-    let secondLock: StateLock | undefined;
-    try {
-      const firstPromise = acquireStateLock(lockPath, {
-        beforePublish: async () => {
-          pausedGate.resolve();
-          await resumed;
-        },
-      });
-      await paused;
-      let secondSettled = false;
-      const secondPromise = acquireStateLock(lockPath).then((lock) => {
-        secondSettled = true;
-        return lock;
-      });
-      const delay = Promise.withResolvers<void>();
-      setTimeout(delay.resolve, 25);
-      await delay.promise;
-      assertEquals(secondSettled, false);
-      resumedGate.resolve();
-      firstLock = await firstPromise;
-      assertEquals(secondSettled, false);
-      await firstLock.release();
-      firstLock = undefined;
-      secondLock = await secondPromise;
-      await secondLock.release();
-    } finally {
-      if (secondLock) await secondLock.release().catch(() => undefined);
-      if (firstLock) await firstLock.release().catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-);
+    await paused;
+    let secondSettled = false;
+    const secondPromise = acquireStateLock(lockPath).then((lock) => {
+      secondSettled = true;
+      return lock;
+    });
+    const delay = Promise.withResolvers<void>();
+    setTimeout(delay.resolve, 25);
+    await delay.promise;
+    assertEquals(secondSettled, false);
+    resumedGate.resolve();
+    firstLock = await firstPromise;
+    assertEquals(secondSettled, false);
+    await firstLock.release();
+    firstLock = undefined;
+    secondLock = await secondPromise;
+    await secondLock.release();
+  } finally {
+    if (secondLock) await secondLock.release().catch(() => undefined);
+    if (firstLock) await firstLock.release().catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});

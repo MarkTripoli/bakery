@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createStackServices,
   statusAfterRestarts,
@@ -9,6 +9,8 @@ import { writeFile, readFile, rm } from "node:fs/promises";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { text } from "node:stream/consumers";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const exits = (code: number) => ({
   status: Promise.resolve({ success: code === 0, code, signal: null }),
@@ -33,20 +35,20 @@ async function run(
   return [status.code, spawns];
 }
 
-Deno.test("a worker that exits for an agent change is started again", async () => {
+test("a worker that exits for an agent change is started again", async () => {
   assertEquals(
     await run([AGENTS_CHANGED_EXIT_CODE, AGENTS_CHANGED_EXIT_CODE, 1], 75),
     [1, 2],
   );
 });
 
-Deno.test("any other exit, another service or a stopping stack ends the run", async () => {
+test("any other exit, another service or a stopping stack ends the run", async () => {
   assertEquals(await run([1], 75), [1, 0]);
   assertEquals(await run([75], undefined), [75, 0]);
   assertEquals(await run([75], 75, true), [75, 0]);
 });
 
-Deno.test("a worker that cannot be started again ends the run with its own exit", async () => {
+test("a worker that cannot be started again ends the run with its own exit", async () => {
   const status = await statusAfterRestarts(
     exits(75),
     75,
@@ -58,7 +60,7 @@ Deno.test("a worker that cannot be started again ends the run with its own exit"
   assertEquals(status.code, 75);
 });
 
-Deno.test("only the worker service is restarted for agent changes", () => {
+test("only the worker service is restarted for agent changes", () => {
   const services = createStackServices({
     mode: "dev",
     root: `${process.cwd()}/`,
@@ -76,8 +78,8 @@ Deno.test("only the worker service is restarted for agent changes", () => {
   ]);
 });
 
-Deno.test("a running stack restarts the worker and stops cleanly on SIGTERM", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-stack-" });
+test("a running stack restarts the worker and stops cleanly on SIGTERM", async () => {
+  const directory = await makeTempDir({ prefix: "bakery-stack-" });
   try {
     const starts = `${directory}/starts`;
     const runner = new URL("../../scripts/run-stack.ts", import.meta.url).href;

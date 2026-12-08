@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   describeSeedingFault,
@@ -15,6 +15,8 @@ import {
 } from "../../packages/contracts/src/workspace-contract.ts";
 import { readFile, rm, stat } from "node:fs/promises";
 import { isNotFound } from "@bakery/config/process";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 type Pin = NonNullable<JobAssignment["contextInputs"]>[number];
 
@@ -59,7 +61,7 @@ const served = async (...texts: string[]) =>
   })));
 
 async function seed(pin: Pin, texts: string[]) {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const contextDir = join(root, "context");
   const bytes = await served(...texts);
   const seeding = await seedContext(
@@ -77,7 +79,7 @@ async function seed(pin: Pin, texts: string[]) {
   return { root, contextDir, seeding };
 }
 
-Deno.test("a folder slot writes every file of its snapshot beneath the slot, sealed with the index", async () => {
+test("a folder slot writes every file of its snapshot beneath the slot, sealed with the index", async () => {
   const files = [
     await member("docs/deep/more.txt", "more"),
     await member("docs/notes.txt", "notes"),
@@ -103,7 +105,7 @@ Deno.test("a folder slot writes every file of its snapshot beneath the slot, sea
   }
 });
 
-Deno.test("a folder whose listed files differ from its pinned manifest writes nothing", async () => {
+test("a folder whose listed files differ from its pinned manifest writes nothing", async () => {
   const pin = await folderPin([
     await member("docs/notes.txt", "notes"),
     await member("docs/other.txt", "other"),
@@ -129,7 +131,7 @@ Deno.test("a folder whose listed files differ from its pinned manifest writes no
   }
 });
 
-Deno.test("a folder slot may not name a file outside its own directory", async () => {
+test("a folder slot may not name a file outside its own directory", async () => {
   const pin = await folderPin([await member("docs/notes.txt", "notes")]);
   const { root, seeding } = await seed(
     { ...pin, files: [{ ...pin.files![0]!, path: "elsewhere/notes.txt" }] },
@@ -145,7 +147,7 @@ Deno.test("a folder slot may not name a file outside its own directory", async (
   }
 });
 
-Deno.test("a folder pin handed to the file reader is refused by its kind, not by its digest", async () => {
+test("a folder pin handed to the file reader is refused by its kind, not by its digest", async () => {
   const pin = await folderPin([await member("docs/notes.txt", "notes")]);
   const fetch = await fetcherForAttempt(() =>
     Promise.resolve([{ digest: pin.digest, contentBase64: btoa("anything") }])
@@ -153,7 +155,7 @@ Deno.test("a folder pin handed to the file reader is refused by its kind, not by
   assertThrows(() => fetch(pin), Error, "input docs is a folder");
 });
 
-Deno.test("only the files of one folder may share a slot", () => {
+test("only the files of one folder may share a slot", () => {
   const entry = (path: string, inFolder?: boolean) => ({
     slot: "docs",
     path,

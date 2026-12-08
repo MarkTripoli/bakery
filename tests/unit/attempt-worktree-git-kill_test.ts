@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   defaultGitSpawn,
   type GitChild,
@@ -7,6 +7,8 @@ import {
 } from "../../apps/worker/src/attempt-worktree.ts";
 import { readFile, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 // `git()` stopped a child with SIGTERM alone and then waited for it to exit. A
 // child that traps SIGTERM was never stopped, so the call, and `addWorktree`
@@ -39,14 +41,14 @@ function fakeChild(options: { exitsOn?: "SIGTERM" | "SIGKILL" } = {}) {
 
 const limits = { killGraceMs: 60, exitWaitMs: 80 };
 
-Deno.test("a child that exits on SIGTERM is not sent SIGKILL", async () => {
+test("a child that exits on SIGTERM is not sent SIGKILL", async () => {
   const { spawn, sent } = fakeChild({ exitsOn: "SIGTERM" });
   const result = await runGit(spawn, "git", "/", [], 20, undefined, limits);
   assertEquals(result, { code: -1, stdout: "", stderr: "git deadline" });
   assertEquals(sent.map((entry) => entry.signal), ["SIGTERM"]);
 });
 
-Deno.test("a child that ignores SIGTERM is sent SIGKILL after the grace period", async () => {
+test("a child that ignores SIGTERM is sent SIGKILL after the grace period", async () => {
   const { spawn, sent } = fakeChild({ exitsOn: "SIGKILL" });
   const started = performance.now();
   const result = await runGit(spawn, "git", "/", [], 20, undefined, limits);
@@ -64,7 +66,7 @@ Deno.test("a child that ignores SIGTERM is sent SIGKILL after the grace period",
   assert(elapsed < 1000, `took ${elapsed}ms`);
 });
 
-Deno.test("a child that cannot be killed is waited for only a bounded time", async () => {
+test("a child that cannot be killed is waited for only a bounded time", async () => {
   const { spawn, sent } = fakeChild();
   const started = performance.now();
   const result = await runGit(spawn, "git", "/", [], 20, undefined, limits);
@@ -79,7 +81,7 @@ Deno.test("a child that cannot be killed is waited for only a bounded time", asy
   assert(elapsed < 1500, `${elapsed}ms: the wait for exit must be bounded`);
 });
 
-Deno.test("an abort signal stops the child the same way and reports aborted", async () => {
+test("an abort signal stops the child the same way and reports aborted", async () => {
   const { spawn, sent } = fakeChild({ exitsOn: "SIGKILL" });
   const controller = new AbortController();
   const pending = runGit(
@@ -96,7 +98,7 @@ Deno.test("an abort signal stops the child the same way and reports aborted", as
   assertEquals(sent.map((entry) => entry.signal), ["SIGTERM", "SIGKILL"]);
 });
 
-Deno.test("a signal that is already aborted stops the child at once", async () => {
+test("a signal that is already aborted stops the child at once", async () => {
   const { spawn, sent } = fakeChild({ exitsOn: "SIGTERM" });
   const result = await runGit(
     spawn,
@@ -111,7 +113,7 @@ Deno.test("a signal that is already aborted stops the child at once", async () =
   assertEquals(sent.map((entry) => entry.signal), ["SIGTERM"]);
 });
 
-Deno.test("a child that finishes in time returns its output and is never signalled", async () => {
+test("a child that finishes in time returns its output and is never signalled", async () => {
   const { spawn, sent, finish } = fakeChild();
   const pending = runGit(spawn, "git", "/", [], 60_000, undefined, limits);
   finish({ code: 0, stdout: text("out"), stderr: text("err") });
@@ -119,7 +121,7 @@ Deno.test("a child that finishes in time returns its output and is never signall
   assertEquals(sent, []);
 });
 
-Deno.test("a failure to start is thrown, not turned into a deadline", async () => {
+test("a failure to start is thrown, not turned into a deadline", async () => {
   const spawn: GitSpawn = () => ({
     kill: () => {},
     output: () => Promise.reject(new Error("spawn failed")),
@@ -131,7 +133,7 @@ Deno.test("a failure to start is thrown, not turned into a deadline", async () =
   );
 });
 
-Deno.test("a kill that throws because the process is already gone changes nothing", async () => {
+test("a kill that throws because the process is already gone changes nothing", async () => {
   let finish!: (output: Output) => void;
   const exited = new Promise<Output>((resolve) => {
     finish = resolve;
@@ -178,7 +180,7 @@ async function leftRunning(work: () => Promise<unknown>): Promise<number> {
   }
 }
 
-Deno.test("no timer is left running by any way a call can end", async () => {
+test("no timer is left running by any way a call can end", async () => {
   const scenarios: Record<string, () => Promise<unknown>> = {
     "finishes in time": () => {
       const { spawn, finish } = fakeChild();
@@ -243,8 +245,8 @@ function alive(pid: string): boolean {
     0;
 }
 
-Deno.test("a real child that traps SIGTERM is killed and the call returns", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "git-kill-" });
+test("a real child that traps SIGTERM is killed and the call returns", async () => {
+  const dir = await makeTempDir({ prefix: "git-kill-" });
   const script =
     `process.on("SIGTERM", () => {}); require("fs").writeFileSync("pid", String(process.pid)); setInterval(() => {}, 1000);`;
   const controller = new AbortController();

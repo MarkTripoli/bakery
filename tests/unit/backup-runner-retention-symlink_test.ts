@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { pruneLocal } from "../../scripts/deploy/backup-runner/offsite.ts";
 import {
   rm,
@@ -8,6 +8,8 @@ import {
   readdir,
   readFile,
 } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const set = (stamp: string, n = 1) =>
   `${stamp}-00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -16,7 +18,7 @@ const N2 = set("20260201T030000Z", 2);
 const N3 = set("20261119T030000Z", 3);
 
 async function withTemp<T>(run: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-runner-offsite-" });
+  const dir = await makeTempDir({ prefix: "bakery-runner-offsite-" });
   try {
     return await run(dir);
   } finally {
@@ -24,7 +26,7 @@ async function withTemp<T>(run: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
-Deno.test("local retention removes expired set directories only", async () => {
+test("local retention removes expired set directories only", async () => {
   await withTemp(async (root) => {
     const backups = `${root}/backups`;
     await mkdir(backups);

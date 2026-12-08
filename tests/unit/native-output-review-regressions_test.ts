@@ -1,5 +1,5 @@
 import { publicationAuthorityForAssignment } from "../../apps/worker/src/supervisor-recovery.ts";
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
 import {
   EventSpool,
@@ -25,6 +25,8 @@ import type {
 } from "../../apps/worker/src/types.ts";
 import type { ActiveAssignment } from "../../apps/worker/src/supervisor-support.ts";
 import { rm, readFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 const encoder = new TextEncoder();
 
 function binding(a: ReturnType<typeof localAssignment>): WorkerOutputBinding {
@@ -52,7 +54,7 @@ function binding(a: ReturnType<typeof localAssignment>): WorkerOutputBinding {
   };
 }
 async function fixture(maxBytes = 1024 * 1024) {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-native-review-regression-",
   });
   const a = localAssignment();
@@ -76,7 +78,7 @@ async function fixture(maxBytes = 1024 * 1024) {
   };
   return { directory, a, spool, b, options };
 }
-Deno.test("review: alternating channels retain observed order", async () => {
+test("review: alternating channels retain observed order", async () => {
   const f = await fixture();
   try {
     const c = new NativeOutputCapture(f.options);
@@ -96,7 +98,7 @@ Deno.test("review: alternating channels retain observed order", async () => {
     await rm(f.directory, { recursive: true });
   }
 });
-Deno.test("review: lifecycle append cannot consume reserved result capacity", async () => {
+test("review: lifecycle append cannot consume reserved result capacity", async () => {
   const f = await fixture(100000);
   try {
     try {
@@ -130,7 +132,7 @@ Deno.test("review: lifecycle append cannot consume reserved result capacity", as
     await rm(f.directory, { recursive: true });
   }
 });
-Deno.test("review: capture stops admission when authority disappears while waiting for ACK", async () => {
+test("review: capture stops admission when authority disappears while waiting for ACK", async () => {
   const f = await fixture();
   let active = true;
   try {
@@ -268,7 +270,7 @@ async function cancellation(capturesNativeOutput: boolean, revoke = false) {
     await rm(f.directory, { recursive: true });
   }
 }
-Deno.test("review: native output does not suppress confirmed cancellation cleanup", async () => {
+test("review: native output does not suppress confirmed cancellation cleanup", async () => {
   const control = await cancellation(false);
   const native = await cancellation(true);
   assertEquals(control.cleanupRequests, 1);
@@ -283,7 +285,7 @@ Deno.test("review: native output does not suppress confirmed cancellation cleanu
   assertEquals(revoked.fatal, []);
 });
 
-Deno.test("review: terminal sanitization cannot reconstruct a configured secret on disk", async () => {
+test("review: terminal sanitization cannot reconstruct a configured secret on disk", async () => {
   const f = await fixture();
   try {
     const c = new NativeOutputCapture({
@@ -299,7 +301,7 @@ Deno.test("review: terminal sanitization cannot reconstruct a configured secret 
   }
 });
 
-Deno.test("review: close requires current heartbeat and unexpired publication authority", async () => {
+test("review: close requires current heartbeat and unexpired publication authority", async () => {
   const f = await fixture();
   try {
     let calls = 0;
@@ -359,7 +361,7 @@ Deno.test("review: close requires current heartbeat and unexpired publication au
   }
 });
 
-Deno.test("normalized split secrets stay absent across controls, markup, UTF-8 and alternating observations", async () => {
+test("normalized split secrets stay absent across controls, markup, UTF-8 and alternating observations", async () => {
   const f = await fixture();
   try {
     const secret = "synthetic-🔐-secret";
@@ -411,7 +413,7 @@ Deno.test("normalized split secrets stay absent across controls, markup, UTF-8 a
   }
 });
 
-Deno.test("deferred normalization preserves stdout stderr stdout admission rather than channel grouping", async () => {
+test("deferred normalization preserves stdout stderr stdout admission rather than channel grouping", async () => {
   const f = await fixture();
   try {
     const c = new NativeOutputCapture({
@@ -435,7 +437,7 @@ Deno.test("deferred normalization preserves stdout stderr stdout admission rathe
   }
 });
 
-Deno.test("all attempts retain byte and record reservations across lifecycle status and result admission", async () => {
+test("all attempts retain byte and record reservations across lifecycle status and result admission", async () => {
   for (const maxBytes of [240_000, 1024 * 1024]) {
     const f = await fixture(maxBytes);
     try {
@@ -485,7 +487,7 @@ Deno.test("all attempts retain byte and record reservations across lifecycle sta
   }
 });
 
-Deno.test("close rechecks each authority boundary and publishes only the accepted tuple", async () => {
+test("close rechecks each authority boundary and publishes only the accepted tuple", async () => {
   for (
     const missing of [
       "session",
@@ -578,7 +580,7 @@ Deno.test("close rechecks each authority boundary and publishes only the accepte
   }
 });
 
-Deno.test("close admission losing authority inside the spool mutation fails without a fatal capture error", async () => {
+test("close admission losing authority inside the spool mutation fails without a fatal capture error", async () => {
   const f = await fixture();
   try {
     let reads = 0;
@@ -593,7 +595,7 @@ Deno.test("close admission losing authority inside the spool mutation fails with
   }
 });
 
-Deno.test("result admission reports lost authority after concurrent attempt retirement", async () => {
+test("result admission reports lost authority after concurrent attempt retirement", async () => {
   const f = await fixture();
   try {
     await f.spool.discardAttempt(f.a.attemptId);
@@ -613,7 +615,7 @@ Deno.test("result admission reports lost authority after concurrent attempt reti
   }
 });
 
-Deno.test("display saturation records reserved truncation while bounded ACK drain preserves terminal capacity", async () => {
+test("display saturation records reserved truncation while bounded ACK drain preserves terminal capacity", async () => {
   const f = await fixture();
   try {
     let displayBytes = 0;
@@ -670,7 +672,7 @@ Deno.test("display saturation records reserved truncation while bounded ACK drai
 });
 
 for (const split of [false, true]) {
-  Deno.test(`JSON-escaped secret is redacted in stream-json output (${split ? "split across chunks" : "whole"})`, async () => {
+  test(`JSON-escaped secret is redacted in stream-json output (${split ? "split across chunks" : "whole"})`, async () => {
     const f = await fixture();
     try {
       const secret = 'a"b\\c-é-Zq81xPLm47';
@@ -700,7 +702,7 @@ for (const split of [false, true]) {
   });
 }
 
-Deno.test("finish with leaveOpen flushes output and persists no close", async () => {
+test("finish with leaveOpen flushes output and persists no close", async () => {
   const f = await fixture();
   try {
     const c = new NativeOutputCapture(f.options);
@@ -717,7 +719,7 @@ Deno.test("finish with leaveOpen flushes output and persists no close", async ()
   }
 });
 
-Deno.test("finish without leaveOpen persists the close", async () => {
+test("finish without leaveOpen persists the close", async () => {
   const f = await fixture();
   try {
     const c = new NativeOutputCapture(f.options);

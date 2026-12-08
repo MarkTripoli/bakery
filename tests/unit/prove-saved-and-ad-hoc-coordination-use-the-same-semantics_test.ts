@@ -5,9 +5,11 @@ import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/wo
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import {
   coordinationOriginKey,
+  coordinationPlanDigest,
   CoordinationPlanOriginSchema,
   CoordinationPlanSpecSchema,
   projectLaneStatuses,
+  resolveCoordinationPlan,
   SPLIT_FACT_KIND,
   SplitFactSchema,
   validateCoordinationStructure,
@@ -61,6 +63,32 @@ test("the lowering turns a parallel node into the spec an ad hoc request would s
   assertEquals(
     validateCoordinationStructure(CoordinationPlanSpecSchema.parse(mapped)),
     [],
+  );
+});
+
+test("a lowered workflow and the same ad hoc request have one plan digest and one digest per lane", async () => {
+  const aliases = fourLaneSpec().lanes.map((lane) => lane.repositoryAlias);
+  const repositories = aliases.map((alias) =>
+    [alias, [{ repositoryId: crypto.randomUUID(), role: alias }]] as const
+  );
+  const everywhere = {
+    aliases: new Map(repositories),
+    applicationRepositoryIds: new Set(
+      repositories.map(([, [candidate]]) => candidate.repositoryId),
+    ),
+    linkedRepositoryIds: null,
+  };
+  const digests = async (input: unknown) => {
+    const spec = CoordinationPlanSpecSchema.parse(input);
+    const lanes = await resolveCoordinationPlan(spec, everywhere);
+    return [
+      await coordinationPlanDigest(spec),
+      ...lanes.map((lane) => lane.laneDigest),
+    ];
+  };
+  assertEquals(
+    await digests(lowerParallelNode(await node())),
+    await digests(fourLaneSpec()),
   );
 });
 
