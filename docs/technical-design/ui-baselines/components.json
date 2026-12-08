@@ -23195,8 +23195,7 @@
         ]
       },
       "variants": [
-        "start",
-        "end"
+        "default"
       ],
       "states": [
         "open",
@@ -23225,10 +23224,9 @@
       "requiredCases": [
         {
           "id": "contract",
-          "description": "Open, narrowest and minimized panels, one marked as needing the person.",
+          "description": "Open, narrowest, widest and minimized panels, one marked as needing the person.",
           "variants": [
-            "start",
-            "end"
+            "default"
           ],
           "states": [
             "open",

@@ -34,8 +34,8 @@ export function useBesideContent(pane: PaneName): boolean {
   );
 }
 
-export function paneInlineSize(size: PaneSize): string {
-  return `calc(var(--ui-scale) * ${size.width}rem)`;
+export function paneInlineSize(pane: PaneName, size: PaneSize): string {
+  return `calc(var(--ui-scale) * ${resizedPane(pane, size.width).width}rem)`;
 }
 
 export function PaneHandle(
@@ -47,12 +47,14 @@ export function PaneHandle(
     size: PaneSize;
   },
 ) {
+  const { width } = resizedPane(pane, size.width);
+
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const handle = event.currentTarget;
     const growth = growthOf(handle, side);
     const unit = remInPixels(handle);
     const from = event.clientX;
-    const start = size.width;
+    const start = width;
     handle.setPointerCapture(event.pointerId);
     const move = (next: globalThis.PointerEvent) =>
       onSizeChange(
@@ -71,7 +73,7 @@ export function PaneHandle(
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = paneAfterKey(
       pane,
-      size,
+      { width, minimized: size.minimized },
       event.key,
       growthOf(event.currentTarget, side),
     );
@@ -90,7 +92,7 @@ export function PaneHandle(
       aria-orientation="vertical"
       aria-valuemax={paneLimits[pane].max}
       aria-valuemin={paneLimits[pane].min}
-      aria-valuenow={size.width}
+      aria-valuenow={width}
       className="ui-side-panel__handle"
       data-side={side}
       onKeyDown={press}

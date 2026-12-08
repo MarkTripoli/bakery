@@ -10,6 +10,7 @@ import {
   initialPaneSize,
   type PaneName,
   type PaneSize,
+  resizedPane,
 } from "../foundations/pane-size.ts";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../glass.css";
@@ -19,8 +20,7 @@ export type SidePanelProps =
   & {
     children: ReactNode;
     heading?: ReactNode;
-    pane: PaneName;
-    side: "start" | "end";
+    pane: Exclude<PaneName, "nav">;
     size?: PaneSize;
     onSizeChange: (size: PaneSize) => void;
     needsYou?: string;
@@ -40,19 +40,16 @@ export function SidePanel(
     needsYou,
     onSizeChange,
     pane,
-    side,
     size = initialPaneSize(pane),
     ...props
   }: SidePanelProps,
 ) {
   const beside = useBesideContent(pane);
-  const { width } = size;
+  const { width } = resizedPane(pane, size.width);
   const minimized = beside && size.minimized;
   const action = minimized ? labels.show : labels.minimize;
   const marked = minimized && needsYou !== undefined;
-  const chevron = (side === "start") === minimized
-    ? "chevron-right"
-    : "chevron-left";
+  const chevron = minimized ? "chevron-left" : "chevron-right";
 
   const toggle = beside && (
     <span className="ui-side-panel__toggle">
@@ -77,17 +74,16 @@ export function SidePanel(
       className="ui-side-panel"
       data-state={!beside ? "stacked" : minimized ? "minimized" : "open"}
       data-ui-component="sidePanel"
-      data-variant={side}
+      data-variant="default"
       style={beside && !minimized
-        ? { inlineSize: paneInlineSize(size) }
+        ? { inlineSize: paneInlineSize(pane, size) }
         : undefined}
     >
       <div className="ui-side-panel__bar">
-        {side === "start" ? toggle : null}
         {minimized || !heading
           ? null
           : <div className="ui-side-panel__heading">{heading}</div>}
-        {side === "end" ? toggle : null}
+        {toggle}
       </div>
       <div className="ui-side-panel__body" hidden={minimized}>{children}</div>
       {beside && !minimized
@@ -96,7 +92,7 @@ export function SidePanel(
             label={labels.resize}
             onSizeChange={onSizeChange}
             pane={pane}
-            side={side}
+            side="end"
             size={size}
           />
         )

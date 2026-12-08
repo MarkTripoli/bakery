@@ -39719,7 +39719,6 @@ export const clientManifest = {
                 "enum": [
                   "nav",
                   "rail",
-                  "bench",
                   "panels"
                 ],
                 "description": "Which resizable side panel this is: the navigation, the page rail or the canvas panels."

@@ -139,7 +139,7 @@ export function AppShell(
                 ? "open"
                 : undefined}
               style={resizable && !resizable.size.minimized
-                ? { inlineSize: paneInlineSize(resizable.size) }
+                ? { inlineSize: paneInlineSize("nav", resizable.size) }
                 : undefined}
             >
               {skipLink}

@@ -44003,7 +44003,7 @@ const transportSchemas = {
         "minimized"
       ],
       "fieldTypes": {
-        "pane": "enum(nav|rail|bench|panels)",
+        "pane": "enum(nav|rail|panels)",
         "width": "number",
         "minimized": "boolean"
       },
