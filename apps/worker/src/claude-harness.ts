@@ -109,6 +109,7 @@ import type {
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
+import { quotaResetDetail } from "../../../packages/contracts/src/quota-reset.ts";
 import {
   type AccountHomeFor,
   type AccountHomes,
@@ -1688,7 +1689,7 @@ async function executeClaudeHarness(
         "quota_exceeded",
         `The Claude Code provider reported exhausted quota or rate limit.${
           quota.rateLimitType ? ` rate_limit_type=${quota.rateLimitType}` : ""
-        }${quota.resetsAt !== null ? ` resets_at=${quota.resetsAt}` : ""}`,
+        }${quotaResetDetail(quota.resetsAt)}`,
         429,
         false,
         parser.state.apiRetryEvents,
@@ -2051,7 +2052,9 @@ async function runClaudeFreeform(
     ) {
       return claudeHarnessFault(
         "quota_exceeded",
-        "The Claude Code provider reported exhausted quota or rate limit.",
+        `The Claude Code provider reported exhausted quota or rate limit.${
+          quotaResetDetail(quota.resetsAt)
+        }`,
         429,
         false,
         parser.state.apiRetryEvents,

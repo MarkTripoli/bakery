@@ -25,6 +25,7 @@ const {
   O_EXCL,
   O_NOFOLLOW,
   O_RDONLY,
+  O_SYNC,
   O_WRONLY,
 } = constants;
 const TEMP_NAME = /^\.bakery-tmp-[0-9a-f-]{36}$/;
@@ -73,6 +74,19 @@ function isNotFound(error: unknown): boolean {
 }
 function isExists(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "EEXIST";
+}
+function isDeniedByNodePermissions(error: unknown): boolean {
+  return error instanceof Error && "code" in error &&
+    error.code === "ERR_ACCESS_DENIED";
+}
+async function syncDirectoryWhereNodeAllows(
+  handle: Awaited<ReturnType<typeof open>>,
+): Promise<void> {
+  try {
+    await handle.sync();
+  } catch (error) {
+    if (!isDeniedByNodePermissions(error)) throw error;
+  }
 }
 function mode(stat: { mode: number }): number {
   return stat.mode & 0o777;
@@ -324,7 +338,7 @@ export class SkillFileStore implements SkillObjectStore {
     try {
       temporary = await open(
         temp,
-        O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW,
+        O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_SYNC,
         0o600,
       );
       let written = 0;
@@ -332,7 +346,6 @@ export class SkillFileStore implements SkillObjectStore {
         const result = await temporary.write(content.subarray(written));
         written += result.bytesWritten;
       }
-      await temporary.sync();
       const temporaryStat = await temporary.stat();
       if (
         !temporaryStat.isFile() || temporaryStat.uid !== this.#uid ||
@@ -386,7 +399,7 @@ export class SkillFileStore implements SkillObjectStore {
       await unlink(temp);
       const directory = await openPrivateDirectory(parent, this.#uid);
       try {
-        await directory.handle.sync();
+        await syncDirectoryWhereNodeAllows(directory.handle);
       } finally {
         await directory.handle.close();
       }
@@ -563,7 +576,7 @@ export class SkillFileStore implements SkillObjectStore {
       if (!sameIdentity(parentIdentity, directory.identity)) {
         fail("SKILL_FILE_PARENT_CHANGED");
       }
-      await directory.handle.sync();
+      await syncDirectoryWhereNodeAllows(directory.handle);
     } finally {
       await directory.handle.close();
     }

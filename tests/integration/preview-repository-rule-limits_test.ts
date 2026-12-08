@@ -396,6 +396,63 @@ Deno.test("parallel previews of one organization never starve another organizati
   }
 });
 
+type PlanNode = {
+  "Relation Name"?: string;
+  "Actual Rows": number;
+  "Actual Loops": number;
+  "Rows Removed by Filter"?: number;
+  "Rows Removed by Join Filter"?: number;
+  Plans?: PlanNode[];
+};
+
+const planNodes = (node: PlanNode): PlanNode[] => [
+  node,
+  ...(node.Plans ?? []).flatMap(planNodes),
+];
+
+Deno.test("a page scan on stale statistics reads only its own profiles", async () => {
+  const f = await openRepositoryRulesFixture();
+  try {
+    for (const table of ["repositories", "repository_profiles"]) {
+      await f.owner.unsafe(
+        `alter table bakery.${table} set (autovacuum_enabled = false)`,
+      );
+    }
+    await seedBulkRepositories(f, f.organizationBId, 50, "other");
+    await seedBulkProfiles(f, f.organizationBId, heavyConfig(30));
+    await f.owner`analyze bakery.repositories`;
+    await f.owner`analyze bakery.repository_profiles`;
+    await seedBulkRepositories(f, f.organizationAId, 3 * PREVIEW_BATCH_SIZE);
+    await seedBulkProfiles(f, f.organizationAId, heavyConfig(30));
+    const [explained] = await f.owner.unsafe(
+      `explain (analyze, format json) ${SCAN_SQL}`,
+      [f.organizationAId, null, PREVIEW_BATCH_SIZE, []],
+    );
+    const nodes = planNodes(explained["QUERY PLAN"][0].Plan);
+    const examined = nodes
+      .filter((node) => node["Relation Name"] === "repository_profiles")
+      .reduce(
+        (total, node) =>
+          total +
+          node["Actual Loops"] *
+            (node["Actual Rows"] + (node["Rows Removed by Filter"] ?? 0)),
+        0,
+      );
+    const discarded = nodes.reduce(
+      (total, node) =>
+        total +
+        node["Actual Loops"] * (node["Rows Removed by Join Filter"] ?? 0),
+      0,
+    );
+    assert(
+      examined <= PREVIEW_BATCH_SIZE && discarded === 0,
+      `examined ${examined} profiles, discarded ${discarded} joined rows`,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
 Deno.test("a preview reads one snapshot even when a publication commits mid-scan", async () => {
   const f = await openRepositoryRulesFixture();
   const { send, organizationAId } = f;

@@ -89,62 +89,18 @@ function denoBinary(): string {
 function serverLauncher(name: string): string {
   return new URL(`../infra/server-exec/${name}`, import.meta.url).pathname;
 }
-const permissions = lane === "native" ? ["--allow-all"] : [
-  "--allow-read",
-  "--allow-env",
-  ...(lane === "unit"
-    ? [
-      "--allow-write",
-    ]
-    : []),
-  // What each lane may spawn is decided in scripts/ci/lane-allow-run.ts, where
-  // a test pins every list (#259).
-  ...allowRunFlags(lane, {
-    execPath: denoBinary(),
-    serverLauncher,
-    workerLaunchers: [
-      new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,
-      new URL("../infra/exec-boundary/launch.sh", import.meta.url).pathname,
-    ],
-    typescriptCompiler: installedTypescriptCompiler(),
-    providerRealCli:
-      (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0,
-  }),
-  // Provider conformance runs fixtures only: no --allow-net, so a stray network
-  // call fails the lane.
-  ...(lane === "provider"
-    ? [
-      `--allow-write=${temporaryDirectory}`,
-      "--allow-sys=uid",
-    ]
-    : []),
-  // Owner opt-in only (BAKERY_PROVIDER_REAL_CLI): a real harness CLI needs to
-  // reach its model provider. CI never sets the variable.
-  ...(lane === "provider" &&
-      (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0
-    ? ["--allow-net"]
-    : []),
-  ...(lane === "contract" ? [`--allow-write=${temporaryDirectory}`] : []),
-  ...(lane === "recovery"
-    ? ["--allow-write"]
-    : lane === "security"
-    ? [`--allow-write=${temporaryDirectory},/var/tmp`]
-    : lane === "integration" || lane === "rails"
-    ? [`--allow-write=${temporaryDirectory}`]
-    : []),
-  ...(lane === "contract" ? ["--allow-sys=statfs"] : []),
-  ...(lane === "integration" || lane === "security"
-    ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]
-    : lane === "unit"
-    ? ["--allow-sys=uid,statfs,osRelease"]
-    : lane === "rails" || lane === "recovery"
-    ? ["--allow-sys=uid,statfs"]
-    : []),
-  ...(lane === "contract" || lane === "integration" || lane === "recovery" ||
-      lane === "security"
-    ? ["--allow-net"]
-    : []),
-];
+const providerRealCli =
+  (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0;
+const runFlags = lane === "native" ? ["--allow-run"] : allowRunFlags(lane, {
+  execPath: denoBinary(),
+  serverLauncher,
+  workerLaunchers: [
+    new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,
+    new URL("../infra/exec-boundary/launch.sh", import.meta.url).pathname,
+  ],
+  typescriptCompiler: installedTypescriptCompiler(),
+  providerRealCli,
+});
 
 // Test temp dirs (#242). On the rig host /tmp is RAM-backed, and suites that
 // leaked `bakery-*` dirs filled it. Every lane preloads a wrapper that removes
@@ -278,32 +234,18 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
 // #229: the lane's --allow-run is resolved against the PATH this process
 // started with, and a bare `git` against the PATH of the moment it is spawned.
 // A refused spawn reports both, so the test process is told what they were.
-const allowRunFlag = permissions.find((flag) =>
+const allowRunFlag = runFlags.find((flag) =>
   flag === "--allow-run" || flag.startsWith("--allow-run=")
 );
-const laneAllowRun = lane === "native"
-  ? "(all)"
-  : allowRunFlag === undefined
+const laneAllowRun = allowRunFlag === undefined
   ? "(none)"
   : allowRunFlag === "--allow-run"
   ? "(all)"
   : allowRunFlag.slice("--allow-run=".length);
 
-const NODE_RUNNER_LANES = [
-  "native",
-  "security",
-  "provider",
-  "contract",
-  "unit",
-  "rails",
-  "connected",
-  "recovery",
-  "e2e",
-  "r2",
-];
 const NET_GUARDED_LANES = ["provider", "rails", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
-    !permissions.some((flag) => flag.startsWith("--allow-net"))
+    !(lane === "provider" && providerRealCli)
   ? "(none)"
   : "(all)";
 const STACK_TEST_TIMEOUT_MS = 600_000;
@@ -312,36 +254,30 @@ const TEMP_CLEANUP_PRELOAD = "tests/helpers/temp-cleanup-preload.ts";
 const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
 );
-const runsOnNode = NODE_RUNNER_LANES.includes(lane) ||
-  requestedLane === "load";
-const [program, programArguments] = runsOnNode
-  ? [process.versions.deno === undefined ? process.execPath : "node", [
-    "scripts/node-test/run.mjs",
-    `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
-    `--preload=${TEMP_CLEANUP_PRELOAD}`,
-    ...(lane === "unit" ? ["--progress", "--compile-cache"] : []),
-    ...(lane === "recovery" || requestedLane === "load" ? ["--progress"] : []),
-    ...(requestedLane === "load" ? ["--expose-gc"] : []),
-    ...(lane === "security" || lane === "recovery" || requestedLane === "load"
-      ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
-      : []),
-    ...(lane === "e2e"
-      ? [
-        "--progress",
-        `--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
-        `--idle-ms=${STACK_FILE_TIMEOUT_MS}`,
-        `--test-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
-      ]
-      : []),
-    ...nodeRunnerFiles,
-  ]]
-  : [denoBinary(), [
-    "test",
-    "--preload",
-    TEMP_CLEANUP_PRELOAD,
-    ...permissions,
-    ...paths,
-  ]];
+const program = process.versions.deno === undefined ? process.execPath : "node";
+const programArguments = [
+  "scripts/node-test/run.mjs",
+  `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
+  `--preload=${TEMP_CLEANUP_PRELOAD}`,
+  ...(lane === "unit" || lane === "integration" ? ["--compile-cache"] : []),
+  ...(requestedLane === "integration"
+    ? [`--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`]
+    : []),
+  ...(["unit", "recovery", "integration"].includes(lane) ? ["--progress"] : []),
+  ...(requestedLane === "load" ? ["--expose-gc"] : []),
+  ...(lane === "security" || lane === "recovery" || lane === "integration"
+    ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
+    : []),
+  ...(lane === "e2e"
+    ? [
+      "--progress",
+      `--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
+      `--idle-ms=${STACK_FILE_TIMEOUT_MS}`,
+      `--test-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
+    ]
+    : []),
+  ...nodeRunnerFiles,
+];
 const startupPath = process.env.PATH ?? "";
 const lanePath = {
   BAKERY_TEST_STARTUP_PATH: startupPath,

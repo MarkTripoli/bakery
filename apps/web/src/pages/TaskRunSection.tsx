@@ -55,6 +55,7 @@ import {
   runFileCheckLine,
   stepLabels,
   stepPhrase,
+  quotaFailureWords,
   stepTimelineEvents,
   stepTitle,
   stepTitleAmong,
@@ -611,6 +612,12 @@ export function TaskRunSection(
     failure.problem.status === 403;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
+  const formatRowTime = (iso: string) =>
+    formatDate(new Date(iso), locale, {
+      timeZone,
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
   let seatWaitSentence: ReactNode = null;
   let saidUnderHeading: string | undefined;
   const restartOffer = startRun === undefined || runOfferingTries === runId
@@ -788,6 +795,7 @@ export function TaskRunSection(
             status: current.status,
             seatLimitStop: current.seatLimitStop === true,
             fixesSetup,
+            formatTime: formatRowTime,
           },
           steps.data?.items ?? [],
           content,
@@ -884,12 +892,6 @@ export function TaskRunSection(
     live: run.data !== undefined &&
       !["completed", "failed", "canceled"].includes(run.data.status),
   });
-  const formatRowTime = (iso: string) =>
-    formatDate(new Date(iso), locale, {
-      timeZone,
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
   const activityEvents = runActivityEvents(
     activity,
     steps.data?.items ?? [],
@@ -1560,7 +1562,7 @@ export function TaskRunSection(
                             ),
                             t,
                             undefined,
-                            undefined,
+                            formatRowTime,
                             undefined,
                             lapsed?.id,
                             { fixesSetup, saidAbove: saidUnderHeading },
@@ -1589,6 +1591,15 @@ export function TaskRunSection(
                                 steps.data?.items.find((step) =>
                                   step.id === selectedStepId
                                 )?.error,
+                              )}
+                              quotaWords={quotaFailureWords(
+                                t,
+                                {
+                                  error: steps.data?.items.find((step) =>
+                                    step.id === selectedStepId
+                                  )?.error ?? null,
+                                },
+                                formatRowTime,
                               )}
                             />
                           )}

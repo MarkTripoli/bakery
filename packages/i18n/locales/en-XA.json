@@ -1179,7 +1179,6 @@
   "tasks.run.outcome.timeout.title": "⟦Ŕûñ ŧïɱëð ôûŧ ŧë⟧",
   "tasks.run.outcome.lost-lease.title": "⟦Ŧàšķ ŧàķëñ ƀàçķ ŧëš⟧",
   "tasks.run.outcome.quota.title": "⟦Þŕôṽïðëŕ ǫûôŧà ëẋçëëðëð ŧëšŧ ç⟧",
-  "tasks.run.outcome.quota.description": "⟦Ŧĥë ŕëçôŕðëð ƒàïļûŕë ŕëþôŕŧš ëẋĥàûšŧëð þŕôṽïðëŕ ǫûôŧà. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.run.outcome.canceling.title": "⟦Çàñçëļļàŧïôñ þëñðïñĝ ŧëšŧ⟧",
   "tasks.run.outcome.canceling.description": "⟦Çàñçëļļàŧïôñ ïš ŕëçôŕðëð; þŕôçëšš ŧëŕɱïñàŧïôñ ïš ñôŧ ÿëŧ çôñƒïŕɱëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.run.outcome.canceled.title": "⟦Ŕûñ çàñçëļëð ŧë⟧",
@@ -9827,5 +9826,7 @@
   "tasks.fileViewer.next": "⟦Ñëẋŧ ƒïļë ŧ⟧",
   "tasks.fileViewer.unpublished": "⟦Ñôŧĥïñĝ ĥàš ƀëëñ šàṽëð ƒôŕ ŧĥïš ƒïļë ÿëŧ. ŧëšŧ çôþÿ ŧë⟧",
   "tasks.fileViewer.tooLarge": "⟦Ŧĥïš ƒïļë ïš ôṽëŕ 8 ṀïƁ, ŧôô ļàŕĝë ŧô ðôŵñļôàð ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "tasks.fileViewer.openPage": "⟦Ôþëñ ŧĥë ƒïļë þàĝë ŧëšŧ⟧"
+  "tasks.fileViewer.openPage": "⟦Ôþëñ ŧĥë ƒïļë þàĝë ŧëšŧ⟧",
+  "tasks.run.outcome.quota.descriptionResets": "⟦Ŧĥë àççôûñŧ'š ûšàĝë ļïɱïŧ ïš ŕëàçĥëð. Ïŧ ŕëšëŧš {time}. Ŵàïŧ, ôŕ çĥôôšë àñôŧĥëŕ àĝëñŧ ƒôŕ ŧĥïš ŕëþôšïŧôŕÿ, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.run.outcome.quota.description": "⟦Ŧĥë àççôûñŧ'š ûšàĝë ļïɱïŧ ïš ŕëàçĥëð. Ŵàïŧ, ôŕ çĥôôšë àñôŧĥëŕ àĝëñŧ ƒôŕ ŧĥïš ŕëþôšïŧôŕÿ, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }

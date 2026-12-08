@@ -165,6 +165,58 @@ export function gitLauncherArgs(
   throw new UnsupportedGitInvocationError();
 }
 
+export type RunBranchGitOperation =
+  | Readonly<{ kind: "bundle-heads" }>
+  | Readonly<{ kind: "fetch-bundle" }>
+  | Readonly<{ kind: "ls-remote-auth"; url: string; pin: string; ref: string }>
+  | Readonly<{ kind: "fetch-auth"; url: string; pin: string; sha: string }>
+  | Readonly<{
+    kind: "push-auth";
+    url: string;
+    pin: string;
+    sha: string;
+    branch: string;
+  }>;
+
+export function runBranchLauncherArgs(
+  gitDirectory: string,
+  operation: RunBranchGitOperation,
+): string[] {
+  switch (operation.kind) {
+    case "bundle-heads":
+      return ["bundle-heads", gitDirectory];
+    case "fetch-bundle":
+      return ["fetch-bundle", gitDirectory];
+    case "ls-remote-auth":
+      return [
+        "ls-remote-auth",
+        gitDirectory,
+        operation.url,
+        operation.pin,
+        operation.ref,
+      ];
+    case "fetch-auth":
+      return [
+        "fetch-auth",
+        gitDirectory,
+        operation.url,
+        operation.pin,
+        operation.sha,
+      ];
+    case "push-auth":
+      return [
+        "push-auth",
+        gitDirectory,
+        operation.url,
+        operation.pin,
+        operation.sha,
+        operation.branch,
+      ];
+    default:
+      throw new UnsupportedGitInvocationError();
+  }
+}
+
 function remotePin(args: readonly string[]): string | undefined {
   const setting = args[FETCH_CONFIG.length + 1];
   if (

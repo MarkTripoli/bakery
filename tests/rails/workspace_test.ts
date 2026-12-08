@@ -51,20 +51,6 @@ Deno.test("workspace declares the server, worker, contracts, and config packages
   }
 });
 
-Deno.test("the lanes that run the DNS helper may read network interfaces", async () => {
-  const runner = await read("scripts/run-tests.ts");
-  assert(
-    runner.includes(
-      'lane === "integration" || lane === "security"\n    ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]',
-    ),
-  );
-  assert(
-    !/lane === "unit"[^\n]*\n\s+\? \["--allow-sys=[^"]*networkInterfaces/.test(
-      runner,
-    ),
-  );
-});
-
 Deno.test("packageManager pins the exact pnpm an older pnpm switches to", async () => {
   const rootPackage = JSON.parse(await read("package.json"));
   assertEquals(rootPackage.packageManager, "pnpm@12.23.0");

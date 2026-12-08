@@ -6,6 +6,7 @@ import {
 import {
   SERVER_DISPATCH_LAUNCHER,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
+  runBranchLauncherArgs,
   SERVER_GIT_LAUNCHER,
   systemdLauncherArgs,
   UnsupportedSystemdInvocationError,
@@ -29,6 +30,13 @@ const gitLauncher = await import(
   new URL("../../infra/server-exec/git.mjs", import.meta.url).href
 );
 const oid = "a".repeat(40);
+const broker = await import(
+  new URL("../../infra/server-exec/broker.mjs", import.meta.url).href
+);
+const pushUrl = "https://github.com/o/r.git";
+const pushRepository = "/tmp/bakery-push-a1/repository.git";
+const pushPin = "github.com:443:140.82.112.3";
+const pushToken = "ghs_pushTokenThatMustNeverLeak0123456789";
 
 type DraftHost = Record<string, (...args: string[]) => unknown>;
 
@@ -354,4 +362,149 @@ test("the dispatch launcher refuses arguments and any parent but Node", () => {
     stdio: "ignore",
   });
   assertEquals(status, 70);
+});
+
+test("the run branch push maps onto fixed launcher operations", () => {
+  const cases: [Parameters<typeof runBranchLauncherArgs>[1], string[]][] = [
+    [{ kind: "bundle-heads" }, ["bundle-heads", "/r.git"]],
+    [{ kind: "fetch-bundle" }, ["fetch-bundle", "/r.git"]],
+    [
+      {
+        kind: "ls-remote-auth",
+        url: pushUrl,
+        pin: pushPin,
+        ref: "refs/heads/bakery/run-1",
+      },
+      ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/heads/bakery/run-1"],
+    ],
+    [{ kind: "fetch-auth", url: pushUrl, pin: pushPin, sha: oid }, [
+      "fetch-auth",
+      "/r.git",
+      pushUrl,
+      pushPin,
+      oid,
+    ]],
+    [
+      {
+        kind: "push-auth",
+        url: pushUrl,
+        pin: pushPin,
+        sha: oid,
+        branch: "bakery/run-1",
+      },
+      ["push-auth", pushRepository, pushUrl, pushPin, oid, "bakery/run-1"],
+    ],
+  ];
+  for (const [operation, argv] of cases) {
+    const mapped = runBranchLauncherArgs(argv[1]!, operation);
+    assertEquals(mapped, argv);
+    assert(broker.argumentsAllowed("git", mapped), mapped.join(" "));
+    assert(!("refused" in gitLauncher.gitPlan(mapped)), mapped.join(" "));
+  }
+});
+
+test("the bundle operations read only run.bundle inside the git directory", () => {
+  const heads = gitLauncher.gitPlan(["bundle-heads", "/r.git"]);
+  assertEquals(heads.args.slice(-3), [
+    "bundle",
+    "list-heads",
+    "/r.git/run.bundle",
+  ]);
+  assertEquals(heads.env, gitLauncher.environment(""));
+  const fetched = gitLauncher.gitPlan(["fetch-bundle", "/r.git"]);
+  assertEquals(fetched.command, "/usr/bin/prlimit");
+  assert(fetched.args.includes("protocol.allow=never"));
+  assertEquals(fetched.args.slice(-2), [
+    "/r.git/run.bundle",
+    "+refs/bakery/candidate:refs/bakery/candidate",
+  ]);
+  assertEquals(fetched.env, gitLauncher.environment("file"));
+  const verified = gitLauncher.gitPlan([
+    "verify-commit",
+    "/r.git",
+    "refs/bakery/candidate",
+  ]);
+  assertEquals(verified.args.at(-1), "refs/bakery/candidate^{commit}");
+});
+
+test("the authenticated operations take the token from stdin, never argv", () => {
+  const plans = [
+    ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/heads/bakery/run-1"],
+    ["fetch-auth", "/r.git", pushUrl, pushPin, oid],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "bakery/run-1"],
+  ].map((argv) => gitLauncher.gitPlan(argv));
+  for (const plan of plans) {
+    assertEquals(plan.command, "/usr/bin/timeout");
+    assertEquals(plan.token, gitLauncher.PUSH_TOKEN_VARIABLE);
+    assertEquals(plan.env.GIT_ALLOW_PROTOCOL, "https");
+    assert(plan.args.includes(`http.curloptResolve=${pushPin}`));
+    assert(plan.args.includes("core.askPass="));
+    const resets = plan.args.indexOf("credential.helper=");
+    const helper = plan.args.findIndex((arg: string) =>
+      arg.startsWith("credential.helper=!")
+    );
+    assert(resets !== -1 && helper > resets);
+    assert(plan.args[helper].includes(`$${gitLauncher.PUSH_TOKEN_VARIABLE}`));
+    const ready = gitLauncher.withToken(plan, `${pushToken}\n`);
+    assertEquals(ready.env[gitLauncher.PUSH_TOKEN_VARIABLE], pushToken);
+    assert(!("token" in ready));
+    assert(!ready.args.some((arg: string) => arg.includes(pushToken)));
+  }
+  const plan = plans[0];
+  for (
+    const bad of ["", "\n", "a b", "a\nb", "a\tb", "x".repeat(1026), "a\x7f"]
+  ) {
+    assertEquals(gitLauncher.withToken(plan, bad), { refused: 64 }, bad);
+  }
+  assertEquals(plans[2].args.slice(-2), [
+    pushUrl,
+    `${oid}:refs/heads/bakery/run-1`,
+  ]);
+});
+
+test("the git launcher and broker refuse malformed push operations", () => {
+  const refused = [
+    ["bundle-heads", "/r.git", "extra"],
+    ["fetch-bundle", "/r.git", "refs/bakery/candidate"],
+    ["fetch-bundle", "/r.git", "refs/bakery/rescued/1"],
+    ["verify-commit", "/r.git", "refs/heads/main"],
+    ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/tags/v1"],
+    ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/heads/a", "x"],
+    [
+      "ls-remote-auth",
+      "/r.git",
+      pushUrl,
+      "evil.test:443:1.2.3.4",
+      "refs/heads/a",
+    ],
+    ["fetch-auth", "/r.git", pushUrl, pushPin, "main"],
+    ["fetch-auth", "/r.git", pushUrl, pushPin, "a".repeat(39)],
+    ["fetch-auth", "/r.git", pushUrl, pushPin, "A".repeat(40)],
+    ["fetch-auth", "/r.git", "http://github.com/o/r.git", pushPin, oid],
+    ["fetch-auth", "/r.git", "file:///r.git", pushPin, oid],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "-f"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "a:b"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "a/../b"],
+    ["push-auth", pushRepository, pushUrl, pushPin, oid, "main", pushToken],
+    ["push-auth", pushRepository, pushUrl, pushPin, "x", "main"],
+    ["push-auth", pushRepository, pushUrl, "", oid, "main"],
+  ];
+  for (const argv of refused) {
+    assertEquals(gitLauncher.gitPlan(argv), { refused: 64 }, argv.join(" "));
+  }
+  for (
+    const argv of [
+      ["bundle-heads", "/r.git", "extra"],
+      ["fetch-bundle", "/r.git", "refs/bakery/candidate"],
+      ["verify-commit", "/r.git", "refs/heads/main"],
+      ["ls-remote-auth", "/r.git", pushUrl, pushPin, "refs/tags/v1"],
+      ["fetch-auth", "/r.git", pushUrl, pushPin, "main"],
+      ["push-auth", pushRepository, pushUrl, pushPin, oid, "-f"],
+      ["push-auth", pushRepository, pushUrl, pushPin, oid, "main", pushToken],
+      ["push-auth", pushRepository, pushUrl, "", oid, "main"],
+    ]
+  ) {
+    assert(!broker.argumentsAllowed("git", argv), argv.join(" "));
+  }
 });
