@@ -1,5 +1,6 @@
 const ERROR_PREFIX = "ERROR: ";
 const MAX_PENDING_CHARS = 16_384;
+const TOKEN_TRAILER = /^(?:tokens used|[\d,]+)?$/;
 const USAGE_LIMIT = /^You(?:'|’)ve hit your usage limit\b/;
 const RETRY_AT =
   /\btry again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th), (\d{4}) )?(\d{1,2}):(\d{2}) ([AP]M)\b/i;
@@ -28,13 +29,15 @@ function statedReset(message: string, now: Date): number | null {
     ? now.getMonth()
     : MONTHS.indexOf(monthName);
   if (month < 0 || Number(hour) > 12 || Number(minute) > 59) return null;
+  const date = day === undefined ? now.getDate() : Number(day);
   const reset = new Date(
     year === undefined ? now.getFullYear() : Number(year),
     month,
-    day === undefined ? now.getDate() : Number(day),
+    date,
     (Number(hour) % 12) + (half!.toUpperCase() === "PM" ? 12 : 0),
     Number(minute),
   );
+  if (reset.getMonth() !== month || reset.getDate() !== date) return null;
   return Math.floor(reset.getTime() / 1000);
 }
 
@@ -61,9 +64,11 @@ export function createCodexErrorLineReader(): {
   let pending = "";
   let last: string | undefined;
   const read = (line: string) => {
-    if (line.startsWith(ERROR_PREFIX)) {
-      last = line.slice(ERROR_PREFIX.length).trimEnd();
-    }
+    const text = line.trimEnd();
+    if (TOKEN_TRAILER.test(text)) return;
+    last = text.startsWith(ERROR_PREFIX)
+      ? text.slice(ERROR_PREFIX.length)
+      : undefined;
   };
   return {
     feed(chunk) {

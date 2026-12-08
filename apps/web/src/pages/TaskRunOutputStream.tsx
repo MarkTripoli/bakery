@@ -32,7 +32,6 @@ export function StreamOutput(
   { stream, onUsageChange, onReload, quiet, quotaWords }: {
     readonly quotaWords?: string;
     readonly stream: OutputStream;
-    /** The thread above is the live region, so this panel announces nothing. */
     readonly quiet?: boolean;
     readonly onReload: () => void;
     readonly onUsageChange: (usage: JobAttemptRead["outcome"]["usage"]) => void;

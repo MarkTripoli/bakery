@@ -430,6 +430,32 @@ test("Codex reports a usage limit with no stated reset time without one", async 
   assertFalse(String(fault.detail).includes("resets_at"));
 });
 
+test("Codex reads the error it really prints, twice and then a token count", async () => {
+  const line = `ERROR: ${
+    USAGE_LIMIT.replace("'", "’")
+  }, or try again at 7:52 AM.`;
+  const fault = await failedRunPrinting(
+    `${line}\n${line}\ntokens used\n1,234`,
+  );
+  assertEquals(fault.code, "quota_exceeded");
+  assert(/ resets_at=\d+$/.test(String(fault.detail)));
+});
+
+test("Codex gives no reset time for a date that does not exist", async () => {
+  const fault = await failedRunPrinting(
+    `ERROR: ${USAGE_LIMIT}, or try again at Feb 31st, 2027 7:52 AM.`,
+  );
+  assertEquals(fault.code, "quota_exceeded");
+  assertFalse(String(fault.detail).includes("resets_at"));
+});
+
+test("Codex ignores a usage-limit line that other output follows", async () => {
+  const fault = await failedRunPrinting(
+    `ERROR: ${USAGE_LIMIT}.\n}\nKilled`,
+  );
+  assertEquals(fault.code, "CODEX_HARNESS_EXIT_NONZERO");
+});
+
 test("Codex does not read a usage limit out of output before its own error", async () => {
   const fault = await failedRunPrinting(
     `ERROR: ${USAGE_LIMIT}.\nERROR: stream disconnected before completion`,
