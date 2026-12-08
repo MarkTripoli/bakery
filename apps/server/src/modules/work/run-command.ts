@@ -936,6 +936,27 @@ function briefRoomBytes(
     jsonBytes(jobInputsEstimate(rest, repositoryProfile), ["inputs"]);
 }
 
+const PRESET_INSTRUCTIONS_MIN_LENGTH = 1_000;
+
+function assertInstructionsKept(wanted: unknown, kept: unknown): void {
+  const full = (wanted as { instructions?: string }).instructions;
+  if (full === undefined) return;
+  const { instructions } = kept as { instructions: string };
+  const minimum = Math.min(PRESET_INSTRUCTIONS_MIN_LENGTH, full.length);
+  if (instructions.length >= minimum) return;
+  throw new StandardError({
+    code: "UNPROCESSABLE",
+    params: {
+      issues: [{
+        path: ["description"],
+        code: "inputs_too_large",
+        message:
+          `Only ${instructions.length} characters of the task instructions fit beside this repository's profile and rules, and a run needs at least ${minimum}. Shorten the task description or the repository rules.`,
+      }],
+    },
+  });
+}
+
 function assertJobInputsFit(
   snapshot: RunSnapshot,
   options: { strict: boolean },
@@ -1502,6 +1523,7 @@ export async function createRunCommand(
   if (preset || snapshot.repositoryProfile !== null) {
     assertJobInputsFit(snapshot, { strict: preset !== undefined });
   }
+  if (preset !== undefined) assertInstructionsKept(inputs, fittedInputs);
 
   const inserted = await transaction.query<RunRow>(
     `insert into bakery.workflow_runs (

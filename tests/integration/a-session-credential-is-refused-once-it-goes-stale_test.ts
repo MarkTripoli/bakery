@@ -22,6 +22,7 @@ import {
   withWorkerFixture,
 } from "../helpers/worker-execution/scenarios.ts";
 import { workerRequest } from "../helpers/worker-execution.ts";
+import { SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS } from "../../packages/persistence/src/constants.ts";
 import {
   SESSION_CALL_PATH,
   SESSION_CREDENTIAL_HEADER,
@@ -152,6 +153,32 @@ Deno.test("a renewed lease keeps the credential live past the first deadline", (
     await new Promise((resolve) => setTimeout(resolve, 3_500));
     const listed = await answer(listTools(fixture, session.token));
     assertEquals(listed.status, 200, await shown(listed));
+  }));
+
+Deno.test("a lease renewal never extends a credential past its maximum lifetime", () =>
+  withWorkerFixture(async (fixture) => {
+    const session = await openSession(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.session_operation_credentials
+          set created_at = now() - make_interval(secs => $2) + interval '10 seconds',
+              expires_at = now() + interval '5 seconds'
+        where attempt_id = $1`,
+      [session.attemptId, SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS],
+    );
+    assertEquals(await renewLease(fixture, session), 200);
+    const stored = await fixture.pgDatabase.query<{
+      capped: boolean;
+      beforeLease: boolean;
+    }>(
+      `select credential.expires_at =
+                credential.created_at + make_interval(secs => $2) as capped,
+              credential.expires_at < attempt.lease_expires_at as "beforeLease"
+         from bakery.session_operation_credentials credential
+         join bakery.job_attempts attempt on attempt.id = credential.attempt_id
+        where credential.attempt_id = $1`,
+      [session.attemptId, SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS],
+    );
+    assertEquals(stored.rows, [{ capped: true, beforeLease: true }]);
   }));
 
 Deno.test("a lease renewal does not revive an expired credential", () =>

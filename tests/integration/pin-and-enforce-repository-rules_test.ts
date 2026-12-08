@@ -53,6 +53,7 @@ import { openRepositoryRulesFixture } from "../helpers/repository-rules-fixture.
 import {
   ORGANIZATION_RULES_MAX_BYTES,
   organizationRulesBytes,
+  STEP_OUTPUT_ALLOWANCE_BYTES,
 } from "../../packages/contracts/src/repository-rules.ts";
 import { repositoryRuleVersionDigest } from "../../apps/server/src/modules/repository-rules/postgres.ts";
 import { pinEffectiveRepositoryRules } from "../../apps/server/src/modules/repository-rules/pinned.ts";
@@ -1696,6 +1697,83 @@ Deno.test("organization rules are bounded in UTF-8 bytes at publication", () =>
     const cjk = await publish(1, [descriptionBallast("径".repeat(8000))]);
     assertEquals(cjk.status, 201, await cjk.clone().text());
     await cjk.body?.cancel();
+  }));
+
+Deno.test("maximum organization rules shrink a long task's instructions and refuse it below 1,000 characters", () =>
+  withFixture(async (fixture) => {
+    const db = fixture.pgDatabase;
+    const org = fixture.organizationId;
+    const repository = await seedRulesRepository(fixture, fixture, "maximum");
+    const published = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/organizations/${org}/repository-rule-versions`,
+      {
+        body: {
+          expectedRevision: 0,
+          entries: rulesWithBytes(ORGANIZATION_RULES_MAX_BYTES),
+        },
+      },
+    );
+    assertEquals(published.status, 201, await published.clone().text());
+    await published.body?.cancel();
+    const start = async (description: string) => {
+      const task = await createPresetTask(fixture, fixture, repository, {
+        description,
+      });
+      const response = await startPresetRun(
+        fixture,
+        fixture,
+        task,
+        repository,
+      );
+      return {
+        taskId: task.id,
+        status: response.status,
+        body: await response.json() as Refusal & {
+          id?: string;
+          issues?: Array<{ message: string }>;
+        },
+      };
+    };
+    const frozenRun = async (runId: string) =>
+      (await db.query<{
+        inputs: { repositoryId: string; instructions: string };
+        profile: unknown;
+      }>(
+        `select snapshot->'inputs' as inputs,
+                snapshot->'repositoryProfile' as profile
+           from bakery.workflow_runs
+          where organization_id = $1 and id = $2`,
+        [org, runId],
+      )).rows[0];
+
+    const long = await start("\u20AC".repeat(20_000));
+    assertEquals(long.status, 201, JSON.stringify(long.body));
+    const { inputs, profile } = await frozenRun(long.body.id!);
+    assert(inputs.instructions.length >= 1_000);
+    assert(inputs.instructions.endsWith("\n[truncated]"));
+
+    const bytes = (value: unknown) =>
+      new TextEncoder().encode(JSON.stringify(value)).length;
+    const roomForBrief = 100_000 - bytes({
+      inputs: { repositoryId: inputs.repositoryId },
+      stepOutputAllowance: "x".repeat(STEP_OUTPUT_ALLOWANCE_BYTES),
+      repositoryProfile: profile,
+    });
+    const controls = Math.floor((roomForBrief - 700 - 60_000) / 3);
+    assert(controls > 0 && controls < 20_000, `controls ${controls}`);
+    const refused = await start(
+      "\u0001".repeat(controls) + "\u20AC".repeat(20_000 - controls),
+    );
+    assertEquals(refused.status, 422, JSON.stringify(refused.body));
+    assertEquals(
+      refused.body.issues?.map((issue) => [issue.path, issue.code]),
+      [[["description"], "inputs_too_large"]],
+    );
+    assert(refused.body.issues?.[0].message.includes("at least 1000"));
+    await taskUntouched(db, org, refused.taskId);
   }));
 
 Deno.test("an oversized stored baseline is refused at admission with a typed error, never a stuck queued run", () =>
