@@ -23,8 +23,7 @@ export type SidePanelProps =
   & {
     children: ReactNode;
     heading?: ReactNode;
-    pane: PaneName;
-    side: "start" | "end";
+    pane: Exclude<PaneName, "nav">;
     size?: PaneSize;
     onSizeChange: (size: PaneSize) => void;
     needsYou?: string;
@@ -36,9 +35,8 @@ export type SidePanelProps =
     };
   };
 
-function growthOf(element: Element, side: "start" | "end"): 1 | -1 {
-  const mirrored = getComputedStyle(element).direction === "rtl";
-  return (side === "start") !== mirrored ? 1 : -1;
+function growthOf(element: Element): 1 | -1 {
+  return getComputedStyle(element).direction === "rtl" ? 1 : -1;
 }
 
 function remInPixels(element: Element): number {
@@ -69,23 +67,20 @@ export function SidePanel(
     needsYou,
     onSizeChange,
     pane,
-    side,
     size = initialPaneSize(pane),
     ...props
   }: SidePanelProps,
 ) {
   const beside = useMediaQuery(paneLimits[pane].besideFrom);
-  const { width } = size;
+  const { width } = resizedPane(pane, size.width);
   const minimized = beside && size.minimized;
   const action = minimized ? labels.show : labels.minimize;
   const marked = minimized && needsYou !== undefined;
-  const chevron = (side === "start") === minimized
-    ? "chevron-right"
-    : "chevron-left";
+  const chevron = minimized ? "chevron-left" : "chevron-right";
 
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const handle = event.currentTarget;
-    const growth = growthOf(handle, side);
+    const growth = growthOf(handle);
     const unit = remInPixels(handle);
     const from = event.clientX;
     const start = width;
@@ -107,9 +102,9 @@ export function SidePanel(
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = paneAfterKey(
       pane,
-      size,
+      { width, minimized: size.minimized },
       event.key,
-      growthOf(event.currentTarget, side),
+      growthOf(event.currentTarget),
     );
     if (!next) return;
     event.preventDefault();
@@ -142,17 +137,16 @@ export function SidePanel(
       className="ui-side-panel"
       data-state={!beside ? "stacked" : minimized ? "minimized" : "open"}
       data-ui-component="sidePanel"
-      data-variant={side}
+      data-variant="default"
       style={beside && !minimized
         ? { inlineSize: `calc(var(--ui-scale) * ${width}rem)` }
         : undefined}
     >
       <div className="ui-side-panel__bar">
-        {side === "start" ? toggle : null}
         {minimized || !heading
           ? null
           : <div className="ui-side-panel__heading">{heading}</div>}
-        {side === "end" ? toggle : null}
+        {toggle}
       </div>
       <div className="ui-side-panel__body" hidden={minimized}>{children}</div>
       {beside && !minimized
