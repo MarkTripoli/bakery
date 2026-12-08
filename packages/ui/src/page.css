@@ -42,7 +42,7 @@
   gap: var(--panel-gap);
   grid-template-columns: minmax(0, 1fr);
 }
-@media (min-width: 768px) {
+@media (min-width: 744px) {
   .ui-page__stack {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
