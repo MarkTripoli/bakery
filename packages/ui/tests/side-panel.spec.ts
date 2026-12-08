@@ -14,6 +14,17 @@ test("panels beside the content offer a grip and a minimize button", async ({ pa
   await openPanels(page, "desktop-light-fine");
   await expect(page.getByRole("separator")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /^Minimize/ })).toHaveCount(2);
+  const open = page.getByRole("complementary").first();
+  const heading = (await open.getByText("Task details").boundingBox())!;
+  const body = (await open.getByText("Plan revision 3 needs your approval.")
+    .boundingBox())!;
+  expect(heading.x).toBeCloseTo(body.x, 0);
+  const strip = (await page.getByRole("complementary").last().boundingBox())!;
+  const rem = await page.locator(".ui-side-panel").first().evaluate((panel) =>
+    parseFloat(getComputedStyle(document.documentElement).fontSize) *
+    (parseFloat(getComputedStyle(panel).getPropertyValue("--ui-scale")) || 1)
+  );
+  expect(Math.abs(strip.width - 2.25 * rem)).toBeLessThanOrEqual(3);
 });
 
 test("narrow screens drop the grips and ignore the saved width", async ({ page }) => {
