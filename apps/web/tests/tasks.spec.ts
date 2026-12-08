@@ -3737,7 +3737,7 @@ test("the viewer picks the view by name where the media type misleads", async ({
     {
       name: "big-numbers.json",
       mediaType: "application/json",
-      body: '{"id":12345678901234567890}',
+      body: '{"id":12345678901234567890,"ratio":1.0,"none":{}}',
     },
   ]);
   const dialog = await openFirstFile(page);
@@ -3746,9 +3746,13 @@ test("the viewer picks the view by name where the media type misleads", async ({
   await expect(dialog.getByRole("heading", { name: "Findings" }))
     .toBeVisible();
   await page.keyboard.press("ArrowRight");
-  await expect(dialog.locator(".cm-content"))
-    .toContainText("12345678901234567890");
-  await expect(dialog.getByText("Formatted", { exact: true })).toHaveCount(0);
+  await expect(dialog.locator(".cm-line")).toHaveText([
+    "{",
+    '  "id": 12345678901234567890,',
+    '  "ratio": 1.0,',
+    '  "none": {}',
+    "}",
+  ]);
 });
 
 test("the viewer plays PDF and video from blob URLs and revokes them", async ({ page }) => {

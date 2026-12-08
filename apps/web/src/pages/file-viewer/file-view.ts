@@ -107,16 +107,30 @@ export function fileViewOf(mediaType: string, name: string): FileView {
   return viewOfMediaType(type) ?? byName;
 }
 
-const unspaced = (json: string) =>
-  json.replace(/("[^"\\]*(?:\\.[^"\\]*)*")|\s+/g, "$1");
+const JSON_TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:"]+/g;
+const JSON_FORMAT_MAX_DEPTH = 100;
 
 export function formattedJson(text: string): string | null {
   try {
-    const value: unknown = JSON.parse(text);
-    return unspaced(JSON.stringify(value)) === unspaced(text)
-      ? JSON.stringify(value, null, 2)
-      : null;
+    JSON.parse(text);
   } catch {
     return null;
   }
+  const tokens: string[] = text.match(JSON_TOKEN) ?? [];
+  const formatted: string[] = [];
+  let depth = 0;
+  const line = () => `\n${"  ".repeat(depth)}`;
+  for (const [index, token] of tokens.entries()) {
+    if (token === "{" || token === "[") {
+      if (++depth > JSON_FORMAT_MAX_DEPTH) return null;
+      const empty = tokens[index + 1] === "}" || tokens[index + 1] === "]";
+      formatted.push(token, empty ? "" : line());
+    } else if (token === "}" || token === "]") {
+      depth--;
+      const empty = tokens[index - 1] === "{" || tokens[index - 1] === "[";
+      formatted.push(empty ? "" : line(), token);
+    } else if (token === ",") formatted.push(token, line());
+    else formatted.push(token === ":" ? ": " : token);
+  }
+  return formatted.join("");
 }
