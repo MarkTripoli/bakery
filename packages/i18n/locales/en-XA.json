@@ -9824,5 +9824,8 @@
   "tasks.fileViewer.unsupportedHint": "⟦Ðôŵñļôàð ïŧ ŧô ôþëñ ïŧ ôñ ÿôûŕ çôɱþûŧëŕ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.fileViewer.changes": "⟦Çĥàñĝëš…⟧",
   "tasks.fileViewer.previous": "⟦Þŕëṽïôûš ƒïļë ŧë⟧",
-  "tasks.fileViewer.next": "⟦Ñëẋŧ ƒïļë ŧ⟧"
+  "tasks.fileViewer.next": "⟦Ñëẋŧ ƒïļë ŧ⟧",
+  "tasks.fileViewer.unpublished": "⟦Ñôŧĥïñĝ ĥàš ƀëëñ šàṽëð ƒôŕ ŧĥïš ƒïļë ÿëŧ. ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.fileViewer.tooLarge": "⟦Ŧĥïš ƒïļë ïš ôṽëŕ 8 ṀïƁ, ŧôô ļàŕĝë ŧô ðôŵñļôàð ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.fileViewer.openPage": "⟦Ôþëñ ŧĥë ƒïļë þàĝë ŧëšŧ⟧"
 }

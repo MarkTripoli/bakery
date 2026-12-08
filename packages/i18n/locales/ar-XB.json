@@ -9824,5 +9824,8 @@
   "tasks.fileViewer.unsupportedHint": "⟪Download it to open it on your computer.⟫",
   "tasks.fileViewer.changes": "⟪Changes⟫",
   "tasks.fileViewer.previous": "⟪Previous file⟫",
-  "tasks.fileViewer.next": "⟪Next file⟫"
+  "tasks.fileViewer.next": "⟪Next file⟫",
+  "tasks.fileViewer.unpublished": "⟪Nothing has been saved for this file yet.⟫",
+  "tasks.fileViewer.tooLarge": "⟪This file is over 8 MiB, too large to download here.⟫",
+  "tasks.fileViewer.openPage": "⟪Open the file page⟫"
 }

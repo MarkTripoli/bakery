@@ -1095,7 +1095,7 @@ function TaskArtifacts(
     version: Parameters<typeof runArtifactCard>[1],
   ) => runArtifactCard(artifact, version, madeBy, stepNames);
   const online = useOnline();
-  const [viewing, setViewing] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<ArtifactResponse | null>(null);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
     artifactsListQueryOptions(api, scope, {
@@ -1170,14 +1170,14 @@ function TaskArtifacts(
                 onLoadMore={attached.loadMore}
               />
             )}
-            {outputs.map((artifact, index) =>
+            {outputs.map((artifact) =>
               presentation === "run"
                 ? (
                   <TaskRunArtifactCard
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
-                    onView={() => setViewing(index)}
+                    onView={() => setViewing(artifact)}
                     titleOf={titleOf}
                   />
                 )
@@ -1186,22 +1186,24 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
-                    onView={() => setViewing(index)}
+                    onView={() => setViewing(artifact)}
                   />
                 )
             )}
-            {outputs.length > 0 && (
-              <FileViewer
-                artifacts={outputs}
-                index={Math.min(viewing ?? 0, outputs.length - 1)}
-                onClose={() => setViewing(null)}
-                onIndexChange={setViewing}
-                open={viewing !== null}
-                taskId={taskId}
-              />
-            )}
           </>
         )}
+      {(viewing !== null || outputs.length > 0) && (
+        <FileViewer
+          artifacts={outputs}
+          onClose={() => setViewing(null)}
+          onView={setViewing}
+          taskId={taskId}
+          titleOf={presentation === "run"
+            ? (artifact, version) => titleOf(artifact, version).name
+            : undefined}
+          viewing={viewing}
+        />
+      )}
       {(cursors.length > 1 || !!query.data?.nextCursor) && (
         <UI.CursorControls
           variant="previousNext"

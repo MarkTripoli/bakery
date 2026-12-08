@@ -10,7 +10,11 @@ import {
   runQueryOptions,
   runStepsListQueryOptions,
 } from "../api/query.ts";
-import type { ApiFailure } from "../api/client.ts";
+import type {
+  ApiFailure,
+  ArtifactResponse,
+  ArtifactVersionListResponse,
+} from "../api/client.ts";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -73,7 +77,13 @@ export function TaskArtifactPane(
   const [picked, setPicked] = useState<
     { artifactId: string; versionId: string } | null
   >(null);
-  const [viewerOpen, setViewerOpen] = useState(false);
+  const [opened, setOpened] = useState<
+    | Readonly<{
+      artifact: ArtifactResponse;
+      version: ArtifactVersionListResponse["items"][number] | undefined;
+    }>
+    | null
+  >(null);
   const scoped = scope.organizationId !== null;
   // Same read and key as the run section: a run that is not this task's must
   // suppress every child read here too, not only in the timeline.
@@ -445,7 +455,10 @@ export function TaskArtifactPane(
           if (chosen) setPicked({ artifactId: chosen.id, versionId });
         }}
         openHref={openHref}
-        onOpen={(event) => openInViewer(event, () => setViewerOpen(true))}
+        onOpen={(event) =>
+          openInViewer(event, () => {
+            if (artifact) setOpened({ artifact, version: selected });
+          })}
         preview={preview ?? (unread ? <OfflineRead /> : undefined)}
         state={unread ? "ready" : state}
         title={paneTitle}
@@ -462,12 +475,12 @@ export function TaskArtifactPane(
       />
       {artifact && (
         <FileViewer
-          artifacts={[artifact]}
-          index={0}
-          onClose={() => setViewerOpen(false)}
-          onIndexChange={() => undefined}
-          open={viewerOpen}
+          artifacts={[opened?.artifact ?? artifact]}
+          onClose={() => setOpened(null)}
+          pinned={opened?.version}
           taskId={taskId}
+          titleOf={() => paneTitle}
+          viewing={opened?.artifact ?? null}
         />
       )}
     </>

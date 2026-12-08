@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { ArtifactResponse } from "../api/client.ts";
@@ -14,8 +13,7 @@ import { FingerprintRow } from "./FingerprintRow.tsx";
 import { formatFileSize } from "./file-size.ts";
 import { type RunArtifactCard as CardWords } from "./task-timeline.ts";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
-
-const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
+import { useArtifactDownload } from "./file-viewer/use-artifact-download.ts";
 
 export function TaskRunArtifactCard(
   { artifact, taskId, titleOf, onView }: {
@@ -33,22 +31,15 @@ export function TaskRunArtifactCard(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
-  const [downloadState, setDownloadState] = useState<
-    "idle" | "loading" | "error"
-  >("idle");
-  const pending = useRef<AbortController | null>(null);
   const versions = useQuery(
     currentVersionQueryOptions(api, scope, taskId, artifact),
   );
   const current = currentVersionOf(artifact, versions);
   const version = current.state === "ready" ? current.version : undefined;
-  useEffect(() => {
-    setDownloadState("idle");
-    return () => {
-      pending.current?.abort();
-      pending.current = null;
-    };
-  }, [artifact.id, version?.id, scope.sessionGeneration, scope.organizationId]);
+  const { download, state: downloadState, tooLarge } = useArtifactDownload(
+    artifact.name,
+    version,
+  );
   if (artifact.taskId !== taskId) return null;
   const words = titleOf?.(artifact, version);
   if (words?.hidden) return null;
@@ -56,47 +47,6 @@ export function TaskRunArtifactCard(
   const badge = words?.published
     ? <UI.Badge tone="success">{t("tasks.run.artifact.published")}</UI.Badge>
     : undefined;
-  const download = async () => {
-    if (
-      !version || !scope.organizationId || pending.current ||
-      version.sizeBytes > MAX_DOWNLOAD_BYTES
-    ) return;
-    const controller = new AbortController();
-    pending.current = controller;
-    setDownloadState("loading");
-    try {
-      const result = await api.getArtifactContent({
-        organizationId: scope.organizationId,
-        versionId: version.id,
-        expectedSha256: version.sha256,
-        signal: controller.signal,
-      });
-      if (
-        !result.ok || result.data.status !== 200 ||
-        result.data.contentLength !== version.sizeBytes ||
-        result.data.content.byteLength !== version.sizeBytes ||
-        result.data.contentDigest !== version.sha256.toLowerCase()
-      ) throw new Error("ARTIFACT_DOWNLOAD_INVALID");
-      if (controller.signal.aborted) return;
-      const href = URL.createObjectURL(
-        new Blob([result.data.content.buffer as ArrayBuffer], {
-          type: result.data.contentType,
-        }),
-      );
-      const anchor = document.createElement("a");
-      anchor.href = href;
-      anchor.download =
-        artifact.name.normalize("NFKC").replace(/[^\p{L}\p{N}._-]+/gu, "-")
-          .slice(0, 80) || "artifact";
-      anchor.click();
-      URL.revokeObjectURL(href);
-      setDownloadState("idle");
-    } catch {
-      if (!controller.signal.aborted) setDownloadState("error");
-    } finally {
-      if (pending.current === controller) pending.current = null;
-    }
-  };
   const open = (
     <UI.Link
       variant="button"
@@ -168,8 +118,7 @@ export function TaskRunArtifactCard(
             {open}
             <UI.Button
               variant="outline"
-              disabled={!version || downloadState === "loading" ||
-                version.sizeBytes > MAX_DOWNLOAD_BYTES}
+              disabled={!version || downloadState === "loading" || tooLarge}
               onClick={() => void download()}
             >
               {t(
@@ -186,9 +135,7 @@ export function TaskRunArtifactCard(
           {t("tasks.run.artifact.downloadError")}
         </UI.InlineNotice>
       )}
-      {version && version.sizeBytes > MAX_DOWNLOAD_BYTES && (
-        <UI.Text>{t("tasks.run.artifact.tooLarge")}</UI.Text>
-      )}
+      {tooLarge && <UI.Text>{t("tasks.run.artifact.tooLarge")}</UI.Text>}
     </UI.Stack>
   );
 }

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import {
   mockAuthenticatedSession,
   mockUserPreferences,
@@ -3071,6 +3072,15 @@ test(
     );
     expect(extracts).toContain(versionIds[0]);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(`${briefSize(0)} B`);
+    const saving = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download" }).first().click();
+    expect(await readFile(await (await saving).path(), "utf8")).toBe(
+      briefText(0),
+    );
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   },
 );
 
@@ -3416,6 +3426,63 @@ test("a task artifact opens in the viewer, pages by arrow key and gives focus ba
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+});
+
+test("a download in flight is dropped when you page to another file", async ({ page }) => {
+  const entries = [
+    storedEntry(8, "patch", "first.diff", 32),
+    storedEntry(9, "other", "second.bin", 32),
+  ];
+  await mockArtifacts(page, entries);
+  await mockBytes(page, entries);
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    `**/v1/artifact-versions/${entries[0].versions[0].id}/content`,
+    async (route) => {
+      await release.promise;
+      await route.fallback();
+    },
+  );
+  const downloads: string[] = [];
+  page.on(
+    "download",
+    (download) => downloads.push(download.suggestedFilename()),
+  );
+  await page.goto(`/tasks/${id}`);
+  await page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const download = dialog.getByRole("button", { name: "Download" }).first();
+  await download.click();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("heading", { name: "second.bin" }))
+    .toBeVisible();
+  release.resolve();
+  const second = page.waitForEvent("download");
+  await download.click();
+  await second;
+  expect(downloads).toEqual(["second.bin"]);
+});
+
+test("the pager keeps the arrow keys after its last file, and a file over 8 MiB is not downloaded", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile", "no pager on a phone");
+  const entries = [
+    storedEntry(8, "patch", "first.diff", 32),
+    storedEntry(9, "other", "huge.bin", 9 * 1024 * 1024),
+  ];
+  await mockArtifacts(page, entries);
+  await page.goto(`/tasks/${id}`);
+  await page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Next file" }).click();
+  await expect(dialog).toContainText("too large to download here");
+  await expect(dialog.getByRole("button", { name: "Download" })).toBeDisabled();
+  await expect(dialog.getByRole("link", { name: "Open the file page" }))
+    .toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.getByRole("heading", { name: "first.diff" }))
+    .toBeVisible();
 });
 
 async function mockBytes(
