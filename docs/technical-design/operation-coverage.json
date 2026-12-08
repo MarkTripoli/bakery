@@ -727,6 +727,10 @@
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/bakery/0100_organization_roles.sql"
       },
+      "organization_spend_settings": {
+        "module": "agents",
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0432_organization_spend_settings.sql"
+      },
       "organization_sso_settings": {
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/bakery/0105_organization_sso_settings.sql"
