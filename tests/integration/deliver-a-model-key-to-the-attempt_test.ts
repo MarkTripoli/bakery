@@ -1046,48 +1046,47 @@ Deno.test("chat turn account placement follows the trigger message author", asyn
       name: "chat-turn-account-owner",
       capabilities: HARNESS_CAPABILITIES,
     });
+    await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
     const other = await addMember(fixture, "Other turn author", "developer");
 
-    const makeChatJob = async (authorId: string, label: string) => {
-      const seed = await seedConversation(
-        fixture.pgDatabase,
-        fixture.organizationId,
-        authorId,
-        label,
+    const seed = await seedConversation(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      f.principalId,
+      "owner-turn",
+    );
+    const scope = await seedAgentAndTurn(fixture.pgDatabase, seed);
+    const { job } = await fundCoordinatorTurn(fixture.runtimePgDatabase, scope);
+    const askedBy = async (authorId: string) => {
+      await fixture.pgDatabase.query(
+        `update bakery.messages as message set author_id = $2
+           from bakery.conversation_turns as turn,
+                bakery.jobs as queued
+          where queued.id = $1
+            and turn.id = queued.conversation_turn_id
+            and message.id = turn.trigger_message_id`,
+        [job.jobId, authorId],
       );
-      const scope = await seedAgentAndTurn(fixture.pgDatabase, seed);
-      const funded = await fundCoordinatorTurn(
-        fixture.runtimePgDatabase,
-        scope,
-      );
-      return funded.job.jobId;
+      return await choiceFor(fixture, worker, job.jobId);
     };
+    const refused = { ok: false, reason: "no_permitted_account" } as const;
 
-    const ownerJobId = await makeChatJob(f.principalId, "owner-turn");
-    const otherJobId = await makeChatJob(other.principalId, "other-turn");
-
-    assertEquals(await choiceFor(fixture, worker, ownerJobId), {
+    assertEquals(await askedBy(f.principalId), {
       ok: true,
       placementId: null,
     });
-    assertEquals(await choiceFor(fixture, worker, otherJobId), {
-      ok: false,
-      reason: "no_permitted_account",
-    });
+    assertEquals(await askedBy(other.principalId), refused);
 
     const placement = await subscriptionPlacement(
       fixture,
       worker,
       f.principalId,
     );
-    assertEquals(await choiceFor(fixture, worker, ownerJobId), {
+    assertEquals(await askedBy(f.principalId), {
       ok: true,
       placementId: placement.bindingId,
     });
-    assertEquals(await choiceFor(fixture, worker, otherJobId), {
-      ok: false,
-      reason: "no_permitted_account",
-    });
+    assertEquals(await askedBy(other.principalId), refused);
   } finally {
     await cleanupCoordinatorScopes(f.fixture.pgDatabase, f.organizationId);
     await f.cleanup();
