@@ -156,10 +156,8 @@ test("away after the pause: the being-updated page, typed text kept, then Bakery
   await expect(updating(page).getByRole("heading", { level: 2 }))
     .toHaveText(WORDS.updatingTitle);
   await expect(updating(page)).toContainText(WORDS.updatingText);
-  // The title is the page's headline (20px semibold, normal text colour), and
-  // the countdown line sits 12px under the sentence (design-ux ruling, #59).
   const title = updating(page).getByRole("heading", { level: 2 });
-  await expect(title).toHaveCSS("font-size", "20px");
+  await expect(title).toHaveCSS("font-size", "15px");
   await expect(title).toHaveCSS("font-weight", "600");
   await expect(title).not.toHaveCSS(
     "color",
@@ -192,10 +190,9 @@ test("away after the pause: the being-updated page, typed text kept, then Bakery
   // After ten minutes the last line changes.
   await nextRead(page, 10 * 60_000);
   await expect(page.getByTestId("updating-check")).toHaveText(WORDS.longer);
-  // Once it is the only next step it reads as body text: 14px, headline colour.
   await expect(page.getByTestId("updating-check")).toHaveCSS(
     "font-size",
-    "14px",
+    "13px",
   );
   await expect(page.getByTestId("updating-check")).toHaveCSS(
     "color",

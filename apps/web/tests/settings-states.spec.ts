@@ -10,6 +10,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { still } from "./helpers/stills.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { chevronOffCentre } from "./helpers/chevron.ts";
 
 registerPageHealth(test);
 
@@ -1984,6 +1985,14 @@ test.describe("appearance page", () => {
     }]);
   });
 
+  test("each select arrow sits in the middle of its field", async ({ page }) => {
+    await mockUserPreferences(page);
+    await page.goto("/settings/appearance");
+    for (const name of ["Language", "Time zone"]) {
+      expect(await chevronOffCentre(page.getByLabel(name))).toBeLessThan(1);
+    }
+  });
+
   test("Cancel discards the draft", async ({ page }) => {
     await mockUserPreferences(page);
     await page.goto("/settings/appearance");
@@ -2212,6 +2221,7 @@ test.describe("connected clients and consent", () => {
     await expect(list).toContainText("Start and direct tasks");
     const organization = page.getByLabel("Organization");
     await expect(organization).toHaveValue(/a1$/);
+    expect(await chevronOffCentre(organization)).toBeLessThan(1);
     await expect(page.getByText("Only this organization is included"))
       .toBeVisible();
     await organization.selectOption({ label: "Harbor Labs · Admin" });

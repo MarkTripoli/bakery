@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { createSuperuser } from "../../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -89,7 +89,12 @@ export type EngineAdmission = {
   readonly observation: EngineAdmissionObservation;
 };
 
-export type SecretIdentityEngineAdmission = EngineAdmission & {
+type AgentlessJobSeed = Omit<JobSeed, "sessionId">;
+
+type AdmittedJob = AgentlessJobSeed & { readonly sessionId: string | null };
+
+export type SecretIdentityEngineAdmission = Omit<EngineAdmission, "job"> & {
+  readonly job: AgentlessJobSeed;
   readonly applicationId: string;
   readonly secretId: string;
 };
@@ -1185,7 +1190,7 @@ async function waitForEngineAdmission(
   options: EngineInvocationWaitOptions = {},
 ): Promise<{
   readonly observation: EngineAdmissionObservation;
-  readonly job: JobSeed;
+  readonly job: AdmittedJob;
 }> {
   const timeoutMs = options.timeoutMs ?? ENGINE_WAIT_TIMEOUT_MS;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
@@ -1243,7 +1248,7 @@ async function waitForEngineAdmission(
       workflowId: string;
       workflowVersionId: string;
       runStepId: string;
-      sessionId: string;
+      sessionId: string | null;
       jobId: string;
       runStatus: string;
       engineOwnerToken: string | null;
@@ -1282,7 +1287,7 @@ async function waitForEngineAdmission(
          join bakery.run_steps as step
            on step.organization_id = run.organization_id
           and step.run_id = run.id
-         join bakery.agent_sessions as session
+         left join bakery.agent_sessions as session
            on session.organization_id = step.organization_id
           and session.run_step_id = step.id
          join bakery.jobs as job
@@ -1721,12 +1726,11 @@ async function admitEngineOwnedActionRun(
   assertEquals(admitted.job.taskId, taskId);
   assertEquals(admitted.job.workflowId, workflow.workflowId);
   assertEquals(admitted.job.workflowVersionId, workflow.workflowVersionId);
-  const result = {
-    clients,
-    job: admitted.job,
-    observation: admitted.observation,
-  };
-  return secretId ? { ...result, applicationId, secretId } : result;
+  const { sessionId, ...job } = admitted.job;
+  const result = { clients, observation: admitted.observation };
+  if (secretId) return { ...result, job, applicationId, secretId };
+  assert(sessionId !== null, "an agent step has a session");
+  return { ...result, job: { ...job, sessionId } };
 }
 
 export async function admitEngineOwnedRun(

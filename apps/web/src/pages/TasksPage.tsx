@@ -58,6 +58,8 @@ import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
+import { FileViewer } from "./file-viewer/FileViewer.tsx";
+import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
   currentVersionOf,
@@ -1023,7 +1025,11 @@ function Inbox(
 }
 
 function TaskOutputLink(
-  { taskId, artifact }: { taskId: string; artifact: ArtifactResponse },
+  { taskId, artifact, onView }: {
+    taskId: string;
+    artifact: ArtifactResponse;
+    onView: () => void;
+  },
 ) {
   const { translate: t } = useI18n();
   const scope = useProtectedScope();
@@ -1044,6 +1050,7 @@ function TaskOutputLink(
           version: String(current.version.revision),
         })
         : kind}
+      onClick={(event) => openInViewer(event, onView)}
     />
   );
 }
@@ -1088,6 +1095,7 @@ function TaskArtifacts(
     version: Parameters<typeof runArtifactCard>[1],
   ) => runArtifactCard(artifact, version, madeBy, stepNames);
   const online = useOnline();
+  const [viewing, setViewing] = useState<ArtifactResponse | null>(null);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
     artifactsListQueryOptions(api, scope, {
@@ -1169,6 +1177,7 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
+                    onView={() => setViewing(artifact)}
                     titleOf={titleOf}
                   />
                 )
@@ -1177,11 +1186,24 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
+                    onView={() => setViewing(artifact)}
                   />
                 )
             )}
           </>
         )}
+      {(viewing !== null || outputs.length > 0) && (
+        <FileViewer
+          artifacts={outputs}
+          onClose={() => setViewing(null)}
+          onView={setViewing}
+          taskId={taskId}
+          titleOf={presentation === "run"
+            ? (artifact, version) => titleOf(artifact, version).name
+            : undefined}
+          viewing={viewing}
+        />
+      )}
       {(cursors.length > 1 || !!query.data?.nextCursor) && (
         <UI.CursorControls
           variant="previousNext"
