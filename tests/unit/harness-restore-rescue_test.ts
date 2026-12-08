@@ -176,6 +176,62 @@ test("rejected secret patches never get rescued when reset fails, and rescue sca
   }
 });
 
+test("oversized failed patches keep their work in the rescue ref", async () => {
+  const repo = await prepareScratchRepository("harness-rescue-large-");
+  const jobId = "job-large-rescue";
+  const fence = "fence-large-rescue";
+  const rescuedRef = `refs/bakery/rescued/${jobId}-${fence}`;
+  const largePath = `${repo.dir}/large-output.bin`;
+  try {
+    await writeFile(largePath, "x".repeat(10 * 1024 * 1024 + 1));
+    const publication = await withHarnessRestore(
+      (target) => {
+        target.worktree = repo.dir;
+        target.baseSha = repo.baseSha;
+        target.secrets = ["absent-secret-value"];
+        return publishHarnessPatch({
+          assignment: localAssignment(),
+          repository: repo.dir,
+          baseSha: repo.baseSha,
+          signal: new AbortController().signal,
+          publish: () =>
+            Promise.reject(new Error("oversized patch must not publish")),
+          commitMessage: "oversized change",
+          commitUserEmail: "writer@bakery.local",
+          commitUserName: "Writer",
+          artifactName: "writer.patch",
+          source: "test",
+          commitFailureCode: "TEST_COMMIT_FAILED",
+          digestMismatchCode: "TEST_DIGEST_MISMATCH",
+          secrets: ["absent-secret-value"],
+        });
+      },
+      undefined,
+      { jobId, fence },
+    );
+
+    assertEquals(publication.status, "failed");
+    if (publication.status !== "failed") {
+      throw new Error("Expected failed outcome");
+    }
+    assertEquals(
+      publication.fault.detail.includes(
+        `large-output.bin is larger than the 10 MiB artifact limit, so nothing was published.`,
+      ),
+      true,
+    );
+    assertEquals(publication.fault.detail.includes(rescuedRef), true);
+    assertEquals(
+      (await gitText(repo.dir, ["show", `${rescuedRef}:large-output.bin`]))
+        .length,
+      10 * 1024 * 1024 + 1,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+  } finally {
+    await rm(repo.dir, { recursive: true, force: true });
+  }
+});
+
 test("restore does not create a rescue ref when the saved tree equals the base", async () => {
   const repo = await prepareScratchRepository("harness-rescue-empty-tree-");
   const jobId = "job-empty-tree";
