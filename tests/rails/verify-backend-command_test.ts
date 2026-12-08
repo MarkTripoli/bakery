@@ -1,5 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals, assertMatch, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   assertFullAcceptanceCases,
   formatFullAcceptanceCase,
@@ -23,6 +28,7 @@ import {
   type VerifyBackendRevision,
 } from "../../scripts/verify-backend.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { test } from "node:test";
 
 const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 
@@ -70,7 +76,7 @@ function harness(exitCodes: Partial<Record<string, number>> = {}) {
   };
 }
 
-Deno.test("verify:backend refuses cloud credentials before anything runs", async () => {
+test("verify:backend refuses cloud credentials before anything runs", async () => {
   for (
     const name of [
       ...CLOUD_CREDENTIAL_ENVIRONMENT.exact,
@@ -90,7 +96,7 @@ Deno.test("verify:backend refuses cloud credentials before anything runs", async
   }
 });
 
-Deno.test("credential detection ignores empty and unrelated variables", () => {
+test("credential detection ignores empty and unrelated variables", () => {
   assertEquals(
     cloudCredentialsPresent({
       GITHUB_TOKEN: "",
@@ -104,7 +110,7 @@ Deno.test("credential detection ignores empty and unrelated variables", () => {
   );
 });
 
-Deno.test("a login directory counts only when it holds the login file", () => {
+test("a login directory counts only when it holds the login file", () => {
   const environment = { CODEX_HOME: "/empty", CLAUDE_CONFIG_DIR: "/claude" };
   // The lanes point CODEX_HOME at an empty directory: that is not a credential.
   assertEquals(cloudCredentialsPresent(environment, () => false), []);
@@ -118,7 +124,7 @@ Deno.test("a login directory counts only when it holds the login file", () => {
   );
 });
 
-Deno.test("verify:backend runs every step in order by default", async () => {
+test("verify:backend runs every step in order by default", async () => {
   const h = harness();
   const result = await runVerifyBackend(h.options([]));
   assertEquals(result.exitCode, 0);
@@ -156,7 +162,7 @@ Deno.test("verify:backend runs every step in order by default", async () => {
   assertEquals(result.manifestPath, h.written[0]!.path);
 });
 
-Deno.test("verify:backend stops at the first failing step and records it", async () => {
+test("verify:backend stops at the first failing step and records it", async () => {
   const h = harness({ unit: 7 });
   const result = await runVerifyBackend(h.options(["--out", "/x/m.json"]));
   assertEquals(result.exitCode, 1);
@@ -173,7 +179,7 @@ Deno.test("verify:backend stops at the first failing step and records it", async
   assertEquals(h.written[0]!.path, "/x/m.json");
 });
 
-Deno.test("--lanes narrows the run but keeps the fixed order", async () => {
+test("--lanes narrows the run but keeps the fixed order", async () => {
   assertEquals(parseVerifyBackendArgs(["--lanes=e2e,rails"]).lanes, [
     "rails",
     "e2e",
@@ -192,7 +198,7 @@ Deno.test("--lanes narrows the run but keeps the fixed order", async () => {
   assertEquals(bad.ran, []);
 });
 
-Deno.test("the manifest schema rejects an image without a digest", () => {
+test("the manifest schema rejects an image without a digest", () => {
   const parsed = VerifyBackendManifestSchema.safeParse({
     schema: "bakery.verify-backend/v2",
     startedAt: new Date(0).toISOString(),
@@ -205,7 +211,7 @@ Deno.test("the manifest schema rejects an image without a digest", () => {
   assertEquals(parsed.success, false);
 });
 
-Deno.test("revision facts come from this checkout", async () => {
+test("revision facts come from this checkout", async () => {
   const capture: VerifyBackendCapture = async (command, { cwd }) => {
     const output = await commandOutput(command[0]!, {
       args: command.slice(1),
@@ -239,7 +245,7 @@ Deno.test("revision facts come from this checkout", async () => {
   assertMatch(revision.migrations.checksum, /^[0-9a-f]{64}$/);
 });
 
-Deno.test("package.json defines the script every verify:backend step runs", async () => {
+test("package.json defines the script every verify:backend step runs", async () => {
   const pkg = JSON.parse(await readFile(root + "/package.json", "utf8")) as {
     scripts: Record<string, string>;
   };
@@ -250,7 +256,7 @@ Deno.test("package.json defines the script every verify:backend step runs", asyn
   assertEquals(missing, []);
 });
 
-Deno.test("package.json wires verify:backend to the script", async () => {
+test("package.json wires verify:backend to the script", async () => {
   const pkg = JSON.parse(await readFile(root + "/package.json", "utf8"));
   assert(
     String(pkg.scripts["verify:backend"]).endsWith(
@@ -259,7 +265,7 @@ Deno.test("package.json wires verify:backend to the script", async () => {
   );
 });
 
-Deno.test("the #50 full acceptance scenario is in the e2e lane verify:backend runs by default", () => {
+test("the #50 full acceptance scenario is in the e2e lane verify:backend runs by default", () => {
   assert((VERIFY_BACKEND_STEPS as readonly string[]).includes("e2e"));
   assertEquals(missingE2eScenarios(root), []);
   for (const path of VERIFY_BACKEND_REQUIRED_E2E_SCENARIOS) {
@@ -268,7 +274,7 @@ Deno.test("the #50 full acceptance scenario is in the e2e lane verify:backend ru
   }
 });
 
-Deno.test("verify:backend refuses to start when a required e2e scenario is missing", async () => {
+test("verify:backend refuses to start when a required e2e scenario is missing", async () => {
   const run = harness();
   const result = await runVerifyBackend({
     ...run.options([]),
@@ -285,7 +291,7 @@ Deno.test("verify:backend refuses to start when a required e2e scenario is missi
   assertEquals(unit.exitCode, 0);
 });
 
-Deno.test("the full acceptance run fails unless every required case passed, in order", () => {
+test("the full acceptance run fails unless every required case passed, in order", () => {
   const passed = FULL_ACCEPTANCE_REQUIRED_CASES.map((name) => ({
     name,
     outcome: "passed" as const,
