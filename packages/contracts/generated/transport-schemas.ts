@@ -17059,6 +17059,20 @@ const transportSchemas = {
       ],
       "description": "The organization's default agents for work that has no repository."
     },
+    "SpendSettingsPut": {
+      "fields": [
+        {
+          "name": "enforceLimits",
+          "type": "boolean",
+          "required": true,
+          "description": "True to require a billing policy, a price and a budget reservation before model work runs; false to run model work without any of them."
+        }
+      ],
+      "rules": [
+        "Admin only. Idempotency-Key required; If-Match with the current version once the setting was saved. The change is audited as spendSettings.put."
+      ],
+      "description": "Turns the organization's spend limits on or off."
+    },
     "SandboxProviderListQuery": {
       "fields": [
         {
@@ -43478,6 +43492,22 @@ const transportSchemas = {
         "writer": "Chosen writing agent, or null when none is chosen.",
         "reviewer": "Chosen reviewing agent, or null when none is chosen.",
         "version": "Version to send as If-Match when saving; 0 when the defaults were never saved."
+      }
+    },
+    "SpendSettings": {
+      "projection": "organization_spend_settings",
+      "fields": [
+        "enforceLimits",
+        "version"
+      ],
+      "fieldTypes": {
+        "enforceLimits": "boolean",
+        "version": "integer"
+      },
+      "description": "Whether the organization limits what model work may spend.",
+      "fieldDescriptions": {
+        "enforceLimits": "True when model work needs a billing policy, a price and a budget reservation; false, the default, when it needs none of them.",
+        "version": "Version to send as If-Match when saving; 0 when the setting was never saved."
       }
     },
     "SandboxProvider": {

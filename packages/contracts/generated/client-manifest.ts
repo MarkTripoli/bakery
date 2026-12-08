@@ -2691,6 +2691,52 @@ export const clientManifest = {
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.get",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "Empty",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.put",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "SpendSettingsPut",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once the setting was saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -22338,6 +22384,8 @@ export const clientManifest = {
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -39240,6 +39288,21 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "The organization's default agents for work that has no repository."
+    },
+    "SpendSettingsPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enforceLimits": {
+          "type": "boolean",
+          "description": "True to require a billing policy, a price and a budget reservation before model work runs; false to run model work without any of them."
+        }
+      },
+      "required": [
+        "enforceLimits"
+      ],
+      "additionalProperties": false,
+      "description": "Turns the organization's spend limits on or off."
     },
     "SandboxProviderListQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -56163,6 +56226,8 @@ export const clientManifest = {
                   "agentDefaults.get",
                   "agentDefaults.listOptions",
                   "agentDefaults.put",
+                  "spendSettings.get",
+                  "spendSettings.put",
                   "agentVersions.create",
                   "agents.activateVersion",
                   "agentVersions.list",
@@ -84264,6 +84329,8 @@ export const clientManifest = {
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -95605,6 +95672,7 @@ export const clientManifest = {
               "workflowAction:read",
               "agent:read",
               "agent:manage",
+              "organization:manage",
               "agentVersion:manage",
               "agentVersion:read",
               "repositoryRule:read",
@@ -95716,7 +95784,6 @@ export const clientManifest = {
               "organization:readSelf",
               "organization:create",
               "organization:read",
-              "organization:manage",
               "organizationMembership:read",
               "organizationMembership:manage",
               "organizationInvitation:read",
@@ -142701,6 +142768,28 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "The agents that write and review in work that has no repository."
+    },
+    "SpendSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enforceLimits": {
+          "type": "boolean",
+          "description": "True when model work needs a billing policy, a price and a budget reservation; false, the default, when it needs none of them."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version to send as If-Match when saving; 0 when the setting was never saved."
+        }
+      },
+      "required": [
+        "enforceLimits",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "Whether the organization limits what model work may spend."
     },
     "SandboxProvider": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -872,6 +872,7 @@ export function createNormalizedCommandMetadata(
       "mcpToolClassifications.put",
       "scopeProfiles.put",
       "skillStorageSettings.put",
+      "spendSettings.put",
       "storageFiles.put",
       "storageSettings.put",
     ],

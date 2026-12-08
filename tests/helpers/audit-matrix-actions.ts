@@ -80,6 +80,7 @@ export const AUDIT_MATRIX_ACTIONS = [
   "organizationRoles.assign",
   "organizationRoles.unassign",
   "organizationRoles.delete",
+  "spendSettings.put",
 ] as const;
 
 export type AuditMatrixAction = (typeof AUDIT_MATRIX_ACTIONS)[number];

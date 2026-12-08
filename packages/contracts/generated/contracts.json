@@ -2714,6 +2714,52 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.get",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "Empty",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.put",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "SpendSettingsPut",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once the setting was saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -16712,6 +16758,8 @@
     "agentDefaults.get",
     "agentDefaults.put",
     "agentDefaults.listOptions",
+    "spendSettings.get",
+    "spendSettings.put",
     "providerRoutes.list",
     "providerRoutes.get",
     "providerRoutes.health",
@@ -25038,6 +25086,112 @@
             },
             "500": {
               "description": "Internal server error."
+            }
+          }
+        }
+      },
+      "/v1/spend-settings": {
+        "get": {
+          "operationId": "spendSettings.get",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SpendSettings"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        },
+        "put": {
+          "operationId": "spendSettings.put",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SpendSettings"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT)."
+            },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
+            "422": {
+              "description": "Unprocessable request (IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendSettingsPut"
+                }
+              }
             }
           }
         }
@@ -70755,6 +70909,8 @@
                 "agentDefaults.get",
                 "agentDefaults.listOptions",
                 "agentDefaults.put",
+                "spendSettings.get",
+                "spendSettings.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -100479,6 +100635,21 @@
           "additionalProperties": false,
           "description": "The organization's default agents for work that has no repository."
         },
+        "SpendSettingsPut": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "enforceLimits": {
+              "type": "boolean",
+              "description": "True to require a billing policy, a price and a budget reservation before model work runs; false to run model work without any of them."
+            }
+          },
+          "required": [
+            "enforceLimits"
+          ],
+          "additionalProperties": false,
+          "description": "Turns the organization's spend limits on or off."
+        },
         "SandboxProviderListQuery": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -127341,6 +127512,8 @@
                 "agentDefaults.get",
                 "agentDefaults.listOptions",
                 "agentDefaults.put",
+                "spendSettings.get",
+                "spendSettings.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -128104,6 +128277,8 @@
                 "agentDefaults.get",
                 "agentDefaults.listOptions",
                 "agentDefaults.put",
+                "spendSettings.get",
+                "spendSettings.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -128867,6 +129042,8 @@
                 "agentDefaults.get",
                 "agentDefaults.listOptions",
                 "agentDefaults.put",
+                "spendSettings.get",
+                "spendSettings.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -178477,6 +178654,8 @@
                       "agentDefaults.get",
                       "agentDefaults.listOptions",
                       "agentDefaults.put",
+                      "spendSettings.get",
+                      "spendSettings.put",
                       "agentVersions.create",
                       "agents.activateVersion",
                       "agentVersions.list",
@@ -265249,6 +265428,7 @@
                   "workflowAction:read",
                   "agent:read",
                   "agent:manage",
+                  "organization:manage",
                   "agentVersion:manage",
                   "agentVersion:read",
                   "repositoryRule:read",
@@ -265360,7 +265540,6 @@
                   "organization:readSelf",
                   "organization:create",
                   "organization:read",
-                  "organization:manage",
                   "organizationMembership:read",
                   "organizationMembership:manage",
                   "organizationInvitation:read",
@@ -323730,6 +323909,28 @@
           "additionalProperties": false,
           "description": "The agents that write and review in work that has no repository."
         },
+        "SpendSettings": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "enforceLimits": {
+              "type": "boolean",
+              "description": "True when model work needs a billing policy, a price and a budget reservation; false, the default, when it needs none of them."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Version to send as If-Match when saving; 0 when the setting was never saved."
+            }
+          },
+          "required": [
+            "enforceLimits",
+            "version"
+          ],
+          "additionalProperties": false,
+          "description": "Whether the organization limits what model work may spend."
+        },
         "SandboxProvider": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -335471,6 +335672,8 @@
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -365289,6 +365492,21 @@
       "additionalProperties": false,
       "description": "The organization's default agents for work that has no repository."
     },
+    "SpendSettingsPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enforceLimits": {
+          "type": "boolean",
+          "description": "True to require a billing policy, a price and a budget reservation before model work runs; false to run model work without any of them."
+        }
+      },
+      "required": [
+        "enforceLimits"
+      ],
+      "additionalProperties": false,
+      "description": "Turns the organization's spend limits on or off."
+    },
     "SandboxProviderListQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -392245,6 +392463,8 @@
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -393008,6 +393228,8 @@
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -393771,6 +393993,8 @@
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -443531,6 +443755,8 @@
                   "agentDefaults.get",
                   "agentDefaults.listOptions",
                   "agentDefaults.put",
+                  "spendSettings.get",
+                  "spendSettings.put",
                   "agentVersions.create",
                   "agents.activateVersion",
                   "agentVersions.list",
@@ -530397,6 +530623,7 @@
               "workflowAction:read",
               "agent:read",
               "agent:manage",
+              "organization:manage",
               "agentVersion:manage",
               "agentVersion:read",
               "repositoryRule:read",
@@ -530508,7 +530735,6 @@
               "organization:readSelf",
               "organization:create",
               "organization:read",
-              "organization:manage",
               "organizationMembership:read",
               "organizationMembership:manage",
               "organizationInvitation:read",
@@ -588975,6 +589201,28 @@
       ],
       "additionalProperties": false,
       "description": "The agents that write and review in work that has no repository."
+    },
+    "SpendSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enforceLimits": {
+          "type": "boolean",
+          "description": "True when model work needs a billing policy, a price and a budget reservation; false, the default, when it needs none of them."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version to send as If-Match when saving; 0 when the setting was never saved."
+        }
+      },
+      "required": [
+        "enforceLimits",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "Whether the organization limits what model work may spend."
     },
     "SandboxProvider": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

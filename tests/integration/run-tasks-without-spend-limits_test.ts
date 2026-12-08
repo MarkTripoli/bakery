@@ -137,3 +137,53 @@ Deno.test("spend limits turned on before the claim: the unfunded job is not leas
     );
     assert(job.rows[0]?.status === "failed");
   }));
+
+Deno.test("an admin reads the spend setting, turns it on and off, and a stale version is refused", () =>
+  withWorkerFixture(async (fixture) => {
+    const repository = await unbilledRepository(fixture);
+    const read = async () =>
+      await expectJson<{ enforceLimits: boolean; version: number }>(
+        await apiCall(fixture, fixture, "GET", "/v1/spend-settings"),
+        200,
+      );
+    const save = (enforceLimits: boolean, version?: number) =>
+      apiCall(fixture, fixture, "PUT", "/v1/spend-settings", {
+        body: { enforceLimits },
+        headers: version === undefined ? {} : { "if-match": `"${version}"` },
+      });
+    assertEquals(await read(), { enforceLimits: false, version: 0 });
+    assertEquals(
+      await expectJson(await save(true), 200),
+      { enforceLimits: true, version: 1 },
+    );
+    assertEquals(await read(), { enforceLimits: true, version: 1 });
+    assertEquals(
+      (await codingAvailability(fixture, repository.repositoryId)).reasons,
+      ["coding_agent_unbilled"],
+    );
+    const task = await createPresetTask(fixture, fixture, repository);
+    const refused = await startPresetRun(fixture, fixture, task, repository);
+    assertEquals(refused.status, 409, await refused.clone().text());
+    await refused.body?.cancel();
+    for (const [version, status] of [[undefined, 428], [7, 412]] as const) {
+      const conflicted = await save(false, version);
+      assertEquals(conflicted.status, status, await conflicted.clone().text());
+      await conflicted.body?.cancel();
+    }
+    assertEquals(await read(), { enforceLimits: true, version: 1 });
+    assertEquals(
+      await expectJson(await save(false, 1), 200),
+      { enforceLimits: false, version: 2 },
+    );
+    assertEquals(await read(), { enforceLimits: false, version: 2 });
+    assertEquals(
+      (await codingAvailability(fixture, repository.repositoryId)).status,
+      "ready",
+    );
+    const audited = await fixture.pgDatabase.query<{ count: string }>(
+      `select count(*)::text as count from bakery.audit_events
+        where organization_id = $1 and operation = 'spendSettings.put'`,
+      [fixture.organizationId],
+    );
+    assertEquals(audited.rows[0]?.count, "2");
+  }, { env: presetBudgetEnv }));
