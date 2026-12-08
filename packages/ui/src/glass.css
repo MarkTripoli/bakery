@@ -38,12 +38,6 @@
 .ui-panel[data-state="flush"] .ui-list-row > .ui-list-row__control {
   padding-inline: var(--space-5);
 }
-.ui-panel[data-state="flush"] .ui-list-row > .ui-list-row__control {
-  border-end-end-radius: inherit;
-  border-end-start-radius: inherit;
-  border-start-end-radius: inherit;
-  border-start-start-radius: inherit;
-}
 .ui-panel-head[data-state="divided"] + .ui-list-row,
 .ui-panel-head[data-state="divided"]
   + [role="list"]
@@ -55,7 +49,15 @@
 .ui-panel[data-state="flush"]
   > [role="list"]:first-child
   > [role="listitem"]:first-child
-  > .ui-list-row {
+  > .ui-list-row,
+.ui-panel[data-state="flush"]
+  > .ui-list-row:first-child
+  > .ui-list-row__control,
+.ui-panel[data-state="flush"]
+  > [role="list"]:first-child
+  > [role="listitem"]:first-child
+  > .ui-list-row
+  > .ui-list-row__control {
   border-block-start: var(--border-none);
   border-start-end-radius: var(--corner-lg);
   border-start-start-radius: var(--corner-lg);
@@ -64,7 +66,13 @@
 .ui-panel[data-state="flush"]
   > [role="list"]:last-child
   > [role="listitem"]:last-child
-  > .ui-list-row {
+  > .ui-list-row,
+.ui-panel[data-state="flush"] > .ui-list-row:last-child > .ui-list-row__control,
+.ui-panel[data-state="flush"]
+  > [role="list"]:last-child
+  > [role="listitem"]:last-child
+  > .ui-list-row
+  > .ui-list-row__control {
   border-block-end: var(--border-none);
   border-end-end-radius: var(--corner-lg);
   border-end-start-radius: var(--corner-lg);
