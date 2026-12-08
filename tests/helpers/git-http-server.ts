@@ -56,6 +56,33 @@ async function backendResponse(
   return new Response(output.stdout.slice(bodyStart), { status, headers });
 }
 
+export function serveChallengedGitRepositories(
+  root: string,
+  accepts: (authorization: string) => boolean,
+): ServedGitRepositories {
+  const authorizations: (string | null)[] = [];
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
+    async (request) => {
+      const authorization = request.headers.get("authorization");
+      authorizations.push(authorization);
+      if (authorization === null || !accepts(authorization)) {
+        await request.body?.cancel();
+        return new Response(null, {
+          status: 401,
+          headers: { "www-authenticate": 'Basic realm="git"' },
+        });
+      }
+      return await backendResponse(root, request, new URL(request.url));
+    },
+  );
+  return {
+    origin: `http://127.0.0.1:${server.addr.port}`,
+    authorizations,
+    close: () => server.shutdown(),
+  };
+}
+
 export function serveGitRepositories(
   root: string,
   requiredAuthorization: string | null,

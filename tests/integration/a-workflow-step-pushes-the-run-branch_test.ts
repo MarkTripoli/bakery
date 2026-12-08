@@ -7,6 +7,7 @@ import {
   removeSeed,
   seedTaskAndRepository,
 } from "../helpers/github-intake/seed.ts";
+import { serveChallengedGitRepositories } from "../helpers/git-http-server.ts";
 import { gitText } from "../helpers/harness.ts";
 import {
   type Fixture,
@@ -34,6 +35,7 @@ async function openRemote(): Promise<Remote> {
   const remote = `${root}/remote.git`;
   const work = `${root}/work`;
   await gitText(root, ["init", "-q", "--bare", "-b", "main", remote]);
+  await gitText(remote, ["config", "http.receivepack", "true"]);
   await gitText(root, ["init", "-q", "-b", "main", work]);
   await gitText(work, ["config", "user.email", "run@bakery.local"]);
   await gitText(work, ["config", "user.name", "Run"]);
@@ -103,6 +105,16 @@ async function seedBundle(
   );
 }
 
+function passwordOf(authorization: string): string | null {
+  const encoded = /^Basic (.+)$/.exec(authorization)?.[1];
+  if (encoded === undefined) return null;
+  const decoded = atob(encoded);
+  const prefix = "x-access-token:";
+  if (!decoded.startsWith(prefix)) return null;
+  const password = decoded.slice(prefix.length);
+  return password === "" ? null : password;
+}
+
 async function remoteBranch(remote: Remote, branch: string) {
   const listed = await gitText(remote.remote, [
     "for-each-ref",
@@ -115,6 +127,10 @@ async function remoteBranch(remote: Remote, branch: string) {
 Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, and the pull request takes the task's title", async () => {
   const fixture = await openGitHubAppFixture();
   const remote = await openRemote();
+  const served = serveChallengedGitRepositories(
+    remote.root,
+    (authorization) => passwordOf(authorization) !== null,
+  );
   let seed: Seed | undefined;
   try {
     const connection = await enabledConnection(fixture, { selected: 1 });
@@ -136,7 +152,11 @@ Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, 
     const push = createPushRunBranchStepRunner({
       database: fixture.runtimePgDatabase!,
       registration,
-      remoteUrl: () => `file://${remote.remote}`,
+      remoteUrl: () => `${served.origin}/remote.git`,
+      git: {
+        approveRemote: (remoteUrl) =>
+          Promise.resolve(`${new URL(remoteUrl).host}:127.0.0.1`),
+      },
     });
     const step = {
       organizationId: seed.organizationId,
@@ -183,6 +203,19 @@ Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, 
       remote.headSha,
     );
     assertEquals(await push.run(step), pushed);
+    const presented = new Set(
+      served.authorizations.flatMap((authorization) => {
+        const password = authorization === null
+          ? null
+          : passwordOf(authorization);
+        return password === null ? [] : [password];
+      }),
+    );
+    assertEquals(presented.size > 0, true);
+    for (const token of presented) {
+      assertEquals(token.startsWith("ghs_"), true);
+      assertEquals(fixture.github.issuedTokens.includes(token), true);
+    }
 
     const open = createOpenPullRequestStepRunner({
       database: fixture.runtimePgDatabase!,
@@ -204,6 +237,7 @@ Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, 
       await removeRunSeed(fixture, seed.organizationId);
       await removeSeed(fixture, seed);
     }
+    await served.close();
     await fixture.finish();
     await Deno.remove(remote.root, { recursive: true });
   }
