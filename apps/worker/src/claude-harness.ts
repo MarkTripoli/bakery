@@ -1482,7 +1482,7 @@ async function executeClaudeHarness(
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
-    : `bakery: plan artifact ${planArtifact}`;
+    : `chore: apply bakery plan ${planArtifact}`;
   const parser = new ClaudeStreamParser(options.eventRecorder);
   const resumeCheckpoint = matchingClaudeResumeCheckpoint(
     assignment,
@@ -2335,6 +2335,7 @@ export function createClaudeHarnessExecutor(
           (restore) =>
             executeClaudeHarness(assignment, signal, output, options, restore),
           guard?.stateDir,
+          { jobId: assignment.jobId, fence: assignment.fence },
         ).finally(harnessBusy.release);
       });
     },

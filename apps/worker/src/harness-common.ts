@@ -13,7 +13,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join as joinPath, resolve as resolvePath } from "node:path";
+import { dirname, join as joinPath, resolve as resolvePath } from "node:path";
 import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
@@ -680,6 +680,7 @@ export async function runHarnessGit(
     readonly executable?: string;
     readonly timeoutMs?: number;
     readonly limits?: GitKillLimits;
+    readonly env?: Record<string, string>;
   } = {},
 ): Promise<{ code: number; stdout: Uint8Array; stderr: Uint8Array }> {
   const outcome = await runGitRaw(
@@ -690,6 +691,7 @@ export async function runHarnessGit(
     options.timeoutMs ?? HARNESS_GIT_TIMEOUT_MS,
     undefined,
     options.limits,
+    options.env,
   );
   if (outcome.kind !== "done") {
     return {
@@ -760,7 +762,67 @@ export async function requireCleanHarnessWorktree(
 export type HarnessRestoreTarget = {
   worktree?: string;
   baseSha?: string;
+  jobId?: string;
+  fence?: string;
 };
+
+async function rescueHarnessWorktree(
+  target: HarnessRestoreTarget,
+): Promise<string | null> {
+  if (!target.worktree || !target.baseSha || !target.jobId || !target.fence) {
+    return null;
+  }
+  const head = await runHarnessGit(target.worktree, ["rev-parse", "HEAD"]);
+  const status = await runHarnessGit(target.worktree, [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--untracked-files=all",
+  ]);
+  if (head.code !== 0 || status.code !== 0) return null;
+  const currentHead = new TextDecoder().decode(head.stdout).trim();
+  if (currentHead === target.baseSha && status.stdout.length === 0) return null;
+
+  const index = joinPath(
+    await mkdtemp(joinPath(tmpdir(), "bakery-rescue-index-")),
+    "index",
+  );
+  try {
+    const git = { env: { GIT_INDEX_FILE: index } };
+    const copied = await runHarnessGit(target.worktree, [
+      "read-tree",
+      target.baseSha,
+    ], git);
+    if (copied.code !== 0) return null;
+    const staged = await runHarnessGit(target.worktree, ["add", "-A"], git);
+    if (staged.code !== 0) return null;
+    const tree = await runHarnessGit(target.worktree, ["write-tree"], git);
+    if (tree.code !== 0) return null;
+    const treeSha = new TextDecoder().decode(tree.stdout).trim();
+    const commit = await runHarnessGit(target.worktree, [
+      "-c",
+      "user.name=Bakery Rescue",
+      "-c",
+      "user.email=bakery-rescue@localhost",
+      "commit-tree",
+      treeSha,
+      "-p",
+      target.baseSha,
+      "-m",
+      "Rescue failed harness work",
+    ]);
+    if (commit.code !== 0) return null;
+    const rescuedRef = `refs/bakery/rescued/${target.jobId}-${target.fence}`;
+    const updated = await runHarnessGit(target.worktree, [
+      "update-ref",
+      rescuedRef,
+      new TextDecoder().decode(commit.stdout).trim(),
+    ]);
+    return updated.code === 0 ? rescuedRef : null;
+  } finally {
+    await rm(dirname(index), { recursive: true, force: true });
+  }
+}
 
 /**
  * Restores the harness repository to its base revision (hard reset plus
@@ -770,11 +832,13 @@ export type HarnessRestoreTarget = {
  */
 export async function restoreHarnessWorktree(
   target: HarnessRestoreTarget,
-): Promise<void> {
-  if (!target.worktree || !target.baseSha) return;
+): Promise<string | null> {
+  if (!target.worktree || !target.baseSha) return null;
+  const rescuedRef = await rescueHarnessWorktree(target);
   for (const args of [["reset", "--hard", target.baseSha], ["clean", "-fd"]]) {
     await runRestoreStep(target.worktree, args);
   }
+  return rescuedRef;
 }
 
 /**
@@ -1098,8 +1162,9 @@ async function restoreAndClearMarker(
 export async function withHarnessRestore(
   run: (target: HarnessRestoreTarget) => Promise<ExecutionOutcome>,
   stateDir?: string,
+  identity?: { jobId: string; fence: string },
 ): Promise<ExecutionOutcome> {
-  const target: HarnessRestoreTarget = {};
+  const target: HarnessRestoreTarget = { ...identity };
   let outcome: ExecutionOutcome;
   try {
     outcome = await run(target);
@@ -1108,7 +1173,21 @@ export async function withHarnessRestore(
     throw error;
   }
   if (outcome.status !== "completed") {
-    await restoreAndClearMarker(target, stateDir);
+    const rescuedRef = await restoreHarnessWorktree(target);
+    if (
+      rescuedRef && outcome.status === "failed" &&
+      typeof outcome.fault === "object" && outcome.fault !== null &&
+      !Array.isArray(outcome.fault) && typeof outcome.fault.detail === "string"
+    ) {
+      outcome.fault.detail =
+        `${outcome.fault.detail} Recover work from ${rescuedRef}.`;
+    }
+    if (
+      stateDir && target.worktree &&
+      await harnessWorktreeIsClean(target.worktree)
+    ) {
+      await clearHarnessRestoreMarker(stateDir, target.worktree);
+    }
   } else if (stateDir && target.worktree) {
     await clearHarnessRestoreMarker(stateDir, target.worktree);
   }

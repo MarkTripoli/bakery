@@ -347,7 +347,7 @@ async function executeCodexHarness(
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
-    : `bakery: plan artifact ${planArtifact}`;
+    : `chore: apply bakery plan ${planArtifact}`;
 
   const codexExecutable = options.codexExecutable ?? "codex";
   const dirs = await codexAttemptDirectory(options, assignment);
@@ -998,6 +998,7 @@ export function createCodexHarnessExecutor(
           (restore) =>
             executeCodexHarness(assignment, signal, output, options, restore),
           guard?.stateDir,
+          { jobId: assignment.jobId, fence: assignment.fence },
         ).finally(harnessBusy.release);
       });
     },

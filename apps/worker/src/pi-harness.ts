@@ -1649,7 +1649,7 @@ async function executePiHarness(
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
-    : `bakery: plan artifact ${planArtifact}`;
+    : `chore: apply bakery plan ${planArtifact}`;
   const parserRecorder = options.eventRecorder;
   const resumeCheckpoint = matchingPiResumeCheckpoint(
     assignment,
@@ -2520,17 +2520,21 @@ export function createPiHarnessExecutor(
           activeControl = control;
           options.registerControl?.(control);
         };
-        return withHarnessRestore((restore) =>
-          executePiHarness(
-            assignment,
-            signal,
-            output,
-            { ...options, registerControl },
-            restore,
-          ), guard?.stateDir).finally(() => {
-            activeControl = undefined;
-            harnessBusy.release();
-          });
+        return withHarnessRestore(
+          (restore) =>
+            executePiHarness(
+              assignment,
+              signal,
+              output,
+              { ...options, registerControl },
+              restore,
+            ),
+          guard?.stateDir,
+          { jobId: assignment.jobId, fence: assignment.fence },
+        ).finally(() => {
+          activeControl = undefined;
+          harnessBusy.release();
+        });
       });
     },
   };
