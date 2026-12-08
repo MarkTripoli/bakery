@@ -180,7 +180,12 @@ async function loadScorerAgent(
   if (config.data.harness !== scorer.harness) {
     return { ok: false, reason: "model_scorer_agent_harness_mismatch" };
   }
-  if (config.data.billing?.model !== scorer.model) {
+  const billedModel = config.data.billing?.model;
+  if (
+    billedModel === undefined
+      ? await spendLimitsEnforced(tx, organizationId)
+      : billedModel !== scorer.model
+  ) {
     return { ok: false, reason: "model_scorer_agent_model_mismatch" };
   }
   return { ok: true, config: config.data };
@@ -633,7 +638,8 @@ export async function createBatch(context: ActionContext, input: BatchCreate) {
   if (problem !== null) unprocessable(problem.field, problem.reason);
   if (
     scorerRows.rows.some((s) => s.evaluator_type === "model") &&
-    !(Number(input.budgetLimitUsd ?? 0) > 0)
+    !(Number(input.budgetLimitUsd ?? 0) > 0) &&
+    await spendLimitsEnforced(tx, organizationId)
   ) unprocessable("budgetLimitUsd", "model_scorer_budget_required");
   const scorers: ScorerPin[] = scorerRows.rows
     .map((s) => ({
@@ -1674,6 +1680,7 @@ async function dispatchModelScore(
     outputArtifactVersionId: outputVersionId,
     rubric: scorer.data.rubric,
     outputSchema: MODEL_SCORE_OUTPUT_SCHEMA,
+    ...(agent.config.billing === undefined ? { model: scorer.data.model } : {}),
   };
   const step = (await tx.query<{ id: string }>(
     `insert into bakery.run_steps (

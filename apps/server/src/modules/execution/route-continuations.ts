@@ -18,6 +18,7 @@ import {
   OrganizationContextPolicy,
 } from "@bakery/contracts/contracts";
 import { createApiRouter, StandardError } from "@bakery/contracts/http";
+import { spendLimitsEnforced } from "@bakery/persistence";
 import { PostgresAuthorityRunner } from "../auth/adapters/authority-postgres.ts";
 import { createPostgresCommandRunner } from "../../platform/command-replay.ts";
 import type {
@@ -159,15 +160,6 @@ export function jobBillingRoute(
   return null;
 }
 
-/**
- * The price Bakery would charge a step on `route` against, or null when it has
- * none: the job-side billing route, the billing identity of the route's account,
- * and the active pricing snapshot for that provider, model, account and billing
- * route. No account, no active price, or a billing route a job cannot carry
- * (`local`) is null. The one lookup both the offers (`priced`) and the admit
- * (`target_pricing_unavailable`) use, so an offer marked priced is never refused
- * for want of a price unless the price changed in between.
- */
 export async function readRoutePricing(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -176,7 +168,7 @@ export async function readRoutePricing(
   {
     billingRoute: "api" | "subscription";
     account: { billing_identity: string };
-    snapshot: { id: string; pricing_metadata_snapshot: string };
+    snapshot: { id: string; pricing_metadata_snapshot: string } | null;
   } | null
 > {
   const billingRoute = jobBillingRoute(route.billing_route);
@@ -202,8 +194,7 @@ export async function readRoutePricing(
       limit 1`,
     [route.provider, account.billing_identity, route.model, billingRoute],
   )).rows[0];
-  if (!snapshot) return null;
-  return { billingRoute, account, snapshot };
+  return { billingRoute, account, snapshot: snapshot ?? null };
 }
 
 /**
@@ -388,12 +379,17 @@ export async function listRouteContinuations(
 
   // Whether each route has a price does not depend on the step, so it is read
   // once per route an offer could name, not once per step.
+  const enforced = await spendLimitsEnforced(transaction, organizationId);
   const priced = new Map<string, boolean>();
   const isPriced = async (candidate: PricedRouteRow & { id: string }) => {
     const known = priced.get(candidate.id);
     if (known !== undefined) return known;
-    const value =
-      (await readRoutePricing(transaction, organizationId, candidate)) !== null;
+    const pricing = await readRoutePricing(
+      transaction,
+      organizationId,
+      candidate,
+    );
+    const value = pricing !== null && (!enforced || pricing.snapshot !== null);
     priced.set(candidate.id, value);
     return value;
   };

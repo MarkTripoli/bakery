@@ -1350,8 +1350,8 @@ export async function createRunCommand(
       planAdmission.stepAgents,
       budgetLimitUsd,
     );
+    assertBudgetCoversToolCosts(planAdmission.document, budgetLimitUsd);
   }
-  assertBudgetCoversToolCosts(planAdmission.document, budgetLimitUsd);
 
   const dependencies = await loadDependencies(
     transaction,

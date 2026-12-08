@@ -280,7 +280,7 @@ Preview content is untrusted application code. Serve it on a separate preview or
 
 ## Spending and measurement
 
-Prices and spend limits are an organisation setting that is off by default. While it is off, a model step needs no billing block, price snapshot, budget policy or dollar reservation, and an agent with no billing block runs under the subscription account rules. A `tool.call` step that declares a cost ceiling still reserves it. The rules below apply to organisations that enforce spend limits.
+Prices and spend limits are an organisation setting that is off by default. While it is off, a model step needs no billing block, price snapshot, budget policy or dollar reservation, and an agent with no billing block runs under the subscription account rules. A `tool.call` step that declares a cost ceiling reserves nothing either. The rules below apply to organisations that enforce spend limits.
 
 The $200 monthly target is an admission policy, not a claim that unmeasured infrastructure is free. Keep one installation budget account per UTC month and one account per run. Before metered work, lock installation then run accounts, reserve the maximum permitted charge against both, and record the pinned provider/model/billing route and pricing snapshot. Repeated dispatch uses the same reservation key. Settlement links to the original hold and period, including late provider reports. When the organisation enforces spend limits, a run without a trustworthy upper bound waits with an explicit budget reason.
 

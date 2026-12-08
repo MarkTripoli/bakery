@@ -15581,6 +15581,16 @@
           "type": "json",
           "required": true,
           "description": "JSON-schema subset (type, required, properties, items) the judge's structured answer must satisfy. The server validates the answer against it and records the attempt as unscored when it does not match."
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Model the judge runs when the agent version has no billing policy; the model of a billing policy always wins over it."
         }
       ]
     },
@@ -37728,7 +37738,7 @@
         "harness": "Harness path the target route executes on; always the step's own harness: pi, claude_code, codex or mastra.",
         "billingRoute": "Billing route the target route's spend follows: subscription, api_metered or local.",
         "health": "The target route's current circuit state. Degraded (still serves some work) and unverified (no inference proof yet) routes are listed with their health, so a person sees how much to trust a target before choosing it.",
-        "priced": "True when Bakery has an active price for this route's provider, model, account and billing route. A continuation onto an unpriced route is refused with target_pricing_unavailable, so a page shows it as not choosable.",
+        "priced": "True when a continuation onto this route is not refused with target_pricing_unavailable, so a page shows a false one as not choosable. When the organization enforces spend limits that needs an active price for this route's provider, model, account and billing route; otherwise it needs only an account and a billing route a job can carry.",
         "estimatedIncrementalCost": "Estimated extra spend in USD of continuing the step on this route, or null when unknown. Null is never free: Bakery has no forecast yet of how many tokens a step has left, so no route is estimated today."
       }
     },

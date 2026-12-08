@@ -43,6 +43,7 @@ export type JudgeCall = Readonly<{
   /** JSON schema the answer envelope must satisfy. */
   answerSchema: Record<string, unknown>;
   maxOutputTokens: number;
+  model?: string;
   timeLimitMs: number;
   signal: AbortSignal;
 }>;
@@ -206,7 +207,7 @@ export type JudgeOptions = Readonly<{
  */
 export async function runBoundedJudge(
   assignment: JobAssignment,
-  input: Readonly<{ rubric: string; outputSchema: unknown }>,
+  input: Readonly<{ rubric: string; outputSchema: unknown; model?: string }>,
   outputBytes: Uint8Array,
   signal: AbortSignal,
   options: JudgeOptions,
@@ -243,6 +244,7 @@ export async function runBoundedJudge(
     prompt: judgePrompt(input.rubric, outputText, input.outputSchema),
     answerSchema: judgeAnswerJsonSchema(input.outputSchema),
     maxOutputTokens,
+    ...(input.model === undefined ? {} : { model: input.model }),
     timeLimitMs,
     signal,
   });
@@ -360,9 +362,8 @@ export function createClaudeJudgeTransport(
   return async (call) => {
     const cwd = await emptyJudgeDirectory(options.stateDir);
     try {
-      // Call the model the server reserved budget for, so the receipt names
-      // the model that actually answered; the harness model is the fallback.
-      const model = call.assignment.billing?.model ?? options.model;
+      const model = call.assignment.billing?.model ?? call.model ??
+        options.model;
       const run = await runClaudeStructuredCall(call.assignment, {
         ...options,
         model,

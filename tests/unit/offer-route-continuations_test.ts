@@ -34,11 +34,17 @@ function stand(world: {
   /** Account ids that have a billing identity, and identities with a price. */
   accounts?: Record<string, string>;
   priced?: string[];
+  enforced?: boolean;
 }) {
   const recorded: Statement[] = [];
   const transaction = {
     query: (sql: string, values: readonly unknown[] = []) => {
       recorded.push({ sql, values });
+      if (/from bakery\.organization_spend_settings/.test(sql)) {
+        return Promise.resolve({
+          rows: [{ enforceLimits: world.enforced ?? true }],
+        });
+      }
       if (/from bakery\.workflow_runs\s+where/.test(sql)) {
         return Promise.resolve({
           rows: world.run === null || world.run === undefined
@@ -161,7 +167,7 @@ test("every statement is a select inside the organization", async () => {
     candidates: [route(SOURCE)],
   });
   await listRouteContinuations(context(transaction), {});
-  assertEquals(recorded.length, 3);
+  assertEquals(recorded.length, 4);
   for (const { sql, values } of recorded) {
     assert(/^\s*select/i.test(sql), sql);
     assertEquals(values[0], ORG, sql);
@@ -468,4 +474,26 @@ test("the stalled-step query returns one row per step in a fixed order", async (
   assert(/distinct on \(s\.id\)/.test(sql));
   // The tie-break is fixed, so the same data always gives the same offer.
   assert(/order by s\.id, i\.opened_at, pr\.id, j\.id/.test(sql));
+});
+
+test("without spend limits a target needs an account but no price", async () => {
+  const { transaction } = stand({
+    run: { status: "running" },
+    stalled: [stalledRow],
+    candidates: [
+      route(SOURCE),
+      route("no-price", { provider_account_id: "acct-1", model: "claude-z" }),
+      route("no-account", { provider_account_id: null }),
+    ],
+    accounts: { "acct-1": "identity-1" },
+    enforced: false,
+  });
+  const offer = (await listRouteContinuations(context(transaction), {}))
+    .offers[0]!;
+  assertEquals(
+    Object.fromEntries(
+      offer.targets.map((target) => [target.routeId, target.priced]),
+    ),
+    { "no-price": true, "no-account": false },
+  );
 });

@@ -13,6 +13,7 @@ import {
 } from "../helpers/worker-execution.ts";
 import {
   admitFundedModelRun,
+  admitWithoutBudget,
   seedAdmissibleRun,
   seedProviderPricingSnapshot,
 } from "../helpers/funded-model-job.ts";
@@ -350,6 +351,52 @@ async function done(seeded: Seeded) {
     await closeWorkerFixture(seeded.fixture);
   }
 }
+
+Deno.test("admit: without spend limits an unfunded step moves to an unpriced route", async () => {
+  const fixture = await openWorkerFixture();
+  const pg = database(fixture);
+  const run = await seedAdmissibleRun(
+    pg,
+    fixture.organizationId,
+    fixture.principalId,
+    { stepKey: `cont-${crypto.randomUUID().slice(0, 8)}` },
+  );
+  await pg.query(
+    "delete from bakery.organization_spend_settings where organization_id = $1",
+    [fixture.organizationId],
+  );
+  const job = await admitWithoutBudget(pg, run, { maxAttempts: 3 });
+  const sourceRoute = await seedRoute(fixture);
+  const incidentId = await openIncident(fixture, sourceRoute);
+  const accountId = await seedAccount(fixture, "unpriced-account");
+  const targetRoute = await seedRoute(fixture, {
+    provider: TARGET_BILLING.provider,
+    model: "claude-unpriced",
+    accountId,
+  });
+  const seeded = {
+    fixture,
+    job: job as AdmittedJob,
+    sourceRoute,
+    targetRoute,
+    incidentId,
+  };
+  try {
+    assertEquals(job.intentId, null);
+    const result = await admit(seeded);
+    assertEquals(result.newPin.model, "claude-unpriced");
+    assertEquals(result.newPin.billingAccountId, "unpriced-account");
+    const state = await budgetState(seeded);
+    assertEquals([state.held.n, state.intents], [0, 0]);
+    const stored = (await pg.query(
+      `select billing->>'model' as model from bakery.jobs where id = $1`,
+      [job.jobId],
+    )).rows[0];
+    assertEquals(stored.model, "claude-unpriced");
+  } finally {
+    await done(seeded);
+  }
+});
 
 Deno.test("admit: a queued step is re-pinned and re-priced in place, with one reservation and no account moved", async () => {
   const seeded = await seed();

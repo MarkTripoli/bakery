@@ -2,6 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { readRunsWaitingOnModel } from "../../apps/server/src/modules/execution/route-continuations.ts";
 import { openApprovalFixture } from "../helpers/scoped-approvals.ts";
+import { enforceSpendLimits } from "../helpers/spend-limits.ts";
 
 /**
  * #26 slice 6a through the mounted route, against a real database: which steps
@@ -305,6 +306,7 @@ Deno.test("route continuations: a step pinned to a route with an open incident i
   const fixture = await openApprovalFixture();
   const identities: string[] = [];
   try {
+    await enforceSpendLimits(fixture.fx.ownerPg, fixture.fx.organizationId);
     const run = await seedRun(fixture);
     const source = await seedRoute(fixture);
     const incident = await openIncident(fixture, source);

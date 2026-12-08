@@ -1024,10 +1024,18 @@ function replayToolCallCostReservation(
 export async function reserveToolCallCost(
   transaction: PgTransactionClient,
   options: ToolCallCostReservationInput,
-): Promise<ToolCallCostReservation> {
+): Promise<ToolCallCostReservation | null> {
   if (options.action !== "tool.call") {
     conflict("tool_cost_action_invalid");
   }
+  if (
+    !await spendLimitsEnforced(transaction, options.organizationId) &&
+    !await loadToolCallCostIntent(
+      transaction,
+      options.organizationId,
+      toolCallCostDedupeKey(options.runStepId, options.action),
+    )
+  ) return null;
   const policy = requirePolicy(options.policy);
   if (!SHA256.test(options.contentDigest)) {
     conflict("budget_content_digest_invalid");

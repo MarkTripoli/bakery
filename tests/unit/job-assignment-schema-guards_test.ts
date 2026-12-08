@@ -105,7 +105,6 @@ for (
       [{ code: "invalid_union", path: [field], message: "Invalid input" }],
     );
   });
-
 }
 
 test("model assignment rejects null agentVersionId", () => {
@@ -148,6 +147,19 @@ test("unfunded stored payload permits no billing but needs an agent version", ()
     }).success,
     false,
   );
+});
+
+test("funded stored payload still rejects a model action without funding", () => {
+  const result = jobAssignmentPayloadSchema.safeParse({
+    ...validPayload("rpi.design"),
+    billing: null,
+    installationReservationId: null,
+  });
+  assert(!result.success);
+  assertEquals(result.error.issues.map((issue) => issue.path[0]), [
+    "billing",
+    "installationReservationId",
+  ]);
 });
 
 test("unknown action fails the registered action guard", () => {

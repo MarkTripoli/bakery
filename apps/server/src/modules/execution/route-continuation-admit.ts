@@ -6,6 +6,7 @@ import {
   appendAudit,
   appendDomainEvent,
   nextAggregateVersion,
+  spendLimitsEnforced,
 } from "@bakery/persistence";
 import { postgresErrorCode } from "../../platform/postgres-errors.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
@@ -237,12 +238,13 @@ export async function admitRouteContinuation(
   const reason = ineligibleReason(target, source.harness);
   if (reason !== null) throw refuse(`target_${reason}`);
 
-  // The target's pin: its provider and model, the billing identity of its account,
-  // and the pricing snapshot an active price exists for. No account, no price, or a
-  // billing route a job cannot carry, and the step has nothing trustworthy to be
-  // priced against.
+  const enforced = await spendLimitsEnforced(transaction, organizationId);
+  const needsPrice = enforced ||
+    moving.some((job) => job.installation_reservation_id !== null);
   const pricing = await readRoutePricing(transaction, organizationId, target);
-  if (pricing === null) throw refuse("target_pricing_unavailable");
+  if (pricing === null || (needsPrice && pricing.snapshot === null)) {
+    throw refuse("target_pricing_unavailable");
+  }
   const { billingRoute: targetRoute, account, snapshot } = pricing;
 
   // 6. Every job to move, checked before any is touched.
@@ -253,7 +255,7 @@ export async function admitRouteContinuation(
       throw refuse("awaiting_reconciliation");
     }
     if (job.cancel_requested_at !== null) throw refuse("cancel_requested");
-    if (job.installation_reservation_id === null) {
+    if (enforced && job.installation_reservation_id === null) {
       throw refuse("job_not_funded");
     }
     const mine = attempts.filter((attempt) => attempt.job_id === job.id);
@@ -263,6 +265,18 @@ export async function admitRouteContinuation(
     // The live attempt becomes terminal, and the new attempt needs a free one.
     if (mine.length >= job.max_attempts) {
       throw refuse("attempt_budget_exhausted");
+    }
+
+    const effects = await transaction.query(
+      `select 1 from bakery.external_effects
+        where organization_id = $1 and run_step_id = $2 and status = any($3::text[])
+        limit 1`,
+      [organizationId, value.runStepId, LIVE_EFFECT_STATUSES],
+    );
+    if (job.installation_reservation_id === null) {
+      if (effects.rows.length > 0) throw refuse("spend_in_flight");
+      plans.push({ job, live, intentId: null });
+      continue;
     }
 
     const intent = (await transaction.query<{
@@ -294,14 +308,6 @@ export async function admitRouteContinuation(
         where organization_id = $1 and budget_reservation_id = $2 limit 1`,
       [organizationId, job.installation_reservation_id],
     );
-    const effects = await transaction.query(
-      `select 1 from bakery.external_effects
-        where organization_id = $1 and run_step_id = $2 and status = any($3::text[])
-        limit 1`,
-      [organizationId, value.runStepId, LIVE_EFFECT_STATUSES],
-    );
-    // Nothing may have been spent or be in flight: the reservation is held, its call
-    // was never dispatched, no usage was recorded, and no effect is live.
     const unspent = intent.status === "held" && reservations.length > 0 &&
       reservations.every((reservation) => reservation.status === "held") &&
       intent.call_status === "pending" && intent.provider_call_id === null &&
@@ -315,7 +321,9 @@ export async function admitRouteContinuation(
     model: target.model,
     billingRoute: targetRoute,
     billingAccountId: account.billing_identity,
-    pricingMetadataSnapshot: snapshot.pricing_metadata_snapshot,
+    ...(snapshot === null
+      ? {}
+      : { pricingMetadataSnapshot: snapshot.pricing_metadata_snapshot }),
   });
   const firstPlan = plans[0]!;
   const previousPin = pinOf(firstPlan.job.billing!);
@@ -353,24 +361,25 @@ export async function admitRouteContinuation(
       if (requeued.rowCount !== 1) throw refuse("spend_in_flight");
     }
     const billing = newPinFor(job.billing!);
-    const intentUpdated = await transaction.query(
-      `update bakery.budget_action_intents
+    if (intentId !== null) {
+      const intentUpdated = await transaction.query(
+        `update bakery.budget_action_intents
           set provider = $3, billing_account_id = $4, model = $5,
               billing_route = $6, pricing_metadata_snapshot = $7,
               updated_at = clock_timestamp(), version = version + 1
         where organization_id = $1 and id = $2 and status = 'held'`,
-      [
-        organizationId,
-        intentId,
-        target.provider,
-        account.billing_identity,
-        target.model,
-        targetRoute,
-        snapshot.pricing_metadata_snapshot,
-      ],
-    );
-    const callUpdated = await transaction.query(
-      `update bakery.provider_call_intents
+        [
+          organizationId,
+          intentId,
+          target.provider,
+          account.billing_identity,
+          target.model,
+          targetRoute,
+          snapshot!.pricing_metadata_snapshot,
+        ],
+      );
+      const callUpdated = await transaction.query(
+        `update bakery.provider_call_intents
           set provider = $3, billing_account_id = $4, model = $5,
               billing_type = $6, pricing_snapshot_id = $7,
               pricing_metadata_snapshot = $8,
@@ -380,19 +389,20 @@ export async function admitRouteContinuation(
           and id = (select provider_call_intent_id
                       from bakery.budget_action_intents
                      where organization_id = $1 and id = $2)`,
-      [
-        organizationId,
-        intentId,
-        target.provider,
-        account.billing_identity,
-        target.model,
-        targetRoute,
-        snapshot.id,
-        snapshot.pricing_metadata_snapshot,
-      ],
-    );
-    if (intentUpdated.rowCount !== 1 || callUpdated.rowCount !== 1) {
-      throw refuse("spend_in_flight");
+        [
+          organizationId,
+          intentId,
+          target.provider,
+          account.billing_identity,
+          target.model,
+          targetRoute,
+          snapshot!.id,
+          snapshot!.pricing_metadata_snapshot,
+        ],
+      );
+      if (intentUpdated.rowCount !== 1 || callUpdated.rowCount !== 1) {
+        throw refuse("spend_in_flight");
+      }
     }
     await transaction.query(
       `update bakery.jobs
@@ -470,7 +480,7 @@ export async function admitRouteContinuation(
       newProvider: newPin.provider,
       newModel: newPin.model,
       newBillingAccountId: newPin.billingAccountId,
-      pricingSnapshotId: snapshot.id,
+      pricingSnapshotId: snapshot?.id ?? null,
       jobsMoved: plans.length,
     },
   });

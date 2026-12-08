@@ -457,7 +457,7 @@ billing:
 Spend limits are an organisation setting, off by default
 (`organization_spend_settings.enforce_limits`; no row means off). While off, a
 model action needs no billing block, price snapshot, budget policy or dollar
-reservation. The rules in the rest of this section apply when the organisation
+reservation, and a `tool.call` cost ceiling is not reserved. The rules in the rest of this section apply when the organisation
 enforces spend limits.
 
 `provider`, `billingAccountId`, `model`, `billingRoute`, `maxTokens`, and

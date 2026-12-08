@@ -141,10 +141,11 @@ export async function resolveAgentVersionSelections(
     );
   }
 
-  const billingRequired = selections.some((selection) =>
-    selection.required.includes("model") &&
-    resolved.get(selection.agentVersionId)?.config.billing === undefined
-  ) && await spendLimitsEnforced(transaction, organizationId);
+  const billingRequired =
+    selections.some((selection) =>
+      selection.required.includes("model") &&
+      resolved.get(selection.agentVersionId)?.config.billing === undefined
+    ) && await spendLimitsEnforced(transaction, organizationId);
 
   return Object.freeze(Object.fromEntries(selections.map((selection) => {
     const agent = resolved.get(selection.agentVersionId);

@@ -121798,7 +121798,7 @@ export const clientManifest = {
                     },
                     "priced": {
                       "type": "boolean",
-                      "description": "True when Bakery has an active price for this route's provider, model, account and billing route. A continuation onto an unpriced route is refused with target_pricing_unavailable, so a page shows it as not choosable."
+                      "description": "True when a continuation onto this route is not refused with target_pricing_unavailable, so a page shows a false one as not choosable. When the organization enforces spend limits that needs an active price for this route's provider, model, account and billing route; otherwise it needs only an account and a billing route a job can carry."
                     },
                     "estimatedIncrementalCost": {
                       "anyOf": [

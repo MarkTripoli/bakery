@@ -1105,7 +1105,8 @@ export function createCodexJudgeTransport(
           );
         }
       });
-      const model = call.assignment.billing?.model ?? options.model;
+      const model = call.assignment.billing?.model ?? call.model ??
+        options.model;
       const run = await runBoundedHarness({
         executable: options.codexExecutable ?? "codex",
         cwd: workDir,

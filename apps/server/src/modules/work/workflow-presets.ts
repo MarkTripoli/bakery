@@ -448,10 +448,7 @@ export async function presetAvailability(
     reasons.add("application_archived");
   }
   const enforced = await spendLimitsEnforced(transaction, organizationId);
-  if (
-    !budgetPolicyUsable(budgetPolicy) &&
-    (enforced || await presetToolCostCeilingMicroUsd(preset.spec) > 0n)
-  ) {
+  if (enforced && !budgetPolicyUsable(budgetPolicy)) {
     reasons.add("budget_policy_unavailable");
   }
   const media = presetDeclaresMedia(preset)
@@ -600,7 +597,9 @@ export async function presetAvailability(
       }
     }
     if (reservations.size === modelSteps.length) {
-      let minimum = await presetToolCostCeilingMicroUsd(preset.spec);
+      let minimum = enforced
+        ? await presetToolCostCeilingMicroUsd(preset.spec)
+        : 0n;
       for (const reservation of reservations.values()) minimum += reservation;
       // A flat review loop reviews once on its mandatory path and again after
       // the repair step, which the flat spec does not list as its own review.
