@@ -46,7 +46,6 @@ const LEASE_LOSS_REASONS: Record<string, true> = {
   LEASE_EXPIRED: true,
   LEASE_FENCED: true,
   LEASE_RENEWAL_EXPIRED: true,
-  LEASE_RENEWAL_REPLAYED: true,
   LEASE_REVOKED: true,
   LEASE_STATE_MISMATCH: true,
   LEASE_TOKEN_MISMATCH: true,

@@ -1785,6 +1785,57 @@ test("lease renewal maps every non-active status to canonical loss reasons", () 
   });
 });
 
+test("a renewal answered after a newer heartbeat keeps the run while its lease lasts", () => {
+  const assignment = localAssignment();
+  const answeredAt = Date.parse(assignment.serverTime!);
+  const reconcile = (newerReplyAfterMs: number) => {
+    const active: ActiveAssignment = {
+      assignment,
+      controller: new AbortController(),
+      renewalController: new AbortController(),
+      leaseSeconds: 45,
+      leaseDeadline: performance.now() + 60_000,
+      renewalKey: undefined,
+      renewalLoopStarted: false,
+      terminalAcked: false,
+      executionStarted: true,
+      restored: false,
+    };
+    const observedAt = performance.now();
+    const reconciliation = reconcileLeaseResponse({
+      active,
+      response: {
+        value: {
+          attemptId: assignment.attemptId,
+          fence: assignment.fence,
+          status: "active",
+          leaseExpiresAt: new Date(answeredAt + 45_000).toISOString(),
+          serverTime: assignment.serverTime,
+        } as never,
+        replayed: false,
+      },
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: String(assignment.workerSessionGeneration),
+      authoritativeServerTimeMs: answeredAt + newerReplyAfterMs,
+      authoritativeObservedAtMs: observedAt,
+      requestStartedAt: performance.now(),
+      requestFinishedAt: performance.now(),
+    });
+    if (reconciliation.status === "updated") {
+      assert(active.leaseDeadline <= observedAt + 40_001);
+    }
+    return reconciliation;
+  };
+  assertEquals(reconcile(5_000), {
+    status: "updated",
+    serverTime: assignment.serverTime!,
+  });
+  assertEquals(reconcile(46_000), {
+    status: "release",
+    reason: "LEASE_RENEWAL_EXPIRED",
+  });
+});
+
 test("aborted executor keeps cancellation termination evidence nonterminal", async () => {
   const directory = await makeTempDir({ prefix: "issue42-abort-" });
   try {
