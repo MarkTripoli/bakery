@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   readdirSync,
@@ -368,9 +369,10 @@ const workflowWriteScopes = (source, workflowPath) => {
     return scopes;
   }
   const tagOnlyRelease = isTagOnlyRelease(root, workflowPath);
-  for (const job of Object.values(jobs)) {
+  for (const [id, job] of Object.entries(jobs)) {
     const scheduleOnly = isScheduleOnlyJob(job);
-    const releases = tagOnlyRelease && job?.environment === "release";
+    const releases = tagOnlyRelease && id === "release" &&
+      job?.environment === "release";
     for (const scope of permissionWriteScopes(job?.permissions)) {
       if (scheduleOnly && scope === "issues") continue;
       if (releases && RELEASE_WRITE_SCOPES.has(scope)) continue;
@@ -764,6 +766,7 @@ jobs:
       ['    tags: ["v*"]\n', '    tags: ["*"]\n'],
       ["    environment: release\n", ""],
       ["    environment: release\n", "    environment: production\n"],
+      ["  release:\n    environment", "  build:\n    environment"],
     ]
   ) {
     assert.deepEqual(scopes(release.replace(from, to)), refused, to);
@@ -781,6 +784,73 @@ jobs:
     ),
     ["contents"],
   );
+});
+
+const releaseJobs = () =>
+  parseDocument(
+    readFileSync(join(WORKFLOW_DIR, "release.yml"), "utf8"),
+  ).toJS().jobs;
+
+const releaseStep = (job, name) =>
+  releaseJobs()[job].steps.find((step) => step.name === name).run;
+
+const bash = (script, options) =>
+  spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+    encoding: "utf8",
+    ...options,
+  });
+
+test("the release workflow builds without write or signing rights, then signs and publishes", () => {
+  const { build, release } = releaseJobs();
+  assert.deepEqual(build.permissions, { contents: "read" });
+  assert.equal(build.environment, undefined);
+  assert.doesNotMatch(JSON.stringify(build), /secrets\.|github\.token/);
+  assert.equal(release.needs, "build");
+  assert.doesNotMatch(JSON.stringify(release), /pnpm|esbuild/);
+});
+
+test("the release build accepts only a tagged commit that is on main", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-main-"));
+  const identity = {
+    GIT_AUTHOR_NAME: "fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+  };
+  const env = { ...process.env, ...identity };
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: dir, env, encoding: "utf8" }).trim();
+  try {
+    git("init", "--quiet", "--initial-branch=main");
+    git("commit", "--quiet", "--allow-empty", "-m", "on main");
+    const onMain = git("rev-parse", "HEAD");
+    git("update-ref", "refs/remotes/origin/main", onMain);
+    git("commit", "--quiet", "--allow-empty", "-m", "off main");
+    const offMain = git("rev-parse", "HEAD");
+    const check = (sha) =>
+      bash(releaseStep("build", "Require the tagged commit on main"), {
+        cwd: dir,
+        env: { ...env, GITHUB_SHA: sha },
+      }).status;
+    assert.equal(check(onMain), 0);
+    assert.equal(check(offMain), 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("only a hyphenated version is published as a prerelease", () => {
+  const publish = releaseStep("release", "Publish the GitHub release");
+  const published = (tag) => {
+    const result = bash(`gh() { printf '%s\\n' "$@"; }\n${publish}`, {
+      env: { ...process.env, TAG: tag, GITHUB_REPOSITORY: "owner/name" },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.split("\n");
+  };
+  assert.ok(published("v1.2.3-rc.1").includes("--prerelease"));
+  assert.ok(!published("v1.2.3").includes("--prerelease"));
 });
 
 test("active workflows never grant write permissions", () => {

@@ -26,6 +26,7 @@ import {
 } from "../../packages/worker-bootstrap/scripts/release-signing.ts";
 import { signReleaseManifest } from "../../packages/worker-bootstrap/scripts/sign-release-manifest.ts";
 import { writeReleaseConfig } from "../../packages/worker-bootstrap/scripts/write-release-config.ts";
+import { WORKER_PROTOCOL_VERSION } from "../../apps/worker/src/client.ts";
 
 const run = promisify(execFile);
 const GITHUB = "https://github.com";
@@ -462,4 +463,15 @@ test("link in a release build installs that release once and says plainly when i
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("the release workflow signs for the protocol the worker speaks", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  assertEquals(
+    /^ {2}WORKER_PROTOCOL: "([0-9]+)"$/m.exec(workflow)?.[1],
+    String(WORKER_PROTOCOL_VERSION),
+  );
 });
