@@ -16,6 +16,7 @@ import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import type { JobSeed } from "./worker-execution.ts";
+import { enforceSpendLimits } from "./spend-limits.ts";
 
 export const fundedModelPolicy = {
   installationMonthlyLimitUsd: "1.000000",
@@ -113,6 +114,7 @@ export async function seedAdmissibleRun(
   principalId: string,
   options: AdmissibleRunOptions = {},
 ): Promise<AdmissibleRun> {
+  await enforceSpendLimits(database, organizationId);
   const action = options.action ?? "harness.implement";
   const actionCapabilities = [...workerActionCapabilities(action)];
   const isModelAction = actionCapabilities.includes("model");

@@ -353,7 +353,13 @@ async function bindingTransaction(
     agent_enabled: true,
   };
   return {
-    query: () => Promise.resolve({ rows: [row], rowCount: 1 }),
+    query: (sql: string) =>
+      Promise.resolve({
+        rows: sql.includes("organization_spend_settings")
+          ? [{ enforceLimits: true }]
+          : [row],
+        rowCount: 1,
+      }),
   } as unknown as PgTransactionClient;
 }
 

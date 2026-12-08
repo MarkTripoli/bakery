@@ -5,6 +5,7 @@ import {
 import { AgentVersionCreateConfigSchema } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { assertActionAgentPolicy } from "./action-admission.ts";
+import { spendLimitsEnforced } from "./spend-limits.ts";
 import {
   type PgDatabase,
   type PgTransactionClient,
@@ -39,9 +40,9 @@ export type EnqueueCoordinatorTurnJobInput = Readonly<{
   /** Frozen agent version config, copied verbatim into the job. */
   agentConfig: Record<string, unknown>;
   /** `agentConfig.billing`, copied verbatim into the job. */
-  billing: Record<string, unknown>;
+  billing: Record<string, unknown> | null;
   /** Held installation reservation that funds the turn. */
-  installationReservationId: string;
+  installationReservationId: string | null;
   /** Job input; parsed against `CoordinatorTurnJobInputSchema`. */
   input: unknown;
 }>;
@@ -355,14 +356,20 @@ export async function admitCoordinatorTurnJob(
   }
   const config = AgentVersionCreateConfigSchema.safeParse(row.agentConfig);
   if (!config.success) conflict("coordinator_agent_config_mismatch");
-  assertActionAgentPolicy(["model"], config.data);
+  const enforced = await spendLimitsEnforced(transaction, organizationId);
+  assertActionAgentPolicy(["model"], config.data, enforced);
   if (config.data.harness !== "claude_code") {
     conflict("coordinator_harness_unsupported");
   }
-  if (canonicalJson(row.billing) !== canonicalJson(config.data.billing)) {
+  if (
+    canonicalJson(row.billing) !== canonicalJson(config.data.billing ?? null)
+  ) {
     conflict("coordinator_billing_mismatch");
   }
-  if (config.data.billing?.billingRoute !== "subscription") {
+  if (
+    config.data.billing !== undefined &&
+    config.data.billing.billingRoute !== "subscription"
+  ) {
     conflict("coordinator_billing_unsupported");
   }
   const input = CoordinatorTurnJobInputSchema.safeParse(row.input);
@@ -370,6 +377,7 @@ export async function admitCoordinatorTurnJob(
     conflict("coordinator_job_input_invalid");
   }
   if (
+    enforced &&
     !await hasHeldCoordinatorTurnReservation(transaction, {
       organizationId,
       jobId,

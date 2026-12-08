@@ -29,6 +29,7 @@ import { ModelScorerConfig } from "@bakery/contracts/model-scorer-config";
 import {
   appendDomainEvent,
   type PgTransactionClient,
+  spendLimitsEnforced,
 } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import type { RunEnvironment } from "../work/run-environment.ts";
@@ -1533,13 +1534,18 @@ export async function scoreBatchChunk(
       budgetPolicyUsable(dispatch.budgetPolicy)
     ? dispatch.budgetPolicy
     : undefined;
+  const modelPending = pending.rows.some((r) =>
+    r.role === "candidate" && r.evaluator_type === "model"
+  );
+  const scoresModels = policy !== undefined ||
+    (modelPending && !await spendLimitsEnforced(tx, organizationId));
   for (const result of pending.rows) {
     const step = localRunStep({
       role: result.role,
       evaluatorType: result.evaluator_type,
     });
     if (
-      policy !== undefined && result.role === "candidate" &&
+      scoresModels && result.role === "candidate" &&
       result.evaluator_type === "model"
     ) {
       await dispatchModelScore(tx, {
@@ -1625,7 +1631,7 @@ async function dispatchModelScore(
     batchId: string;
     runId: string;
     result: RunRow;
-    policy: BudgetPolicy;
+    policy: BudgetPolicy | undefined;
   }>,
 ) {
   const { organizationId, runId, result } = options;

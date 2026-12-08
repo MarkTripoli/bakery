@@ -12,6 +12,7 @@ import {
   appendDomainEvent,
   carriesPlanRuntime,
   endSessionsOfEndedSteps,
+  spendLimitsEnforced,
   takeStepFilesFolder,
 } from "@bakery/persistence";
 import { executionJobInputFitsTransport } from "@bakery/persistence/repository-admission";
@@ -357,7 +358,10 @@ async function restartStep(
 
   // A model action holds a reservation for the step's agent; an extra attempt
   // is funded only while that reservation is still held.
-  if (job.billing !== null) {
+  if (
+    job.billing !== null &&
+    await spendLimitsEnforced(transaction, organizationId)
+  ) {
     const held = job.installation_reservation_id === null
       ? undefined
       : (await transaction.query<{ status: string }>(

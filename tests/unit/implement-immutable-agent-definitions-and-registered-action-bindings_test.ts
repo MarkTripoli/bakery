@@ -245,7 +245,13 @@ async function stubTransaction(
     agent_enabled: true,
   }));
   return {
-    query: (_sql: string, params: unknown[]) => {
+    query: (sql: string, params: unknown[]) => {
+      if (sql.includes("organization_spend_settings")) {
+        return Promise.resolve({
+          rows: [{ enforceLimits: true }],
+          rowCount: 1,
+        });
+      }
       const wanted = new Set(params[1] as string[]);
       const found = rows.filter((row) => wanted.has(row.id));
       return Promise.resolve({ rows: found, rowCount: found.length });

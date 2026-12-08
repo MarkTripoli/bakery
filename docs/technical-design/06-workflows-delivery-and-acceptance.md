@@ -454,6 +454,12 @@ billing:
   pricingMetadataSnapshot: openrouter-pricing-2026-09-07T00:00:00Z
 ```
 
+Spend limits are an organisation setting, off by default
+(`organization_spend_settings.enforce_limits`; no row means off). While off, a
+model action needs no billing block, price snapshot, budget policy or dollar
+reservation. The rules in the rest of this section apply when the organisation
+enforces spend limits.
+
 `provider`, `billingAccountId`, `model`, `billingRoute`, `maxTokens`, and
 `maxUsdReservation` are required for a model action. An unknown model price,
 unbounded token allowance, or missing reservation ceiling blocks dispatch with
@@ -483,7 +489,7 @@ code to bypass them.
 
 ### Common action execution and billing resolution
 
-Every handler receives `ActionExecution {runId: uuid, stepId: uuid, action: RegisteredAction, input: ActionInput, agentVersionId: uuid|null, billing: BillingConfig|null, installationReservationId: uuid|null}`. Billing is a mandatory execution-envelope field for every registry entry with the `model` capability, not a duplicate field in each action-specific input. Non-model actions have null billing and null agentVersionId unless a separate agent is explicitly involved.
+Every handler receives `ActionExecution {runId: uuid, stepId: uuid, action: RegisteredAction, input: ActionInput, agentVersionId: uuid|null, billing: BillingConfig|null, installationReservationId: uuid|null}`. When the organisation enforces spend limits, billing is a mandatory execution-envelope field for every registry entry with the `model` capability; it is not a duplicate field in each action-specific input. Non-model actions have null billing and null agentVersionId unless a separate agent is explicitly involved.
 
 At publication/run normalization, resolve the exact immutable agent version in this order: the step's own `agentVersionId`, then `workflow.agents[actionName]`, then `repositoryProfile.config.agentBindings[actionName]`. A step-level `agentVersionId` is an explicit immutable override for that step only; the optional top-level YAML `agents` object is an allowlisted action-name-to-agent-version-UUID map with at most 17 entries. Model and billing come only from the resolved immutable agent version; no definition field carries a model, billing, credential or code override (`step_binding_override_forbidden`). Non-repository workflows must provide this map for every reachable model action. No active-version pointer or mutable provider default is read after the run starts. Missing, revoked, out-of-scope, or mismatched bindings block validation.
 

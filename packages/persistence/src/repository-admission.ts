@@ -63,6 +63,7 @@ import {
   workflowActionCapabilities,
 } from "./action-admission.ts";
 import { hasHeldJobBudgetReservation } from "./budget-admission.ts";
+import { spendLimitsEnforced } from "./spend-limits.ts";
 
 export type RepositoryExecutionPins = {
   repositoryProfileId: string;
@@ -1880,10 +1881,14 @@ export async function admitRepositoryExecutionJob(
   assertActionAgentPolicy(
     requiredCapabilities,
     frozenAgent?.config ?? null,
+    requiredCapabilities.includes("model") && frozenAgent !== null &&
+      frozenAgent.config.billing === undefined &&
+      await spendLimitsEnforced(transaction, organizationId),
   );
   if (
     options.enqueue && requiredCapabilities.includes("model") &&
-    !await hasHeldJobBudgetReservation(transaction, organizationId, jobId)
+    !await hasHeldJobBudgetReservation(transaction, organizationId, jobId) &&
+    await spendLimitsEnforced(transaction, organizationId)
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",

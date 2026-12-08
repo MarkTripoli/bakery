@@ -11,6 +11,7 @@ export {
   workflowActionBinding,
   workflowActionCapabilities,
 } from "./action-admission.ts";
+export { spendLimitsEnforced } from "./spend-limits.ts";
 export {
   closeDatabase,
   closePgDatabase,

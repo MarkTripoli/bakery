@@ -3,6 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   contractSchemas,
   jobAssignmentPayloadSchema,
+  unfundedJobAssignmentPayloadSchema,
 } from "../../packages/contracts/src/contracts.ts";
 
 const ids = {
@@ -105,17 +106,49 @@ for (
     );
   });
 
-  test(`model assignment rejects null ${field}`, () => {
-    const candidate = { ...validAssignment("rpi.design"), [field]: null };
-    assertEquals(issues(assignmentSchema.safeParse(candidate)), [
-      {
-        code: "custom",
-        path: [field],
-        message: `${field} is required for model actions`,
-      },
-    ]);
-  });
 }
+
+test("model assignment rejects null agentVersionId", () => {
+  const candidate = {
+    ...validAssignment("rpi.design"),
+    agentVersionId: null,
+  };
+  assertEquals(issues(assignmentSchema.safeParse(candidate)), [
+    {
+      code: "custom",
+      path: ["agentVersionId"],
+      message: "agentVersionId is required for model actions",
+    },
+  ]);
+});
+
+test("model assignment permits no billing policy and no reservation", () => {
+  const candidate = {
+    ...validAssignment("rpi.design"),
+    billing: null,
+    installationReservationId: null,
+  };
+  assertEquals(assignmentSchema.safeParse(candidate).success, true);
+});
+
+test("unfunded stored payload permits no billing but needs an agent version", () => {
+  const candidate = {
+    ...validPayload("rpi.design"),
+    billing: null,
+    installationReservationId: null,
+  };
+  assertEquals(
+    unfundedJobAssignmentPayloadSchema.safeParse(candidate).success,
+    true,
+  );
+  assertEquals(
+    unfundedJobAssignmentPayloadSchema.safeParse({
+      ...candidate,
+      agentVersionId: null,
+    }).success,
+    false,
+  );
+});
 
 test("unknown action fails the registered action guard", () => {
   const result = assignmentSchema.safeParse({

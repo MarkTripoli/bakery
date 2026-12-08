@@ -22,7 +22,10 @@ import { type BriefLists, briefLists } from "./brief-sections.ts";
 import { toolCostCeilingMicroUsd } from "./tool-cost-ceiling.ts";
 import { presetDeclaresMedia, readMediaChoice } from "./preset-media.ts";
 import type { BudgetRuntimeConfig } from "@bakery/config";
-import { selectStepAgentVersion } from "@bakery/persistence";
+import {
+  selectStepAgentVersion,
+  spendLimitsEnforced,
+} from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
@@ -444,7 +447,11 @@ export async function presetAvailability(
   if (repository && repository.row.application_archived_at !== null) {
     reasons.add("application_archived");
   }
-  if (!budgetPolicyUsable(budgetPolicy)) {
+  const enforced = await spendLimitsEnforced(transaction, organizationId);
+  if (
+    !budgetPolicyUsable(budgetPolicy) &&
+    (enforced || await presetToolCostCeilingMicroUsd(preset.spec) > 0n)
+  ) {
     reasons.add("budget_policy_unavailable");
   }
   const media = presetDeclaresMedia(preset)
@@ -521,10 +528,12 @@ export async function presetAvailability(
         } else {
           reservations.set(
             step.key,
-            parseMicroUsd(
-              resolved.agent.config.billing!.maxUsdReservation,
-              "max_usd_reservation",
-            ),
+            enforced
+              ? parseMicroUsd(
+                resolved.agent.config.billing!.maxUsdReservation,
+                "max_usd_reservation",
+              )
+              : 0n,
           );
         }
         continue;
@@ -553,6 +562,10 @@ export async function presetAvailability(
           [step],
           config?.agentBindings,
         );
+        if (!enforced) {
+          reservations.set(step.key, 0n);
+          continue;
+        }
         const billing = agents[step.key]?.config.billing;
         if (billing === undefined) continue;
         if (await findTrustedPricingSnapshot(transaction, billing) === null) {

@@ -25,7 +25,10 @@ import {
   STEP_OUTPUT_ALLOWANCE_BYTES,
 } from "@bakery/contracts/repository-rules";
 import { workflowPresetById } from "@bakery/contracts/workflow-presets";
-import type { FrozenActionBinding } from "@bakery/persistence";
+import {
+  type FrozenActionBinding,
+  spendLimitsEnforced,
+} from "@bakery/persistence";
 import type { ReviewLoopLimits } from "@bakery/persistence/repository-admission";
 import { planReviewLoopLimits } from "../review-loop/limits.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -1338,14 +1341,16 @@ export async function createRunCommand(
   ) {
     throw unprocessable(["repositoryProfileId"], "profile_effect_denied");
   }
-  assertBudgetCoversReservations(
-    planAdmission.sites.map((site) => ({
-      key: site.qualifiedId,
-      action: site.action,
-    })),
-    planAdmission.stepAgents,
-    budgetLimitUsd,
-  );
+  if (await spendLimitsEnforced(transaction, organizationId)) {
+    assertBudgetCoversReservations(
+      planAdmission.sites.map((site) => ({
+        key: site.qualifiedId,
+        action: site.action,
+      })),
+      planAdmission.stepAgents,
+      budgetLimitUsd,
+    );
+  }
   assertBudgetCoversToolCosts(planAdmission.document, budgetLimitUsd);
 
   const dependencies = await loadDependencies(

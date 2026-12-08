@@ -24,6 +24,7 @@ import {
   assertReservationsFreeOfLiveEffects,
   noLiveEffectOnReservationsSql,
 } from "@bakery/persistence/external-effect-holds";
+import { spendLimitsEnforced } from "@bakery/persistence";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 
 export type ParsedUsageReceipt = ZodOutput<typeof contractSchemas.UsageReceipt>;
@@ -754,6 +755,9 @@ export async function reserveWorkflowAction(
   options: WorkflowBudgetReservationInput,
 ): Promise<WorkflowBudgetReservation | null> {
   if (!isModelAction(options.action)) return null;
+  if (!await spendLimitsEnforced(transaction, options.organizationId)) {
+    return null;
+  }
   const policy = requirePolicy(options.policy);
   if (!options.agentVersionId?.trim()) conflict("agent_version_missing");
   const billing = billingConfig(options.billing);
@@ -1387,8 +1391,11 @@ export async function reserveCoordinatorTurn(
     billing: unknown;
     policy: BudgetPolicy | undefined;
   }>,
-): Promise<CoordinatorTurnReservation> {
+): Promise<CoordinatorTurnReservation | null> {
   if (!options.agentVersionId?.trim()) conflict("agent_version_missing");
+  if (!await spendLimitsEnforced(transaction, options.organizationId)) {
+    return null;
+  }
   const billing = billingConfig(options.billing);
   if (billing.billingRoute !== "subscription") {
     conflict("coordinator_billing_unsupported");
