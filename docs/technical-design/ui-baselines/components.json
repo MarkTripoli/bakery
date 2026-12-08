@@ -23049,6 +23049,349 @@
       "paperAbsentReason": "Approved 2026-12-07 redesign (#1487) replaces Paper for this component."
     },
     {
+      "id": "ui.hero",
+      "name": "Hero",
+      "description": "The title of a list page, with one line about its state and its main actions.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/Hero",
+      "usage": {
+        "whenToUse": "Open a list page with its title, a short summary and its main actions.",
+        "whenNotToUse": "Do not use inside a card or for a section heading.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "page",
+          "app",
+          "template"
+        ]
+      },
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A title with a summary and an action, and one whose title hides on a phone.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.hero.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.hero.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.hero.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "The title is the page heading. When a phone app bar repeats it, it is hidden visually and stays readable to assistive technology."
+      },
+      "tokens": [
+        "--space-0",
+        "--space-2",
+        "--space-3",
+        "--step-display",
+        "--step-display-leading",
+        "--step-display-tracking",
+        "--step-lead",
+        "--step-lead-leading",
+        "--step-weight-semibold",
+        "--subtle"
+      ],
+      "paperAbsentReason": "Approved 2026-12-07 redesign (#1424) replaces Paper for this component."
+    },
+    {
+      "id": "ui.sectionTitle",
+      "name": "SectionTitle",
+      "description": "A second-level heading with the controls that act on the section.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/SectionTitle",
+      "usage": {
+        "whenToUse": "Head a list or table and hold its filters and search.",
+        "whenNotToUse": "Do not use for the page title or inside a card head.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A heading alone and one with a control at its end.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.sectionTitle.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.sectionTitle.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.sectionTitle.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "Renders a level two heading; the controls keep their own names."
+      },
+      "tokens": [
+        "--space-0",
+        "--space-2",
+        "--space-3",
+        "--step-title",
+        "--step-title-leading",
+        "--step-weight-medium"
+      ],
+      "paperAbsentReason": "Approved 2026-12-07 redesign (#1424) replaces Paper for this component."
+    },
+    {
+      "id": "template.page",
+      "name": "Page",
+      "description": "A list page: the main column, with a side rail that stacks under it on narrower screens.",
+      "level": "template",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Templates/Page",
+      "usage": {
+        "whenToUse": "Lay out a list page that has secondary cards beside its main list.",
+        "whenNotToUse": "Do not use for a workbench page or a settings form.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "single",
+        "beside",
+        "stacked"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A main column with a hero and a rail holding one card.",
+          "variants": [
+            "single",
+            "beside",
+            "stacked"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:template.page.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:template.page.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:template.page.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "The rail is a resizable side panel from 1500px and a labelled complementary region below the main column otherwise."
+      },
+      "tokens": [
+        "--panel-gap",
+        "--space-2",
+        "--space-4",
+        "--space-6",
+        "--space-8"
+      ],
+      "paperAbsentReason": "Approved 2026-12-07 redesign (#1424) replaces Paper for this component."
+    },
+    {
       "id": "ui.panelHead",
       "name": "PanelHead",
       "description": "The heading row of a Panel, with one optional trailing action.",
