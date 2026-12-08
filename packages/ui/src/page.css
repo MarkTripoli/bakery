@@ -1,0 +1,108 @@
+.ui-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.ui-page[data-variant="beside"] {
+  align-items: flex-start;
+  flex-direction: row;
+}
+.ui-page__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.ui-page__rail {
+  display: flex;
+  flex-shrink: 0;
+  inset-block-start: var(--space-4);
+  max-block-size: calc(100dvh - var(--space-8));
+  position: sticky;
+}
+.ui-page__rail > .ui-side-panel {
+  backdrop-filter: none;
+  background-color: transparent;
+  border-color: transparent;
+}
+.ui-page__rail .ui-side-panel__body {
+  padding-inline: var(--space-2);
+}
+.ui-page__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+}
+.ui-page__stack {
+  align-items: start;
+  display: grid;
+  gap: var(--panel-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .ui-page__stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ui-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.ui-hero__title .ui-heading {
+  font-size: var(--step-display);
+  font-weight: var(--step-weight-semibold);
+  letter-spacing: var(--step-display-tracking);
+  line-height: var(--step-display-leading);
+  margin: var(--space-0);
+  overflow-wrap: anywhere;
+}
+.ui-hero__description {
+  color: var(--subtle);
+  font-size: var(--step-lead);
+  line-height: var(--step-lead-leading);
+  margin: var(--space-0);
+}
+.ui-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: var(--space-3);
+}
+@media (max-width: 743px) {
+  .ui-hero[data-phone-title="hidden"] > .ui-hero__title {
+    block-size: var(--space-0);
+    clip-path: inset(50%);
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
+}
+.ui-section-title {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.ui-section-title__text {
+  font-size: var(--step-title);
+  font-weight: var(--step-weight-medium);
+  line-height: var(--step-title-leading);
+  margin: var(--space-0);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.ui-section-title__actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}

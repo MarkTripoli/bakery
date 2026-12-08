@@ -9801,7 +9801,6 @@
   "issues.noMatch.title": "⟦Ñô ïššûëš ɱàŧçĥ ŧëš⟧",
   "issues.noMatch.description": "⟦Ŧŕÿ àñôŧĥëŕ ŕëþôšïŧôŕÿ ôŕ çļëàŕ ŧĥë šëàŕçĥ. ŧëšŧ çôþÿ ŧëš⟧",
   "issues.noMatch.clear": "⟦Çļëàŕ ƒïļŧëŕš ŧë⟧",
-  "issues.hint.text": "⟦Ṁïššïñĝ àñ ïššûë? Çĥëçķ ŧĥàŧ ïŧ ĥàš ŧĥë ŕëþôšïŧôŕÿ'š šŧàŕŧ ļàƀëļ ôñ ĜïŧĤûƀ. Ïŧ šĥôŵš ĥëŕë àƒŧëŕ Ɓàķëŕÿ ñëẋŧ ŕëàðš ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "issues.hint.link": "⟦Ŕëþôšïŧôŕÿ çôññëçŧïôñ ŧëšŧŧ⟧",
   "issues.searching.query": "⟦Ļôôķïñĝ ƒôŕ ïššûëš ŧĥàŧ ɱàŧçĥ ÿôûŕ šëàŕçĥ. ŧëšŧ çôþÿ ŧë⟧",
   "issues.partial.query": "⟦Ñôñë ôƒ ŧĥë ïššûëš ļôàðëð šô ƒàŕ ɱàŧçĥ ÿôûŕ šëàŕçĥ. Ļôàð ɱôŕë ŧô ļôôķ ƒûŕŧĥëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
@@ -9811,5 +9810,12 @@
   "tasks.timeline.step.review": "⟦Ŕëṽïëŵ…⟧",
   "tasks.timeline.step.fixFindings": "⟦Ƒïẋ ƒïñðïñĝš ŧë⟧",
   "tasks.timeline.step.checkAgain": "⟦Çĥëçķ àĝàïñ ŧ⟧",
-  "tasks.timeline.step.reviewAgain": "⟦Ŕëṽïëŵ àĝàïñ ŧë⟧"
+  "tasks.timeline.step.reviewAgain": "⟦Ŕëṽïëŵ àĝàïñ ŧë⟧",
+  "issues.hint.text": "⟦Çĥëçķ ŧĥàŧ ïŧ ĥàš ŧĥë ŕëþôšïŧôŕÿ'š šŧàŕŧ ļàƀëļ ôñ ĜïŧĤûƀ. Ïŧ šĥôŵš ĥëŕë àƒŧëŕ Ɓàķëŕÿ ñëẋŧ ŕëàðš ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "issues.hint.title": "⟦Ṁïššïñĝ àñ ïššûë? ŧëš⟧",
+  "issues.rail.needsYou": "⟦À ƀàŧçĥ ñëëðš ÿôû ŧëš⟧",
+  "issues.section.canStart": "⟦Ŕëàðÿ ŧô šŧàŕŧ ŧë⟧",
+  "issues.section.open": "⟦Àļļ ôþëñ ïššûëš ŧëš⟧",
+  "issues.section.inProgress": "⟦Ɓëïñĝ ŵôŕķëð ôñ ŧëš⟧",
+  "issues.section.closed": "⟦Çļôšëð ïššûëš ŧë⟧",
 }

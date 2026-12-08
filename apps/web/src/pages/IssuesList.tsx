@@ -2,13 +2,13 @@ import type { Translator } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import {
-  BADGE_TONE,
   deliveryIsOvertaken,
   issueNumber,
   type IssueRow,
   issueSnapshot,
   issueStatus,
   listedStatus,
+  type ListedStatus,
   reasonMessage,
 } from "./issue-state.ts";
 import { deliveryLine } from "./issues/delivery-line.ts";
@@ -24,11 +24,11 @@ export function reasonSentence(
   return translate(message.key as never, message.values);
 }
 
-export function issueLine(
+function issueNote(
   row: IssueRow,
   translate: Translator,
   repositoryOff: boolean,
-): string {
+): string | null {
   const { status, reason } = issueStatus(row, repositoryOff);
   const shown = listedStatus(row, repositoryOff);
   const saidByDelivery = shown !== "inProgress" ||
@@ -40,11 +40,36 @@ export function issueLine(
     : reason !== null
     ? reasonSentence(row, reason, translate)
     : null;
-  return [issueSnapshot(row).repository, note].filter(Boolean).join(" · ");
+  return note;
 }
 
-/** The row's one status. */
-function StatusBadge(
+export function issueLine(
+  row: IssueRow,
+  translate: Translator,
+  repositoryOff: boolean,
+): string {
+  return [
+    issueSnapshot(row).repository,
+    issueNote(row, translate, repositoryOff),
+  ].filter(Boolean).join(" · ");
+}
+
+const STATUS_DOT = {
+  canStart: "healthy",
+  waiting: "needsInput",
+  cannotStart: "disabled",
+  inProgress: "active",
+  waitingToStart: "queued",
+  paused: "failed",
+  closed: "disabled",
+  repositoryOff: "disabled",
+  unknown: "disabled",
+  needsAnswer: "needsInput",
+  stopped: "failed",
+  deliveryPaused: "needsInput",
+} as const satisfies Record<ListedStatus, string>;
+
+function RowStatus(
   { row, repositoryOff, translate }: {
     row: IssueRow;
     repositoryOff: boolean;
@@ -53,10 +78,16 @@ function StatusBadge(
 ) {
   const status = listedStatus(row, repositoryOff);
   return (
-    <UI.Badge tone={BADGE_TONE[status]}>
+    <UI.StatusLabel status={STATUS_DOT[status]}>
       {translate(`issues.status.${status}`)}
-    </UI.Badge>
+    </UI.StatusLabel>
   );
+}
+
+function IssueLabels({ row }: { row: IssueRow }) {
+  return issueSnapshot(row).labels.map((label) => (
+    <UI.Badge key={label} tone="neutral">{label}</UI.Badge>
+  ));
 }
 
 /** "In the batch": a live batch has started or merged this issue. */
@@ -68,8 +99,7 @@ function InBatchBadge({ translate }: { translate: Translator }) {
   );
 }
 
-/** The table's status cell: the status, and "In the batch" beside it when a live batch has the issue. */
-function IssueBadge(
+function IssueStatusCell(
   { row, inBatch, repositoryOff, translate }: {
     row: IssueRow;
     inBatch: boolean;
@@ -77,17 +107,17 @@ function IssueBadge(
     translate: Translator;
   },
 ) {
-  const badge = (
-    <StatusBadge
+  const status = (
+    <RowStatus
       row={row}
       repositoryOff={repositoryOff}
       translate={translate}
     />
   );
-  if (!inBatch) return badge;
+  if (!inBatch) return status;
   return (
     <UI.Inline gap="compact">
-      {badge}
+      {status}
       <InBatchBadge translate={translate} />
     </UI.Inline>
   );
@@ -170,43 +200,22 @@ function IssueTitle(
   );
 }
 
-/**
- * The row's one control: Start work (primary) on an issue that can start, which
- * opens the same confirmation as the issue page; Open, the issue's page, on
- * every other.
- */
-function RowAction(
-  { offered, onStart, row, translate }: {
-    offered: boolean;
+function StartAction(
+  { onStart, row, translate }: {
     onStart: (row: IssueRow) => void;
     row: IssueRow;
     translate: Translator;
   },
 ) {
-  const navigate = useNavigate();
-  if (offered) {
-    return (
-      <UI.Button
-        variant="primary"
-        aria-label={translate("issues.row.startNamed" as never, {
-          title: issueTitle(row),
-        })}
-        onClick={() => onStart(row)}
-      >
-        {translate("issues.start.button" as never)}
-      </UI.Button>
-    );
-  }
   return (
     <UI.Button
       variant="secondary"
-      aria-label={translate("issues.row.openPageNamed" as never, {
+      aria-label={translate("issues.row.startNamed" as never, {
         title: issueTitle(row),
       })}
-      onClick={() =>
-        void navigate({ to: "/issues/$issueId", params: { issueId: row.id } })}
+      onClick={() => onStart(row)}
     >
-      {translate("issues.row.openPage" as never)}
+      {translate("issues.start.button" as never)}
     </UI.Button>
   );
 }
@@ -273,13 +282,16 @@ export function IssuesList(
                 />
               }
               status={
-                <StatusBadge
+                <RowStatus
                   row={row}
                   repositoryOff={repositoryOff(row)}
                   translate={translate}
                 />
               }
             >
+              <UI.Inline gap="compact">
+                <IssueLabels row={row} />
+              </UI.Inline>
               <DeliveryCaption
                 row={row}
                 repositoryOff={repositoryOff(row)}
@@ -298,8 +310,7 @@ export function IssuesList(
               {offered(row)
                 ? (
                   <UI.Inline data-row-action="true">
-                    <RowAction
-                      offered
+                    <StartAction
                       onStart={onStart}
                       row={row}
                       translate={translate}
@@ -328,20 +339,31 @@ export function IssuesList(
       columns={[
         {
           id: "issue",
-          width: "56%",
+          width: "48%",
           header: translate("issues.column.issue" as never),
           cell: (row) => (
             <UI.Stack gap="none">
-              <IssueTitle
-                row={row}
-                inBatch={inBatch.has(row.id)}
-                repositoryOff={repositoryOff(row)}
-                translate={translate}
-              />
+              <UI.Inline gap="compact">
+                <IssueTitle
+                  row={row}
+                  inBatch={inBatch.has(row.id)}
+                  repositoryOff={repositoryOff(row)}
+                  translate={translate}
+                />
+                <IssueLabels row={row} />
+              </UI.Inline>
               <UI.Text variant="caption">
-                {issueLine(row, translate, repositoryOff(row))}
+                {issueNote(row, translate, repositoryOff(row))}
               </UI.Text>
             </UI.Stack>
+          ),
+        },
+        {
+          id: "repository",
+          width: "18%",
+          header: translate("issues.filter.repository" as never),
+          cell: (row) => (
+            <UI.DataText>{issueSnapshot(row).repository}</UI.DataText>
           ),
         },
         {
@@ -351,7 +373,7 @@ export function IssuesList(
           cell: (row) => (
             <UI.Stack gap="none">
               <UI.Inline gap="compact">
-                <IssueBadge
+                <IssueStatusCell
                   row={row}
                   inBatch={inBatch.has(row.id)}
                   repositoryOff={repositoryOff(row)}
@@ -370,14 +392,16 @@ export function IssuesList(
           id: "action",
           align: "end",
           header: translate("issues.column.action" as never),
-          cell: (row) => (
-            <RowAction
-              offered={offered(row)}
-              onStart={onStart}
-              row={row}
-              translate={translate}
-            />
-          ),
+          cell: (row) =>
+            offered(row)
+              ? (
+                <StartAction
+                  onStart={onStart}
+                  row={row}
+                  translate={translate}
+                />
+              )
+              : null,
         },
       ]}
     />

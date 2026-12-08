@@ -9801,7 +9801,6 @@
   "issues.noMatch.title": "⟪No issues match⟫",
   "issues.noMatch.description": "⟪Try another repository or clear the search.⟫",
   "issues.noMatch.clear": "⟪Clear filters⟫",
-  "issues.hint.text": "⟪Missing an issue? Check that it has the repository's start label on GitHub. It shows here after Bakery next reads GitHub.⟫",
   "issues.hint.link": "⟪Repository connection⟫",
   "issues.searching.query": "⟪Looking for issues that match your search.⟫",
   "issues.partial.query": "⟪None of the issues loaded so far match your search. Load more to look further.⟫",
@@ -9811,5 +9810,12 @@
   "tasks.timeline.step.review": "⟪Review⟫",
   "tasks.timeline.step.fixFindings": "⟪Fix findings⟫",
   "tasks.timeline.step.checkAgain": "⟪Check again⟫",
-  "tasks.timeline.step.reviewAgain": "⟪Review again⟫"
+  "tasks.timeline.step.reviewAgain": "⟪Review again⟫",
+  "issues.hint.text": "⟪Check that it has the repository's start label on GitHub. It shows here after Bakery next reads GitHub.⟫",
+  "issues.hint.title": "⟪Missing an issue?⟫",
+  "issues.rail.needsYou": "⟪A batch needs you⟫",
+  "issues.section.canStart": "⟪Ready to start⟫",
+  "issues.section.open": "⟪All open issues⟫",
+  "issues.section.inProgress": "⟪Being worked on⟫",
+  "issues.section.closed": "⟪Closed issues⟫",
 }

@@ -23,6 +23,7 @@ import { useConnectivity } from "../app/connectivity.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
+import { usePageRail } from "../app/page-rail.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { IssuesList } from "./IssuesList.tsx";
@@ -80,6 +81,7 @@ export function IssuesPage() {
   const { translate } = useI18n();
   useRestoreOrganizationScope();
   const phone = useShellViewport() === "phone";
+  const pageRail = usePageRail();
   const [filter, setFilter] = useState<IssueFilter>("canStart");
   const [sourceId, setSourceId] = useState("");
   const [query, setQuery] = useState("");
@@ -314,17 +316,63 @@ export function IssuesPage() {
   // Until it is read, an administrator is shown the choice, not a wrong dead end.
   const connected = !connection.isSuccess ||
     connection.data.connections.length > 0;
+  const listShown = !(noSources && !connected) &&
+    !(sources.isSuccess && enabledSources.length === 0) &&
+    !(issues.isError && rows.length === 0);
+  const missingHint = (
+    <UI.Panel data-testid="issues-missing-hint">
+      <UI.PanelHead title={translate("issues.hint.title" as never)} />
+      <UI.Text variant="muted">
+        {translate("issues.hint.text" as never)}
+      </UI.Text>
+      {isAdmin
+        ? (
+          <UI.Link
+            href="/settings/organization/integrations"
+            onClick={(event) => {
+              event.preventDefault();
+              void navigate({ to: "/settings/organization/integrations" });
+            }}
+          >
+            {translate("issues.hint.link" as never)}
+          </UI.Link>
+        )
+        : null}
+    </UI.Panel>
+  );
+  const rail = pageRail(
+    <>
+      {batchNotices.length > 0
+        ? (
+          <UI.Panel>
+            <UI.PanelHead title={translate("batches.link" as never)} />
+            {batchNotices.map((notice) => (
+              <IssuesBatchNotice
+                key={notice.batchId}
+                notice={notice}
+                repository={nameBatchRepository
+                  ? batchRepositories.get(notice.repositoryId) ?? null
+                  : null}
+              />
+            ))}
+          </UI.Panel>
+        )
+        : null}
+      {listShown ? missingHint : null}
+    </>,
+    batchNotices.some((notice) => notice.tone === "warning")
+      ? translate("issues.rail.needsYou" as never)
+      : undefined,
+  );
   if (refused) {
     return (
       <>
         <ShellActiveNavigation id="issues" />
         <UI.Stack gap="spacious" data-testid="issues-page">
-          <UI.PageHeader
-            variant="list"
-            flush
+          <UI.Hero
             phoneTitle="hidden"
             title={translate("issues.title" as never)}
-            subtitle={translate("issues.description" as never)}
+            description={translate("issues.description" as never)}
           />
           <NoAccess page={translate("issues.title" as never)} />
         </UI.Stack>
@@ -339,352 +387,331 @@ export function IssuesPage() {
         ? <ShellSlot name="actions">{headerActions}</ShellSlot>
         : null}
       <UI.Stack gap="spacious" data-testid="issues-page">
-        <UI.PageHeader
-          variant="list"
-          flush
-          phoneTitle="hidden"
-          actionsLayout="inline"
-          title={translate("issues.title" as never)}
-          subtitle={translate("issues.description" as never)}
-          actions={headerActions !== null && phone ? headerActions : null}
-        />
-        {canReadBatches
-          ? (
-            <UI.Tabs
-              aria-label={translate("issues.tabs.label" as never)}
-              variant="route"
-              selectedId="issues"
-              onSelect={(id) => {
-                if (id === "batches") {
-                  void navigate({
-                    to: "/issues/batches",
-                    search: { repository: undefined },
-                  });
-                }
-              }}
-              tabs={[
-                {
-                  id: "issues",
-                  label: translate("issues.tabs.issues" as never),
-                  content: null,
-                },
-                {
-                  id: "batches",
-                  label: translate("batches.link" as never),
-                  content: null,
-                },
-              ]}
-            />
-          )
-          : null}
-        {batchNotices.map((notice) => (
-          <IssuesBatchNotice
-            key={notice.batchId}
-            notice={notice}
-            repository={nameBatchRepository
-              ? batchRepositories.get(notice.repositoryId) ?? null
-              : null}
+        <UI.Page
+          rail={listShown || batchNotices.length > 0 ? rail : undefined}
+        >
+          <UI.Hero
+            phoneTitle="hidden"
+            title={translate("issues.title" as never)}
+            description={translate("issues.description" as never)}
+            actions={headerActions !== null && phone ? headerActions : null}
           />
-        ))}
-        <StartWorkNotices
-          number={workStarted === false ? null : workStarted}
-          started={workStarted !== false}
-          refusal={refusal}
-          onDismiss={() => setRefusal(null)}
-        />
-        {sources.isError
-          ? (
-            <IssuesSourcesUnreadBanner
-              retrying={sources.isFetching}
-              onRetry={() => void sources.refetch()}
-            />
-          )
-          : unreadable !== null
-          ? (
-            <IssuesTroubleBanner
-              trouble={unreadable}
-              admin={isAdmin}
-              refreshRefused={refresh.isError}
-            />
-          )
-          : refresh.isPending
-          ? (
-            <UI.AlertBanner tone="information">
-              {translate("issues.refreshing" as never)}
-            </UI.AlertBanner>
-          )
-          : refresh.isError && enabledSources.length > 0
-          ? (
-            <UI.InlineNotice tone="error">
-              {translate("issues.refreshFailed" as never)}
-            </UI.InlineNotice>
-          )
-          : null}
-        {noSources && !connected
-          ? (
-            <UI.EmptyState
-              layout="centered"
-              title={translate("issues.noGithub.title" as never)}
-              description={translate("issues.noGithub.description" as never)}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() =>
+          {canReadBatches
+            ? (
+              <UI.Tabs
+                aria-label={translate("issues.tabs.label" as never)}
+                variant="route"
+                selectedId="issues"
+                onSelect={(id) => {
+                  if (id === "batches") {
                     void navigate({
-                      to: "/settings/organization/integrations",
-                    })}
-                >
-                  {translate("issues.noGithub.connect" as never)}
-                </UI.Button>
-              }
-              variant="firstUse"
-            />
-          )
-          : sources.isSuccess && enabledSources.length === 0
-          ? (
-            <UI.EmptyState
-              layout="centered"
-              title={translate("issues.notTaking.title" as never)}
-              description={translate(
-                (isAdmin
-                  ? "issues.notTaking.description"
-                  : "issues.notTaking.askAdmin") as never,
-              )}
-              variant="firstUse"
-            />
-          )
-          : issues.isError && rows.length === 0
-          ? (
-            <UI.ErrorState
-              scene={loadOffline ? "offline" : "server-error"}
-              title={translate(
-                (loadOffline
-                  ? "issues.offline.title"
-                  : "issues.error.title") as never,
-              )}
-              description={translate(
-                (loadOffline
-                  ? "issues.offline.description"
-                  : "issues.error.description") as never,
-              )}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void issues.refetch()}
-                >
-                  {translate("issues.retry" as never)}
-                </UI.Button>
-              }
-            />
-          )
-          : (
-            <UI.Stack gap="standard">
-              <UI.Inline gap="standard" variant="between">
-                <UI.SearchField
-                  aria-label={translate("issues.search.label" as never)}
-                  placeholder={translate("issues.search.label" as never)}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                      to: "/issues/batches",
+                      search: { repository: undefined },
+                    });
+                  }
+                }}
+                tabs={[
+                  {
+                    id: "issues",
+                    label: translate("issues.tabs.issues" as never),
+                    content: null,
+                  },
+                  {
+                    id: "batches",
+                    label: translate("batches.link" as never),
+                    content: null,
+                  },
+                ]}
+              />
+            )
+            : null}
+          <StartWorkNotices
+            number={workStarted === false ? null : workStarted}
+            started={workStarted !== false}
+            refusal={refusal}
+            onDismiss={() => setRefusal(null)}
+          />
+          {sources.isError
+            ? (
+              <IssuesSourcesUnreadBanner
+                retrying={sources.isFetching}
+                onRetry={() => void sources.refetch()}
+              />
+            )
+            : unreadable !== null
+            ? (
+              <IssuesTroubleBanner
+                trouble={unreadable}
+                admin={isAdmin}
+                refreshRefused={refresh.isError}
+              />
+            )
+            : refresh.isPending
+            ? (
+              <UI.AlertBanner tone="information">
+                {translate("issues.refreshing" as never)}
+              </UI.AlertBanner>
+            )
+            : refresh.isError && enabledSources.length > 0
+            ? (
+              <UI.InlineNotice tone="error">
+                {translate("issues.refreshFailed" as never)}
+              </UI.InlineNotice>
+            )
+            : null}
+          {noSources && !connected
+            ? (
+              <UI.EmptyState
+                layout="centered"
+                title={translate("issues.noGithub.title" as never)}
+                description={translate("issues.noGithub.description" as never)}
+                action={
+                  <UI.Button
+                    variant="secondary"
+                    onClick={() =>
+                      void navigate({
+                        to: "/settings/organization/integrations",
+                      })}
+                  >
+                    {translate("issues.noGithub.connect" as never)}
+                  </UI.Button>
+                }
+                variant="firstUse"
+              />
+            )
+            : sources.isSuccess && enabledSources.length === 0
+            ? (
+              <UI.EmptyState
+                layout="centered"
+                title={translate("issues.notTaking.title" as never)}
+                description={translate(
+                  (isAdmin
+                    ? "issues.notTaking.description"
+                    : "issues.notTaking.askAdmin") as never,
+                )}
+                variant="firstUse"
+              />
+            )
+            : issues.isError && rows.length === 0
+            ? (
+              <UI.ErrorState
+                scene={loadOffline ? "offline" : "server-error"}
+                title={translate(
+                  (loadOffline
+                    ? "issues.offline.title"
+                    : "issues.error.title") as never,
+                )}
+                description={translate(
+                  (loadOffline
+                    ? "issues.offline.description"
+                    : "issues.error.description") as never,
+                )}
+                action={
+                  <UI.Button
+                    variant="secondary"
+                    onClick={() => void issues.refetch()}
+                  >
+                    {translate("issues.retry" as never)}
+                  </UI.Button>
+                }
+              />
+            )
+            : (
+              <UI.Stack gap="standard">
+                <UI.SectionTitle
+                  title={translate(`issues.section.${filter}` as never)}
+                  actions={
+                    <>
+                      <UI.SegmentedControl
+                        aria-label={translate("issues.filter.label" as never)}
+                        name="issue-filter"
+                        variant="inline"
+                        value={filter}
+                        onChange={(value) => setFilter(value as IssueFilter)}
+                        options={ISSUE_FILTERS.map((value) => ({
+                          value,
+                          label: translate(`issues.filter.${value}` as never),
+                        }))}
+                      />
+                      <UI.SearchField
+                        aria-label={translate("issues.search.label" as never)}
+                        placeholder={translate("issues.search.label" as never)}
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                      />
+                      {repositories.length > 1 || sourceId
+                        ? (
+                          <UI.ResourcePicker
+                            label={translate(
+                              "issues.filter.repository" as never,
+                            )}
+                            value={sourceId}
+                            onChange={(event) => {
+                              chosenByHand.current = true;
+                              setSourceId(event.target.value);
+                            }}
+                            options={[
+                              {
+                                value: "",
+                                label: translate(
+                                  "issues.filter.allRepositories" as never,
+                                ),
+                              },
+                              ...repositories.map(([id, name]) => ({
+                                value: id,
+                                label: name,
+                              })),
+                            ]}
+                          />
+                        )
+                        : null}
+                    </>
+                  }
                 />
-                <UI.SegmentedControl
-                  aria-label={translate("issues.filter.label" as never)}
-                  name="issue-filter"
-                  variant="inline"
-                  value={filter}
-                  onChange={(value) => setFilter(value as IssueFilter)}
-                  options={ISSUE_FILTERS.map((value) => ({
-                    value,
-                    label: translate(`issues.filter.${value}` as never),
-                  }))}
-                />
-                {repositories.length > 1 || sourceId
+                {age !== null
                   ? (
-                    <UI.ResourcePicker
-                      label={translate("issues.filter.repository" as never)}
-                      value={sourceId}
-                      onChange={(event) => {
-                        chosenByHand.current = true;
-                        setSourceId(event.target.value);
-                      }}
-                      options={[
-                        {
-                          value: "",
-                          label: translate(
-                            "issues.filter.allRepositories" as never,
-                          ),
-                        },
-                        ...repositories.map(([id, name]) => ({
-                          value: id,
-                          label: name,
-                        })),
-                      ]}
-                    />
+                    <UI.Text variant="muted">
+                      {age === "now"
+                        ? translate("issues.updatedNow" as never)
+                        : translate("issues.updated" as never, {
+                          age: translate(`issues.age.${age.unit}` as never, {
+                            count: age.count,
+                          }),
+                        })}
+                    </UI.Text>
                   )
                   : null}
-              </UI.Inline>
-              {age !== null
-                ? (
-                  <UI.Text variant="muted">
-                    {age === "now"
-                      ? translate("issues.updatedNow" as never)
-                      : translate("issues.updated" as never, {
-                        age: translate(`issues.age.${age.unit}` as never, {
-                          count: age.count,
-                        }),
-                      })}
-                  </UI.Text>
-                )
-                : null}
-              {visible.length === 0 && !loading && searching
-                ? (
-                  <UI.Text variant="muted" role="status">
-                    {translate(`issues.searching.${searchKey}` as never)}
-                  </UI.Text>
-                )
-                : visible.length === 0 && !loading && searchedPartly
-                ? (
-                  <UI.InlineNotice tone="information">
-                    {translate(`issues.partial.${searchKey}` as never)}
-                  </UI.InlineNotice>
-                )
-                : visible.length === 0 && !loading && neverRead
-                ? refresh.isPending ? null : (
-                  <UI.EmptyState
-                    layout="centered"
-                    title={translate("issues.neverRead.title" as never)}
-                    description={translate(
-                      (isAdmin
-                        ? "issues.neverRead.description"
-                        : "issues.neverRead.askAdmin") as never,
-                    )}
-                    variant="firstUse"
-                  />
-                )
-                : visible.length === 0 && !loading && needle !== ""
-                ? (
-                  <UI.EmptyState
-                    layout="centered"
-                    title={translate("issues.noMatch.title" as never)}
-                    description={translate(
-                      "issues.noMatch.description" as never,
-                    )}
-                    scene="empty-search"
-                    action={
-                      <UI.Button
-                        variant="secondary"
-                        onClick={() => {
-                          chosenByHand.current = true;
-                          setQuery("");
-                          setSourceId("");
-                        }}
-                      >
-                        {translate(
-                          (sourceId === ""
-                            ? "issues.noMatch.clearSearch"
-                            : "issues.noMatch.clear") as never,
-                        )}
-                      </UI.Button>
-                    }
-                    variant="filtered"
-                  />
-                )
-                : visible.length === 0 && !loading
-                ? (
-                  <UI.EmptyState
-                    layout="centered"
-                    scene={filter !== "canStart" || sourceId !== ""
-                      ? "empty-search"
-                      : undefined}
-                    title={translate(`issues.empty.${filter}.title` as never)}
-                    description={emptyDescription}
-                    action={filter === "canStart"
-                      ? (
+                {visible.length === 0 && !loading && searching
+                  ? (
+                    <UI.Text variant="muted" role="status">
+                      {translate(`issues.searching.${searchKey}` as never)}
+                    </UI.Text>
+                  )
+                  : visible.length === 0 && !loading && searchedPartly
+                  ? (
+                    <UI.InlineNotice tone="information">
+                      {translate(`issues.partial.${searchKey}` as never)}
+                    </UI.InlineNotice>
+                  )
+                  : visible.length === 0 && !loading && neverRead
+                  ? refresh.isPending ? null : (
+                    <UI.EmptyState
+                      layout="centered"
+                      title={translate("issues.neverRead.title" as never)}
+                      description={translate(
+                        (isAdmin
+                          ? "issues.neverRead.description"
+                          : "issues.neverRead.askAdmin") as never,
+                      )}
+                      variant="firstUse"
+                    />
+                  )
+                  : visible.length === 0 && !loading && needle !== ""
+                  ? (
+                    <UI.EmptyState
+                      layout="centered"
+                      title={translate("issues.noMatch.title" as never)}
+                      description={translate(
+                        "issues.noMatch.description" as never,
+                      )}
+                      scene="empty-search"
+                      action={
                         <UI.Button
                           variant="secondary"
-                          onClick={() => setFilter("open")}
+                          onClick={() => {
+                            chosenByHand.current = true;
+                            setQuery("");
+                            setSourceId("");
+                          }}
                         >
-                          {translate("issues.filter.open" as never)}
+                          {translate(
+                            (sourceId === ""
+                              ? "issues.noMatch.clearSearch"
+                              : "issues.noMatch.clear") as never,
+                          )}
                         </UI.Button>
-                      )
-                      : undefined}
-                    variant="firstUse"
-                  />
-                )
-                : (
-                  <div data-paged-list="issues">
-                    <IssuesList
-                      offered={startOffered}
-                      repositoryOff={repositoryOff}
-                      inBatch={inBatch}
-                      onStart={(row) => {
-                        opener.current = document.activeElement instanceof
-                            HTMLElement
-                          ? document.activeElement
-                          : null;
-                        setRefusal(null);
-                        setWorkStarted(false);
-                        setStartFor(row);
-                      }}
-                      rows={loading ? [] : visible}
-                      loading={loading}
-                      phone={phone}
-                      translate={translate}
+                      }
+                      variant="filtered"
                     />
-                  </div>
-                )}
-              <UI.Stack gap="tight" data-testid="issues-missing-hint">
-                <UI.Text variant="muted">
-                  {translate("issues.hint.text" as never)}
-                </UI.Text>
-                {isAdmin
+                  )
+                  : visible.length === 0 && !loading
                   ? (
-                    <>
-                      <UI.Link
-                        href="/settings/organization/integrations"
-                        onClick={(event) => {
-                          event.preventDefault();
-                          void navigate({
-                            to: "/settings/organization/integrations",
-                          });
-                        }}
-                      >
-                        {translate("issues.hint.link" as never)}
-                      </UI.Link>
-                    </>
+                    <UI.EmptyState
+                      layout="centered"
+                      scene={filter !== "canStart" || sourceId !== ""
+                        ? "empty-search"
+                        : undefined}
+                      title={translate(`issues.empty.${filter}.title` as never)}
+                      description={emptyDescription}
+                      action={filter === "canStart"
+                        ? (
+                          <UI.Button
+                            variant="secondary"
+                            onClick={() => setFilter("open")}
+                          >
+                            {translate("issues.filter.open" as never)}
+                          </UI.Button>
+                        )
+                        : undefined}
+                      variant="firstUse"
+                    />
+                  )
+                  : (
+                    <div data-paged-list="issues">
+                      <UI.Panel padding="flush">
+                        <IssuesList
+                          offered={startOffered}
+                          repositoryOff={repositoryOff}
+                          inBatch={inBatch}
+                          onStart={(row) => {
+                            opener.current = document.activeElement instanceof
+                                HTMLElement
+                              ? document.activeElement
+                              : null;
+                            setRefusal(null);
+                            setWorkStarted(false);
+                            setStartFor(row);
+                          }}
+                          rows={loading ? [] : visible}
+                          loading={loading}
+                          phone={phone}
+                          translate={translate}
+                        />
+                      </UI.Panel>
+                    </div>
+                  )}
+                {issues.isFetchNextPageError
+                  ? (
+                    <UI.AlertBanner tone="error">
+                      {translate("issues.pagination.error" as never)}
+                    </UI.AlertBanner>
+                  )
+                  : null}
+                {issues.hasNextPage
+                  ? (
+                    <UI.Button
+                      variant="secondary"
+                      data-paged-more="issues"
+                      data-paged-retry={issues.isFetchNextPageError
+                        ? "issues"
+                        : undefined}
+                      disabled={issues.isFetchingNextPage}
+                      onClick={() => {
+                        paging.ask("more", rows.length);
+                        void issues.fetchNextPage();
+                      }}
+                    >
+                      {issues.isFetchingNextPage
+                        ? translate("issues.pagination.loadingMore" as never)
+                        : issues.isFetchNextPageError
+                        ? translate("issues.retry" as never)
+                        : translate("issues.pagination.loadMore" as never)}
+                    </UI.Button>
                   )
                   : null}
               </UI.Stack>
-              {issues.isFetchNextPageError
-                ? (
-                  <UI.AlertBanner tone="error">
-                    {translate("issues.pagination.error" as never)}
-                  </UI.AlertBanner>
-                )
-                : null}
-              {issues.hasNextPage
-                ? (
-                  <UI.Button
-                    variant="secondary"
-                    data-paged-more="issues"
-                    data-paged-retry={issues.isFetchNextPageError
-                      ? "issues"
-                      : undefined}
-                    disabled={issues.isFetchingNextPage}
-                    onClick={() => {
-                      paging.ask("more", rows.length);
-                      void issues.fetchNextPage();
-                    }}
-                  >
-                    {issues.isFetchingNextPage
-                      ? translate("issues.pagination.loadingMore" as never)
-                      : issues.isFetchNextPageError
-                      ? translate("issues.retry" as never)
-                      : translate("issues.pagination.loadMore" as never)}
-                  </UI.Button>
-                )
-                : null}
-            </UI.Stack>
-          )}
+            )}
+        </UI.Page>
       </UI.Stack>
       {startFor !== null
         ? (
