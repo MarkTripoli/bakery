@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import {
   BOUNDARY_LEDGER_PATH,
@@ -274,7 +274,7 @@ Deno.test("the provider-pending list may only shrink", async () => {
   // without the list changing would mean the list is describing a tree that no
   // longer exists.
   for (const path of PROVIDER_PENDING) {
-    const exists = await Deno.stat(`${root}${path}`).then(
+    const exists = await stat(`${root}${path}`).then(
       () => true,
       () => false,
     );

@@ -6,13 +6,14 @@ import {
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
 import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
-import { writeFileSync, chmodSync, rmSync } from "node:fs";
+import { writeFileSync, chmodSync, rmSync, mkdtempSync } from "node:fs";
 import process from "node:process";
+import { tmpdir } from "node:os";
 
 const WORKSPACE = "/var/lib/bakery-worker/workspace";
 
 function binDirectoryWith(programs: readonly string[]): string {
-  const directory = Deno.makeTempDirSync({ prefix: "bakery-agent-path-" });
+  const directory = mkdtempSync(join(tmpdir(), "bakery-agent-path-"));
   for (const program of programs) {
     const path = join(directory, program);
     writeFileSync(path, "#!/bin/sh\nexit 0\n");

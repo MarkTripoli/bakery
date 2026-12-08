@@ -43,8 +43,11 @@ import {
   rm,
   stat,
   chmod,
+  mkdtemp,
 } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 type Manifest = {
   runId: string;
@@ -312,7 +315,7 @@ const zipFixture = async (
     directoryNameLength?: number;
   } = {},
 ): Promise<Uint8Array> => {
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   let outside: string | undefined;
   try {
     const evidenceFile = archiveManifest.files.find((file) =>
@@ -328,7 +331,7 @@ const zipFixture = async (
       JSON.stringify(archiveManifest),
     );
     if (options.symlink) {
-      outside = await Deno.makeTempFile();
+      outside = `${root}-outside`;
       await writeFile(outside, "outside");
       await symlink(outside, evidencePath);
     } else {
@@ -376,7 +379,7 @@ const productionEvidenceArchive = async (
   archiveManifest: Manifest,
   status: "success" | "failure" = "success",
 ): Promise<Uint8Array> => {
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   try {
     await writeEvidence({
       lane: archiveManifest.lane,
@@ -651,7 +654,7 @@ Deno.test("lane logs bound each decoded chunk and cumulative archive bytes", asy
 Deno.test(
   "direct rerun publication reuses matching prior asset and evaluates evidence",
   async () => {
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     const priorManifest = { ...manifest, runAttempt: "1" };
     const priorArchive = await productionEvidenceArchive(priorManifest);
     const location =
@@ -781,7 +784,7 @@ Deno.test(
 Deno.test(
   "rerun publication ignores a failed prior job asset for a new successful job",
   async () => {
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     const priorManifest = { ...manifest, runAttempt: "1" };
     const priorArchive = await productionEvidenceArchive(
       priorManifest,
@@ -929,7 +932,7 @@ Deno.test(
 Deno.test(
   "immutable publication rejects mismatched existing asset without overwrite",
   async () => {
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     const storedArchive = new Uint8Array([9, 8, 7]);
     const calls: string[] = [];
     const api = {
@@ -1043,7 +1046,7 @@ Deno.test(
   },
 );
 Deno.test("trusted verdict preserves identity on acquisition failure", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   const policyPath = `${root}/required-checks.json`;
   const outputPath = `${root}/github-output`;
   await writeFile(
@@ -1093,7 +1096,7 @@ Deno.test("trusted verdict preserves identity on acquisition failure", async () 
 Deno.test(
   "verifyRunLanesOutput rejects a cross-lane replacement after a connected failure",
   async () => {
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     const policyPath = `${root}/required-checks.json`;
     const outputPath = `${root}/github-output`;
     const nativeArchiveManifest: Manifest = {
@@ -1215,7 +1218,7 @@ Deno.test(
 Deno.test(
   "verifyRunLanesOutput rejects duplicate policy destinations before committing",
   async () => {
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     const policyPath = `${root}/required-checks.json`;
     const outputPath = `${root}/github-output`;
     const connectedManifest: Manifest = {
@@ -1357,7 +1360,7 @@ Deno.test(
 Deno.test(
   "run lanes reject artifact destinations absent from policy",
   async () => {
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     const archiveManifest: Manifest = {
       ...manifest,
       lane: "native",
@@ -1395,7 +1398,7 @@ Deno.test(
 Deno.test(
   "run lanes reject nested cross-lane destinations before committing",
   async () => {
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     const connectedManifest: Manifest = {
       ...manifest,
       lane: "connected",
@@ -1452,7 +1455,7 @@ Deno.test(
 
 Deno.test("ZIP directory entries are counted before metadata buffering", async () => {
   const archive = await zipFixture(manifest, { directoryCount: MAX_FILES });
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   try {
     await assertRejects(
       () =>
@@ -1476,7 +1479,7 @@ Deno.test("ZIP directory entries are counted before metadata buffering", async (
 });
 Deno.test("an unzip that ignores SIGTERM is still stopped when the listing breaks a limit", async () => {
   const archive = await zipFixture(manifest, { directoryCount: 1 });
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   const bin = `${root}/bin`;
   const pidFile = `${root}/fake-unzip.pid`;
   await mkdir(bin);
@@ -1528,7 +1531,7 @@ Deno.test("verbose ZIP metadata is bounded before type inspection", async () => 
     directoryCount: 500,
     directoryNameLength: 240,
   });
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   try {
     await assertRejects(
       () =>
@@ -1572,7 +1575,7 @@ Deno.test(
       }),
       corruptPaths,
     );
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
     let timeout!: NodeJS.Timeout;
     let extractionOutcome!: {
       kind: "resolved";
@@ -1866,7 +1869,7 @@ Deno.test("ZIP symlinks are rejected before extraction and oversized streams are
     request: (): Promise<Response> =>
       Promise.resolve(new Response(symlinkArchive as unknown as BodyInit)),
   };
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   try {
     await assertRejects(
       () =>
@@ -1911,7 +1914,7 @@ Deno.test("forged central-directory sizes are rejected before extraction writes"
     "evidence/fast-unit.txt",
     1,
   );
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   try {
     await assertRejects(
       () =>
