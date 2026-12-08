@@ -290,7 +290,7 @@ for (
       });
     });
 
-    test("the Application select is as tall and as ruled as the text fields under it", async ({ page }) => {
+    test("the Application select looks and is labelled like the text fields under it", async ({ page }) => {
       await open(page);
       await page.getByRole("button", { name: "Add repository" }).first()
         .click();
@@ -308,6 +308,23 @@ for (
       const select = await style(dialog.getByRole("combobox"));
       const field = await style(dialog.getByLabel("Short name"));
       expect(select).toEqual(field);
+      const caption = (locator: ReturnType<Page["locator"]>) =>
+        locator.evaluate((control) => {
+          const label = (control as HTMLInputElement).labels![0]!;
+          const text = label.contains(control)
+            ? label.firstElementChild!
+            : label;
+          return {
+            color: getComputedStyle(text).color,
+            gap: Math.round(
+              control.getBoundingClientRect().top -
+                text.getBoundingClientRect().bottom,
+            ),
+          };
+        });
+      expect(await caption(dialog.getByRole("combobox"))).toEqual(
+        await caption(dialog.getByLabel("Short name")),
+      );
     });
 
     test("a default branch Git would refuse is named in plain words and nothing is sent", async ({ page }) => {

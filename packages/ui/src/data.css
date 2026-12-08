@@ -1476,6 +1476,8 @@
   font: var(--text-list);
 }
 .ui-combobox--field {
+  color: inherit;
+  gap: var(--space-1-5);
   position: relative;
 }
 .ui-combobox--field[data-state="empty"] > .ui-icon {
