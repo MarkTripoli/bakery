@@ -9818,4 +9818,8 @@
   "issues.section.open": "⟦Àļļ ôþëñ ïššûëš ŧëš⟧",
   "issues.section.inProgress": "⟦Ɓëïñĝ ŵôŕķëð ôñ ŧëš⟧",
   "issues.section.closed": "⟦Çļôšëð ïššûëš ŧë⟧",
+  "shell.navigation.rail.panel": "⟦Šïðë þàñëļ ŧ⟧",
+  "shell.navigation.rail.resize": "⟦Ŕëšïžë ŧĥë šïðë þàñëļ. Àŕŕôŵ ķëÿš çĥàñĝë ŧĥë ŵïðŧĥ, Ëñŧëŕ ɱïñïɱïžëš ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "shell.navigation.rail.minimize": "⟦Ṁïñïɱïžë ŧĥë šïðë þàñëļ ŧëšŧ ç⟧",
+  "shell.navigation.rail.show": "⟦Šĥôŵ ŧĥë šïðë þàñëļ ŧëšŧ⟧"
 }

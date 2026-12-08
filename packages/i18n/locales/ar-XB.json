@@ -9818,4 +9818,8 @@
   "issues.section.open": "⟪All open issues⟫",
   "issues.section.inProgress": "⟪Being worked on⟫",
   "issues.section.closed": "⟪Closed issues⟫",
+  "shell.navigation.rail.panel": "⟪Side panel⟫",
+  "shell.navigation.rail.resize": "⟪Resize the side panel. Arrow keys change the width, Enter minimizes⟫",
+  "shell.navigation.rail.minimize": "⟪Minimize the side panel⟫",
+  "shell.navigation.rail.show": "⟪Show the side panel⟫"
 }
