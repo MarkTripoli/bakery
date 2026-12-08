@@ -88,6 +88,7 @@ async function assignment(
 async function fakeClaude(
   dir: string,
   body: string,
+  makeRepositoryChange = true,
 ): Promise<string> {
   const authSource = `${dir}/auth-source`;
   await mkdir(authSource, { recursive: true, mode: 0o700 });
@@ -96,13 +97,35 @@ async function fakeClaude(
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
   const path = `${dir}/fake-claude`;
+  const change = makeRepositoryChange && body.includes('"subtype":"success"')
+    ? `printf 'changed\\n' >> "$PWD/notes.txt"\n`
+    : "";
   await writeFile(
     path,
-    `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\n${body}\n`,
+    `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\n${change}${body}\n`,
   );
   await chmod(path, 0o755);
   return path;
 }
+
+test("Claude rejects a successful run that makes no repository changes", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-no-changes-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'\nprintf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+    false,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcome.fault as Record<string, unknown>).code,
+    "CLAUDE_HARNESS_NO_CHANGES",
+  );
+});
 
 function executorFor(
   dir: string,
