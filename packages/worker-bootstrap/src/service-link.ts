@@ -15,6 +15,26 @@ export const LINK_LINUX_ACCOUNT = "bakery-worker";
 export const REGISTRATION_SET_ASIDE = "registration.before-repair.json";
 export const LINK_LINUX_ROOT = "/var/lib/bakery-worker";
 export const NODE_UNUSABLE_EXIT = 69;
+export const SYSTEMD_TOO_OLD_EXIT = 81;
+export const BWRAP_MISSING_EXIT = 82;
+export const NAMESPACES_REFUSED_EXIT = 83;
+export const MINIMUM_SYSTEMD = 254;
+const BWRAP = "/usr/bin/bwrap";
+const BWRAP_TRIAL = [
+  BWRAP,
+  "--unshare-user",
+  "--unshare-ipc",
+  "--unshare-pid",
+  "--die-with-parent",
+  "--ro-bind / /",
+  "--dev /dev",
+  "--proc /proc",
+  "--tmpfs /tmp",
+  "--chdir /",
+  "/usr/bin/true",
+].join(" ");
+const UNSHARE_TRIAL =
+  "/usr/bin/unshare --user --map-root-user --net --pid --mount-proc --fork --kill-child /usr/bin/true";
 
 export function bindingSettings(
   binding: PairingBinding,
@@ -95,13 +115,20 @@ export function linuxLinkScript(
     } ${registration.replaceAll("'", "'\\''")}; fi' EXIT`,
   ];
   const repairDone = repairOf === null ? [] : ["trap - EXIT"];
+  const sandboxTrials = [BWRAP_TRIAL, UNSHARE_TRIAL].map((trial) =>
+    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || exit ${NAMESPACES_REFUSED_EXIT}`
+  );
   return [
     "set -eu",
     ...repairCheck,
+    "systemd=$(systemctl --version 2>/dev/null | sed -n '1s/^systemd \\([0-9][0-9]*\\).*/\\1/p')",
+    `[ "\${systemd:-0}" -ge ${MINIMUM_SYSTEMD} ] || exit ${SYSTEMD_TOO_OLD_EXIT}`,
+    `[ -x ${BWRAP} ] || exit ${BWRAP_MISSING_EXIT}`,
     `id -u ${account} >/dev/null 2>&1 || useradd --system --user-group --home-dir ${target} --shell /usr/sbin/nologin ${account}`,
     `runuser -u ${account} -- ${
       quoted(node)
     } --version >/dev/null 2>&1 || exit ${NODE_UNUSABLE_EXIT}`,
+    ...sandboxTrials,
     `install --directory --owner ${account} --group ${account} --mode 0700 ${target} ${
       quoted(harnessWorkspace(root))
     } ${quoted(join(root, "state"))}`,

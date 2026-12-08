@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
+  BWRAP_MISSING_EXIT,
   LINK_LINUX_ROOT,
   linkServiceSpec,
   linuxLinkScript,
   macLinkService,
+  NAMESPACES_REFUSED_EXIT,
+  SYSTEMD_TOO_OLD_EXIT,
 } from "../../packages/worker-bootstrap/src/service-link.ts";
 import {
   type ServiceRunner,
@@ -345,4 +348,32 @@ test("Linux link says plainly when the service account cannot run this Node.js",
     ),
     error.message,
   );
+});
+
+test("Linux link names each missing requirement and says the service is unchanged", async () => {
+  for (
+    const [code, said] of [
+      [SYSTEMD_TOO_OLD_EXIT, "does not run systemd 254 or newer"],
+      [BWRAP_MISSING_EXIT, "Install the bubblewrap package"],
+      [NAMESPACES_REFUSED_EXIT, "cannot create user namespaces"],
+    ] as const
+  ) {
+    const error = await assertRejects(
+      () =>
+        startLinkedService(BINDING, {
+          target: "linux",
+          root: SOURCE,
+          home: "/home/ana",
+          uid: 1000,
+          username: "ana",
+          node: NODE,
+        }, fakeRunner([code]).runner),
+      LinkStepFailed,
+    );
+    assert(error.message.includes(said), error.message);
+    assert(
+      error.message.includes("The service was left as it was."),
+      error.message,
+    );
+  }
 });

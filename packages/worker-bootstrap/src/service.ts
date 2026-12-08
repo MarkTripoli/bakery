@@ -153,7 +153,7 @@ export function renderSystemdUnit(spec: ServiceSpec): string {
     `WorkingDirectory=${spec.root}`,
     "Restart=on-failure",
     "RestartSec=3",
-    "RestartPreventExitStatus=65 69 73",
+    "RestartPreventExitStatus=65 69 73 78",
     "TimeoutStopSec=45",
     "KillMode=mixed",
     "Delegate=memory pids",

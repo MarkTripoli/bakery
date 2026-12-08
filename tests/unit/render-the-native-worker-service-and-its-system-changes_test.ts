@@ -13,6 +13,12 @@ import {
   type ServiceSpec,
   workerPath,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import {
+  CGROUP_FAILED_EXIT_CODE,
+  PAYLOAD_DAMAGED_EXIT_CODE,
+  UNPACK_FAILED_EXIT_CODE,
+} from "../../packages/worker-bootstrap/scripts/worker-launcher.ts";
+import { NODE_TOO_OLD_EXIT_CODE } from "../../packages/worker-bootstrap/src/node-requirement.ts";
 import { readFile } from "node:fs/promises";
 
 // #18 slice 3: the native service definitions as text, and the exact system
@@ -41,6 +47,21 @@ function refusal(run: () => unknown): string {
   return "accepted";
 }
 
+test("the unit does not restart the launcher failures that a restart cannot fix", () => {
+  const line = renderSystemdUnit(spec()).split("\n").find((entry) =>
+    entry.startsWith("RestartPreventExitStatus=")
+  );
+  assertEquals(
+    line?.split("=")[1]?.split(" ").map(Number),
+    [
+      PAYLOAD_DAMAGED_EXIT_CODE,
+      NODE_TOO_OLD_EXIT_CODE,
+      UNPACK_FAILED_EXIT_CODE,
+      CGROUP_FAILED_EXIT_CODE,
+    ],
+  );
+});
+
 test("the unit runs the worker by absolute path as a dedicated account, from an owner-only settings file", () => {
   assertEquals(
     renderSystemdUnit(spec()),
@@ -58,7 +79,7 @@ test("the unit runs the worker by absolute path as a dedicated account, from an 
       "WorkingDirectory=/var/lib/bakery-worker",
       "Restart=on-failure",
       "RestartSec=3",
-      "RestartPreventExitStatus=65 69 73",
+      "RestartPreventExitStatus=65 69 73 78",
       "TimeoutStopSec=45",
       "KillMode=mixed",
       "Delegate=memory pids",

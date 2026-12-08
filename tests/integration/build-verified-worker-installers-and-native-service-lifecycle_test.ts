@@ -23,6 +23,15 @@ import {
   spawnProgram,
   systemProbes,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import { execFile } from "node:child_process";
+import {
+  BWRAP_MISSING_EXIT,
+  linuxLinkScript,
+  NAMESPACES_REFUSED_EXIT,
+  NODE_UNUSABLE_EXIT,
+  SYSTEMD_TOO_OLD_EXIT,
+} from "../../packages/worker-bootstrap/src/service-link.ts";
+import type { PairingBinding } from "../../packages/worker-bootstrap/src/pairing.ts";
 
 // #18 (B08.06), local fixtures (G2): the verified installer end to end against
 // real loopback HTTP servers, a real file system and the real command-line
@@ -560,4 +569,85 @@ Deno.test("the real probes answer about the real machine: free space, a user id,
   );
   assertEquals(await probes.runs(["/nonexistent/program"]), false);
   assertEquals(await probes.runs(["/bin/true"]), true);
+});
+
+const PREFLIGHT_BINDING: PairingBinding = {
+  version: 1,
+  serverOrigin: "https://bakery.example",
+  organizationName: "Fixture Org",
+  name: "build-box-01",
+  os: "linux",
+  architecture: "x64",
+  slots: 1,
+  capabilities: ["git"],
+  boundAt: "2026-11-28T00:00:00.000Z",
+  enrollmentId: "link",
+};
+
+type Machine = Readonly<{
+  systemd?: string;
+  bwrap?: "missing" | "refused";
+  unshare?: "refused";
+  node?: "refused";
+}>;
+
+async function preflight(machine: Machine = {}): Promise<number> {
+  const dir = await mkdtemp(join(tmpdir(), "bakery-preflight-"));
+  try {
+    const commands: Record<string, string> = {
+      systemctl: `printf 'systemd %s (fixture)\\n' '${
+        machine.systemd ?? "255"
+      }'`,
+      id: "exit 0",
+      runuser: 'shift 3\nexec "$@"',
+      setpriv: '[ "$1" = --no-new-privs ] || exit 99\nshift\nexec "$@"',
+      node: `exit ${machine.node === "refused" ? 126 : 0}`,
+      unshare: `exit ${machine.unshare === "refused" ? 1 : 0}`,
+      ...(machine.bwrap === "missing"
+        ? {}
+        : { bwrap: `exit ${machine.bwrap === "refused" ? 1 : 0}` }),
+    };
+    for (const [name, body] of Object.entries(commands)) {
+      await writeFile(join(dir, name), `#!/bin/sh\n${body}\n`);
+      await chmod(join(dir, name), 0o755);
+    }
+    const lines = linuxLinkScript(
+      PREFLIGHT_BINDING,
+      "/home/ana/worker",
+      join(dir, "node"),
+    )
+      .split("\n");
+    const checks = lines
+      .slice(
+        0,
+        lines.findIndex((line) => line.startsWith("install --directory")),
+      )
+      .join("\n")
+      .replaceAll("/usr/bin/bwrap", join(dir, "bwrap"))
+      .replaceAll("/usr/bin/unshare", join(dir, "unshare"));
+    return await new Promise((resolve) => {
+      execFile(
+        "sh",
+        ["-c", checks],
+        { env: { PATH: `${dir}:/usr/bin:/bin` } },
+        (error) => resolve(error === null ? 0 : Number(error.code)),
+      );
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+Deno.test("Linux link stops before the service when the machine cannot run the worker", async () => {
+  assertEquals(await preflight(), 0);
+  assertEquals(await preflight({ systemd: "254" }), 0);
+  assertEquals(await preflight({ systemd: "253" }), SYSTEMD_TOO_OLD_EXIT);
+  assertEquals(await preflight({ systemd: "" }), SYSTEMD_TOO_OLD_EXIT);
+  assertEquals(await preflight({ bwrap: "missing" }), BWRAP_MISSING_EXIT);
+  assertEquals(await preflight({ node: "refused" }), NODE_UNUSABLE_EXIT);
+  assertEquals(await preflight({ bwrap: "refused" }), NAMESPACES_REFUSED_EXIT);
+  assertEquals(
+    await preflight({ unshare: "refused" }),
+    NAMESPACES_REFUSED_EXIT,
+  );
 });

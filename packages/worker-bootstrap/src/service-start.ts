@@ -2,10 +2,14 @@ import { dirname, join } from "node:path";
 import { LinkStepFailed } from "./link.ts";
 import type { PairingBinding } from "./pairing.ts";
 import {
+  BWRAP_MISSING_EXIT,
   linuxLinkScript,
   macLinkService,
+  MINIMUM_SYSTEMD,
+  NAMESPACES_REFUSED_EXIT,
   NODE_UNUSABLE_EXIT,
   REGISTRATION_SET_ASIDE,
+  SYSTEMD_TOO_OLD_EXIT,
 } from "./service-link.ts";
 
 export type ServiceRunner = Readonly<{
@@ -32,6 +36,22 @@ export function serviceLog(root: string): string {
 
 export const REPAIR_HOST_MISMATCH_EXIT = 3;
 
+function unmetRequirement(code: number, node: string): string | undefined {
+  const unchanged = "The service was left as it was.";
+  switch (code) {
+    case NODE_UNUSABLE_EXIT:
+      return `The bakery-worker account cannot run Node.js at ${node}. ${unchanged} Install Node.js 24 or newer where every account can run it, then run the command with that Node.js.`;
+    case SYSTEMD_TOO_OLD_EXIT:
+      return `This machine does not run systemd ${MINIMUM_SYSTEMD} or newer, which the worker service needs. ${unchanged} Use a newer Linux release, such as Ubuntu 24.04 or Debian 13, then run the command again.`;
+    case BWRAP_MISSING_EXIT:
+      return `Bubblewrap is not installed at /usr/bin/bwrap. ${unchanged} Install the bubblewrap package, then run the command again.`;
+    case NAMESPACES_REFUSED_EXIT:
+      return `The bakery-worker account cannot create user namespaces, which the worker needs to isolate its work. ${unchanged} Allow them for /usr/bin/bwrap and /usr/bin/unshare (on Ubuntu this is an AppArmor setting), then run the command again.`;
+    default:
+      return undefined;
+  }
+}
+
 export async function startLinkedService(
   binding: PairingBinding,
   host: ServiceHost,
@@ -55,12 +75,8 @@ export async function startLinkedService(
         log,
       );
     }
-    if (code === NODE_UNUSABLE_EXIT) {
-      throw new LinkStepFailed(
-        `The bakery-worker account cannot run Node.js at ${host.node}. The service was left as it was. Install Node.js 24 or newer where every account can run it, then run the command with that Node.js.`,
-        log,
-      );
-    }
+    const unmet = unmetRequirement(code, host.node);
+    if (unmet !== undefined) throw new LinkStepFailed(unmet, log);
     if (code !== 0) {
       throw new LinkStepFailed("The service could not be added.", log);
     }
