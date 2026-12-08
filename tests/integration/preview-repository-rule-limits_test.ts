@@ -410,7 +410,7 @@ const planNodes = (node: PlanNode): PlanNode[] => [
   ...(node.Plans ?? []).flatMap(planNodes),
 ];
 
-Deno.test("a page scan without table statistics reads only its own profiles", async () => {
+Deno.test("a page scan on stale statistics reads only its own profiles", async () => {
   const f = await openRepositoryRulesFixture();
   try {
     for (const table of ["repositories", "repository_profiles"]) {
@@ -418,6 +418,10 @@ Deno.test("a page scan without table statistics reads only its own profiles", as
         `alter table bakery.${table} set (autovacuum_enabled = false)`,
       );
     }
+    await seedBulkRepositories(f, f.organizationBId, 50, "other");
+    await seedBulkProfiles(f, f.organizationBId, heavyConfig(30));
+    await f.owner`analyze bakery.repositories`;
+    await f.owner`analyze bakery.repository_profiles`;
     await seedBulkRepositories(f, f.organizationAId, 3 * PREVIEW_BATCH_SIZE);
     await seedBulkProfiles(f, f.organizationAId, heavyConfig(30));
     const [explained] = await f.owner.unsafe(
