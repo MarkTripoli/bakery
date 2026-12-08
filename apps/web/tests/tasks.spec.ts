@@ -3477,7 +3477,7 @@ test("the pager keeps the arrow keys after its last file, and a file over 8 MiB 
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Next file" }).click();
   await expect(dialog).toContainText("too large to download here");
-  await expect(dialog.getByRole("button", { name: "Download" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Download" })).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Open the file page" }))
     .toBeVisible();
   await page.keyboard.press("ArrowLeft");

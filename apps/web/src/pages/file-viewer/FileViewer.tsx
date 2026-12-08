@@ -191,7 +191,8 @@ export function FileViewer({
     <UI.Dialog
       dismissLabel={t("tasks.fileViewer.close")}
       footer={open && index >= 0 && artifacts.length > 1 && pager}
-      headerActions={open && downloadButton}
+      headerActions={open && !tooLarge && current.state !== "unpublished" &&
+        downloadButton}
       meta={open && (version
         ? `${typeLabel} · ${
           formatFileSize(version.sizeBytes, locale, translate)
