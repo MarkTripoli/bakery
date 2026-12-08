@@ -13,7 +13,8 @@ async function openWork(page: Page, colorScheme: "light" | "dark" = "light") {
   await page.locator("main#bakery-main").waitFor();
 }
 
-const commandInput = (page: Page) => page.getByRole("combobox");
+const commandInput = (page: Page) =>
+  page.getByRole("combobox", { name: /^Search commands/ });
 
 test("Ctrl+K opens the command menu with the search focused and Escape closes it", async ({ page }) => {
   await openWork(page);
