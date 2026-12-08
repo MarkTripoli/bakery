@@ -348,7 +348,9 @@ without `manifest.json` are not candidates. Up to ten pages of 100 releases are
 read. The manifest and the file are then
 checked as above, against the keys that came with the bundle from the Bakery
 origin, not from GitHub Releases. Cutting a release needs no code change and no
-server restart. A computer that already has a worker keeps it.
+server restart. A computer that already has a worker keeps it. GitHub allows 60
+anonymous reads of that list an hour for one public address; past that, `link`
+stops and says to try again within the hour.
 
 The choice is made on the computer, not by the server, so the served bytes stay
 the same for one commit, `npx` never holds a stale release in its URL cache, and
