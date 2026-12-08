@@ -590,6 +590,12 @@ for (
             "Written content can't start: a check this repository requires is not in the workflow.",
           ],
           [
+            "the server has no spending limit",
+            ["budget_policy_unavailable"],
+            { minimumBudgetLimitUsd: null },
+            "Tasks can't start yet: this Bakery server has no spending limit. Ask whoever runs the server to set one.",
+          ],
+          [
             "the read is ready with no agent reason",
             [],
             { minimumBudgetLimitUsd: null },

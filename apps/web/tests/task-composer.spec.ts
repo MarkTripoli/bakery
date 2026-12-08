@@ -536,6 +536,23 @@ test("a setup-required preset names every missing requirement and a press sends 
   await still(page, "composer-setup", form(page));
 });
 
+test("a server with no spending limit says so and creates nothing", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    availability: {
+      status: "setup_required",
+      reasons: ["budget_policy_unavailable"],
+    },
+  });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await expect(
+    form(page).getByText(REASON_COPY.budget_policy_unavailable!),
+  ).toBeVisible();
+  await field.start(page).click();
+  expect(seen.tasks).toHaveLength(0);
+  await still(page, "composer-no-spending-limit");
+});
+
 test("still: the composer pressed with one requirement missing", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await mockComposer(page, {
