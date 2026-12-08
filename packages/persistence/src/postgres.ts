@@ -138,6 +138,7 @@ export function openPgDatabase(url: string, max = 4): PgDatabase {
     options: "-c search_path=public",
   });
   pool.on("error", dropIdleClientFailure);
+  pool.on("connect", (client) => client.on("error", dropIdleClientFailure));
   return pool;
 }
 
