@@ -2,7 +2,9 @@
 // process launcher (no systemd in the image): nothing is seeded but the
 // draft source, and every write goes through the real isolated worker.
 import { assert, assertEquals } from "@std/assert";
+import { readFile } from "node:fs/promises";
 import { seedCollaborationWorld } from "../helpers/collaboration-world.ts";
+import { RUN_MAIN, runMainStarting } from "../helpers/run-main-boundary.ts";
 import { type Stack, upStack } from "./helpers/stack.ts";
 
 function request(
@@ -47,7 +49,14 @@ Deno.test(
         org,
         { method: "POST" },
       );
-      assertEquals(opened.status, 201, await opened.clone().text());
+      if (opened.status !== 201) {
+        const serverErrors = (await stack.logs("server")).split("\n")
+          .filter((line) => /error|fail|unavailable/i.test(line)).slice(-20);
+        throw new Error(
+          `opening a draft answered ${opened.status}: ${await opened
+            .text()}\n${serverErrors.join("\n")}`,
+        );
+      }
       const draft = await opened.json() as {
         id: string;
         epoch: number;
@@ -104,32 +113,34 @@ Deno.test(
         "alpha changed omega",
       );
 
-      // The server's run grant cannot be repurposed: with exactly the
-      // server's flags, Deno and a shell are refused, and the launcher
-      // refuses anything but one job id.
+      const startProbe = runMainStarting(
+        await readFile(RUN_MAIN, "utf8"),
+        "/workspace/tests/fixtures/draft-workers/run-grant-probe.ts",
+        "/workspace",
+      );
       const probe = await stack.runOneOff([
         "run",
         "--rm",
         "--no-deps",
+        "-T",
         "--entrypoint",
-        "deno",
+        "bash",
         "server",
-        "run",
-        "--allow-env",
-        "--allow-net",
-        "--allow-sys=uid",
-        "--allow-run=/workspace/infra/draft-worker/launch.sh",
-        "tests/fixtures/draft-workers/run-grant-probe.ts",
+        "-euc",
+        startProbe,
       ]);
       assert(probe.success, probe.output);
       const line = probe.output.split("\n").find((text) =>
         text.startsWith("{")
       );
       assertEquals(JSON.parse(line ?? "{}"), {
-        denoEval: "denied",
+        runtimeEval: "denied",
         shell: "denied",
-        launcherEval: "exit:64",
-        launcherExtra: "exit:64",
+        launcherFile: "present",
+        launcherDirect: "denied",
+        brokerShell: "BROKER_LAUNCHER_UNKNOWN",
+        brokerWorkerEval: "BROKER_ARGUMENTS_INVALID",
+        brokerWorkerExtra: "BROKER_ARGUMENTS_INVALID",
       });
 
       // The server stays ready after the workers it started have exited.

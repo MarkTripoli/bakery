@@ -1,7 +1,15 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import {
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  mkdtempSync,
+  readdirSync,
+} from "node:fs";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 // A runner host's disk filled because its disk guard left eligible Docker volumes
 // behind (#559): it removed dangling volumes before it pruned stopped containers,
@@ -77,7 +85,7 @@ async function onStubHost(
     prepare?: (root: string) => Promise<void>;
   } = {},
 ) {
-  const root = Deno.makeTempDirSync({ prefix: "bakery-disk-guard-" });
+  const root = mkdtempSync(join(tmpdir(), "bakery-disk-guard-"));
   try {
     mkdirSync(join(root, "bin"));
     mkdirSync(join(root, "state/containers"), { recursive: true });
@@ -110,7 +118,7 @@ async function onStubHost(
       );
     }
     const logFile = join(root, "guard.log");
-    const result = await new Deno.Command("bash", {
+    const result = await commandOutput("bash", {
       args: ["-c", `source "$GUARD"; ${snippet}`],
       env: {
         PATH: `${join(root, "bin")}:/usr/bin:/bin`,
@@ -123,15 +131,12 @@ async function onStubHost(
         GUARD_RUN_DIR: join(root, "run"),
         ...extra.env,
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     if (!result.success) {
       throw new Error(decoder.decode(result.stderr));
     }
     const list = (directory: string) =>
-      [...Deno.readDirSync(join(root, "state", directory))]
-        .map((entry) => entry.name)
+      readdirSync(join(root, "state", directory))
         .filter((name) => !name.endsWith(".refuse"))
         .sort();
     const read = (file: string) => {
@@ -254,13 +259,13 @@ const OTHER_RUNNER_UID = "1002";
 async function bothUsersHaveADocker(root: string) {
   for (const uid of [THIS_RUNNER_UID, OTHER_RUNNER_UID]) {
     mkdirSync(join(root, "run", uid), { recursive: true });
-    const made = await new Deno.Command("python3", {
+    const made = await commandOutput("python3", {
       args: [
         "-c",
         "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])",
         join(root, "run", uid, "docker.sock"),
       ],
-    }).output();
+    });
     if (!made.success) throw new Error(decoder.decode(made.stderr));
   }
 }
@@ -336,7 +341,7 @@ Deno.test("the git guard only ever touches the ci-runner checkout", async () => 
     "no glob over other runner directories",
   );
 
-  const root = Deno.makeTempDirSync({ prefix: "bakery-git-guard-" });
+  const root = mkdtempSync(join(tmpdir(), "bakery-git-guard-"));
   try {
     mkdirSync(join(root, "bin"));
     writeFileSync(
@@ -346,16 +351,14 @@ Deno.test("the git guard only ever touches the ci-runner checkout", async () => 
     );
     const checkout = join(root, "_work/bakery/bakery");
     mkdirSync(join(checkout, ".git"), { recursive: true });
-    const out = await new Deno.Command("bash", {
+    const out = await commandOutput("bash", {
       args: [join(repository, "scripts/runner-host/runner-git-guard.sh")],
       env: {
         PATH: `${join(root, "bin")}:/usr/bin:/bin`,
         GUARD_CHECKOUTS: checkout,
         DRY_RUN: "1",
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     // The checkout belongs to whoever runs this test, not to ci-runner.
     assertStringIncludes(decoder.decode(out.stdout), "not ci-runner: skipped");
   } finally {
@@ -396,7 +399,7 @@ esac
 async function onStackHost(
   stacks: { project: string; containerAgesHours: number[] }[],
 ) {
-  const root = Deno.makeTempDirSync({ prefix: "bakery-stack-guard-" });
+  const root = mkdtempSync(join(tmpdir(), "bakery-stack-guard-"));
   try {
     for (
       const dir of [
@@ -428,7 +431,7 @@ async function onStackHost(
       );
     }
     const logFile = join(root, "guard.log");
-    const result = await new Deno.Command("bash", {
+    const result = await commandOutput("bash", {
       args: ["-c", `source "$GUARD"; remove_stale_stacks 24`],
       env: {
         PATH: `${join(root, "bin")}:/usr/bin:/bin`,
@@ -436,13 +439,10 @@ async function onStackHost(
         GUARD,
         GUARD_LOG_FILE: logFile,
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     if (!result.success) throw new Error(decoder.decode(result.stderr));
     const list = (directory: string) =>
-      [...Deno.readDirSync(join(root, "state", directory))]
-        .map((entry) => entry.name)
+      readdirSync(join(root, "state", directory))
         .sort();
     let log = "";
     try {

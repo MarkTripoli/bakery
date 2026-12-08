@@ -1108,6 +1108,23 @@ jobs:
     needs: [changes, integration, security]
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'e2e_tests'))) && needs.integration.result == 'success' && needs.security.result == 'success' }}
     runs-on: [self-hosted, hetzner, linux, x64]
+    env:
+      BAKERY_TEST_DATABASE_RESET_CONFIRMATION: RESET_BAKERY_TEST_DATABASE
+      BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET: "1"
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: bakery-ci-postgres
+          POSTGRES_DB: postgres
+        ports:
+          - "127.0.0.1:20000-20999:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -1127,6 +1144,27 @@ jobs:
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
+      - name: Configure PostgreSQL connection
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          {
+            echo "DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$POSTGRES_PORT/bakery"
+            echo "BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$POSTGRES_PORT/bakery"
+            echo "BAKERY_ADMIN_DATABASE_URL=postgres://postgres:bakery-ci-postgres@127.0.0.1:$POSTGRES_PORT/bakery"
+          } >> "$GITHUB_ENV"
+      - name: Ensure psql client
+        shell: bash
+        run: bash scripts/ci/ensure-postgres-client.sh
+      - name: Provision migration test roles and database
+        env:
+          PGPASSWORD: bakery-ci-postgres
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          psql --host 127.0.0.1 --username postgres --dbname postgres --command "CREATE ROLE bakery LOGIN PASSWORD 'bakery-ci-bakery'"
+          psql --host 127.0.0.1 --username postgres --dbname postgres --command "CREATE ROLE bakery_app LOGIN PASSWORD 'bakery-ci-app'"
+          psql --host 127.0.0.1 --username postgres --dbname postgres --command "CREATE DATABASE bakery OWNER bakery"
+          psql --host 127.0.0.1 --username postgres --dbname postgres --command "GRANT CONNECT ON DATABASE bakery TO bakery_app"
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm exec playwright install chromium
       - name: Verify native bubblewrap namespace prerequisite

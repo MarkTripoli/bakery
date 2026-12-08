@@ -13,6 +13,8 @@ export * from "./organisms/MessageComposer.tsx";
 export * from "./organisms/RunIdentity.tsx";
 export * from "./organisms/WorkflowStageStrip.tsx";
 export * from "./molecules/PaneSection.tsx";
+export * from "./molecules/Panel.tsx";
+export * from "./molecules/PanelHead.tsx";
 export * from "./molecules/StepCard.tsx";
 export * from "./molecules/CanvasFrame.tsx";
 export * from "./molecules/OutlineList.tsx";

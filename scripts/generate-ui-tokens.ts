@@ -3,11 +3,17 @@ import process from "node:process";
 
 type Values = { light?: string; dark?: string; value?: string };
 type PaperBinding = { light: string; dark: string } | { value: string };
+const conditionQueries = {
+  phone: "(max-width: 767px)",
+  reducedTransparency: "(prefers-reduced-transparency: reduce)",
+} as const;
+type Condition = keyof typeof conditionQueries;
 export type TokenRole = {
   id: string;
   cssVariable: string;
   category: string;
   values: Values;
+  conditions?: Partial<Record<Condition, Values>>;
   paper?: PaperBinding | null;
   rationale?: string;
 };
@@ -42,6 +48,7 @@ const supportedCategories = new Set([
   "color",
   "duration",
   "easing",
+  "effect",
   "fontFamily",
   "fontWeight",
   "layer",
@@ -115,9 +122,20 @@ export async function validateManifest(manifest: TokenManifest): Promise<void> {
     if (valueKeys.join(",") !== expectedKeys.join(",")) {
       throw new Error(`Unknown or incomplete token value keys: ${role.id}`);
     }
-    for (const value of Object.values(values)) {
-      if (!value?.trim() || /[{};]|\/\*|\*\//.test(value)) {
-        throw new Error(`Unsafe or blank token value: ${role.id}`);
+    const conditions = Object.entries(role.conditions ?? {});
+    for (const [name, conditional] of conditions) {
+      if (!Object.hasOwn(conditionQueries, name)) {
+        throw new Error(`Unknown token condition: ${role.id} ${name}`);
+      }
+      if (Object.keys(conditional).sort().join(",") !== valueKeys.join(",")) {
+        throw new Error(`Token condition keys do not match values: ${role.id}`);
+      }
+    }
+    for (const set of [values, ...conditions.map(([, value]) => value)]) {
+      for (const value of Object.values(set)) {
+        if (!value?.trim() || /[{};]|\/\*|\*\//.test(value)) {
+          throw new Error(`Unsafe or blank token value: ${role.id}`);
+        }
       }
     }
   }
@@ -178,7 +196,20 @@ export function validatePaperAlignment(
   }
 }
 
-function render(manifest: TokenManifest) {
+function underCondition(roles: TokenRole[], condition: Condition) {
+  return roles.flatMap((role) => {
+    const values = role.conditions?.[condition];
+    return values ? [{ ...role, values }] : [];
+  });
+}
+
+function mediaBlock(condition: Condition, rules: string[]): string {
+  if (!rules.length) return "";
+  const indented = rules.join("\n\n").replace(/^(?=.)/gm, "  ");
+  return `\n@media ${conditionQueries[condition]} {\n${indented}\n}\n`;
+}
+
+export function render(manifest: TokenManifest) {
   const roles = [...manifest.roles].sort((a, b) =>
     a.cssVariable.localeCompare(b.cssVariable)
   );
@@ -189,15 +220,37 @@ function render(manifest: TokenManifest) {
   const dark = roles.filter((r) => r.values.dark);
   const declarations = (list: TokenRole[], key: keyof Values) =>
     list.map((r) => `  ${r.cssVariable}: ${r.values[key]};`).join("\n");
+  const rule = (selector: string, list: TokenRole[], key: keyof Values) => {
+    const present = list.filter((role) => role.values[key]);
+    return present.length
+      ? [`${selector} {\n${declarations(present, key)}\n}`]
+      : [];
+  };
+  const conditionNames = Object.keys(conditionQueries) as Condition[];
   const css = `${header}:root {\n${declarations(invariant, "value")}\n${
     declarations(light, "light")
-  }\n}\n`;
+  }\n}\n${
+    conditionNames.map((condition) =>
+      mediaBlock(
+        condition,
+        rule(":root", underCondition(roles, condition), "value"),
+      )
+    ).join("")
+  }`;
   const theme =
     `${header}:root,\n[data-theme="light"] {\n  color-scheme: light;\n${
       declarations(light, "light")
     }\n}\n\n[data-theme="dark"] {\n  color-scheme: dark;\n${
       declarations(dark, "dark")
-    }\n}\n`;
+    }\n}\n${
+      conditionNames.map((condition) => {
+        const themed = underCondition(roles, condition);
+        return mediaBlock(condition, [
+          ...rule(':root,\n[data-theme="light"]', themed, "light"),
+          ...rule('[data-theme="dark"]', themed, "dark"),
+        ]);
+      }).join("")
+    }`;
   const entries = roles.map((r) =>
     `  ${JSON.stringify(r.id)}: ${JSON.stringify(r.cssVariable)},`
   ).join("\n");

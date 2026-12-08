@@ -22,6 +22,7 @@ import {
   VerifyBackendManifestSchema,
   type VerifyBackendRevision,
 } from "../../scripts/verify-backend.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 
@@ -206,12 +207,10 @@ Deno.test("the manifest schema rejects an image without a digest", () => {
 
 Deno.test("revision facts come from this checkout", async () => {
   const capture: VerifyBackendCapture = async (command, { cwd }) => {
-    const output = await new Deno.Command(command[0]!, {
+    const output = await commandOutput(command[0]!, {
       args: command.slice(1),
       cwd,
-      stdout: "piped",
-      stderr: "null",
-    }).output();
+    });
     return {
       code: output.code,
       stdout: new TextDecoder().decode(output.stdout),

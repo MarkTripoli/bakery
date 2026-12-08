@@ -14,6 +14,7 @@ import { authRequest, sessionCookie } from "../helpers/auth.ts";
 import { type Stack, upStack } from "./helpers/stack.ts";
 import {
   ownedProcessGroup,
+  stopAfter,
   terminateProcessGroup,
 } from "./helpers/process-group.ts";
 
@@ -611,7 +612,7 @@ Deno.test(
       }
       throw error;
     } finally {
-      const viteOutput = vite ? await vite.stop() : "";
+      const viteOutput = vite ? await stopAfter(failed, vite.stop) ?? "" : "";
       if (failed) {
         // Vite's own optimizer, reload and error lines only, bounded: a
         // mid-session re-optimization or reload leaves the page unrendered.

@@ -13,6 +13,7 @@ import {
 } from "./helpers/artifact-review-seed.ts";
 import {
   ownedProcessGroup,
+  stopAfter,
   terminateProcessGroup,
 } from "./helpers/process-group.ts";
 
@@ -393,6 +394,7 @@ Deno.test(
   async () => {
     const stack = await upStack("artifact-linked-read");
     let vite: { origin: string; stop: () => Promise<void> } | undefined;
+    let failed = false;
     const email = `e2e-artifact-read-${crypto.randomUUID()}@example.test`;
     const password = `Artifact-Read-${crypto.randomUUID()}`;
     try {
@@ -508,8 +510,11 @@ Deno.test(
         password,
         sessionCookie: cookie,
       }, previewOrigin);
+    } catch (error) {
+      failed = true;
+      throw error;
     } finally {
-      await vite?.stop();
+      if (vite) await stopAfter(failed, vite.stop);
       await stack.down();
       console.log("ARTIFACT_LINKED_READ_STACK_CLEANUP=passed");
     }

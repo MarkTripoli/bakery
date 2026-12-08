@@ -6,7 +6,7 @@
 // launcher instead (infra/draft-worker/launch.sh, infra/server-exec/*.sh).
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
-import { RUN_MAIN, runMainBoundary } from "../helpers/run-main-boundary.ts";
+import { RUN_MAIN } from "../helpers/run-main-boundary.ts";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
@@ -138,11 +138,12 @@ test("the rail recognises exec wrappers however the grant is spelled", () => {
   );
 });
 
-test("the API's exec boundary lists only stat besides Node, and the launchers run through the broker", async () => {
+test("the API may start no process: its boundary holds only Node and the launchers run through the broker", async () => {
   const script = await readFile(RUN_MAIN, "utf8");
-  const { apiExecs } = runMainBoundary(script);
-  assertEquals(apiExecs.filter(forbiddenGrant), []);
-  assertEquals(apiExecs, ["/usr/bin/stat"]);
+  assert(!script.includes("--allow-child-process"));
+  assert(!script.includes("--allow-worker"));
+  assertEquals(script.match(/--exec/g)?.length, 1);
+  assert(script.includes('--exec "$node_binary")'));
   for (
     const name of [
       "launcher_execs",

@@ -449,7 +449,7 @@ Deno.test(
   async () => {
     const workflow = await readWorkflow("ci.yml");
     const e2eStart = workflow.indexOf("\n  e2e:\n");
-    const e2eEnd = workflow.indexOf("\n  ui_paper_runtime:\n", e2eStart);
+    const e2eEnd = workflow.indexOf("\n  ui_catalog:\n", e2eStart);
     assert(
       e2eStart >= 0 && e2eEnd > e2eStart,
       "backend e2e job block not found",
@@ -460,6 +460,9 @@ Deno.test(
     assert(e2eBlock.includes("pnpm exec playwright install chromium"));
     assert(e2eBlock.includes("systemd-run --user --scope"));
     assert(e2eBlock.includes("command -v bwrap"));
+    assert(e2eBlock.includes("services:\n      postgres:"));
+    assert(e2eBlock.includes("Provision migration test roles and database"));
+    assert(e2eBlock.includes("BAKERY_APP_DATABASE_URL="));
 
     const wrapper = await Deno.readTextFile(
       "tests/e2e/fixed-coding-preset-execution_test.ts",
@@ -470,9 +473,7 @@ Deno.test(
     assert(
       wrapper.includes("`--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`"),
     );
-    assert(wrapper.includes('"--allow-run"'));
-    assert(wrapper.includes('"--allow-net"'));
-    assert(!wrapper.includes('"--allow-all"'));
+    assert(wrapper.includes("...nodeTestArgs(childPath)"));
     assert(
       wrapper.includes('"./fixed-coding-preset-execution.child.ts"'),
     );

@@ -13,8 +13,10 @@ import {
   verifyItems,
 } from "../../scripts/authoring/pr-body.ts";
 import { validateDescription } from "../../scripts/authoring/validate.ts";
-import { writeFile, chmod, readFile, rm } from "node:fs/promises";
+import { writeFile, chmod, readFile, rm, mkdtemp } from "node:fs/promises";
 import process from "node:process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const items = Object.keys(verifyItems) as VerifyItem[];
 const spec = (change: Partial<PrBodySpec> = {}): PrBodySpec => ({
@@ -231,7 +233,7 @@ Deno.test("CRLF bodies keep their line endings through a verify edit", () => {
  * refused spec must make none.
  */
 async function publishWithFakeGh(spec: unknown, ...args: string[]) {
-  const dir = await Deno.makeTempDir();
+  const dir = await mkdtemp(join(tmpdir(), "bakery-pr-body-"));
   try {
     const calls = dir + "/calls.txt";
     await writeFile(

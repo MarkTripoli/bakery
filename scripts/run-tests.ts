@@ -125,29 +125,23 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ? ["--allow-net"]
     : []),
   ...(lane === "contract" ? [`--allow-write=${temporaryDirectory}`] : []),
-  ...(lane === "recovery" ? ["--allow-write"] : lane === "e2e"
-    // The e2e lane writes per-conversation scripts for the scripted coordinator.
-    ? [
-      `--allow-write=${temporaryDirectory},tests/fixtures/scripted-coordinator`,
-    ]
+  ...(lane === "recovery"
+    ? ["--allow-write"]
     : lane === "security"
     ? [`--allow-write=${temporaryDirectory},/var/tmp`]
     : lane === "integration" || lane === "rails"
     ? [`--allow-write=${temporaryDirectory}`]
     : []),
   ...(lane === "contract" ? ["--allow-sys=statfs"] : []),
-  ...(lane === "e2e" ? ["--allow-sys=uid,statfs,osRelease"] : []),
   ...(lane === "integration" || lane === "security"
     ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]
     : lane === "unit"
     ? ["--allow-sys=uid,statfs,osRelease"]
     : lane === "rails" || lane === "recovery"
     ? ["--allow-sys=uid,statfs"]
-    : lane === "r2"
-    ? ["--allow-sys=uid,osRelease"]
     : []),
   ...(lane === "contract" || lane === "integration" || lane === "recovery" ||
-      lane === "security" || lane === "e2e" || lane === "r2"
+      lane === "security"
     ? ["--allow-net"]
     : []),
 ];
@@ -304,6 +298,8 @@ const NODE_RUNNER_LANES = [
   "rails",
   "connected",
   "recovery",
+  "e2e",
+  "r2",
 ];
 const NET_GUARDED_LANES = ["provider", "rails", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
@@ -311,6 +307,7 @@ const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
   ? "(none)"
   : "(all)";
 const STACK_TEST_TIMEOUT_MS = 600_000;
+const STACK_FILE_TIMEOUT_MS = 2_400_000;
 const TEMP_CLEANUP_PRELOAD = "tests/helpers/temp-cleanup-preload.ts";
 const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
@@ -327,6 +324,14 @@ const [program, programArguments] = runsOnNode
     ...(requestedLane === "load" ? ["--expose-gc"] : []),
     ...(lane === "security" || lane === "recovery" || requestedLane === "load"
       ? [`--test-timeout-ms=${STACK_TEST_TIMEOUT_MS}`]
+      : []),
+    ...(lane === "e2e"
+      ? [
+        "--progress",
+        `--file-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
+        `--idle-ms=${STACK_FILE_TIMEOUT_MS}`,
+        `--test-timeout-ms=${STACK_FILE_TIMEOUT_MS}`,
+      ]
       : []),
     ...nodeRunnerFiles,
   ]]
