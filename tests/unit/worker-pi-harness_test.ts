@@ -1509,13 +1509,19 @@ test("Pi gets the machine's own model providers and keeps their keys secret", as
   const value = await assignment(scratch.dir);
   const apiKey = "local-provider-key-value-0001";
   const headerToken = "local-provider-header-token-0002";
+  const capitalsKey = "AKIAEXAMPLEKEYID0003";
+  const commandKey = "local-provider-command-key-0004";
   const models = JSON.stringify({
     providers: {
       local: {
         baseUrl: "http://model.example.invalid/v1",
         api: "openai-completions",
         apiKey,
-        modelOverrides: { other: { apiKey: "UPPER_CASE_VARIABLE_NAME" } },
+        modelOverrides: {
+          named: { apiKey: "UPPER_CASE_VARIABLE_NAME" },
+          capitals: { apiKey: capitalsKey },
+          command: { apiKey: `!echo '${commandKey}'` },
+        },
         models: [{
           id: "local-model-with-a-long-name",
           headers: {
@@ -1535,7 +1541,7 @@ test("Pi gets the machine's own model providers and keeps their keys secret", as
   );
   assertEquals(
     [...await executor.credentialRedactionSecrets!(value)].sort(),
-    [apiKey, headerToken].sort(),
+    [apiKey, headerToken, capitalsKey, commandKey].sort(),
   );
   const outcome = await executor.execute(value, new AbortController().signal);
   assertEquals(outcome.status, "completed", JSON.stringify(outcome));

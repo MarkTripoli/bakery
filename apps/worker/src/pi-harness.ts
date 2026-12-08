@@ -1343,13 +1343,13 @@ async function preparePiAuth(
 
 const PUBLIC_PROVIDER_HEADER =
   /^(accept|content-type|user-agent|referer|http-referer|x-title|anthropic-version|anthropic-beta|openai-beta)$/i;
-const ENVIRONMENT_NAME = /^[A-Z][A-Z0-9_]*$/;
+const ENVIRONMENT_NAME = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
 
 function piProviderKeys(models: unknown): unknown {
   const keys = new Set<string>();
   const take = (value: unknown): void => {
-    if (typeof value !== "string" || value.startsWith("!")) return;
-    for (const token of value.split(/\s+/)) {
+    if (typeof value !== "string") return;
+    for (const token of value.split(/[\s'"]+/)) {
       if (!ENVIRONMENT_NAME.test(token)) keys.add(token);
     }
   };
