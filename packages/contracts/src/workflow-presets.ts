@@ -16,6 +16,7 @@ import {
 } from "./video-factory-template.ts";
 import {
   boundImplementInstructions,
+  fitImplementInstructions,
   IMPLEMENT_INSTRUCTIONS_MAX_LENGTH,
 } from "./implement-instructions.ts";
 
@@ -159,7 +160,11 @@ export type WorkflowPresetDefinition = Readonly<{
   media?: PresetMediaRead;
 }>;
 
-export { boundImplementInstructions, IMPLEMENT_INSTRUCTIONS_MAX_LENGTH };
+export {
+  boundImplementInstructions,
+  fitImplementInstructions,
+  IMPLEMENT_INSTRUCTIONS_MAX_LENGTH,
+};
 
 /** Approved plan revision frozen into a run's brief. */
 export type ApprovedPlanForInstructions = Readonly<{

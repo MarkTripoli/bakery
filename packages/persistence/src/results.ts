@@ -186,9 +186,25 @@ export function createResultsRepository(
         ],
       );
       const row = renewed.rows[0];
-      return row
-        ? { leaseExpiresAt: row.lease_expires_at, serverTime: row.server_time }
-        : undefined;
+      if (!row) return undefined;
+      await transaction.query(
+        `update bakery.session_operation_credentials
+         set expires_at = least($2::timestamptz, created_at + interval '24 hours')
+         where organization_id = $1 and attempt_id = $3
+           and fence = $4 and lease_token_hash = $5
+           and revoked_at is null and expires_at > clock_timestamp()`,
+        [
+          options.organizationId,
+          row.lease_expires_at,
+          options.attemptId,
+          options.fence,
+          options.leaseTokenHash,
+        ],
+      );
+      return {
+        leaseExpiresAt: row.lease_expires_at,
+        serverTime: row.server_time,
+      };
     },
     async saveRenewalReplay(options) {
       await transaction.query(

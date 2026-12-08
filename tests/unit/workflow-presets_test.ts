@@ -455,6 +455,21 @@ test("multi-byte instructions shrink to keep the run inputs inside their cap", (
   assert(out.instructions.endsWith("\n[truncated]"));
 });
 
+test("instructions shrink to the room the repository profile and rules leave", () => {
+  const task = {
+    title: "T",
+    description: "\u20AC".repeat(12_000),
+    task_type: "feature",
+  };
+  for (const room of [90_000, 60_000, 40_000]) {
+    const out = presetBriefInputs(task, null, room);
+    const bytes = new TextEncoder().encode(JSON.stringify(out)).length;
+    assert(bytes <= room, `inputs ${bytes} bytes exceed ${room}`);
+    assert(out.instructions.endsWith("\n[truncated]") || room > 72_000);
+    assertEquals(out.brief.description, task.description);
+  }
+});
+
 test("brief plan stays inside the run-inputs cap with a huge multi-byte description", () => {
   const plan = {
     planRevisionId: "00000000-0000-4000-8000-000000000001",

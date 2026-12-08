@@ -21,6 +21,7 @@ import {
 } from "@bakery/persistence/repository-admission";
 import { WORKFLOW_ACTION_METADATA } from "@bakery/contracts/workflow-action-registry";
 import {
+  EXECUTION_JOB_INPUT_BYTES_MAX,
   type PinnedRepositoryRules,
   STEP_OUTPUT_ALLOWANCE_BYTES,
 } from "@bakery/contracts/repository-rules";
@@ -914,38 +915,37 @@ async function loadDependencies(
   return result.rows;
 }
 
-/**
- * The worker transport bounds the complete job input, including the
- * server-injected repository profile, so measure what admission can before any
- * run exists: the run's inputs, the profile and rules every job carries, and the
- * 2,048-byte `STEP_OUTPUT_ALLOWANCE_BYTES`, which covers identifiers such as
- * artifact and version ids but not the repair step: its input carries the failed checks and
- * the blocking findings, up to about 23.9 kB in the worst case. That step fits
- * only because the pinned profile and rules always leave at least 30,000 bytes
- * of the job input bound (`ORGANIZATION_RULES_MAX_BYTES`) and the
- * `$delivery.blockingFindings` resolver never passes more than the
- * 20,000-byte findings budget (`REVIEW_LOOP_LIMITS.resultByteBudget`). A unit
- * case (the worst-case repair input stays inside the job input step margin)
- * recomputes that margin; this estimate does not.
- */
+function jobInputsEstimate(
+  inputs: unknown,
+  repositoryProfile: unknown,
+): Record<string, unknown> {
+  return {
+    inputs,
+    stepOutputAllowance: "x".repeat(STEP_OUTPUT_ALLOWANCE_BYTES),
+    ...(repositoryProfile === null ? {} : { repositoryProfile }),
+  };
+}
+
+function briefRoomBytes(
+  inputs: unknown,
+  repositoryProfile: unknown,
+): number {
+  const { brief: _brief, instructions: _instructions, ...rest } =
+    inputs as Record<string, unknown>;
+  return EXECUTION_JOB_INPUT_BYTES_MAX -
+    jsonBytes(jobInputsEstimate(rest, repositoryProfile), ["inputs"]);
+}
+
 function assertJobInputsFit(
   snapshot: RunSnapshot,
   options: { strict: boolean },
 ): void {
-  // A preset's oversized brief is reported on its description; a plain
-  // workflow's input comes from the run inputs.
   const inputsPath = options.strict ? ["description"] : ["inputs"];
-  // A compiled plan has no steps to resolve here: each action's input is built
-  // by the engine from earlier results. What admission can bound is the run's
-  // own inputs plus the profile and rules every job carries.
-  const base: Record<string, unknown> = {
-    inputs: snapshot.inputs,
-    stepOutputAllowance: "x".repeat(STEP_OUTPUT_ALLOWANCE_BYTES),
-  };
   const withProfile = (profile: unknown) =>
-    snapshot.repositoryProfile === null
-      ? base
-      : { ...base, repositoryProfile: profile };
+    jobInputsEstimate(
+      snapshot.inputs,
+      snapshot.repositoryProfile === null ? null : profile,
+    );
   if (executionJobInputFitsTransport(withProfile(snapshot.repositoryProfile))) {
     return;
   }
@@ -1412,6 +1412,32 @@ export async function createRunCommand(
     // after the last revision on every path through the plan.
     assertPlanSatisfiesRules(pinnedRules, planAdmission.document);
   }
+  const repositoryProfile = profile === null || pinnedRules === null ? null : {
+    organizationId,
+    applicationId: profile.application_id,
+    repositoryId: profile.repository_id,
+    id: profile.id,
+    revision: profile.revision,
+    digest: profile.digest,
+    config: profile.config,
+    observationId: profile.observationId,
+    observationDigest: profile.observationDigest,
+    baseSha: profile.baseSha,
+    ...fixedPolicyPins,
+    repositoryRules: pinnedRules,
+  };
+  const fittedInputs = preset === undefined || repositoryProfile === null
+    ? inputs
+    : {
+      ...inputs as Record<string, unknown>,
+      ...presetRunInputs(
+        preset,
+        task,
+        approvedPlan,
+        gates,
+        briefRoomBytes(inputs, repositoryProfile),
+      ),
+    };
   // What a plan run freezes beside the sections every run has, read back the
   // way the engine reads it before anything is inserted. The `$task` is the
   // task as it is at admission.
@@ -1427,7 +1453,7 @@ export async function createRunCommand(
         updated_at: new Date(task.updated_at),
       } as TaskRow,
     ),
-    inputs,
+    inputs: fittedInputs,
     agents: planAdmission.agents,
     actionAgents: planAdmission.actionAgents,
   });
@@ -1440,20 +1466,7 @@ export async function createRunCommand(
       digest: workflow.digest,
       normalizedSpec: workflow.normalized_spec,
     },
-    repositoryProfile: profile === null || pinnedRules === null ? null : {
-      organizationId,
-      applicationId: profile.application_id,
-      repositoryId: profile.repository_id,
-      id: profile.id,
-      revision: profile.revision,
-      digest: profile.digest,
-      config: profile.config,
-      observationId: profile.observationId,
-      observationDigest: profile.observationDigest,
-      baseSha: profile.baseSha,
-      ...fixedPolicyPins,
-      repositoryRules: pinnedRules,
-    },
+    repositoryProfile,
     // A plan freezes no per-step agent or action binding (its agents are in
     // `planAgents`); the keys stay for readers that still look at both.
     stepAgents: {},

@@ -10,7 +10,7 @@ import { REPOSITORY_FIXED_POLICY_ACTION_EFFECTS } from "@bakery/contracts/reposi
 import { isReviewLoopSpec } from "@bakery/contracts/review-evidence";
 import {
   type ApprovedPlanForInstructions,
-  boundImplementInstructions,
+  fitImplementInstructions,
   renderImplementInstructions,
   WORKFLOW_PRESETS,
   type WorkflowPresetDefinition,
@@ -691,9 +691,10 @@ export function presetRunInputs(
   task: Parameters<typeof presetBriefInputs>[0],
   approvedPlan: ApprovedPlanForInstructions | null | undefined,
   gates: "plan" | "none" | undefined,
+  roomBytes?: number,
 ): ReturnType<typeof presetBriefInputs> & { gates?: "plan" | "none" } {
   assertSomethingToWrite(preset, task);
-  const inputs = presetBriefInputs(task, approvedPlan);
+  const inputs = presetBriefInputs(task, approvedPlan, roomBytes);
   const declared = declaredInputs(preset);
   const carried = Object.fromEntries(
     Object.entries(inputs).filter(([name]) => Object.hasOwn(declared, name)),
@@ -724,16 +725,12 @@ function truncateDetail(detail: string, maxChars: number): string {
   return detail.slice(0, end) + DETAIL_TRUNCATION_MARKER;
 }
 
-/**
- * Shrink the frozen plan so brief plus instructions stay inside the run-inputs
- * cap. Plan identity (revision id, digest, step ids and titles) is always kept;
- * only step detail is cut, longest budget first, then dropped.
- */
 export function boundBriefPlan(
   plan: ApprovedPlanForInstructions,
   otherBytes: number,
+  budgetBytes: number = BRIEF_INPUT_BUDGET_BYTES,
 ): ApprovedPlanForInstructions {
-  const budget = BRIEF_INPUT_BUDGET_BYTES - otherBytes;
+  const budget = budgetBytes - otherBytes;
   if (byteLength(plan) <= budget) return plan;
   for (const cap of [2000, 1000, 500, 200, 80, 0]) {
     const next: ApprovedPlanForInstructions = {
@@ -756,24 +753,8 @@ export function boundBriefPlan(
   };
 }
 
-const INSTRUCTIONS_MIN_LENGTH = 4_000;
+const INSTRUCTIONS_KEPT_LENGTH = 4_000;
 
-function fitInstructions(text: string, maxBytes: number): string {
-  if (byteLength(text) <= maxBytes) return text;
-  let low = INSTRUCTIONS_MIN_LENGTH;
-  let high = text.length - 1;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (byteLength(boundImplementInstructions(text, middle)) <= maxBytes) {
-      low = middle;
-    } else {
-      high = middle - 1;
-    }
-  }
-  return boundImplementInstructions(text, low);
-}
-
-/** Frozen brief the server builds from the task row; clients never supply it. */
 export function presetBriefInputs(
   task: {
     title: string;
@@ -782,6 +763,7 @@ export function presetBriefInputs(
     repository_id?: string | null;
   },
   approvedPlan?: ApprovedPlanForInstructions | null,
+  roomBytes: number = Number.POSITIVE_INFINITY,
 ): {
   repositoryId: string | null;
   brief: {
@@ -798,21 +780,28 @@ export function presetBriefInputs(
     taskType: task.task_type,
     ...briefLists(task.description),
   };
+  const budgetBytes = Math.min(BRIEF_INPUT_BUDGET_BYTES, roomBytes);
   const barePlanBytes = approvedPlan
     ? byteLength(boundBriefPlan(approvedPlan, BRIEF_INPUT_BUDGET_BYTES))
     : 0;
-  const instructions = fitInstructions(
-    renderImplementInstructions({
-      title: task.title,
-      description: task.description,
-      approvedPlan,
-    }),
-    BRIEF_INPUT_BUDGET_BYTES - byteLength(base) - barePlanBytes - 64,
+  const reservedBytes = byteLength(base) + barePlanBytes + 64;
+  const instructions = fitImplementInstructions(
+    fitImplementInstructions(
+      renderImplementInstructions({
+        title: task.title,
+        description: task.description,
+        approvedPlan,
+      }),
+      budgetBytes - reservedBytes,
+      INSTRUCTIONS_KEPT_LENGTH,
+    ),
+    roomBytes - reservedBytes,
   );
   const bounded = approvedPlan
     ? boundBriefPlan(
       approvedPlan,
       byteLength(base) + byteLength(instructions) + 64,
+      budgetBytes,
     )
     : null;
   return {

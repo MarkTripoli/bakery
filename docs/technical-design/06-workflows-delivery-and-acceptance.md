@@ -642,6 +642,11 @@ DeliveryLoopLimits   = {maxRepairCycles: integer 0..8, maxLoopDurationMs: intege
 BillingConfig         = {provider: string minLength=1, billingAccountId: string minLength=1, model: string minLength=1, billingRoute: enum(api|subscription), maxTokens: integer 1..200000, maxUsdReservation: number 0..1000, pricingMetadataSnapshot: string minLength=1}
 ```
 
+`ImplementInput.instructions` holds at most 32,000 characters. The server cuts it
+sooner, on a whole character and ending with `[truncated]`, when the job input
+(instructions, other fields, repository profile and rules, with 12,288 bytes
+kept for step notes) would pass 100,000 bytes.
+
 A team visit tells the session its seat, the names it may hand to and the
 previous seat's summary. The session ends its answer with a `handoff` block that
 becomes `RouteHandoff`. A turn that ends without a valid block, or is stopped by
