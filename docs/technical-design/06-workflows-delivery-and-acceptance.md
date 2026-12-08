@@ -602,7 +602,7 @@ ResearchOutput       = {artifact: ArtifactRef, repositoryRevision: string minLen
 DesignInput          = {researchArtifact: ArtifactRef}
 PlanInput            = {designArtifact: ArtifactRef}
 ArtifactOutput       = {artifact: ArtifactRef}
-ImplementInput       = {repositoryId: uuid, planArtifact: ArtifactRef, instructions?: string minLength=1 maxLength=4000}
+ImplementInput       = {repositoryId: uuid, planArtifact: ArtifactRef, instructions?: string minLength=1 maxLength=32000}
 RepairInput          = {repositoryId: uuid, revision: string length=40, findings: Finding[] maxItems=25, failedChecks: FailedCheck[] maxItems=32}
 HarnessOutput        = {headSha: string minLength=1, baseSha: string minLength=1, sessionId: uuid, checkpoint?: HarnessCheckpoint, piVersion?: string|null, codexVersion?: string|null, artifacts: ArtifactRef[], claudeCodeVersion?: string|null, model?: string|null, capabilities?: string[], events?: json[], telemetry?: json}
 CheckInput           = {repositoryId: uuid, revision: string minLength=1, checks: string[] minItems=1}

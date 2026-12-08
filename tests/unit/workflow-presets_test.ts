@@ -42,6 +42,7 @@ import {
   presetOutput,
   repeatAround,
 } from "../../apps/server/src/modules/work/workflow-presets.ts";
+import { implementPrompt } from "../../apps/worker/src/implement-prompt.ts";
 
 const repositoryId = "00000000-0000-4000-8000-0000000000a1";
 const artifact = {
@@ -409,7 +410,8 @@ test("implement instructions are bounded and never split a surrogate pair", () =
     for (let extra = 0; extra < 3; extra++) {
       const out = renderImplementInstructions({
         title: "T",
-        description: "a".repeat(extra) + pad.repeat(5000),
+        description: "a".repeat(extra) +
+          pad.repeat(IMPLEMENT_INSTRUCTIONS_MAX_LENGTH),
       });
       assert(out.length <= IMPLEMENT_INSTRUCTIONS_MAX_LENGTH);
       assert(out.endsWith("\n[truncated]"));
@@ -420,6 +422,37 @@ test("implement instructions are bounded and never split a surrogate pair", () =
       );
     }
   }
+});
+
+test("the worker cuts over-long instructions with the marker instead of dropping them", () => {
+  const whole = "a".repeat(IMPLEMENT_INSTRUCTIONS_MAX_LENGTH);
+  assert(
+    implementPrompt("artifact-1", { instructions: whole }).endsWith(
+      `Task instructions:\n${whole}`,
+    ),
+  );
+  for (let extra = 0; extra < 3; extra++) {
+    const prompt = implementPrompt("artifact-1", {
+      instructions: "a".repeat(extra) +
+        "\u{1F600}".repeat(IMPLEMENT_INSTRUCTIONS_MAX_LENGTH),
+    });
+    const sent = prompt.split("Task instructions:\n")[1]!;
+    assert(sent.length <= IMPLEMENT_INSTRUCTIONS_MAX_LENGTH);
+    assert(sent.endsWith("\n[truncated]"));
+    assert(sent.isWellFormed());
+  }
+});
+
+test("multi-byte instructions shrink to keep the run inputs inside their cap", () => {
+  const out = presetBriefInputs({
+    title: "T",
+    description: "€".repeat(20_000),
+    task_type: "feature",
+  });
+  const bytes = new TextEncoder().encode(JSON.stringify(out)).length;
+  assert(bytes < 100_000, `inputs ${bytes} bytes`);
+  assert(out.instructions.length > 4_000);
+  assert(out.instructions.endsWith("\n[truncated]"));
 });
 
 test("brief plan stays inside the run-inputs cap with a huge multi-byte description", () => {

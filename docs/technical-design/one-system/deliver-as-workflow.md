@@ -77,7 +77,7 @@ So today the review-and-repair loop lives only in the flat executor and the cont
 | Questions | Real for conversation turns only; `waiting_input` exists as a run status but no code writes it | `conversation/questions.ts:178-250`; `run-command.ts:224-235` |
 | Named run outcome | **Absent.** Status only; a plan failure code goes to audit; a stopped loop is a pre-failed `delivery_gate` step | `bakery-postgres-store.ts:763-817, 891-903`; `delivery/append-iteration.ts:95-127` |
 | Run wall clock | Compile-time worst case only (≤ 24 h); not enforced at run time; action `timeoutMs` travels in the dispatch but the server does not read it | `passes/bounds.ts:203-205`; `interpret.ts:72`; server research Q6 |
-| Session bounds on the worker | Wall clock only (1 s to 1 h, default 2 min); no turn, token, cost or context limit | `apps/worker/src/config.ts:141-157` |
+| Session bounds on the worker | Wall clock only (1 s to 1 h, default 30 min); no turn, token, cost or context limit | `apps/worker/src/config.ts:141-157` |
 | Repository continuity | One operator clone per harness; commits stay local; checks and reviews use detached worktrees from that clone; no branch or push | `main.ts:235-266`; `harness-common.ts:603-621, 1046-1084`; `attempt-worktree.ts:262-291` |
 | Built-in workflows and copies | Two locked presets (`preset:` slugs); "Make a copy" is web-only and copies `{id, uses}` without `with` | `work/workflow-presets.ts:158-230`; `apps/web/src/pages/library/copy-workflow.ts:60-73` |
 
@@ -121,7 +121,7 @@ What counts toward the inline budget: the prompt preamble, the brief, the decisi
 
 When an input is too large to be useful even as a file (a 400 KiB research artifact cannot exist, because research is capped at 192 KiB), the fix belongs upstream: the producing kind's cap forces the producer to split. That is the same pressure `/deliver` puts on authors through templates, made mechanical.
 
-Session bounds the worker does not enforce today and must: only wall-clock exists (`BAKERY_<NAME>_HARNESS_TIME_LIMIT_MS`, 1 s to 1 h, default 2 min, `apps/worker/src/config.ts:141-157`); there is no turn, token, cost or compaction limit in any adapter (worker research, `claude-harness.ts:1423-1447`, `codex-harness.ts:363-383`, `pi-harness.ts:1623-1633`). Gap A12.
+Session bounds the worker does not enforce today and must: only wall-clock exists (`BAKERY_<NAME>_HARNESS_TIME_LIMIT_MS`, 1 s to 1 h, default 30 min, `apps/worker/src/config.ts:141-157`); there is no turn, token, cost or compaction limit in any adapter (worker research, `claude-harness.ts:1423-1447`, `codex-harness.ts:363-383`, `pi-harness.ts:1623-1633`). Gap A12.
 
 ### 3.3 Why this beats one long session with compaction
 
@@ -215,7 +215,7 @@ The `/deliver` templates are the starting templates, minus everything about task
 
 ### 4.3 Named, multi-artifact inputs
 
-Today every action input carries at most one artifact, and `ImplementInput` adds only a 4,000-character `instructions` string (contracts research; `transport-schemas.ts:8046+`). `agent.freeform` takes no artifact at all and declares no output kind (`FreeformInput`, `transport-schemas.ts:8214-8262`).
+Today every action input carries at most one artifact, and `ImplementInput` adds only a 32,000-character `instructions` string (contracts research; `transport-schemas.ts:8046+`). `agent.freeform` takes no artifact at all and declares no output kind (`FreeformInput`, `transport-schemas.ts:8214-8262`).
 
 **Smallest change: one node field, one envelope field, one registry property.**
 

@@ -8,7 +8,8 @@ import { z } from "zod";
 import catalog from "../../../docs/technical-design/api-catalog.json" with {
   type: "json",
 };
-import transport from "../generated/transport-schemas.ts";
+import generatedTransport from "../generated/transport-schemas.ts";
+import { IMPLEMENT_INSTRUCTIONS_MAX_LENGTH } from "./implement-instructions.ts";
 import {
   CatalogAccess,
   type CatalogAccessPolicy,
@@ -51,6 +52,24 @@ export {
 } from "./workflow-action-registry.ts";
 
 import type { WorkerActionDefect } from "./workflow-action-registry.ts";
+
+const transport = {
+  ...generatedTransport,
+  inputs: {
+    ...generatedTransport.inputs,
+    ImplementInput: {
+      ...generatedTransport.inputs.ImplementInput,
+      fields: generatedTransport.inputs.ImplementInput.fields.map((field) =>
+        field.name === "instructions"
+          ? {
+            ...field,
+            bounds: { maxLength: IMPLEMENT_INSTRUCTIONS_MAX_LENGTH },
+          }
+          : field
+      ),
+    },
+  },
+} as unknown as typeof generatedTransport;
 
 /**
  * The problem a worker-table defect is reported as. Both live in the INTERNAL

@@ -10,6 +10,7 @@ import { REPOSITORY_FIXED_POLICY_ACTION_EFFECTS } from "@bakery/contracts/reposi
 import { isReviewLoopSpec } from "@bakery/contracts/review-evidence";
 import {
   type ApprovedPlanForInstructions,
+  boundImplementInstructions,
   renderImplementInstructions,
   WORKFLOW_PRESETS,
   type WorkflowPresetDefinition,
@@ -755,6 +756,23 @@ export function boundBriefPlan(
   };
 }
 
+const INSTRUCTIONS_MIN_LENGTH = 4_000;
+
+function fitInstructions(text: string, maxBytes: number): string {
+  if (byteLength(text) <= maxBytes) return text;
+  let low = INSTRUCTIONS_MIN_LENGTH;
+  let high = text.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (byteLength(boundImplementInstructions(text, middle)) <= maxBytes) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return boundImplementInstructions(text, low);
+}
+
 /** Frozen brief the server builds from the task row; clients never supply it. */
 export function presetBriefInputs(
   task: {
@@ -780,11 +798,17 @@ export function presetBriefInputs(
     taskType: task.task_type,
     ...briefLists(task.description),
   };
-  const instructions = renderImplementInstructions({
-    title: task.title,
-    description: task.description,
-    approvedPlan,
-  });
+  const barePlanBytes = approvedPlan
+    ? byteLength(boundBriefPlan(approvedPlan, BRIEF_INPUT_BUDGET_BYTES))
+    : 0;
+  const instructions = fitInstructions(
+    renderImplementInstructions({
+      title: task.title,
+      description: task.description,
+      approvedPlan,
+    }),
+    BRIEF_INPUT_BUDGET_BYTES - byteLength(base) - barePlanBytes - 64,
+  );
   const bounded = approvedPlan
     ? boundBriefPlan(
       approvedPlan,

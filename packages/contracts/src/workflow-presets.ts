@@ -14,6 +14,10 @@ import {
   VIDEO_FACTORY_DEFINITION,
   VIDEO_FACTORY_MEDIA_READ,
 } from "./video-factory-template.ts";
+import {
+  boundImplementInstructions,
+  IMPLEMENT_INSTRUCTIONS_MAX_LENGTH,
+} from "./implement-instructions.ts";
 
 export const WORKFLOW_PRESET_IDS = Object.freeze(
   [
@@ -155,10 +159,7 @@ export type WorkflowPresetDefinition = Readonly<{
   media?: PresetMediaRead;
 }>;
 
-/** Longest instruction text, in UTF-16 code units, the implement step accepts. */
-export const IMPLEMENT_INSTRUCTIONS_MAX_LENGTH = 4000;
-
-const INSTRUCTIONS_TRUNCATION_MARKER = "\n[truncated]";
+export { boundImplementInstructions, IMPLEMENT_INSTRUCTIONS_MAX_LENGTH };
 
 /** Approved plan revision frozen into a run's brief. */
 export type ApprovedPlanForInstructions = Readonly<{
@@ -196,13 +197,7 @@ export function renderImplementInstructions(input: {
       if (step.detail.length > 0) lines.push(`   ${step.detail}`);
     });
   }
-  const text = lines.join("\n");
-  if (text.length <= IMPLEMENT_INSTRUCTIONS_MAX_LENGTH) return text;
-  let end = IMPLEMENT_INSTRUCTIONS_MAX_LENGTH -
-    INSTRUCTIONS_TRUNCATION_MARKER.length;
-  const last = text.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  return text.slice(0, end) + INSTRUCTIONS_TRUNCATION_MARKER;
+  return boundImplementInstructions(lines.join("\n"));
 }
 
 /**

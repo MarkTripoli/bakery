@@ -299,8 +299,8 @@ test("harness.implement input carries the frozen brief as bounded instructions",
     "Task: Add greeting\n\nWrite hello.txt",
   );
   assertActionInput("harness.implement", resolved);
-  const long = resolve({ title: "t", description: "x".repeat(9_000) });
-  assertEquals((long.instructions as string).length, 4_000);
+  const long = resolve({ title: "t", description: "x".repeat(40_000) });
+  assertEquals((long.instructions as string).length, 32_000);
   assertActionInput("harness.implement", long);
   assertEquals(
     Object.hasOwn(resolve({ title: " ", description: "" }), "instructions"),
@@ -319,7 +319,7 @@ test("brief instructions are cut on a code point, stay within the bound and carr
       inputs: {
         brief: {
           title: "Multibyte emoji",
-          description: "\u{1F600}".repeat(10_000),
+          description: "\u{1F600}".repeat(20_000),
         },
       },
       workflow: {
@@ -343,7 +343,7 @@ test("brief instructions are cut on a code point, stay within the bound and carr
   }).input as Record<string, unknown>;
   const text = bounded.instructions as string;
   assertEquals(text.isWellFormed(), true);
-  assertEquals(text.length <= 4_000, true);
+  assertEquals(text.length <= 32_000, true);
   assertEquals(text.startsWith("Task: Multibyte emoji\n\n"), true);
   assertEquals(text.endsWith("\n[truncated]"), true);
   assertActionInput("harness.implement", bounded);
