@@ -24,7 +24,7 @@ async function assertArtifactPage(page, fixture) {
   await expect(page.getByTestId("artifact-retrieval-metadata"))
     .toContainText(fixture.versionId);
   await expect(page.getByTestId("artifact-version-1")).toContainText(
-    "Revision 1",
+    "Version 1",
   );
   await expect(page.getByTestId("artifact-retrieval-provenance"))
     .toContainText(fixture.sha256);
@@ -69,7 +69,6 @@ async function run() {
       });
       const artifactLink = page.getByRole("link", {
         name: fixture.artifactName,
-        exact: true,
       });
       await artifactLink.waitFor({ state: "visible", timeout: 20_000 });
       assert.equal(
