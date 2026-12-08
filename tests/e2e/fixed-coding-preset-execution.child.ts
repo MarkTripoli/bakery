@@ -461,7 +461,7 @@ Deno.test({
         cancelRaceConcurrentWinners: concurrentWinners,
         cancelRaceDeterministicWinners: deterministicWinners,
         productionFaultRunId: fault.runId,
-        productionWorkerCommand: "pnpm --filter @bakery/worker start",
+        productionWorkerCommand: "bash apps/worker/scripts/run-worker.sh",
         scriptedHarness: "test-only, gated on BAKERY_ENV=test",
         briefDisposition,
         patchDisposition,

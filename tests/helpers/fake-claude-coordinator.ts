@@ -1,5 +1,7 @@
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { prepareScratchRepository } from "./harness.ts";
+import { makeTempDir } from "./temp.ts";
+import { mkdir, writeFile, chmod } from "node:fs/promises";
 
 export const SESSION_ID = "00000000-0000-4000-8000-000000000003";
 
@@ -13,12 +15,9 @@ export type Fixture = {
 
 export async function fixture(): Promise<Fixture> {
   const scratch = await prepareScratchRepository("bakery-coordinator-repo-");
-  const aux = await Deno.makeTempDir({ prefix: "bakery-coordinator-aux-" });
-  await Deno.mkdir(`${aux}/auth-source`, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
-    `${aux}/auth-source/.credentials.json`,
-    "synthetic-oauth",
-  );
+  const aux = await makeTempDir({ prefix: "bakery-coordinator-aux-" });
+  await mkdir(`${aux}/auth-source`, { recursive: true, mode: 0o700 });
+  await writeFile(`${aux}/auth-source/.credentials.json`, "synthetic-oauth");
   return {
     repo: scratch.dir,
     aux,
@@ -56,9 +55,9 @@ export async function fakeClaude(
   middle = "",
   exitCode = 0,
 ): Promise<string> {
-  await Deno.writeTextFile(`${f.aux}/stream.jsonl`, stream.join("\n") + "\n");
+  await writeFile(`${f.aux}/stream.jsonl`, stream.join("\n") + "\n");
   const path = `${f.aux}/fake-claude`;
-  await Deno.writeTextFile(
+  await writeFile(
     path,
     `#!/bin/sh
 touch '${f.ranPath}'
@@ -69,7 +68,7 @@ cat '${f.aux}/stream.jsonl'
 exit ${exitCode}
 `,
   );
-  await Deno.chmod(path, 0o755);
+  await chmod(path, 0o755);
   return path;
 }
 

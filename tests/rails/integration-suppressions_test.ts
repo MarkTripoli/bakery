@@ -1,10 +1,11 @@
 import { readFile, readdir } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   findSuppressionViolations,
   suppressedRules,
   unsuppressableRule,
 } from "../../scripts/ci/check-suppressions.ts";
+import { test } from "node:test";
 
 const path = "apps/server/src/modules/integrations/actions.ts";
 
@@ -27,7 +28,7 @@ const eslintDirective = `${slashes} eslint-${
 }-next-line no-undef`;
 const tsExpectError = `${slashes} @ts${["", "expect", "error"].join("-")}`;
 
-Deno.test("a boundary rule may never be suppressed (rail B4)", () => {
+test("a boundary rule may never be suppressed (rail B4)", () => {
   // Chapter 09 section 12.8 B4. These rules are the architecture, so a
   // suppression would re-introduce the coupling in a way no baseline can see.
   for (
@@ -53,7 +54,7 @@ Deno.test("a boundary rule may never be suppressed (rail B4)", () => {
   }
 });
 
-Deno.test("the file-wide form is banned too", () => {
+test("the file-wide form is banned too", () => {
   // `deno-lint-ignore-file` would silence the rule for every line in the file,
   // which is strictly worse than a single-line suppression.
   const violations = findSuppressionViolations(
@@ -65,7 +66,7 @@ Deno.test("the file-wide form is banned too", () => {
   ]);
 });
 
-Deno.test("a boundary rule named second in a list is still caught", () => {
+test("a boundary rule named second in a list is still caught", () => {
   const violations = findSuppressionViolations(
     path,
     directive("no-explicit-any, no-client-server-import"),
@@ -74,7 +75,7 @@ Deno.test("a boundary rule named second in a list is still caught", () => {
   assertEquals(violations[0]!.reason.includes("no-client-server-import"), true);
 });
 
-Deno.test("an unrelated suppression is still allowed", () => {
+test("an unrelated suppression is still allowed", () => {
   // The ban is narrow on purpose: a developer may still suppress a rule that is
   // not an architectural boundary, and widening this would push people to
   // `--no-verify` instead.
@@ -87,7 +88,7 @@ Deno.test("an unrelated suppression is still allowed", () => {
   );
 });
 
-Deno.test("the pre-existing bans are unchanged", () => {
+test("the pre-existing bans are unchanged", () => {
   // Rail B4 adds one rule; it must not have disturbed what the guard already did.
   const cases: Array<[string, string]> = [
     [`${tsIgnore}\nconst x = 1;`, "banned"],
@@ -110,7 +111,7 @@ Deno.test("the pre-existing bans are unchanged", () => {
   );
 });
 
-Deno.test("suppressedRules reads the names a line suppresses", () => {
+test("suppressedRules reads the names a line suppresses", () => {
   assertEquals(
     suppressedRules(directive("a-rule another-rule")),
     ["a-rule", "another-rule"],
@@ -123,7 +124,7 @@ Deno.test("suppressedRules reads the names a line suppresses", () => {
   assertEquals(suppressedRules("// an ordinary comment"), []);
 });
 
-Deno.test("no source file in the tree suppresses a boundary rule", async () => {
+test("no source file in the tree suppresses a boundary rule", async () => {
   // The guard is wired into `pnpm lint`, which runs over fixed roots; this checks
   // the whole tree, including files a future lint root change could drop.
   const root = new URL("../..", import.meta.url).pathname;
@@ -170,7 +171,7 @@ async function* codeFiles(directory: string): AsyncGenerator<string> {
   }
 }
 
-Deno.test("an inline eslint directive is banned", () => {
+test("an inline eslint directive is banned", () => {
   const violations = findSuppressionViolations(
     path,
     `${eslintDirective}\nconst x = 1;`,

@@ -13,6 +13,8 @@ import {
   normalizeLocaleTag,
   normalizeTimeZone,
   PREFERENCES_SCHEMA_VERSION,
+  mergePanes,
+  type PanePreference,
   type ThemePreference,
 } from "../application/preferences.ts";
 
@@ -145,6 +147,7 @@ type PreferencesRow = {
 type StoredPreferences = {
   theme: ThemePreference;
   timeZone: string | null;
+  panes: PanePreference[];
 };
 
 function storedPreferences(value: unknown): StoredPreferences {
@@ -157,7 +160,7 @@ function storedPreferences(value: unknown): StoredPreferences {
       normalizeTimeZone(record.timeZone) !== undefined
     ? record.timeZone
     : null;
-  return { theme, timeZone };
+  return { theme, timeZone, panes: mergePanes(record.panes) };
 }
 
 function preferencesView(
@@ -182,6 +185,7 @@ function preferencesView(
     theme: stored.theme,
     locale: row.preferredLocale,
     timeZone: stored.timeZone,
+    panes: stored.panes,
     effectiveLocale,
     direction: directionForLocale(effectiveLocale),
     availableLocales: [...options.availableLocales],
@@ -232,14 +236,10 @@ export type UserPreferencesChange = {
   theme?: ThemePreference;
   locale?: string | null;
   timeZone?: string | null;
+  panes?: PanePreference[];
   expectedCasVersion: number;
 };
 
-/**
- * Compare-and-swap write of the member's appearance, language and time zone.
- * Theme and time zone live in the organization-scoped row; the language is
- * account-wide and is written to the principal in the same transaction.
- */
 export async function updateUserPreferences(
   client: PgTransactionClient,
   organizationId: string,
@@ -254,7 +254,7 @@ export async function updateUserPreferences(
 ) {
   if (
     change.theme === undefined && change.locale === undefined &&
-    change.timeZone === undefined
+    change.timeZone === undefined && !change.panes?.length
   ) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
@@ -310,6 +310,7 @@ export async function updateUserPreferences(
     schemaVersion: PREFERENCES_SCHEMA_VERSION,
     theme: change.theme ?? previous.theme,
     timeZone: timeZone === undefined ? previous.timeZone : timeZone,
+    panes: mergePanes(previous.panes, change.panes),
   };
   let rowId: string;
   const nextVersion = currentVersion + 1;

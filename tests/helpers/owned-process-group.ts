@@ -18,6 +18,7 @@ export type OwnedSystemdUnitCommand = Readonly<{
   cwd?: string;
   environment?: Readonly<Record<string, string>>;
   bindToUnit?: string;
+  killMode?: "control-group" | "mixed";
   workerShutdownReceipt?: Readonly<{
     path: string;
     launchId: string;
@@ -261,10 +262,10 @@ finish() {
 on_term() {
   trap - TERM
   if [ -n "$child" ]; then
+    if [ -n "\${BAKERY_OWNED_UNIT_FORWARD_TERM:-}" ]; then
+      kill -TERM "$child" 2>/dev/null
+    fi
     wait "$child"
-    # SIGTERM hit the whole cgroup. If the child handled it and exited 0
-    # (e.g., Deno graceful drain), honour that. Otherwise (e.g., pnpm
-    # reports a killed child as exit 1), the shutdown receipt decides.
     if [ "$?" -eq 0 ]; then
       finish 0
     fi
@@ -375,7 +376,7 @@ export async function startOwnedSystemdUnit(
     `--unit=${unitName}`,
     `--description=${description}`,
     "--remain-after-exit",
-    "--property=KillMode=control-group",
+    `--property=KillMode=${command.killMode ?? "control-group"}`,
     `--property=TimeoutStopSec=${
       command.gracefulTimeoutMs + command.forceTimeoutMs
     }ms`,
@@ -390,7 +391,11 @@ export async function startOwnedSystemdUnit(
       : [`--working-directory=${command.cwd}`]),
     "/usr/bin/env",
     "-i",
-    ...environmentArguments(command.environment),
+    ...environmentArguments(
+      command.killMode === "mixed"
+        ? { ...command.environment, BAKERY_OWNED_UNIT_FORWARD_TERM: "1" }
+        : command.environment,
+    ),
     "/bin/bash",
     "-c",
     ownedSystemdUnitWrapper,

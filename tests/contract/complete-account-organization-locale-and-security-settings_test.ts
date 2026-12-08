@@ -105,6 +105,7 @@ Deno.test("settings schemas are fully described and shaped as designed", () => {
       "theme",
       "timeZone",
       "locale",
+      "panes",
     ]
   ) {
     assert(field in preferences.properties, field);

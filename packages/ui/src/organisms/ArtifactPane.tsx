@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import { Text } from "../atoms/Text.tsx";
 import {
@@ -56,6 +56,7 @@ export type ArtifactPaneProps = {
   versions: readonly { value: string; label: string }[];
   version: string;
   onVersionChange: (value: string) => void;
+  onOpen?: (event: MouseEvent<HTMLAnchorElement>) => void;
   /** Descriptor facts of the selected version; absent while loading or empty. */
   descriptor?: ArtifactDescriptorProps extends infer D
     ? Omit<D & object, "href">
@@ -104,6 +105,7 @@ export function ArtifactPane(
     labels,
     meta,
     onVersionChange,
+    onOpen,
     openHref,
     preview,
     state = "ready",
@@ -145,7 +147,11 @@ export function ArtifactPane(
               : null}
             {open
               ? (
-                <a className="ui-button ui-button--outline" href={open}>
+                <a
+                  className="ui-button ui-button--outline"
+                  href={open}
+                  onClick={onOpen}
+                >
                   {labels.open}
                 </a>
               )

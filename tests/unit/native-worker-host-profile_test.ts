@@ -13,7 +13,18 @@ import {
 } from "../../scripts/ci/native-worker-host-profile.ts";
 
 const refusal =
-  "EXEC_BOUNDARY_UNAVAILABLE: trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server";
+  "EXEC_BOUNDARY_UNAVAILABLE: trial run failed; this host restricts user namespaces: install and load the AppArmor profile bakery-server persistently (sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server), then start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)";
+
+test("the launcher gives persistent AppArmor installation guidance", () => {
+  const launcher = readFileSync(
+    new URL("../../infra/exec-boundary/launch.sh", import.meta.url),
+    "utf8",
+  );
+  assertEquals(
+    launcher.includes(refusal.slice("EXEC_BOUNDARY_UNAVAILABLE: ".length)),
+    true,
+  );
+});
 
 test("the native smoke skips only when the launcher reports the missing host profile", () => {
   assertEquals(isHostProfileMissing(70, refusal), true);

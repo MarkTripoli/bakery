@@ -23,11 +23,19 @@ const JOB: JobKeyScope = {
 
 type Placement = { id: string; permitted: boolean };
 
-function machine(placements: readonly Placement[]) {
+function machine(
+  placements: readonly Placement[],
+  linkedBy: string | null = STARTER,
+) {
   const asked: { sql: string; values: unknown[] }[] = [];
   const transaction = {
     query: (sql: string, values: unknown[]) => {
       asked.push({ sql, values });
+      if (sql.includes("bakery.worker_enrollments")) {
+        return Promise.resolve({
+          rows: linkedBy === null ? [] : [{ principalId: linkedBy }],
+        });
+      }
       const ordered = [...placements].sort((a, b) =>
         Number(b.permitted) - Number(a.permitted) || a.id.localeCompare(b.id)
       );
@@ -76,7 +84,28 @@ test("a starter with no permitted placement on a machine that has placements get
   );
 });
 
-test("a machine with no placements, an api-paid job or a job with no coding agent needs no placement", async () => {
+test("a machine with no placements lets only its active owner use its own sign-in", async () => {
+  const refused = { ok: false, reason: "no_permitted_account" } as const;
+  for (
+    const [linkedBy, job] of [
+      [HIGHER, JOB],
+      [null, JOB],
+      [STARTER, { ...JOB, requesterActive: false }],
+    ] as const
+  ) {
+    assertEquals(
+      await permittedAccountPlacement(
+        machine([], linkedBy).transaction,
+        ORG,
+        HOST,
+        job,
+      ),
+      refused,
+    );
+  }
+});
+
+test("its owner, an api-paid job or a job with no coding agent needs no placement", async () => {
   const none = { ok: true, placementId: null } as const;
   assertEquals(
     await permittedAccountPlacement(machine([]).transaction, ORG, HOST, JOB),

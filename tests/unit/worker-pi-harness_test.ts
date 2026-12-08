@@ -33,7 +33,7 @@ import { workerActionOutputSchema } from "../../packages/contracts/src/contracts
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
-import { prepareScratchRepository } from "../helpers/harness.ts";
+import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
 import {
@@ -120,7 +120,9 @@ async function fakePi(
     | "overflow"
     | "large"
     | "reference"
-    | "secret" = "complete",
+    | "secret"
+    | "no-change"
+    | "long-line" = "complete",
 ): Promise<
   { executable: string; argsPath: string; envPath: string; promptPath: string }
 > {
@@ -172,6 +174,9 @@ while IFS= read -r line; do
       printf '%s\\n' '{"id":"'"$id"'","type":"response","command":"get_state","success":true,"data":{"sessionId":"${SESSION_ID}","sessionFile":"session.jsonl","model":{"provider":"fake-provider","id":"fake-model"}}}'
       ;;
     *'"type":"prompt"'*)
+      if [ '${mode}' != 'no-change' ] && [ '${mode}' != 'parse' ] && [ '${mode}' != 'overflow' ]; then
+        printf 'changed\\n' >> "$PWD/notes.txt"
+      fi
       if [ '${mode}' = 'control' ]; then
         case "$line" in
           *'"streamingBehavior":"steer"'*)
@@ -217,6 +222,10 @@ while IFS= read -r line; do
           exit 0
         fi
         printf '%s\\n' '{\"type\":\"turn_start\"}'
+        if [ '${mode}' = 'long-line' ]; then
+          long=$(printf '%0200000d' 0 | tr '0' a)
+          printf '{"type":"tool_execution_end","toolCallId":"call-0","toolName":"read","result":"%s","isError":false}\\n' "$long"
+        fi
         printf '%s\\n' '{\"type\":\"message_start\",\"message\":{\"role\":\"assistant\",\"content\":[]}}'
         printf '%s\\n' '{\"type\":\"message_update\",\"usage\":{\"input\":3,\"output\":5,\"totalTokens\":8},\"assistantMessageEvent\":{\"type\":\"text_start\",\"contentIndex\":0}}'
         printf '%s\\n' '{"type":"message_update","usage":{"input":3,"output":5,"totalTokens":8},"assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"hello   "}}'
@@ -237,6 +246,22 @@ done
   await chmod(executable, 0o755);
   return { executable, argsPath, envPath, promptPath };
 }
+
+test("Pi rejects a successful run that makes no repository changes", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-no-changes-");
+  const fake = await fakePi(scratch.dir, "no-change");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcome.fault as Record<string, unknown>).code,
+    "PI_HARNESS_NO_CHANGES",
+  );
+});
 
 function executorFor(
   worktree: string,
@@ -515,6 +540,18 @@ test("Pi bounds completed event payloads below the worker result cap", async () 
   assert(resultBytes < 32_000);
 });
 
+test("Pi completes after an event line larger than 64 KiB", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-long-line-");
+  const fake = await fakePi(scratch.dir, "long-line");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+
+  assertEquals(outcome.status, "completed");
+});
+
 test("Pi rejects assistant message accumulation past the state cap", async () => {
   const scratch = await prepareScratchRepository(
     "bakery-pi-message-overflow-",
@@ -572,6 +609,11 @@ test("Pi resumes a retained session and refuses a tampered checkpoint", async ()
     input: resumeInput,
     currentCheckpoints: [checkpoint],
   } as JobAssignment;
+  await gitText(worktree.dir, [
+    "reset",
+    "--hard",
+    String(checkpoint.worktreeRevision),
+  ]);
   const resumed = await executor.execute(
     resumedAssignment,
     new AbortController().signal,
@@ -594,6 +636,11 @@ test("Pi resumes a retained session and refuses a tampered checkpoint", async ()
     retainedSession,
     `{"type":"session","id":"${SESSION_ID}"}\ntampered\n`,
   );
+  await gitText(worktree.dir, [
+    "reset",
+    "--hard",
+    String(checkpoint.worktreeRevision),
+  ]);
   const tamperedAssignment = {
     ...resumedAssignment,
     attemptId: crypto.randomUUID(),

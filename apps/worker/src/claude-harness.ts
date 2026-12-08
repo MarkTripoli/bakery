@@ -130,7 +130,7 @@ const CLAUDE_AUTH_UNAVAILABLE_REASON =
   "Claude Code credentials are unavailable to the worker.";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_STREAM_LINE_BYTES = 64 * 1024;
+const MAX_STREAM_LINE_BYTES = 8 * 1024 * 1024;
 const MAX_CAPABILITIES = 64;
 const MAX_CAPABILITY_LENGTH = 100;
 const MAX_API_RETRY_EVENTS = 32;
@@ -139,7 +139,7 @@ const MAX_NATIVE_STATE_FILES = 256;
 const MAX_NATIVE_STATE_BYTES = 8 * 1024 * 1024;
 const MAX_NATIVE_STATE_DEPTH = 6;
 const MAX_NATIVE_SESSION_RECORDS = 4_096;
-const MAX_NATIVE_RECORD_LINE_BYTES = 64 * 1024;
+const MAX_NATIVE_RECORD_LINE_BYTES = MAX_STREAM_LINE_BYTES;
 const MAX_CHECKPOINT_SIDECAR_BYTES = 2_048;
 const CLAUDE_FILE_TOOLS = "Read,Edit,Write,Glob,Grep";
 const CLAUDE_AUTH_ALLOWLIST = [".credentials.json"] as const;
@@ -585,20 +585,23 @@ export class ClaudeStreamParser {
       this.overflow = true;
       return;
     }
-    for (const character of text) {
-      if (character === "\n") {
-        this.parseLine(this.line.replace(/\r$/, ""));
-        this.line = "";
-        this.lineBytes = 0;
-        continue;
-      }
-      this.line += character;
-      this.lineBytes += utf8ByteLength(character);
-      if (this.lineBytes > MAX_STREAM_LINE_BYTES) {
-        this.state.malformed = true;
-        this.overflow = true;
-        return;
-      }
+    const [head = "", ...rest] = text.split("\n");
+    this.extendLine(head);
+    for (const segment of rest) {
+      if (this.overflow) return;
+      this.parseLine(this.line.replace(/\r$/, ""));
+      this.line = "";
+      this.lineBytes = 0;
+      this.extendLine(segment);
+    }
+  }
+
+  private extendLine(segment: string): void {
+    this.line += segment;
+    this.lineBytes += utf8ByteLength(segment);
+    if (this.lineBytes > MAX_STREAM_LINE_BYTES) {
+      this.state.malformed = true;
+      this.overflow = true;
     }
   }
 
@@ -1471,6 +1474,13 @@ async function executeClaudeHarness(
     );
     if (mismatch) return mismatch;
   }
+  restore.secrets = [
+    assignment.leaseToken,
+    ...(assignment.sessionCredential === undefined
+      ? []
+      : [assignment.sessionCredential]),
+    ...(options.redactionSecrets ?? []),
+  ];
   await recordHarnessRestoreTarget(
     restore,
     worktree,
@@ -1482,7 +1492,7 @@ async function executeClaudeHarness(
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
-    : `bakery: plan artifact ${planArtifact}`;
+    : `chore: apply bakery plan ${planArtifact}`;
   const parser = new ClaudeStreamParser(options.eventRecorder);
   const resumeCheckpoint = matchingClaudeResumeCheckpoint(
     assignment,
@@ -1515,6 +1525,7 @@ async function executeClaudeHarness(
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
+    restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...claudeChildEnvironment(config, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
@@ -1711,6 +1722,7 @@ async function executeClaudeHarness(
       ...credentialSecrets,
       ...refreshedSecrets,
     ];
+    restore.secrets = patchSecrets;
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1725,7 +1737,10 @@ async function executeClaudeHarness(
       commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CLAUDE_HARNESS",
+      requireChanges: repair === undefined,
       secrets: patchSecrets,
+      restoreTarget: restore,
+      restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
       faultTitle: "The Claude Code harness could not complete the bounded task",
     });
     if ("status" in publication) {
@@ -2335,6 +2350,7 @@ export function createClaudeHarnessExecutor(
           (restore) =>
             executeClaudeHarness(assignment, signal, output, options, restore),
           guard?.stateDir,
+          { jobId: assignment.jobId, fence: assignment.fence },
         ).finally(harnessBusy.release);
       });
     },

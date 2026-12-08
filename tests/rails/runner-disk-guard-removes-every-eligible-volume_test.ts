@@ -6,10 +6,11 @@ import {
   mkdtempSync,
   readdirSync,
 } from "node:fs";
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { test } from "node:test";
 
 // A runner host's disk filled because its disk guard left eligible Docker volumes
 // behind (#559): it removed dangling volumes before it pruned stopped containers,
@@ -159,7 +160,7 @@ async function onStubHost(
   }
 }
 
-Deno.test("a volume held by an old stopped container is removed in the same pass", async () => {
+test("a volume held by an old stopped container is removed in the same pass", async () => {
   const left = await onStubHost(
     {
       containers: [{
@@ -177,7 +178,7 @@ Deno.test("a volume held by an old stopped container is removed in the same pass
   assertStringIncludes(left.log, "removed volume held-by-stopped");
 });
 
-Deno.test("only a dangling volume older than the age goes", async () => {
+test("only a dangling volume older than the age goes", async () => {
   const left = await onStubHost(
     {
       volumes: [
@@ -190,7 +191,7 @@ Deno.test("only a dangling volume older than the age goes", async () => {
   assertEquals(left.volumes, ["fresh"]);
 });
 
-Deno.test("a volume a running container holds is never removed, however old", async () => {
+test("a volume a running container holds is never removed, however old", async () => {
   const left = await onStubHost(
     {
       containers: [{
@@ -207,7 +208,7 @@ Deno.test("a volume a running container holds is never removed, however old", as
   assertEquals(left.volumes, ["in-use"]);
 });
 
-Deno.test("a refused removal is logged, not swallowed, and the next volume is still tried", async () => {
+test("a refused removal is logged, not swallowed, and the next volume is still tried", async () => {
   const left = await onStubHost(
     {
       volumes: [
@@ -223,7 +224,7 @@ Deno.test("a refused removal is logged, not swallowed, and the next volume is st
   assertStringIncludes(left.log, "removed volume b-free");
 });
 
-Deno.test("below the limit the sweep uses the long age and leaves images alone", async () => {
+test("below the limit the sweep uses the long age and leaves images alone", async () => {
   const idleAge = await onStubHost({ volumes: [] }, "age_hours_for 40");
   assertEquals(idleAge.stdout.trim(), "24");
   const pressureAge = await onStubHost({ volumes: [] }, "age_hours_for 80");
@@ -279,7 +280,7 @@ printf 'Use%%\n 40%%\n'
 `,
 };
 
-Deno.test("the guard prunes only this project's runner user, never another project's Docker", async () => {
+test("the guard prunes only this project's runner user, never another project's Docker", async () => {
   const onBothUsersHost = (guardUsers?: string) =>
     onStubHost(
       { volumes: [{ name: "leaked", ageHours: 48 }] },
@@ -309,7 +310,7 @@ Deno.test("the guard prunes only this project's runner user, never another proje
   assertStringIncludes(both.dockerCalls, `/${OTHER_RUNNER_UID}/docker.sock`);
 });
 
-Deno.test("no runner hook cleans with a zero age, so it never deletes a running job's files", () => {
+test("no runner hook cleans with a zero age, so it never deletes a running job's files", () => {
   for (const hook of ["runner-job-started.sh", "runner-job-completed.sh"]) {
     const text = readFileSync(
       join(repository, "scripts/runner-host", hook),
@@ -325,7 +326,7 @@ Deno.test("no runner hook cleans with a zero age, so it never deletes a running 
   }
 });
 
-Deno.test("the git guard only ever touches the ci-runner checkout", async () => {
+test("the git guard only ever touches the ci-runner checkout", async () => {
   const text = readFileSync(
     join(repository, "scripts/runner-host/runner-git-guard.sh"),
     "utf8",
@@ -461,7 +462,7 @@ async function onStackHost(
   }
 }
 
-Deno.test("a compose stack a killed run left running for a day goes whole, a younger one stays", async () => {
+test("a compose stack a killed run left running for a day goes whole, a younger one stays", async () => {
   const left = await onStackHost([
     { project: "bakery-e2e-leaked", containerAgesHours: [230, 230, 229] },
     { project: "bakery-e2e-current", containerAgesHours: [2, 1] },
@@ -484,7 +485,7 @@ Deno.test("a compose stack a killed run left running for a day goes whole, a you
   assertStringIncludes(left.log, "removed stale stack bakery-e2e-leaked");
 });
 
-Deno.test("the guard's main sweeps stale stacks before it prunes", async () => {
+test("the guard's main sweeps stale stacks before it prunes", async () => {
   const run = await onStubHost(
     { volumes: [] },
     "main",

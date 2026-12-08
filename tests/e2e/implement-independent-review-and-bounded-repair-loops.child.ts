@@ -123,7 +123,6 @@ Deno.test({
       const productionCapabilities = ["git", "shell", "browser"];
       production = await launchPresetWorker(stack, world, {
         cgroupRoot: lease.root,
-        launcher: "run-worker",
         // No model, web or reviewer: this process claims quality.check and
         // task.brief only, so the substitute below cannot race it.
         capabilities: productionCapabilities,
@@ -166,7 +165,7 @@ Deno.test({
       );
       assertEquals(
         [...productionHost.capabilities].sort(),
-        [...productionCapabilities].sort(),
+        [...productionCapabilities, "harness:codex"].sort(),
       );
       progress("substitute worker registered");
 

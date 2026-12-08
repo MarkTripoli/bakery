@@ -5,6 +5,15 @@ import {
   readWorkerLaunchPermissions,
 } from "../../apps/worker/src/config.ts";
 import process from "node:process";
+import {
+  mkdtempSync,
+  mkdirSync,
+  symlinkSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const base = {
   BAKERY_SERVER_URL: "http://127.0.0.1:8000",
@@ -59,6 +68,58 @@ test("the codex harness time limit accepts the exact bounds and rejects non-inte
       Error,
       "BAKERY_CODEX_HARNESS_TIME_LIMIT_MS_INVALID",
     );
+  }
+});
+
+test("Codex permissions include helper files beside PATH and configured symlink executables", () => {
+  const root = mkdtempSync(join(tmpdir(), "worker-codex-paths-"));
+  try {
+    const binOne = join(root, "bin-one");
+    const binTwo = join(root, "bin-two");
+    const releaseBin = join(root, "release", "bin");
+    mkdirSync(binOne);
+    mkdirSync(binTwo);
+    mkdirSync(releaseBin, { recursive: true });
+    writeFileSync(join(binOne, "codex"), "codex", { mode: 0o755 });
+    writeFileSync(join(binTwo, "codex"), "codex", { mode: 0o755 });
+    writeFileSync(join(releaseBin, "codex"), "codex", { mode: 0o755 });
+    symlinkSync(join(releaseBin, "codex"), join(binOne, "configured-codex"));
+
+    const detected = readWorkerLaunchPermissions({
+      ...base,
+      BAKERY_WORKER_AGENT_WORKSPACE: "/tmp/workspace",
+      PATH: `${binOne}:${binTwo}`,
+    }, "/tmp/bakery-root");
+    for (const bin of [binOne, binTwo]) {
+      for (
+        const path of [
+          join(bin, "codex-code-mode-host"),
+          join(bin, "../codex-path"),
+          join(bin, "../codex-resources"),
+        ]
+      ) assert(detected.read.includes(path), `read permission for ${path}`);
+    }
+
+    const configured = readWorkerLaunchPermissions({
+      ...base,
+      BAKERY_CODEX_HARNESS: "1",
+      BAKERY_CODEX_HARNESS_REPOSITORY: "/tmp/repo",
+      BAKERY_CODEX_HARNESS_EXECUTABLE: join(binOne, "configured-codex"),
+      PATH: binOne,
+    }, "/tmp/bakery-root");
+    for (
+      const path of [
+        join(binOne, "codex-code-mode-host"),
+        join(binOne, "../codex-path"),
+        join(binOne, "../codex-resources"),
+        join(releaseBin, "codex"),
+        join(releaseBin, "codex-code-mode-host"),
+        join(releaseBin, "../codex-path"),
+        join(releaseBin, "../codex-resources"),
+      ]
+    ) assert(configured.read.includes(path), `read permission for ${path}`);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

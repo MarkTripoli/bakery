@@ -335,6 +335,13 @@ async function executeCodexHarness(
     );
     if (mismatch) return mismatch;
   }
+  restore.secrets = [
+    assignment.leaseToken,
+    ...(assignment.sessionCredential === undefined
+      ? []
+      : [assignment.sessionCredential]),
+    ...(options.redactionSecrets ?? []),
+  ];
   await recordHarnessRestoreTarget(
     restore,
     worktree,
@@ -347,7 +354,7 @@ async function executeCodexHarness(
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
-    : `bakery: plan artifact ${planArtifact}`;
+    : `chore: apply bakery plan ${planArtifact}`;
 
   const codexExecutable = options.codexExecutable ?? "codex";
   const dirs = await codexAttemptDirectory(options, assignment);
@@ -377,6 +384,7 @@ async function executeCodexHarness(
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
+    restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...codexChildEnvironment(dirs, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
@@ -492,6 +500,7 @@ async function executeCodexHarness(
       ...credentialSecrets,
       ...refreshedSecrets,
     ];
+    restore.secrets = patchSecrets;
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -506,7 +515,10 @@ async function executeCodexHarness(
       commitFailureCode: "CODEX_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CODEX_HARNESS",
+      requireChanges: repair === undefined,
       secrets: patchSecrets,
+      restoreTarget: restore,
+      restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
       faultTitle: "The Codex harness could not complete the bounded task",
     });
     if ("status" in publication) return publication;
@@ -998,6 +1010,7 @@ export function createCodexHarnessExecutor(
           (restore) =>
             executeCodexHarness(assignment, signal, output, options, restore),
           guard?.stateDir,
+          { jobId: assignment.jobId, fence: assignment.fence },
         ).finally(harnessBusy.release);
       });
     },

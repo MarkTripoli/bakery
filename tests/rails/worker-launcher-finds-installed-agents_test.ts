@@ -1,12 +1,13 @@
 import { tmpdir } from "node:os";
 import { mkdir, rm, mkdtemp } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 import { launchPlan, mounts, program } from "../helpers/worker-launch-plan.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { test } from "node:test";
 
-Deno.test("run-worker.sh starts the worker able to see each installed agent", async () => {
+test("run-worker.sh starts the worker able to see each installed agent", async () => {
   const base = await mkdtemp(join(tmpdir(), "bakery-worker-launch-"));
   try {
     const agents = join(base, "agents");

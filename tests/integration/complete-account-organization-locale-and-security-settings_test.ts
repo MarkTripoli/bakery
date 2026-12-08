@@ -228,6 +228,7 @@ Deno.test("preferences persist per organization, compare-and-swap, replay and wr
     assertEquals(initial.theme, "system");
     assertEquals(initial.locale, null);
     assertEquals(initial.timeZone, null);
+    assertEquals(initial.panes, []);
     assertEquals(initial.availableLocales, ["en", "en-XA", "ar-XB"]);
 
     const key = crypto.randomUUID();
@@ -336,8 +337,22 @@ Deno.test("preferences persist per organization, compare-and-swap, replay and wr
     );
     assertEquals(events.rows.map((row) => row.aggregate_version), [1]);
 
-    // A second organization keeps its own theme and time zone; the language
-    // is account-wide.
+    const savePanes = (panes: Json[], expectedCasVersion: number) =>
+      call(fixture, "PATCH", "/v1/user-preferences", seeded.adminCookie, {
+        body: { panes, expectedCasVersion },
+        headers: { ...headers, "idempotency-key": crypto.randomUUID() },
+      });
+    const nav = { pane: "nav", width: 16.5, minimized: false };
+    const rail = { pane: "rail", width: 30, minimized: true };
+    assertEquals((await savePanes([rail], 1)).status, 200);
+    const both = await (await savePanes([nav], 2)).json() as Json;
+    assertEquals(both.panes, [nav, rail]);
+    assertEquals(both.theme, "dark");
+    assertEquals((await savePanes([], 3)).status, 422);
+    const unknownPane = await savePanes([{ ...nav, pane: "drawer" }], 3);
+    assertEquals(unknownPane.status, 400);
+    await unknownPane.body?.cancel();
+
     await fixture.pgDatabase.query(
       `insert into bakery.organizations (
         id, name, slug, metadata, created_at, updated_at, version
@@ -365,6 +380,7 @@ Deno.test("preferences persist per organization, compare-and-swap, replay and wr
     )).json() as Json;
     assertEquals(other.theme, "system");
     assertEquals(other.timeZone, null);
+    assertEquals(other.panes, []);
     assertEquals(other.casVersion, 0);
     assertEquals(other.locale, "en-XA");
   } finally {
