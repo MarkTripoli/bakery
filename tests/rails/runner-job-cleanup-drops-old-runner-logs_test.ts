@@ -7,16 +7,17 @@ import {
   readdirSync,
   utimesSync,
 } from "node:fs";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { test } from "node:test";
 
 const repository = new URL("../../", import.meta.url).pathname;
 const CLEANUP = join(repository, "scripts/runner-host/runner-job-cleanup.sh");
 const DAY_MS = 86_400_000;
 
-Deno.test("a runner job cleanup drops this runner's own logs after three days", async () => {
+test("a runner job cleanup drops this runner's own logs after three days", async () => {
   const root = mkdtempSync(join(tmpdir(), "bakery-job-cleanup-"));
   try {
     const bin = join(root, "bin");
