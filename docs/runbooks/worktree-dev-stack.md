@@ -144,8 +144,8 @@ session (`systemctl --user cat <engine>.service`) and set `DOCKER_HOST`; see
 
 When `/proc/sys/kernel/apparmor_restrict_unprivileged_userns` reads `1`, the
 server's exec boundary cannot start and the server exits 70. Install the profile
-under `/etc/apparmor.d` and load it, then add the overlay to every compose
-command for that host:
+under `/etc/apparmor.d` and load it (and again after it changes), then add the
+overlay to every compose command for that host:
 
 ```bash
 sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server
