@@ -367,6 +367,19 @@ exec '${fake.executable}' "$@"
 for (
   const { name, files, model, folder, secrets } of [
     {
+      name: "every file when it all fits, whatever the model is called",
+      files: {
+        auth: { openai: { key: ELSEWHERE_KEY } },
+        models: { providers: { local: LOCAL_PROVIDER } },
+      },
+      model: "openai/gpt-oss",
+      folder: {
+        "auth.json": { openai: { key: ELSEWHERE_KEY } },
+        "models.json": { providers: { local: LOCAL_PROVIDER } },
+      },
+      secrets: [ELSEWHERE_KEY, LOCAL_KEY, LOCAL_HEADER_TOKEN],
+    },
+    {
       name: "a models file provider beside many saved logins",
       files: { auth: MANY_LOGINS, models: TWO_PROVIDERS },
       model: "local/coder",
@@ -399,11 +412,11 @@ for (
       ],
     },
     {
-      name: "a provider on a machine with no saved logins",
+      name: "the whole file on a machine with no saved logins",
       files: { models: TWO_PROVIDERS },
       model: "local/coder",
-      folder: { "models.json": { providers: { local: LOCAL_PROVIDER } } },
-      secrets: [LOCAL_KEY, LOCAL_HEADER_TOKEN],
+      folder: { "models.json": TWO_PROVIDERS },
+      secrets: [LOCAL_KEY, LOCAL_HEADER_TOKEN, ELSEWHERE_KEY],
     },
     {
       name: "everything for a provider neither file names",

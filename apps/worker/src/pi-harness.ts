@@ -1331,18 +1331,28 @@ async function piModelProvider(
   const slash = model?.indexOf("/") ?? -1;
   if (model === undefined || slash <= 0) return undefined;
   const provider = model.slice(0, slash);
-  let found = false;
-  const search = (file: PiCredentialFile) =>
-    harnessCredentialSecrets(join(source, file), (parsed) => {
-      found ||= piProviderPart(file, parsed, provider) !== undefined;
+  const loginFits = await piAuthSecrets(source, undefined).then(
+    () => true,
+    () => false,
+  );
+  if (loginFits && await piModelKeys(source, undefined) !== null) {
+    return undefined;
+  }
+  const listed = async (file: PiCredentialFile): Promise<boolean> => {
+    let found = false;
+    await harnessCredentialSecrets(join(source, file), (parsed) => {
+      found = piProviderPart(file, parsed, provider) !== undefined;
     });
+    return found;
+  };
+  let inLogin: boolean;
   try {
-    await search(PI_AUTH_FILE);
+    inLogin = await listed(PI_AUTH_FILE);
   } catch {
     return undefined;
   }
-  await search(PI_MODELS_FILE).catch(() => undefined);
-  return found ? provider : undefined;
+  const inModels = await listed(PI_MODELS_FILE).catch(() => false);
+  return inModels || (!loginFits && inLogin) ? provider : undefined;
 }
 
 async function preparePiAuth(
