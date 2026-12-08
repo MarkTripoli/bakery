@@ -61,6 +61,40 @@ async function chooseShow(page: Page, label: string) {
   }).click();
 }
 
+for (const [width, beside] of [[1600, true], [1440, false]] as const) {
+  test(
+    `at ${width}px the figures and chart ${
+      beside ? "sit in the side panel" : "come before the rest of the page"
+    }`,
+    async ({ page }, info) => {
+      test.skip(info.project.name !== "desktop");
+      await page.setViewportSize({ width, height: 900 });
+      await deliveryFixture(page);
+      await page.goto("/delivery");
+      const panel = page.getByRole("complementary", { name: "Side panel" });
+      const figure = page.getByRole("button", {
+        name: /^Pull requests merged, \d+\./,
+      });
+      const chart = page.getByTestId("delivery-chart");
+      const quality = page.getByTestId("delivery-quality");
+      await expect(figure).toBeVisible();
+      await expect(chart).toBeVisible();
+      await expect(quality).toBeVisible();
+      await expect(panel).toHaveCount(beside ? 1 : 0);
+      const figureBox = (await figure.boundingBox())!;
+      const chartBox = (await chart.boundingBox())!;
+      const qualityBox = (await quality.boundingBox())!;
+      if (beside) {
+        await expect(panel.getByTestId("delivery-chart")).toBeVisible();
+        expect(figureBox.x).toBeGreaterThan(qualityBox.x + qualityBox.width);
+      } else {
+        expect(figureBox.y).toBeLessThan(chartBox.y);
+        expect(chartBox.y).toBeLessThan(qualityBox.y);
+      }
+    },
+  );
+}
+
 test("Show is a menu of all six series and displays opened and changed lines", async ({ page }) => {
   await deliveryFixture(page);
   await page.goto("/delivery");

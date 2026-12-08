@@ -3,10 +3,14 @@ import "../page.css";
 
 export type SectionTitleProps = {
   title: ReactNode;
+  headingId?: string;
+  help?: ReactNode;
   actions?: ReactNode;
 };
 
-export function SectionTitle({ actions, title }: SectionTitleProps) {
+export function SectionTitle(
+  { actions, headingId, help, title }: SectionTitleProps,
+) {
   return (
     <div
       className="ui-section-title"
@@ -14,7 +18,14 @@ export function SectionTitle({ actions, title }: SectionTitleProps) {
       data-ui-component="sectionTitle"
       data-variant="default"
     >
-      <h2 className="ui-section-title__text">{title}</h2>
+      <h2
+        className="ui-section-title__text"
+        id={headingId}
+        tabIndex={headingId ? -1 : undefined}
+      >
+        {title}
+      </h2>
+      {help}
       {actions
         ? <div className="ui-section-title__actions">{actions}</div>
         : null}

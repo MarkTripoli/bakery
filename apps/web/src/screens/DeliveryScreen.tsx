@@ -4,6 +4,7 @@ import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import { DeliveryChart } from "./delivery/DeliveryChart.tsx";
 import { NoAccess } from "../app/no-access.tsx";
+import { usePageRail } from "../app/page-rail.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -187,74 +188,93 @@ function showRecordsHeading() {
 
 export function DeliveryScreen(props: DeliveryScreenProps) {
   const { translate } = useI18n();
+  const pageRail = usePageRail();
+  const railBeside = UI.useRailBeside();
+  const offline = useOffline();
   const { state } = props;
+  const hero = (
+    <UI.Hero
+      description={translate("delivery.description")}
+      phoneTitle="hidden"
+      title={translate("delivery.title")}
+    />
+  );
 
   if (state === "noAccess") {
     return (
-      <UI.Stack data-testid="delivery-page" gap="spacious">
-        <UI.PageHeader
-          description={translate("delivery.description")}
-          flush
-          phoneTitle="hidden"
-          title={translate("delivery.title")}
-          variant="list"
-        />
-        <NoAccess page={translate("delivery.title")} />
+      <UI.Stack data-testid="delivery-page">
+        <UI.Page>
+          {hero}
+          <NoAccess page={translate("delivery.title")} />
+        </UI.Page>
       </UI.Stack>
     );
   }
 
+  const hasOverview = (state === "ready" || state === "loading") &&
+    !(offline && nothingLoaded(props));
+
   return (
-    <UI.Stack data-testid="delivery-page" gap="spacious">
-      <UI.PageHeader
-        description={translate("delivery.description")}
-        flush
-        phoneTitle="hidden"
-        title={translate("delivery.title")}
-        variant="list"
-      />
-      <Filters {...props} />
-      {props.periodProblem !== null
-        ? (
-          <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
-            {translate(PERIOD_PROBLEMS[props.periodProblem].message)}
-          </UI.InlineNotice>
-        )
-        : null}
-      {state === "badPeriod" ? null : state === "error"
-        ? (
-          <LoadFailed
-            action={
-              <UI.Button onClick={props.onRetry} variant="secondary">
-                {translate("delivery.retry")}
-              </UI.Button>
-            }
-            title={translate("delivery.error")}
-          />
-        )
-        : state === "noRepository"
-        ? (
-          <UI.EmptyState
-            layout="centered"
-            action={
-              <UI.Link
-                href={props.connectHref}
-                onClick={(event) => {
-                  event.preventDefault();
-                  props.onNavigate(props.connectHref);
-                }}
-                variant="button"
-              >
-                {translate("delivery.empty.none.action")}
-              </UI.Link>
-            }
-            description={translate("delivery.empty.none.body")}
-            title={translate("delivery.empty.none.title")}
-          />
-        )
-        : <Ready {...props} />}
+    <UI.Stack data-testid="delivery-page">
+      <UI.Page
+        rail={railBeside && hasOverview
+          ? pageRail(<Overview {...props} />)
+          : undefined}
+      >
+        {hero}
+        <Filters {...props} />
+        {props.periodProblem !== null
+          ? (
+            <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
+              {translate(PERIOD_PROBLEMS[props.periodProblem].message)}
+            </UI.InlineNotice>
+          )
+          : null}
+        {state === "badPeriod" ? null : state === "error"
+          ? (
+            <LoadFailed
+              action={
+                <UI.Button onClick={props.onRetry} variant="secondary">
+                  {translate("delivery.retry")}
+                </UI.Button>
+              }
+              title={translate("delivery.error")}
+            />
+          )
+          : state === "noRepository"
+          ? (
+            <UI.EmptyState
+              layout="centered"
+              action={
+                <UI.Link
+                  href={props.connectHref}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    props.onNavigate(props.connectHref);
+                  }}
+                  variant="button"
+                >
+                  {translate("delivery.empty.none.action")}
+                </UI.Link>
+              }
+              description={translate("delivery.empty.none.body")}
+              title={translate("delivery.empty.none.title")}
+            />
+          )
+          : <Ready {...props} overview={hasOverview && !railBeside} />}
+      </UI.Page>
     </UI.Stack>
   );
+}
+
+function nothingLoaded(props: DeliveryScreenProps) {
+  return [
+    props.regions.counts,
+    props.regions.quality,
+    props.regions.time,
+    props.chart.status,
+    props.records.status,
+  ].every((status) => status === "loading");
 }
 
 /** The two filters, right of the title; both live in the address. */
@@ -351,21 +371,20 @@ function Filters(props: DeliveryScreenProps) {
   );
 }
 
-function Ready(props: DeliveryScreenProps) {
+function useFigureText() {
+  const { translate, locale } = useI18n();
+  return (figure: Figure) =>
+    figure.kind === "value"
+      ? formatNumber(figure.value, locale)
+      : translate("delivery.figure.unknown");
+}
+
+function Ready(
+  { overview, ...props }: DeliveryScreenProps & { readonly overview: boolean },
+) {
   const { translate, locale, timeZone } = useI18n();
   const offline = useOffline();
-  const nothingYet = [
-    props.regions.counts,
-    props.regions.quality,
-    props.regions.time,
-    props.chart.status,
-    props.records.status,
-  ].every((status) => status === "loading");
-  const number = (value: number) => formatNumber(value, locale);
-  const figureText = (figure: Figure) =>
-    figure.kind === "value"
-      ? number(figure.value)
-      : translate("delivery.figure.unknown");
+  const figureText = useFigureText();
 
   if (props.state === "emptyPeriod") {
     const day = (date: Date) =>
@@ -391,7 +410,7 @@ function Ready(props: DeliveryScreenProps) {
     );
   }
 
-  if (offline && nothingYet) {
+  if (offline && nothingLoaded(props)) {
     return (
       <OfflineRead
         message={translate("shell.states.areaOfflineDelivery")}
@@ -401,9 +420,36 @@ function Ready(props: DeliveryScreenProps) {
   }
 
   return (
-    <UI.Stack gap="spacious">
+    <>
       <FreshnessNotice {...props} />
       <OfflineLine {...props} />
+      {overview ? <Overview {...props} /> : null}
+      <SizeAndQualitySection {...props} />
+      {props.regions.time === "loading"
+        ? <TimeLoading />
+        : props.leadTime === null
+        ? null
+        : <TimeWent lead={props.leadTime} />}
+      <RecordsSection {...props} figureText={figureText} />
+    </>
+  );
+}
+
+function Overview(props: DeliveryScreenProps) {
+  return (
+    <>
+      <Figures {...props} />
+      <OverTime {...props} />
+    </>
+  );
+}
+
+function Figures(props: DeliveryScreenProps) {
+  const { translate } = useI18n();
+  const figureText = useFigureText();
+  const columns = UI.useRailBeside() ? "split" : "quarters";
+  return (
+    <UI.Panel>
       {props.regions.counts === "loading"
         ? (
           <LoadingArea>
@@ -413,7 +459,7 @@ function Ready(props: DeliveryScreenProps) {
               data-testid="delivery-figures-loading"
               gap="standard"
               role="status"
-              variant="quarters"
+              variant={columns}
             >
               {FIGURES.map((figure) => (
                 <UI.Skeleton key={figure.show} shape="surface" />
@@ -422,7 +468,7 @@ function Ready(props: DeliveryScreenProps) {
           </LoadingArea>
         )
         : (
-          <UI.Inline gap="standard" variant="quarters">
+          <UI.Inline gap="standard" variant={columns}>
             {FIGURES.map((figure) => {
               const value = figureText(props.figures[figure.show]);
               const label = translate(figure.label);
@@ -458,15 +504,7 @@ function Ready(props: DeliveryScreenProps) {
           </UI.Text>
         )
         : null}
-      <SizeAndQualitySection {...props} />
-      {props.regions.time === "loading"
-        ? <TimeLoading />
-        : props.leadTime === null
-        ? null
-        : <TimeWent lead={props.leadTime} />}
-      <OverTime {...props} />
-      <RecordsSection {...props} figureText={figureText} />
-    </UI.Stack>
+    </UI.Panel>
   );
 }
 
@@ -489,7 +527,7 @@ function RegionLoading(
   },
 ) {
   const offline = useOffline();
-  const title = <UI.Heading level="subsection" rank={2}>{heading}</UI.Heading>;
+  const title = <UI.SectionTitle title={heading} />;
   if (offline) {
     return (
       <UI.Stack gap="standard">
@@ -538,65 +576,67 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
   }
   return (
     <UI.Stack data-testid="delivery-quality" gap="standard">
-      <UI.Heading level="subsection" rank={2}>
-        {translate("delivery.quality.heading")}
-      </UI.Heading>
-      <UI.DescriptionList>
-        <UI.DetailRow
-          stackOnPhone
-          label={
-            <UI.Inline gap="compact">
-              {translate("delivery.quality.lines.label")}
-              <UI.HelpTip label={translate("delivery.quality.lines.helpLabel")}>
-                {translate("delivery.quality.lines.help")}
-              </UI.HelpTip>
-            </UI.Inline>
-          }
-          labelWidth="wide"
-        >
-          <UI.Text>
-            {lines === null
-              ? translate("delivery.figure.unknown")
-              : translate("delivery.quality.lines.value", {
-                lines: lines.total,
-                count: lines.pullRequests,
-              })}
-          </UI.Text>
-        </UI.DetailRow>
-        {uncounted > 0
-          ? (
-            <UI.DetailRow
-              stackOnPhone
-              label={translate("delivery.quality.uncounted.label")}
-              labelWidth="wide"
-            >
-              <UI.Button
-                aria-label={translate("delivery.quality.uncounted.action", {
-                  count: uncounted,
+      <UI.SectionTitle title={translate("delivery.quality.heading")} />
+      <UI.Panel>
+        <UI.DescriptionList>
+          <UI.DetailRow
+            stackOnPhone
+            label={
+              <UI.Inline gap="compact">
+                {translate("delivery.quality.lines.label")}
+                <UI.HelpTip
+                  label={translate("delivery.quality.lines.helpLabel")}
+                >
+                  {translate("delivery.quality.lines.help")}
+                </UI.HelpTip>
+              </UI.Inline>
+            }
+            labelWidth="wide"
+          >
+            <UI.Text>
+              {lines === null
+                ? translate("delivery.figure.unknown")
+                : translate("delivery.quality.lines.value", {
+                  lines: lines.total,
+                  count: lines.pullRequests,
                 })}
-                onClick={() => {
-                  props.onShowUncounted();
-                  showRecordsHeading();
-                }}
-                variant="text"
+            </UI.Text>
+          </UI.DetailRow>
+          {uncounted > 0
+            ? (
+              <UI.DetailRow
+                stackOnPhone
+                label={translate("delivery.quality.uncounted.label")}
+                labelWidth="wide"
               >
-                {translate("delivery.quality.uncounted.value", {
-                  count: uncounted,
-                })}
-              </UI.Button>
-            </UI.DetailRow>
-          )
-          : null}
-        <UI.DetailRow
-          stackOnPhone
-          label={translate("delivery.quality.openToMerge.label")}
-          labelWidth="wide"
-        >
-          <UI.Text>
-            {translate("delivery.quality.openToMerge.unknown")}
-          </UI.Text>
-        </UI.DetailRow>
-      </UI.DescriptionList>
+                <UI.Button
+                  aria-label={translate("delivery.quality.uncounted.action", {
+                    count: uncounted,
+                  })}
+                  onClick={() => {
+                    props.onShowUncounted();
+                    showRecordsHeading();
+                  }}
+                  variant="text"
+                >
+                  {translate("delivery.quality.uncounted.value", {
+                    count: uncounted,
+                  })}
+                </UI.Button>
+              </UI.DetailRow>
+            )
+            : null}
+          <UI.DetailRow
+            stackOnPhone
+            label={translate("delivery.quality.openToMerge.label")}
+            labelWidth="wide"
+          >
+            <UI.Text>
+              {translate("delivery.quality.openToMerge.unknown")}
+            </UI.Text>
+          </UI.DetailRow>
+        </UI.DescriptionList>
+      </UI.Panel>
     </UI.Stack>
   );
 }
@@ -718,74 +758,79 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
   const hasUnaccounted = lead.parts.some((part) => part.id === "unaccounted");
   return (
     <UI.Stack gap="standard" data-testid="delivery-time">
-      <UI.Inline gap="compact">
-        <UI.Heading level="subsection" rank={2}>
-          {translate("delivery.time.heading")}
-        </UI.Heading>
-        <UI.HelpTip label={translate("delivery.time.helpLabel")}>
-          {translate("delivery.time.help")}
-        </UI.HelpTip>
-      </UI.Inline>
-      {tooFew
-        ? (
-          <UI.Text>
-            {translate("delivery.time.tooFew", { count: lead.count })}
+      <UI.SectionTitle
+        help={
+          <UI.HelpTip label={translate("delivery.time.helpLabel")}>
+            {translate("delivery.time.help")}
+          </UI.HelpTip>
+        }
+        title={translate("delivery.time.heading")}
+      />
+      <UI.Panel>
+        {tooFew
+          ? (
+            <UI.Text>
+              {translate("delivery.time.tooFew", { count: lead.count })}
+            </UI.Text>
+          )
+          : (
+            <UI.Inline gap="standard">
+              {lead.median === null ? null : (
+                <UI.Text>
+                  {translate("delivery.time.typical", {
+                    time: words(lead.median),
+                  })}
+                </UI.Text>
+              )}
+              {lead.p90 === null ? null : (
+                <UI.Text>
+                  {translate("delivery.time.p90", { time: words(lead.p90) })}
+                </UI.Text>
+              )}
+            </UI.Inline>
+          )}
+        <UI.Text variant="muted">{sentence}</UI.Text>
+        {tooFew || parts.length === 0
+          ? null
+          : (
+            <UI.Heading level="subsection" rank={3}>
+              {translate("delivery.time.bar.heading")}
+            </UI.Heading>
+          )}
+        {tooFew || parts.length === 0 ? null : (
+          <UI.Text variant="muted">
+            {translate("delivery.time.measure", { count: lead.count })}
+            {lead.leftOut > 0
+              ? ` ${
+                translate("delivery.time.leftOut", { count: lead.leftOut })
+              }`
+              : ""}
           </UI.Text>
-        )
-        : (
-          <UI.Inline gap="standard">
-            {lead.median === null ? null : (
-              <UI.Text>
-                {translate("delivery.time.typical", {
-                  time: words(lead.median),
-                })}
-              </UI.Text>
-            )}
-            {lead.p90 === null ? null : (
-              <UI.Text>
-                {translate("delivery.time.p90", { time: words(lead.p90) })}
-              </UI.Text>
-            )}
-          </UI.Inline>
         )}
-      <UI.Text variant="muted">{sentence}</UI.Text>
-      {tooFew || parts.length === 0
-        ? null
-        : (
-          <UI.Heading level="subsection" rank={3}>
-            {translate("delivery.time.bar.heading")}
-          </UI.Heading>
+        {tooFew || parts.length === 0 ? null : (
+          <UI.SegmentedBar
+            label={translate("delivery.time.bar.label", {
+              parts: parts.map((part) => `${part.label} ${part.detail}`).join(
+                ", ",
+              ),
+            })}
+            parts={parts}
+          />
         )}
-      {tooFew || parts.length === 0 ? null : (
-        <UI.Text variant="muted">
-          {translate("delivery.time.measure", { count: lead.count })}
-          {lead.leftOut > 0
-            ? ` ${translate("delivery.time.leftOut", { count: lead.leftOut })}`
-            : ""}
-        </UI.Text>
-      )}
-      {tooFew || parts.length === 0 ? null : (
-        <UI.SegmentedBar
-          label={translate("delivery.time.bar.label", {
-            parts: parts.map((part) => `${part.label} ${part.detail}`).join(
-              ", ",
-            ),
-          })}
-          parts={parts}
-        />
-      )}
-      {tooFew || !hasUnaccounted ? null : (
-        <UI.Text variant="muted">
-          <strong>{translate("delivery.time.unaccounted.name")}</strong>{" "}
-          {translate("delivery.time.unaccounted.text")}
-        </UI.Text>
-      )}
-      {tooFew || lead.blockedKnown ? null : (
-        <UI.Text variant="muted">
-          <strong>{translate("delivery.time.blockedUnknown.name")}</strong>{" "}
-          {translate("delivery.time.blockedUnknown.text")}
-        </UI.Text>
-      )}
+        {tooFew || !hasUnaccounted ? null : (
+          <UI.Text variant="muted">
+            <strong>{translate("delivery.time.unaccounted.name")}</strong>{" "}
+            {translate("delivery.time.unaccounted.text")}
+          </UI.Text>
+        )}
+        {tooFew || lead.blockedKnown ? null : (
+          <UI.Text variant="muted">
+            <strong>{translate("delivery.time.blockedUnknown.name")}</strong>
+            {" "}
+            {translate("delivery.time.blockedUnknown.text")}
+          </UI.Text>
+        )}
+      </UI.Panel>
     </UI.Stack>
   );
 }
@@ -1111,36 +1156,35 @@ function RecordsSection(
 
   return (
     <UI.Stack gap="standard" data-testid="delivery-records">
-      <UI.Inline gap="compact" variant="between">
-        <UI.Heading
-          id="delivery-records-heading"
-          level="subsection"
-          rank={2}
-          tabIndex={-1}
-        >
-          {heading}
-        </UI.Heading>
-        <UI.Inline gap="compact">
-          {chosen
-            ? (
-              <UI.Button onClick={() => props.onShow(null)} variant="secondary">
-                {translate("delivery.records.clear")}
+      <UI.SectionTitle
+        actions={
+          <>
+            {chosen
+              ? (
+                <UI.Button
+                  onClick={() => props.onShow(null)}
+                  variant="secondary"
+                >
+                  {translate("delivery.records.clear")}
+                </UI.Button>
+              )
+              : null}
+            {missing.length === 0 && !props.missingOnly ? null : (
+              <UI.Button
+                aria-pressed={props.missingOnly}
+                onClick={() => props.onMissingOnly(!props.missingOnly)}
+                variant="secondary"
+              >
+                {translate("delivery.records.missingOnly", {
+                  count: formatNumber(missing.length, locale),
+                })}
               </UI.Button>
-            )
-            : null}
-          {missing.length === 0 && !props.missingOnly ? null : (
-            <UI.Button
-              aria-pressed={props.missingOnly}
-              onClick={() => props.onMissingOnly(!props.missingOnly)}
-              variant="secondary"
-            >
-              {translate("delivery.records.missingOnly", {
-                count: formatNumber(missing.length, locale),
-              })}
-            </UI.Button>
-          )}
-        </UI.Inline>
-      </UI.Inline>
+            )}
+          </>
+        }
+        headingId="delivery-records-heading"
+        title={heading}
+      />
       {records.status === "loading"
         ? (
           <LoadingArea>
@@ -1216,6 +1260,8 @@ function RecordsSection(
                 <UI.DataTable<RecordRow>
                   caption={translate("delivery.records.caption")}
                   captionHidden
+                  inset="edge"
+                  variant="ruled"
                   columns={columns}
                   emptyMessage={translate("delivery.records.empty")}
                   getRowKey={(row) => row.key}

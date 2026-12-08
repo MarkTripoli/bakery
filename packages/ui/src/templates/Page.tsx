@@ -24,7 +24,7 @@ function subscribe(changed: () => void): () => void {
   return () => query.removeEventListener("change", changed);
 }
 
-function useSideBySide(): boolean {
+export function useRailBeside(): boolean {
   return useSyncExternalStore(
     subscribe,
     () => globalThis.matchMedia(SIDE_BY_SIDE).matches,
@@ -33,7 +33,7 @@ function useSideBySide(): boolean {
 }
 
 export function Page({ children, rail }: PageProps) {
-  const sideBySide = useSideBySide();
+  const sideBySide = useRailBeside();
   const variant = rail ? (sideBySide ? "beside" : "stacked") : "single";
   return (
     <div
