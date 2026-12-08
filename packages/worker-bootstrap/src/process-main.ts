@@ -1,3 +1,8 @@
+import {
+  meetsNodeRequirement,
+  NODE_REQUIREMENT_MESSAGE,
+  NODE_TOO_OLD_EXIT_CODE,
+} from "./node-requirement.ts";
 import process from "node:process";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -83,6 +88,10 @@ export async function main(
   argv: readonly string[],
   config: ReleaseConfig | undefined,
 ): Promise<number> {
+  if (!meetsNodeRequirement(process.versions.node)) {
+    process.stderr.write(`${NODE_REQUIREMENT_MESSAGE}\n`);
+    return NODE_TOO_OLD_EXIT_CODE;
+  }
   const target = process.platform === "linux"
     ? "linux"
     : process.platform === "darwin"

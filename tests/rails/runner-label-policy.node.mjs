@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { parseDocument } from "yaml";
 import {
   assertCandidateWorkflowLabels,
@@ -338,6 +339,13 @@ const isScheduleOnlyJob = (job) => {
     SCHEDULE_OR_GATED_DISPATCH_IF.test(condition);
 };
 
+const RELEASE_WORKFLOW = ".github/workflows/release.yml";
+const RELEASE_WRITE_SCOPES = new Set(["attestations", "contents", "id-token"]);
+
+const isTagOnlyRelease = (root, workflowPath) =>
+  workflowPath === RELEASE_WORKFLOW &&
+  isDeepStrictEqual(root?.on, { push: { tags: ["v*"] } });
+
 const workflowWriteScopes = (source, workflowPath) => {
   const document = parseDocument(source, {
     prettyErrors: true,
@@ -359,13 +367,13 @@ const workflowWriteScopes = (source, workflowPath) => {
   if (jobs == null || typeof jobs !== "object" || Array.isArray(jobs)) {
     return scopes;
   }
+  const tagOnlyRelease = isTagOnlyRelease(root, workflowPath);
   for (const job of Object.values(jobs)) {
     const scheduleOnly = isScheduleOnlyJob(job);
+    const releases = tagOnlyRelease && job?.environment === "release";
     for (const scope of permissionWriteScopes(job?.permissions)) {
-      // Scope-narrow: only `issues`, and only on a schedule-only job. Every
-      // other write scope, and every write scope on a candidate-triggered job,
-      // still fails the rail.
       if (scheduleOnly && scope === "issues") continue;
+      if (releases && RELEASE_WRITE_SCOPES.has(scope)) continue;
       scopes.add(scope);
     }
   }
@@ -728,6 +736,51 @@ jobs:
       `${event} must not earn the write scope`,
     );
   }
+});
+
+test("only the tag release job may publish a release", () => {
+  const release = `on:
+  push:
+    tags: ["v*"]
+permissions: {}
+jobs:
+  release:
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-24.04
+`;
+  const scopes = (source, workflowPath = ".github/workflows/release.yml") =>
+    [...workflowWriteScopes(source, workflowPath)].sort();
+  const refused = ["attestations", "contents", "id-token"];
+  assert.deepEqual(scopes(release), []);
+  assert.deepEqual(scopes(release, ".github/workflows/ci.yml"), refused);
+  for (
+    const [from, to] of [
+      ['    tags: ["v*"]\n', '    tags: ["v*"]\n  pull_request:\n'],
+      ['    tags: ["v*"]\n', '    tags: ["v*"]\n    branches: [main]\n'],
+      ['    tags: ["v*"]\n', '    tags: ["*"]\n'],
+      ["    environment: release\n", ""],
+      ["    environment: release\n", "    environment: production\n"],
+    ]
+  ) {
+    assert.deepEqual(scopes(release.replace(from, to)), refused, to);
+  }
+  assert.deepEqual(
+    scopes(release.replace(
+      "      contents: write\n",
+      "      contents: write\n      packages: write\n",
+    )),
+    ["packages"],
+  );
+  assert.deepEqual(
+    scopes(
+      release.replace("permissions: {}", "permissions:\n  contents: write"),
+    ),
+    ["contents"],
+  );
 });
 
 test("active workflows never grant write permissions", () => {

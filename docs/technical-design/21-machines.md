@@ -252,17 +252,34 @@ file with `gh attestation verify <file> --repo MarkTripoli/bakery`; the
 attestation proves where a file was built, and the manifest signature is what
 the bootstrap trusts.
 
-What a release must ship for a target is one self-contained executable: the
-installer verifies its digest and size, stages it as `bakery-worker`, makes it
-mode 0755, points `current` at it, and the systemd unit runs
-`<root>/current/bakery-worker` with no arguments. No such build exists yet. The
-worker runs today under Node through `apps/worker/scripts/run-worker.sh`, with
-the sandbox launcher, the egress launcher and the net-guard import, and the
-installer tests use a stand-in shell script. `deno compile` of
-`apps/worker/src/main.ts` fails type checking and would drop that launch path,
-so the workflow's worker step stops the release with an error until a packaged
-worker that keeps the launch path is built and proven on a real host. The
-bootstrap file `bakery-worker-bootstrap-<release>.mjs` is the fresh-machine
+What a release ships for a target is one executable file, `bakery-worker`: the
+installer checks its digest and size, stages it, makes it mode 0755, points
+`current` at it, and the systemd unit runs `<root>/current/bakery-worker` with
+no arguments. The file is a POSIX `sh` launcher followed by a gzip tar payload,
+built by `packages/worker-bootstrap/scripts/build-worker-release.ts`. The payload
+keeps the repository layout of what the worker runs today: esbuild bundles of
+`apps/worker/src/main.ts`, `src/net-guard-bootstrap.ts` and the four scripts
+`run-worker.sh` starts (`worker-permissions`, `install-stdio-programs`,
+`probe-native`, `egress-relay`), built in one pass with shared chunks so the
+network and process guards are one module per process, plus `run-worker.sh`
+unchanged and the exec-boundary launchers `launch.sh`, `egress.sh` and
+`egress-inner.sh`. The bundles keep their `.ts` names, are plain JavaScript,
+and run under Node's own type stripping exactly as the checkout does.
+
+The machine needs Node.js 24 or newer; the worker does not bring its own. The
+launcher uses `BAKERY_NODE` or the `node` on `PATH`, and when that is missing
+or older than 24 it prints "Bakery worker needs Node.js 24 or newer: install it
+from nodejs.org and run setup again" and exits 69. The bootstrap's `setup` and
+`link` print the same line and exit 69 before doing anything. Otherwise the
+launcher unpacks the payload once into `.bakery-worker-<payload sha256>` beside
+itself, or under `$XDG_CACHE_HOME/bakery-worker` (default `~/.cache`) when its
+own folder is not writable: it extracts into a temporary folder, checks the
+payload digest (exit 65 when it does not match), and renames the folder into
+place, so a half-unpacked copy is never used. It then puts the chosen Node first
+on `PATH` and runs the bundled `run-worker.sh` with the same arguments. It uses
+no network.
+
+The bootstrap file `bakery-worker-bootstrap-<release>.mjs` is the fresh-machine
 entry: `node bakery-worker-bootstrap-<release>.mjs setup --release <release>
 --server <url>`. The bundle the Bakery server serves at `/v1/worker/link.tgz`
 is built from the committed `release-config.ts`, which stays `undefined`, so

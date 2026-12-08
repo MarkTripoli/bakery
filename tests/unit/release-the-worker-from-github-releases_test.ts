@@ -11,6 +11,7 @@ import {
   BootstrapError,
   boundedDownload,
   installFromOrigin,
+  meetsNodeRequirement,
   type ReleaseConfig,
   verifySignedManifest,
 } from "../../packages/worker-bootstrap/src/index.ts";
@@ -360,5 +361,14 @@ test("the signing script refuses a key that is not the published one and never p
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("setup and link need Node.js 24 or newer", () => {
+  for (const version of ["24.0.0", "24.23.0", "v25.1.0", "30.0.0"]) {
+    assert(meetsNodeRequirement(version), version);
+  }
+  for (const version of ["22.12.0", "v23.9.0", "2.9.8", "", "x.1.2", "24"]) {
+    assert(!meetsNodeRequirement(version), version);
   }
 });

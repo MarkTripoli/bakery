@@ -65,11 +65,16 @@ jobs:
           '--banner:js=#!/usr/bin/env node'
           --outfile="dist/bakery-worker-bootstrap-$RELEASE.mjs"
       - name: Build the worker for linux-x64
-        run: |
-          echo "No proven single-file worker build exists yet; see docs/technical-design/21-machines.md, Release origin and trust root." >&2
-          exit 1
+        env:
+          RELEASE: ${{ steps.release.outputs.release }}
+        run: >-
+          node --experimental-transform-types --no-warnings
+          packages/worker-bootstrap/scripts/build-worker-release.ts
+          --out "dist/bakery-worker-$RELEASE-linux-x64"
       - name: Sign the release manifest
         env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
           RELEASE: ${{ steps.release.outputs.release }}
           RELEASE_MANIFEST_PUBLIC_KEY: ${{ vars.RELEASE_MANIFEST_PUBLIC_KEY }}
           RELEASE_MANIFEST_SIGNING_KEY: ${{ secrets.RELEASE_MANIFEST_SIGNING_KEY }}

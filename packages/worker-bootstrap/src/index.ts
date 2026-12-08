@@ -99,6 +99,12 @@ export {
 } from "./bootstrap.ts";
 export { type BootstrapIo, runBootstrap } from "./main.ts";
 export {
+  meetsNodeRequirement,
+  MINIMUM_NODE_MAJOR,
+  NODE_REQUIREMENT_MESSAGE,
+  NODE_TOO_OLD_EXIT_CODE,
+} from "./node-requirement.ts";
+export {
   type LinkCommand,
   type LinkIo,
   LinkStepFailed,
