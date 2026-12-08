@@ -9806,5 +9806,10 @@
   "issues.searching.query": "⟦Ļôôķïñĝ ƒôŕ ïššûëš ŧĥàŧ ɱàŧçĥ ÿôûŕ šëàŕçĥ. ŧëšŧ çôþÿ ŧë⟧",
   "issues.partial.query": "⟦Ñôñë ôƒ ŧĥë ïššûëš ļôàðëð šô ƒàŕ ɱàŧçĥ ÿôûŕ šëàŕçĥ. Ļôàð ɱôŕë ŧô ļôôķ ƒûŕŧĥëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "batches.empty.description": "⟦Ɓàŧçĥëš ŧĥàŧ àŕë šŧàŕŧëð ïñ ŧĥïš ôŕĝàñïžàŧïôñ àŕë ļïšŧëð ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "issues.noMatch.clearSearch": "⟦Çļëàŕ šëàŕçĥ ŧë⟧"
+  "issues.noMatch.clearSearch": "⟦Çļëàŕ šëàŕçĥ ŧë⟧",
+  "tasks.timeline.step.check": "⟦Çĥëçķ⟧",
+  "tasks.timeline.step.review": "⟦Ŕëṽïëŵ…⟧",
+  "tasks.timeline.step.fixFindings": "⟦Ƒïẋ ƒïñðïñĝš ŧë⟧",
+  "tasks.timeline.step.checkAgain": "⟦Çĥëçķ àĝàïñ ŧ⟧",
+  "tasks.timeline.step.reviewAgain": "⟦Ŕëṽïëŵ àĝàïñ ŧë⟧"
 }
