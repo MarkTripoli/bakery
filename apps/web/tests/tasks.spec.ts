@@ -9,7 +9,7 @@ import {
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
-import { still } from "./helpers/stills.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import {
   cancelRun,
@@ -3598,6 +3598,7 @@ test("the viewer shows source with line numbers, wraps it and copies it", async 
   const dialog = await openFirstFile(page);
   await expect(dialog.locator(".cm-content")).toContainText("def main():");
   await expect(dialog.locator(".cm-lineNumbers")).toBeVisible();
+  await windowStill(page, "viewer-source");
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(1);
   await dialog.getByRole("switch", { name: "Wrap" }).click();
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(0);
@@ -3627,11 +3628,13 @@ test("the viewer renders Markdown and formats JSON, each with its source", async
   const dialog = await openFirstFile(page);
   await expect(dialog.getByRole("heading", { name: "Findings" }))
     .toBeVisible();
+  await windowStill(page, "viewer-markdown");
   await dialog.getByText("Source", { exact: true }).click();
   await expect(dialog.locator(".cm-content")).toContainText("# Findings");
   await dialog.getByRole("heading", { name: "notes.md" }).click();
   await page.keyboard.press("ArrowRight");
   await expect(dialog.locator(".cm-line")).toHaveCount(6);
+  await windowStill(page, "viewer-json");
   await dialog.getByText("Raw", { exact: true }).click();
   await expect(dialog.locator(".cm-line")).toHaveCount(1);
   await dialog.getByRole("heading", { name: "data.json" }).click();
@@ -3658,6 +3661,16 @@ test("the viewer shows SVG and HTML as text and never renders them", async ({ pa
   const note = dialog.getByText("Shown as text so it cannot run code.");
   await expect(note).toBeVisible();
   await expect(dialog.locator(".cm-content")).toContainText("<svg");
+  for (const name of ["Copy", "Download"]) {
+    const lines = await dialog.getByRole("button", { name, exact: true })
+      .evaluate((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        return new Set([...text.getClientRects()].map((rect) => rect.top)).size;
+      });
+    expect(lines, name).toBe(1);
+  }
+  await windowStill(page, "viewer-active-as-text");
   await page.keyboard.press("ArrowRight");
   await expect(dialog.locator(".cm-content")).toContainText("<script>");
   await expect(note).toBeVisible();
@@ -3676,6 +3689,7 @@ test("the viewer fits an image, toggles its full size and names its dimensions",
   }]);
   const dialog = await openFirstFile(page);
   await expect(dialog).toContainText("1 × 1");
+  await windowStill(page, "viewer-image");
   const zoom = dialog.getByRole("button", { name: "Actual size" });
   await expect(zoom).toHaveAttribute("aria-pressed", "false");
   await zoom.click();
@@ -3729,6 +3743,7 @@ test("the viewer reads only the first 1 MB of a longer text file", async ({ page
     "Showing the first 1 MB. Download the file to see all of it.",
   );
   await expect(dialog.locator(".cm-content")).toContainText("x".repeat(63));
+  await windowStill(page, "viewer-first-megabyte");
   expect(ranges).toContain("bytes=0-1048575");
 });
 
