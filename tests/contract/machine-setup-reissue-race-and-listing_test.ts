@@ -105,3 +105,37 @@ Deno.test("Finishing setup lists a setup for 24 hours after it ended, and it sta
     await reissued.body?.cancel();
     assertEquals(reissued.status, 201);
   }));
+
+Deno.test("every new command says which published release it installs", () =>
+  withWorkerFixture(async (fixture) => {
+    const enrolled = contractSchemas.WorkerEnrollment.parse(
+      await (await enrollWorker(fixture, { name: "release-named" })).json(),
+    );
+    const reissued = await post(
+      fixture,
+      `/v1/worker-enrollments/${enrolled.enrollmentId}/replacements`,
+    );
+    assertEquals(reissued.status, 201);
+    const repaired = await startRepair(
+      fixture,
+      await revokedHost(fixture, "release-repair"),
+    );
+    for (
+      const command of [
+        enrolled,
+        contractSchemas.WorkerEnrollment.parse(await reissued.json()),
+        repaired,
+      ]
+    ) {
+      assertEquals(command.workerReleaseState, "published");
+      assertEquals(command.workerRelease, "1.2.3");
+    }
+  }, {
+    workerReleaseFetch: () =>
+      Promise.resolve(Response.json([{
+        tag_name: "v1.2.3",
+        draft: false,
+        prerelease: false,
+        assets: [{ name: "manifest.json" }],
+      }])),
+  }));

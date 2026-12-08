@@ -30,6 +30,7 @@ import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { reconcileFailedLifecycleTasks } from "../work/coordination-projection.ts";
 import type { SessionToolRegistry } from "./session-registry.ts";
 import type { McpInvokeDeps } from "../mcp/invoke.ts";
+import type { WorkerReleaseLookup } from "./worker-release.ts";
 
 const ENROLLMENT_TTL_MS = 10 * 60 * 1000;
 
@@ -169,6 +170,7 @@ type ExecutionRouteOptions = {
    * unmounted.
    */
   toolGateway?: McpInvokeDeps;
+  workerReleases?: WorkerReleaseLookup;
 };
 
 type HostRow = {

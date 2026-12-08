@@ -29558,15 +29558,22 @@
         "enrollmentToken",
         "expiresAt",
         "linkCode",
-        "command"
+        "command",
+        "workerReleaseState",
+        "workerRelease"
       ],
       "fieldTypes": {
         "enrollmentId": "uuid",
         "enrollmentToken": "secretString",
         "expiresAt": "timestamp",
         "linkCode": "string",
-        "command": "string"
+        "command": "string",
+        "workerReleaseState": "enum(published|none|unchecked)",
+        "workerRelease": "string|null"
       },
+      "nullableFields": [
+        "workerRelease"
+      ],
       "sensitiveFields": [
         "enrollmentToken",
         "linkCode",
@@ -29578,8 +29585,14 @@
         "enrollmentToken": "One-time token used to enroll the worker.",
         "expiresAt": "UTC timestamp when the record expires.",
         "linkCode": "Ten-minute, one-use link code (XXXX-XXXX) for the same enrollment; it may appear in a command because it expires with the enrollment, works once, only adds one machine to this organization within the settings above, and is useless once the machine registers. Persisted only as a hash.",
-        "command": "The whole one-line command an Admin pastes on the machine: npx -y <origin>/v1/worker/link.tgz link --server <origin> --code <linkCode>. Until an npm scope is chosen the link command is served from this Bakery's own origin as an npm tarball."
-      }
+        "command": "The whole one-line command an Admin pastes on the machine: npx -y <origin>/v1/worker/link.tgz link --server <origin> --code <linkCode>. Until an npm scope is chosen the link command is served from this Bakery's own origin as an npm tarball.",
+        "workerReleaseState": "Whether a worker release is published for the command to install on a new machine: published, none, or unchecked when Bakery could not ask the release origin.",
+        "workerRelease": "The newest published worker release the command installs, as an exact version; null unless workerReleaseState is published."
+      },
+      "optionalFields": [
+        "workerReleaseState",
+        "workerRelease"
+      ]
     },
     "DispatchBlocker": {
       "fields": [

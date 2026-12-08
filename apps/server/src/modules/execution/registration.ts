@@ -26,6 +26,7 @@ import {
 import { createWorkerSessionWorkflows } from "@bakery/persistence/worker-session";
 export { withLinkCommand } from "./link-codes.ts";
 import { withLinkCommand } from "./link-codes.ts";
+import { readWorkerRelease } from "./worker-release.ts";
 import { machineNameFrom } from "./machine-name.ts";
 import {
   isSupportedSystem,
@@ -70,6 +71,7 @@ export async function enrollWorker(
     context,
     options,
     async (transaction, organization, principal) => {
+      const release = await readWorkerRelease(options);
       const result = await createWorkerSessionWorkflows(transaction).enroll({
         organizationId: organization,
         principalId: principal.principalId,
@@ -91,7 +93,7 @@ export async function enrollWorker(
         unprotect: (value) => unprotect(options.secret, value),
       });
       return {
-        response: withLinkCommand(options, result.response),
+        response: withLinkCommand(options, result.response, release),
         replayed: result.replayed,
       };
     },

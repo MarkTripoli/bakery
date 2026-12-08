@@ -15,6 +15,7 @@ import {
   installForLink,
   installFromOrigin,
   meetsNodeRequirement,
+  newestPublishedRelease,
   type ReleaseConfig,
   verifySignedManifest,
 } from "../../packages/worker-bootstrap/src/index.ts";
@@ -28,6 +29,8 @@ import {
 import { signReleaseManifest } from "../../packages/worker-bootstrap/scripts/sign-release-manifest.ts";
 import { writeReleaseConfig } from "../../packages/worker-bootstrap/scripts/write-release-config.ts";
 import { WORKER_PROTOCOL_VERSION } from "../../apps/worker/src/client.ts";
+import { createWorkerReleaseLookup } from "../../apps/server/src/modules/execution/worker-release.ts";
+import { RELEASE_CONFIG as SHIPPED } from "../../packages/worker-bootstrap/src/release-config.ts";
 
 const run = promisify(execFile);
 const GITHUB = "https://github.com";
@@ -77,6 +80,30 @@ async function refusal(work: () => Promise<unknown>): Promise<string> {
   }
   return "no error";
 }
+
+const LIST =
+  "https://api.github.com/repos/MarkTripoli/bakery/releases?per_page=100";
+const ORIGIN = {
+  kind: "github-releases",
+  repository: "MarkTripoli/bakery",
+} as const;
+
+const listing = (
+  release: string,
+  over: Readonly<Record<string, unknown>> = {},
+) => ({
+  tag_name: `v${release}`,
+  draft: false,
+  prerelease: release.includes("-"),
+  assets: [{ name: "manifest.json" }],
+  ...over,
+});
+
+const newestOf = (releases: readonly unknown[]) =>
+  newestPublishedRelease(
+    ORIGIN,
+    network(() => Response.json(releases)).fetch,
+  );
 
 const download = (
   fake: { fetch: typeof fetch },
@@ -205,6 +232,7 @@ test("the signing script's manifest installs from the GitHub releases layout und
         RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey,
       },
       NOW,
+      [key.publicKey],
     );
     const manifest = await readFile(out, "utf8");
     const configPath = join(dir, "release-config.ts");
@@ -401,6 +429,7 @@ test("link in a release build installs that release once and says plainly when i
         RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey,
       },
       NOW,
+      [key.publicKey],
     );
     const manifest = await readFile(out, "utf8");
     const config: ReleaseConfig = {
@@ -454,13 +483,51 @@ test("link in a release build installs that release once and says plainly when i
     );
 
     const unbuilt = network(() => new Response(BODY));
-    const { release: _, ...withoutRelease } = config;
     const refused = await assertRejects(
-      () => link(join(dir, "none"), unbuilt, withoutRelease),
+      () =>
+        installForLink({
+          root: join(dir, "none"),
+          host: undefined,
+          fetch: unbuilt.fetch,
+          now: NOW,
+        }),
       LinkStepFailed,
     );
     assert(refused.message.includes("no release to install from"));
     assertEquals(unbuilt.urls, []);
+
+    const { release: _, ...newest } = config;
+    const listed = network((url) =>
+      url === LIST
+        ? Response.json([listing("1.2.2"), listing("1.2.3")])
+        : new Response(url.endsWith("/manifest.json") ? manifest : BODY)
+    );
+    assertEquals(await link(join(dir, "newest"), listed, newest), "1.2.3");
+    assertEquals(listed.urls, [
+      LIST,
+      `${GITHUB}${BASE}/manifest.json`,
+      `${GITHUB}${BASE}/${FILE}`,
+    ]);
+
+    for (
+      const [name, answer, code] of [
+        ["unpublished", () => Response.json([]), "RELEASE_NONE_PUBLISHED"],
+        [
+          "limited",
+          () => new Response("slow down", { status: 403 }),
+          "RELEASE_LIST_UNAVAILABLE",
+        ],
+      ] as const
+    ) {
+      const refusedList = await assertRejects(
+        () => link(join(dir, name), network(answer), newest),
+        LinkStepFailed,
+      );
+      assert(
+        (await readFile(refusedList.log, "utf8")).startsWith(`${code}: `),
+        code,
+      );
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -512,6 +579,7 @@ test("one signed manifest installs on every supported Linux architecture", async
       ],
       signing,
       NOW,
+      [key.publicKey],
     );
     const manifest = await readFile(out, "utf8");
     const config: ReleaseConfig = {
@@ -564,6 +632,7 @@ test("one signed manifest installs on every supported Linux architecture", async
             [...SIGNING, ...pairs, "--artifact", artifact, "--out", out],
             signing,
             NOW,
+            [key.publicKey],
           ),
         Error,
         said,
@@ -604,4 +673,97 @@ test("an expired release says it is too old, after as many days as the workflow 
   const said = new BootstrapError("MANIFEST_EXPIRED").message;
   assert(said.includes("too old to install"), said);
   assert(said.includes(`${days} days after a release is published`), said);
+});
+
+test("the newest release is the highest full release, or the highest prerelease while there is none", async () => {
+  assertEquals(
+    await newestOf([
+      listing("0.1.0-rc.2"),
+      listing("0.1.0-rc.10"),
+      listing("0.1.0-rc.9"),
+    ]),
+    "0.1.0-rc.10",
+  );
+  assertEquals(
+    await newestOf([
+      listing("1.3.0-rc.1"),
+      listing("1.2.9"),
+      listing("1.2.10"),
+      listing("1.2.0"),
+    ]),
+    "1.2.10",
+  );
+  assertEquals(
+    await newestOf([
+      listing("2.0.0", { draft: true }),
+      listing("1.9.0", { assets: [{ name: "desktop.AppImage" }] }),
+      listing("1.8.0", { tag_name: "desktop-1.8.0" }),
+      listing("1.0.0"),
+    ]),
+    "1.0.0",
+  );
+  assertEquals(await newestOf([]), null);
+});
+
+test("the build the server serves trusts a committed key and names no release", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const signedFor = (name: string) =>
+    Number(new RegExp(`^ {2}${name}: "([0-9]+)"$`, "m").exec(workflow)?.[1]);
+  assert(SHIPPED !== undefined);
+  assertEquals(SHIPPED.release, undefined);
+  assertEquals(SHIPPED.origin, ORIGIN);
+  assertEquals(SHIPPED.protocol, signedFor("WORKER_PROTOCOL"));
+  assertEquals(SHIPPED.stateFormat, signedFor("WORKER_STATE_FORMAT"));
+  assert(SHIPPED.trustRoot.length > 0);
+  for (const key of SHIPPED.trustRoot) {
+    assertEquals(key.keyId, releaseKeyId(key.publicKey));
+  }
+});
+
+test("a release is not signed with a key the served build does not trust", async () => {
+  const key = testSigningKey();
+  await assertRejects(
+    () =>
+      signReleaseManifest(
+        SIGNING,
+        {
+          RELEASE_MANIFEST_SIGNING_KEY: key.pem,
+          RELEASE_MANIFEST_PUBLIC_KEY: key.publicKey,
+        },
+        NOW,
+      ),
+    Error,
+    "committed release-config.ts",
+  );
+});
+
+test("the server reports the newest release, asks again after five minutes and keeps its answer through an outage", async () => {
+  let at = 0;
+  let releases: unknown[] | null = null;
+  const fake = network(() =>
+    releases === null
+      ? new Response("down", { status: 503 })
+      : Response.json(releases)
+  );
+  const lookup = createWorkerReleaseLookup(fake.fetch, () => at);
+  const unchecked = { workerReleaseState: "unchecked", workerRelease: null };
+  assertEquals(await lookup(), unchecked);
+  releases = [];
+  assertEquals(await lookup(), unchecked);
+  at += 30_000;
+  assertEquals(await lookup(), {
+    workerReleaseState: "none",
+    workerRelease: null,
+  });
+  releases = [listing("1.2.3")];
+  at += 5 * 60_000;
+  const found = { workerReleaseState: "published", workerRelease: "1.2.3" };
+  assertEquals(await Promise.all([lookup(), lookup()]), [found, found]);
+  assertEquals(fake.urls.length, 3);
+  releases = null;
+  at += 5 * 60_000;
+  assertEquals(await lookup(), found);
 });

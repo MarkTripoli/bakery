@@ -46,6 +46,7 @@ import {
   workerTransaction,
 } from "./shared.ts";
 import { linkCodeHash, mintShortCode, withLinkCommand } from "./link-codes.ts";
+import { readWorkerRelease } from "./worker-release.ts";
 import { hasAsciiControlCharacter } from "../../platform/control-characters.ts";
 import {
   hostHoldsModelKey,
@@ -587,6 +588,7 @@ export async function replaceWorkerEnrollment(
     context.req.header("Idempotency-Key"),
   );
   const metadata = requestMetadata(context);
+  const release = await readWorkerRelease(options);
   return await machineTransaction(
     context,
     options,
@@ -603,7 +605,7 @@ export async function replaceWorkerEnrollment(
         metadata,
         now: new Date(),
       });
-      const response = withLinkCommand(options, result.response);
+      const response = withLinkCommand(options, result.response, release);
       return jsonResponse(response, 201, result.replayed);
     },
   );
@@ -618,6 +620,7 @@ export async function repairWorkerEnrollment(
     context.req.header("Idempotency-Key"),
   );
   const metadata = requestMetadata(context);
+  const release = await readWorkerRelease(options);
   return await machineTransaction(
     context,
     options,
@@ -634,7 +637,7 @@ export async function repairWorkerEnrollment(
         metadata,
         now: new Date(),
       });
-      const response = withLinkCommand(options, result.response);
+      const response = withLinkCommand(options, result.response, release);
       return jsonResponse(response, 201, result.replayed);
     },
   );

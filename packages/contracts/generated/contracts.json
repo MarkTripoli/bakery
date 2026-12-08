@@ -209369,6 +209369,29 @@
               "type": "string",
               "maxLength": 65536,
               "description": "The whole one-line command an Admin pastes on the machine: npx -y <origin>/v1/worker/link.tgz link --server <origin> --code <linkCode>. Until an npm scope is chosen the link command is served from this Bakery's own origin as an npm tarball."
+            },
+            "workerReleaseState": {
+              "description": "Whether a worker release is published for the command to install on a new machine: published, none, or unchecked when Bakery could not ask the release origin.",
+              "type": "string",
+              "enum": [
+                "published",
+                "none",
+                "unchecked"
+              ]
+            },
+            "workerRelease": {
+              "description": "WorkerEnrollment.workerRelease may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The newest published worker release the command installs, as an exact version; null unless workerReleaseState is published."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -474467,6 +474490,29 @@
           "type": "string",
           "maxLength": 65536,
           "description": "The whole one-line command an Admin pastes on the machine: npx -y <origin>/v1/worker/link.tgz link --server <origin> --code <linkCode>. Until an npm scope is chosen the link command is served from this Bakery's own origin as an npm tarball."
+        },
+        "workerReleaseState": {
+          "description": "Whether a worker release is published for the command to install on a new machine: published, none, or unchecked when Bakery could not ask the release origin.",
+          "type": "string",
+          "enum": [
+            "published",
+            "none",
+            "unchecked"
+          ]
+        },
+        "workerRelease": {
+          "description": "WorkerEnrollment.workerRelease may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The newest published worker release the command installs, as an exact version; null unless workerReleaseState is published."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [

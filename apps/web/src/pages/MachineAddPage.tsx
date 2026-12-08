@@ -37,6 +37,8 @@ type Issued = Readonly<{
   enrollmentId: string;
   command: string;
   expiresAt: string;
+  workerReleaseState?: "published" | "none" | "unchecked";
+  workerRelease?: string | null;
 }>;
 
 function settingsLine(
@@ -151,6 +153,8 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       enrollmentId: result.data.enrollmentId,
       command: result.data.command,
       expiresAt: result.data.expiresAt,
+      workerReleaseState: result.data.workerReleaseState,
+      workerRelease: result.data.workerRelease,
     });
     await afterCommand();
   };
@@ -182,6 +186,8 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       enrollmentId: result.data.enrollmentId,
       command: result.data.command,
       expiresAt: result.data.expiresAt,
+      workerReleaseState: result.data.workerReleaseState,
+      workerRelease: result.data.workerRelease,
     });
     await afterCommand();
   };
@@ -368,6 +374,13 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           </UI.Stack>
         )
         : null}
+      {hasCommand && issued.workerReleaseState === "none"
+        ? (
+          <UI.AlertBanner tone="warning" role="status">
+            {translate("machines.add.release.none" as never)}
+          </UI.AlertBanner>
+        )
+        : null}
       {hasCommand
         ? (
           <MachineCommand
@@ -376,6 +389,15 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
             now={now}
             translate={translate}
           />
+        )
+        : null}
+      {hasCommand && issued.workerRelease
+        ? (
+          <UI.Text variant="muted">
+            {translate("machines.add.release.published" as never, {
+              version: issued.workerRelease,
+            })}
+          </UI.Text>
         )
         : null}
       {issued === null && progress?.kind === "waiting"

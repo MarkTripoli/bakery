@@ -225,6 +225,8 @@ async function open(
         enrollmentToken: REPAIR_CODE,
         expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
         linkCode: "REPA-IR01",
+        workerReleaseState: "published",
+        workerRelease: "0.1.0-rc.1",
         command:
           "npx -y http://127.0.0.1/v1/worker/link.tgz link --server http://127.0.0.1 --code REPA-IR01",
       }, 201));

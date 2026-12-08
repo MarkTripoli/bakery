@@ -4,9 +4,11 @@ import { BootstrapError } from "./errors.ts";
 import { LinkStepFailed } from "./link.ts";
 import { boundedDownload, GITHUB_ORIGIN } from "./download.ts";
 import { installRelease, type InstallResult } from "./install.ts";
+import { newestPublishedRelease } from "./latest-release.ts";
 import {
   detectTarget,
   isExactRelease,
+  isRepository,
   type TrustedKey,
   verifySignedManifest,
 } from "./manifest.ts";
@@ -43,12 +45,6 @@ export type InstallFromOriginOptions = Readonly<{
   /** Explicit consent to replace a different installed release. */
   upgrade?: boolean;
 }>;
-
-const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
-
-export function isRepository(value: string): boolean {
-  return REPOSITORY.test(value) && !value.includes("..");
-}
 
 function releaseLocation(
   origin: ReleaseConfig["origin"],
@@ -155,17 +151,19 @@ export async function installForLink(
     fetch: typeof fetch;
     now: Date;
   }>,
-): Promise<void> {
-  if (await isActivated(options.root)) return;
+): Promise<string | null> {
+  if (await isActivated(options.root)) return null;
   const log = join(options.root, "install.log");
-  const release = options.host?.config.release;
-  if (options.host === undefined || release === undefined) {
+  if (options.host === undefined) {
     throw new LinkStepFailed(
       "The worker is not installed: this build has no release to install from.",
       log,
     );
   }
   try {
+    const release = options.host.config.release ??
+      await newestPublishedRelease(options.host.config.origin, options.fetch);
+    if (release === null) throw new BootstrapError("RELEASE_NONE_PUBLISHED");
     await installFromOrigin({
       ...options.host,
       root: options.root,
@@ -173,6 +171,7 @@ export async function installForLink(
       fetch: options.fetch,
       now: options.now,
     });
+    return release;
   } catch (error) {
     if (!(error instanceof BootstrapError)) throw error;
     await mkdir(options.root, { recursive: true, mode: 0o755 });
