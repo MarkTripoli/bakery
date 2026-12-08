@@ -1,10 +1,18 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   fixedLauncherCommand,
+  pluginTypecheckCommand,
+  repositoryAncestorsCommand,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   SERVER_GIT_LAUNCHER,
 } from "../../apps/server/src/platform/server-exec.ts";
@@ -156,6 +164,95 @@ Deno.test("the broker runs the draft worker launcher for one uuid and refuses an
     assertEquals(accepted.refused, undefined);
     assert(typeof accepted.code === "number", JSON.stringify(accepted));
   } finally {
+    await broker.stop();
+  }
+});
+
+Deno.test("the broker runs the ancestor check on one path's parent folders only", async () => {
+  const broker = await startBroker();
+  try {
+    for (
+      const args of [[], ["relative"], ["/tmp/../etc"], ["/tmp/a", "/etc"]]
+    ) {
+      assertEquals(
+        (await brokerRequest(
+          broker.socket,
+          request("repository-ancestors", args),
+        )).refused,
+        "BROKER_ARGUMENTS_INVALID",
+        JSON.stringify(args),
+      );
+    }
+    const options = { stdout: "piped", stderr: "null" } as const;
+    const brokered = await repositoryAncestorsCommand(
+      "/usr/share/zoneinfo",
+      [],
+      options,
+      broker.socket,
+    ).output();
+    const direct = await repositoryAncestorsCommand(
+      "/usr/share/zoneinfo",
+      ["/", "/usr", "/usr/share"],
+      options,
+      undefined,
+    ).output();
+    assertEquals(brokered.code, 0);
+    assertEquals(brokered.stdout, direct.stdout);
+  } finally {
+    await broker.stop();
+  }
+});
+
+Deno.test("the broker typechecks one plugin check folder and nothing else", async () => {
+  const broker = await startBroker();
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "bakery-typecheck-")));
+  const folder = mkdtempSync(join(base, "bakery-plugin-check-"));
+  const link = join(base, "bakery-plugin-check-linked");
+  const compiler = new URL(
+    "../../apps/server/node_modules/typescript",
+    import.meta.url,
+  ).pathname;
+  const check = async (source: string) => {
+    writeFileSync(join(folder, "runner.ts"), source);
+    return await pluginTypecheckCommand(
+      compiler,
+      folder,
+      { stdout: "piped", stderr: "piped" },
+      broker.socket,
+    ).output();
+  };
+  try {
+    writeFileSync(
+      join(folder, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: { strict: true, types: [], outDir: base },
+        files: ["runner.ts"],
+      }),
+    );
+    symlinkSync(folder, link);
+    for (const args of [[base], [folder, "--build"], [`${folder}/..`]]) {
+      assertEquals(
+        (await brokerRequest(broker.socket, request("plugin-typecheck", args)))
+          .refused,
+        "BROKER_ARGUMENTS_INVALID",
+        JSON.stringify(args),
+      );
+    }
+    const linked = await pluginTypecheckCommand(
+      compiler,
+      link,
+      { stdout: "piped", stderr: "piped" },
+      broker.socket,
+    ).output();
+    assertEquals(linked.code, 64);
+    const passed = await check("export const count: number = 1;\n");
+    assertEquals(passed.code, 0, new TextDecoder().decode(passed.stderr));
+    assertThrows(() => Deno.statSync(join(base, "runner.js")));
+    const failed = await check('export const count: number = "one";\n');
+    assert(failed.code !== 0);
+    assert(new TextDecoder().decode(failed.stdout).includes("TS2322"));
+  } finally {
+    rmSync(base, { recursive: true });
     await broker.stop();
   }
 });

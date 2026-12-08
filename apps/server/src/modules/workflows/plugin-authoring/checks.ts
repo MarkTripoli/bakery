@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { Command } from "@bakery/config/process";
+import { pluginTypecheckCommand } from "../../../platform/server-exec.ts";
 import {
   parsePluginManifest,
   PLUGIN_SDK_VERSION,
@@ -562,15 +562,17 @@ async function checkTypes(
     const deadline = AbortSignal.timeout(
       PLUGIN_PACKAGE_LIMITS.typecheckTimeoutMs,
     );
-    const output = await new Command(await typescriptCompiler(), {
-      args: ["--project", "tsconfig.json"],
-      cwd: dir,
-      clearEnv: true,
-      env: { NO_COLOR: "1", HOME: dir },
-      stdout: "piped",
-      stderr: "piped",
-      signal: deadline,
-    }).output();
+    const output = await pluginTypecheckCommand(
+      await typescriptCompiler(),
+      dir,
+      {
+        clearEnv: true,
+        env: { NO_COLOR: "1", HOME: dir },
+        stdout: "piped",
+        stderr: "piped",
+        signal: deadline,
+      },
+    ).output();
     if (deadline.aborted) {
       return [diagnostic(
         "typecheck",

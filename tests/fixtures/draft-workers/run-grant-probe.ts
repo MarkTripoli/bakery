@@ -9,27 +9,20 @@ const launcher = new URL(
   import.meta.url,
 ).pathname;
 
-function attempt(command: string, args: string[]): string {
-  const result = spawnSync(command, args, { env: {}, stdio: "ignore" });
-  if (result.error === undefined) return `exit:${result.status}`;
-  const { code } = result.error as NodeJS.ErrnoException;
-  return code === "ENOENT" || code === "EACCES" ? "denied" : `error:${code}`;
+function refusal(error: unknown): string {
+  const { code } = error as NodeJS.ErrnoException;
+  return code === "ERR_ACCESS_DENIED" ? "denied" : `error:${code}`;
 }
 
-function childRead(path: string): string {
-  const script = `try {
-    require("node:fs").statSync(${JSON.stringify(path)});
-    process.stdout.write("read");
+function attempt(command: string, args: string[]): string {
+  try {
+    const result = spawnSync(command, args, { env: {}, stdio: "ignore" });
+    return result.error === undefined
+      ? `exit:${result.status}`
+      : refusal(result.error);
   } catch (error) {
-    process.stdout.write(error.code);
-  }`;
-  const result = spawnSync(process.execPath, ["-e", script], {
-    env: {},
-    encoding: "utf8",
-  });
-  return result.stdout === "ERR_ACCESS_DENIED"
-    ? "refused"
-    : result.stdout || `exit:${result.status}`;
+    return refusal(error);
+  }
 }
 
 function ask(request: { launcher: string; args: string[] }): Promise<string> {
@@ -51,11 +44,10 @@ function ask(request: { launcher: string; args: string[] }): Promise<string> {
 }
 
 console.log(JSON.stringify({
+  runtimeEval: attempt(process.execPath, ["-e", "process.exit(7)"]),
   shell: attempt("/bin/sh", ["-c", "exit 7"]),
   launcherFile: existsSync(launcher) ? "present" : "missing",
   launcherDirect: attempt(launcher, [randomUUID()]),
-  childReadOutside: childRead("/var/log"),
-  childReadOwnFile: childRead(new URL(import.meta.url).pathname),
   brokerShell: await ask({ launcher: "sh", args: [] }),
   brokerWorkerEval: await ask({
     launcher: "draft-worker",

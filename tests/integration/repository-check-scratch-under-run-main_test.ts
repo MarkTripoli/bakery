@@ -34,15 +34,6 @@ async function runMain(layout: string, temporary: string) {
   }).output();
 }
 
-function withoutChildProcessWarning(stderr: string): string {
-  return stderr.split("\n").filter((line) =>
-    !line.includes(
-      "[PERM0002] SecurityWarning: The flag --allow-child-process",
-    ) &&
-    !line.startsWith("(Use `node --trace-warnings ...`")
-  ).join("\n").trim();
-}
-
 async function deadPid(): Promise<number> {
   const child = new Deno.Command("true").spawn();
   await child.status;
@@ -76,6 +67,8 @@ async function copyExecBoundary(layout: string) {
     const path of [
       "infra/exec-boundary/launch.sh",
       "infra/server-exec/broker.mjs",
+      "infra/server-exec/plugin-typecheck.mjs",
+      "infra/server-exec/repository-ancestors.mjs",
     ]
   ) {
     await Deno.mkdir(`${layout}/${path.slice(0, path.lastIndexOf("/"))}`, {
@@ -172,9 +165,7 @@ console.log(first !== second && mode === 0o700 ? "private and unique" : "shared 
     }).output();
     const [parent, verdict] = new TextDecoder().decode(output.stdout).trim()
       .split("\n");
-    const said = verdict + withoutChildProcessWarning(
-      new TextDecoder().decode(output.stderr),
-    );
+    const said = verdict + new TextDecoder().decode(output.stderr).trim();
     assertEquals([output.code, said], [0, "private and unique"]);
     assertEquals(await removedWithin(parent, 10_000), true);
   } finally {
