@@ -26,7 +26,7 @@ function registerCleanup(): void {
  * synthetic; a test may pass its own to track a secret.
  */
 export function syntheticAuthSource(
-  file: "auth.json" | ".credentials.json",
+  file: "auth.json" | ".credentials.json" | "models.json",
   contents = `{"synthetic-auth":"${crypto.randomUUID()}"}`,
 ): string {
   registerCleanup();

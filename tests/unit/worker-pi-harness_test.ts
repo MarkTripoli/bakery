@@ -1488,6 +1488,143 @@ async function redactingCapture(value: JobAssignment) {
   return { capture, storedStdout, spoolDir };
 }
 
+async function recordingModels(pi: string) {
+  const outside = await makeTempDir({ prefix: "bakery-pi-seen-" });
+  const seen = `${outside}/models.json`;
+  const executable = `${outside}/recording-pi`;
+  await writeFile(
+    executable,
+    `#!/bin/sh
+[ -z "\${PI_CODING_AGENT_DIR:-}" ] || cp "\$PI_CODING_AGENT_DIR/models.json" '${seen}' 2>/dev/null
+exec '${pi}' "$@"
+`,
+  );
+  await chmod(executable, 0o755);
+  return { executable, seen };
+}
+
+test("Pi gets the machine's own model providers and keeps their keys secret", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const value = await assignment(scratch.dir);
+  const apiKey = "local-provider-key-value-0001";
+  const headerToken = "local-provider-header-token-0002";
+  const capitalsKey = "AKIAEXAMPLEKEYID0003";
+  const commandKey = "local-provider-command-key-0004";
+  const models = JSON.stringify({
+    providers: {
+      local: {
+        baseUrl: "http://model.example.invalid/v1",
+        api: "openai-completions",
+        apiKey,
+        modelOverrides: {
+          named: { apiKey: "UPPER_CASE_VARIABLE_NAME" },
+          capitals: { apiKey: capitalsKey },
+          command: { apiKey: `!echo '${commandKey}'` },
+        },
+        models: [{
+          id: "local-model-with-a-long-name",
+          headers: {
+            Authorization: `Bearer ${headerToken}`,
+            "Content-Type": "application/json",
+          },
+        }],
+      },
+    },
+  });
+  const { executable, seen } = await recordingModels(fake.executable);
+  const executor = executorFor(
+    scratch.dir,
+    executable,
+    `${scratch.dir}/worker-state`,
+    { piAgentSourceDir: syntheticAuthSource("models.json", models) },
+  );
+  assertEquals(
+    [...await executor.credentialRedactionSecrets!(value)].sort(),
+    [apiKey, headerToken, capitalsKey, commandKey].sort(),
+  );
+  const outcome = await executor.execute(value, new AbortController().signal);
+  assertEquals(outcome.status, "completed", JSON.stringify(outcome));
+  assertEquals(await readFile(seen, "utf8"), models);
+});
+
+test("Pi publishes no patch that holds a model provider key", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const apiKey = "local-provider-key-value-0003";
+  const outside = await makeTempDir({ prefix: "bakery-pi-leak-" });
+  const leaking = `${outside}/leaking-pi`;
+  await writeFile(
+    leaking,
+    `#!/bin/sh
+[ -z "\${PI_CODING_AGENT_DIR:-}" ] || printf '%s\\n' '${apiKey}' >> notes.txt
+exec '${fake.executable}' "$@"
+`,
+  );
+  await chmod(leaking, 0o755);
+  const outcome = await executorFor(
+    scratch.dir,
+    leaking,
+    `${scratch.dir}/worker-state`,
+    {
+      piAgentSourceDir: syntheticAuthSource(
+        "models.json",
+        JSON.stringify({ providers: { local: { apiKey } } }),
+      ),
+    },
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed", JSON.stringify(outcome));
+  assertFalse(JSON.stringify(outcome).includes(apiKey));
+});
+
+for (
+  const [name, models] of [
+    ["it cannot read", "{ not json"],
+    [
+      "whose keys do not fit beside the login",
+      JSON.stringify({
+        providers: Object.fromEntries(
+          [1, 2].map((n) => [`p${n}`, { apiKey: String(n).repeat(1_500) }]),
+        ),
+      }),
+    ],
+  ]
+) {
+  test(`Pi leaves out a models file ${name} and runs on its login`, async () => {
+    const scratch = await prepareScratchRepository("bakery-pi-unit-");
+    const fake = await fakePi(scratch.dir);
+    const source = syntheticAuthSource(
+      "auth.json",
+      JSON.stringify({ token: "t".repeat(1_500) }),
+    );
+    await writeFile(`${source}/models.json`, models);
+    const { executable, seen } = await recordingModels(fake.executable);
+    const outcome = await executorFor(
+      scratch.dir,
+      executable,
+      `${scratch.dir}/worker-state`,
+      { piAgentSourceDir: source },
+    ).execute(await assignment(scratch.dir), new AbortController().signal);
+    assertEquals(outcome.status, "completed", JSON.stringify(outcome));
+    assertFalse(await readFile(seen, "utf8").then(() => true, () => false));
+  });
+}
+
+test("Pi is unavailable on a machine with neither a login nor model providers", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    { piAgentSourceDir: await makeTempDir({ prefix: "bakery-pi-empty-" }) },
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed", JSON.stringify(outcome));
+  assertFalse(
+    await readFile(fake.argsPath, "utf8").then(() => true, () => false),
+  );
+});
+
 test("Pi stores its rpc stdout through the redacting output sink the web reads (#442)", async () => {
   const scratch = await prepareScratchRepository("bakery-pi-unit-");
   const fake = await fakePi(scratch.dir, "secret");
