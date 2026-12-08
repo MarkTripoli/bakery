@@ -1246,16 +1246,8 @@ export async function publishHarnessPatch(
     options.gitFailurePrefix,
   );
   const artifacts: ArtifactRef[] = [];
-  if (headSha === options.baseSha) {
-    if (!options.requireChanges) return { headSha, artifacts };
-    const prefix = options.gitFailurePrefix ?? "HARNESS";
-    return harnessFault(
-      `${prefix}_NO_CHANGES`,
-      "The agent finished without changing any file. Read its transcript.",
-      422,
-      false,
-      options.faultTitle,
-    );
+  if (headSha === options.baseSha && !options.requireChanges) {
+    return { headSha, artifacts };
   }
 
   const patch = await requireHarnessGit(
@@ -1268,6 +1260,15 @@ export async function publishHarnessPatch(
     options.gitFailurePrefix,
   );
   const prefix = options.gitFailurePrefix ?? "HARNESS";
+  if (options.requireChanges && patch.length === 0) {
+    return harnessFault(
+      `${prefix}_NO_CHANGES`,
+      "The agent finished without changing any file. Read its transcript.",
+      422,
+      false,
+      options.faultTitle,
+    );
+  }
   const needles = secretNeedleVariants(options.secrets ?? []);
   if (needles.length > 0) {
     const scan = await scanHarnessPatchForSecrets(

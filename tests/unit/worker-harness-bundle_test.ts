@@ -146,3 +146,21 @@ test("a bundle over the artifact cap is skipped, not failed", () => {
   assertFalse(harnessBundleFits(11, 10));
   assert(harnessBundleFits(10, 10));
 });
+
+test("an empty commit does not count as a change", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-");
+  try {
+    await gitText(repo.dir, ["commit", "--allow-empty", "-m", "nothing"]);
+    const { result, published } = await publishFrom(
+      repo.dir,
+      repo.baseSha,
+      true,
+    );
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_NO_CHANGES");
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
