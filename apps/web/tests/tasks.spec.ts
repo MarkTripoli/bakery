@@ -1388,6 +1388,44 @@ test("intercepted run view renders server current run and survives reload", asyn
   await expect(runStep(page, "Publish")).toBeVisible();
 });
 
+test("queued run placement notices link to Machines and clear when placement is available", async ({ page }) => {
+  let placementReason:
+    | "no_machine_online"
+    | "no_permitted_account"
+    | undefined = "no_permitted_account";
+  await mockControlReads(page, () => "queued");
+  await page.route(`**/v1/runs/${runId}`, (route) =>
+    route.fulfill({
+      json: {
+        ...run,
+        status: "queued",
+        ...(placementReason ? { placementReason } : {}),
+      },
+    }));
+  await page.goto(`/tasks/${id}`);
+
+  const accountNotice = page.getByText(
+    "No machine has an account that can run this. Sign in on Machines > your machine > Accounts.",
+  );
+  await expect(accountNotice).toBeVisible();
+  await expect(accountNotice.getByRole("link", { name: "Machines" }))
+    .toHaveAttribute("href", "/machines");
+
+  placementReason = "no_machine_online";
+  await page.reload();
+  const onlineNotice = page.getByText(
+    "No machine is online. Start one or add one under Machines.",
+  );
+  await expect(onlineNotice).toBeVisible();
+  await expect(onlineNotice.getByRole("link", { name: "Machines" }))
+    .toHaveAttribute("href", "/machines");
+
+  placementReason = undefined;
+  await page.reload();
+  await expect(page.getByText(/No machine (has an account|is online)/))
+    .toHaveCount(0);
+});
+
 test("intercepted duplicate sync event invalidates without duplicate step rows", async ({ page }) => {
   let syncCalls = 0;
   await page.route(
