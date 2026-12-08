@@ -1,6 +1,7 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
+import { test } from "node:test";
 
 /**
  * `bakery.workflow_versions.compiler_version` and `.semantic_digest` are the
@@ -106,7 +107,7 @@ function memoryView(files: Readonly<Record<string, string>>): FileView {
   };
 }
 
-Deno.test("only the publish path names the workflow_versions pin columns", () => {
+test("only the publish path names the workflow_versions pin columns", () => {
   assertEquals(
     pinNamers(root),
     [writerFile],
@@ -115,7 +116,7 @@ Deno.test("only the publish path names the workflow_versions pin columns", () =>
   );
 });
 
-Deno.test("a TypeScript data migration that names a pin column is found, and a SQL migration is not", () => {
+test("a TypeScript data migration that names a pin column is found, and a SQL migration is not", () => {
   // The database migrations that add the columns are SQL, which the scan never
   // reads. A TypeScript data migration is application code that runs against
   // the table, so it must not escape the rail by living under `migrations`.
@@ -134,7 +135,7 @@ Deno.test("a TypeScript data migration that names a pin column is found, and a S
   assertEquals(pinNamers("/repo", view), [bakery, data].sort());
 });
 
-Deno.test("the in-memory view agrees with the disk view on the real tree", () => {
+test("the in-memory view agrees with the disk view on the real tree", () => {
   const real = [...walk(join(root, "packages", "integration-sdk"), diskView)]
     .map((path) => relative(root, path))
     .sort();
@@ -150,7 +151,7 @@ Deno.test("the in-memory view agrees with the disk view on the real tree", () =>
   assertEquals(mirrored, real);
 });
 
-Deno.test("the one insert is guarded first, on the values it then binds", () => {
+test("the one insert is guarded first, on the values it then binds", () => {
   const source = read(writerFile);
   assertEquals(
     source.split("insert into bakery.workflow_versions").length - 1,
@@ -177,7 +178,7 @@ Deno.test("the one insert is guarded first, on the values it then binds", () => 
   );
 });
 
-Deno.test("publishWorkflowVersion writes through that helper, not around it", () => {
+test("publishWorkflowVersion writes through that helper, not around it", () => {
   const source = read(writerFile);
   assert(
     source.includes("await insertWorkflowVersion(transaction, {"),
@@ -185,13 +186,13 @@ Deno.test("publishWorkflowVersion writes through that helper, not around it", ()
   );
 });
 
-Deno.test("the guard lives with the pin it protects", () => {
+test("the guard lives with the pin it protects", () => {
   const source = read(guardFile);
   assert(source.includes("export function assertCompilerPinTogether("));
   assert(source.includes("export function compilerPinOf("));
 });
 
-Deno.test("every column the insert names is bound by it", () => {
+test("every column the insert names is bound by it", () => {
   const source = read(writerFile);
   const fn = source.indexOf("export async function insertWorkflowVersion(");
   const body = source.slice(fn, source.indexOf("const PUBLISH_ISSUE_MAX", fn));

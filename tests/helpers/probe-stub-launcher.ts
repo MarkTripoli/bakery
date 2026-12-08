@@ -14,6 +14,8 @@
  */
 
 /** The sealed answer: the sandbox cut the worker off, which is what we want. */
+import { writeFile, chmod } from "node:fs/promises";
+
 export const SEALED =
   '{"selfTest":"network","reachable":false,"detail":"PermissionDenied"}';
 
@@ -57,7 +59,7 @@ export async function writeStub(
       : `printf '%s' '${answer}'`;
   const selfTestBranch = branch(options.selfTest ?? SEALED);
   const filesystemBranch = branch(options.filesystem ?? READ_ONLY);
-  await Deno.writeTextFile(
+  await writeFile(
     path,
     `#!/bin/sh
 # Every stub reads its request first: the server sends a self-test frame before
@@ -79,6 +81,6 @@ ${options.probe.split("\n").map((line) => `    ${line}`).join("\n")}
 esac
 `,
   );
-  await Deno.chmod(path, 0o755);
+  await chmod(path, 0o755);
   return path;
 }
