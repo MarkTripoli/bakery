@@ -9279,6 +9279,15 @@ const transportSchemas = {
           "description": "The member's preferred IANA time zone identifier (for example Europe/Berlin) for this organization; null clears the choice so the browser zone applies. Omit to leave it unchanged."
         },
         {
+          "name": "panes",
+          "type": "PanePreference[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 3
+          },
+          "description": "Side panels whose saved size or minimized state changes; panels not listed keep what is stored. Omit to leave all of them unchanged."
+        },
+        {
           "name": "expectedCasVersion",
           "type": "integer",
           "required": true,
@@ -9289,9 +9298,9 @@ const transportSchemas = {
         }
       ],
       "rules": [
-        "Private presentation state only; never changes permissions. At least one of theme, locale or timeZone; Idempotency-Key required."
+        "Private presentation state only; never changes permissions. At least one of theme, locale, timeZone or panes; Idempotency-Key required."
       ],
-      "description": "Changes the current member's private appearance, language and time zone; requires the caller's current expectedCasVersion and never affects permissions or access. The language is account-wide while theme and time zone belong to the selected organization."
+      "description": "Changes the current member's private appearance, language, time zone and side panel sizes; requires the caller's current expectedCasVersion and never affects permissions or access. The language is account-wide while theme, time zone and panel sizes belong to the selected organization."
     },
     "UserProfileUpdate": {
       "fields": [
@@ -17233,6 +17242,38 @@ const transportSchemas = {
           "description": "What the person did and what the next seat should know; saved with the run's result when it names an exit."
         }
       ]
+    },
+    "PanePreference": {
+      "fields": [
+        {
+          "name": "pane",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "nav",
+            "rail",
+            "panels"
+          ],
+          "description": "Which resizable side panel this is: the navigation, the page rail or the canvas panels."
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "required": true,
+          "bounds": {
+            "min": 8,
+            "max": 64
+          },
+          "description": "Width the member chose for the panel, in rem before interface scaling."
+        },
+        {
+          "name": "minimized",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the member keeps the panel minimized."
+        }
+      ],
+      "description": "The size and minimized state the member chose for one side panel."
     }
   },
   "projections": {
@@ -25932,7 +25973,8 @@ const transportSchemas = {
         "stage",
         "planSignoff",
         "workflowStop",
-        "parentRun"
+        "parentRun",
+        "placementReason"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -25973,7 +26015,8 @@ const transportSchemas = {
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]",
-        "parentRun": "RunParentRun|null"
+        "parentRun": "RunParentRun|null",
+        "placementReason": "enum(no_machine_online|no_permitted_account)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -26017,7 +26060,8 @@ const transportSchemas = {
         "stage",
         "planSignoff",
         "workflowStop",
-        "parentRun"
+        "parentRun",
+        "placementReason"
       ],
       "computedFields": {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
@@ -26034,9 +26078,11 @@ const transportSchemas = {
         "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read.",
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
         "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read.",
-        "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read."
+        "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read.",
+        "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get."
       },
       "fieldDescriptions": {
+        "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
@@ -33378,6 +33424,7 @@ const transportSchemas = {
         "theme",
         "locale",
         "timeZone",
+        "panes",
         "effectiveLocale",
         "direction",
         "availableLocales",
@@ -33397,7 +33444,8 @@ const transportSchemas = {
         "availableLocales": "string[]",
         "casVersion": "integer",
         "createdAt": "timestamp|null",
-        "updatedAt": "timestamp|null"
+        "updatedAt": "timestamp|null",
+        "panes": "SavedPanePreference[]"
       },
       "fieldBounds": {
         "locale": {
@@ -33411,6 +33459,9 @@ const transportSchemas = {
         },
         "availableLocales": {
           "maxItems": 16
+        },
+        "panes": {
+          "maxItems": 3
         }
       },
       "nullableFields": [
@@ -33419,6 +33470,9 @@ const transportSchemas = {
         "timeZone",
         "createdAt",
         "updatedAt"
+      ],
+      "optionalFields": [
+        "panes"
       ],
       "rules": [
         "Owner-authorized response only. Never contains credentials or raw provider payloads. Not a public catalog/list projection."
@@ -33436,7 +33490,8 @@ const transportSchemas = {
         "availableLocales": "Bounded list of BCP 47 locales the server currently offers for selection.",
         "casVersion": "Compare-and-swap version used for conditional updates; 0 when nothing has been saved yet.",
         "createdAt": "Timestamp recording when the preference record was first saved, or null when none exists yet.",
-        "updatedAt": "Timestamp recording the last update to this preference record, or null when none exists yet."
+        "updatedAt": "Timestamp recording the last update to this preference record, or null when none exists yet.",
+        "panes": "Saved side panel sizes; empty when none has been changed, so each panel uses its default."
       }
     },
     "UserProfile": {
@@ -43945,6 +44000,24 @@ const transportSchemas = {
         "decisionNote": "The note the approver left with the decision, such as what to change, or null when there is none."
       },
       "description": "One rendered cut of a media run."
+    },
+    "SavedPanePreference": {
+      "fields": [
+        "pane",
+        "width",
+        "minimized"
+      ],
+      "fieldTypes": {
+        "pane": "enum(nav|rail|panels)",
+        "width": "number",
+        "minimized": "boolean"
+      },
+      "fieldDescriptions": {
+        "pane": "Which resizable side panel this is: the navigation, the page rail or the canvas panels.",
+        "width": "Saved width of the panel in rem before interface scaling.",
+        "minimized": "Whether the panel is saved as minimized."
+      },
+      "description": "One side panel's saved width and minimized state."
     }
   },
   "pageEnvelope": {

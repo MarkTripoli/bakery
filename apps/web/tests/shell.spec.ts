@@ -698,8 +698,7 @@ test.describe("settings routes and navigation", () => {
     expect(new Set(columns).size, columns.join(" | ")).toBe(1);
     expect(columns[0]).toBe("760");
     expect(new Set(styles).size, styles.join(" | ")).toBe(1);
-    // The app's typeface, not the platform font the personal pages used to set.
-    expect(styles[0]).toMatch(/^Geist\b/);
+    expect(styles[0]).toMatch(/^Inter\b/);
   });
 
   test("lists the sections under two labelled groups, without Machines", async ({ page }) => {

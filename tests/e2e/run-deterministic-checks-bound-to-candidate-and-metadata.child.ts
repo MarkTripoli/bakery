@@ -42,15 +42,6 @@ import {
 } from "../helpers/deterministic-checks/e2e-world.ts";
 
 /**
- * Real-process proof of candidate-bound checks. The stack is the compose server, Postgres,
- * Inngest and the dispatcher; the worker is the production worker process
- * started by its production launcher (`bash scripts/run-worker.sh`, as compose
- * and the deploy script do) with a coding-harness repository configured, which
- * is what makes it advertise `quality.check`. The `pnpm --filter @bakery/worker
- * start` wrapper cannot be used: its `env -i` list carries no harness setting. A run of a
- * published workflow lists four commands of the fixed profile and the proof
- * reads the result back over HTTP.
- *
  * Substituted step, stated once: the onboarding inspection of the profile.
  * The compose server has no trusted-repository mapping and cannot read a host
  * repository, so `repository.inspect` runs through the same server routes and
@@ -232,7 +223,6 @@ Deno.test({
       };
       worker = await launchPresetWorker(stack, world, {
         cgroupRoot: lease.root,
-        launcher: "run-worker",
         capabilities: ["git", "shell", "browser"],
         environment: {
           BAKERY_CODEX_HARNESS: "1",

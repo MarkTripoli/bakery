@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import {
   mockAuthenticatedSession,
   mockUserPreferences,
@@ -1388,6 +1389,45 @@ test("intercepted run view renders server current run and survives reload", asyn
   await expect(runStep(page, "Publish")).toBeVisible();
 });
 
+test("queued run placement notices link to Machines and clear when placement is available", async ({ page }) => {
+  let placementReason:
+    | "no_machine_online"
+    | "no_permitted_account"
+    | undefined = "no_permitted_account";
+  await mockControlReads(page, () => "queued");
+  await page.route(`**/v1/runs/${runId}`, (route) =>
+    route.fulfill({
+      json: {
+        ...run,
+        status: "queued",
+        ...(placementReason ? { placementReason } : {}),
+      },
+    }));
+  await page.clock.install();
+  await page.goto(`/tasks/${id}`);
+
+  const accountNotice = page.getByText(
+    "No machine has an account that can run this. Sign in on Machines > your machine > Accounts.",
+  );
+  await expect(accountNotice).toBeVisible();
+  await expect(accountNotice.getByRole("link", { name: "Machines" }))
+    .toHaveAttribute("href", "/machines");
+
+  placementReason = "no_machine_online";
+  await page.reload();
+  const onlineNotice = page.getByText(
+    "No machine is online. Start one or add one under Machines.",
+  );
+  await expect(onlineNotice).toBeVisible();
+  await expect(onlineNotice.getByRole("link", { name: "Machines" }))
+    .toHaveAttribute("href", "/machines");
+
+  placementReason = undefined;
+  await page.clock.fastForward(16_000);
+  await expect(page.getByText(/No machine (has an account|is online)/))
+    .toHaveCount(0);
+});
+
 test("intercepted duplicate sync event invalidates without duplicate step rows", async ({ page }) => {
   let syncCalls = 0;
   await page.route(
@@ -2444,7 +2484,7 @@ for (
       const color = getComputedStyle(probe).color;
       probe.remove();
       return color;
-    }, tone === "danger" ? "--color-destructive" : "--color-fg-muted");
+    }, tone === "danger" ? "--status-red" : "--ink-secondary");
     await expect(ended.locator(".ui-stage-strip__title")).toHaveCSS(
       "color",
       ink,
@@ -3032,6 +3072,15 @@ test(
     );
     expect(extracts).toContain(versionIds[0]);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(`${briefSize(0)} B`);
+    const saving = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download" }).first().click();
+    expect(await readFile(await (await saving).path(), "utf8")).toBe(
+      briefText(0),
+    );
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   },
 );
 
@@ -3340,6 +3389,125 @@ function storedEntry(
       sizeBytes,
     }],
   };
+}
+
+test("a task artifact opens in the viewer, pages by arrow key and gives focus back", async ({ page }) => {
+  const entries = [
+    storedEntry(
+      8,
+      "patch",
+      "codex-patch-0b1c2d3e-0000-4000-8000-000000000001-1.diff",
+      32,
+    ),
+    storedEntry(9, "other", "notes.bin", 32),
+  ];
+  await mockArtifacts(page, entries);
+  await mockBytes(page, entries);
+  await page.goto(`/tasks/${id}`);
+  const opener = page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first();
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
+    .toBeVisible();
+  await expect(dialog).toContainText(
+    "Bakery can't show this kind of file here.",
+  );
+  const downloading = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download" }).first().click();
+  expect((await downloading).suggestedFilename()).toMatch(/^codex-patch-/);
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("heading", { name: "notes.bin" }))
+    .toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
+    .toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+});
+
+test("a download in flight is dropped when you page to another file", async ({ page }) => {
+  const entries = [
+    storedEntry(8, "patch", "first.diff", 32),
+    storedEntry(9, "other", "second.bin", 32),
+  ];
+  await mockArtifacts(page, entries);
+  await mockBytes(page, entries);
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    `**/v1/artifact-versions/${entries[0].versions[0].id}/content`,
+    async (route) => {
+      await release.promise;
+      await route.fallback();
+    },
+  );
+  const downloads: string[] = [];
+  page.on(
+    "download",
+    (download) => downloads.push(download.suggestedFilename()),
+  );
+  await page.goto(`/tasks/${id}`);
+  await page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const download = dialog.getByRole("button", { name: "Download" }).first();
+  await download.click();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("heading", { name: "second.bin" }))
+    .toBeVisible();
+  release.resolve();
+  const second = page.waitForEvent("download");
+  await download.click();
+  await second;
+  expect(downloads).toEqual(["second.bin"]);
+});
+
+test("the pager keeps the arrow keys after its last file, and a file over 8 MiB is not downloaded", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile", "no pager on a phone");
+  const entries = [
+    storedEntry(8, "patch", "first.diff", 32),
+    storedEntry(9, "other", "huge.bin", 9 * 1024 * 1024),
+  ];
+  await mockArtifacts(page, entries);
+  await page.goto(`/tasks/${id}`);
+  await page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Next file" }).click();
+  await expect(dialog).toContainText("too large to download here");
+  await expect(dialog.getByRole("button", { name: "Download" })).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: "Open the file page" }))
+    .toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.getByRole("heading", { name: "first.diff" }))
+    .toBeVisible();
+});
+
+async function mockBytes(
+  page: Page,
+  entries: ReturnType<typeof storedEntry>[],
+) {
+  for (const entry of entries) {
+    const version = entry.versions[0];
+    const body = "0".repeat(version.sizeBytes);
+    version.sha256 = createHash("sha256").update(body).digest("hex");
+    await page.route(
+      `**/v1/artifact-versions/${version.id}/content`,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "application/octet-stream",
+            "content-length": String(body.length),
+            "content-disposition": 'attachment; filename="file"',
+            etag: `"${version.sha256}"`,
+          },
+          body,
+        }),
+    );
+  }
 }
 
 async function holdVersions(

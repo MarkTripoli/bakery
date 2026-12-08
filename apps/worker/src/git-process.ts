@@ -62,7 +62,7 @@ export type GitChild = StoppableGitChild & {
 /** Starts a git child. A seam, so tests can stand in a child that never exits. */
 export type GitSpawn = (
   executable: string,
-  options: { args: string[]; cwd: string },
+  options: { args: string[]; cwd: string; env?: Record<string, string> },
 ) => GitChild | Promise<GitChild>;
 
 /** A started process and the part of it a stop acts on. */
@@ -78,13 +78,18 @@ export type GitProcess = {
  */
 export async function startGitProcess(
   executable: string,
-  { args, cwd }: { args: string[]; cwd: string },
+  { args, cwd, env }: {
+    args: string[];
+    cwd: string;
+    env?: Record<string, string>;
+  },
   stderr: "piped" | "null" = "piped",
 ): Promise<GitProcess> {
   const launch = await spawnInOwnProcessGroup(executable, args);
   const child = new Command(launch.command, {
     args: launch.args,
     cwd,
+    env,
     stdin: "null",
     stdout: "piped",
     stderr,
@@ -200,8 +205,9 @@ export async function runGitRaw(
   timeoutMs: number,
   signal?: AbortSignal,
   limits: GitKillLimits = {},
+  env?: Record<string, string>,
 ): Promise<RawGitOutcome> {
-  const child = await spawn(executable, { args: [...args], cwd });
+  const child = await spawn(executable, { args: [...args], cwd, env });
   const settled = child.output().then(
     (output) => ({ output }) as const,
     (error: unknown) => ({ error }) as const,

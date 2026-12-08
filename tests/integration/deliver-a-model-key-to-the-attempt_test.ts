@@ -11,6 +11,13 @@ import {
 import type { WorkerAssignment } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import { seedFundedModelJob } from "../helpers/funded-model-job.ts";
+import { addMember } from "../helpers/run-requests.ts";
+import {
+  cleanupCoordinatorScopes,
+  fund as fundCoordinatorTurn,
+  seedAgentAndTurn,
+  seedConversation,
+} from "../helpers/coordinator-turn-jobs.ts";
 import {
   permittedAccountPlacement,
   readJobKeyScope,
@@ -869,11 +876,14 @@ const MODEL_CHECK_PASSES = [{
   observedAt: OBSERVED,
 }];
 
-async function subscriptionModelJob(fixture: WorkerFixture): Promise<string> {
+async function subscriptionModelJob(
+  fixture: WorkerFixture,
+  principalId = fixture.principalId,
+): Promise<string> {
   const job = await seedFundedModelJob(
     fixture.pgDatabase,
     fixture.organizationId,
-    fixture.principalId,
+    principalId,
     {
       agentConfig: {
         harness: "claude_code",
@@ -891,6 +901,53 @@ async function subscriptionModelJob(fixture: WorkerFixture): Promise<string> {
   );
   return job.jobId;
 }
+
+Deno.test("machine sign-in is available only to its active linker", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "machine-owner-sign-in",
+      slots: 2,
+      capabilities: HARNESS_CAPABILITIES,
+    });
+    await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
+    const other = await addMember(fixture, "Other Machine Member", "developer");
+
+    const ownerJob = await subscriptionModelJob(fixture);
+    assertEquals(await claimWithModel(fixture, worker), {
+      status: 200,
+      jobId: ownerJob,
+    });
+
+    const otherJob = await subscriptionModelJob(fixture, other.principalId);
+    assertEquals((await claimWithModel(fixture, worker)).status, 204);
+    assertEquals(await choiceFor(fixture, worker, otherJob), {
+      ok: false,
+      reason: "no_permitted_account",
+    });
+
+    const unlinkedWorker = await registeredWorker(fixture, {
+      name: "machine-without-consumed-enrollment",
+      capabilities: HARNESS_CAPABILITIES,
+    });
+    await reportHarnesses(fixture, unlinkedWorker, MODEL_CHECK_PASSES);
+    await fixture.pgDatabase.query(
+      `update bakery.worker_enrollments
+          set consumed_at = null
+        where id = $1`,
+      [unlinkedWorker.enrollment.enrollmentId],
+    );
+    const unlinkedJob = await subscriptionModelJob(fixture);
+    assertEquals((await claimWithModel(fixture, unlinkedWorker)).status, 204);
+    assertEquals(await choiceFor(fixture, unlinkedWorker, unlinkedJob), {
+      ok: false,
+      reason: "no_permitted_account",
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
 
 async function claimWithModel(fixture: WorkerFixture, worker: Worker) {
   const claimKey = crypto.randomUUID();
@@ -978,6 +1035,61 @@ Deno.test("a machine with no placements for the agent still takes the job in its
       jobId,
     });
   } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("chat turn account placement follows the trigger message author", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "chat-turn-account-owner",
+      capabilities: HARNESS_CAPABILITIES,
+    });
+    await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
+    const other = await addMember(fixture, "Other turn author", "developer");
+
+    const seed = await seedConversation(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      f.principalId,
+      "owner-turn",
+    );
+    const scope = await seedAgentAndTurn(fixture.pgDatabase, seed);
+    const { job } = await fundCoordinatorTurn(fixture.runtimePgDatabase, scope);
+    const askedBy = async (authorId: string) => {
+      await fixture.pgDatabase.query(
+        `update bakery.messages as message set author_id = $2
+           from bakery.conversation_turns as turn,
+                bakery.jobs as queued
+          where queued.id = $1
+            and turn.id = queued.conversation_turn_id
+            and message.id = turn.trigger_message_id`,
+        [job.jobId, authorId],
+      );
+      return await choiceFor(fixture, worker, job.jobId);
+    };
+    const refused = { ok: false, reason: "no_permitted_account" } as const;
+
+    assertEquals(await askedBy(f.principalId), {
+      ok: true,
+      placementId: null,
+    });
+    assertEquals(await askedBy(other.principalId), refused);
+
+    const placement = await subscriptionPlacement(
+      fixture,
+      worker,
+      f.principalId,
+    );
+    assertEquals(await askedBy(f.principalId), {
+      ok: true,
+      placementId: placement.bindingId,
+    });
+    assertEquals(await askedBy(other.principalId), refused);
+  } finally {
+    await cleanupCoordinatorScopes(f.fixture.pgDatabase, f.organizationId);
     await f.cleanup();
   }
 });

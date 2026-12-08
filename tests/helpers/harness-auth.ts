@@ -1,4 +1,6 @@
 import { join } from "node:path";
+import { rmSync, chmodSync, writeFileSync } from "node:fs";
+import { makeTempDirSync } from "./temp.ts";
 
 const created: string[] = [];
 let cleanupRegistered = false;
@@ -9,7 +11,7 @@ function registerCleanup(): void {
   globalThis.addEventListener("unload", () => {
     for (const path of created) {
       try {
-        Deno.removeSync(path, { recursive: true });
+        rmSync(path, { recursive: true });
       } catch {
         // Already removed by the test.
       }
@@ -28,10 +30,10 @@ export function syntheticAuthSource(
   contents = `{"synthetic-auth":"${crypto.randomUUID()}"}`,
 ): string {
   registerCleanup();
-  const dir = Deno.makeTempDirSync({ prefix: "bakery-synthetic-auth-" });
+  const dir = makeTempDirSync({ prefix: "bakery-synthetic-auth-" });
   created.push(dir);
-  Deno.chmodSync(dir, 0o700);
-  Deno.writeTextFileSync(join(dir, file), contents);
+  chmodSync(dir, 0o700);
+  writeFileSync(join(dir, file), contents);
   return dir;
 }
 

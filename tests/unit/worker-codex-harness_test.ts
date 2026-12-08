@@ -80,6 +80,7 @@ async function assignment(scratchDir: string): Promise<JobAssignment> {
 async function fakeCodex(
   dir: string,
   versionBranch: string,
+  makeRepositoryChange = true,
 ): Promise<{ executable: string; execMarker: string }> {
   const executable = `${dir}/fake-codex`;
   const execMarker = `${dir}/exec-ran.txt`;
@@ -90,12 +91,27 @@ if [ "\${1:-}" = "--version" ]; then
   ${versionBranch}
 fi
 printf 'ran\\n' > '${execMarker}'
+${makeRepositoryChange ? `printf 'changed\\n' >> "$PWD/notes.txt"` : ""}
 exit 0
 `,
   );
   await chmod(executable, 0o755);
   return { executable, execMarker };
 }
+
+test("Codex rejects a successful run that makes no repository changes", async () => {
+  const scratch = await prepareScratchRepository("bakery-codex-no-changes-");
+  const fake = await fakeCodex(
+    scratch.dir,
+    "echo 'codex-cli 0.0.0-fake'; exit 0",
+    false,
+  );
+  const outcome = await executorFor(scratch.dir, fake.executable).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(faultOf(outcome).code, "CODEX_HARNESS_NO_CHANGES");
+});
 
 function executorFor(
   dir: string,
@@ -336,7 +352,7 @@ test("Codex restores the clone after a failed run so the next run starts clean",
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
-if [ -e '${scratch.dir}/fake-second-run' ]; then exit 0; fi
+if [ -e '${scratch.dir}/fake-second-run' ]; then printf 'second run\\n' >> "$PWD/notes.txt"; exit 0; fi
 printf 'half-edit\\n' >> '${scratch.notesPath}'
 printf 'orphan\\n' > '${scratch.dir}/orphan-edit.txt'
 touch '${scratch.dir}/fake-second-run'
@@ -386,6 +402,7 @@ printf '%s\\n' "$HOME" > '${dump}/home'
 printf '%s\\n' "$CODEX_HOME" > '${dump}/codex-home'
 ( cd "$CODEX_HOME" && find . -mindepth 1 | sort ) > '${dump}/listing'
 if [ -r "$HOME/.codex/auth.json" ]; then echo leaked > '${dump}/leaked'; fi
+printf 'changed\\n' >> "$PWD/notes.txt"
 exit 0
 `,
     );
