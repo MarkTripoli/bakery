@@ -66,18 +66,9 @@ const CREDENTIAL_WALK_MAX_DEPTH = 6;
 const CREDENTIAL_WALK_MAX_LEAVES = 64;
 const CREDENTIAL_SECRETS_MAX_BYTES = 4_096;
 
-/**
- * Collects the secret-looking values of one harness credential file so the
- * output capture and the patch scan can redact them. Every string leaf of 16
- * or more characters with no whitespace counts, whatever the vendor schema
- * (OAuth access and refresh tokens, API keys). A missing file returns `[]`.
- * A symlink, a non-file, an oversized or unparseable file, a tree deeper than
- * 6 levels or with more than 64 string leaves, or more than 4 KiB of secrets
- * throws: a credential that cannot be redacted fails closed. Errors never
- * carry a value.
- */
 export async function harnessCredentialSecrets(
   file: string,
+  secretPart: (parsed: unknown) => unknown = (parsed) => parsed,
 ): Promise<readonly string[]> {
   let info: Stats;
   try {
@@ -117,7 +108,7 @@ export async function harnessCredentialSecrets(
     }
     for (const child of Object.values(value)) visit(child, depth + 1);
   };
-  visit(parsed, 0);
+  visit(secretPart(parsed), 0);
   const bytes = [...secrets].reduce(
     (sum, secret) => sum + encoder.encode(secret).byteLength,
     0,

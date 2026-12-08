@@ -116,6 +116,7 @@ const MAX_SESSION_ID_LENGTH = 128;
 const MAX_SESSION_PATH_LENGTH = 1_024;
 const PI_CHECKPOINT_SIDECAR = ".bakery-checkpoint.json";
 const PI_AUTH_FILE = "auth.json";
+const PI_MODELS_FILE = "models.json";
 const PI_STOP_GRACE_MS = 1_000;
 const PI_COMMAND_WAIT_MS = 750;
 const PI_VERSION_WAIT_MS = 2_000;
@@ -1312,18 +1313,55 @@ async function preparePiAuth(
   if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
     throw new Error("PI_HARNESS_AUTH_SOURCE_INVALID");
   }
-  const source = join(sourceRoot, PI_AUTH_FILE);
-  const info = await lstat(source).catch((error) => {
-    if (isNotFound(error)) return undefined;
-    throw error;
-  });
-  if (!info) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
-  if (info.isSymbolicLink() || !info.isFile() || info.size > MAX_STATE_BYTES) {
-    throw new Error("PI_HARNESS_AUTH_FILE_INVALID");
+  let copied = 0;
+  for (const file of [PI_AUTH_FILE, PI_MODELS_FILE]) {
+    const source = join(sourceRoot, file);
+    const info = await lstat(source).catch((error) => {
+      if (isNotFound(error)) return undefined;
+      throw error;
+    });
+    if (!info) continue;
+    if (
+      info.isSymbolicLink() || !info.isFile() || info.size > MAX_STATE_BYTES
+    ) throw new Error("PI_HARNESS_AUTH_FILE_INVALID");
+    await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
+    await copyFile(source, join(destinationRoot, file));
+    await chmod(join(destinationRoot, file), 0o600);
+    copied++;
   }
-  await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
-  await copyFile(source, join(destinationRoot, PI_AUTH_FILE));
-  await chmod(join(destinationRoot, PI_AUTH_FILE), 0o600);
+  if (copied === 0) throw new Error("PI_HARNESS_AUTH_UNAVAILABLE");
+}
+
+function piProviderKeys(models: unknown): unknown {
+  const providers = isRecord(models) && isRecord(models.providers)
+    ? Object.values(models.providers).filter(isRecord)
+    : [];
+  return providers.map((provider) => [
+    provider.apiKey,
+    ...[
+      provider,
+      ...(Array.isArray(provider.models) ? provider.models : []),
+      ...(isRecord(provider.modelOverrides)
+        ? Object.values(provider.modelOverrides)
+        : []),
+    ].flatMap((entry) =>
+      isRecord(entry) && isRecord(entry.headers)
+        ? Object.values(entry.headers).flatMap((header) =>
+          typeof header === "string" ? header.split(/\s+/) : []
+        )
+        : []
+    ),
+  ]);
+}
+
+async function piSourceSecrets(source: string): Promise<readonly string[]> {
+  return [
+    ...await harnessCredentialSecrets(join(source, PI_AUTH_FILE)),
+    ...await harnessCredentialSecrets(
+      join(source, PI_MODELS_FILE),
+      piProviderKeys,
+    ),
+  ];
 }
 
 async function piAttemptDirectory(
@@ -2392,8 +2430,7 @@ function piCredentials(
     readModelKey: options.readModelKey,
     variables: PI_MODEL_KEY_VARIABLES,
     prepareNative: async () => preparePiAuth(await source(), destination),
-    nativeSecrets: async () =>
-      harnessCredentialSecrets(join(await source(), PI_AUTH_FILE)),
+    nativeSecrets: async () => piSourceSecrets(await source()),
     unavailable: () =>
       harnessCredentialUnavailable(
         "PI",
@@ -2463,7 +2500,7 @@ export function createPiHarnessExecutor(
         assignment,
         options.piAgentSourceDir,
       );
-      return await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
+      return await piSourceSecrets(source);
     },
     control: (assignment, action, messageId, body) => {
       if (!isHarnessEditAction(assignment.action) || !activeControl) {
