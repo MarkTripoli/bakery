@@ -414,12 +414,36 @@ for (
       await expect(page.getByText("Choose a workflow first.")).toBeVisible();
       await expect(page.getByText("Use a number from 1 to 20.")).toBeVisible();
       await expect(page.getByText("Use 1 to 24 hours.")).toBeVisible();
-      await expect(page.getByText("Use an amount above 0, up to $4,000."))
-        .toBeVisible();
       await expect(page.getByText("Choose what happens after each issue."))
         .toBeVisible();
+      await expect(page.getByText("Optional. Up to $4,000")).toHaveCount(0);
       expect(seen.created).toEqual([]);
       await still(page, "batch-new-errors");
+      await page.getByLabel("Repository").selectOption(STOREFRONT.id);
+      await expect(page.getByText("Use an amount above 0, up to $4,000."))
+        .toBeVisible();
+      expect(seen.created).toEqual([]);
+    });
+
+    test("without spend limits a batch starts with no spend amount", async ({ page }) => {
+      const { seen } = await batchesFixture(page, {
+        startable: { spendRequired: false, smallestSpendUsd: null },
+      });
+      await page.goto("/issues/batches/new");
+      await page.getByLabel("Repository").selectOption(STOREFRONT.id);
+      await page.getByLabel("Workflow for every issue in this batch")
+        .selectOption("fixed-coding-reviewed");
+      await expect(page.getByText("Optional. Up to $4,000")).toBeVisible();
+      await page.getByRole("radio", { name: "Ask me first" }).check();
+      await page.getByRole("button", { name: "Start batch" }).click();
+      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      expect(seen.created).toEqual([{
+        repositoryId: STOREFRONT.id,
+        presetId: "fixed-coding-reviewed",
+        maxIssues: 5,
+        maxHours: 8,
+        continueMode: "ask_first",
+      }]);
     });
 
     test("with no repository taking issues the start page says why and offers Issue settings", async ({ page }) => {

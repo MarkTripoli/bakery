@@ -757,7 +757,7 @@ export function BatchStartPage() {
               <UI.Field
                 htmlFor="batch-maxSpend"
                 label={translate("batches.start.limits.spend" as never)}
-                hint={!spendRequired
+                hint={startable.data?.spendRequired === false
                   ? translate("batches.start.limits.spendHelpOptional" as never)
                   : smallestText === null
                   ? translate("batches.start.limits.spendHelp" as never)
