@@ -28,7 +28,11 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   ).join("");
 }
 
-async function publishFrom(repository: string, baseSha: string) {
+async function publishFrom(
+  repository: string,
+  baseSha: string,
+  requireChanges = false,
+) {
   const published: Published[] = [];
   const result = await publishHarnessPatch({
     assignment: localAssignment(),
@@ -50,6 +54,7 @@ async function publishFrom(repository: string, baseSha: string) {
     source: "test",
     commitFailureCode: "TEST_COMMIT_FAILED",
     digestMismatchCode: "TEST_DIGEST_MISMATCH",
+    requireChanges,
   });
   return { result, published };
 }
@@ -102,9 +107,33 @@ test("a published run carries a git bundle whose only tip is the head and that u
 test("a run that changed nothing publishes no bundle", async () => {
   const repo = await prepareScratchRepository("harness-bundle-");
   try {
-    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    const { result, published } = await publishFrom(
+      repo.dir,
+      repo.baseSha,
+    );
     assert("headSha" in result);
     assertEquals(result.headSha, repo.baseSha);
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a step that must change something fails when the agent changed nothing", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-");
+  try {
+    const { result, published } = await publishFrom(
+      repo.dir,
+      repo.baseSha,
+      true,
+    );
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_NO_CHANGES");
+    assert(
+      result.fault.detail.includes("finished without changing any file"),
+    );
+    assert(result.fault.detail.includes("Read its transcript"));
     assertEquals(published.length, 0);
   } finally {
     await rm(repo.dir, { recursive: true });
@@ -116,4 +145,22 @@ test("a bundle over the artifact cap is skipped, not failed", () => {
   assertFalse(harnessBundleFits(MAX_ARTIFACT_BYTES + 1));
   assertFalse(harnessBundleFits(11, 10));
   assert(harnessBundleFits(10, 10));
+});
+
+test("an empty commit does not count as a change", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-");
+  try {
+    await gitText(repo.dir, ["commit", "--allow-empty", "-m", "nothing"]);
+    const { result, published } = await publishFrom(
+      repo.dir,
+      repo.baseSha,
+      true,
+    );
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_NO_CHANGES");
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
 });

@@ -165,7 +165,7 @@ Deno.test({
       );
       assertEquals(
         [...productionHost.capabilities].sort(),
-        [...productionCapabilities].sort(),
+        [...productionCapabilities, "harness:codex"].sort(),
       );
       progress("substitute worker registered");
 

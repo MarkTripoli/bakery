@@ -1,3 +1,5 @@
+import { writeFile, chmod } from "node:fs/promises";
+
 /**
  * Stub launchers for the probe's server-side tests (#437 slice 2).
  *
@@ -57,7 +59,7 @@ export async function writeStub(
       : `printf '%s' '${answer}'`;
   const selfTestBranch = branch(options.selfTest ?? SEALED);
   const filesystemBranch = branch(options.filesystem ?? READ_ONLY);
-  await Deno.writeTextFile(
+  await writeFile(
     path,
     `#!/bin/sh
 # Every stub reads its request first: the server sends a self-test frame before
@@ -79,6 +81,6 @@ ${options.probe.split("\n").map((line) => `    ${line}`).join("\n")}
 esac
 `,
   );
-  await Deno.chmod(path, 0o755);
+  await chmod(path, 0o755);
   return path;
 }

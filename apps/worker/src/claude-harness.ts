@@ -1471,6 +1471,13 @@ async function executeClaudeHarness(
     );
     if (mismatch) return mismatch;
   }
+  restore.secrets = [
+    assignment.leaseToken,
+    ...(assignment.sessionCredential === undefined
+      ? []
+      : [assignment.sessionCredential]),
+    ...(options.redactionSecrets ?? []),
+  ];
   await recordHarnessRestoreTarget(
     restore,
     worktree,
@@ -1482,7 +1489,7 @@ async function executeClaudeHarness(
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
-    : `bakery: plan artifact ${planArtifact}`;
+    : `chore: apply bakery plan ${planArtifact}`;
   const parser = new ClaudeStreamParser(options.eventRecorder);
   const resumeCheckpoint = matchingClaudeResumeCheckpoint(
     assignment,
@@ -1515,6 +1522,7 @@ async function executeClaudeHarness(
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
+    restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...claudeChildEnvironment(config, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
@@ -1711,6 +1719,7 @@ async function executeClaudeHarness(
       ...credentialSecrets,
       ...refreshedSecrets,
     ];
+    restore.secrets = patchSecrets;
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1725,7 +1734,10 @@ async function executeClaudeHarness(
       commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CLAUDE_HARNESS",
+      requireChanges: repair === undefined,
       secrets: patchSecrets,
+      restoreTarget: restore,
+      restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
       faultTitle: "The Claude Code harness could not complete the bounded task",
     });
     if ("status" in publication) {
@@ -2335,6 +2347,7 @@ export function createClaudeHarnessExecutor(
           (restore) =>
             executeClaudeHarness(assignment, signal, output, options, restore),
           guard?.stateDir,
+          { jobId: assignment.jobId, fence: assignment.fence },
         ).finally(harnessBusy.release);
       });
     },

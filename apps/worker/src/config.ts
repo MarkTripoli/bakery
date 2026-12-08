@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import process from "node:process";
 import {
   harnessCapability,
@@ -242,6 +242,45 @@ function programCandidates(
       directory.startsWith("/") && !directory.includes(",")
     )
     .map((directory) => join(directory, program));
+}
+
+function codexRuntimeReadPaths(executable: string): string[] {
+  const directory = dirname(executable);
+  const paths = [
+    join(directory, "codex-code-mode-host"),
+    join(directory, "../codex-path"),
+    join(directory, "../codex-resources"),
+  ];
+  try {
+    if (lstatSync(executable).isSymbolicLink()) {
+      const realExecutable = realpathSync(executable);
+      paths.push(
+        realExecutable,
+        join(dirname(realExecutable), "codex-code-mode-host"),
+        join(dirname(realExecutable), "../codex-path"),
+        join(dirname(realExecutable), "../codex-resources"),
+      );
+    }
+  } catch {
+    return paths;
+  }
+  return paths;
+}
+
+function codexExecutableCandidates(
+  env: Record<string, string | undefined>,
+): string[] {
+  const candidates = programCandidates(env.PATH, "codex");
+  const configured = env.BAKERY_CODEX_HARNESS_EXECUTABLE?.trim();
+  if (!configured) return candidates;
+  return [
+    ...new Set([
+      ...candidates,
+      ...(configured.startsWith("/")
+        ? [configured]
+        : programCandidates(env.PATH, configured)),
+    ]),
+  ];
 }
 
 export function installedPath(
@@ -838,6 +877,12 @@ export function readWorkerLaunchPermissions(
     ...autodetectableAgents(env).flatMap((agent) =>
       programCandidates(env.PATH, agent.program)
     ),
+    ...((autodetectableAgents(env).some((agent) => agent.prefix === "CODEX") ||
+        env.BAKERY_CODEX_HARNESS?.trim() === "1")
+      ? codexExecutableCandidates(env).filter(isRunnableFile).flatMap(
+        codexRuntimeReadPaths,
+      )
+      : []),
     ...(claudeAuthSource ? [claudeAuthSource] : []),
     ...(piAgentSource ? [piAgentSource] : []),
     ...(codexAuthSource ? [codexAuthSource] : []),

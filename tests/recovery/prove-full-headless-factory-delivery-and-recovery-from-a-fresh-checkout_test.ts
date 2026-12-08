@@ -352,7 +352,7 @@ Deno.test("a restore through the launcher is verified only while the restore fen
     const setName = "20261122T000000Z-recovery-launcher";
     try {
       let health: ReturnType<typeof startPointerHealth> | undefined;
-      const fence = `deno run -A ${
+      const fence = `node --experimental-transform-types --no-warnings ${
         JSON.stringify(join(REPO, "tests/helpers/recovery-launcher-fence.ts"))
       } ${JSON.stringify(adminDatabaseUrl())} ${setName} > /dev/null`;
       await withLauncherSandbox(

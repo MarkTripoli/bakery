@@ -1,5 +1,5 @@
 {
-  "revision": "e8eadac516d978abf92e4779aaa1021084d61d2c5db557b16849219b4a27e4cc",
+  "revision": "6318823b9cd64803b1de1f4e6b8c5353222ede6aa5f93cb0dd51c20c98882189",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -23164,6 +23164,134 @@
         "--space-4",
         "--step-title",
         "--step-title-leading",
+        "--step-weight-medium"
+      ],
+      "paperAbsentReason": "Approved 2026-12-07 redesign (#1487) replaces Paper for this component."
+    },
+    {
+      "id": "ui.sidePanel",
+      "name": "SidePanel",
+      "description": "A side panel the person resizes by dragging or with the keyboard, and minimizes.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/SidePanel",
+      "usage": {
+        "whenToUse": "Hold navigation or detail beside the work, at a width the person chooses.",
+        "whenNotToUse": "Do not use for the main content or for a dialog.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "open",
+        "minimized"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "pane",
+        "rail",
+        "sheet"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Open, narrowest, widest and minimized panels, one marked as needing the person.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "open",
+            "minimized"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.sidePanel.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.sidePanel.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.sidePanel.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Enter/Space activates (native button)"
+        ],
+        "notes": "The handle is a focusable separator with its value and limits; arrows resize, Home and End reach the limits, Enter minimizes."
+      },
+      "tokens": [
+        "--border-default",
+        "--brand-line",
+        "--corner-lg",
+        "--frost",
+        "--orange",
+        "--radius-circle",
+        "--radius-pill",
+        "--sidebar",
+        "--sidebar-border",
+        "--sidebar-foreground",
+        "--space-0",
+        "--space-1",
+        "--space-2",
+        "--space-4",
+        "--step-title",
         "--step-weight-medium"
       ],
       "paperAbsentReason": "Approved 2026-12-07 redesign (#1487) replaces Paper for this component."

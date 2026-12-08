@@ -77,6 +77,27 @@ export function assignedAgentSessionSql(jobAlias: string): string {
     order by assigned_session.created_at asc, assigned_session.id asc
     limit 1)`;
 }
+
+export function claimableRunStepSql(jobAlias: string): string {
+  return `exists (
+    select 1
+      from bakery.run_steps candidate_step
+      join bakery.workflow_runs candidate_run
+        on candidate_run.organization_id = candidate_step.organization_id
+       and candidate_run.id = candidate_step.run_id
+      join bakery.tasks candidate_task
+        on candidate_task.organization_id = candidate_run.organization_id
+       and candidate_task.id = candidate_run.task_id
+     where candidate_step.organization_id = ${jobAlias}.organization_id
+       and candidate_step.id = ${jobAlias}.run_step_id
+       and candidate_run.status not in
+         ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
+       and candidate_step.status not in
+         ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
+       and candidate_task.status not in ('completed', 'failed', 'canceled')
+       and candidate_task.current_run_id = candidate_run.id
+  )`;
+}
 export {
   DEFAULT_LEASE_SECONDS,
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
@@ -273,7 +294,7 @@ function claimHostFromRow(host: WorkerIdentity["host"]): ClaimHost {
   };
 }
 
-function requiresModel(requirements: unknown): boolean {
+export function requiresModel(requirements: unknown): boolean {
   const capabilities = Array.isArray(requirements)
     ? requirements
     : requirements !== null && typeof requirements === "object"
@@ -535,24 +556,7 @@ export function createClaimsRepository(
          )
          and (
            jobs.run_step_id is null
-           or exists (
-             select 1
-               from bakery.run_steps candidate_step
-               join bakery.workflow_runs candidate_run
-                 on candidate_run.organization_id = candidate_step.organization_id
-                and candidate_run.id = candidate_step.run_id
-               join bakery.tasks candidate_task
-                 on candidate_task.organization_id = candidate_run.organization_id
-                and candidate_task.id = candidate_run.task_id
-              where candidate_step.organization_id = jobs.organization_id
-                and candidate_step.id = jobs.run_step_id
-                and candidate_run.status not in
-                  ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
-                and candidate_step.status not in
-                  ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
-                and candidate_task.status not in ('completed', 'failed', 'canceled')
-                and candidate_task.current_run_id = candidate_run.id
-           )
+           or ${claimableRunStepSql("jobs")}
          )
          and not exists (
            select 1
