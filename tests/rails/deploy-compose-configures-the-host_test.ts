@@ -42,7 +42,7 @@ async function composeArgs(
     assertEquals(output.code, 0, stderr);
     assertEquals(
       stderr.includes(
-        `sudo apparmor_parser -r ${repository}/infra/exec-boundary/apparmor/bakery-server`,
+        `sudo install -m 0644 ${repository}/infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server`,
       ),
       restriction?.trim() === "1",
     );

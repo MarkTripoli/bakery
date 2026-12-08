@@ -76,23 +76,30 @@ export async function readJobKeyScope(
             job.billing->>'provider' as provider,
             job.billing->>'billingRoute' as "billingRoute",
             run.application_id as "applicationId",
-            run.requested_by as "requestedBy",
+            coalesce(run.requested_by, trigger.author_id) as "requestedBy",
             coalesce(
               membership.status = 'active' and requester.disabled_at is null,
               false
             ) as "requesterActive"
        from bakery.jobs as job
-       join bakery.run_steps as step
+       left join bakery.run_steps as step
          on step.organization_id = job.organization_id
         and step.id = job.run_step_id
-       join bakery.workflow_runs as run
+       left join bakery.workflow_runs as run
          on run.organization_id = step.organization_id
         and run.id = step.run_id
+       left join bakery.conversation_turns as turn
+         on turn.organization_id = job.organization_id
+        and turn.id = job.conversation_turn_id
+       left join bakery.messages as trigger
+         on trigger.organization_id = turn.organization_id
+        and trigger.conversation_id = turn.conversation_id
+        and trigger.id = turn.trigger_message_id
        left join bakery.principals as requester
-         on requester.id = run.requested_by
+         on requester.id = coalesce(run.requested_by, trigger.author_id)
        left join bakery.organization_memberships as membership
          on membership.organization_id = job.organization_id
-        and membership.principal_id = run.requested_by
+        and membership.principal_id = coalesce(run.requested_by, trigger.author_id)
       where job.organization_id = $1 and job.id = $2`,
     [organizationId, jobId],
   );
@@ -218,7 +225,24 @@ export async function permittedAccountPlacement(
     ],
   );
   const lowest = placements.rows[0];
-  if (lowest === undefined) return { ok: true, placementId: null };
+  if (lowest === undefined) {
+    if (!job.requesterActive) {
+      return { ok: false, reason: "no_permitted_account" };
+    }
+    const owner = await transaction.query<{ principalId: string }>(
+      `select principal_id as "principalId"
+         from bakery.worker_enrollments
+        where organization_id = $1
+          and worker_host_id = $2
+          and consumed_at is not null
+        order by consumed_at asc, id asc
+        limit 1`,
+      [organizationId, workerHostId],
+    );
+    return owner.rows[0]?.principalId === job.requestedBy
+      ? { ok: true, placementId: null }
+      : { ok: false, reason: "no_permitted_account" };
+  }
   if (!lowest.permitted || !job.requesterActive) {
     return { ok: false, reason: "no_permitted_account" };
   }
