@@ -246,7 +246,9 @@ never needs to be stored.
 
 The workflow `.github/workflows/release.yml` runs on a `v*` tag in two jobs.
 The `build` job can only read the repository: it stops unless the tagged commit
-is on `main`, bakes the config, builds the bootstrap and the linux-x64 worker,
+is on `main`, bakes the config, builds the bootstrap and the Linux worker,
+which it publishes under both the linux-x64 and linux-arm64 names because the
+payload is only JavaScript and shell,
 records one digest over the built files and saves them to the Actions cache.
 The `release` job, the only one in the `release` environment and the only one
 with write rights, restores those files, stops unless they match that digest,
@@ -257,6 +259,11 @@ the release; a version with a hyphen is published as a prerelease. Anyone can
 check a file with `gh attestation verify <file> --repo MarkTripoli/bakery`; the
 attestation proves where a file was built, and the manifest signature is what
 the bootstrap trusts.
+
+A signed manifest is valid for 90 days from the moment it is signed
+(`MANIFEST_VALID_DAYS`). After that the bootstrap refuses to download that
+release and says it is too old; workers already installed keep running. Cut a
+new tag before the 90 days are up, so there is always a release that installs.
 
 Before the signing secret is added, the owner must set up two protections in the
 repository settings, because naming an environment in a workflow does not
@@ -290,6 +297,13 @@ Node.js it runs with as `BAKERY_NODE` in the service settings, and on Linux it
 stops before adding the service when the `bakery-worker` account cannot run that
 file.
 
+On Linux `link` also stops before adding the service, and says which one is
+missing, unless the machine has systemd 254 or newer, has Bubblewrap at
+`/usr/bin/bwrap`, and lets the `bakery-worker` account create user namespaces
+with both `bwrap` and `unshare`. Where AppArmor restricts unprivileged user
+namespaces (`kernel.apparmor_restrict_unprivileged_userns` is 1), those two
+programs need a profile that allows `userns`.
+
 Otherwise the launcher unpacks the payload into
 `.bakery-worker-<payload sha256>` beside itself, or under
 `$XDG_CACHE_HOME/bakery-worker` (default `~/.cache`) when its own folder is not
@@ -307,7 +321,8 @@ launcher sets `BAKERY_WORKER_CGROUP_ROOT` to the unit's control group and hands
 it the memory and process controllers. It then sets `BAKERY_VERSION` to the
 release it was built from, puts the chosen Node first on `PATH` and runs the
 bundled `run-worker.sh` with the same arguments. It uses no network. The unit
-does not restart on exit 65, 69 or 73, which a restart cannot fix.
+does not restart on exit 65, 69, 73 or 78 (the control group could not be set
+up), which a restart cannot fix.
 
 The bootstrap file `bakery-worker-bootstrap-<release>.mjs` is the fresh-machine
 entry. `node bakery-worker-bootstrap-<release>.mjs link --server <url>`
