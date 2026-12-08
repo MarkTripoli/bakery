@@ -303,8 +303,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -707,8 +705,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -1065,8 +1061,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -1213,8 +1207,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -1311,8 +1303,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -1361,8 +1351,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false, filter: "blob:none" }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -1457,8 +1445,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false, filter: "blob:none" }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -1608,8 +1594,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false, filter: "blob:none" }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -1759,8 +1743,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false, filter: "blob:none" }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -1910,8 +1892,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false, filter: "blob:none" }
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -2062,8 +2042,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -2255,8 +2233,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -2456,8 +2432,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
@@ -2820,14 +2794,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
-        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version-file: .tool-versions }
+        with: { node-version-file: .tool-versions, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Validate documentation XML and metadata
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/validate-docs.ts
       - name: Test documentation routing classifier
-        run: deno test --allow-read --allow-run --allow-env tests/unit/ci-docs-routing_test.ts
+        run: pnpm test:unit tests/unit/ci-docs-routing_test.ts
 
   aggregate:
     name: required / full-stack aggregate
