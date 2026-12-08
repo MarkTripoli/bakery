@@ -832,11 +832,18 @@ async function rescueHarnessWorktree(
  */
 export async function restoreHarnessWorktree(
   target: HarnessRestoreTarget,
+  dependencies: {
+    readonly rescue?: typeof rescueHarnessWorktree;
+    readonly restoreStep?: typeof runRestoreStep;
+  } = {},
 ): Promise<string | null> {
   if (!target.worktree || !target.baseSha) return null;
-  const rescuedRef = await rescueHarnessWorktree(target);
+  const rescuedRef = await (dependencies.rescue ?? rescueHarnessWorktree)(
+    target,
+  )
+    .catch(() => null);
   for (const args of [["reset", "--hard", target.baseSha], ["clean", "-fd"]]) {
-    await runRestoreStep(target.worktree, args);
+    await (dependencies.restoreStep ?? runRestoreStep)(target.worktree, args);
   }
   return rescuedRef;
 }
@@ -927,7 +934,7 @@ export function harnessRestoreMarkerPath(
 async function readHarnessRestoreMarker(
   stateDir: string,
   repository: string,
-): Promise<{ worktree: string; baseSha: string } | null> {
+): Promise<HarnessRestoreTarget | null> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(
@@ -940,12 +947,17 @@ async function readHarnessRestoreMarker(
     return null;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const { worktree, baseSha } = parsed as Record<string, unknown>;
+  const { worktree, baseSha, jobId, fence } = parsed as Record<string, unknown>;
   if (
     typeof worktree !== "string" || worktree.length === 0 ||
     typeof baseSha !== "string" || !HARNESS_BASE_SHA.test(baseSha)
   ) return null;
-  return { worktree, baseSha };
+  return {
+    worktree,
+    baseSha,
+    ...(typeof jobId === "string" && jobId.length > 0 ? { jobId } : {}),
+    ...(typeof fence === "string" && fence.length > 0 ? { fence } : {}),
+  };
 }
 
 async function clearHarnessRestoreMarker(
@@ -975,7 +987,12 @@ export async function recordHarnessRestoreTarget(
     try {
       await writeFile(
         temporary,
-        JSON.stringify({ worktree, baseSha }),
+        JSON.stringify({
+          worktree,
+          baseSha,
+          ...(target.jobId ? { jobId: target.jobId } : {}),
+          ...(target.fence ? { fence: target.fence } : {}),
+        }),
         { mode: 0o600 },
       );
       await rename(temporary, path);
@@ -1179,8 +1196,12 @@ export async function withHarnessRestore(
       typeof outcome.fault === "object" && outcome.fault !== null &&
       !Array.isArray(outcome.fault) && typeof outcome.fault.detail === "string"
     ) {
-      outcome.fault.detail =
-        `${outcome.fault.detail} Recover work from ${rescuedRef}.`;
+      outcome.fault.detail = `${
+        outcome.fault.detail.slice(
+          0,
+          Math.max(0, 2_000 - ` Recover work from ${rescuedRef}.`.length),
+        )
+      } Recover work from ${rescuedRef}.`;
     }
     if (
       stateDir && target.worktree &&
