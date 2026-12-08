@@ -130,12 +130,6 @@ async function readWithin(
   }
 }
 
-/**
- * Prepares a download of one file from the fixed origin. Nothing is requested
- * until the returned function is called and its iterable is read; the request
- * carries no credentials, asks for no encoding, and follows no redirect off the
- * origin.
- */
 export function boundedDownload(
   options: DownloadOptions,
 ): () => AsyncIterable<Uint8Array> {
