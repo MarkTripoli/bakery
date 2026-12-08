@@ -111,6 +111,13 @@ export async function mockUserPreferences(
           (record as Record<string, unknown>)[key] = body[key];
         }
       }
+      const changed = (body.panes ?? []) as MockUserPreferences["panes"];
+      record.panes = [
+        ...record.panes.filter((kept) =>
+          !changed.some((next) => next.pane === kept.pane)
+        ),
+        ...changed,
+      ];
       record.casVersion += 1;
       record.id ??= "00000000-0000-4000-8000-0000000000aa";
     }
