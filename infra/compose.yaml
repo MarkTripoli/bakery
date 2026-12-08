@@ -418,6 +418,7 @@ services:
       retries: 30
 
   dispatcher:
+    restart: unless-stopped
     pull_policy: build
     build:
       context: ..

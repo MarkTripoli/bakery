@@ -21,4 +21,10 @@ test("compose starts the dispatcher after the server is healthy", async () => {
   assert(dispatcher.includes("scripts/run-dispatch.ts"));
   assert(dispatcher.includes("condition: service_healthy"));
   assert(!/^ {4}ports:/m.test(dispatcher));
+  assert(dispatcher.includes("restart: unless-stopped"));
+});
+
+test("the default development stack starts the dispatcher", async () => {
+  const script = await readFile("scripts/dev/compose-up.sh", "utf8");
+  assert(/services=\([^)]*\bdispatcher\b[^)]*\)/.test(script));
 });
