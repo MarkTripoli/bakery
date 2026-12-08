@@ -159,6 +159,12 @@
   color: var(--cmd-muted);
   cursor: not-allowed;
 }
+@media (pointer: coarse) {
+  .ui-command input,
+  .ui-command button {
+    min-block-size: var(--target-coarse);
+  }
+}
 .ui-command__shortcut {
   background: var(--cmd-key);
   border-radius: var(--radius-sm);
@@ -422,12 +428,13 @@
 .ui-badge {
   align-items: center;
   background: var(--bg-subtle);
-  block-size: var(--space-5);
+  block-size: fit-content;
   border-radius: var(--radius-pill);
   color: var(--ink-secondary);
   display: inline-flex;
   font: var(--text-caption);
   gap: var(--space-1);
+  min-block-size: var(--space-5);
   padding: var(--space-0) var(--space-2);
   white-space: nowrap;
 }
@@ -1510,9 +1517,20 @@
   gap: var(--space-1);
   min-inline-size: 0;
 }
+.ui-access-card {
+  box-sizing: border-box;
+  container: ui-access-card / inline-size;
+  inline-size: 100%;
+}
+@container ui-access-card (max-width: 200px) {
+  .ui-access-card > * {
+    hyphens: auto;
+  }
+}
 .ui-access-card__title,
-.ui-access-card__description {
-  overflow-wrap: anywhere;
+.ui-access-card__description,
+.ui-access-card .ui-button {
+  overflow-wrap: break-word;
 }
 .ui-access-card__title {
   font: var(--text-list);
@@ -1526,7 +1544,7 @@
 }
 .ui-access-card .ui-badge {
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: normal;
 }
 .ui-access-card .ui-inline {

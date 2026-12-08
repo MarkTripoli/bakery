@@ -3,7 +3,7 @@ import {
   assertEquals,
   assertFalse,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   chmod,
@@ -24,6 +24,8 @@ import {
   runBootstrap,
   type ServiceState,
 } from "../../packages/worker-bootstrap/src/index.ts";
+import { makeTempFile } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 // #18, last slice (AC1 and AC2 through the one entry point): setup installs the
 // named signed release and then pairs; a rerun creates nothing new; every
@@ -133,7 +135,7 @@ async function tempRoot(): Promise<string> {
 }
 
 async function codeFile(): Promise<string> {
-  const path = await Deno.makeTempFile({ prefix: "code-" });
+  const path = await makeTempFile({ prefix: "code-" });
   await writeFile(path, `${SECRET}\n`, { mode: 0o600 });
   return path;
 }
@@ -257,7 +259,7 @@ const setupArgs = (file: string, extra: string[] = []) => [
   ...extra,
 ];
 
-Deno.test("setup --release installs the signed release, confirms, then pairs, and the code never leaves its file", async () => {
+test("setup --release installs the signed release, confirms, then pairs, and the code never leaves its file", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -304,7 +306,7 @@ Deno.test("setup --release installs the signed release, confirms, then pairs, an
   }
 });
 
-Deno.test("a rerun of the same setup changes nothing and creates nothing: no second install, no second pairing, no second question", async () => {
+test("a rerun of the same setup changes nothing and creates nothing: no second install, no second pairing, no second question", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -335,7 +337,7 @@ Deno.test("a rerun of the same setup changes nothing and creates nothing: no sec
   }
 });
 
-Deno.test("a second organization, a second setup, or a different release without consent changes nothing in a paired root", async () => {
+test("a second organization, a second setup, or a different release without consent changes nothing in a paired root", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -406,7 +408,7 @@ Deno.test("a second organization, a second setup, or a different release without
   }
 });
 
-Deno.test("every way the install can fail ends with exit 2, one fixed sentence, a root exactly as it was, and no pairing", async () => {
+test("every way the install can fail ends with exit 2, one fixed sentence, a root exactly as it was, and no pairing", async () => {
   const cases: [
     string,
     Partial<World>,
@@ -503,7 +505,7 @@ Deno.test("every way the install can fail ends with exit 2, one fixed sentence, 
   }
 });
 
-Deno.test("declining at the confirmation keeps the verified install and pairs nothing", async () => {
+test("declining at the confirmation keeps the verified install and pairs nothing", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -521,7 +523,7 @@ Deno.test("declining at the confirmation keeps the verified install and pairs no
   }
 });
 
-Deno.test("setup without a release needs the worker installed already; pair takes no release; a code on the command line is refused", async () => {
+test("setup without a release needs the worker installed already; pair takes no release; a code on the command line is refused", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -567,7 +569,7 @@ Deno.test("setup without a release needs the worker installed already; pair take
   }
 });
 
-Deno.test("an unknown command, no command, and a range for a release say so and do nothing", async () => {
+test("an unknown command, no command, and a range for a release say so and do nothing", async () => {
   const root = await tempRoot();
   try {
     for (
@@ -591,7 +593,7 @@ Deno.test("an unknown command, no command, and a range for a release say so and 
   }
 });
 
-Deno.test("status, doctor and drain run through the same entry and read what setup left", async () => {
+test("status, doctor and drain run through the same entry and read what setup left", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -624,7 +626,7 @@ Deno.test("status, doctor and drain run through the same entry and read what set
   }
 });
 
-Deno.test("plan prints every change and every definition for the machine that was paired, and writes nothing", async () => {
+test("plan prints every change and every definition for the machine that was paired, and writes nothing", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -681,7 +683,7 @@ Deno.test("plan prints every change and every definition for the machine that wa
   }
 });
 
-Deno.test("plan refuses what it cannot plan safely: not paired, another system, the setup code as a setting, a bad account, a record that cannot be shown", async () => {
+test("plan refuses what it cannot plan safely: not paired, another system, the setup code as a setting, a bad account, a record that cannot be shown", async () => {
   const root = await tempRoot();
   try {
     const none = harness(root, world());
@@ -755,7 +757,7 @@ Deno.test("plan refuses what it cannot plan safely: not paired, another system, 
   }
 });
 
-Deno.test("plan never runs the worker as root or as a system account, and what pairing fixed cannot be replaced", async () => {
+test("plan never runs the worker as root or as a system account, and what pairing fixed cannot be replaced", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();
@@ -886,7 +888,7 @@ Deno.test("plan never runs the worker as root or as a system account, and what p
   }
 });
 
-Deno.test("plan for a Mac names the LaunchAgent under the user's home and needs an account; it never needs an administrator", async () => {
+test("plan for a Mac names the LaunchAgent under the user's home and needs an account; it never needs an administrator", async () => {
   const root = await tempRoot();
   try {
     const file = await codeFile();

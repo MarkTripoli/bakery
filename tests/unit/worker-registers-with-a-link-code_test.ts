@@ -1,14 +1,16 @@
 // The worker sends a one-paste link code (#70) in its own field, and a long
 // enrollment token as before; the two never share a field.
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { ensureRegistration } from "../../apps/worker/src/registration-enrollment.ts";
 import type { WorkerConfig } from "../../apps/worker/src/config.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import type { RegistrationStore } from "../../apps/worker/src/registration-store.ts";
 import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 async function registerWith(enrollmentToken: string) {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-link-worker-" });
+  const stateDir = await makeTempDir({ prefix: "bakery-link-worker-" });
   const sent: Record<string, unknown>[] = [];
   const store = {
     load: () => Promise.resolve(null),
@@ -56,7 +58,7 @@ async function registerWith(enrollmentToken: string) {
   return sent[0]!;
 }
 
-Deno.test("a link code goes in linkCode, never enrollmentToken", async () => {
+test("a link code goes in linkCode, never enrollmentToken", async () => {
   for (const code of ["K7QM-2XPD", "k7qm2xpd"]) {
     const body = await registerWith(code);
     assertEquals(body.linkCode, code);
@@ -64,14 +66,14 @@ Deno.test("a link code goes in linkCode, never enrollmentToken", async () => {
   }
 });
 
-Deno.test("a long enrollment token goes in enrollmentToken as before", async () => {
+test("a long enrollment token goes in enrollmentToken as before", async () => {
   const token = "b3J0LXRva2VuLWZvci10aGUtd29ya2VyLWVucm9sbG1lbnQtMDE";
   const body = await registerWith(token);
   assertEquals(body.enrollmentToken, token);
   assertEquals("linkCode" in body, false);
 });
 
-Deno.test("a code with a confusable letter is not taken for a link code", async () => {
+test("a code with a confusable letter is not taken for a link code", async () => {
   const body = await registerWith("K7QM-2XP0");
   assertEquals(body.enrollmentToken, "K7QM-2XP0");
   assertEquals("linkCode" in body, false);

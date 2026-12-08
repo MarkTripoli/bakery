@@ -65,7 +65,7 @@ export async function waitForSuppressedWakeupWithinLease(
       Date.now() >= deadline &&
       pendingOutbox >= 1 &&
       lastState.steps[0]?.status === "completed" &&
-      lastState.steps[1]?.status === "pending" &&
+      lastState.steps.length === 1 &&
       lastState.engineOwnerToken !== null &&
       lastState.engineOwnerLeaseExpiresAt !== null &&
       Date.parse(lastState.engineOwnerLeaseExpiresAt) > Date.now()

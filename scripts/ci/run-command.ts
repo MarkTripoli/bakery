@@ -12,6 +12,7 @@ export type CommandResult = Readonly<{
 
 export type CommandOptions = Readonly<{
   env?: Record<string, string>;
+  cwd?: string | URL;
   stderr?: "pipe" | "inherit";
 }>;
 
@@ -23,6 +24,7 @@ export function runCommand(
   return new Promise((resolve, reject) => {
     const child = spawn(command, [...args], {
       env: options.env,
+      cwd: options.cwd,
       stdio: ["ignore", "pipe", options.stderr ?? "pipe"],
     });
     const stdout: Buffer[] = [];

@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   credentialFieldAccepts,
   credentialFieldDefects,
@@ -22,6 +22,8 @@ import {
 } from "../../packages/integration-sdk/testing.ts";
 import { writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { test } from "node:test";
+import { makeTempDirSync } from "../helpers/temp.ts";
 
 /**
  * Slice 2 ships types and no callers, so these tests are the only thing standing
@@ -45,7 +47,7 @@ const githubManifest: ProviderManifest = {
   }],
 };
 
-Deno.test("a valid manifest parses and a malformed one does not", () => {
+test("a valid manifest parses and a malformed one does not", () => {
   assertEquals(ProviderManifestSchema.safeParse(githubManifest).success, true);
   // A connect kind outside the closed union is refused rather than stored, so a
   // typo cannot become a provider nobody can connect.
@@ -72,7 +74,7 @@ Deno.test("a valid manifest parses and a malformed one does not", () => {
   );
 });
 
-Deno.test("a reserved slug and a mismatched integration id are refused", () => {
+test("a reserved slug and a mismatched integration id are refused", () => {
   const reserved = testManifest({ slug: "settings" });
   assert(
     manifestDefects(reserved).some((defect) => defect.includes("reserved")),
@@ -98,7 +100,7 @@ Deno.test("a reserved slug and a mismatched integration id are refused", () => {
   );
 });
 
-Deno.test("a repeated family or resource kind is a defect, not a silent dedupe", () => {
+test("a repeated family or resource kind is a defect, not a silent dedupe", () => {
   assert(
     manifestDefects({
       ...githubManifest,
@@ -116,7 +118,7 @@ Deno.test("a repeated family or resource kind is a defect, not a silent dedupe",
   );
 });
 
-Deno.test("the credential strategy cannot mint from a slot nothing collects", () => {
+test("the credential strategy cannot mint from a slot nothing collects", () => {
   // A strategy that asks for a secret the manifest never asks a person for would
   // fail at the first mint, in production, on a real connection.
   const impl = testServerImpl(githubManifest, {
@@ -140,7 +142,7 @@ Deno.test("the credential strategy cannot mint from a slot nothing collects", ()
   );
 });
 
-Deno.test("a provider that serves a family must declare a resource kind", () => {
+test("a provider that serves a family must declare a resource kind", () => {
   const manifest: ProviderManifest = { ...githubManifest, resourceKinds: [] };
   const provider = defineServerProvider(manifest, testServerImpl(manifest));
   assert(
@@ -150,7 +152,7 @@ Deno.test("a provider that serves a family must declare a resource kind", () => 
   );
 });
 
-Deno.test("an empty host profile is refused", () => {
+test("an empty host profile is refused", () => {
   const provider = defineServerProvider(
     githubManifest,
     testServerImpl(githubManifest, { hostProfile: "  " }),
@@ -162,7 +164,7 @@ Deno.test("an empty host profile is refused", () => {
   );
 });
 
-Deno.test("defineServerProvider carries the manifest so the host never imports one", () => {
+test("defineServerProvider carries the manifest so the host never imports one", () => {
   const provider = defineServerProvider(
     githubManifest,
     testServerImpl(githubManifest),
@@ -175,7 +177,7 @@ Deno.test("defineServerProvider carries the manifest so the host never imports o
   assert(Object.isFrozen(provider.manifest));
 });
 
-Deno.test("a github-app provider must bring a ConnectStep and others must not", () => {
+test("a github-app provider must bring a ConnectStep and others must not", () => {
   const step = () => null;
   assertEquals(
     webProviderDefects(
@@ -204,7 +206,7 @@ Deno.test("a github-app provider must bring a ConnectStep and others must not", 
   );
 });
 
-Deno.test("credential field formats are shared, not re-implemented per provider", () => {
+test("credential field formats are shared, not re-implemented per provider", () => {
   const text = {
     id: "t",
     labelKey: "k",
@@ -244,7 +246,7 @@ Deno.test("credential field formats are shared, not re-implemented per provider"
   ]);
 });
 
-Deno.test("the ticket refusal vocabulary is closed and keeps today's reason", () => {
+test("the ticket refusal vocabulary is closed and keeps today's reason", () => {
   // Section 12: a GitHub pull request arrives as not_a_ticket, and the lift maps it
   // back to today's reason code. Removing it here would silently change the engine.
   assert(TICKET_ADMISSION_REFUSALS.includes("not_a_ticket"));
@@ -254,7 +256,7 @@ Deno.test("the ticket refusal vocabulary is closed and keeps today's reason", ()
   );
 });
 
-Deno.test("the fake transport records requests and fails on an unqueued one", async () => {
+test("the fake transport records requests and fails on an unqueued one", async () => {
   const transport = fakeTransport([{ body: '{"ok":true}' }]);
   const response = await transport.send({
     method: "GET",
@@ -274,7 +276,7 @@ Deno.test("the fake transport records requests and fails on an unqueued one", as
   );
 });
 
-Deno.test("the fake driver context fixes the clock and can be aborted", () => {
+test("the fake driver context fixes the clock and can be aborted", () => {
   const driver = fakeDriverContext({ now: new Date("2026-05-05T00:00:00Z") });
   assertEquals(driver.ctx.now().toISOString(), "2026-05-05T00:00:00.000Z");
   assertEquals(driver.ctx.signal.aborted, false);
@@ -283,7 +285,7 @@ Deno.test("the fake driver context fixes the clock and can be aborted", () => {
   assertEquals(driver.ctx.signal.aborted, true);
 });
 
-Deno.test("the test manifest defaults to a shape a real provider can have", () => {
+test("the test manifest defaults to a shape a real provider can have", () => {
   const manifest = testManifest();
   assertEquals(manifestDefects(manifest), []);
   assertEquals(ProviderManifestSchema.safeParse(manifest).success, true);
@@ -361,7 +363,7 @@ const TSC_FLAGS = [
 
 /** Compiles a probe against the real SDK and returns its diagnostics. */
 function typecheckProbe(body: string): { ok: boolean; output: string } {
-  const dir = Deno.makeTempDirSync();
+  const dir = makeTempDirSync();
   const file = `${dir}/probe.ts`;
   writeFileSync(
     file,
@@ -382,7 +384,7 @@ function typecheckProbe(body: string): { ok: boolean; output: string } {
   return { ok: result.status === 0, output };
 }
 
-Deno.test("a manifest that claims a family cannot omit its port (QA finding)", () => {
+test("a manifest that claims a family cannot omit its port (QA finding)", () => {
   // An object literal infers `families` as the tuple `["tickets"]`, where the port is
   // required even by the old optional-member shape - so this case does NOT reproduce
   // QA's report on its own. It is kept because it is the shape providers actually
@@ -410,7 +412,7 @@ Deno.test("a manifest that claims a family cannot omit its port (QA finding)", (
   );
 });
 
-Deno.test("a familyless provider cannot smuggle in a family port", () => {
+test("a familyless provider cannot smuggle in a family port", () => {
   const smuggled = typecheckProbe(
     `defineServerProvider({ ...base, families: [] }, { ...common, tickets: ticketsPort });`,
   );
@@ -420,7 +422,7 @@ Deno.test("a familyless provider cannot smuggle in a family port", () => {
   );
 });
 
-Deno.test("the connect arm must match the connect kind", () => {
+test("the connect arm must match the connect kind", () => {
   const wrongArm = typecheckProbe(
     `defineServerProvider({ ...base, families: [] }, { ...common, connect: { begin: () => ({ steps: [] }), complete: () => Promise.resolve({ failure: "x" }) } });`,
   );
@@ -434,7 +436,7 @@ Deno.test("the connect arm must match the connect kind", () => {
   );
 });
 
-Deno.test("a provider with no ingress cannot supply one", () => {
+test("a provider with no ingress cannot supply one", () => {
   const extra = typecheckProbe(
     `defineServerProvider({ ...base, families: [] }, { ...common, ingress: { maxBodyBytes: 10, verify: () => ({ ok: false as const, reason: "signature" as const }), classify: () => ({ kind: "ignored" as const }) } });`,
   );
@@ -455,7 +457,7 @@ Deno.test("a provider with no ingress cannot supply one", () => {
  *
  * Both halves are asserted below, so neither can be silently dropped.
  */
-Deno.test("a wide-annotated manifest requires every port at the type level", () => {
+test("a wide-annotated manifest requires every port at the type level", () => {
   // The safe default: a manifest that MIGHT claim a family must supply the port. This
   // is the arm a familyless value also lands in, which is why the runtime check below
   // exists rather than a cleverer conditional.
@@ -477,7 +479,7 @@ Deno.test("a wide-annotated manifest requires every port at the type level", () 
   );
 });
 
-Deno.test("at runtime a familyless provider with no ports is complete, not refused", () => {
+test("at runtime a familyless provider with no ports is complete, not refused", () => {
   // The must-pass half: the value is known here, so the familyless provider is
   // accepted. Reference behaviour for the runtime rule.
   const manifest: ProviderManifest = { ...testManifest(), families: [] };
@@ -485,7 +487,7 @@ Deno.test("at runtime a familyless provider with no ports is complete, not refus
   assertEquals(serverProviderDefects(provider), []);
 });
 
-Deno.test("at runtime claiming a family without its port is refused", () => {
+test("at runtime claiming a family without its port is refused", () => {
   const manifest: ProviderManifest = {
     ...testManifest(),
     families: ["tickets"],
@@ -501,7 +503,7 @@ Deno.test("at runtime claiming a family without its port is refused", () => {
   );
 });
 
-Deno.test("at runtime supplying a port for an unclaimed family is refused", () => {
+test("at runtime supplying a port for an unclaimed family is refused", () => {
   // The overshoot direction QA warned about: a provider that declares nothing must
   // not quietly carry a port nothing will call.
   const manifest: ProviderManifest = { ...testManifest(), families: [] };
@@ -526,7 +528,7 @@ Deno.test("at runtime supplying a port for an unclaimed family is refused", () =
   );
 });
 
-Deno.test("ticketActions on a provider that does not serve tickets is a defect", () => {
+test("ticketActions on a provider that does not serve tickets is a defect", () => {
   const ref = { id: "acme.issue.comment.create", version: 1 };
   const unserved: ProviderManifest = {
     ...testManifest({ families: [] }),

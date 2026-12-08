@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { readFile, readdir } from "node:fs/promises";
+import { assertEquals } from "../helpers/assert.ts";
 import { extname, join, relative } from "node:path";
+import { test } from "node:test";
 
 const root = new URL("../..", import.meta.url).pathname;
 const productionRoots = ["apps", "packages", "scripts"] as const;
@@ -76,13 +77,13 @@ export function integrationDoorViolations(
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (!skipDirectories.has(entry.name)) {
         files.push(...await sourceFiles(path));
       }
-    } else if (entry.isFile && sourceExtensions.has(extname(entry.name))) {
+    } else if (entry.isFile() && sourceExtensions.has(extname(entry.name))) {
       files.push(path);
     }
   }
@@ -94,7 +95,7 @@ function isTestPath(path: string): boolean {
     /[._]test\.[cm]?[jt]sx?$/.test(path);
 }
 
-Deno.test("integration handler invoke is only called by the effect ledger door", async () => {
+test("integration handler invoke is only called by the effect ledger door", async () => {
   const violations: string[] = [];
   let scanned = 0;
   for (const directory of productionRoots) {
@@ -114,7 +115,7 @@ Deno.test("integration handler invoke is only called by the effect ledger door",
   assertEquals(violations, []);
 });
 
-Deno.test("door files still contain the handler invoke the rail allows", async () => {
+test("door files still contain the handler invoke the rail allows", async () => {
   for (const path of doorFiles) {
     const source = await readFile(join(root, path), "utf8");
     assertEquals(
@@ -125,7 +126,7 @@ Deno.test("door files still contain the handler invoke the rail allows", async (
   }
 });
 
-Deno.test("door rail flags synthetic bypasses and allows the door", () => {
+test("door rail flags synthetic bypasses and allows the door", () => {
   const bypasses = [
     "await action.handler.invoke(ctx, args);",
     "const {handler}=action; handler.invoke(ctx, a);",

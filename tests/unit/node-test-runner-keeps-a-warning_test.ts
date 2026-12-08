@@ -1,9 +1,11 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
-Deno.test("a warning from a passing file reaches the log at the start of a line", async () => {
-  const dir = await Deno.makeTempDir();
+test("a warning from a passing file reaches the log at the start of a line", async () => {
+  const dir = await makeTempDir();
   try {
     await writeFile(
       `${dir}/warns_test.mjs`,

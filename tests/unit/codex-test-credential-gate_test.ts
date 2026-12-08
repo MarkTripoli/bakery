@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   CODEX_TEST_AUTH_DIR_ENV,
@@ -16,6 +16,8 @@ import {
 } from "node:fs/promises";
 import process from "node:process";
 import { statSync } from "node:fs";
+import { makeTempDir, makeTempFile } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 // These cases must never consult the real account: a gate that finds the real
 // home would look at the real ~/.codex path. They use a neutral fake home unless
@@ -50,7 +52,7 @@ const reader = (env: Env) => (name: string) => env[name];
 
 /** A pretend operator: HOME with a login, and every variable that could point at it. */
 async function sentinelOperator() {
-  const home = await Deno.makeTempDir({ prefix: "bakery-sentinel-home-" });
+  const home = await makeTempDir({ prefix: "bakery-sentinel-home-" });
   const login = join(home, ".codex");
   await mkdir(login);
   await writeFile(join(login, "auth.json"), "SENTINEL-DO-NOT-READ");
@@ -64,7 +66,7 @@ async function sentinelOperator() {
 
 /** A dedicated test credential directory: absolute, existing, holding auth.json. */
 async function dedicatedDirectory() {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-dedicated-codex-" });
+  const dir = await makeTempDir({ prefix: "bakery-dedicated-codex-" });
   await writeFile(join(dir, "auth.json"), "{}");
   return dir;
 }
@@ -82,7 +84,7 @@ function spyProbe(result: string | true = true) {
 
 const EXECUTABLE = "codex";
 
-Deno.test("without the opt-in nothing resolves the operator's login: the gate skips and probes nothing", async () => {
+test("without the opt-in nothing resolves the operator's login: the gate skips and probes nothing", async () => {
   const operator = await sentinelOperator();
   try {
     // Every variable that points at the login is set, and none is an opt-in.
@@ -126,7 +128,7 @@ Deno.test("without the opt-in nothing resolves the operator's login: the gate sk
   }
 });
 
-Deno.test("the old variables are no opt-in, even when they name a perfectly good dedicated directory", async () => {
+test("the old variables are no opt-in, even when they name a perfectly good dedicated directory", async () => {
   // This is the case where a fallback would actually run the cases: the
   // directory is not the operator's login, so only the missing opt-in stops it.
   const other = await dedicatedDirectory();
@@ -155,7 +157,7 @@ Deno.test("the old variables are no opt-in, even when they name a perfectly good
   }
 });
 
-Deno.test("an opt-in that is the operator's own login, or inside it, is refused", async () => {
+test("an opt-in that is the operator's own login, or inside it, is refused", async () => {
   const operator = await sentinelOperator();
   const inside = join(operator.login, "profiles");
   await mkdir(inside);
@@ -199,9 +201,9 @@ Deno.test("an opt-in that is the operator's own login, or inside it, is refused"
   }
 });
 
-Deno.test("an opt-in must be an absolute existing directory that holds auth.json", async () => {
-  const empty = await Deno.makeTempDir({ prefix: "bakery-empty-codex-" });
-  const file = await Deno.makeTempFile({ prefix: "bakery-not-a-dir-" });
+test("an opt-in must be an absolute existing directory that holds auth.json", async () => {
+  const empty = await makeTempDir({ prefix: "bakery-empty-codex-" });
+  const file = await makeTempFile({ prefix: "bakery-not-a-dir-" });
   const here = await dedicatedDirectory();
   const cwd = process.cwd();
   try {
@@ -257,7 +259,7 @@ Deno.test("an opt-in must be an absolute existing directory that holds auth.json
   }
 });
 
-Deno.test("a dedicated directory is probed with HOME and CODEX_HOME pointed at it, and is the only source used", async () => {
+test("a dedicated directory is probed with HOME and CODEX_HOME pointed at it, and is the only source used", async () => {
   const operator = await sentinelOperator();
   const dedicated = await dedicatedDirectory();
   try {
@@ -287,11 +289,11 @@ Deno.test("a dedicated directory is probed with HOME and CODEX_HOME pointed at i
 
 // --- QA round 1: a link to the operator's login file is the operator's login
 
-Deno.test("an auth.json that links to the operator's own login file is refused, however it is linked", async () => {
+test("an auth.json that links to the operator's own login file is refused, however it is linked", async () => {
   const operator = await sentinelOperator();
   // A second login the operator could have named through CODEX_HOME or
   // BAKERY_CODEX_AUTH_SOURCE_DIR instead of HOME.
-  const elsewhere = await Deno.makeTempDir({ prefix: "bakery-other-login-" });
+  const elsewhere = await makeTempDir({ prefix: "bakery-other-login-" });
   await writeFile(join(elsewhere, "auth.json"), "OTHER-LOGIN");
   const made: string[] = [];
   try {
@@ -321,7 +323,7 @@ Deno.test("an auth.json that links to the operator's own login file is refused, 
     ];
     for (const target of targets) {
       for (const [how, link] of linkers) {
-        const dir = await Deno.makeTempDir({ prefix: "bakery-linked-codex-" });
+        const dir = await makeTempDir({ prefix: "bakery-linked-codex-" });
         made.push(dir);
         await link(target.file, join(dir, "auth.json"));
         const spy = spyProbe();
@@ -350,8 +352,8 @@ Deno.test("an auth.json that links to the operator's own login file is refused, 
   }
 });
 
-Deno.test("any auth.json that is a link or has more than one link is refused, the operator's or not", async () => {
-  const other = await Deno.makeTempDir({ prefix: "bakery-unrelated-" });
+test("any auth.json that is a link or has more than one link is refused, the operator's or not", async () => {
+  const other = await makeTempDir({ prefix: "bakery-unrelated-" });
   await writeFile(join(other, "unrelated.json"), "{}");
   const made: string[] = [];
   try {
@@ -367,7 +369,7 @@ Deno.test("any auth.json that is a link or has more than one link is refused, th
         ],
       ] as [string, (at: string) => Promise<void>][]
     ) {
-      const dir = await Deno.makeTempDir({ prefix: "bakery-linked-codex-" });
+      const dir = await makeTempDir({ prefix: "bakery-linked-codex-" });
       made.push(dir);
       await link(join(dir, "auth.json"));
       const spy = spyProbe();
@@ -382,7 +384,7 @@ Deno.test("any auth.json that is a link or has more than one link is refused, th
     }
     // Not a regular file at all: refused as holding no auth.json, by that
     // reason and not by the link count a directory happens to have.
-    const notAFile = await Deno.makeTempDir({ prefix: "bakery-notafile-" });
+    const notAFile = await makeTempDir({ prefix: "bakery-notafile-" });
     made.push(notAFile);
     await mkdir(join(notAFile, "auth.json"));
     const notAFileSpy = spyProbe();
@@ -418,7 +420,7 @@ Deno.test("any auth.json that is a link or has more than one link is refused, th
   }
 });
 
-Deno.test("the login is known even when HOME is unset or points elsewhere", async () => {
+test("the login is known even when HOME is unset or points elsewhere", async () => {
   // The account's own home directory counts as well as the HOME variable.
   const operator = await sentinelOperator();
   try {
@@ -449,7 +451,7 @@ Deno.test("the login is known even when HOME is unset or points elsewhere", asyn
 
 // --- QA round 2
 
-Deno.test("an account home that cannot be found fails closed: the opt-in is refused, not waved through", async () => {
+test("an account home that cannot be found fails closed: the opt-in is refused, not waved through", async () => {
   const dedicated = await dedicatedDirectory();
   try {
     const env = {
@@ -488,7 +490,7 @@ Deno.test("an account home that cannot be found fails closed: the opt-in is refu
   }
 });
 
-Deno.test("HOME alone names the login: no other variable is needed to refuse it", async () => {
+test("HOME alone names the login: no other variable is needed to refuse it", async () => {
   const operator = await sentinelOperator();
   try {
     // Only HOME is set; CODEX_HOME and BAKERY_CODEX_AUTH_SOURCE_DIR are not.
@@ -510,7 +512,7 @@ Deno.test("HOME alone names the login: no other variable is needed to refuse it"
     assertEquals(spy.calls.length, 0);
 
     // And a hard link to its login file, with HOME the only way to find it.
-    const linked = await Deno.makeTempDir({ prefix: "bakery-home-only-" });
+    const linked = await makeTempDir({ prefix: "bakery-home-only-" });
     try {
       await linkPath(
         join(operator.login, "auth.json"),
@@ -534,7 +536,7 @@ Deno.test("HOME alone names the login: no other variable is needed to refuse it"
   }
 });
 
-Deno.test("a file that is the operator's own by identity is refused even when it has one link (a bind mount)", async () => {
+test("a file that is the operator's own by identity is refused even when it has one link (a bind mount)", async () => {
   // Only identity catches this: a bind mount of the login file gives it a second
   // path and no second link. The file-info seam reports the operator's own
   // device and inode for the dedicated path, as such a mount would.
@@ -604,7 +606,7 @@ const PASSWD = [
   "",
 ].join("\n");
 
-Deno.test("the passwd lookup returns the home of the entry for the uid, not another entry's (#257)", () => {
+test("the passwd lookup returns the home of the entry for the uid, not another entry's (#257)", () => {
   assertEquals(homeFromPasswd(PASSWD, 1000), "/home/bob");
   assertEquals(homeFromPasswd(PASSWD, 100), "/home/alice");
   assertEquals(homeFromPasswd(PASSWD, 10000), "/home/carol");
@@ -614,7 +616,7 @@ Deno.test("the passwd lookup returns the home of the entry for the uid, not anot
   assert(homeFromPasswd(PASSWD, 1000) !== homeFromPasswd(PASSWD, 0));
 });
 
-Deno.test("the passwd lookup matches the uid field exactly and gives no answer without a home (#257)", () => {
+test("the passwd lookup matches the uid field exactly and gives no answer without a home (#257)", () => {
   // 10 is a prefix of 1000 and 10000, and 1 of daemon's own uid only.
   assertEquals(homeFromPasswd(PASSWD, 10), undefined);
   assertEquals(homeFromPasswd(PASSWD, 100000), undefined);

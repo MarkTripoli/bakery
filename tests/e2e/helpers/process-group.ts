@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+
 type ProcessGroup = {
   signal(name: "TERM" | "KILL"): Promise<void>;
   alive(): Promise<boolean>;
@@ -54,7 +56,10 @@ export function ownedProcessGroup(command: Deno.ChildProcess): ProcessGroup {
     signal: async (name) => {
       await send(name);
     },
-    alive: async () => (await send("0")).success,
+    alive: async () => {
+      const members = runningGroupMembers(command.pid);
+      return members === undefined ? (await send("0")).success : members > 0;
+    },
     members: async () => {
       const listed = await new Deno.Command("ps", {
         args: ["-eo", "pid,ppid,pgid,stat,comm"],
@@ -66,4 +71,28 @@ export function ownedProcessGroup(command: Deno.ChildProcess): ProcessGroup {
     },
     exited: command.status,
   };
+}
+export function runningGroupMembers(
+  groupId: number,
+  procRoot = "/proc",
+): number | undefined {
+  let entries: string[];
+  try {
+    entries = readdirSync(procRoot);
+  } catch {
+    return undefined;
+  }
+  let running = 0;
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue;
+    let stat: string;
+    try {
+      stat = readFileSync(`${procRoot}/${entry}/stat`, "utf8");
+    } catch {
+      continue;
+    }
+    const [state, , group] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    if (Number(group) === groupId && state !== "Z" && state !== "X") running++;
+  }
+  return running;
 }

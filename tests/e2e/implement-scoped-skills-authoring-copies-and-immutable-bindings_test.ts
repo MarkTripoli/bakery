@@ -165,7 +165,9 @@ Deno.test("a workflow version and a job pinned to v1 keep v1 after v2 is publish
       await adminRequest(
         fixture,
         `/v1/skills/${skill.id}/versions`,
-        await upload("# Pinned research\n\nVersion one.\n"),
+        await upload(
+          "---\nname: pinned-research\ndescription: Research notes pinned to one version.\n---\n# Pinned research\n\nVersion one.\n",
+        ),
         { idempotencyKey: "e2e-v1" },
       ),
       201,
@@ -207,7 +209,9 @@ Deno.test("a workflow version and a job pinned to v1 keep v1 after v2 is publish
       await adminRequest(fixture, `${draftPath}/files`, {
         path: "SKILL.md",
         mediaType: "text/markdown",
-        contentBase64: b64("# Pinned research\n\nVersion two.\n"),
+        contentBase64: b64(
+          "---\nname: pinned-research\ndescription: Research notes pinned to one version.\n---\n# Pinned research\n\nVersion two.\n",
+        ),
       }, { idempotencyKey: "e2e-save", headers: ifMatch(draft.version) }),
       200,
     );

@@ -470,6 +470,14 @@ Deno.test({
       lease = undefined;
       await stack.down();
       stack = undefined;
+    } catch (error) {
+      const logs = await stack?.logs("server").catch(() => "") ?? "";
+      console.error(
+        logs.split("\n").filter((line) =>
+          line.includes('"event":"http.problem","status":500')
+        ).join("\n"),
+      );
+      throw error;
     } finally {
       for (const handle of [scriptedWorker, faultWorker]) {
         if (handle) await stopPresetWorker(handle).catch(() => undefined);

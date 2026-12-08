@@ -1,5 +1,6 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import process from "node:process";
+import { test } from "node:test";
 
 // #229: scripts/run-tests.ts hands the test process the PATH the lane started
 // with and its --allow-run grant, so a refused spawn can say how they differ
@@ -9,11 +10,10 @@ import process from "node:process";
 // file with BAKERY_TEST_LANE_PROBE=1 and BAKERY_TEST_EXPECT_PATH set to the PATH
 // it gives the runner, and is ignored in an ordinary lane run.
 
-Deno.test({
-  name:
-    "the lane hands the test process its startup PATH and its --allow-run grant",
-  ignore: process.env.BAKERY_TEST_LANE_PROBE !== "1",
-  fn() {
+test(
+  "the lane hands the test process its startup PATH and its --allow-run grant",
+  { skip: process.env.BAKERY_TEST_LANE_PROBE !== "1" },
+  () => {
     assertEquals(
       process.env.BAKERY_TEST_STARTUP_PATH,
       process.env.BAKERY_TEST_EXPECT_PATH,
@@ -24,4 +24,4 @@ Deno.test({
       assert(grant.includes(entry), `the unit lane's grant names ${entry}`);
     }
   },
-});
+);
