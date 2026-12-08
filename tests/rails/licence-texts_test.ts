@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
@@ -22,10 +22,10 @@ const sha256Hex = async (path: string): Promise<string> => {
 
 const exists = async (path: string): Promise<boolean> => {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
   }
 };
@@ -43,9 +43,11 @@ const permissiveData = ["docs/technical-design/api-catalog.json"];
 const workspaceManifests = async (): Promise<string[]> => {
   const found = ["package.json"];
   for (const group of ["apps", "packages"]) {
-    for await (const entry of Deno.readDir(`${root}${group}`)) {
+    for (
+      const entry of await readdir(`${root}${group}`, { withFileTypes: true })
+    ) {
       const manifest = `${group}/${entry.name}/package.json`;
-      if (entry.isDirectory && await exists(`${root}${manifest}`)) {
+      if (entry.isDirectory() && await exists(`${root}${manifest}`)) {
         found.push(manifest);
       }
     }
@@ -54,10 +56,10 @@ const workspaceManifests = async (): Promise<string[]> => {
 };
 
 const sources = async function* (directory: string): AsyncGenerator<string> {
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name === "dist") continue;
     const path = `${directory}/${entry.name}`;
-    if (entry.isDirectory) yield* sources(path);
+    if (entry.isDirectory()) yield* sources(path);
     else if (/\.(ts|tsx|mjs|js)$/.test(entry.name)) yield path;
   }
 };
