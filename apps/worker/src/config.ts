@@ -15,7 +15,11 @@ import {
 import { endpointKey, parseEgressList } from "./egress.ts";
 import { DF_EXECUTABLE } from "./machine-checks.ts";
 import { assertAbsolutePath } from "./storage.ts";
-import { WORKER_SPOOL_MIN_BYTES, WORKER_SPOOL_MIN_RECORDS } from "./types.ts";
+import {
+  HARNESS_DEFAULT_TIME_LIMIT_MS,
+  WORKER_SPOOL_MIN_BYTES,
+  WORKER_SPOOL_MIN_RECORDS,
+} from "./types.ts";
 import {
   readSentryConfig,
   SENTRY_WORKER_ENVIRONMENT_NAMES,
@@ -175,7 +179,7 @@ function readHarnessSettings(
   const timeLimitText = env[timeLimitKey]?.trim();
   const timeLimitMs = timeLimitText
     ? Number.parseInt(timeLimitText, 10)
-    : 120_000;
+    : HARNESS_DEFAULT_TIME_LIMIT_MS;
   if (
     !Number.isSafeInteger(timeLimitMs) || timeLimitMs < 1_000 ||
     timeLimitMs > 3_600_000
@@ -221,8 +225,6 @@ const INSTALLABLE_AGENTS = [
   { prefix: "CODEX", program: "codex" },
   { prefix: "PI", program: "pi" },
 ] as const;
-
-const DETECTED_AGENT_TIME_LIMIT_MS = "120000";
 
 function isRunnableFile(path: string): boolean {
   try {
@@ -338,10 +340,6 @@ function withInstalledAgents(
   const detected = installedAgents(env).flatMap((agent) => [
     [`BAKERY_${agent.prefix}_HARNESS`, "1"],
     [`BAKERY_${agent.prefix}_HARNESS_REPOSITORY`, workspace],
-    [
-      `BAKERY_${agent.prefix}_HARNESS_TIME_LIMIT_MS`,
-      DETECTED_AGENT_TIME_LIMIT_MS,
-    ],
     [`BAKERY_${agent.prefix}_HARNESS_EXECUTABLE`, agent.program],
   ]);
   const merged = { ...env };

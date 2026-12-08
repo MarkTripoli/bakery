@@ -2319,6 +2319,7 @@ test("every script step holding a credential or untrusted text reaches only its 
     "description-policy.yml: Validate live issue metadata": "api.github.com",
     "description-policy.yml: Validate live PR and owning issue metadata":
       "api.github.com",
+    "release.yml: Sign the release manifest": '""',
     "verdict-format.yml: Check the verdict format": '""',
   });
 });

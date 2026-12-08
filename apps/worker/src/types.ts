@@ -11,6 +11,7 @@ type ContractValue<Name extends keyof typeof contractSchemas> = z.output<
 >;
 
 export type WorkerSessionGeneration = number | string;
+export const HARNESS_DEFAULT_TIME_LIMIT_MS = 30 * 60 * 1_000;
 /**
  * Maximum encoded size of a terminal worker result payload on the wire.
  * The spool minimum derives from this protocol budget, rather than from an

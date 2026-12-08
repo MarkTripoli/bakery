@@ -16,11 +16,8 @@ launcher="${repository_root}/infra/exec-boundary/launch.sh"
 egress_launcher="${repository_root}/infra/exec-boundary/egress.sh"
 egress_script="${worker_directory}/scripts/egress-relay.ts"
 
-node_command=$(command -v node) || {
-  echo "WORKER_NODE_UNAVAILABLE" >&2
-  exit 70
-}
-[[ "${node_command}" == /* ]] || {
+node_command=${BAKERY_NODE:-$(command -v node || true)}
+[[ "${node_command}" == /* && -x "${node_command}" ]] || {
   echo "WORKER_NODE_UNAVAILABLE" >&2
   exit 70
 }

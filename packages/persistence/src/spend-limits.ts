@@ -1,15 +1,15 @@
 import type { PgTransactionClient } from "./postgres.ts";
 
-const lockKey = (organizationId: string) =>
-  `bakery:spend-limits:${organizationId}`;
+const SPEND_LIMITS_LOCK =
+  "hashtextextended('bakery:spend-limits:' || $1::text, 0)";
 
 export async function lockSpendLimitsForChange(
   transaction: PgTransactionClient,
   organizationId: string,
 ): Promise<void> {
   await transaction.query(
-    "select pg_advisory_xact_lock(hashtextextended($1, 0))",
-    [lockKey(organizationId)],
+    `select pg_advisory_xact_lock(${SPEND_LIMITS_LOCK})`,
+    [organizationId],
   );
 }
 
@@ -18,8 +18,8 @@ export async function spendLimitsEnforced(
   organizationId: string,
 ): Promise<boolean> {
   await transaction.query(
-    "select pg_advisory_xact_lock_shared(hashtextextended($1, 0))",
-    [lockKey(organizationId)],
+    `select pg_advisory_xact_lock_shared(${SPEND_LIMITS_LOCK})`,
+    [organizationId],
   );
   const found = await transaction.query<{ enforceLimits: boolean }>(
     `select enforce_limits as "enforceLimits"

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../contracts/src/native-runtime-tools.ts";
 import { PAIRING_FILE, type PairingBinding, TOKEN_FILE } from "./pairing.ts";
 import {
   environmentFilePath,
@@ -14,6 +15,28 @@ import {
 export const LINK_LINUX_ACCOUNT = "bakery-worker";
 export const REGISTRATION_SET_ASIDE = "registration.before-repair.json";
 export const LINK_LINUX_ROOT = "/var/lib/bakery-worker";
+export const NODE_UNUSABLE_EXIT = 69;
+export const SYSTEMD_TOO_OLD_EXIT = 81;
+export const BWRAP_MISSING_EXIT = 82;
+export const NAMESPACES_REFUSED_EXIT = 83;
+export const MINIMUM_SYSTEMD = 254;
+export const MISSING_TOOL_EXIT_BASE = 90;
+const BWRAP = "/usr/bin/bwrap";
+const BWRAP_TRIAL = [
+  BWRAP,
+  "--unshare-user",
+  "--unshare-ipc",
+  "--unshare-pid",
+  "--die-with-parent",
+  "--ro-bind / /",
+  "--dev /dev",
+  "--proc /proc",
+  "--tmpfs /tmp",
+  "--chdir /",
+  "/usr/bin/true",
+].join(" ");
+const UNSHARE_TRIAL =
+  "/usr/bin/unshare --user --map-root-user --net --pid --mount-proc --fork --kill-child /usr/bin/true";
 
 export function bindingSettings(
   binding: PairingBinding,
@@ -37,11 +60,13 @@ export function linkServiceSpec(
   binding: PairingBinding,
   root: string,
   account: string,
+  node: string,
 ): ServiceSpec {
   return {
     root,
     account,
     settings: {
+      BAKERY_NODE: node,
       ...bindingSettings(binding, root),
       BAKERY_WORKER_AGENT_WORKSPACE: harnessWorkspace(root),
     },
@@ -69,11 +94,12 @@ function fileFrom(text: string, path: string, mode: string, owner: string) {
 export function linuxLinkScript(
   binding: PairingBinding,
   sourceRoot: string,
+  node: string,
   repairOf: string | null = null,
 ): string {
   const root = LINK_LINUX_ROOT;
   const account = LINK_LINUX_ACCOUNT;
-  const spec = linkServiceSpec(binding, root, account);
+  const spec = linkServiceSpec(binding, root, account, node);
   const source = quoted(sourceRoot);
   const target = quoted(root);
   const registration = quoted(join(root, "state", "registration.json"));
@@ -91,10 +117,26 @@ export function linuxLinkScript(
     } ${registration.replaceAll("'", "'\\''")}; fi' EXIT`,
   ];
   const repairDone = repairOf === null ? [] : ["trap - EXIT"];
+  const toolChecks = NATIVE_RUNTIME_REQUIRED_EXECUTABLES.map((path, at) =>
+    `runuser -u ${account} -- test -x ${path} || exit ${
+      MISSING_TOOL_EXIT_BASE + at
+    }`
+  );
+  const sandboxTrials = [BWRAP_TRIAL, UNSHARE_TRIAL].map((trial) =>
+    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || exit ${NAMESPACES_REFUSED_EXIT}`
+  );
   return [
     "set -eu",
     ...repairCheck,
+    "systemd=$(systemctl --version 2>/dev/null | sed -n '1s/^systemd \\([0-9][0-9]*\\).*/\\1/p')",
+    `[ "\${systemd:-0}" -ge ${MINIMUM_SYSTEMD} ] || exit ${SYSTEMD_TOO_OLD_EXIT}`,
+    `[ -x ${BWRAP} ] || exit ${BWRAP_MISSING_EXIT}`,
     `id -u ${account} >/dev/null 2>&1 || useradd --system --user-group --home-dir ${target} --shell /usr/sbin/nologin ${account}`,
+    `runuser -u ${account} -- ${
+      quoted(node)
+    } --version >/dev/null 2>&1 || exit ${NODE_UNUSABLE_EXIT}`,
+    ...toolChecks,
+    ...sandboxTrials,
     `install --directory --owner ${account} --group ${account} --mode 0700 ${target} ${
       quoted(harnessWorkspace(root))
     } ${quoted(join(root, "state"))}`,
@@ -130,6 +172,7 @@ export function macLinkService(
   account: string,
   home: string,
   uid: number,
+  node: string,
 ): MacLinkService {
   const plistPath = join(
     home,
@@ -139,7 +182,7 @@ export function macLinkService(
   );
   return {
     plistPath,
-    plist: renderLaunchAgent(linkServiceSpec(binding, root, account)),
+    plist: renderLaunchAgent(linkServiceSpec(binding, root, account, node)),
     commands: [
       ["launchctl", "bootout", `gui/${uid}/${MACOS_LABEL}`],
       ["launchctl", "bootstrap", `gui/${uid}`, plistPath],

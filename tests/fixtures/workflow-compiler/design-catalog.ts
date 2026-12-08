@@ -120,7 +120,7 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
   ImplementInput: obj({
     repositoryId: uuid(),
     planArtifact: artifactRef(),
-    instructions: nonEmpty({ maxLength: 4000 }),
+    instructions: nonEmpty({ maxLength: 32000 }),
   }, ["repositoryId", "planArtifact"]),
   RepairInput: { anyOf: [repairInput(1, 0), repairInput(0, 1)] },
   HarnessOutput: obj({

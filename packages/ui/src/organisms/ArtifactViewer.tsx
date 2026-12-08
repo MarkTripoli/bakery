@@ -28,10 +28,28 @@ export type ArtifactViewerContent =
     readonly kind: "markdown";
     readonly labels: MarkdownLabels;
   }
+  | TextContent & {
+    readonly kind: "source";
+    readonly language: CodeLanguage;
+    readonly wrap: boolean;
+    readonly documentKey: string;
+  }
   | {
     readonly kind: "image";
     readonly src: string;
     readonly alt: string;
+    readonly unavailableLabel: string;
+    readonly zoom?: {
+      readonly actual: boolean;
+      readonly label: string;
+      readonly onToggle: () => void;
+      readonly onDimensions: (width: number, height: number) => void;
+    };
+  }
+  | {
+    readonly kind: "pdf";
+    readonly src: string;
+    readonly label: string;
     readonly unavailableLabel: string;
   }
   | {
@@ -61,9 +79,9 @@ export type ArtifactViewerProps = {
   readonly label: ReactNode;
   readonly content: ArtifactViewerContent;
   readonly state?: "ready" | "loading" | "error";
-  /** `full` lets an image or player take the room it is given instead of a panel's. */
-  readonly size?: "panel" | "full";
+  readonly size?: "panel" | "full" | "fill";
   readonly frame?: "card" | "bare";
+  readonly toolbar?: ReactNode;
   readonly footer?: ReactNode;
   readonly "data-testid"?: string;
 };
@@ -129,12 +147,60 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
       return plain(content, <CodeDiff code={content.text} />);
     case "log":
       return plain(content);
-    case "image":
-      return content.src.startsWith("blob:")
+    case "source":
+      return (
+        <CodeEditor
+          aria-label={label}
+          initialText={content.text}
+          key={content.documentKey}
+          language={content.language}
+          readOnly
+          wrap={content.wrap}
+        />
+      );
+    case "image": {
+      if (!content.src.startsWith("blob:")) {
+        return <p role="alert">{content.unavailableLabel}</p>;
+      }
+      const zoom = content.zoom;
+      return zoom === undefined
         ? (
           <div className="ui-artifact-viewer__image">
             <img src={content.src} alt={content.alt} />
           </div>
+        )
+        : (
+          <div
+            className="ui-artifact-viewer__zoom"
+            data-zoom={zoom.actual ? "actual" : "fit"}
+          >
+            <button
+              aria-label={zoom.label}
+              aria-pressed={zoom.actual}
+              onClick={zoom.onToggle}
+              type="button"
+            >
+              <img
+                alt={content.alt}
+                onLoad={(event) =>
+                  zoom.onDimensions(
+                    event.currentTarget.naturalWidth,
+                    event.currentTarget.naturalHeight,
+                  )}
+                src={content.src}
+              />
+            </button>
+          </div>
+        );
+    }
+    case "pdf":
+      return content.src.startsWith("blob:")
+        ? (
+          <iframe
+            className="ui-artifact-viewer__document"
+            src={content.src}
+            title={content.label}
+          />
         )
         : <p role="alert">{content.unavailableLabel}</p>;
     case "video":
@@ -187,11 +253,15 @@ export function ArtifactViewer(
     size = "panel",
     frame = "card",
     state = "ready",
+    toolbar,
     "data-testid": testId,
   }: ArtifactViewerProps,
 ) {
   const titleId = useId();
-  const withinRegion = useContext(artifactViewerRegion);
+  const withinRegion = useContext(artifactViewerRegion) || size === "fill";
+  const body = state === "ready"
+    ? preview(content, typeof label === "string" ? label : "")
+    : null;
   return createElement(
     withinRegion ? "div" : "section",
     {
@@ -206,12 +276,18 @@ export function ArtifactViewer(
       "data-frame": frame,
       "data-state": state,
     },
-    /* Opened full size, the page names the file above the card: the heading
-      stays only to name the card for assistive technology, and is not shown. */
-    <h2 id={titleId} hidden={size === "full"}>{label}</h2>,
-    state === "ready"
-      ? preview(content, typeof label === "string" ? label : "")
-      : null,
+    <h2 id={titleId} hidden={size !== "panel"}>{label}</h2>,
+    toolbar,
+    size === "fill"
+      ? (
+        <div
+          className="ui-artifact-viewer__body"
+          tabIndex={content.kind === "markdown" ? 0 : undefined}
+        >
+          {body}
+        </div>
+      )
+      : body,
     footer,
   );
 }

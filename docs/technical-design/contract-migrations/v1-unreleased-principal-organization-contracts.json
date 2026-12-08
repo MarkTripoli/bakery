@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "7aa2012c174d83fdfe52b800dd94293d7125229c"
+    "44a7f0256ffed488ea81f3701a24c1e71bb9b3d5"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:f24a1ee7194a2bcd0e16bd1809d640a65e61d4a47584e562c1d18192cd1911ee",
-  "reason": "Trying one failed step again (#78): RunRetry now requires fromStepId, the failed step to run again, and retries one step of the same run instead of starting a new one, onto main 7aa2012c. The earlier approval for 8f98b5e1 is displaced.",
+  "targetCompatibilityDigest": "sha256:576774a91ce63faf4de91b92576b11de021feb5db6399ee11d71109bcac4ae25",
+  "reason": "Spend limits are an organization setting that is off by default, so a batch may have no spend limit and Batch.maxSpendUsd may be null, onto main 44a7f025. The earlier approval for 3c498417 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "3c4984173c9c749e2f05d059b25660d31d6775d4"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:c5ebc6c6b6b641537cb68d658b5b078605d149de34978e62a09a098a00f301ac",
+      "reason": "Coding instructions may be 32000 characters, so ImplementInput.instructions.maxLength rises from 4000, onto main 3c498417. The earlier approval for 7aa2012c is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7aa2012c174d83fdfe52b800dd94293d7125229c"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f24a1ee7194a2bcd0e16bd1809d640a65e61d4a47584e562c1d18192cd1911ee",
+      "reason": "Trying one failed step again (#78): RunRetry now requires fromStepId, the failed step to run again, and retries one step of the same run instead of starting a new one, onto main 7aa2012c. The earlier approval for 8f98b5e1 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

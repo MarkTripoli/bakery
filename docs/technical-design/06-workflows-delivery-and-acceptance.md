@@ -608,7 +608,7 @@ ResearchOutput       = {artifact: ArtifactRef, repositoryRevision: string minLen
 DesignInput          = {researchArtifact: ArtifactRef}
 PlanInput            = {designArtifact: ArtifactRef}
 ArtifactOutput       = {artifact: ArtifactRef}
-ImplementInput       = {repositoryId: uuid, planArtifact: ArtifactRef, instructions?: string minLength=1 maxLength=4000}
+ImplementInput       = {repositoryId: uuid, planArtifact: ArtifactRef, instructions?: string minLength=1 maxLength=32000}
 RepairInput          = {repositoryId: uuid, revision: string length=40, findings: Finding[] maxItems=25, failedChecks: FailedCheck[] maxItems=32}
 HarnessOutput        = {headSha: string minLength=1, baseSha: string minLength=1, sessionId: uuid, checkpoint?: HarnessCheckpoint, piVersion?: string|null, codexVersion?: string|null, artifacts: ArtifactRef[], claudeCodeVersion?: string|null, model?: string|null, capabilities?: string[], events?: json[], telemetry?: json}
 CheckInput           = {repositoryId: uuid, revision: string minLength=1, checks: string[] minItems=1}
@@ -647,6 +647,11 @@ DeliveryDecision     = {id: uuid, runId: uuid, ordinal: integer min=0, reviewCyc
 DeliveryLoopLimits   = {maxRepairCycles: integer 0..8, maxLoopDurationMs: integer 1..604800000, maxFindings: integer 1..25}
 BillingConfig         = {provider: string minLength=1, billingAccountId: string minLength=1, model: string minLength=1, billingRoute: enum(api|subscription), maxTokens: integer 1..200000, maxUsdReservation: number 0..1000, pricingMetadataSnapshot: string minLength=1}
 ```
+
+`ImplementInput.instructions` holds at most 32,000 characters. The server cuts it
+sooner, on a whole character and ending with `[truncated]`, when the job input
+(instructions, other fields, repository profile and rules, with 12,288 bytes
+kept for step notes) would pass 100,000 bytes.
 
 A team visit tells the session its seat, the names it may hand to and the
 previous seat's summary. The session ends its answer with a `handoff` block that
@@ -1981,9 +1986,9 @@ The design does not claim more than it enforces.
   points outside the checkout. The run stops with `review_failed`.
 - The budget headroom check is conservative in two ways. The loop reads the run
   budget (limit less reserved less settled) before the review it is deciding
-  settles, so that review's own reservation still counts, and no shipped adapter
-  returns a usage receipt (Pi records provider telemetry with a null cost), so a
-  finished step keeps its reservation until it expires. On the default 12.00
+  settles, so that review's own reservation still counts, and no worker sends a
+  usage receipt for a reserved step (only a step with no reservation gets one), so
+  a finished step keeps its reservation until it expires. On the default 12.00
   preset with 3.00 reservations the loop therefore funds one repair although
   `maxRepairCycles` is 2: the second blocker stops with `repair_budget_exhausted`.
   This only ever stops a loop earlier. It never lets a loop run past its budget

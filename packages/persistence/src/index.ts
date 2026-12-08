@@ -37,6 +37,7 @@ export type {
 export { assertBigIntAtLeast, sessionGeneration } from "./types.ts";
 export {
   DEFAULT_LEASE_SECONDS,
+  SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS,
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
   RECLAIM_CLAIM_BATCH_SIZE,
   RETENTION_SWEEP_BATCH_SIZE,

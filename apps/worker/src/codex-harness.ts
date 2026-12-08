@@ -89,6 +89,7 @@ import {
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment } from "./types.ts";
+import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
 import type { JudgeCallUsage, JudgeTransport } from "./bounded-judge.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import { implementGoal, implementPrompt } from "./implement-prompt.ts";
@@ -146,7 +147,6 @@ const CODEX_FAULT_NAMING = Object.freeze({
 });
 /** Batch execution only: no steer/resume/interrupt advertisement (AC3). */
 export const CODEX_HARNESS_CAPABILITIES: readonly string[] = Object.freeze([]);
-export const CODEX_HARNESS_DEFAULT_TIME_LIMIT_MS = 120_000;
 
 export type CodexHarnessOptions = {
   /**
@@ -455,7 +455,7 @@ async function executeCodexHarness(
         if (channel === "stderr") errorLines.feed(chunk);
       },
       prompt: `${prompt}${context.promptSection}`,
-      timeLimitMs: options.timeLimitMs ?? CODEX_HARNESS_DEFAULT_TIME_LIMIT_MS,
+      timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
       signal,
       output,
       groupKillExecutable: options.groupKillExecutable,

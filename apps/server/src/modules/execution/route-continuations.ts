@@ -38,16 +38,6 @@ import { admitRouteContinuation } from "./route-continuation-admit.ts";
  * look before choosing. The choice itself is a command of its own (the next
  * slice), and it re-reads everything this read reports before it commits.
  *
- * ## How a step is found to be affected
- *
- * Nothing records which route a run uses: a job carries only the pin it was
- * admitted with, `agent_config.harness` and `billing` (provider, model, billing
- * route), or, with no billing policy, the model in its input on a subscription
- * route. A step is therefore affected when an active route of the organization
- * matches that pin and has an open incident.
- * That is derived on read, so there is no second source of truth to drift from
- * the job's real pin.
- *
  * The job names its billing route `api` or `subscription`; a route names it
  * `api_metered`, `subscription` or `local`. `api` is `api_metered`; a `local`
  * route has no job-side spelling, so a job never matches one.

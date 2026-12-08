@@ -664,6 +664,7 @@ test("a macOS repair whose agent starts but never connects can be repaired again
             home: first.root,
             uid: 501,
             username: "ana",
+            node: "/usr/local/bin/node",
           }, {
             run: (argv: readonly string[]) =>
               Promise.resolve(

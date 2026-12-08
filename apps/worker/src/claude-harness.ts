@@ -107,6 +107,7 @@ import type {
   JsonValue,
   WorkerInventoryCheck,
 } from "./types.ts";
+import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
@@ -171,7 +172,6 @@ const CLAUDE_FAULT_NAMING = Object.freeze({
 });
 /** Headless `-p` has no in-flight steering or follow-up channel. */
 export const CLAUDE_HARNESS_CAPABILITIES: readonly string[] = Object.freeze([]);
-export const CLAUDE_HARNESS_DEFAULT_TIME_LIMIT_MS = 120_000;
 export const CLAUDE_UUID_PATTERN = UUID_PATTERN;
 /** The pinned CLI's reasoning-effort vocabulary for `--effort`. */
 export const CLAUDE_EFFORT_LEVELS = Object.freeze(
@@ -1649,7 +1649,7 @@ async function executeClaudeHarness(
       executable: claudeExecutable,
       cwd: worktree,
       prompt: `${prompt}${context.promptSection}`,
-      timeLimitMs: options.timeLimitMs ?? CLAUDE_HARNESS_DEFAULT_TIME_LIMIT_MS,
+      timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
       signal,
       output,
       groupKillExecutable: options.groupKillExecutable,
