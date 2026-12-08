@@ -61,6 +61,10 @@ try {
       // selector renders with it, so count it only once the panel is there.
       const selectStream = async () => {
         await panel.waitFor({ state: "attached", timeout: 45_000 });
+        const closed = page.locator(
+          'details:not([open]):has([data-ui-component="runOutputPanel"]) > summary',
+        );
+        while (await closed.count()) await closed.first().click();
         if (await selector.count()) await selector.selectOption(streamId);
       };
       await selectStream();
@@ -81,7 +85,7 @@ try {
             exact: true,
           }),
         ).toHaveCount(1);
-        await page.reload({ waitUntil: "networkidle" });
+        await page.reload({ waitUntil: "load" });
         await selectStream();
         // 8 MiB replays in <=256 KiB pages at the server's 500 ms cadence:
         // at least 16 seconds before the terminal marker can arrive.

@@ -202,12 +202,26 @@ async function proveIntake(page, baseUrl, organizationId) {
   ]);
   const inbox = watchPageLoad(page);
   await page.goto(`${baseUrl}/tasks`);
-  // The search is a field in the Work list toolbar row, labelled "Search tasks".
-  const search = page.getByRole("searchbox", { name: "Search tasks" });
-  await search.waitFor({ timeout: 30_000 }).catch(async () => {
-    throw new Error(`SEEDED_RUN_TASK_INBOX_MISSING:${await inbox.report()}`);
+  const railSearch = page.getByRole("searchbox", { name: "Search tasks" });
+  const searchFilter = page.getByRole("button", {
+    name: "Search filter",
+    exact: true,
   });
+  await railSearch.or(searchFilter).first().waitFor({ timeout: 30_000 }).catch(
+    async () => {
+      throw new Error(
+        `SEEDED_RUN_TASK_INBOX_MISSING:${await inbox.report()}`,
+      );
+    },
+  );
   inbox.stop();
+  let search = railSearch;
+  if (await searchFilter.isVisible()) {
+    await searchFilter.click();
+    search = page.getByRole("searchbox", {
+      name: "Search titles and descriptions",
+    });
+  }
   await search.fill(title);
   await page.getByRole("link", { name: title, exact: true }).click();
   await expect(page).toHaveURL(`${baseUrl}/tasks/${task.id}`);
