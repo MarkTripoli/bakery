@@ -879,7 +879,9 @@ export function readWorkerLaunchPermissions(
     ),
     ...((autodetectableAgents(env).some((agent) => agent.prefix === "CODEX") ||
         env.BAKERY_CODEX_HARNESS?.trim() === "1")
-      ? codexExecutableCandidates(env).flatMap(codexRuntimeReadPaths)
+      ? codexExecutableCandidates(env).filter(isRunnableFile).flatMap(
+        codexRuntimeReadPaths,
+      )
       : []),
     ...(claudeAuthSource ? [claudeAuthSource] : []),
     ...(piAgentSource ? [piAgentSource] : []),

@@ -80,9 +80,9 @@ test("Codex permissions include helper files beside PATH and configured symlink 
     mkdirSync(binOne);
     mkdirSync(binTwo);
     mkdirSync(releaseBin, { recursive: true });
-    writeFileSync(join(binOne, "codex"), "codex");
-    writeFileSync(join(binTwo, "codex"), "codex");
-    writeFileSync(join(releaseBin, "codex"), "codex");
+    writeFileSync(join(binOne, "codex"), "codex", { mode: 0o755 });
+    writeFileSync(join(binTwo, "codex"), "codex", { mode: 0o755 });
+    writeFileSync(join(releaseBin, "codex"), "codex", { mode: 0o755 });
     symlinkSync(join(releaseBin, "codex"), join(binOne, "configured-codex"));
 
     const detected = readWorkerLaunchPermissions({
