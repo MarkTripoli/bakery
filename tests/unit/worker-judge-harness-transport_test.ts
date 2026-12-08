@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createHarnessJudgeTransport,
   type JudgeCall,
@@ -9,11 +9,8 @@ import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import { writeFile, chmod, readFile, rm } from "node:fs/promises";
-
-const RUN_PERMISSIONS = {
-  sanitizeResources: false,
-  sanitizeOps: false,
-} as const;
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const ANSWER = { score: 0.9, passed: true, reason: null, answer: { ok: true } };
 
@@ -47,7 +44,7 @@ function named(name: string): JudgeTransport {
     });
 }
 
-Deno.test("the judge runs on the transport of the job's harness and refuses one this worker lacks", async () => {
+test("the judge runs on the transport of the job's harness and refuses one this worker lacks", async () => {
   const transport = createHarnessJudgeTransport({
     claude_code: named("claude_code"),
     codex: named("codex"),
@@ -95,68 +92,59 @@ function codexJudge(dir: string, executable: string) {
   });
 }
 
-Deno.test({
-  name:
-    "the Codex judge passes the billed model and answer schema, and reports the answer and usage",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const dir = await Deno.makeTempDir();
-    try {
-      const executable = await fakeCodex(
-        dir,
-        `echo '{"type":"thread.started","thread_id":"thread-1"}'
+test("the Codex judge passes the billed model and answer schema, and reports the answer and usage", async () => {
+  const dir = await makeTempDir();
+  try {
+    const executable = await fakeCodex(
+      dir,
+      `echo '{"type":"thread.started","thread_id":"thread-1"}'
 echo '{"type":"turn.completed","usage":{"input_tokens":12,"output_tokens":5}}'
 printf '%s' '${JSON.stringify(ANSWER)}' > "$answer"
 exit 0`,
-      );
-      const result = await codexJudge(dir, executable)(judgeCall("codex"));
-      assertEquals(result, {
-        kind: "answered",
-        answer: ANSWER,
-        usage: {
-          providerCallId: "thread-1",
-          inputTokens: 12,
-          outputTokens: 5,
-          costUsd: null,
-        },
-      });
-      const args = (await readFile(dir + "/args.txt", "utf8")).split("\n");
-      assertEquals(args[args.indexOf("--model") + 1], "gpt-6.2-sol");
-      assertEquals(args[args.indexOf("--sandbox") + 1], "read-only");
-      assertEquals(
-        JSON.parse(await readFile(dir + "/schema.json", "utf8")),
-        { type: "object" },
-      );
-    } finally {
-      await rm(dir, { recursive: true });
-    }
-  },
+    );
+    const result = await codexJudge(dir, executable)(judgeCall("codex"));
+    assertEquals(result, {
+      kind: "answered",
+      answer: ANSWER,
+      usage: {
+        providerCallId: "thread-1",
+        inputTokens: 12,
+        outputTokens: 5,
+        costUsd: null,
+      },
+    });
+    const args = (await readFile(dir + "/args.txt", "utf8")).split("\n");
+    assertEquals(args[args.indexOf("--model") + 1], "gpt-6.2-sol");
+    assertEquals(args[args.indexOf("--sandbox") + 1], "read-only");
+    assertEquals(
+      JSON.parse(await readFile(dir + "/schema.json", "utf8")),
+      { type: "object" },
+    );
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 });
 
-Deno.test({
-  name: "a Codex judge that exits non-zero or writes no JSON is a failed call",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const dir = await Deno.makeTempDir();
-    try {
-      const crashed = await codexJudge(
-        dir,
-        await fakeCodex(dir, "exit 3"),
-      )(judgeCall("codex"));
-      assertEquals(
-        crashed.kind === "failed" && crashed.reason,
-        "codex exited with code 3",
-      );
-      const prose = await codexJudge(
-        dir,
-        await fakeCodex(dir, `printf 'looks good' > "$answer"; exit 0`),
-      )(judgeCall("codex"));
-      assertEquals(
-        prose.kind === "failed" && prose.reason,
-        "codex finished without a JSON answer",
-      );
-    } finally {
-      await rm(dir, { recursive: true });
-    }
-  },
+test("a Codex judge that exits non-zero or writes no JSON is a failed call", async () => {
+  const dir = await makeTempDir();
+  try {
+    const crashed = await codexJudge(
+      dir,
+      await fakeCodex(dir, "exit 3"),
+    )(judgeCall("codex"));
+    assertEquals(
+      crashed.kind === "failed" && crashed.reason,
+      "codex exited with code 3",
+    );
+    const prose = await codexJudge(
+      dir,
+      await fakeCodex(dir, `printf 'looks good' > "$answer"; exit 0`),
+    )(judgeCall("codex"));
+    assertEquals(
+      prose.kind === "failed" && prose.reason,
+      "codex finished without a JSON answer",
+    );
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 });

@@ -1,10 +1,11 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import {
   bakeryFilesTools,
   FILES_WRITE_MAX_BASE64_CHARACTERS,
 } from "../../apps/worker/src/files-gateway-tools.ts";
 
-Deno.test("the files write tool sends content up to its declared limit and refuses more", async () => {
+test("the files write tool sends content up to its declared limit and refuses more", async () => {
   const sent: number[] = [];
   const tools = await bakeryFilesTools({
     tools: () => Promise.resolve([{ name: "storageFiles.put" } as never]),

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -9,7 +10,7 @@ import { makeTempFile } from "../helpers/temp.ts";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 
-Deno.test("temp paths are removed when the test process exits, and files are owner only", async () => {
+test("temp paths are removed when the test process exits, and files are owner only", async () => {
   const out = await makeTempFile({ prefix: "temp-helper-seen-" });
   await promisify(execFile)("node", [
     "scripts/node-test/run.mjs",

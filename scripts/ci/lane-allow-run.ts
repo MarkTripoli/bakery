@@ -99,9 +99,7 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
     };
   }
   if (lane === "contract") {
-    // Only the release-evidence permission probes spawn anything: their own
-    // Deno binary, to see what a narrower grant refuses.
-    return { kind: "list", entries: [execPath] };
+    return { kind: "list", entries: ["node"] };
   }
   return { kind: "none" };
 }

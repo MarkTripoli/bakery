@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   BUILT_IN_ARTIFACT_KINDS,
@@ -32,7 +33,7 @@ import { lstat, symlink, mkdir, readFile, writeFile } from "node:fs/promises";
 const encoder = new TextEncoder();
 const REVIEW_KINDS = ["bakery-review-record", "bakery-verification"] as const;
 
-Deno.test("a review states one verdict on its own line, and lines inside code do not count (#429)", () => {
+test("a review states one verdict on its own line, and lines inside code do not count (#429)", () => {
   assertEquals(documentVerdict("# Review\n\nVerdict: approve\n"), "approve");
   assertEquals(documentVerdict("Verdict: changes  \r\nbody"), "changes");
   assertEquals(
@@ -52,7 +53,7 @@ Deno.test("a review states one verdict on its own line, and lines inside code do
   }
 });
 
-Deno.test("Review and Verification documents are refused without a verdict, and the server's reading replaces a claimed one (#429)", () => {
+test("Review and Verification documents are refused without a verdict, and the server's reading replaces a claimed one (#429)", () => {
   for (const key of REVIEW_KINDS) {
     const kind = BUILT_IN_ARTIFACT_KINDS.get(key)!;
     const findings = (text: string) =>
@@ -85,7 +86,7 @@ Deno.test("Review and Verification documents are refused without a verdict, and 
   );
 });
 
-Deno.test("a step's output carries the verdict the server read as its status (#429)", () => {
+test("a step's output carries the verdict the server read as its status (#429)", () => {
   const record = recordsFromRows([{
     stepKey: "review",
     iteration: 0,
@@ -151,7 +152,7 @@ async function afterOutlineReview(gates: string, verdict: string) {
   throw new Error("the outline review was never asked for");
 }
 
-Deno.test("an outline review that asks for changes stops a run with sign-off off before the build (#429)", async () => {
+test("an outline review that asks for changes stops a run with sign-off off before the build (#429)", async () => {
   const stopped = await afterOutlineReview("none", "changes");
   assertEquals(stopped.key, "outline_review_verdict.stop_on_outline_review");
   assert(stopped.answer.includes('"outcome":"needs_human"'), stopped.answer);
@@ -165,7 +166,7 @@ Deno.test("an outline review that asks for changes stops a run with sign-off off
   );
 });
 
-Deno.test("the ticket note says the review asked for changes only for that stop (#429)", () => {
+test("the ticket note says the review asked for changes only for that stop (#429)", () => {
   const verdict = {
     delivered: false,
     waitingFor: "work",
@@ -186,7 +187,7 @@ Deno.test("the ticket note says the review asked for changes only for that stop 
   }
 });
 
-Deno.test("a template's read, grep and glob reach a coding harness under its own tool names (#429)", () => {
+test("a template's read, grep and glob reach a coding harness under its own tool names (#429)", () => {
   const naming = { prefix: "CLAUDE", title: "t" };
   const offered = ["Read", "Glob", "Grep", "Write"];
   const ask = (allowedTools: string[]) =>
@@ -206,7 +207,7 @@ const reading = (input: Record<string, unknown>) =>
 
 const exists = (path: string) => lstat(path).then(() => true, () => false);
 
-Deno.test("a reviewing step reads a throwaway checkout of the named commit (#429)", async () => {
+test("a reviewing step reads a throwaway checkout of the named commit (#429)", async () => {
   const repository = await candidateRepository(undefined, async ({ dir }) => {
     await symlink("/etc/hostname", join(dir, "outside"));
   });

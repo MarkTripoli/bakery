@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import {
   type JobKeyScope,
@@ -36,7 +37,7 @@ function machine(placements: readonly Placement[]) {
   return { transaction, asked };
 }
 
-Deno.test("with several placements the lowest id wins until a per-person default exists", async () => {
+test("with several placements the lowest id wins until a per-person default exists", async () => {
   const { transaction, asked } = machine([
     { id: HIGHER, permitted: true },
     { id: LOWER, permitted: true },
@@ -53,7 +54,7 @@ Deno.test("with several placements the lowest id wins until a per-person default
   assertEquals(asked[0]!.values[4], STARTER);
 });
 
-Deno.test("a starter with no permitted placement on a machine that has placements gets no_permitted_account", async () => {
+test("a starter with no permitted placement on a machine that has placements gets no_permitted_account", async () => {
   const refused = { ok: false, reason: "no_permitted_account" } as const;
   assertEquals(
     await permittedAccountPlacement(
@@ -75,7 +76,7 @@ Deno.test("a starter with no permitted placement on a machine that has placement
   );
 });
 
-Deno.test("a machine with no placements, an api-paid job or a job with no coding agent needs no placement", async () => {
+test("a machine with no placements, an api-paid job or a job with no coding agent needs no placement", async () => {
   const none = { ok: true, placementId: null } as const;
   assertEquals(
     await permittedAccountPlacement(machine([]).transaction, ORG, HOST, JOB),

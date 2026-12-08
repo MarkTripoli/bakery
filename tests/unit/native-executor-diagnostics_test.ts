@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import { workerRuntimeReadPaths } from "../../apps/worker/src/config.ts";
 import {
   boundedNativeDiagnostic,
@@ -6,7 +7,7 @@ import {
   nativeSandboxArguments,
 } from "../../apps/worker/src/executor.ts";
 
-Deno.test("native executor diagnostic stays single-line printable and length-capped", () => {
+test("native executor diagnostic stays single-line printable and length-capped", () => {
   const raw = new TextEncoder().encode(
     `bwrap: setting up uid map: Permission denied\n\u0000\u001b[31m${
       "x".repeat(2000)
@@ -19,7 +20,7 @@ Deno.test("native executor diagnostic stays single-line printable and length-cap
   assertEquals(text.endsWith("..."), true);
 });
 
-Deno.test("native executor error keeps the stable code as message and carries bounded diagnostic", () => {
+test("native executor error keeps the stable code as message and carries bounded diagnostic", () => {
   const error = new NativeExecutorError(
     "NATIVE_SANDBOX_UNAVAILABLE",
     false,
@@ -36,7 +37,7 @@ Deno.test("native executor error keeps the stable code as message and carries bo
   );
 });
 
-Deno.test("native sandbox creates every symlink target before mounting the loader under /lib64", () => {
+test("native sandbox creates every symlink target before mounting the loader under /lib64", () => {
   const args = nativeSandboxArguments({
     executable: "/usr/bin/true",
     args: [],
@@ -62,7 +63,7 @@ Deno.test("native sandbox creates every symlink target before mounting the loade
   assertEquals(args.lastIndexOf("/usr/lib64") < loaderBind, true);
 });
 
-Deno.test("native sandbox makes no directory where it already made a symlink", () => {
+test("native sandbox makes no directory where it already made a symlink", () => {
   const args = nativeSandboxArguments({
     executable: "/usr/bin/true",
     args: [],
@@ -87,7 +88,7 @@ Deno.test("native sandbox makes no directory where it already made a symlink", (
   );
 });
 
-Deno.test("worker launch read grants cover the merged-usr loader spellings ldd reports", () => {
+test("worker launch read grants cover the merged-usr loader spellings ldd reports", () => {
   const reads = workerRuntimeReadPaths("/opt/deno/bin/deno");
   for (
     const path of [

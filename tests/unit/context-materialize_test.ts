@@ -8,7 +8,7 @@
  * tested is about a real directory.
  */
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { readdir, rm, readFile } from "node:fs/promises";
 import {
   type ContextDocument,
@@ -20,11 +20,13 @@ import {
 } from "../../apps/worker/src/context-materialize.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const encoder = new TextEncoder();
 
 async function scratchDir(): Promise<string> {
-  const dir = await Deno.makeTempDir({ prefix: "context-materialize-" });
+  const dir = await makeTempDir({ prefix: "context-materialize-" });
   return dir;
 }
 
@@ -64,7 +66,7 @@ async function pinned(
   };
 }
 
-Deno.test("a clean materialisation writes every byte and the index last", async () => {
+test("a clean materialisation writes every byte and the index last", async () => {
   const dir = await scratchDir();
   try {
     const brief = await pinned("brief", "brief", "the brief");
@@ -92,7 +94,7 @@ Deno.test("a clean materialisation writes every byte and the index last", async 
   }
 });
 
-Deno.test("the index is written after the bytes it names", async () => {
+test("the index is written after the bytes it names", async () => {
   const dir = await scratchDir();
   try {
     const brief = await pinned("brief", "brief", "the brief");
@@ -110,7 +112,7 @@ Deno.test("the index is written after the bytes it names", async () => {
   }
 });
 
-Deno.test("bytes that do not match the pin write nothing at all", async () => {
+test("bytes that do not match the pin write nothing at all", async () => {
   const dir = await scratchDir();
   try {
     const good = await pinned("brief", "brief", "the brief");
@@ -144,7 +146,7 @@ Deno.test("bytes that do not match the pin write nothing at all", async () => {
   }
 });
 
-Deno.test("a path that could leave the context directory is refused", async () => {
+test("a path that could leave the context directory is refused", async () => {
   const dir = await scratchDir();
   try {
     const climbing = await pinned("brief", "../escape", "the brief");
@@ -164,7 +166,7 @@ Deno.test("a path that could leave the context directory is refused", async () =
   }
 });
 
-Deno.test("two slots cannot share one path", async () => {
+test("two slots cannot share one path", async () => {
   const dir = await scratchDir();
   try {
     const first = await pinned("brief", "same", "one");
@@ -193,7 +195,7 @@ Deno.test("two slots cannot share one path", async () => {
   }
 });
 
-Deno.test("a step with no inputs still gets an index", async () => {
+test("a step with no inputs still gets an index", async () => {
   const dir = await scratchDir();
   try {
     const result = await materializeContext(

@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import type { ChoiceAnswer } from "../../scripts/lib/typesafe.ts";
 import {
   type BoundaryAnnotationRow,
@@ -34,7 +35,7 @@ function row(
   };
 }
 
-Deno.test("flag applies strict structural probability boundaries", () => {
+test("flag applies strict structural probability boundaries", () => {
   assertEquals(
     flag(row(null, 0.29)),
     "rail passed but this looks like behavior — check forbiddenPatterns",
@@ -47,12 +48,12 @@ Deno.test("flag applies strict structural probability boundaries", () => {
   assertEquals(flag(row("CHECK constraint", 0.80)), null);
 });
 
-Deno.test("flag reports low confidence only between disagreement branches", () => {
+test("flag reports low confidence only between disagreement branches", () => {
   assertEquals(flag(row(null, 0.7, "behavior", 0.59)), "low confidence (0.59)");
   assertEquals(flag(row(null, 0.7, "behavior", 0.60)), null);
 });
 
-Deno.test("renderSummary includes only flagged rows and reports totals", () => {
+test("renderSummary includes only flagged rows and reports totals", () => {
   const summary = renderSummary(
     [
       row(null, 0.29, "behavior", 0.9, "first.sql", 0),
@@ -72,7 +73,7 @@ Deno.test("renderSummary includes only flagged rows and reports totals", () => {
   assertEquals(summary.includes("no disagreements"), false);
 });
 
-Deno.test("flag reports row-level security at its probability boundary", () => {
+test("flag reports row-level security at its probability boundary", () => {
   assertEquals(
     flag(row(null, 0.7, "structural", 0.9, "rls.sql", 0, 0.49)),
     null,
@@ -87,7 +88,7 @@ Deno.test("flag reports row-level security at its probability boundary", () => {
   );
 });
 
-Deno.test("renderSummary describes partial and complete annotation runs", () => {
+test("renderSummary describes partial and complete annotation runs", () => {
   const partial = renderSummary(
     [
       row(null, 0.7, "structural", 0.9, "first.sql", 0),
@@ -123,7 +124,7 @@ Deno.test("renderSummary describes partial and complete annotation runs", () => 
   assertEquals(complete.includes("no disagreements in"), false);
 });
 
-Deno.test("renderSummary hardens hostile file-path cells", () => {
+test("renderSummary hardens hostile file-path cells", () => {
   const summary = renderSummary(
     [row(null, 0.29, "behavior", 0.9, "migration|file\r\r# Forged\\name.sql")],
     1,

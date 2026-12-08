@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type AttemptLayout,
   type AttemptScope,
@@ -8,6 +8,8 @@ import {
   sweepAttempts,
 } from "../../apps/worker/src/attempt-worktree.ts";
 import { writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 // `git worktree add` registers the worktree and marks it locked with the reason
 // "initializing" until it has finished. A checkout that hits its deadline, is
@@ -42,8 +44,8 @@ async function run(cwd: string, ...args: string[]): Promise<string> {
 }
 
 async function fixture(): Promise<Fixture> {
-  const repository = await Deno.makeTempDir({ prefix: "attempt-wt-repo-" });
-  const stateDir = await Deno.makeTempDir({ prefix: "attempt-wt-state-" });
+  const repository = await makeTempDir({ prefix: "attempt-wt-repo-" });
+  const stateDir = await makeTempDir({ prefix: "attempt-wt-state-" });
   await run(repository, "init", "-q");
   await run(repository, "config", "user.email", "test@example.test");
   await run(repository, "config", "user.name", "test");
@@ -118,7 +120,7 @@ async function leakInitializingRecord(
   );
 }
 
-Deno.test("an attempt whose checkout was cut off while initializing leaves no worktree record", async () => {
+test("an attempt whose checkout was cut off while initializing leaves no worktree record", async () => {
   const f = await fixture();
   try {
     const layout = await prepareAttemptRoot(
@@ -135,7 +137,7 @@ Deno.test("an attempt whose checkout was cut off while initializing leaves no wo
   }
 });
 
-Deno.test("a crashed worker's cut-off checkout is cleared by the next sweep", async () => {
+test("a crashed worker's cut-off checkout is cleared by the next sweep", async () => {
   const f = await fixture();
   try {
     const layout = await prepareAttemptRoot(
@@ -151,9 +153,9 @@ Deno.test("a crashed worker's cut-off checkout is cleared by the next sweep", as
   }
 });
 
-Deno.test("cleaning one attempt never unlocks a worktree somebody else locked", async () => {
+test("cleaning one attempt never unlocks a worktree somebody else locked", async () => {
   const f = await fixture();
-  const held = await Deno.makeTempDir({ prefix: "attempt-wt-held-" });
+  const held = await makeTempDir({ prefix: "attempt-wt-held-" });
   const heldPath = `${held}/kept`;
   try {
     await run(
@@ -203,7 +205,7 @@ Deno.test("cleaning one attempt never unlocks a worktree somebody else locked", 
   }
 });
 
-Deno.test("an attempt whose worktree was added is still removed as before", async () => {
+test("an attempt whose worktree was added is still removed as before", async () => {
   const f = await fixture();
   try {
     const layout = await prepareAttemptRoot(

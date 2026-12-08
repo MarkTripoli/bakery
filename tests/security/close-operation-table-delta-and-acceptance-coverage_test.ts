@@ -93,6 +93,48 @@ Deno.test("AC2: an ignored or conditionally skipped test is found, and a listed 
   }
 });
 
+Deno.test("AC2: a node:test case marked to be passed over or left to do is found", () => {
+  const s = "sk" + "ip";
+  const td = "to" + "do";
+  for (
+    const text of [
+      `test("x", { ${s}: true }, () => {});`,
+      `test("x", { ${td}: true }, () => {});`,
+      `test("x", { timeout: 5, ${s}: !ready }, () => {});`,
+      `  it(scenario.name, { ${s} }, run);`,
+      `test(\n  "a long " + "title, with a comma",\n  { ${s}: "no docker" },\n  () => {},\n);`,
+      `await t.test(\`case \${name}\`, {${td}: reason}, () => {});`,
+      `describe({ ${s}: true }, () => {});`,
+      `test.${td}("x");`,
+    ]
+  ) {
+    assertEquals(
+      findUnlistedSkips({ "tests/b_test.ts": text }, {}).length,
+      1,
+      text,
+    );
+  }
+});
+
+Deno.test("AC2: the same words outside a test's options are not a skip", () => {
+  const s = "sk" + "ip";
+  for (
+    const text of [
+      `const params = { target: "b.md", ${s}: [1], count: 2 };`,
+      `function seed(${s}: readonly string[] = []) {}`,
+      `test("${s}: an occurrence is recorded", () => {});`,
+      `test("x", () => seed({ ${s}: [] }));`,
+      `  'test("not run", { ${s}: true }, () => {});',`,
+    ]
+  ) {
+    assertEquals(
+      findUnlistedSkips({ "tests/c_test.ts": text }, {}),
+      [],
+      text,
+    );
+  }
+});
+
 Deno.test("AC2: a plain test, and a regex that mentions ignore, are not skips", () => {
   assertEquals(
     findUnlistedSkips(

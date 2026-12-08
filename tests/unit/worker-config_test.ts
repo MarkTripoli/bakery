@@ -1,9 +1,11 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   readWorkerConfig,
   readWorkerEnvironment,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
+import process from "node:process";
+import { test } from "node:test";
 
 const HARNESS_PREFIXES = ["CODEX", "PI", "CLAUDE"] as const;
 
@@ -18,17 +20,17 @@ function withProcessEnvironment(
 ): void {
   const previous = new Map<string, string | undefined>();
   for (const name of Object.keys(values)) {
-    previous.set(name, Deno.env.get(name));
+    previous.set(name, process.env[name]);
   }
   try {
     for (const [name, value] of Object.entries(values)) {
-      Deno.env.set(name, value);
+      process.env[name] = value;
     }
     body();
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 }
@@ -40,7 +42,7 @@ const workerBase = {
 };
 
 for (const prefix of HARNESS_PREFIXES) {
-  Deno.test(`the ${prefix} harness model and effort names are in the worker env allow-list`, () => {
+  test(`the ${prefix} harness model and effort names are in the worker env allow-list`, () => {
     const names: readonly string[] = WORKER_RUNTIME_ENVIRONMENT_NAMES;
     for (const suffix of ["MODEL", "EFFORT"]) {
       const name = `BAKERY_${prefix}_HARNESS_${suffix}`;
@@ -52,7 +54,7 @@ for (const prefix of HARNESS_PREFIXES) {
     }
   });
 
-  Deno.test(`readWorkerEnvironment delivers the ${prefix} harness model and effort pins to the harness settings`, () => {
+  test(`readWorkerEnvironment delivers the ${prefix} harness model and effort pins to the harness settings`, () => {
     withProcessEnvironment({
       ...workerBase,
       [`BAKERY_${prefix}_HARNESS`]: "1",
@@ -73,7 +75,7 @@ for (const prefix of HARNESS_PREFIXES) {
   });
 }
 
-Deno.test("an invalid claude model pin set in the process environment faults instead of being dropped", () => {
+test("an invalid claude model pin set in the process environment faults instead of being dropped", () => {
   withProcessEnvironment({
     ...workerBase,
     BAKERY_CLAUDE_HARNESS: "1",

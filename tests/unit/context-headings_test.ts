@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   inputHeadings,
   MAX_HEADING_CHARACTERS,
@@ -10,7 +11,7 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 const headingsOf = (text: string, mediaType = "text/markdown") =>
   inputHeadings(mediaType, bytes(text))?.headings;
 
-Deno.test("headings keep their level and lose closing marks", () => {
+test("headings keep their level and lose closing marks", () => {
   assertEquals(
     headingsOf(
       "# Brief\r\n\r\ntext\r\n## Scope ##\r\n### C#\r\n#hashtag\r\n# \r\n",
@@ -19,7 +20,7 @@ Deno.test("headings keep their level and lose closing marks", () => {
   );
 });
 
-Deno.test("lines inside fences and front matter are not headings", () => {
+test("lines inside fences and front matter are not headings", () => {
   assertEquals(
     headingsOf(
       [
@@ -43,7 +44,7 @@ Deno.test("lines inside fences and front matter are not headings", () => {
   );
 });
 
-Deno.test("only markdown inputs are outlined", () => {
+test("only markdown inputs are outlined", () => {
   assertEquals(headingsOf("# Not markdown", "text/plain"), undefined);
   assertEquals(headingsOf("no headings here"), undefined);
   assertEquals(
@@ -52,7 +53,7 @@ Deno.test("only markdown inputs are outlined", () => {
   );
 });
 
-Deno.test("a long outline is cut and says how much it left out", () => {
+test("a long outline is cut and says how much it left out", () => {
   const many = Array.from(
     { length: MAX_HEADINGS_PER_INPUT + 3 },
     (_, index) => `## Part ${index}`,
@@ -64,7 +65,7 @@ Deno.test("a long outline is cut and says how much it left out", () => {
   assertEquals([...long].length, MAX_HEADING_CHARACTERS + 2);
 });
 
-Deno.test("titles underlined with = or - are listed at their level", () => {
+test("titles underlined with = or - are listed at their level", () => {
   assertEquals(
     headingsOf(
       [
@@ -92,7 +93,7 @@ Deno.test("titles underlined with = or - are listed at their level", () => {
   );
 });
 
-Deno.test("a file that opens with a rule keeps its titles", () => {
+test("a file that opens with a rule keeps its titles", () => {
   assertEquals(
     headingsOf("---\n\n# First\n\n---\n\n# Second\n"),
     ["# First", "# Second"],
@@ -124,7 +125,7 @@ for (
     ["one long underlined paragraph", `${"a\n".repeat(2_000_000)}===`],
   ] as const
 ) {
-  Deno.test(`the largest input is read in one pass: ${shape}`, () => {
+  test(`the largest input is read in one pass: ${shape}`, () => {
     const input = bytes(text);
     const started = performance.now();
     inputHeadings("text/markdown", input);

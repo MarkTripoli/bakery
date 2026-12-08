@@ -137,6 +137,11 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-button[aria-busy="true"] {
   cursor: progress;
 }
+[data-theme="dark"] .ui-button--primary:disabled,
+[data-theme="dark"] .ui-button--primary[aria-disabled="true"] {
+  background: var(--bg-subtle);
+  color: var(--ink-strong);
+}
 .ui-link {
   color: var(--accent);
   text-underline-offset: var(

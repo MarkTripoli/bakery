@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
@@ -29,7 +35,7 @@ const WORKFLOW = {
   ],
 };
 
-Deno.test("fixed workflow extraction preserves step keys and intent input", () => {
+test("fixed workflow extraction preserves step keys and intent input", () => {
   assertEquals(extractFixedWorkflowSteps(WORKFLOW), [
     {
       key: "research",
@@ -50,7 +56,7 @@ Deno.test("fixed workflow extraction preserves step keys and intent input", () =
   ]);
 });
 
-Deno.test("fixed workflow extraction carries a valid step agent selector", () => {
+test("fixed workflow extraction carries a valid step agent selector", () => {
   const selector = "00000000-0000-4000-8000-000000000009";
   const [step] = extractFixedWorkflowSteps({
     ...WORKFLOW,
@@ -60,7 +66,7 @@ Deno.test("fixed workflow extraction carries a valid step agent selector", () =>
   assertEquals(step.workflowAgentVersionId, null);
 });
 
-Deno.test("fixed workflow repository requirements use declarative markers", () => {
+test("fixed workflow repository requirements use declarative markers", () => {
   assertEquals(workflowRequiresRepository(WORKFLOW), false);
   assertEquals(
     workflowRequiresRepository({
@@ -176,7 +182,7 @@ Deno.test("fixed workflow repository requirements use declarative markers", () =
     })
   );
 });
-Deno.test("fixed workflow repository references use documented typed forms", () => {
+test("fixed workflow repository references use documented typed forms", () => {
   for (
     const reference of [
       "$input.repositoryId",
@@ -220,7 +226,7 @@ Deno.test("fixed workflow repository references use documented typed forms", () 
     true,
   );
 });
-Deno.test("step input mappings with repositoryId destinations require a repository", () => {
+test("step input mappings with repositoryId destinations require a repository", () => {
   for (
     const mapping of [
       { repositoryId: "literal-repository-id" },
@@ -248,7 +254,7 @@ Deno.test("step input mappings with repositoryId destinations require a reposito
   );
 });
 
-Deno.test("top-level repositoryId workflow inputs do not require a repository", () => {
+test("top-level repositoryId workflow inputs do not require a repository", () => {
   assertEquals(
     workflowRequiresRepository({
       ...WORKFLOW,
@@ -258,7 +264,7 @@ Deno.test("top-level repositoryId workflow inputs do not require a repository", 
   );
 });
 
-Deno.test(
+test(
   "fixed workflow repository requirements conservatively inspect repeat seed repositoryId fields",
   () => {
     assertEquals(
@@ -317,7 +323,7 @@ Deno.test(
   },
 );
 
-Deno.test("fixed workflow repository requirements traverse repeat seed sequences", () => {
+test("fixed workflow repository requirements traverse repeat seed sequences", () => {
   assertEquals(
     workflowRequiresRepository({
       ...WORKFLOW,
@@ -336,7 +342,7 @@ Deno.test("fixed workflow repository requirements traverse repeat seed sequences
   );
 });
 
-Deno.test("fixed workflow repository requirements traverse bounded parallel lanes", () => {
+test("fixed workflow repository requirements traverse bounded parallel lanes", () => {
   assertEquals(
     workflowRequiresRepository({
       ...WORKFLOW,
@@ -371,7 +377,7 @@ Deno.test("fixed workflow repository requirements traverse bounded parallel lane
   );
 });
 
-Deno.test(
+test(
   "fixed workflow repository requirements traverse branch and sequence children",
   () => {
     assertEquals(
@@ -404,7 +410,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "fixed workflow rejects malformed nested requirements and containers",
   () => {
     const malformedSteps = [
@@ -419,7 +425,7 @@ Deno.test(
   },
 );
 
-Deno.test("fixed workflow validates malformed requires after a valid git step", () => {
+test("fixed workflow validates malformed requires after a valid git step", () => {
   assertThrows(() =>
     workflowRequiresRepository({
       ...WORKFLOW,
@@ -431,7 +437,7 @@ Deno.test("fixed workflow validates malformed requires after a valid git step", 
   );
 });
 
-Deno.test("fixed workflow validates malformed nested requires below a repository parent", () => {
+test("fixed workflow validates malformed nested requires below a repository parent", () => {
   assertThrows(() =>
     workflowRequiresRepository({
       ...WORKFLOW,
@@ -449,7 +455,7 @@ Deno.test("fixed workflow validates malformed nested requires below a repository
   );
 });
 
-Deno.test("fixed workflow extraction distinguishes document and execution kinds", () => {
+test("fixed workflow extraction distinguishes document and execution kinds", () => {
   assertEquals(
     extractFixedWorkflowSteps(WORKFLOW, "fixed"),
     extractFixedWorkflowSteps(WORKFLOW),
@@ -477,7 +483,7 @@ Deno.test("fixed workflow extraction distinguishes document and execution kinds"
   );
 });
 
-Deno.test("fixed workflow extraction rejects malformed and duplicate step keys", () => {
+test("fixed workflow extraction rejects malformed and duplicate step keys", () => {
   assertThrows(
     () =>
       extractFixedWorkflowSteps({
@@ -495,7 +501,7 @@ Deno.test("fixed workflow extraction rejects malformed and duplicate step keys",
     Error,
   );
 });
-Deno.test(
+test(
   "fixed workflow extraction enforces documented step ID boundaries",
   () => {
     for (const id of ["a", "ab-c", `a${"b".repeat(64)}`]) {
@@ -526,7 +532,7 @@ Deno.test(
   },
 );
 
-Deno.test("run projection marks admission budget accounting as unknown", () => {
+test("run projection marks admission budget accounting as unknown", () => {
   const run = toRun({
     id: "00000000-0000-4000-8000-000000000001",
     task_id: "00000000-0000-4000-8000-000000000002",
@@ -560,7 +566,7 @@ Deno.test("run projection marks admission budget accounting as unknown", () => {
   assertEquals(run.budgetSummary.run.availableUsd, "0.005000");
 });
 
-Deno.test("dependency readiness distinguishes completed and incomplete prerequisites", () => {
+test("dependency readiness distinguishes completed and incomplete prerequisites", () => {
   assertEquals(resolveDependencyReadiness([]), {
     status: "queued",
     reason: null,
@@ -575,7 +581,7 @@ Deno.test("dependency readiness distinguishes completed and incomplete prerequis
   );
 });
 
-Deno.test("a run's budget is the requester's limit capped by the workflow ceiling", () => {
+test("a run's budget is the requester's limit capped by the workflow ceiling", () => {
   assertEquals(capBudgetAtWorkflowCeiling("12", 5), "5");
   assertEquals(capBudgetAtWorkflowCeiling("5", 5), "5");
   assertEquals(capBudgetAtWorkflowCeiling("2.50", 5), "2.50");
@@ -587,7 +593,7 @@ Deno.test("a run's budget is the requester's limit capped by the workflow ceilin
   assertEquals(capBudgetAtWorkflowCeiling("12", undefined), "12");
 });
 
-Deno.test("run admission enforces the USD cap and UTF-8 input bounds", () => {
+test("run admission enforces the USD cap and UTF-8 input bounds", () => {
   assertEquals(validateBudgetLimitUsd(undefined), "0");
   assertEquals(validateBudgetLimitUsd("200"), "200");
   assertEquals(validateBudgetLimitUsd("200.000000"), "200.000000");
@@ -624,7 +630,7 @@ Deno.test("run admission enforces the USD cap and UTF-8 input bounds", () => {
   }]);
 });
 
-Deno.test("run cursors bind the task path and reject reuse for another task", async () => {
+test("run cursors bind the task path and reject reuse for another task", async () => {
   const organizationId = "00000000-0000-4000-8000-000000000010";
   const principalId = "00000000-0000-4000-8000-000000000011";
   const taskId = "00000000-0000-4000-8000-000000000012";
@@ -753,7 +759,7 @@ const CONTAINER_NODES: [string, unknown][] = [
 ];
 
 for (const [kind, node] of CONTAINER_NODES) {
-  Deno.test(`a compiler-grammar version with a ${kind} node is refused as not executable`, () => {
+  test(`a compiler-grammar version with a ${kind} node is refused as not executable`, () => {
     assertThrows(
       () =>
         extractFixedWorkflowSteps({
@@ -765,7 +771,7 @@ for (const [kind, node] of CONTAINER_NODES) {
   });
 }
 
-Deno.test("a flat compiler-grammar version stays executable", () => {
+test("a flat compiler-grammar version stays executable", () => {
   assertEquals(
     extractFixedWorkflowSteps({
       ...WORKFLOW,
@@ -775,7 +781,7 @@ Deno.test("a flat compiler-grammar version stays executable", () => {
   );
 });
 
-Deno.test("a container node without apiVersion keeps the plain invalid-version error", () => {
+test("a container node without apiVersion keeps the plain invalid-version error", () => {
   // Legacy documents never carry container nodes: the flat validator refuses
   // them at publish. A stored one is corrupt, not a plan, and stays an error.
   const { apiVersion: _apiVersion, ...legacy } = WORKFLOW;

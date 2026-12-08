@@ -4,7 +4,7 @@ import {
   assertNotEquals,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../assert.ts";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -69,6 +69,9 @@ import {
   waitFor,
 } from "./runner-fixture.ts";
 import { registerRunnerBoundaryCases } from "./runner-boundary-cases.ts";
+import { test } from "node:test";
+import { readFile, mkdir, rm } from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 
 /**
  * Runner cases for the worker `quality.check` executor. Phase 1 pins the
@@ -204,7 +207,7 @@ export function registerWorkerBoundaryRunnerCase(): void {
 }
 
 export function registerRunnerCases(): void {
-  Deno.test("every runner outcome has a reason the contract maps to the same result", () => {
+  test("every runner outcome has a reason the contract maps to the same result", () => {
     for (const [name, outcome] of Object.entries(RUNNER_OUTCOME_REASONS)) {
       assertEquals(
         CHECK_REASON_RESULTS[outcome.reason],
@@ -337,7 +340,7 @@ export function registerRunnerCases(): void {
         assert(
           observation.durationMs >= 400 && observation.durationMs < 15_000,
         );
-        const pid = (await Deno.readTextFile(grandchild)).trim();
+        const pid = (await readFile(grandchild, "utf8")).trim();
         assertEquals(await survives(pid), false, "grandchild survived");
         await assertCleanedUp(run);
       } finally {
@@ -370,7 +373,7 @@ export function registerRunnerCases(): void {
           performance.now() - started < 10_000,
           "the check waited on the sleeper",
         );
-        const pid = (await Deno.readTextFile(background)).trim();
+        const pid = (await readFile(background, "utf8")).trim();
         assertEquals(await survives(pid), false, "background process survived");
         await assertCleanedUp(run);
       } finally {
@@ -761,7 +764,7 @@ export function registerRunnerCases(): void {
           }).cancellation.processExited,
           true,
         );
-        const pid = (await Deno.readTextFile(pidFile)).trim();
+        const pid = (await readFile(pidFile, "utf8")).trim();
         assertEquals(await survives(pid), false, "child survived abort");
         assertEquals(run.publications.length, 0);
         await assertCleanedUp(run);
@@ -774,7 +777,7 @@ export function registerRunnerCases(): void {
   runnerTest(
     "a text-search checker bound to a magic rule is unavailable/unsupported_checker and never runs",
     async () => {
-      const markers = await Deno.makeTempDir({
+      const markers = await makeTempDir({
         prefix: "bakery-check-markers-",
       });
       const ran = join(markers, "ran");
@@ -985,7 +988,7 @@ export function registerRunnerCases(): void {
           ),
           ["install:failed", "lint:failed", "unit:passed"],
         );
-        assertEquals(await Deno.readTextFile(order), "install\nlint\nunit\n");
+        assertEquals(await readFile(order, "utf8"), "install\nlint\nunit\n");
         assertEquals(result.allRequired, true);
         assertEquals(result.failedCheckIds, []);
       } finally {
@@ -1320,7 +1323,7 @@ export function registerRunnerCases(): void {
       const state = await stateWithCredentials();
       try {
         const orphan = join(state.stateDir, "checks", crypto.randomUUID());
-        await Deno.mkdir(orphan, { recursive: true });
+        await mkdir(orphan, { recursive: true });
         await gitText(scratch.dir, [
           "worktree",
           "add",
@@ -1344,7 +1347,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  Deno.test("planChecks takes argv from the policy and binds a rule only when exactly one enabled rule names the command", async () => {
+  test("planChecks takes argv from the policy and binds a rule only when exactly one enabled rule names the command", async () => {
     const baseSha = "1".repeat(40);
     const commands = [
       { id: "plain", argv: ["pnpm", "test"] },
@@ -1460,7 +1463,7 @@ export function registerRunnerCases(): void {
       const scratch = await prepareScratchRepository("bakery-check-main-");
       try {
         for (const harness of [false, true]) {
-          const stateDir = await Deno.makeTempDir({
+          const stateDir = await makeTempDir({
             prefix: "bakery-check-main-state-",
           });
           const base = { ...supervisorConfig(stateDir), drainTimeoutMs: 500 };
@@ -1493,9 +1496,7 @@ export function registerRunnerCases(): void {
             await drain;
           } finally {
             await drain?.catch(() => undefined);
-            await Deno.remove(stateDir, { recursive: true }).catch(() =>
-              undefined
-            );
+            await rm(stateDir, { recursive: true }).catch(() => undefined);
           }
           assertEquals(
             advertised?.includes("quality.check"),
@@ -1504,9 +1505,7 @@ export function registerRunnerCases(): void {
           );
         }
       } finally {
-        await Deno.remove(scratch.dir, { recursive: true }).catch(() =>
-          undefined
-        );
+        await rm(scratch.dir, { recursive: true }).catch(() => undefined);
       }
     },
   );

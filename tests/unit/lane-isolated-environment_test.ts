@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,7 +38,7 @@ const operator = {
 const pinned = { DENO_DIR: "/home/operator/.cache/deno" };
 const root = "/tmp/bakery-lane-abc123";
 
-Deno.test("exactly the security, integration and e2e lanes are isolated", () => {
+test("exactly the security, integration and e2e lanes are isolated", () => {
   assertEquals([...ISOLATED_HOME_LANES].sort(), [
     "e2e",
     "integration",
@@ -63,7 +64,7 @@ Deno.test("exactly the security, integration and e2e lanes are isolated", () => 
   }
 });
 
-Deno.test("an isolated lane gets an empty HOME and no path back to the operator's login", () => {
+test("an isolated lane gets an empty HOME and no path back to the operator's login", () => {
   for (const lane of ISOLATED_HOME_LANES) {
     const env = isolatedLaneEnvironment({
       lane,
@@ -97,7 +98,7 @@ Deno.test("an isolated lane gets an empty HOME and no path back to the operator'
   }
 });
 
-Deno.test("what the lanes still need is passed through or pinned, not isolated", () => {
+test("what the lanes still need is passed through or pinned, not isolated", () => {
   const env = isolatedLaneEnvironment({
     lane: "integration",
     environment: operator,
@@ -118,7 +119,7 @@ Deno.test("what the lanes still need is passed through or pinned, not isolated",
   assertEquals(env.PLAYWRIGHT_BROWSERS_PATH, "/home/operator/.cache/ms");
 });
 
-Deno.test("the minimal git config names a committer and nothing else of the operator", () => {
+test("the minimal git config names a committer and nothing else of the operator", () => {
   assert(MINIMAL_GIT_CONFIG.includes("[user]"));
   assert(MINIMAL_GIT_CONFIG.includes("name = "));
   assert(MINIMAL_GIT_CONFIG.includes("email = "));
@@ -149,7 +150,7 @@ const run = (
     });
   });
 
-Deno.test("a child process in the isolated environment cannot see a sentinel home, its .codex login or its git identity", async () => {
+test("a child process in the isolated environment cannot see a sentinel home, its .codex login or its git identity", async () => {
   const sentinel = await mkdtemp(join(tmpdir(), "bakery-sentinel-home-"));
   const laneRoot = await mkdtemp(join(tmpdir(), "bakery-lane-"));
   try {
@@ -209,7 +210,7 @@ const miseUnder = (home: string) => ({
   MISE_STATE_DIR: `${home}/.local/state/mise`,
 });
 
-Deno.test("the module and browser caches are pinned from the variable, else from where they are", () => {
+test("the module and browser caches are pinned from the variable, else from where they are", () => {
   // Both variables set: the operator's own, untouched.
   assertEquals(
     pinnedCaches({
@@ -280,7 +281,7 @@ Deno.test("the module and browser caches are pinned from the variable, else from
 // cannot find mise's installed tools, configuration or trust record, looks
 // them up on GitHub and is rate limited; `docker compose version` took 99 ms
 // with the real HOME and 25 s or more with an empty HOME and XDG.
-Deno.test("each mise directory is pinned from its variable, else from XDG, else from HOME, and never from the lane's home", () => {
+test("each mise directory is pinned from its variable, else from XDG, else from HOME, and never from the lane's home", () => {
   // The variables win, one by one, and the others fall back.
   assertEquals(
     pinnedCaches({
@@ -336,7 +337,7 @@ Deno.test("each mise directory is pinned from its variable, else from XDG, else 
   );
 });
 
-Deno.test("the mise directories reach the lane as the operator's own, outside the lane's isolated home", () => {
+test("the mise directories reach the lane as the operator's own, outside the lane's isolated home", () => {
   const env = isolatedLaneEnvironment({
     lane: "e2e",
     environment: operator,
@@ -362,7 +363,7 @@ Deno.test("the mise directories reach the lane as the operator's own, outside th
   }
 });
 
-Deno.test("git reads the minimal config as a committer on main, with signing off", async () => {
+test("git reads the minimal config as a committer on main, with signing off", async () => {
   const dir = await mkdtemp(join(tmpdir(), "bakery-gitconfig-"));
   try {
     const file = join(dir, "gitconfig");
@@ -388,7 +389,7 @@ Deno.test("git reads the minimal config as a committer on main, with signing off
   }
 });
 
-Deno.test("only the Codex login is removed: every other operator variable reaches the lane, as the header says", () => {
+test("only the Codex login is removed: every other operator variable reaches the lane, as the header says", () => {
   const env = isolatedLaneEnvironment({
     lane: "security",
     environment: {
@@ -420,7 +421,7 @@ Deno.test("only the Codex login is removed: every other operator variable reache
   assertEquals(Object.hasOwn(env, "BAKERY_CODEX_AUTH_SOURCE_DIR"), false);
 });
 
-Deno.test("the worker's unit, which starts inside env -i, is given the lane's variables again, and only the ones the lane has", () => {
+test("the worker's unit, which starts inside env -i, is given the lane's variables again, and only the ones the lane has", () => {
   const lane = isolatedLaneEnvironment({
     lane: "e2e",
     environment: operator,
@@ -491,7 +492,7 @@ Deno.test("the worker's unit, which starts inside env -i, is given the lane's va
   assertEquals(carriedLaneVariables({}), {});
 });
 
-Deno.test("the isolated lane names its stack registry inside its own env directory, not in its home and not beside it", () => {
+test("the isolated lane names its stack registry inside its own env directory, not in its home and not beside it", () => {
   const paths = laneEnvPaths(root);
   assertEquals(paths.stacks, `${root}/env/stacks`);
   assert(!paths.stacks.startsWith(`${paths.home}/`));
@@ -515,7 +516,7 @@ Deno.test("the isolated lane names its stack registry inside its own env directo
   );
 });
 
-Deno.test("what a lane wrote into its home is named one level deep, so the writer can be found, capped at twenty names of eighty characters", async () => {
+test("what a lane wrote into its home is named one level deep, so the writer can be found, capped at twenty names of eighty characters", async () => {
   const home = await mkdtemp(join(tmpdir(), "bakery-home-names-"));
   try {
     await mkdir(join(home, ".cache", "deno"), { recursive: true });

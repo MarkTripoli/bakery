@@ -1,6 +1,7 @@
 // Machine readiness unit suite: pure readiness/blocking rules and connectivity math
 // in packages/persistence/src/machine-readiness.ts. No database is involved.
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   blockingChecks,
   CAPABILITY_CHECK_PREFIX,
@@ -45,7 +46,7 @@ const FRESH_IDENTITY = {
   inventoryRevision: 7,
 };
 
-Deno.test("global check ids and the capability prefix share one contract", () => {
+test("global check ids and the capability prefix share one contract", () => {
   assertEquals(
     GLOBAL_CHECK_IDS.every((id) => !id.startsWith("capability:")),
     true,
@@ -67,7 +68,7 @@ Deno.test("global check ids and the capability prefix share one contract", () =>
   assertEquals(WORKER_PROVIDER_AUTH_TTL_SECONDS > 0, true);
 });
 
-Deno.test("connectivity derives only from the server receipt time", () => {
+test("connectivity derives only from the server receipt time", () => {
   assertEquals(connectivityState(null, NOW), "offline");
   assertEquals(connectivityState(ISO(-10), NOW), "online");
   assertEquals(
@@ -91,7 +92,7 @@ Deno.test("connectivity derives only from the server receipt time", () => {
   assertEquals(connectivityState(ISO(-10_000), NOW), "offline");
 });
 
-Deno.test("a fresh failed global check blocks every capability", () => {
+test("a fresh failed global check blocks every capability", () => {
   const gate = blockingChecks({
     ...FRESH_IDENTITY,
     checks: [check({ checkId: "credential_isolation", status: "fail" })],
@@ -100,7 +101,7 @@ Deno.test("a fresh failed global check blocks every capability", () => {
   assertEquals(gate.failedCheckIds, ["credential_isolation"]);
 });
 
-Deno.test("a fresh failed capability check blocks exactly that capability", () => {
+test("a fresh failed capability check blocks exactly that capability", () => {
   const gate = blockingChecks({
     ...FRESH_IDENTITY,
     checks: [
@@ -113,7 +114,7 @@ Deno.test("a fresh failed capability check blocks exactly that capability", () =
   assertEquals(gate.failedCheckIds, ["capability:git"]);
 });
 
-Deno.test("an unknown check status blocks like a failure", () => {
+test("an unknown check status blocks like a failure", () => {
   const gate = blockingChecks({
     ...FRESH_IDENTITY,
     checks: [check({ checkId: "capability:mcp", status: "unknown" })],
@@ -121,7 +122,7 @@ Deno.test("an unknown check status blocks like a failure", () => {
   assertEquals(gate.blockedCapabilities, ["mcp"]);
 });
 
-Deno.test("passing checks never block and sorted results stay deterministic", () => {
+test("passing checks never block and sorted results stay deterministic", () => {
   const gate = blockingChecks({
     ...FRESH_IDENTITY,
     checks: [
@@ -148,7 +149,7 @@ const HOST_OK: {
   desiredMode: "accepting",
 };
 
-Deno.test("dispatchGate preserves fresh gate ids and safe reasons", () => {
+test("dispatchGate preserves fresh gate ids and safe reasons", () => {
   const projection = dispatchGate({
     ...HOST_OK,
     checks: [
@@ -182,7 +183,7 @@ Deno.test("dispatchGate preserves fresh gate ids and safe reasons", () => {
   ]);
 });
 
-Deno.test("dispatchGate reason table covers every reason and fails closed", () => {
+test("dispatchGate reason table covers every reason and fails closed", () => {
   const failedGlobal = [
     check({ checkId: "credential_isolation", status: "fail" }),
   ];
@@ -327,7 +328,7 @@ Deno.test("dispatchGate reason table covers every reason and fails closed", () =
   }
 });
 
-Deno.test("dispatchGate reason equals the readiness reason whenever readiness needs attention", () => {
+test("dispatchGate reason equals the readiness reason whenever readiness needs attention", () => {
   const failedGlobal = [
     check({ checkId: "credential_isolation", status: "fail" }),
   ];
@@ -364,7 +365,7 @@ Deno.test("dispatchGate reason equals the readiness reason whenever readiness ne
   }
 });
 
-Deno.test("dispatchGate capability-only failure leaves an accepting online host open", () => {
+test("dispatchGate capability-only failure leaves an accepting online host open", () => {
   const gate = dispatchGate({
     ...HOST_OK,
     checks: [
@@ -383,7 +384,7 @@ Deno.test("dispatchGate capability-only failure leaves an accepting online host 
   ]);
 });
 
-Deno.test("dispatchGate ignores expired and old-generation checks", () => {
+test("dispatchGate ignores expired and old-generation checks", () => {
   const gate = dispatchGate({
     ...HOST_OK,
     checks: [
@@ -406,7 +407,7 @@ Deno.test("dispatchGate ignores expired and old-generation checks", () => {
   assertEquals(gate.failedChecks, []);
 });
 
-Deno.test("old host generations can neither block nor restore readiness", () => {
+test("old host generations can neither block nor restore readiness", () => {
   // Old generation and old inventory revision are ignored — a stale failed
   // check cannot block capacity and a stale passed check cannot advertise it.
   const old = check({
@@ -429,7 +430,7 @@ Deno.test("old host generations can neither block nor restore readiness", () => 
   );
 });
 
-Deno.test("old inventory revisions and expired results are ignored", () => {
+test("old inventory revisions and expired results are ignored", () => {
   const wrongRevision = check({
     checkId: "credential_isolation",
     status: "fail",
@@ -450,7 +451,7 @@ Deno.test("old inventory revisions and expired results are ignored", () => {
   );
 });
 
-Deno.test("evaluateReadiness: revoked and offline states dominate checks", () => {
+test("evaluateReadiness: revoked and offline states dominate checks", () => {
   const checks = [
     check({ checkId: "capability:git", status: "pass" }),
     check({ checkId: "capability:docs", status: "fail" }),
@@ -497,7 +498,7 @@ Deno.test("evaluateReadiness: revoked and offline states dominate checks", () =>
   );
 });
 
-Deno.test("evaluateReadiness: fresh failures repaint needs_attention with reasons", () => {
+test("evaluateReadiness: fresh failures repaint needs_attention with reasons", () => {
   const failing = check({ checkId: "credential_isolation", status: "fail" });
   assertEquals(
     evaluateReadiness({
@@ -539,7 +540,7 @@ Deno.test("evaluateReadiness: fresh failures repaint needs_attention with reason
   );
 });
 
-Deno.test("evaluateReadiness: ready only with a fresh passing capability check", () => {
+test("evaluateReadiness: ready only with a fresh passing capability check", () => {
   const passing = check({ checkId: "capability:git", status: "pass" });
   assertEquals(
     evaluateReadiness({

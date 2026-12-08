@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createMemoryPromoteStepRunner } from "../../apps/server/src/modules/knowledge/memory-promote-step.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 
@@ -50,7 +51,7 @@ for (
     ["no input at all", null],
   ] as const
 ) {
-  Deno.test(`memory.promote refuses ${name} by the contract, before any read`, async () => {
+  test(`memory.promote refuses ${name} by the contract, before any read`, async () => {
     const runner = createMemoryPromoteStepRunner({ database: untouchable });
     const result = await runner.run(
       request(input) as Parameters<typeof runner.run>[0],
@@ -63,7 +64,7 @@ for (
   });
 }
 
-Deno.test("memory.promote lets a contract-valid input through to the database", async () => {
+test("memory.promote lets a contract-valid input through to the database", async () => {
   const runner = createMemoryPromoteStepRunner({ database: untouchable });
   await assertRejects(
     () =>

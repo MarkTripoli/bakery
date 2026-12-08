@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { DESKTOP_WEB_VIEW_ORIGINS } from "../../packages/config/src/env.ts";
 import {
   DESKTOP_APP_LINK_REDIRECT,
@@ -23,17 +24,17 @@ function rustConst(name: string): string {
   return match[1];
 }
 
-Deno.test("the app asks the server for the app link and client it accepts", () => {
+test("the app asks the server for the app link and client it accepts", () => {
   assertEquals(rustConst("APP_LINK"), DESKTOP_APP_LINK_REDIRECT);
   assertEquals(rustConst("CLIENT_ID"), DESKTOP_CLIENT_ID);
 });
 
-Deno.test("the app registers the scheme of the link the server accepts", () => {
+test("the app registers the scheme of the link the server accepts", () => {
   const scheme = new URL(DESKTOP_APP_LINK_REDIRECT).protocol.replace(":", "");
   assertEquals(conf.plugins["deep-link"].desktop.schemes, [scheme]);
 });
 
-Deno.test("every origin a web view reports is one the server answers", () => {
+test("every origin a web view reports is one the server answers", () => {
   for (const name of ["ORIGIN_UNIX", "ORIGIN_WINDOWS"]) {
     assert(
       DESKTOP_WEB_VIEW_ORIGINS.includes(rustConst(name)),
@@ -42,7 +43,7 @@ Deno.test("every origin a web view reports is one the server answers", () => {
   }
 });
 
-Deno.test("the web view's socket offer is read as a credential by the server", () => {
+test("the web view's socket offer is read as a credential by the server", () => {
   const protocol = /"(bakery\.desktop)"/.exec(web)?.[1];
   const carrier = /"(bakery\.credential\.)" \+ credential/.exec(web)?.[1];
   assertEquals(protocol, DESKTOP_SOCKET_PROTOCOL);
@@ -72,7 +73,7 @@ Deno.test("the web view's socket offer is read as a credential by the server", (
   );
 });
 
-Deno.test("the web view names its organization in the socket address, since a socket has no headers", () => {
+test("the web view names its organization in the socket address, since a socket has no headers", () => {
   assert(web.includes('"/v1/events?organizationId="'));
   assert(!/new WebSocket\([^)]*Bakery-Organization-Id/.test(web));
 });

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { parseTraceparent } from "@bakery/config/telemetry-trace";
 import {
   ActionKind,
@@ -50,7 +51,7 @@ function recordingRegistry() {
   return { registry, seen };
 }
 
-Deno.test("a fixed MCP tool call continues its caller's trace", async () => {
+test("a fixed MCP tool call continues its caller's trace", async () => {
   const { registry, seen } = recordingRegistry();
   const runner = createMcpToolRunner({
     publicOrigin: "http://127.0.0.1:8788",
@@ -61,7 +62,7 @@ Deno.test("a fixed MCP tool call continues its caller's trace", async () => {
   assertEquals(seen, [{ traceId: TRACE, traceparent: CALLER }]);
 });
 
-Deno.test("a fixed MCP tool call with no usable caller trace starts its own, and a malformed header is never trusted", async () => {
+test("a fixed MCP tool call with no usable caller trace starts its own, and a malformed header is never trusted", async () => {
   const { registry, seen } = recordingRegistry();
   const runner = createMcpToolRunner({
     publicOrigin: "http://127.0.0.1:8788",
@@ -82,7 +83,7 @@ Deno.test("a fixed MCP tool call with no usable caller trace starts its own, and
   assertEquals(new Set(seen.map((call) => call.traceId)).size, 3);
 });
 
-Deno.test("a catalog MCP tool call reaches its operation inside the caller's trace", async () => {
+test("a catalog MCP tool call reaches its operation inside the caller's trace", async () => {
   const handled: string[] = [];
   const registry = new ActionRegistry({
     run: (_action, context, _input, next) => next(context),
@@ -118,7 +119,7 @@ Deno.test("a catalog MCP tool call reaches its operation inside the caller's tra
   assertNotEquals(handled[1], TRACE);
 });
 
-Deno.test("a child session starts in its parent's trace with a span of its own", () => {
+test("a child session starts in its parent's trace with a span of its own", () => {
   const parent = parseTraceparent(CALLER)!;
   const child = parseTraceparent(childSessionTraceparent(CALLER) ?? "");
   assert(child !== undefined);
@@ -132,7 +133,7 @@ Deno.test("a child session starts in its parent's trace with a span of its own",
   assertEquals(grandchild?.traceId, TRACE);
 });
 
-Deno.test("a parent with no usable trace gives its child none, never an invented root", () => {
+test("a parent with no usable trace gives its child none, never an invented root", () => {
   for (
     const parent of [
       undefined,

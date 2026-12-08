@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   evaluateRunControlCapabilities,
@@ -17,7 +18,7 @@ const activeAttempt = {
   adapterCapabilities: ["steer", "follow_up"],
 };
 
-Deno.test("control capability read reports the four admitted actions", () => {
+test("control capability read reports the four admitted actions", () => {
   assertEquals(
     evaluateRunControlCapabilities("run-1", "running", activeAttempt),
     {
@@ -32,7 +33,7 @@ Deno.test("control capability read reports the four admitted actions", () => {
   );
 });
 
-Deno.test("resume mirrors worker-scoped admission while other actions fail closed", () => {
+test("resume mirrors worker-scoped admission while other actions fail closed", () => {
   assertEquals(
     evaluateRunControlCapabilities("run-1", "running", {
       ...activeAttempt,
@@ -60,7 +61,7 @@ Deno.test("resume mirrors worker-scoped admission while other actions fail close
   );
 });
 
-Deno.test("missing attempts use run terminal status for the reason", () => {
+test("missing attempts use run terminal status for the reason", () => {
   assertEquals(
     evaluateRunControlCapabilities("run-1", "completed"),
     {
@@ -75,7 +76,7 @@ Deno.test("missing attempts use run terminal status for the reason", () => {
   );
 });
 
-Deno.test("control capability read rejects non-workflow kinds like command admission", async () => {
+test("control capability read rejects non-workflow kinds like command admission", async () => {
   for (const kind of ["skill_import", "unknown-kind"]) {
     const transaction = {
       query() {
@@ -99,7 +100,7 @@ Deno.test("control capability read rejects non-workflow kinds like command admis
   }
 });
 
-Deno.test("control capability read uses one snapshot statement", async () => {
+test("control capability read uses one snapshot statement", async () => {
   const queries: Array<readonly unknown[]> = [];
   const transaction = {
     query(_sql: string, values: readonly unknown[]) {
@@ -137,7 +138,7 @@ Deno.test("control capability read uses one snapshot statement", async () => {
   );
 });
 
-Deno.test("a waiting run allows only cancel", () => {
+test("a waiting run allows only cancel", () => {
   assertEquals(
     evaluateRunControlCapabilities("run-1", "running", undefined, true),
     {
@@ -160,7 +161,7 @@ Deno.test("a waiting run allows only cancel", () => {
   );
 });
 
-Deno.test("control capability read passes the waiting flag from the single statement", async () => {
+test("control capability read passes the waiting flag from the single statement", async () => {
   const queries: Array<readonly unknown[]> = [];
   const transaction = {
     query(_sql: string, values: readonly unknown[]) {
@@ -206,7 +207,7 @@ const hostB = {
   adapterCapabilities: ["follow_up"],
 };
 
-Deno.test("an action can be requested only if it can be requested of every live lane", () => {
+test("an action can be requested only if it can be requested of every live lane", () => {
   // Host A steers, host B does not: pause and interrupt need both (a resume
   // needs only a follow-up, which both advertise).
   const mixed = evaluateRunControlCapabilities("run-1", "running", [
@@ -244,7 +245,7 @@ Deno.test("an action can be requested only if it can be requested of every live 
   );
 });
 
-Deno.test("the control read evaluates every live lane from its one statement", async () => {
+test("the control read evaluates every live lane from its one statement", async () => {
   const queries: Array<readonly unknown[]> = [];
   const transaction = {
     query(_sql: string, values: readonly unknown[]) {

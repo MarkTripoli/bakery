@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import { createAuthActionRegistry } from "../../apps/server/src/modules/auth/transport/http/v1/routes.ts";
 
@@ -40,7 +41,7 @@ export function missingSessionOnly(
     .sort();
 }
 
-Deno.test("every registered access-management mutation is sessionOnly", () => {
+test("every registered access-management mutation is sessionOnly", () => {
   const registry = createAuthActionRegistry({
     database: {} as never,
     secret: "a".repeat(32),
@@ -60,7 +61,7 @@ Deno.test("every registered access-management mutation is sessionOnly", () => {
   assert(flags.get("accessTokens.create") === true);
 });
 
-Deno.test("the rail reports an access-management mutation without the flag", () => {
+test("the rail reports an access-management mutation without the flag", () => {
   const catalog = [
     { action: "tokens.mint", method: "POST", permission: "accessToken:manage" },
     { action: "tokens.list", method: "GET", permission: "accessToken:read" },

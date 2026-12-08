@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   aggregate,
   MetricKey,
@@ -16,7 +17,7 @@ const window = metricWindow(
   new Date("2026-07-01T00:00:00Z"),
 );
 
-Deno.test("a production delivery metric is unknown for a named reason, never zero", () => {
+test("a production delivery metric is unknown for a named reason, never zero", () => {
   const body = noDeployEvidence(window);
   assertEquals(body.points.length, 3);
   for (const point of body.points) {
@@ -28,7 +29,7 @@ Deno.test("a production delivery metric is unknown for a named reason, never zer
   assertEquals(body.completeness, "unknown");
 });
 
-Deno.test("a count with records read but none placed would say zero, which is why deployments never take that path", () => {
+test("a count with records read but none placed would say zero, which is why deployments never take that path", () => {
   // The guard this slice adds: aggregate() on an empty count reads as zero
   // when the source has synced, so a deployment count must not go through it.
   const counted = aggregate(MetricKey.Opened, [], window, true);

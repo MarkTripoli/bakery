@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -14,20 +14,23 @@ import {
   REPOSITORY_ROOT,
   WORKER_ROOT,
 } from "../helpers/worker-launch-plan.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { test } from "node:test";
 
-Deno.test("a Claude worker's boundary lets it serve its tool gateway and run its judge", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bakery-worker-grants-" });
+test("a Claude worker's boundary lets it serve its tool gateway and run its judge", async () => {
+  const base = await makeTempDir({ prefix: "bakery-worker-grants-" });
   try {
     const agents = join(base, "agents");
     const auth = join(base, "auth");
     for (const directory of [agents, auth]) {
-      await Deno.mkdir(directory);
+      await mkdir(directory);
     }
     await program(
       join(agents, "claude"),
       `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\ncat >/dev/null\nexit 7\n`,
     );
-    await Deno.writeTextFile(
+    await writeFile(
       join(auth, ".credentials.json"),
       SYNTHETIC_CLAUDE_CREDENTIALS,
     );
@@ -43,10 +46,11 @@ Deno.test("a Claude worker's boundary lets it serve its tool gateway and run its
     };
     const plan = launchPlan(environment);
     const child = join(state, "claude-child.ts");
-    await Deno.writeTextFile(
+    await writeFile(
       child,
-      (await Deno.readTextFile(
+      (await readFile(
         join(REPOSITORY_ROOT, "tests/helpers/worker-launch-claude.child.ts"),
+        "utf8",
       )).replaceAll('"../../', `"${REPOSITORY_ROOT}`),
     );
     const [launcher, ...rest] = plan.argv;
@@ -69,12 +73,12 @@ Deno.test("a Claude worker's boundary lets it serve its tool gateway and run its
       JSON.stringify({ kind: "failed", reason: "claude exited with code 7" }),
     ]);
   } finally {
-    await Deno.remove(base, { recursive: true });
+    await rm(base, { recursive: true });
   }
 });
 
-Deno.test("the root stack's worker installs the named MCP programs it may run", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bakery-stack-stdio-" });
+test("the root stack's worker installs the named MCP programs it may run", async () => {
+  const base = await makeTempDir({ prefix: "bakery-stack-stdio-" });
   try {
     const source = "#!/bin/sh\nexit 0\n";
     const named = join(base, "named-server");
@@ -100,10 +104,10 @@ Deno.test("the root stack's worker installs the named MCP programs it may run", 
     });
     assertEquals(output.status, 1, output.stderr);
     assertEquals(
-      await Deno.readTextFile(join(state, "mcp-stdio", digest, "server")),
+      await readFile(join(state, "mcp-stdio", digest, "server"), "utf8"),
       source,
     );
   } finally {
-    await Deno.remove(base, { recursive: true });
+    await rm(base, { recursive: true });
   }
 });

@@ -13,7 +13,7 @@
  *   lease all end with no credential on disk.
  */
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   clearSessionCredentials,
@@ -33,6 +33,8 @@ import {
   readFile as readPath,
   stat as statPath,
 } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const ATTEMPT = "11111111-1111-4111-8111-111111111111";
 const CREDENTIAL = "session_credential_value_abcdef0123456789";
@@ -54,7 +56,7 @@ const assignmentOf = (overrides: Record<string, unknown> = {}) =>
 async function withStateDir(
   work: (stateDir: string) => Promise<void>,
 ): Promise<void> {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-404-" });
+  const stateDir = await makeTempDir({ prefix: "bakery-404-" });
   try {
     await work(stateDir);
   } finally {
@@ -62,7 +64,7 @@ async function withStateDir(
   }
 }
 
-Deno.test("the child environment carries the file's path and the gateway, never the credential", async () => {
+test("the child environment carries the file's path and the gateway, never the credential", async () => {
   await withStateDir((stateDir) => {
     const environment = sessionEnvironment(stateDir, GATEWAY, assignmentOf());
     assertEquals(Object.keys(environment).sort(), [
@@ -93,7 +95,7 @@ Deno.test("the child environment carries the file's path and the gateway, never 
   });
 });
 
-Deno.test("an attempt without a credential gets no variables at all", () => {
+test("an attempt without a credential gets no variables at all", () => {
   assertEquals(
     sessionEnvironment(
       "/s",
@@ -114,7 +116,7 @@ Deno.test("an attempt without a credential gets no variables at all", () => {
   );
 });
 
-Deno.test("the credential file is owner-only and holds exactly the value", async () => {
+test("the credential file is owner-only and holds exactly the value", async () => {
   await withStateDir(async (stateDir) => {
     const path = await writeSessionCredentialFile(stateDir, assignmentOf());
     assert(path !== null);
@@ -129,7 +131,7 @@ Deno.test("the credential file is owner-only and holds exactly the value", async
   });
 });
 
-Deno.test("a re-claim replaces the earlier file rather than appending to it", async () => {
+test("a re-claim replaces the earlier file rather than appending to it", async () => {
   await withStateDir(async (stateDir) => {
     const path = await writeSessionCredentialFile(stateDir, assignmentOf());
     assert(path !== null);
@@ -152,7 +154,7 @@ Deno.test("a re-claim replaces the earlier file rather than appending to it", as
   });
 });
 
-Deno.test("a symlink at the credential path is refused, not written through", async () => {
+test("a symlink at the credential path is refused, not written through", async () => {
   await withStateDir(async (stateDir) => {
     const target = join(stateDir, "outside");
     await writeFile(target, "before");
@@ -170,7 +172,7 @@ Deno.test("a symlink at the credential path is refused, not written through", as
   });
 });
 
-Deno.test("the file is gone when the attempt ends, however it ended", async () => {
+test("the file is gone when the attempt ends, however it ended", async () => {
   await withStateDir(async (stateDir) => {
     for (
       const ending of [
@@ -205,7 +207,7 @@ Deno.test("the file is gone when the attempt ends, however it ended", async () =
   });
 });
 
-Deno.test("the attempt's own folders go when its credential goes", async () => {
+test("the attempt's own folders go when its credential goes", async () => {
   await withStateDir(async (stateDir) => {
     const path = sessionCredentialPath(stateDir, assignmentOf());
     assert(path !== null);
@@ -240,7 +242,7 @@ Deno.test("the attempt's own folders go when its credential goes", async () => {
   });
 });
 
-Deno.test("removal leaves a folder alone that another attempt still uses", async () => {
+test("removal leaves a folder alone that another attempt still uses", async () => {
   await withStateDir(async (stateDir) => {
     const first = sessionCredentialPath(stateDir, assignmentOf());
     assert(first !== null);
@@ -257,7 +259,7 @@ Deno.test("removal leaves a folder alone that another attempt still uses", async
   });
 });
 
-Deno.test("a worker that starts after a crash clears stale credentials", async () => {
+test("a worker that starts after a crash clears stale credentials", async () => {
   await withStateDir(async (stateDir) => {
     const stale = await writeSessionCredentialFile(stateDir, assignmentOf());
     assert(stale !== null);
@@ -274,7 +276,7 @@ Deno.test("a worker that starts after a crash clears stale credentials", async (
   });
 });
 
-Deno.test("clearing is idempotent and refuses nothing it should delete", async () => {
+test("clearing is idempotent and refuses nothing it should delete", async () => {
   await withStateDir(async (stateDir) => {
     await clearSessionCredentials(stateDir); // nothing there yet
     const path = await writeSessionCredentialFile(stateDir, assignmentOf());

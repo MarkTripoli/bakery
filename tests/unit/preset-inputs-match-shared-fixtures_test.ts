@@ -1,4 +1,5 @@
-import { assert } from "@std/assert";
+import { test } from "node:test";
+import { assert } from "../helpers/assert.ts";
 import {
   FIXED_CODING_PRESET,
   FIXED_CODING_REVIEWED_PRESET,
@@ -31,7 +32,7 @@ const SHARED_FIXTURES: readonly Readonly<{
   },
 ]);
 
-Deno.test("every shared fixture supplies exactly the preset inputs the preset declares", () => {
+test("every shared fixture supplies exactly the preset inputs the preset declares", () => {
   for (const preset of PINNED_PRESETS) {
     // Only the document grammar declares inputs; the fixed grammar takes none.
     if (preset.spec.kind !== "workflow") continue;
@@ -55,7 +56,7 @@ Deno.test("every shared fixture supplies exactly the preset inputs the preset de
   }
 });
 
-Deno.test("every shared fixture input matches the type its preset declares", () => {
+test("every shared fixture input matches the type its preset declares", () => {
   for (const preset of PINNED_PRESETS) {
     if (preset.spec.kind !== "workflow") continue;
     for (const { fixture, inputs } of SHARED_FIXTURES) {

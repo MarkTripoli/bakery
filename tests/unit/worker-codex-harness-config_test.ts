@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   readWorkerConfig,
   readWorkerLaunchPermissions,
@@ -18,7 +19,7 @@ function harnessEnv(
   return { ...base, BAKERY_CODEX_HARNESS: "1", ...overrides };
 }
 
-Deno.test("the codex harness time limit rejects values below 1s and above 1h", () => {
+test("the codex harness time limit rejects values below 1s and above 1h", () => {
   for (const invalid of ["999", "0", "-1000", "3600001", "86400000"]) {
     assertThrows(
       () =>
@@ -35,7 +36,7 @@ Deno.test("the codex harness time limit rejects values below 1s and above 1h", (
   }
 });
 
-Deno.test("the codex harness time limit accepts the exact bounds and rejects non-integers", () => {
+test("the codex harness time limit accepts the exact bounds and rejects non-integers", () => {
   for (const valid of ["1000", "3600000"]) {
     const config = readWorkerConfig(
       harnessEnv({
@@ -61,7 +62,7 @@ Deno.test("the codex harness time limit accepts the exact bounds and rejects non
   }
 });
 
-Deno.test("the codex harness repository is required when the flag is enabled and forbidden without it", () => {
+test("the codex harness repository is required when the flag is enabled and forbidden without it", () => {
   assertThrows(
     () => readWorkerConfig(harnessEnv({})),
     Error,
@@ -82,7 +83,7 @@ Deno.test("the codex harness repository is required when the flag is enabled and
   );
 });
 
-Deno.test("two enabled harnesses are both configured", () => {
+test("two enabled harnesses are both configured", () => {
   const env = {
     ...base,
     BAKERY_PI_HARNESS: "1",
@@ -135,7 +136,7 @@ Deno.test("two enabled harnesses are both configured", () => {
   }
 });
 
-Deno.test("the generic Claude harness keys use the shared defaults", () => {
+test("the generic Claude harness keys use the shared defaults", () => {
   const config = readWorkerConfig({
     ...base,
     BAKERY_CLAUDE_HARNESS: "1",
@@ -147,7 +148,7 @@ Deno.test("the generic Claude harness keys use the shared defaults", () => {
   assertEquals(config.codexHarness, undefined);
 });
 
-Deno.test("Claude harness permissions include its repository, state, executable, and auth source", () => {
+test("Claude harness permissions include its repository, state, executable, and auth source", () => {
   const permissions = readWorkerLaunchPermissions(
     {
       ...base,
@@ -186,7 +187,7 @@ Deno.test("Claude harness permissions include its repository, state, executable,
   assert(!disabled.read.includes("/usr/bin/setsid"));
 });
 
-Deno.test("Pi harness keys use shared defaults and include the agent source", () => {
+test("Pi harness keys use shared defaults and include the agent source", () => {
   const config = readWorkerConfig({
     ...base,
     BAKERY_PI_HARNESS: "1",
@@ -214,7 +215,7 @@ Deno.test("Pi harness keys use shared defaults and include the agent source", ()
   assert(permissions.run.includes("pi"));
 });
 
-Deno.test("the harness config parses model and effort selectors", () => {
+test("the harness config parses model and effort selectors", () => {
   const config = readWorkerConfig({
     ...base,
     BAKERY_CLAUDE_HARNESS: "1",
@@ -236,7 +237,7 @@ Deno.test("the harness config parses model and effort selectors", () => {
   assertEquals(piConfig.codingHarness?.effort, "high");
 });
 
-Deno.test("the harness config rejects malformed model and effort selectors", () => {
+test("the harness config rejects malformed model and effort selectors", () => {
   assertThrows(
     () =>
       readWorkerConfig({
@@ -261,7 +262,7 @@ Deno.test("the harness config rejects malformed model and effort selectors", () 
   );
 });
 
-Deno.test("Codex auth source resolves BAKERY_CODEX_AUTH_SOURCE_DIR, then CODEX_HOME, then HOME/.codex, and reaches the grants (#418)", () => {
+test("Codex auth source resolves BAKERY_CODEX_AUTH_SOURCE_DIR, then CODEX_HOME, then HOME/.codex, and reaches the grants (#418)", () => {
   const codex = harnessEnv({ BAKERY_CODEX_HARNESS_REPOSITORY: "/tmp/repo" });
   assertEquals(
     readWorkerConfig(codex).codexAuthSourceDir,

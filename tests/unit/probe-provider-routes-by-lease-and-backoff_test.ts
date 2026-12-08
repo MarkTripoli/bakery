@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { EventEmitter } from "node:events";
 import {
   EGRESS_REFUSED,
@@ -32,7 +33,7 @@ const fixedRandom = (value: number) => () => value;
 
 // -- classification ---------------------------------------------------------
 
-Deno.test("a response is classified into the incident vocabulary", () => {
+test("a response is classified into the incident vocabulary", () => {
   const classify = (
     result: Parameters<typeof classifyProbe>[0],
   ) => classifyProbe(result, WATERMARK, NOW);
@@ -63,7 +64,7 @@ Deno.test("a response is classified into the incident vocabulary", () => {
   assertEquals(classify({ kind: "refused" }), { kind: "refused" });
 });
 
-Deno.test("an answer below 500 is reachable and nothing more, and never a credential or quota verdict", () => {
+test("an answer below 500 is reachable and nothing more, and never a credential or quota verdict", () => {
   // 401 and 403 are the normal answers to an unauthenticated read; 404 is a
   // provider with no route at its base. None of them says anything about a
   // credential, so none may become `credential_invalid` or `quota_exhausted`.
@@ -80,7 +81,7 @@ Deno.test("an answer below 500 is reachable and nothing more, and never a creden
   }
 });
 
-Deno.test("a redirect is its own outcome and proves nothing", () => {
+test("a redirect is its own outcome and proves nothing", () => {
   // The probe follows none, so it cannot say the real endpoint is up (not
   // reachable) and the host did answer (not a failure). Every 3xx, including the
   // ones that look harmless (304) and the ones that preserve the method (307, 308).
@@ -115,7 +116,7 @@ Deno.test("a redirect is its own outcome and proves nothing", () => {
   }
 });
 
-Deno.test("a redirected probe is looked at again on the steady interval", () => {
+test("a redirected probe is looked at again on the steady interval", () => {
   const delay = nextProbeAt(
     { kind: "redirected", evidenceWatermark: WATERMARK },
     3,
@@ -126,7 +127,7 @@ Deno.test("a redirected probe is looked at again on the steady interval", () => 
   assertEquals(delay, 300_000);
 });
 
-Deno.test("the watermark names the evidence and is carried through unchanged", () => {
+test("the watermark names the evidence and is carried through unchanged", () => {
   const classified = classifyProbe({ kind: "timeout" }, "probe:abc", NOW);
   assert(classified.kind === "outcome");
   assertEquals(classified.outcome.evidenceWatermark, "probe:abc");
@@ -134,7 +135,7 @@ Deno.test("the watermark names the evidence and is carried through unchanged", (
 
 // -- Retry-After ------------------------------------------------------------
 
-Deno.test("Retry-After is read as seconds or a date, capped, and ignored when unusable", () => {
+test("Retry-After is read as seconds or a date, capped, and ignored when unusable", () => {
   assertEquals(parseRetryAfter("7", NOW), 7_000);
   assertEquals(parseRetryAfter(" 120 ", NOW), 120_000);
   assertEquals(parseRetryAfter("0", NOW), 0);
@@ -160,7 +161,7 @@ const failure = {
   evidenceWatermark: WATERMARK,
 };
 
-Deno.test("a failure backs off 30 s doubling to a 5 minute ceiling", () => {
+test("a failure backs off 30 s doubling to a 5 minute ceiling", () => {
   // random 0.5 is the middle of the jitter band: exactly the base.
   const seconds = (failures: number) =>
     (nextProbeAt(failure, failures, null, NOW, fixedRandom(0.5)).getTime() -
@@ -171,7 +172,7 @@ Deno.test("a failure backs off 30 s doubling to a 5 minute ceiling", () => {
   );
 });
 
-Deno.test("jitter stays within plus or minus 20 percent of the base", () => {
+test("jitter stays within plus or minus 20 percent of the base", () => {
   const at = (random: number) =>
     nextProbeAt(failure, 1, null, NOW, fixedRandom(random)).getTime() -
     NOW.getTime();
@@ -179,7 +180,7 @@ Deno.test("jitter stays within plus or minus 20 percent of the base", () => {
   assertEquals(at(1), 36_000);
 });
 
-Deno.test("a failure is never rescheduled sooner than the provider's Retry-After, and never past the ceiling", () => {
+test("a failure is never rescheduled sooner than the provider's Retry-After, and never past the ceiling", () => {
   const delay = (retryAfterMs: number | null, failures = 1) =>
     nextProbeAt(failure, failures, retryAfterMs, NOW, fixedRandom(0.5))
       .getTime() - NOW.getTime();
@@ -188,7 +189,7 @@ Deno.test("a failure is never rescheduled sooner than the provider's Retry-After
   assertEquals(delay(10_000_000), 3_600_000);
 });
 
-Deno.test("a reachable route is looked at again on a steady interval", () => {
+test("a reachable route is looked at again on a steady interval", () => {
   const delay = nextProbeAt(
     { kind: "reachable", evidenceWatermark: WATERMARK },
     0,
@@ -227,7 +228,7 @@ function lookupResult(
   );
 }
 
-Deno.test("a name that resolves to a non-public address is refused at the connect", async () => {
+test("a name that resolves to a non-public address is refused at the connect", async () => {
   for (
     const address of [
       "127.0.0.1",
@@ -253,7 +254,7 @@ Deno.test("a name that resolves to a non-public address is refused at the connec
   }
 });
 
-Deno.test("a mixed answer is refused whole, because the connection may use any of it", async () => {
+test("a mixed answer is refused whole, because the connection may use any of it", async () => {
   const { error } = await lookupResult(
     guardedLookup(resolverOf("8.8.8.8", "10.0.0.1")),
     true,
@@ -269,7 +270,7 @@ Deno.test("a mixed answer is refused whole, because the connection may use any o
   );
 });
 
-Deno.test("an empty answer and a resolver failure are refused, not connected", async () => {
+test("an empty answer and a resolver failure are refused, not connected", async () => {
   const empty = await lookupResult(guardedLookup(resolverOf()), false);
   assertEquals((empty.error as { code?: string } | null)?.code, EGRESS_REFUSED);
   const failed = await lookupResult(
@@ -279,7 +280,7 @@ Deno.test("an empty answer and a resolver failure are refused, not connected", a
   assertEquals(failed.error?.message, "servfail");
 });
 
-Deno.test("an all-public answer is handed to the connection in the shape it asked for", async () => {
+test("an all-public answer is handed to the connection in the shape it asked for", async () => {
   const one = await lookupResult(guardedLookup(resolverOf("8.8.8.8")), false);
   assertEquals(one.error, null);
   assertEquals(one.address, "8.8.8.8");
@@ -291,7 +292,7 @@ Deno.test("an all-public answer is handed to the connection in the shape it aske
   assertEquals((many.address as unknown[]).length, 2);
 });
 
-Deno.test("an endpoint written as a non-public address, or with credentials or plain http, is refused before any lookup", () => {
+test("an endpoint written as a non-public address, or with credentials or plain http, is refused before any lookup", () => {
   for (
     const endpoint of [
       "https://127.0.0.1/v1",
@@ -309,7 +310,7 @@ Deno.test("an endpoint written as a non-public address, or with credentials or p
   assertEquals(endpointHostIsRefused("https://8.8.8.8/v1"), false);
 });
 
-Deno.test("the transport refuses a private literal and a rebinding name without connecting", async () => {
+test("the transport refuses a private literal and a rebinding name without connecting", async () => {
   let requests = 0;
   const countingRequest = (() => {
     requests += 1;
@@ -352,7 +353,7 @@ Deno.test("the transport refuses a private literal and a rebinding name without 
   });
 });
 
-Deno.test("the transport times out a name that never resolves instead of hanging", async () => {
+test("the transport times out a name that never resolves instead of hanging", async () => {
   const stalled = httpsProbeTransport({
     lookup: () => {},
     deadlineMs: 50,
@@ -388,7 +389,7 @@ function fakeRequest(
   return { request, sent };
 }
 
-Deno.test("the probe sends one credential-less GET, follows no redirect and never reads the body", async () => {
+test("the probe sends one credential-less GET, follows no redirect and never reads the body", async () => {
   const { request, sent } = fakeRequest({
     statusCode: 302,
     headers: { location: "https://169.254.169.254/latest" },
@@ -413,7 +414,7 @@ Deno.test("the probe sends one credential-less GET, follows no redirect and neve
   assertEquals(sent[0]!.destroyed, true);
 });
 
-Deno.test("Retry-After is carried from the response", async () => {
+test("Retry-After is carried from the response", async () => {
   const { request } = fakeRequest({
     statusCode: 429,
     headers: { "retry-after": "12" },
@@ -426,7 +427,7 @@ Deno.test("Retry-After is carried from the response", async () => {
 
 // -- the function -------------------------------------------------------------
 
-Deno.test("the probe runs every minute, one run at a time, and is one step", () => {
+test("the probe runs every minute, one run at a time, and is one step", () => {
   const captured = captureFunction((client) =>
     createProviderProbeWorkflow({ client, database: {} as never })
   );
@@ -435,7 +436,7 @@ Deno.test("the probe runs every minute, one run at a time, and is one step", () 
   assertEquals(captured.config.concurrency, [{ limit: 1 }]);
 });
 
-Deno.test("the probe opens incidents now that a completed attempt closes them", () => {
+test("the probe opens incidents now that a completed attempt closes them", () => {
   // Ruling on #26: an incident nothing can close would permanently remove a route
   // after a transient outage. #70 added the closer (a completed attempt is
   // inference_proven, attempt-route-evidence.ts), so failures open incidents.

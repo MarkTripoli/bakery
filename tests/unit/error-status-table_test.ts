@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { FAULTS, isFaultCode } from "../../packages/contracts/src/faults.ts";
 import { FAULTS as SERVED_FAULTS } from "../../packages/contracts/src/http.ts";
 import {
@@ -9,18 +10,18 @@ import contracts from "../../packages/contracts/generated/contracts.json" with {
   type: "json",
 };
 
-Deno.test("the server answers with the one error status table", () => {
+test("the server answers with the one error status table", () => {
   assert(SERVED_FAULTS === FAULTS);
 });
 
-Deno.test("every catalog error code has a status in the table", () => {
+test("every catalog error code has a status in the table", () => {
   const unknown = [
     ...new Set(catalogActions.flatMap((action) => action.errors)),
   ].filter((code) => !isFaultCode(code));
   assertEquals(unknown, []);
 });
 
-Deno.test("a route listing STATE_CONFLICT documents 409", () => {
+test("a route listing STATE_CONFLICT documents 409", () => {
   const listing = catalogActions.filter((action) =>
     action.errors.includes("STATE_CONFLICT")
   );
@@ -40,7 +41,7 @@ Deno.test("a route listing STATE_CONFLICT documents 409", () => {
   }
 });
 
-Deno.test("each listed code is documented under its own status", () => {
+test("each listed code is documented under its own status", () => {
   const responses = documentedErrorResponses([
     "RESOURCE_NOT_FOUND",
     "STATE_CONFLICT",

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   createNormalizedCommandMetadata,
@@ -14,7 +15,7 @@ const revoke = {
   explicitIdempotency: "key-and-if-match",
 } as const;
 
-Deno.test("explicit DELETE administrator revoke requires both stable key and strong version", () => {
+test("explicit DELETE administrator revoke requires both stable key and strong version", () => {
   const headers = { "Idempotency-Key": "revoke-intent-1", "If-Match": '"v3"' };
   assertEquals(
     createNormalizedCommandMetadata(

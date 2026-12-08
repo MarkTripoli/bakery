@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   parseSlackSignature,
   readSlackEvent,
@@ -43,7 +44,7 @@ async function sign(
 const stamp = (offsetSeconds = 0) =>
   String(Math.floor(NOW_MS / 1000) + offsetSeconds);
 
-Deno.test("a request signed over timestamp and raw body verifies", async () => {
+test("a request signed over timestamp and raw body verifies", async () => {
   const body = "token=x&text=hello";
   const result = await verifySlackRequest({
     secret,
@@ -55,7 +56,7 @@ Deno.test("a request signed over timestamp and raw body verifies", async () => {
   assertEquals(result.ok, true);
 });
 
-Deno.test("a changed body, secret or timestamp does not verify", async () => {
+test("a changed body, secret or timestamp does not verify", async () => {
   const body = "a=1";
   const header = await sign(stamp(), body);
   const base = { timestampHeader: stamp(), nowMs: NOW_MS };
@@ -83,7 +84,7 @@ Deno.test("a changed body, secret or timestamp does not verify", async () => {
   }
 });
 
-Deno.test("an empty secret never verifies", async () => {
+test("an empty secret never verifies", async () => {
   const empty = new Uint8Array(0);
   const result = await verifySlackRequest({
     secret: empty,
@@ -95,7 +96,7 @@ Deno.test("an empty secret never verifies", async () => {
   assertEquals(result, { ok: false, reason: "mismatch" });
 });
 
-Deno.test("a stale or future timestamp is refused even with a valid signature", async () => {
+test("a stale or future timestamp is refused even with a valid signature", async () => {
   for (
     const offset of [-(SLACK_MAX_SKEW_SECONDS + 1), SLACK_MAX_SKEW_SECONDS + 1]
   ) {
@@ -118,7 +119,7 @@ Deno.test("a stale or future timestamp is refused even with a valid signature", 
   assertEquals(edge.ok, true);
 });
 
-Deno.test("missing and malformed headers are refused with a code, not an echo", async () => {
+test("missing and malformed headers are refused with a code, not an echo", async () => {
   const raw = encoder.encode("x");
   const good = await sign(stamp(), "x");
   const cases: [string | null, string | null, "missing" | "malformed"][] = [
@@ -160,7 +161,7 @@ function callback(
   };
 }
 
-Deno.test("the verification handshake answers its challenge and admits nothing", () => {
+test("the verification handshake answers its challenge and admits nothing", () => {
   assertEquals(
     readSlackEvent({ type: "url_verification", challenge: "abc" }, app),
     { kind: "challenge", challenge: "abc" },
@@ -171,7 +172,7 @@ Deno.test("the verification handshake answers its challenge and admits nothing",
   );
 });
 
-Deno.test("a mention starts or addresses a thread; a threaded reply is a candidate", () => {
+test("a mention starts or addresses a thread; a threaded reply is a candidate", () => {
   assertEquals(
     readSlackEvent(callback({ type: "app_mention" }), app),
     {
@@ -197,7 +198,7 @@ Deno.test("a mention starts or addresses a thread; a threaded reply is a candida
   );
 });
 
-Deno.test("bot echoes, edits and deletes are dropped before any content is kept", () => {
+test("bot echoes, edits and deletes are dropped before any content is kept", () => {
   const echoes = [
     { type: "message", thread_ts: "1.0", bot_id: "B1" },
     { type: "message", thread_ts: "1.0", app_id: "A9" },
@@ -234,7 +235,7 @@ Deno.test("bot echoes, edits and deletes are dropped before any content is kept"
   );
 });
 
-Deno.test("another app, another workspace or another installation is not ours", () => {
+test("another app, another workspace or another installation is not ours", () => {
   assertEquals(
     readSlackEvent(
       callback({ type: "app_mention" }, { api_app_id: "A9" }),
@@ -264,7 +265,7 @@ Deno.test("another app, another workspace or another installation is not ours", 
   }
 });
 
-Deno.test("an event without an id, an object or a text is malformed, not guessed", () => {
+test("an event without an id, an object or a text is malformed, not guessed", () => {
   assertEquals(
     readSlackEvent(
       callback({ type: "app_mention" }, { event_id: undefined }),

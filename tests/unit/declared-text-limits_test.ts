@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import transport from "../../docs/technical-design/transport-schemas.json" with {
   type: "json",
@@ -16,7 +17,7 @@ const longFields = Object.entries(
   )
 );
 
-Deno.test("a text field declared longer than 64 KiB accepts its whole declared length (#446)", () => {
+test("a text field declared longer than 64 KiB accepts its whole declared length (#446)", () => {
   assert(longFields.length > 0);
   for (const { input, field, maxLength } of longFields) {
     const schema = (contractSchemas as unknown as Record<

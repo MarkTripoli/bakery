@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   buildWorkflowPlan,
@@ -123,7 +129,7 @@ const refusal = (run: () => unknown) => {
 
 // --- inputs
 
-Deno.test("run inputs are checked against what the plan declares and frozen whole", async () => {
+test("run inputs are checked against what the plan declares and frozen whole", async () => {
   const doc = await document();
   assertEquals(planRunInputs(doc, { repo: REPO_ID, count: 3, mode: "fast" }), {
     repo: REPO_ID,
@@ -139,7 +145,7 @@ Deno.test("run inputs are checked against what the plan declares and frozen whol
   });
 });
 
-Deno.test("an input that is missing, undeclared or of the wrong kind is refused at its own path", async () => {
+test("an input that is missing, undeclared or of the wrong kind is refused at its own path", async () => {
   const doc = await document();
   const cases: [unknown, string, string][] = [
     [{}, "repo", "input_required"],
@@ -169,7 +175,7 @@ Deno.test("an input that is missing, undeclared or of the wrong kind is refused 
 
 // --- which agent a step runs as
 
-Deno.test("an action with no step agent falls back to the workflow's agents map, then the profile's bindings", async () => {
+test("an action with no step agent falls back to the workflow's agents map, then the profile's bindings", async () => {
   const doc = await document({
     agents: { "harness.implement": DEFAULT_AGENT },
   });
@@ -189,7 +195,7 @@ Deno.test("an action with no step agent falls back to the workflow's agents map,
   assertEquals(planActionAgentBindings(bare, undefined), {});
 });
 
-Deno.test("an action whose every step names its own agent needs no fallback, and a binding for another action is not frozen", async () => {
+test("an action whose every step names its own agent needs no fallback, and a binding for another action is not frozen", async () => {
   const doc = await document({
     stepAgent: true,
     agents: { "harness.implement": DEFAULT_AGENT },
@@ -216,7 +222,7 @@ Deno.test("an action whose every step names its own agent needs no fallback, and
   );
 });
 
-Deno.test("the agents a plan runs as are exactly the step agents and the fallbacks, once each", async () => {
+test("the agents a plan runs as are exactly the step agents and the fallbacks, once each", async () => {
   const doc = await document({
     agents: { "harness.implement": DEFAULT_AGENT },
   });
@@ -255,7 +261,7 @@ async function written(
   });
 }
 
-Deno.test("what admission writes is read back by the functions the engine reads it with", async () => {
+test("what admission writes is read back by the functions the engine reads it with", async () => {
   const sections = await written();
   const snapshot = stored({ schemaVersion: 1, ...sections });
   const runtime = await planRuntimeFromSnapshot(snapshot);
@@ -279,7 +285,7 @@ Deno.test("what admission writes is read back by the functions the engine reads 
   assertEquals(Object.keys(sections.runtime).sort(), ["document", "pin"]);
 });
 
-Deno.test("a plan with no agents writes empty agent sections that still read back", async () => {
+test("a plan with no agents writes empty agent sections that still read back", async () => {
   const result = await compileWorkflowDocument(
     workflow([{ id: "only", uses: "workflow.noop" }], {}),
   );
@@ -297,7 +303,7 @@ Deno.test("a plan with no agents writes empty agent sections that still read bac
   assertEquals(planActionAgentsFromSnapshot(snapshot), {});
 });
 
-Deno.test("a document the engine could not read is refused before anything is written, by the engine's own code", async () => {
+test("a document the engine could not read is refused before anything is written, by the engine's own code", async () => {
   const doc = await document({
     agents: { "harness.implement": DEFAULT_AGENT },
   });
@@ -318,7 +324,7 @@ Deno.test("a document the engine could not read is refused before anything is wr
   }
 });
 
-Deno.test("a task or inputs section that is not plain data is refused", async () => {
+test("a task or inputs section that is not plain data is refused", async () => {
   for (const bad of [null, [], "x", 3, undefined]) {
     const error = await assertRejects(
       () => written({ task: bad as never }),
@@ -344,7 +350,7 @@ Deno.test("a task or inputs section that is not plain data is refused", async ()
   }
 });
 
-Deno.test("agents the plan does not reference, or references and the run did not freeze, are refused", async () => {
+test("agents the plan does not reference, or references and the run did not freeze, are refused", async () => {
   const frozenBoth = {
     [BUILD_AGENT]: frozen(BUILD_AGENT),
     [DEFAULT_AGENT]: frozen(DEFAULT_AGENT),
@@ -392,7 +398,7 @@ Deno.test("agents the plan does not reference, or references and the run did not
   await refuses({ actionAgents: {} });
 });
 
-Deno.test("the sections never alias the caller's objects", async () => {
+test("the sections never alias the caller's objects", async () => {
   const doc = await document({
     agents: { "harness.implement": DEFAULT_AGENT },
   });
@@ -403,7 +409,7 @@ Deno.test("the sections never alias the caller's objects", async () => {
   assert(sections.task !== task);
 });
 
-Deno.test("the fallback-agent section is read strictly, and a run that froze none has an empty one", () => {
+test("the fallback-agent section is read strictly, and a run that froze none has an empty one", () => {
   assertEquals(planActionAgentsFromSnapshot({}), {});
   assertEquals(
     planActionAgentsFromSnapshot({
@@ -445,7 +451,7 @@ Deno.test("the fallback-agent section is read strictly, and a run that froze non
   );
 });
 
-Deno.test("a run cannot freeze more than 100 agents, and the bound is judged before any agent is read", () => {
+test("a run cannot freeze more than 100 agents, and the bound is judged before any agent is read", () => {
   const entries = (count: number) =>
     Object.fromEntries(
       Array.from({ length: count }, (_, index) => [
@@ -467,7 +473,7 @@ Deno.test("a run cannot freeze more than 100 agents, and the bound is judged bef
   );
 });
 
-Deno.test("an event wait or a group with lanes of several repository aliases is found wherever it is nested, and nothing else is, a duration wait and a one-alias group included", async () => {
+test("an event wait or a group with lanes of several repository aliases is found wherever it is nested, and nothing else is, a duration wait and a one-alias group included", async () => {
   const wait = {
     id: "pause",
     wait: { event: "question.answered", timeout: "5m" },
@@ -702,7 +708,7 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
   }
 });
 
-Deno.test("a route with a workflow seat is admitted like its agent and person seats", async () => {
+test("a route with a workflow seat is admitted like its agent and person seats", async () => {
   const child = "11111111-1111-4111-8111-111111111111";
   const result = await compileWorkflowDocument(
     workflow([{

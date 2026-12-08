@@ -1,5 +1,10 @@
 import { largeInputTools } from "../../apps/worker/src/large-inputs.ts";
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
   SYNTHETIC_CLAUDE_CREDENTIALS,
@@ -26,11 +31,8 @@ import {
 } from "../helpers/harness-context-fixture.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import { mkdir, writeFile, chmod, readFile, readdir } from "node:fs/promises";
+import { test } from "node:test";
 
-const RUN_PERMISSIONS = {
-  sanitizeResources: false,
-  sanitizeOps: false,
-} as const;
 const SESSION_ID = "00000000-0000-4000-8000-000000000001";
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -132,85 +134,76 @@ function executorFor(
   });
 }
 
-Deno.test({
-  name:
-    "Claude stream metadata, stdin prompt, api_retry, telemetry and argv stay normalized",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-unit-");
-    const argsPath = `${scratch.dir}/args.txt`;
-    const promptPath = `${scratch.dir}/prompt.txt`;
-    const fake = await fakeClaude(
-      scratch.dir,
-      `cat > '${promptPath}'
+test("Claude stream metadata, stdin prompt, api_retry, telemetry and argv stay normalized", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-unit-");
+  const argsPath = `${scratch.dir}/args.txt`;
+  const promptPath = `${scratch.dir}/prompt.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > '${promptPath}'
 printf '%s\\n' "$@" > '${argsPath}'
 printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0","model":"claude-sonnet","capabilities":["git","shell"]}'
 printf '%s\\n' '{"type":"system","subtype":"api_retry","attempt":2,"retry_delay_ms":250}'
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}","total_cost_usd":0.25}'`,
-    );
-    const value = await assignment(scratch.dir);
-    const outcome = await executorFor(
-      scratch.dir,
-      fake,
-    ).execute(value, new AbortController().signal);
-    assertEquals(outcome.status, "completed");
-    if (outcome.status !== "completed") throw new Error("unreachable");
-    const result = workerActionOutputSchema("harness.implement").parse(
-      outcome.result,
-    ) as Record<string, unknown>;
-    assertEquals(result.sessionId, value.agentSessionId);
-    assert(!JSON.stringify(result).includes(SESSION_ID));
-    assertEquals(result.claudeCodeVersion, "2.1.0");
-    assertEquals(result.model, "claude-sonnet");
-    assertEquals(result.capabilities, ["git", "shell"]);
-    assertEquals(result.events, [{
-      type: "api_retry",
-      attempt: 2,
-      delayMs: 250,
-    }]);
-    assertEquals(result.telemetry, { total_cost_usd: 0.25 });
-    assertFalse("usage" in outcome);
-    const args = await readFile(argsPath, "utf8");
-    const prompt = await readFile(promptPath, "utf8");
-    assert(args.includes("-p\n"));
-    assert(prompt.includes("Do not change any file."));
-    assertFalse(args.includes("Implement the task pinned by plan artifact"));
-    assert(args.includes("--output-format\nstream-json\n"));
-    assert(args.includes("--verbose\n"));
-    assert(args.includes("--restricted\n"));
-    assert(args.includes("--tools\nRead,Edit,Write,Glob,Grep\n"));
-    assert(args.includes("--permission-mode\nacceptEdits\n"));
-    assert(args.includes("--permission-prompts\nnone\n"));
-    assert(args.includes("--allowedTools\nRead,Edit,Write,Glob,Grep\n"));
-    assertFalse(args.includes("Bash"));
-  },
+  );
+  const value = await assignment(scratch.dir);
+  const outcome = await executorFor(
+    scratch.dir,
+    fake,
+  ).execute(value, new AbortController().signal);
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  const result = workerActionOutputSchema("harness.implement").parse(
+    outcome.result,
+  ) as Record<string, unknown>;
+  assertEquals(result.sessionId, value.agentSessionId);
+  assert(!JSON.stringify(result).includes(SESSION_ID));
+  assertEquals(result.claudeCodeVersion, "2.1.0");
+  assertEquals(result.model, "claude-sonnet");
+  assertEquals(result.capabilities, ["git", "shell"]);
+  assertEquals(result.events, [{
+    type: "api_retry",
+    attempt: 2,
+    delayMs: 250,
+  }]);
+  assertEquals(result.telemetry, { total_cost_usd: 0.25 });
+  assertFalse("usage" in outcome);
+  const args = await readFile(argsPath, "utf8");
+  const prompt = await readFile(promptPath, "utf8");
+  assert(args.includes("-p\n"));
+  assert(prompt.includes("Do not change any file."));
+  assertFalse(args.includes("Implement the task pinned by plan artifact"));
+  assert(args.includes("--output-format\nstream-json\n"));
+  assert(args.includes("--verbose\n"));
+  assert(args.includes("--restricted\n"));
+  assert(args.includes("--tools\nRead,Edit,Write,Glob,Grep\n"));
+  assert(args.includes("--permission-mode\nacceptEdits\n"));
+  assert(args.includes("--permission-prompts\nnone\n"));
+  assert(args.includes("--allowedTools\nRead,Edit,Write,Glob,Grep\n"));
+  assertFalse(args.includes("Bash"));
 });
 
-Deno.test({
-  name: "malformed Claude stream cannot fabricate completion",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-malformed-");
-    const fake = await fakeClaude(
-      scratch.dir,
-      `printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}"}'
+test("malformed Claude stream cannot fabricate completion", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-malformed-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}"}'
 printf '%s' '{"type":"result","subtype":"success"'`,
-    );
-    const outcome = await executorFor(
-      scratch.dir,
-      fake,
-    ).execute(await assignment(scratch.dir), new AbortController().signal);
-    assertEquals(outcome.status, "failed");
-    if (outcome.status !== "failed") throw new Error("unreachable");
-    assertEquals(
-      (outcome.fault as Record<string, unknown>).code,
-      "CLAUDE_HARNESS_EXIT_NONZERO",
-    );
-    assertFalse("usage" in outcome);
-  },
+  );
+  const outcome = await executorFor(
+    scratch.dir,
+    fake,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcome.fault as Record<string, unknown>).code,
+    "CLAUDE_HARNESS_EXIT_NONZERO",
+  );
+  assertFalse("usage" in outcome);
 });
 
-Deno.test("Claude resume requires identity, revision and checkpoint proof", () => {
+test("Claude resume requires identity, revision and checkpoint proof", () => {
   const base = localAssignment() as JobAssignment;
   const agentSessionId = base.agentSessionId ?? crypto.randomUUID();
   const checkpoint = {
@@ -244,7 +237,7 @@ Deno.test("Claude resume requires identity, revision and checkpoint proof", () =
   );
 });
 
-Deno.test("Claude adapter maps invalid input and unsupported actions", async () => {
+test("Claude adapter maps invalid input and unsupported actions", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-faults-");
   const fake = await fakeClaude(scratch.dir, "exit 0");
   const executor = executorFor(scratch.dir, fake);
@@ -287,7 +280,7 @@ Deno.test("Claude adapter maps invalid input and unsupported actions", async () 
   );
 });
 
-Deno.test("Claude rejects contradictory terminal/session/version streams and overflow", async () => {
+test("Claude rejects contradictory terminal/session/version streams and overflow", async () => {
   const cases = [
     {
       name: "failure then success",
@@ -380,7 +373,7 @@ printf '%s\\n' '"}'`,
   }
 });
 
-Deno.test("Claude accepts documented startup hook and plugin records before init", async () => {
+test("Claude accepts documented startup hook and plugin records before init", async () => {
   const scratch = await prepareScratchRepository(
     "bakery-claude-startup-hooks-",
   );
@@ -402,7 +395,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   );
   assertEquals(outcome.status, "completed");
 });
-Deno.test("Claude retry events remain observable on failure and timeout", async () => {
+test("Claude retry events remain observable on failure and timeout", async () => {
   const failureScratch = await prepareScratchRepository(
     "bakery-claude-retry-failure-",
   );
@@ -492,36 +485,31 @@ exit ${exitCode}`,
 }
 
 for (const variant of ["rate-limit", "billing"] as const) {
-  Deno.test({
-    name:
-      `Claude maps a recorded provider ${variant} stream to quota_exceeded (#425)`,
-    ...RUN_PERMISSIONS,
-    fn: async () => {
-      const stream = await readFile(
-        `${QUOTA_FIXTURES}quota-${variant}.jsonl`,
-        "utf8",
-      );
-      const meta = JSON.parse(
-        await readFile(`${QUOTA_FIXTURES}quota-${variant}.meta.json`, "utf8"),
-      ) as { exitCode: number; stubMessageMarker: string; label: string };
-      // The recording is real CLI output against a loopback stub, labeled so.
-      assert(meta.label.includes("not a real provider quota"));
-      const { outcome, publications } = await runClaudeStream(
-        `bakery-claude-quota-${variant}-`,
-        stream.trimEnd(),
-        meta.exitCode,
-      );
-      const fault = claudeFault(outcome);
-      assertEquals(fault.code, "quota_exceeded");
-      assertEquals(fault.status, 429);
-      assertEquals(fault.retryable, false);
-      // No provider free text reaches the fault.
-      const serialized = JSON.stringify(outcome);
-      assertFalse(serialized.includes(meta.stubMessageMarker));
-      assertFalse(serialized.includes("SYNTHETIC"));
-      assertFalse(serialized.includes("credit balance"));
-      assertEquals(publications.count, 0);
-    },
+  test(`Claude maps a recorded provider ${variant} stream to quota_exceeded (#425)`, async () => {
+    const stream = await readFile(
+      `${QUOTA_FIXTURES}quota-${variant}.jsonl`,
+      "utf8",
+    );
+    const meta = JSON.parse(
+      await readFile(`${QUOTA_FIXTURES}quota-${variant}.meta.json`, "utf8"),
+    ) as { exitCode: number; stubMessageMarker: string; label: string };
+    // The recording is real CLI output against a loopback stub, labeled so.
+    assert(meta.label.includes("not a real provider quota"));
+    const { outcome, publications } = await runClaudeStream(
+      `bakery-claude-quota-${variant}-`,
+      stream.trimEnd(),
+      meta.exitCode,
+    );
+    const fault = claudeFault(outcome);
+    assertEquals(fault.code, "quota_exceeded");
+    assertEquals(fault.status, 429);
+    assertEquals(fault.retryable, false);
+    // No provider free text reaches the fault.
+    const serialized = JSON.stringify(outcome);
+    assertFalse(serialized.includes(meta.stubMessageMarker));
+    assertFalse(serialized.includes("SYNTHETIC"));
+    assertFalse(serialized.includes("credit balance"));
+    assertEquals(publications.count, 0);
   });
 }
 
@@ -532,222 +520,194 @@ const QUOTA_FAILED_RESULT =
 const SUCCESS_RESULT =
   `{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}`;
 
-Deno.test({
-  name:
-    "Claude rate_limit_event rejected with a failed result maps to quota_exceeded (schema-derived, not recorded) (#425)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const rejected = (info: string) =>
-      `{"type":"rate_limit_event","rate_limit_info":${info},"uuid":"u","session_id":"${SESSION_ID}"}`;
-    const { outcome } = await runClaudeStream(
-      "bakery-claude-quota-event-",
-      [
+test("Claude rate_limit_event rejected with a failed result maps to quota_exceeded (schema-derived, not recorded) (#425)", async () => {
+  const rejected = (info: string) =>
+    `{"type":"rate_limit_event","rate_limit_info":${info},"uuid":"u","session_id":"${SESSION_ID}"}`;
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-quota-event-",
+    [
+      QUOTA_INIT,
+      rejected(
+        '{"status":"rejected","rateLimitType":"five_hour","resetsAt":1790000000}',
+      ),
+      QUOTA_FAILED_RESULT,
+    ].join("\n"),
+    1,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "quota_exceeded");
+  assert(String(fault.detail).includes("rate_limit_type=five_hour"));
+  assert(String(fault.detail).includes("resets_at=1790000000"));
+  // An unknown limit type or a non-integer reset time is dropped, not echoed.
+  const unknown = await runClaudeStream(
+    "bakery-claude-quota-unknown-",
+    [
+      QUOTA_INIT,
+      rejected(
+        '{"status":"rejected","rateLimitType":"x<script>","resetsAt":"soon"}',
+      ),
+      QUOTA_FAILED_RESULT,
+    ].join("\n"),
+    1,
+  );
+  const detail = String(claudeFault(unknown.outcome).detail);
+  assertFalse(detail.includes("script"));
+  assertFalse(detail.includes("rate_limit_type"));
+  assertFalse(detail.includes("resets_at"));
+});
+
+test("Other Claude failures keep their code (#425)", async () => {
+  const assistant = (error: string) =>
+    `{"type":"assistant","message":{"role":"assistant","content":[]},"error":"${error}","session_id":"${SESSION_ID}"}`;
+  const event = (status: string) =>
+    `{"type":"rate_limit_event","rate_limit_info":{"status":"${status}"},"session_id":"${SESSION_ID}"}`;
+  const retry =
+    '{"type":"system","subtype":"api_retry","attempt":1,"retry_delay_ms":10,"error_status":429,"error":"rate_limit"}';
+  // api_retry says rate_limit but the retry succeeded: completed.
+  const retried = await runClaudeStream(
+    "bakery-claude-quota-retry-ok-",
+    [QUOTA_INIT, retry, SUCCESS_RESULT].join("\n"),
+    0,
+  );
+  assertEquals(retried.outcome.status, "completed");
+  // A quota signal followed by a success (an overage fallback) stands.
+  const fallback = await runClaudeStream(
+    "bakery-claude-quota-fallback-",
+    [QUOTA_INIT, event("rejected"), SUCCESS_RESULT].join("\n"),
+    0,
+  );
+  assertEquals(fallback.outcome.status, "completed");
+  for (
+    const [label, stream] of [
+      ["overloaded", [
         QUOTA_INIT,
-        rejected(
-          '{"status":"rejected","rateLimitType":"five_hour","resetsAt":1790000000}',
-        ),
+        assistant("overloaded"),
         QUOTA_FAILED_RESULT,
-      ].join("\n"),
+      ]],
+      ["allowed_warning", [
+        QUOTA_INIT,
+        event("allowed_warning"),
+        QUOTA_FAILED_RESULT,
+      ]],
+      ["api_retry only", [QUOTA_INIT, retry, QUOTA_FAILED_RESULT]],
+      ["authentication_failed", [
+        QUOTA_INIT,
+        assistant("authentication_failed"),
+        QUOTA_FAILED_RESULT,
+      ]],
+      ["quota plus malformed line", [
+        QUOTA_INIT,
+        assistant("rate_limit"),
+        "not json",
+        QUOTA_FAILED_RESULT,
+      ]],
+      ["quota plus contradictory result", [
+        QUOTA_INIT,
+        assistant("rate_limit"),
+        QUOTA_FAILED_RESULT,
+        QUOTA_FAILED_RESULT,
+      ]],
+      ["quota before init", [
+        assistant("rate_limit"),
+        QUOTA_INIT,
+        QUOTA_FAILED_RESULT,
+      ]],
+    ] as const
+  ) {
+    const { outcome } = await runClaudeStream(
+      "bakery-claude-quota-other-",
+      stream.join("\n"),
       1,
     );
     const fault = claudeFault(outcome);
-    assertEquals(fault.code, "quota_exceeded");
-    assert(String(fault.detail).includes("rate_limit_type=five_hour"));
-    assert(String(fault.detail).includes("resets_at=1790000000"));
-    // An unknown limit type or a non-integer reset time is dropped, not echoed.
-    const unknown = await runClaudeStream(
-      "bakery-claude-quota-unknown-",
-      [
-        QUOTA_INIT,
-        rejected(
-          '{"status":"rejected","rateLimitType":"x<script>","resetsAt":"soon"}',
-        ),
-        QUOTA_FAILED_RESULT,
-      ].join("\n"),
-      1,
-    );
-    const detail = String(claudeFault(unknown.outcome).detail);
-    assertFalse(detail.includes("script"));
-    assertFalse(detail.includes("rate_limit_type"));
-    assertFalse(detail.includes("resets_at"));
-  },
+    assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO", label);
+    assertEquals(fault.retryable, false, label);
+  }
 });
 
-Deno.test({
-  name: "Other Claude failures keep their code (#425)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const assistant = (error: string) =>
-      `{"type":"assistant","message":{"role":"assistant","content":[]},"error":"${error}","session_id":"${SESSION_ID}"}`;
-    const event = (status: string) =>
-      `{"type":"rate_limit_event","rate_limit_info":{"status":"${status}"},"session_id":"${SESSION_ID}"}`;
-    const retry =
-      '{"type":"system","subtype":"api_retry","attempt":1,"retry_delay_ms":10,"error_status":429,"error":"rate_limit"}';
-    // api_retry says rate_limit but the retry succeeded: completed.
-    const retried = await runClaudeStream(
-      "bakery-claude-quota-retry-ok-",
-      [QUOTA_INIT, retry, SUCCESS_RESULT].join("\n"),
-      0,
-    );
-    assertEquals(retried.outcome.status, "completed");
-    // A quota signal followed by a success (an overage fallback) stands.
-    const fallback = await runClaudeStream(
-      "bakery-claude-quota-fallback-",
-      [QUOTA_INIT, event("rejected"), SUCCESS_RESULT].join("\n"),
-      0,
-    );
-    assertEquals(fallback.outcome.status, "completed");
-    for (
-      const [label, stream] of [
-        ["overloaded", [
-          QUOTA_INIT,
-          assistant("overloaded"),
-          QUOTA_FAILED_RESULT,
-        ]],
-        ["allowed_warning", [
-          QUOTA_INIT,
-          event("allowed_warning"),
-          QUOTA_FAILED_RESULT,
-        ]],
-        ["api_retry only", [QUOTA_INIT, retry, QUOTA_FAILED_RESULT]],
-        ["authentication_failed", [
-          QUOTA_INIT,
-          assistant("authentication_failed"),
-          QUOTA_FAILED_RESULT,
-        ]],
-        ["quota plus malformed line", [
-          QUOTA_INIT,
-          assistant("rate_limit"),
-          "not json",
-          QUOTA_FAILED_RESULT,
-        ]],
-        ["quota plus contradictory result", [
-          QUOTA_INIT,
-          assistant("rate_limit"),
-          QUOTA_FAILED_RESULT,
-          QUOTA_FAILED_RESULT,
-        ]],
-        ["quota before init", [
-          assistant("rate_limit"),
-          QUOTA_INIT,
-          QUOTA_FAILED_RESULT,
-        ]],
-      ] as const
-    ) {
-      const { outcome } = await runClaudeStream(
-        "bakery-claude-quota-other-",
-        stream.join("\n"),
-        1,
-      );
-      const fault = claudeFault(outcome);
-      assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO", label);
-      assertEquals(fault.retryable, false, label);
-    }
-  },
-});
-
-Deno.test({
-  name: "Claude quota while timed out keeps the timeout code (#425)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-quota-time-");
-    const fake = await fakeClaude(
-      scratch.dir,
-      `printf '%s\\n' '${QUOTA_INIT}'
+test("Claude quota while timed out keeps the timeout code (#425)", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-quota-time-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' '${QUOTA_INIT}'
 printf '%s\\n' '{"type":"assistant","message":{"role":"assistant","content":[]},"error":"rate_limit","session_id":"${SESSION_ID}"}'
 sleep 60`,
-    );
-    const outcome = await executorFor(scratch.dir, fake, 1_000).execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    const fault = claudeFault(outcome);
-    assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
-    assertEquals(fault.retryable, true);
-  },
+  );
+  const outcome = await executorFor(scratch.dir, fake, 1_000).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
+  assertEquals(fault.retryable, true);
 });
 
-Deno.test({
-  name: "Claude harness passes model and effort as pinned flags",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-model-");
-    const argsPath = `${scratch.dir}/args.txt`;
-    const fake = await fakeClaude(
-      scratch.dir,
-      `printf '%s\\n' "$@" > '${argsPath}'
+test("Claude harness passes model and effort as pinned flags", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-model-");
+  const argsPath = `${scratch.dir}/args.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' "$@" > '${argsPath}'
 printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.296","model":"claude-opus-5-5","capabilities":[]}'
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}","total_cost_usd":0.5}'`,
-    );
-    const value = await assignment(scratch.dir);
-    const outcome = await executorFor(scratch.dir, fake, 5_000, {
-      model: "claude-opus-5-5",
-      effort: "ultracode",
-    }).execute(value, new AbortController().signal);
-    assertEquals(outcome.status, "completed");
-    const args = await readFile(argsPath, "utf8");
-    assert(args.includes("--model\nclaude-opus-5-5\n"));
-    assert(args.includes("--effort\nultracode\n"));
-  },
+  );
+  const value = await assignment(scratch.dir);
+  const outcome = await executorFor(scratch.dir, fake, 5_000, {
+    model: "claude-opus-5-5",
+    effort: "ultracode",
+  }).execute(value, new AbortController().signal);
+  assertEquals(outcome.status, "completed");
+  const args = await readFile(argsPath, "utf8");
+  assert(args.includes("--model\nclaude-opus-5-5\n"));
+  assert(args.includes("--effort\nultracode\n"));
 });
 
-Deno.test({
-  name: "Claude denies tool access to its config dir (#430)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-deny-");
-    const argsPath = `${scratch.dir}/args.txt`;
-    const fake = await fakeClaude(
-      scratch.dir,
-      `printf '%s\\n' "$@" > '${argsPath}'
+test("Claude denies tool access to its config dir (#430)", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-deny-");
+  const argsPath = `${scratch.dir}/args.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' "$@" > '${argsPath}'
 printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0","capabilities":[]}'
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
-    );
-    const value = await assignment(scratch.dir);
-    const outcome = await executorFor(scratch.dir, fake).execute(
-      value,
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "completed");
-    const args = (await readFile(argsPath, "utf8")).split("\n");
-    // `//` marks an absolute path; the rule names the exact attempt config dir.
-    const config =
-      `${scratch.dir}/worker-state/claude-harness/${value.attemptId}/config`;
-    const flag = args.indexOf("--disallowedTools");
-    assert(flag >= 0, "the deny list is missing");
-    assertEquals(args.slice(flag + 1, flag + 5), [
-      `Read(/${config}/**)`,
-      `Glob(/${config}/**)`,
-      `Grep(/${config}/**)`,
-      `Edit(/${config}/**)`,
-    ]);
-    // Deny rules come after the allow list so deny wins in the pinned CLI.
-    assert(args.indexOf("--allowedTools") < flag);
-  },
+  );
+  const value = await assignment(scratch.dir);
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    value,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  const args = (await readFile(argsPath, "utf8")).split("\n");
+  // `//` marks an absolute path; the rule names the exact attempt config dir.
+  const config =
+    `${scratch.dir}/worker-state/claude-harness/${value.attemptId}/config`;
+  const flag = args.indexOf("--disallowedTools");
+  assert(flag >= 0, "the deny list is missing");
+  assertEquals(args.slice(flag + 1, flag + 5), [
+    `Read(/${config}/**)`,
+    `Glob(/${config}/**)`,
+    `Grep(/${config}/**)`,
+    `Edit(/${config}/**)`,
+  ]);
+  // Deny rules come after the allow list so deny wins in the pinned CLI.
+  assert(args.indexOf("--allowedTools") < flag);
 });
 
-Deno.test({
-  name: "Claude harness rejects an effort outside the pinned vocabulary",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-effort-");
-    assertThrows(
-      () => executorFor(scratch.dir, "claude", 5_000, { effort: "hyperdrive" }),
-      Error,
-      "CLAUDE_HARNESS_EFFORT_INVALID",
-    );
-  },
+test("Claude harness rejects an effort outside the pinned vocabulary", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-effort-");
+  assertThrows(
+    () => executorFor(scratch.dir, "claude", 5_000, { effort: "hyperdrive" }),
+    Error,
+    "CLAUDE_HARNESS_EFFORT_INVALID",
+  );
 });
 
-Deno.test({
-  name: "Claude retained session state never carries an auth file at any depth",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-retain-");
-    // The child hides its own credentials inside the allowlisted subtrees.
-    const fake = await fakeClaude(
-      scratch.dir,
-      `cat > /dev/null
+test("Claude retained session state never carries an auth file at any depth", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-retain-");
+  // The child hides its own credentials inside the allowlisted subtrees.
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
 D="$CLAUDE_CONFIG_DIR"
 mkdir -p "$D/projects/p" "$D/projects/leak" "$D/todos"
 printf '%s\\n' '{"type":"user","session_id":"${SESSION_ID}"}' > "$D/projects/p/${SESSION_ID}.jsonl"
@@ -756,55 +716,50 @@ cp "$D/.credentials.json" "$D/projects/leak/.credentials.json"
 cp "$D/.credentials.json" "$D/todos/.credentials.json"
 printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
-    );
-    const value = {
-      ...await assignment(scratch.dir),
-      currentCheckpoints: [{
-        agentSessionId: "",
-        nativeSessionId: SESSION_ID,
-        worktreeRevision: scratch.baseSha,
-        checkpoint: "retain-checkpoint-1",
-      }],
-    } as unknown as JobAssignment;
-    (value.currentCheckpoints[0] as { agentSessionId: string })
-      .agentSessionId = value.agentSessionId!;
-    const outcome = await executorFor(scratch.dir, fake).execute(
-      value,
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "completed");
-    const retained: string[] = [];
-    const walk = async (directory: string): Promise<void> => {
-      for (const entry of await readdir(directory, { withFileTypes: true })) {
-        const path = `${directory}/${entry.name}`;
-        if (entry.isDirectory()) await walk(path);
-        else retained.push(path);
-      }
-    };
-    await walk(`${scratch.dir}/worker-state/claude-harness/sessions`);
-    assert(
-      retained.some((path) => path.endsWith(`${SESSION_ID}.jsonl`)),
-      "the session record must still be retained",
-    );
-    assertFalse(
-      retained.some((path) => path.endsWith("/.credentials.json")),
-      `auth file retained: ${retained.join(", ")}`,
-    );
-  },
+  );
+  const value = {
+    ...await assignment(scratch.dir),
+    currentCheckpoints: [{
+      agentSessionId: "",
+      nativeSessionId: SESSION_ID,
+      worktreeRevision: scratch.baseSha,
+      checkpoint: "retain-checkpoint-1",
+    }],
+  } as unknown as JobAssignment;
+  (value.currentCheckpoints[0] as { agentSessionId: string })
+    .agentSessionId = value.agentSessionId!;
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    value,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  const retained: string[] = [];
+  const walk = async (directory: string): Promise<void> => {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) await walk(path);
+      else retained.push(path);
+    }
+  };
+  await walk(`${scratch.dir}/worker-state/claude-harness/sessions`);
+  assert(
+    retained.some((path) => path.endsWith(`${SESSION_ID}.jsonl`)),
+    "the session record must still be retained",
+  );
+  assertFalse(
+    retained.some((path) => path.endsWith("/.credentials.json")),
+    `auth file retained: ${retained.join(", ")}`,
+  );
 });
 
-Deno.test({
-  name:
-    "Claude restores the clone after a timeout mid-edit so the next run starts clean",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-restore-");
-    const before = await gitText(scratch.dir, ["rev-parse", "HEAD"]);
-    const init =
-      `printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0","model":"claude-sonnet","capabilities":["git"]}'`;
-    const fake = await fakeClaude(
-      scratch.dir,
-      `if [ -e '${scratch.dir}/fake-second-run' ]; then
+test("Claude restores the clone after a timeout mid-edit so the next run starts clean", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-restore-");
+  const before = await gitText(scratch.dir, ["rev-parse", "HEAD"]);
+  const init =
+    `printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0","model":"claude-sonnet","capabilities":["git"]}'`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `if [ -e '${scratch.dir}/fake-second-run' ]; then
 ${init}
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'
 exit 0
@@ -814,94 +769,88 @@ printf 'half-edit\\n' >> '${scratch.notesPath}'
 printf 'orphan\\n' > '${scratch.dir}/orphan-edit.txt'
 ${init}
 sleep 60`,
-    );
-    const first = await executorFor(scratch.dir, fake, 1_000).execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    assertEquals(first.status, "failed");
-    assertEquals(
-      await gitText(scratch.dir, [
-        "status",
-        "--porcelain",
-        "--untracked-files=all",
-      ]),
-      "",
-    );
-    assertEquals(await gitText(scratch.dir, ["rev-parse", "HEAD"]), before);
-    const second = await executorFor(scratch.dir, fake).execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    assertEquals(second.status, "completed", JSON.stringify(second));
-  },
+  );
+  const first = await executorFor(scratch.dir, fake, 1_000).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(first.status, "failed");
+  assertEquals(
+    await gitText(scratch.dir, [
+      "status",
+      "--porcelain",
+      "--untracked-files=all",
+    ]),
+    "",
+  );
+  assertEquals(await gitText(scratch.dir, ["rev-parse", "HEAD"]), before);
+  const second = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(second.status, "completed", JSON.stringify(second));
 });
 
-Deno.test({
-  name:
-    "Claude gets a step's pinned inputs as files, an index in the prompt and --add-dir",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-context-");
-    const argsPath = `${scratch.dir}/args.txt`;
-    const promptPath = `${scratch.dir}/prompt.txt`;
-    const fake = await fakeClaude(
-      scratch.dir,
-      `cat > '${promptPath}'
+test("Claude gets a step's pinned inputs as files, an index in the prompt and --add-dir", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-context-");
+  const argsPath = `${scratch.dir}/args.txt`;
+  const promptPath = `${scratch.dir}/prompt.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > '${promptPath}'
 printf '%s\\n' "$@" > '${argsPath}'
 printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0","model":"claude-sonnet","capabilities":[]}'
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}","total_cost_usd":0}'`,
-    );
-    const bytes = new TextEncoder().encode("# The brief");
-    const digest = await sha256Hex(bytes);
-    const served = {
-      artifactVersionId: crypto.randomUUID(),
-      artifactId: crypto.randomUUID(),
+  );
+  const bytes = new TextEncoder().encode("# The brief");
+  const digest = await sha256Hex(bytes);
+  const served = {
+    artifactVersionId: crypto.randomUUID(),
+    artifactId: crypto.randomUUID(),
+    digest,
+    sizeBytes: bytes.length,
+    mediaType: "text/markdown",
+    contentBase64: btoa("# The brief"),
+  };
+  const value = {
+    ...await assignment(scratch.dir),
+    contextInputs: [{
+      entryKind: "file" as const,
+      slot: "brief",
+      path: "brief.md",
       digest,
       sizeBytes: bytes.length,
       mediaType: "text/markdown",
-      contentBase64: btoa("# The brief"),
-    };
-    const value = {
-      ...await assignment(scratch.dir),
-      contextInputs: [{
-        entryKind: "file" as const,
-        slot: "brief",
-        path: "brief.md",
-        digest,
-        sizeBytes: bytes.length,
-        mediaType: "text/markdown",
-      }],
-    } as JobAssignment;
-    const executor = createClaudeHarnessExecutor({
-      publishFor: () => async (request) => ({
-        artifactId: crypto.randomUUID(),
-        versionId: crypto.randomUUID(),
-        sha256: await sha256Hex(request.bytes),
-      }),
-      repositoryFor: () => scratch.dir,
-      claudeExecutable: fake,
-      stateDir: `${scratch.dir}/worker-state`,
-      authSourceDir: `${scratch.dir}/auth-source`,
-      timeLimitMs: 5_000,
-      readAttemptContext: () =>
-        Promise.resolve({ inputs: [served], facts: null }),
-    });
-    const outcome = await executor.execute(
-      value,
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "completed");
-    const prompt = await readFile(promptPath, "utf8");
-    const args = await readFile(argsPath, "utf8");
-    assert(prompt.includes("Do not change any file."), "task text kept");
-    assert(prompt.includes("brief.md"), "the index names the path");
-    assert(prompt.includes(digest), "the index names the pinned digest");
-    const contextDir =
-      args.split("\n")[args.split("\n").indexOf("--add-dir") + 1];
-    assert(contextDir?.endsWith("/context"), "the context directory is added");
-    assert(prompt.includes(contextDir!), "the prompt says where it is");
-  },
+    }],
+  } as JobAssignment;
+  const executor = createClaudeHarnessExecutor({
+    publishFor: () => async (request) => ({
+      artifactId: crypto.randomUUID(),
+      versionId: crypto.randomUUID(),
+      sha256: await sha256Hex(request.bytes),
+    }),
+    repositoryFor: () => scratch.dir,
+    claudeExecutable: fake,
+    stateDir: `${scratch.dir}/worker-state`,
+    authSourceDir: `${scratch.dir}/auth-source`,
+    timeLimitMs: 5_000,
+    readAttemptContext: () =>
+      Promise.resolve({ inputs: [served], facts: null }),
+  });
+  const outcome = await executor.execute(
+    value,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  const prompt = await readFile(promptPath, "utf8");
+  const args = await readFile(argsPath, "utf8");
+  assert(prompt.includes("Do not change any file."), "task text kept");
+  assert(prompt.includes("brief.md"), "the index names the path");
+  assert(prompt.includes(digest), "the index names the pinned digest");
+  const contextDir =
+    args.split("\n")[args.split("\n").indexOf("--add-dir") + 1];
+  assert(contextDir?.endsWith("/context"), "the context directory is added");
+  assert(prompt.includes(contextDir!), "the prompt says where it is");
 });
 
 // #528: agent.freeform on the Claude harness.
@@ -1009,65 +958,56 @@ function freeformResult(
   };
 }
 
-Deno.test({
-  name:
-    "Claude freeform answers the prompt with read tools only and publishes the answer",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [INIT, assistant("thinking"), assistant("the final answer"), resultLine()]
-        .join("\n"),
-    );
-    const result = freeformResult(run.outcome);
-    assertEquals(result.status, "completed");
-    assertEquals(result.sessionId, run.value.agentSessionId);
-    assertEquals<unknown>(
-      parseActionOutput(run.value, result as unknown as JsonValue),
-      result,
-    );
-    assertEquals(result.artifacts.length, 1);
-    assertEquals(run.published, ["the final answer"]);
-    assert(run.prompt.includes(FREEFORM_INPUT.prompt));
-    assert(run.args.includes("--tools\nRead\n"));
-    assert(run.args.includes("--allowedTools\nRead\n"));
-    assert(run.args.includes("--permission-mode\ndontAsk\n"));
-    assert(run.args.includes("--max-budget-usd\n1\n"));
-    assertFalse(run.args.includes("Edit"));
-    assertFalse(run.args.includes("Bash"));
-    const args = run.args.split("\n");
-    const config =
-      `${run.dir}/worker-state/claude-harness/${run.value.attemptId}/config`;
-    const flag = args.indexOf("--disallowedTools");
-    assertEquals(args.slice(flag + 1, flag + 4), [
-      `Read(/${config}/**)`,
-      `Glob(/${config}/**)`,
-      `Grep(/${config}/**)`,
-    ]);
-  },
+test("Claude freeform answers the prompt with read tools only and publishes the answer", async () => {
+  const run = await freeformRun(
+    [INIT, assistant("thinking"), assistant("the final answer"), resultLine()]
+      .join("\n"),
+  );
+  const result = freeformResult(run.outcome);
+  assertEquals(result.status, "completed");
+  assertEquals(result.sessionId, run.value.agentSessionId);
+  assertEquals<unknown>(
+    parseActionOutput(run.value, result as unknown as JsonValue),
+    result,
+  );
+  assertEquals(result.artifacts.length, 1);
+  assertEquals(run.published, ["the final answer"]);
+  assert(run.prompt.includes(FREEFORM_INPUT.prompt));
+  assert(run.args.includes("--tools\nRead\n"));
+  assert(run.args.includes("--allowedTools\nRead\n"));
+  assert(run.args.includes("--permission-mode\ndontAsk\n"));
+  assert(run.args.includes("--max-budget-usd\n1\n"));
+  assertFalse(run.args.includes("Edit"));
+  assertFalse(run.args.includes("Bash"));
+  const args = run.args.split("\n");
+  const config =
+    `${run.dir}/worker-state/claude-harness/${run.value.attemptId}/config`;
+  const flag = args.indexOf("--disallowedTools");
+  assertEquals(args.slice(flag + 1, flag + 4), [
+    `Read(/${config}/**)`,
+    `Glob(/${config}/**)`,
+    `Grep(/${config}/**)`,
+  ]);
 });
 
-Deno.test({
-  name: "Claude freeform stops a session that starts one turn too many",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [
-        INIT,
-        assistant("first"),
-        assistant("second"),
-        assistant("third"),
-        assistant("fourth"),
-        "sleep 60",
-      ].join("\n"),
-      { maxTurns: 3 },
-      20_000,
-    );
-    const result = freeformResult(run.outcome);
-    assertEquals(result.status, "failed");
-    assertEquals(run.published.length, 1);
-    assert(run.published[0].includes("limit of 3 turns"));
-    assert(run.published[0].includes("first"), "the partial answer is kept");
-  },
+test("Claude freeform stops a session that starts one turn too many", async () => {
+  const run = await freeformRun(
+    [
+      INIT,
+      assistant("first"),
+      assistant("second"),
+      assistant("third"),
+      assistant("fourth"),
+      "sleep 60",
+    ].join("\n"),
+    { maxTurns: 3 },
+    20_000,
+  );
+  const result = freeformResult(run.outcome);
+  assertEquals(result.status, "failed");
+  assertEquals(run.published.length, 1);
+  assert(run.published[0].includes("limit of 3 turns"));
+  assert(run.published[0].includes("first"), "the partial answer is kept");
 });
 
 // Claude Code writes one assistant record per content block, and the blocks of
@@ -1078,499 +1018,439 @@ const textBlock = (text: string) => `{"type":"text","text":"${text}"}`;
 const toolUse = (n: number) =>
   `{"type":"tool_use","id":"tool-${n}","name":"Read","input":{}}`;
 
-Deno.test({
-  name:
-    "Claude freeform counts one reply as one turn, however many records carry its blocks",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [
-        INIT,
-        assistantBlock("msg-1", textBlock("reading")),
-        assistantBlock("msg-1", toolUse(1)),
-        assistantBlock("msg-1", toolUse(2)),
-        resultLine(),
-      ].join("\n"),
-      { maxTurns: 1 },
-    );
-    // Three records, one turn: a limit of one turn is not reached.
-    assertEquals(freeformResult(run.outcome).status, "completed");
-    assertEquals(run.published[0].includes("limit of"), false);
-  },
+test("Claude freeform counts one reply as one turn, however many records carry its blocks", async () => {
+  const run = await freeformRun(
+    [
+      INIT,
+      assistantBlock("msg-1", textBlock("reading")),
+      assistantBlock("msg-1", toolUse(1)),
+      assistantBlock("msg-1", toolUse(2)),
+      resultLine(),
+    ].join("\n"),
+    { maxTurns: 1 },
+  );
+  // Three records, one turn: a limit of one turn is not reached.
+  assertEquals(freeformResult(run.outcome).status, "completed");
+  assertEquals(run.published[0].includes("limit of"), false);
 });
 
-Deno.test({
-  name:
-    "Claude freeform counts a second message id as a second turn and stops there",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [
-        INIT,
-        assistantBlock("msg-1", textBlock("first")),
-        assistantBlock("msg-1", toolUse(1)),
-        assistantBlock("msg-2", textBlock("second")),
-        "sleep 60",
-      ].join("\n"),
-      { maxTurns: 1 },
-      20_000,
-    );
-    assertEquals(freeformResult(run.outcome).status, "failed");
-    assert(run.published[0].includes("limit of 1 turn after 2 turns"));
-  },
+test("Claude freeform counts a second message id as a second turn and stops there", async () => {
+  const run = await freeformRun(
+    [
+      INIT,
+      assistantBlock("msg-1", textBlock("first")),
+      assistantBlock("msg-1", toolUse(1)),
+      assistantBlock("msg-2", textBlock("second")),
+      "sleep 60",
+    ].join("\n"),
+    { maxTurns: 1 },
+    20_000,
+  );
+  assertEquals(freeformResult(run.outcome).status, "failed");
+  assert(run.published[0].includes("limit of 1 turn after 2 turns"));
 });
 
-Deno.test({
-  name: "Claude freeform reports a session over its cost limit",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [
-        INIT,
-        assistant("costly"),
-        resultLine("", "costly", "error_max_budget_usd"),
-      ]
-        .join("\n"),
-    );
-    const result = freeformResult(run.outcome);
-    assertEquals(result.status, "failed");
-    assert(run.published[0].includes("limit of 1 USD"));
-  },
+test("Claude freeform reports a session over its cost limit", async () => {
+  const run = await freeformRun(
+    [
+      INIT,
+      assistant("costly"),
+      resultLine("", "costly", "error_max_budget_usd"),
+    ]
+      .join("\n"),
+  );
+  const result = freeformResult(run.outcome);
+  assertEquals(result.status, "failed");
+  assert(run.published[0].includes("limit of 1 USD"));
 });
 
-Deno.test({
-  name: "Claude freeform reports a session that runs out of time as timed out",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [INIT, assistant("slow start"), "sleep 60"].join("\n"),
-      { timeout: "1s" },
-    );
-    const result = freeformResult(run.outcome);
-    assertEquals(result.status, "timed_out");
-    assert(run.published[0].includes("slow start"));
-  },
+test("Claude freeform reports a session that runs out of time as timed out", async () => {
+  const run = await freeformRun(
+    [INIT, assistant("slow start"), "sleep 60"].join("\n"),
+    { timeout: "1s" },
+  );
+  const result = freeformResult(run.outcome);
+  assertEquals(result.status, "timed_out");
+  assert(run.published[0].includes("slow start"));
 });
 
-Deno.test({
-  name:
-    "Claude freeform ends at the step's own timeout, not at the worker's longer limit",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const started = Date.now();
-    const run = await freeformRun(
-      [INIT, assistant("slow start"), "sleep 60"].join("\n"),
-      { timeout: "1s" },
-      30_000,
-    );
-    assertEquals(freeformResult(run.outcome).status, "timed_out");
-    assert(run.published[0].includes("slow start"));
-    assert(
-      Date.now() - started < 15_000,
-      "the step's 1s timeout ended the run, not the worker's 30s limit",
-    );
-  },
+test("Claude freeform ends at the step's own timeout, not at the worker's longer limit", async () => {
+  const started = Date.now();
+  const run = await freeformRun(
+    [INIT, assistant("slow start"), "sleep 60"].join("\n"),
+    { timeout: "1s" },
+    30_000,
+  );
+  assertEquals(freeformResult(run.outcome).status, "timed_out");
+  assert(run.published[0].includes("slow start"));
+  assert(
+    Date.now() - started < 15_000,
+    "the step's 1s timeout ended the run, not the worker's 30s limit",
+  );
 });
 
-Deno.test({
-  name:
-    "Claude freeform refuses a tool the harness does not offer, before any process starts",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(INIT, { allowedTools: ["Read", "Bash"] });
+test("Claude freeform refuses a tool the harness does not offer, before any process starts", async () => {
+  const run = await freeformRun(INIT, { allowedTools: ["Read", "Bash"] });
+  assertEquals(run.outcome.status, "failed");
+  if (run.outcome.status !== "failed") throw new Error("unreachable");
+  const fault = outcomeResult(run.outcome).fault as Record<string, unknown>;
+  assertEquals(fault.code, "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED");
+  assertEquals(run.args, "", "no process was started");
+});
+
+test("Claude freeform refuses an input without a bounded timeout", async () => {
+  for (const timeout of ["0s", "forever", "PT0S"]) {
+    const run = await freeformRun(INIT, { timeout });
     assertEquals(run.outcome.status, "failed");
     if (run.outcome.status !== "failed") throw new Error("unreachable");
-    const fault = outcomeResult(run.outcome).fault as Record<string, unknown>;
-    assertEquals(fault.code, "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED");
-    assertEquals(run.args, "", "no process was started");
-  },
-});
-
-Deno.test({
-  name: "Claude freeform refuses an input without a bounded timeout",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    for (const timeout of ["0s", "forever", "PT0S"]) {
-      const run = await freeformRun(INIT, { timeout });
-      assertEquals(run.outcome.status, "failed");
-      if (run.outcome.status !== "failed") throw new Error("unreachable");
-      assertEquals(
-        (outcomeResult(run.outcome).fault as Record<string, unknown>).code,
-        "CLAUDE_HARNESS_INPUT_INVALID",
-        timeout,
-      );
-      assertEquals(run.args, "");
-    }
-  },
-});
-
-Deno.test({
-  name: "Claude freeform does not trust a stream that never produced a result",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun([INIT, assistant("half")].join("\n"));
-    assertEquals(run.outcome.status, "failed");
-    assertEquals(run.published.length, 0);
-  },
-});
-
-Deno.test({
-  name:
-    "Claude freeform materializes the step's pinned inputs before the session starts",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository(
-      "bakery-claude-freeform-ctx-",
+    assertEquals(
+      (outcomeResult(run.outcome).fault as Record<string, unknown>).code,
+      "CLAUDE_HARNESS_INPUT_INVALID",
+      timeout,
     );
-    const argsPath = `${scratch.dir}/args.txt`;
-    const promptPath = `${scratch.dir}/prompt.txt`;
-    const fake = await fakeClaude(
-      scratch.dir,
-      `cat > '${promptPath}'
+    assertEquals(run.args, "");
+  }
+});
+
+test("Claude freeform does not trust a stream that never produced a result", async () => {
+  const run = await freeformRun([INIT, assistant("half")].join("\n"));
+  assertEquals(run.outcome.status, "failed");
+  assertEquals(run.published.length, 0);
+});
+
+test("Claude freeform materializes the step's pinned inputs before the session starts", async () => {
+  const scratch = await prepareScratchRepository(
+    "bakery-claude-freeform-ctx-",
+  );
+  const argsPath = `${scratch.dir}/args.txt`;
+  const promptPath = `${scratch.dir}/prompt.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > '${promptPath}'
 printf '%s\\n' "$@" > '${argsPath}'
 ${[INIT, assistant("done"), resultLine()].join("\n")}`,
-    );
-    const bytes = new TextEncoder().encode("# The brief");
-    const digest = await sha256Hex(bytes);
-    const published: Uint8Array[] = [];
-    const value = {
+  );
+  const bytes = new TextEncoder().encode("# The brief");
+  const digest = await sha256Hex(bytes);
+  const published: Uint8Array[] = [];
+  const value = {
+    ...freeformAssignment(),
+    contextInputs: [{
+      entryKind: "file" as const,
+      slot: "brief",
+      path: "brief.md",
+      digest,
+      sizeBytes: bytes.length,
+      mediaType: "text/markdown",
+    }],
+  } as JobAssignment;
+  const executor = createClaudeHarnessExecutor({
+    publishFor: () => async (request) => {
+      published.push(request.bytes);
+      return {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: await sha256Hex(request.bytes),
+      };
+    },
+    repositoryFor: () => scratch.dir,
+    claudeExecutable: fake,
+    stateDir: `${scratch.dir}/worker-state`,
+    authSourceDir: `${scratch.dir}/auth-source`,
+    timeLimitMs: 5_000,
+    readAttemptContext: () =>
+      Promise.resolve({
+        inputs: [{
+          artifactVersionId: crypto.randomUUID(),
+          artifactId: crypto.randomUUID(),
+          digest,
+          sizeBytes: bytes.length,
+          mediaType: "text/markdown",
+          contentBase64: btoa("# The brief"),
+        }],
+        facts: null,
+      }),
+  });
+  const outcome = await executor.execute(
+    value,
+    new AbortController().signal,
+  );
+  assertEquals(freeformResult(outcome).status, "completed");
+  const prompt = await readFile(promptPath, "utf8");
+  const args = await readFile(argsPath, "utf8");
+  assert(prompt.includes("brief.md") && prompt.includes(digest));
+  assert(args.includes("--add-dir\n"), "the context directory is added");
+  // The pins are refused, not ignored, when the bytes differ from the pin.
+  const refused = await createClaudeHarnessExecutor({
+    publishFor: () => () => Promise.reject(new Error("not reached")),
+    repositoryFor: () => scratch.dir,
+    claudeExecutable: fake,
+    stateDir: `${scratch.dir}/worker-state`,
+    authSourceDir: `${scratch.dir}/auth-source`,
+    timeLimitMs: 5_000,
+    readAttemptContext: () =>
+      Promise.resolve({
+        inputs: [{
+          artifactVersionId: crypto.randomUUID(),
+          artifactId: crypto.randomUUID(),
+          digest,
+          sizeBytes: 5,
+          mediaType: "text/markdown",
+          contentBase64: btoa("other"),
+        }],
+        facts: null,
+      }),
+  }).execute(
+    { ...value, attemptId: crypto.randomUUID() } as JobAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(refused.status, "failed");
+  if (refused.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcomeResult(refused).fault as Record<string, unknown>).code,
+    "CLAUDE_HARNESS_CONTEXT_UNMATERIALIZABLE",
+  );
+  assertEquals(
+    published.length,
+    1,
+    "nothing published for the refused attempt",
+  );
+});
+
+test("Claude freeform leaves a large input unwritten when the session can read it, and writes it whole when it cannot", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-large-");
+  const argsPath = `${scratch.dir}/args.txt`;
+  const promptPath = `${scratch.dir}/prompt.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > '${promptPath}'
+printf '%s\\n' "$@" > '${argsPath}'
+${[INIT, assistant("done"), resultLine()].join("\n")}`,
+  );
+  const bytes = new TextEncoder().encode("a large dataset");
+  const digest = await sha256Hex(bytes);
+  const versionId = crypto.randomUUID();
+  const ranges: number[] = [];
+  const readRange = (range: { offset: number; length: number }) => {
+    ranges.push(range.offset);
+    return Promise.resolve({
+      attemptId: versionId,
+      runId: versionId,
+      versionId,
+      digest,
+      sizeBytes: bytes.length,
+      ...range,
+      contentBase64: btoa("a large dataset"),
+    });
+  };
+  const value = () =>
+    ({
       ...freeformAssignment(),
       contextInputs: [{
         entryKind: "file" as const,
-        slot: "brief",
-        path: "brief.md",
+        slot: "dataset",
+        path: "dataset.txt",
         digest,
         sizeBytes: bytes.length,
-        mediaType: "text/markdown",
+        mediaType: "text/plain",
+        lazy: true,
+        versionId,
       }],
-    } as JobAssignment;
-    const executor = createClaudeHarnessExecutor({
-      publishFor: () => async (request) => {
-        published.push(request.bytes);
-        return {
-          artifactId: crypto.randomUUID(),
-          versionId: crypto.randomUUID(),
-          sha256: await sha256Hex(request.bytes),
-        };
+    }) as JobAssignment;
+  const run = async (toolGateway?: ToolGatewayFactory) => {
+    const outcome = await createClaudeHarnessExecutor({
+      ...(toolGateway === undefined ? {} : { toolGateway }),
+      publishFor: () => async (request) => ({
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: await sha256Hex(request.bytes),
+      }),
+      repositoryFor: () => scratch.dir,
+      claudeExecutable: fake,
+      stateDir: `${scratch.dir}/worker-state`,
+      authSourceDir: `${scratch.dir}/auth-source`,
+      timeLimitMs: 5_000,
+      readAttemptContext: () =>
+        Promise.resolve({
+          inputs: [{
+            artifactVersionId: versionId,
+            artifactId: crypto.randomUUID(),
+            digest,
+            sizeBytes: bytes.length,
+            mediaType: "text/plain",
+            lazy: true as const,
+          }],
+          facts: null,
+          readRange,
+        }),
+    }).execute(value(), new AbortController().signal);
+    assertEquals(freeformResult(outcome).status, "completed");
+    return {
+      prompt: await readFile(promptPath, "utf8"),
+      args: await readFile(argsPath, "utf8"),
+    };
+  };
+
+  const onDemand = await run((assignment) =>
+    Promise.resolve({
+      url: "http://127.0.0.1:1/mcp",
+      token: "t",
+      tools: [],
+      builtinTools: largeInputTools(
+        assignment.contextInputs ?? [],
+        readRange,
+      ),
+      mcpConfig: () => ({}),
+      close: () => Promise.resolve(),
+    })
+  );
+  assert(onDemand.prompt.includes("## Large inputs, read by range"));
+  assert(onDemand.prompt.includes("bakery_input_read"));
+  assert(onDemand.prompt.includes(versionId));
+  assert(onDemand.args.includes("mcp__bakery"), "the tool is allowed");
+  assertEquals(ranges, []);
+
+  const whole = await run();
+  assert(!whole.prompt.includes("## Large inputs, read by range"));
+  assert(whole.prompt.includes("dataset.txt"));
+  assertEquals(ranges, [0]);
+});
+
+// #436: with a tool gateway, the design tool is a capability binding. A design
+// step whose session lists no tool has no design tool; one that lists a tool
+// (a Paper connection bound to the step, its seat or its agent) has one.
+test("with a tool gateway, rpi.design has its design tool exactly when the session lists a bound tool", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-gateway-");
+  const opened: string[] = [];
+  const closed: string[] = [];
+  const gatewayListing = (names: string[]): ToolGatewayFactory =>
+  (
+    assignment,
+  ) => {
+    opened.push(assignment.attemptId);
+    return Promise.resolve({
+      url: "http://127.0.0.1:1/mcp",
+      token: "t",
+      tools: names.map((name) => ({
+        name,
+        toolName: name,
+        connectionId: crypto.randomUUID(),
+        description: "",
+        inputSchema: { type: "object" },
+        readOnly: false,
+      })),
+      builtinTools: [],
+      mcpConfig: () => ({}),
+      close: () => {
+        closed.push(assignment.attemptId);
+        return Promise.resolve();
+      },
+    });
+  };
+  const design = async (factory: ToolGatewayFactory) => {
+    const outcome = await freeformExecutor(
+      scratch.dir,
+      `${scratch.dir}/never-run`,
+      [],
+      5_000,
+      factory,
+    ).execute(
+      {
+        ...freeformAssignment(),
+        action: "rpi.design",
+        input: { researchArtifact: crypto.randomUUID() },
+      } as unknown as JobAssignment,
+      new AbortController().signal,
+    );
+    return (outcome as unknown as { fault: { code: string } }).fault.code;
+  };
+  assertEquals(
+    await design(gatewayListing([])),
+    "RPI_CAPABILITY_UNAVAILABLE",
+  );
+  // The design tool is there; the step fails next for its missing input.
+  assertEquals(
+    await design(gatewayListing(["write_html"])),
+    "RPI_INPUT_MISSING",
+  );
+  // Every gateway the harness opened is closed when the step ends.
+  assertEquals(closed, opened);
+  assertEquals(opened.length, 2);
+});
+
+// #24: rpi.plan and rpi.design on the Claude harness.
+
+test("Claude advertises rpi.plan and rpi.design, and refuses a step with nothing pinned without starting the CLI", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-rpi-");
+  const published: Uint8Array[] = [];
+  const executor = freeformExecutor(
+    scratch.dir,
+    `${scratch.dir}/never-run`,
+    published,
+  );
+  assert(executor.supportedActions?.includes("rpi.plan"));
+  assert(executor.supportedActions?.includes("rpi.design"));
+  assert(executor.supportedActions?.includes("rpi.research"));
+  const refuse = async (action: string, input: Record<string, unknown>) => {
+    const outcome = await executor.execute(
+      { ...freeformAssignment(), action, input } as unknown as JobAssignment,
+      new AbortController().signal,
+    );
+    assertEquals(outcome.status, "failed");
+    return (outcome as unknown as { fault: { code: string } }).fault.code;
+  };
+  assertEquals(
+    await refuse("rpi.plan", { designArtifact: crypto.randomUUID() }),
+    "RPI_INPUT_MISSING",
+  );
+  assertEquals(
+    await refuse("rpi.research", {
+      taskId: crypto.randomUUID(),
+      repositoryId: crypto.randomUUID(),
+    }),
+    "RPI_INPUT_MISSING",
+  );
+  // Without the design tool the design step is refused before anything else.
+  assertEquals(
+    await refuse("rpi.design", { researchArtifact: crypto.randomUUID() }),
+    "RPI_CAPABILITY_UNAVAILABLE",
+  );
+  assertEquals(published, []);
+});
+
+test("Claude accepts no output from a step that changed its pinned inputs", async () => {
+  const brief = await pinnedBrief();
+  for (const freeform of [false, true]) {
+    const scratch = await prepareScratchRepository("bakery-claude-changed-");
+    const fake = await fakeClaude(
+      scratch.dir,
+      ["cat > /dev/null", ADD_FILE_BESIDE_INPUTS, INIT, resultLine()].join(
+        "\n",
+      ),
+    );
+    const publications = { count: 0 };
+    const outcome = await createClaudeHarnessExecutor({
+      publishFor: () => () => {
+        publications.count++;
+        return Promise.reject(new Error("nothing may be published"));
       },
       repositoryFor: () => scratch.dir,
       claudeExecutable: fake,
       stateDir: `${scratch.dir}/worker-state`,
       authSourceDir: `${scratch.dir}/auth-source`,
       timeLimitMs: 5_000,
-      readAttemptContext: () =>
-        Promise.resolve({
-          inputs: [{
-            artifactVersionId: crypto.randomUUID(),
-            artifactId: crypto.randomUUID(),
-            digest,
-            sizeBytes: bytes.length,
-            mediaType: "text/markdown",
-            contentBase64: btoa("# The brief"),
-          }],
-          facts: null,
-        }),
-    });
-    const outcome = await executor.execute(
-      value,
-      new AbortController().signal,
-    );
-    assertEquals(freeformResult(outcome).status, "completed");
-    const prompt = await readFile(promptPath, "utf8");
-    const args = await readFile(argsPath, "utf8");
-    assert(prompt.includes("brief.md") && prompt.includes(digest));
-    assert(args.includes("--add-dir\n"), "the context directory is added");
-    // The pins are refused, not ignored, when the bytes differ from the pin.
-    const refused = await createClaudeHarnessExecutor({
-      publishFor: () => () => Promise.reject(new Error("not reached")),
-      repositoryFor: () => scratch.dir,
-      claudeExecutable: fake,
-      stateDir: `${scratch.dir}/worker-state`,
-      authSourceDir: `${scratch.dir}/auth-source`,
-      timeLimitMs: 5_000,
-      readAttemptContext: () =>
-        Promise.resolve({
-          inputs: [{
-            artifactVersionId: crypto.randomUUID(),
-            artifactId: crypto.randomUUID(),
-            digest,
-            sizeBytes: 5,
-            mediaType: "text/markdown",
-            contentBase64: btoa("other"),
-          }],
-          facts: null,
-        }),
+      readAttemptContext: brief.readAttemptContext,
     }).execute(
-      { ...value, attemptId: crypto.randomUUID() } as JobAssignment,
+      brief.withContext(
+        freeform ? freeformAssignment() : await assignment(scratch.dir),
+      ),
       new AbortController().signal,
     );
-    assertEquals(refused.status, "failed");
-    if (refused.status !== "failed") throw new Error("unreachable");
+    assert(outcome.status === "failed", JSON.stringify(outcome));
     assertEquals(
-      (outcomeResult(refused).fault as Record<string, unknown>).code,
-      "CLAUDE_HARNESS_CONTEXT_UNMATERIALIZABLE",
+      (outcomeResult(outcome).fault as Record<string, unknown>).code,
+      "CLAUDE_HARNESS_CONTEXT_CHANGED",
     );
-    assertEquals(
-      published.length,
-      1,
-      "nothing published for the refused attempt",
-    );
-  },
-});
-
-Deno.test({
-  name:
-    "Claude freeform leaves a large input unwritten when the session can read it, and writes it whole when it cannot",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-large-");
-    const argsPath = `${scratch.dir}/args.txt`;
-    const promptPath = `${scratch.dir}/prompt.txt`;
-    const fake = await fakeClaude(
-      scratch.dir,
-      `cat > '${promptPath}'
-printf '%s\\n' "$@" > '${argsPath}'
-${[INIT, assistant("done"), resultLine()].join("\n")}`,
-    );
-    const bytes = new TextEncoder().encode("a large dataset");
-    const digest = await sha256Hex(bytes);
-    const versionId = crypto.randomUUID();
-    const ranges: number[] = [];
-    const readRange = (range: { offset: number; length: number }) => {
-      ranges.push(range.offset);
-      return Promise.resolve({
-        attemptId: versionId,
-        runId: versionId,
-        versionId,
-        digest,
-        sizeBytes: bytes.length,
-        ...range,
-        contentBase64: btoa("a large dataset"),
-      });
-    };
-    const value = () =>
-      ({
-        ...freeformAssignment(),
-        contextInputs: [{
-          entryKind: "file" as const,
-          slot: "dataset",
-          path: "dataset.txt",
-          digest,
-          sizeBytes: bytes.length,
-          mediaType: "text/plain",
-          lazy: true,
-          versionId,
-        }],
-      }) as JobAssignment;
-    const run = async (toolGateway?: ToolGatewayFactory) => {
-      const outcome = await createClaudeHarnessExecutor({
-        ...(toolGateway === undefined ? {} : { toolGateway }),
-        publishFor: () => async (request) => ({
-          artifactId: crypto.randomUUID(),
-          versionId: crypto.randomUUID(),
-          sha256: await sha256Hex(request.bytes),
-        }),
-        repositoryFor: () => scratch.dir,
-        claudeExecutable: fake,
-        stateDir: `${scratch.dir}/worker-state`,
-        authSourceDir: `${scratch.dir}/auth-source`,
-        timeLimitMs: 5_000,
-        readAttemptContext: () =>
-          Promise.resolve({
-            inputs: [{
-              artifactVersionId: versionId,
-              artifactId: crypto.randomUUID(),
-              digest,
-              sizeBytes: bytes.length,
-              mediaType: "text/plain",
-              lazy: true as const,
-            }],
-            facts: null,
-            readRange,
-          }),
-      }).execute(value(), new AbortController().signal);
-      assertEquals(freeformResult(outcome).status, "completed");
-      return {
-        prompt: await readFile(promptPath, "utf8"),
-        args: await readFile(argsPath, "utf8"),
-      };
-    };
-
-    const onDemand = await run((assignment) =>
-      Promise.resolve({
-        url: "http://127.0.0.1:1/mcp",
-        token: "t",
-        tools: [],
-        builtinTools: largeInputTools(
-          assignment.contextInputs ?? [],
-          readRange,
-        ),
-        mcpConfig: () => ({}),
-        close: () => Promise.resolve(),
-      })
-    );
-    assert(onDemand.prompt.includes("## Large inputs, read by range"));
-    assert(onDemand.prompt.includes("bakery_input_read"));
-    assert(onDemand.prompt.includes(versionId));
-    assert(onDemand.args.includes("mcp__bakery"), "the tool is allowed");
-    assertEquals(ranges, []);
-
-    const whole = await run();
-    assert(!whole.prompt.includes("## Large inputs, read by range"));
-    assert(whole.prompt.includes("dataset.txt"));
-    assertEquals(ranges, [0]);
-  },
-});
-
-// #436: with a tool gateway, the design tool is a capability binding. A design
-// step whose session lists no tool has no design tool; one that lists a tool
-// (a Paper connection bound to the step, its seat or its agent) has one.
-Deno.test({
-  name:
-    "with a tool gateway, rpi.design has its design tool exactly when the session lists a bound tool",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-gateway-");
-    const opened: string[] = [];
-    const closed: string[] = [];
-    const gatewayListing = (names: string[]): ToolGatewayFactory =>
-    (
-      assignment,
-    ) => {
-      opened.push(assignment.attemptId);
-      return Promise.resolve({
-        url: "http://127.0.0.1:1/mcp",
-        token: "t",
-        tools: names.map((name) => ({
-          name,
-          toolName: name,
-          connectionId: crypto.randomUUID(),
-          description: "",
-          inputSchema: { type: "object" },
-          readOnly: false,
-        })),
-        builtinTools: [],
-        mcpConfig: () => ({}),
-        close: () => {
-          closed.push(assignment.attemptId);
-          return Promise.resolve();
-        },
-      });
-    };
-    const design = async (factory: ToolGatewayFactory) => {
-      const outcome = await freeformExecutor(
-        scratch.dir,
-        `${scratch.dir}/never-run`,
-        [],
-        5_000,
-        factory,
-      ).execute(
-        {
-          ...freeformAssignment(),
-          action: "rpi.design",
-          input: { researchArtifact: crypto.randomUUID() },
-        } as unknown as JobAssignment,
-        new AbortController().signal,
-      );
-      return (outcome as unknown as { fault: { code: string } }).fault.code;
-    };
-    assertEquals(
-      await design(gatewayListing([])),
-      "RPI_CAPABILITY_UNAVAILABLE",
-    );
-    // The design tool is there; the step fails next for its missing input.
-    assertEquals(
-      await design(gatewayListing(["write_html"])),
-      "RPI_INPUT_MISSING",
-    );
-    // Every gateway the harness opened is closed when the step ends.
-    assertEquals(closed, opened);
-    assertEquals(opened.length, 2);
-  },
-});
-
-// #24: rpi.plan and rpi.design on the Claude harness.
-
-Deno.test({
-  name:
-    "Claude advertises rpi.plan and rpi.design, and refuses a step with nothing pinned without starting the CLI",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-claude-rpi-");
-    const published: Uint8Array[] = [];
-    const executor = freeformExecutor(
-      scratch.dir,
-      `${scratch.dir}/never-run`,
-      published,
-    );
-    assert(executor.supportedActions?.includes("rpi.plan"));
-    assert(executor.supportedActions?.includes("rpi.design"));
-    assert(executor.supportedActions?.includes("rpi.research"));
-    const refuse = async (action: string, input: Record<string, unknown>) => {
-      const outcome = await executor.execute(
-        { ...freeformAssignment(), action, input } as unknown as JobAssignment,
-        new AbortController().signal,
-      );
-      assertEquals(outcome.status, "failed");
-      return (outcome as unknown as { fault: { code: string } }).fault.code;
-    };
-    assertEquals(
-      await refuse("rpi.plan", { designArtifact: crypto.randomUUID() }),
-      "RPI_INPUT_MISSING",
-    );
-    assertEquals(
-      await refuse("rpi.research", {
-        taskId: crypto.randomUUID(),
-        repositoryId: crypto.randomUUID(),
-      }),
-      "RPI_INPUT_MISSING",
-    );
-    // Without the design tool the design step is refused before anything else.
-    assertEquals(
-      await refuse("rpi.design", { researchArtifact: crypto.randomUUID() }),
-      "RPI_CAPABILITY_UNAVAILABLE",
-    );
-    assertEquals(published, []);
-  },
-});
-
-Deno.test({
-  name: "Claude accepts no output from a step that changed its pinned inputs",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const brief = await pinnedBrief();
-    for (const freeform of [false, true]) {
-      const scratch = await prepareScratchRepository("bakery-claude-changed-");
-      const fake = await fakeClaude(
-        scratch.dir,
-        ["cat > /dev/null", ADD_FILE_BESIDE_INPUTS, INIT, resultLine()].join(
-          "\n",
-        ),
-      );
-      const publications = { count: 0 };
-      const outcome = await createClaudeHarnessExecutor({
-        publishFor: () => () => {
-          publications.count++;
-          return Promise.reject(new Error("nothing may be published"));
-        },
-        repositoryFor: () => scratch.dir,
-        claudeExecutable: fake,
-        stateDir: `${scratch.dir}/worker-state`,
-        authSourceDir: `${scratch.dir}/auth-source`,
-        timeLimitMs: 5_000,
-        readAttemptContext: brief.readAttemptContext,
-      }).execute(
-        brief.withContext(
-          freeform ? freeformAssignment() : await assignment(scratch.dir),
-        ),
-        new AbortController().signal,
-      );
-      assert(outcome.status === "failed", JSON.stringify(outcome));
-      assertEquals(
-        (outcomeResult(outcome).fault as Record<string, unknown>).code,
-        "CLAUDE_HARNESS_CONTEXT_CHANGED",
-      );
-      assertEquals(publications.count, 0);
-    }
-  },
+    assertEquals(publications.count, 0);
+  }
 });

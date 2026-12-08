@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import { CLAUDE_FREEFORM_TOOLS } from "../../apps/worker/src/claude-harness.ts";
 import { CODEX_FREEFORM_TOOLS } from "../../apps/worker/src/codex-harness.ts";
@@ -31,7 +32,7 @@ const freeformSteps = WORKFLOW_PRESETS.flatMap((preset) =>
   requestedToolLists(preset.spec, preset.id)
 );
 
-Deno.test("every preset step that limits its agent's tools asks for some", () => {
+test("every preset step that limits its agent's tools asks for some", () => {
   for (
     const id of ["content-factory", "video-factory", "deliver-oneshot"]
   ) {
@@ -44,7 +45,7 @@ Deno.test("every preset step that limits its agent's tools asks for some", () =>
 });
 
 for (const [harness, accepted] of Object.entries(HARNESS_TOOLS)) {
-  Deno.test(`every preset's freeform steps ask only for tools the ${harness} harness accepts`, () => {
+  test(`every preset's freeform steps ask only for tools the ${harness} harness accepts`, () => {
     const refused = freeformSteps.flatMap(([path, tools]) =>
       tools.filter((tool) => !accepted.includes(tool)).map((tool) =>
         `${path}: ${tool}`

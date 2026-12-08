@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
@@ -128,7 +129,7 @@ const create = {
 const writes = (recorded: Recorded[]) =>
   recorded.filter(({ sql }) => /^\s*(insert|update|delete)/i.test(sql));
 
-Deno.test("a new route is inserted into the caller's organization, active and unverified", async () => {
+test("a new route is inserted into the caller's organization, active and unverified", async () => {
   const { transaction, recorded } = transactionWith();
   const route = await createProviderRoute(context(transaction), create);
   const insert = recorded.find(({ sql }) =>
@@ -148,7 +149,7 @@ Deno.test("a new route is inserted into the caller's organization, active and un
   assertEquals(route.inferenceVerifiedAt, null);
 });
 
-Deno.test("an account or binding outside the organization is refused as unprocessable", async () => {
+test("an account or binding outside the organization is refused as unprocessable", async () => {
   const { transaction } = transactionWith({
     insertError: { code: "23503" },
   });
@@ -159,14 +160,14 @@ Deno.test("an account or binding outside the organization is refused as unproces
   assertEquals(error.code, "UNPROCESSABLE");
 });
 
-Deno.test("another database error is not disguised as a client mistake", async () => {
+test("another database error is not disguised as a client mistake", async () => {
   const { transaction } = transactionWith({ insertError: { code: "57P01" } });
   await assertRejects(
     () => createProviderRoute(context(transaction), create),
   );
 });
 
-Deno.test("an update locks the route inside the organization and bumps the version", async () => {
+test("an update locks the route inside the organization and bumps the version", async () => {
   const { transaction, recorded } = transactionWith();
   const route = await updateProviderRoute(
     context(transaction, {
@@ -195,7 +196,7 @@ Deno.test("an update locks the route inside the organization and bumps the versi
   assertEquals(route.version, 2);
 });
 
-Deno.test("leaving active clears the probe schedule, and staying active does not", async () => {
+test("leaving active clears the probe schedule, and staying active does not", async () => {
   const leave = transactionWith();
   await updateProviderRoute(
     context(leave.transaction, {
@@ -282,7 +283,7 @@ for (
     ],
   ] as const
 ) {
-  Deno.test(`${name} is refused as ${code} and writes nothing`, async () => {
+  test(`${name} is refused as ${code} and writes nothing`, async () => {
     const { transaction, recorded } = transactionWith({ locked });
     const error = await assertRejects(
       () =>
@@ -303,7 +304,7 @@ for (
   });
 }
 
-Deno.test("clearing the region with null is a change", async () => {
+test("clearing the region with null is a change", async () => {
   const { transaction, recorded } = transactionWith();
   await updateProviderRoute(
     context(transaction, { params: { id: ROUTE_ID }, expectedVersion: 1 }),
@@ -316,7 +317,7 @@ Deno.test("clearing the region with null is a change", async () => {
   assertEquals(update.values.slice(4, 6), [true, null]);
 });
 
-Deno.test("an endpoint that carries a credential, or names the server's own network, is refused", () => {
+test("an endpoint that carries a credential, or names the server's own network, is refused", () => {
   for (
     const endpoint of [
       "http://api.openai.example/v1",
@@ -384,7 +385,7 @@ Deno.test("an endpoint that carries a credential, or names the server's own netw
   }
 });
 
-Deno.test("a create with a refused endpoint writes nothing", async () => {
+test("a create with a refused endpoint writes nothing", async () => {
   const { transaction, recorded } = transactionWith();
   await assertRejects(
     () =>

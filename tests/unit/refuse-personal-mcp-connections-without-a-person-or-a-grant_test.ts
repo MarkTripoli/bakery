@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   invokeMcpTool,
@@ -42,7 +43,7 @@ const call = (startedByPrincipalId?: string | null) => ({
   startedByPrincipalId,
 });
 
-Deno.test("an organization connection does not read who started the run", () => {
+test("an organization connection does not read who started the run", () => {
   for (const started of [undefined, null, "", OWNER, OTHER]) {
     assertEquals(mcpInvocationDenial(call(started), passing), null);
     assertEquals(
@@ -52,7 +53,7 @@ Deno.test("an organization connection does not read who started the run", () => 
   }
 });
 
-Deno.test("a personal connection is refused for a run no person started", () => {
+test("a personal connection is refused for a run no person started", () => {
   for (const started of [undefined, null, ""]) {
     for (const grant of [true, false]) {
       assertEquals(
@@ -64,7 +65,7 @@ Deno.test("a personal connection is refused for a run no person started", () => 
   }
 });
 
-Deno.test("the owner runs their own personal connection; anyone else needs the owner's grant", () => {
+test("the owner runs their own personal connection; anyone else needs the owner's grant", () => {
   // The owner started it: no grant needed, whether or not one exists.
   assertEquals(mcpInvocationDenial(call(OWNER), personal(false)), null);
   assertEquals(mcpInvocationDenial(call(OWNER), personal(true)), null);
@@ -76,7 +77,7 @@ Deno.test("the owner runs their own personal connection; anyone else needs the o
   assertEquals(mcpInvocationDenial(call(OTHER), personal(true)), null);
 });
 
-Deno.test("a revoked connection outranks the personal rules, which outrank everything after them", () => {
+test("a revoked connection outranks the personal rules, which outrank everything after them", () => {
   assertEquals(
     mcpInvocationDenial(call(null), {
       ...personal(false),
@@ -139,7 +140,7 @@ const request = (started?: string | null) => ({
   ...(started === undefined ? {} : { startedByPrincipalId: started }),
 });
 
-Deno.test("a refused personal call never reaches the transport, and a passing one says whom it acted for", async () => {
+test("a refused personal call never reaches the transport, and a passing one says whom it acted for", async () => {
   const refused = deps(personal(false));
   const error = await assertRejects(
     () => invokeMcpTool(refused.deps, request(OTHER)),
@@ -183,7 +184,7 @@ Deno.test("a refused personal call never reaches the transport, and a passing on
   );
 });
 
-Deno.test("the snapshot digest is the one a binding pins: shared, plain hex, and moved by every field it covers", async () => {
+test("the snapshot digest is the one a binding pins: shared, plain hex, and moved by every field it covers", async () => {
   const tool = (extra: Record<string, unknown> = {}) => ({
     name: "search",
     description: "d",

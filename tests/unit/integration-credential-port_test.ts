@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import type { CredentialRequest } from "../../apps/server/src/modules/catalog/integration-gate-broker.ts";
@@ -129,7 +130,7 @@ function depsWith(overrides: Partial<CredentialStoreDeps> = {}): {
   return { deps, targets, generationCalls };
 }
 
-Deno.test("a successful mint returns the credential", async () => {
+test("a successful mint returns the credential", async () => {
   // The first version of this port tested `"kind" in minted` and so refused EVERY
   // success: both the minted token and the refusal carry `kind`. This test exists
   // because that bug type-checks and reads plausibly.
@@ -139,7 +140,7 @@ Deno.test("a successful mint returns the credential", async () => {
   assertEquals(credential, "ghs_minted");
 });
 
-Deno.test("the carried generation is the one the broker mints against", async () => {
+test("the carried generation is the one the broker mints against", async () => {
   // The generation is not read here at all. It was captured upstream, BEFORE the
   // authority snapshot this request was authorized against, so an edit landing
   // between that snapshot and this mint moves the broker's counter away from the
@@ -153,7 +154,7 @@ Deno.test("the carried generation is the one the broker mints against", async ()
   assertEquals(targets[0]!.generation, 11);
 });
 
-Deno.test("an edit between the snapshot and the mint refuses instead of minting", async () => {
+test("an edit between the snapshot and the mint refuses instead of minting", async () => {
   // The reviewer's Medium, at the ordering: the snapshot is authorized under
   // generation 11, an edit commits, and by the time the port resolves the
   // counter is 12. The broker compares the carried 11 against its live 12.
@@ -189,7 +190,7 @@ Deno.test("an edit between the snapshot and the mint refuses instead of minting"
   assertEquals(minted.length, 1, "the stale request must not mint");
 });
 
-Deno.test("a request carrying no generation is refused before any read", async () => {
+test("a request carrying no generation is refused before any read", async () => {
   let reads = 0;
   const { deps, targets } = depsWith({
     database: databaseAnswering({}, () => reads += 1),
@@ -206,7 +207,7 @@ Deno.test("a request carrying no generation is refused before any read", async (
   assertEquals(targets.length, 0);
 });
 
-Deno.test("a connection pointing at another installation is not minted", async () => {
+test("a connection pointing at another installation is not minted", async () => {
   // The snapshot authorized this invocation under the installation it named; if
   // the connection has moved to a different one since, a token minted here would
   // be for authority the invocation was never checked against.
@@ -223,7 +224,7 @@ Deno.test("a connection pointing at another installation is not minted", async (
   assertEquals(targets.length, 0);
 });
 
-Deno.test("an installation id that is not a number refuses the mint", async () => {
+test("an installation id that is not a number refuses the mint", async () => {
   // `Number()` maps anything unparseable to NaN, and the client would ask for
   // installation "NaN": a request that cannot be about anybody, sent anyway.
   const { deps, targets } = depsWith({
@@ -239,13 +240,13 @@ Deno.test("an installation id that is not a number refuses the mint", async () =
   assertEquals(targets.length, 0);
 });
 
-Deno.test("the minted token names the validated numeric installation", async () => {
+test("the minted token names the validated numeric installation", async () => {
   const { deps, targets } = depsWith();
   await createInstallationCredentialPort(deps).resolve(request());
   assertEquals(targets[0]!.installationId, 1234);
 });
 
-Deno.test("the token is minted with exactly the declared permissions", async () => {
+test("the token is minted with exactly the declared permissions", async () => {
   // Never widened: an installation may hold far more than the action declared,
   // and a token minted to the installation's maximum would be authority the
   // caller never asked for.
@@ -259,7 +260,7 @@ Deno.test("the token is minted with exactly the declared permissions", async () 
   assertEquals(targets[0]!.permissions, { contents: "write", issues: "read" });
 });
 
-Deno.test("a disabled installation is refused by the broker, not minted", async () => {
+test("a disabled installation is refused by the broker, not minted", async () => {
   const { deps, targets } = depsWith({
     database: databaseAnswering({
       installation: { status: "suspended", externalId: "1234" },
@@ -297,7 +298,7 @@ Deno.test("a disabled installation is refused by the broker, not minted", async 
   );
 });
 
-Deno.test("a connection whose rows are gone is refused, never minted from guesses", async () => {
+test("a connection whose rows are gone is refused, never minted from guesses", async () => {
   const { deps, targets } = depsWith({
     database: databaseAnswering({ connection: null }),
   });
@@ -309,7 +310,7 @@ Deno.test("a connection whose rows are gone is refused, never minted from guesse
   assertEquals(targets.length, 0, "no token may be minted without the rows");
 });
 
-Deno.test("a missing app registration is refused", async () => {
+test("a missing app registration is refused", async () => {
   const { deps, targets } = depsWith({
     database: databaseAnswering({}),
     readAppCredentials: () => Promise.resolve(null),
@@ -321,7 +322,7 @@ Deno.test("a missing app registration is refused", async () => {
   assertEquals(targets.length, 0);
 });
 
-Deno.test("a repository id that is not a number is refused, never narrowed to NaN", async () => {
+test("a repository id that is not a number is refused, never narrowed to NaN", async () => {
   // An empty set is not a narrower token: the real client refuses one, and the
   // refusal would arrive as DEPENDENCY_UNAVAILABLE, which reads as an outage.
   let reads = 0;
@@ -349,7 +350,7 @@ Deno.test("a repository id that is not a number is refused, never narrowed to Na
   assertEquals(targets.length, 0);
 });
 
-Deno.test("no repository id is refused before anything is read or minted", async () => {
+test("no repository id is refused before anything is read or minted", async () => {
   let reads = 0;
   const { deps, targets } = depsWith({
     database: databaseAnswering({}, () => {
@@ -370,7 +371,7 @@ Deno.test("no repository id is refused before anything is read or minted", async
   assertEquals(targets.length, 0);
 });
 
-Deno.test("the credential is never written into the token target or an error", async () => {
+test("the credential is never written into the token target or an error", async () => {
   // A credential store that leaks the secret into the values it hands around
   // turns one compromise into two.
   const { deps, targets } = depsWith({ database: databaseAnswering({}) });
@@ -384,7 +385,7 @@ Deno.test("the credential is never written into the token target or an error", a
   );
 });
 
-Deno.test("the provider request port is assembled WITH a credential store", () => {
+test("the provider request port is assembled WITH a credential store", () => {
   // `createBroker` had no production caller: it needs a CredentialPort and
   // nothing implemented one. The assembly takes both together, so a caller
   // cannot wire the sender without the credential source.
@@ -405,7 +406,7 @@ Deno.test("the provider request port is assembled WITH a credential store", () =
   assertEquals(typeof port.request, "function");
 });
 
-Deno.test("createBroker has a production caller", async () => {
+test("createBroker has a production caller", async () => {
   // A source-level assertion, because the defect being fixed is precisely an
   // absence: a green suite that never notices nothing calls the sender.
   const source = await readFile(
@@ -426,7 +427,7 @@ Deno.test("createBroker has a production caller", async () => {
   );
 });
 
-Deno.test("the assembled port reaches the invoke door", async () => {
+test("the assembled port reaches the invoke door", async () => {
   // The store existing is not enough: the door must receive it. This is the
   // wiring that was missing - the door defaulted to denying every send, so a
   // correct credential store would still have changed nothing.
@@ -481,7 +482,7 @@ const TOKEN_ANSWER = () =>
     { status: 201, headers: { "content-type": "application/json" } },
   );
 
-Deno.test("the set the port narrows to is the set GitHub is asked for", async () => {
+test("the set the port narrows to is the set GitHub is asked for", async () => {
   const { client, requests } = recordingGitHub(TOKEN_ANSWER);
   const { deps, targets } = depsWith();
   await createInstallationCredentialPort(deps).resolve(request());
@@ -510,7 +511,7 @@ Deno.test("the set the port narrows to is the set GitHub is asked for", async ()
   );
 });
 
-Deno.test("the real client refuses an empty set, which is why the port refuses first", async () => {
+test("the real client refuses an empty set, which is why the port refuses first", async () => {
   const { client, requests } = recordingGitHub(TOKEN_ANSWER);
   const error = await assertRejects(
     () =>

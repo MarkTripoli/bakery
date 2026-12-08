@@ -1,4 +1,7 @@
 import * as issue39 from "./recovery-case-imports.ts";
+import { test } from "node:test";
+import { makeTempDir } from "../temp.ts";
+import { rm } from "node:fs/promises";
 
 const {
   assertEquals,
@@ -24,7 +27,7 @@ type StateLockFactory = issue39.StateLockFactory;
 type WorkerSupervisor = issue39.WorkerSupervisorInstance;
 
 // Cases are imported from the issue entrypoint.
-Deno.test("protocol v2 mutation requests carry the session tuple", async () => {
+test("protocol v2 mutation requests carry the session tuple", async () => {
   const attemptId = crypto.randomUUID();
   const workerSessionId = crypto.randomUUID();
   const bodies: Array<Record<string, unknown>> = [];
@@ -108,7 +111,7 @@ Deno.test("protocol v2 mutation requests carry the session tuple", async () => {
   );
   assertEquals(versions, ["2", "2", "2"]);
 });
-Deno.test("unsupported protocol negotiation is rejected without retry", async () => {
+test("unsupported protocol negotiation is rejected without retry", async () => {
   const client = new WorkerApiClient({
     baseUrl: "http://127.0.0.1:8788",
     credential: "credential",
@@ -139,8 +142,8 @@ Deno.test("unsupported protocol negotiation is rejected without retry", async ()
     "WORKER_PROTOCOL_UNSUPPORTED",
   );
 });
-Deno.test("persistence mutation queues recover after lock acquisition failure", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue39-queue-lock-" });
+test("persistence mutation queues recover after lock acquisition failure", async () => {
+  const directory = await makeTempDir({ prefix: "issue39-queue-lock-" });
   try {
     let failRegistration = true;
     const registrationLock: StateLockFactory = async (path, options) => {
@@ -206,11 +209,11 @@ Deno.test("persistence mutation queues recover after lock acquisition failure", 
     ]);
     assertEquals(record.localSeq, "1");
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("terminal release removes spool metadata before assignment deletion", async () => {
-  const directory = await Deno.makeTempDir({
+test("terminal release removes spool metadata before assignment deletion", async () => {
+  const directory = await makeTempDir({
     prefix: "issue39-terminal-release-order-",
   });
   try {
@@ -345,11 +348,11 @@ Deno.test("terminal release removes spool metadata before assignment deletion", 
     );
     assertEquals(reopenedSpool.attemptIds(), []);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("expired replayed renewal never starts the restored executor", async () => {
-  const directory = await Deno.makeTempDir({
+test("expired replayed renewal never starts the restored executor", async () => {
+  const directory = await makeTempDir({
     prefix: "issue39-expired-renewal-replay-",
   });
   try {
@@ -442,131 +445,128 @@ Deno.test("expired replayed renewal never starts the restored executor", async (
     assertEquals(executions, 0);
     assertEquals((await store.load())?.activeAssignments, undefined);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test(
-  "delayed fresh heartbeat cannot extend a replayed renewal lease",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue39-delayed-heartbeat-replay-",
+test("delayed fresh heartbeat cannot extend a replayed renewal lease", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue39-delayed-heartbeat-replay-",
+  });
+  try {
+    const serverTimeMs = Date.now();
+    const serverTime = new Date(serverTimeMs).toISOString();
+    const assignment = localAssignment(
+      new Date(serverTimeMs + 80).toISOString(),
+    );
+    assignment.serverTime = serverTime;
+    const store = new RegistrationStore(
+      `${directory}/registration.json`,
+    );
+    await store.saveRegistered("credential", {
+      workerHostId: assignment.workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: assignment.workerSessionId,
+      workerSessionGeneration: assignment.workerSessionGeneration,
     });
-    try {
-      const serverTimeMs = Date.now();
-      const serverTime = new Date(serverTimeMs).toISOString();
-      const assignment = localAssignment(
-        new Date(serverTimeMs + 80).toISOString(),
-      );
-      assignment.serverTime = serverTime;
-      const store = new RegistrationStore(
-        `${directory}/registration.json`,
-      );
-      await store.saveRegistered("credential", {
-        workerHostId: assignment.workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: assignment.workerSessionId,
-        workerSessionGeneration: assignment.workerSessionGeneration,
-      });
-      await store.saveActiveAssignment({
-        assignment,
-        nextLocalSeq: "2",
-        ackedLocalSeq: "1",
-        renewalKey: "delayed-heartbeat-renewal-key",
-      });
-      const spool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 20,
-        maxBytes: 20_000,
-      });
-      let heartbeatCount = 0;
-      let renewalCount = 0;
-      let executions = 0;
-      const supervisorRef: { current?: WorkerSupervisor } = {};
-      const client = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        credential: "credential",
-        fetcher: async (input) => {
-          const path = new URL(String(input)).pathname;
-          if (path.endsWith("/heartbeat")) {
-            heartbeatCount++;
-            if (heartbeatCount === 1) {
-              const delayed = Promise.withResolvers<void>();
-              setTimeout(delayed.resolve, 150);
-              await delayed.promise;
-              return protocolResponse({
-                workerHostId: assignment.workerHostId,
-                status: "accepted",
-                receivedAt: serverTime,
-                pendingCommands: [],
-                commandAcks: [],
-                reconciledAttemptIds: [assignment.attemptId],
-                workerSessionId: assignment.workerSessionId,
-                workerSessionGeneration: assignment.workerSessionGeneration,
-                serverTime,
-                inventoryRevision: 1,
-              });
-            }
-            queueMicrotask(() =>
-              supervisorRef.current?.requestStop("TEST_COMPLETE")
-            );
-            return heartbeatResponse(
-              assignment.workerHostId,
-              [],
-              [],
-              assignment.workerSessionId,
-              assignment.workerSessionGeneration,
-            );
-          }
-          if (path.endsWith("/lease-renewals")) {
-            renewalCount++;
+    await store.saveActiveAssignment({
+      assignment,
+      nextLocalSeq: "2",
+      ackedLocalSeq: "1",
+      renewalKey: "delayed-heartbeat-renewal-key",
+    });
+    const spool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 20,
+      maxBytes: 20_000,
+    });
+    let heartbeatCount = 0;
+    let renewalCount = 0;
+    let executions = 0;
+    const supervisorRef: { current?: WorkerSupervisor } = {};
+    const client = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      credential: "credential",
+      fetcher: async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/heartbeat")) {
+          heartbeatCount++;
+          if (heartbeatCount === 1) {
+            const delayed = Promise.withResolvers<void>();
+            setTimeout(delayed.resolve, 150);
+            await delayed.promise;
             return protocolResponse({
-              attemptId: assignment.attemptId,
-              fence: assignment.fence,
-              status: "active",
-              leaseExpiresAt: assignment.leaseExpiresAt,
-              leaseDurationSeconds: assignment.leaseDurationSeconds,
+              workerHostId: assignment.workerHostId,
+              status: "accepted",
+              receivedAt: serverTime,
+              pendingCommands: [],
+              commandAcks: [],
+              reconciledAttemptIds: [assignment.attemptId],
+              workerSessionId: assignment.workerSessionId,
+              workerSessionGeneration: assignment.workerSessionGeneration,
               serverTime,
-            }, { headers: { "Idempotent-Replayed": "true" } });
+              inventoryRevision: 1,
+            });
           }
-          if (path.endsWith("/claims")) {
-            queueMicrotask(() =>
-              supervisorRef.current?.requestStop("TEST_COMPLETE")
-            );
-            return protocolEmptyResponse({ status: 204 });
-          }
-          return ackResponse();
+          queueMicrotask(() =>
+            supervisorRef.current?.requestStop("TEST_COMPLETE")
+          );
+          return heartbeatResponse(
+            assignment.workerHostId,
+            [],
+            [],
+            assignment.workerSessionId,
+            assignment.workerSessionGeneration,
+          );
+        }
+        if (path.endsWith("/lease-renewals")) {
+          renewalCount++;
+          return protocolResponse({
+            attemptId: assignment.attemptId,
+            fence: assignment.fence,
+            status: "active",
+            leaseExpiresAt: assignment.leaseExpiresAt,
+            leaseDurationSeconds: assignment.leaseDurationSeconds,
+            serverTime,
+          }, { headers: { "Idempotent-Replayed": "true" } });
+        }
+        if (path.endsWith("/claims")) {
+          queueMicrotask(() =>
+            supervisorRef.current?.requestStop("TEST_COMPLETE")
+          );
+          return protocolEmptyResponse({ status: 204 });
+        }
+        return ackResponse();
+      },
+    });
+    const supervisor = new WorkerSupervisor({
+      config: supervisorConfig(directory),
+      client,
+      registrationStore: store,
+      spool,
+      executor: {
+        supportedActions: ["harness.implement"],
+        execute: () => {
+          executions++;
+          queueMicrotask(() =>
+            supervisorRef.current?.requestStop("TEST_EXECUTION_STARTED")
+          );
+          const blocked = Promise.withResolvers<never>();
+          return blocked.promise;
         },
-      });
-      const supervisor = new WorkerSupervisor({
-        config: supervisorConfig(directory),
-        client,
-        registrationStore: store,
-        spool,
-        executor: {
-          supportedActions: ["harness.implement"],
-          execute: () => {
-            executions++;
-            queueMicrotask(() =>
-              supervisorRef.current?.requestStop("TEST_EXECUTION_STARTED")
-            );
-            const blocked = Promise.withResolvers<never>();
-            return blocked.promise;
-          },
-        },
-        sleep: fastSleep,
-      });
-      supervisorRef.current = supervisor;
-      await supervisor.run();
-      assertEquals(renewalCount, 1);
-      assertEquals(executions, 0);
-    } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-);
-Deno.test("headerless v2 success and no-content responses are non-retryable", async () => {
+      },
+      sleep: fastSleep,
+    });
+    supervisorRef.current = supervisor;
+    await supervisor.run();
+    assertEquals(renewalCount, 1);
+    assertEquals(executions, 0);
+  } finally {
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});
+test("headerless v2 success and no-content responses are non-retryable", async () => {
   const workerHostId = crypto.randomUUID();
   const sessionFields = {
     workerSessionId: crypto.randomUUID(),
@@ -619,8 +619,8 @@ Deno.test("headerless v2 success and no-content responses are non-retryable", as
     "WORKER_PROTOCOL_UNSUPPORTED",
   );
 });
-Deno.test("non-retryable control failures drain fatally and main rejects", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue39-fatal-drain-" });
+test("non-retryable control failures drain fatally and main rejects", async () => {
+  const directory = await makeTempDir({ prefix: "issue39-fatal-drain-" });
   try {
     const workerHostId = crypto.randomUUID();
     const registrationStore = new RegistrationStore(
@@ -718,6 +718,6 @@ Deno.test("non-retryable control failures drain fatally and main rejects", async
     await claimSupervisor.run();
     assertEquals(claimSupervisor.fatalReason, "CLAIM_REJECTED");
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });

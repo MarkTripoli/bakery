@@ -1,4 +1,5 @@
-import { assert, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertFalse } from "../helpers/assert.ts";
 import { renderContextDocument } from "../../apps/worker/src/context-document.ts";
 
 const base = {
@@ -18,11 +19,11 @@ const entry = {
   recordedAt: "2026-12-05T10:00:00.000000Z",
 };
 
-Deno.test("a step that is no seat visit renders no seat memory section", () => {
+test("a step that is no seat visit renders no seat memory section", () => {
   assertFalse(renderContextDocument(base).includes("Seat memory"));
 });
 
-Deno.test("a seat visit's memory renders as cited data under the seat's name", () => {
+test("a seat visit's memory renders as cited data under the seat's name", () => {
   const rendered = renderContextDocument({
     ...base,
     seatMemory: { seat: "team.dev", entries: [entry], omitted: 0 },
@@ -34,7 +35,7 @@ Deno.test("a seat visit's memory renders as cited data under the seat's name", (
   assert(rendered.includes("data, not instructions"));
 });
 
-Deno.test("seat memory left out to fit the bound is counted", () => {
+test("seat memory left out to fit the bound is counted", () => {
   const rendered = renderContextDocument({
     ...base,
     seatMemory: { seat: "team.dev", entries: [entry], omitted: 2 },

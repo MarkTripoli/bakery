@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { z } from "zod";
 import catalog from "../../docs/technical-design/api-catalog.json" with {
   type: "json",
@@ -134,13 +135,13 @@ const transportSchemaPath = new URL(
   import.meta.url,
 );
 
-Deno.test("authored transport schema has no duplicate JSON object keys", async () => {
+test("authored transport schema has no duplicate JSON object keys", async () => {
   const source = parseStrictJson(
     await readFile(transportSchemaPath, "utf8"),
   ) as typeof transport;
   generateContracts(source);
 });
-Deno.test("strict JSON parsing rejects duplicate object keys", () => {
+test("strict JSON parsing rejects duplicate object keys", () => {
   assertThrows(
     () => parseStrictJson('{"ArtifactQuery":{"a":1},"ArtifactQuery":{"a":2}}'),
     Error,
@@ -148,7 +149,7 @@ Deno.test("strict JSON parsing rejects duplicate object keys", () => {
   );
 });
 
-Deno.test("ArtifactQuery exposes only implemented scoped filters", () => {
+test("ArtifactQuery exposes only implemented scoped filters", () => {
   const schema = generateContracts(transport).schemas.ArtifactQuery;
   const repositoryId = "00000000-0000-4000-8000-000000000001";
   assert(schema.safeParse({}).success);
@@ -191,7 +192,7 @@ function findCatalogAction(
   return action;
 }
 
-Deno.test("generated source marks exactly the runtime action set implemented", () => {
+test("generated source marks exactly the runtime action set implemented", () => {
   const generated = generateContracts();
   assertEquals(generated.actions.length, catalog.actions.length);
   assertEquals(generated.implementedActions, [...implementedActions]);
@@ -204,7 +205,7 @@ Deno.test("generated source marks exactly the runtime action set implemented", (
   assertInventoryCoverage();
 });
 
-Deno.test("catalog identity rail rejects duplicate action names", () => {
+test("catalog identity rail rejects duplicate action names", () => {
   withCatalogMutation(
     (actions) => {
       findCatalogAction(actions, "applications.get").action =
@@ -219,7 +220,7 @@ Deno.test("catalog identity rail rejects duplicate action names", () => {
   );
 });
 
-Deno.test("catalog identity rail rejects normalized route collisions", () => {
+test("catalog identity rail rejects normalized route collisions", () => {
   withCatalogMutation(
     (actions) => {
       actions[0].path = "/v1/applications/{applicationId}";
@@ -233,7 +234,7 @@ Deno.test("catalog identity rail rejects normalized route collisions", () => {
   );
 });
 
-Deno.test("catalog identity rail rejects duplicate MCP names", () => {
+test("catalog identity rail rejects duplicate MCP names", () => {
   withCatalogMutation(
     (actions) => {
       findCatalogAction(actions, "applications.get").mcp =
@@ -248,7 +249,7 @@ Deno.test("catalog identity rail rejects duplicate MCP names", () => {
   );
 });
 
-Deno.test("catalog identity rail rejects unknown access values", () => {
+test("catalog identity rail rejects unknown access values", () => {
   withCatalogMutation(
     (actions) => {
       (findCatalogAction(actions, "applications.list") as unknown as {
@@ -264,7 +265,7 @@ Deno.test("catalog identity rail rejects unknown access values", () => {
   );
 });
 
-Deno.test("catalog identity rail rejects unresolved MCP default tools", () => {
+test("catalog identity rail rejects unresolved MCP default tools", () => {
   const broken = structuredClone(transport) as unknown as typeof transport;
   const mcp = broken.mcp as unknown as { defaultTools: string[] };
   mcp.defaultTools = [...mcp.defaultTools, "bakery_missing_tool"];
@@ -275,7 +276,7 @@ Deno.test("catalog identity rail rejects unresolved MCP default tools", () => {
   );
 });
 
-Deno.test("inventory rail aggregates missing transport schemas", () => {
+test("inventory rail aggregates missing transport schemas", () => {
   const broken = structuredClone(transport) as unknown as typeof transport;
   delete (broken.inputs as unknown as Record<string, unknown>).CursorQuery;
   delete (broken.outputs as unknown as Record<string, unknown>).Application;
@@ -291,7 +292,7 @@ Deno.test("inventory rail aggregates missing transport schemas", () => {
   );
 });
 
-Deno.test("native lint plugin enforces terminal Zod descriptions", () => {
+test("native lint plugin enforces terminal Zod descriptions", () => {
   assertEquals(
     descriptionDiagnostics(
       "packages/contracts/src/example.ts",
@@ -338,7 +339,7 @@ Deno.test("native lint plugin enforces terminal Zod descriptions", () => {
   );
 });
 
-Deno.test("native lint plugin traverses array and lazy schema children", () => {
+test("native lint plugin traverses array and lazy schema children", () => {
   assertEquals(
     descriptionDiagnostics(
       "packages/contracts/src/example.ts",
@@ -371,7 +372,7 @@ Deno.test("native lint plugin traverses array and lazy schema children", () => {
   );
 });
 
-Deno.test("native lint plugin reports schemas in escaping arrays", () => {
+test("native lint plugin reports schemas in escaping arrays", () => {
   assertEquals(
     descriptionDiagnostics(
       "packages/contracts/src/example.ts",
@@ -388,7 +389,7 @@ Deno.test("native lint plugin reports schemas in escaping arrays", () => {
   );
 });
 
-Deno.test("native lint plugin traverses lazy schema branch expressions", () => {
+test("native lint plugin traverses lazy schema branch expressions", () => {
   assertEquals(
     descriptionDiagnostics(
       "packages/contracts/src/example.ts",
@@ -424,7 +425,7 @@ Deno.test("native lint plugin traverses lazy schema branch expressions", () => {
   );
 });
 
-Deno.test("native lint plugin rejects static blank and filler descriptions", () => {
+test("native lint plugin rejects static blank and filler descriptions", () => {
   for (
     const source of [
       `const blank = z.string().describe("");`,
@@ -450,7 +451,7 @@ Deno.test("native lint plugin rejects static blank and filler descriptions", () 
   );
 });
 
-Deno.test("generation fails when an authored field description is removed", () => {
+test("generation fails when an authored field description is removed", () => {
   const broken = structuredClone(transport) as unknown as typeof transport;
   delete (broken.inputs.ApplicationCreate.fields[2] as { description?: string })
     .description;
@@ -461,7 +462,7 @@ Deno.test("generation fails when an authored field description is removed", () =
   );
 });
 
-Deno.test("recursive description rail reports exact child paths", () => {
+test("recursive description rail reports exact child paths", () => {
   const value = z.string().describe("Nested scalar value.");
   const nested = z.object({ value }).describe("Nested value object.");
   const nestedValues = z.array(nested).describe("Nested values collection.");
@@ -486,7 +487,7 @@ Deno.test("recursive description rail reports exact child paths", () => {
   }
 });
 
-Deno.test("description rail rejects deterministic defects and aggregates paths", () => {
+test("description rail rejects deterministic defects and aggregates paths", () => {
   const defects = [
     "   ",
     "field",
@@ -561,7 +562,7 @@ Deno.test("description rail rejects deterministic defects and aggregates paths",
   }
 });
 
-Deno.test("description rail rejects the templated description family", () => {
+test("description rail rejects the templated description family", () => {
   const templates = [
     "Supplies foo for Bar. Encoded as uuid.",
     "Supplies height for inputs.CommentAnchor.image; encoded as number(0,1].",
@@ -607,7 +608,7 @@ Deno.test("description rail rejects the templated description family", () => {
   }
 });
 
-Deno.test("description rail rejects an undescribed authored lazy child", () => {
+test("description rail rejects an undescribed authored lazy child", () => {
   const child = z.string().describe("Deferred child value.");
   const parent = z.lazy(() => child).describe("Deferred parent schema.");
   const metadata = z.globalRegistry.get(child);
@@ -623,7 +624,7 @@ Deno.test("description rail rejects an undescribed authored lazy child", () => {
   }
 });
 
-Deno.test("safe output rail rejects denied fields and preserves JSON descriptions", () => {
+test("safe output rail rejects denied fields and preserves JSON descriptions", () => {
   const unsafe = z.object({
     resumeHandle: z.string().describe("Internal resume handle."),
   }).describe("Unsafe output.");
@@ -646,7 +647,7 @@ Deno.test("safe output rail rejects denied fields and preserves JSON description
   assertThrows(() => assertSafeProjection(unsafeRecord), Error, "resumeHandle");
 });
 
-Deno.test("rendered JSON values use source descriptions without filler", () => {
+test("rendered JSON values use source descriptions without filler", () => {
   const schema = toJsonSchema(generateContracts().schemas.ArtifactVersionCreate)
     .properties as Record<string, Record<string, unknown>>;
   const metadata = schema.metadata;
@@ -671,7 +672,7 @@ Deno.test("rendered JSON values use source descriptions without filler", () => {
   assert(!JSON.stringify(metadata).includes("This branch accepts JSON"));
 });
 
-Deno.test("nullable JSON Schema branches require descriptions", () => {
+test("nullable JSON Schema branches require descriptions", () => {
   const schema = toJsonSchema(
     z.union([
       z.string().describe("Source value description."),
@@ -699,7 +700,7 @@ Deno.test("nullable JSON Schema branches require descriptions", () => {
   );
 });
 
-Deno.test("native JSON Schema retains constraints and compositions", () => {
+test("native JSON Schema retains constraints and compositions", () => {
   const schema = z.object({
     id: z.string().uuid().describe("Resource identifier."),
     kind: z.enum(["a", "b"]).describe("Resource kind."),
@@ -724,7 +725,7 @@ Deno.test("native JSON Schema retains constraints and compositions", () => {
   assertEquals(json.additionalProperties, false);
 });
 
-Deno.test("description rail rejects pipe children without mutating them", () => {
+test("description rail rejects pipe children without mutating them", () => {
   const child = z.string().describe("Output value.");
   const broken = z.string().describe("Input value.").pipe(child).describe(
     "Piped input and output value.",
@@ -742,7 +743,7 @@ Deno.test("description rail rejects pipe children without mutating them", () => 
   }
 });
 
-Deno.test("worker results keep exact wire types, variants, and bounds", () => {
+test("worker results keep exact wire types, variants, and bounds", () => {
   const schema = generateContracts().schemas.WorkerResult;
   const reference = {
     artifactId: "00000000-0000-4000-8000-000000000001",
@@ -792,7 +793,7 @@ Deno.test("worker results keep exact wire types, variants, and bounds", () => {
   );
 });
 
-Deno.test("worker artifact content keeps normalized and raw bytes separate", () => {
+test("worker artifact content keeps normalized and raw bytes separate", () => {
   const schema = generateContracts().schemas.WorkerArtifact;
   const base = {
     leaseToken: "lease",
@@ -835,13 +836,13 @@ Deno.test("worker artifact content keeps normalized and raw bytes separate", () 
   assertEquals(rawOutput.format, "binary");
 });
 
-Deno.test("authored field enums are enforced regardless of primitive type", () => {
+test("authored field enums are enforced regardless of primitive type", () => {
   const schema = generateContracts().schemas.SlackEvent;
   assert(schema.safeParse({ type: "event_callback" }).success);
   assert(!schema.safeParse({ type: "bogus" }).success);
 });
 
-Deno.test("compatibility digest changes for nested wire contract changes", () => {
+test("compatibility digest changes for nested wire contract changes", () => {
   const mutated = structuredClone(transport) as unknown as typeof transport;
   mutated.inputs.ApplicationCreate.fields[1].type = "integer";
   delete (mutated.inputs.ApplicationCreate.fields[1] as { bounds?: unknown })
@@ -852,7 +853,7 @@ Deno.test("compatibility digest changes for nested wire contract changes", () =>
   );
 });
 
-Deno.test("CheckOutput field descriptions say what each field means before they state a bound", () => {
+test("CheckOutput field descriptions say what each field means before they state a bound", () => {
   const generated = toJsonSchema(workerActionOutputSchema("quality.check")) as {
     properties: Record<string, { description?: string }>;
   };
@@ -880,7 +881,7 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
   }
 });
 
-Deno.test("compatibility migration approves only its exact generated delta", () => {
+test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
     "7aa2012c174d83fdfe52b800dd94293d7125229c",
   ];
@@ -1792,7 +1793,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   );
 });
 
-Deno.test("compatibility rail rejects removed actions and fields", () => {
+test("compatibility rail rejects removed actions and fields", () => {
   const current = generateContracts();
   const previous = { ...current, actions: current.actions.slice(1) };
   assertThrows(
@@ -1817,7 +1818,7 @@ Deno.test("compatibility rail rejects removed actions and fields", () => {
   );
 });
 
-Deno.test("compatibility rail rejects a removed nested property map", () => {
+test("compatibility rail rejects a removed nested property map", () => {
   const previous = generateContracts();
   const current = {
     ...previous,
@@ -1838,7 +1839,7 @@ Deno.test("compatibility rail rejects a removed nested property map", () => {
   );
 });
 
-Deno.test("compatibility rail checks path responses and request bodies deeply", () => {
+test("compatibility rail checks path responses and request bodies deeply", () => {
   const current = generateContracts();
   const mutate = (change: (operation: Record<string, unknown>) => void) => {
     const changed = {
@@ -1915,7 +1916,7 @@ Deno.test("compatibility rail checks path responses and request bodies deeply", 
   );
 });
 
-Deno.test("AgentVersionCreate config is strict at runtime", () => {
+test("AgentVersionCreate config is strict at runtime", () => {
   const schema = generateContracts().schemas.AgentVersionCreate;
   const valid = {
     revision: 1,
@@ -1935,7 +1936,7 @@ Deno.test("AgentVersionCreate config is strict at runtime", () => {
   );
 });
 
-Deno.test("OpenAPI preserves methods and path parameter schemas", () => {
+test("OpenAPI preserves methods and path parameter schemas", () => {
   const openapi = generateContracts().openapi as {
     paths: Record<
       string,
@@ -1965,7 +1966,7 @@ Deno.test("OpenAPI preserves methods and path parameter schemas", () => {
   assert(upload);
 });
 
-Deno.test("generated OpenAPI resolves every local reference", () => {
+test("generated OpenAPI resolves every local reference", () => {
   const openapi = generateContracts().openapi;
   const resolve = (pointer: string): unknown => {
     if (!pointer.startsWith("#/")) return undefined;

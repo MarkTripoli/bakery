@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { compileWorkflowDocument } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import {
   BUILT_IN_ARTIFACT_KINDS,
@@ -49,13 +50,13 @@ async function refusals(steps: readonly unknown[]): Promise<string[]> {
   return result.ok ? [] : result.diagnostics.map((item) => item.code);
 }
 
-Deno.test("the implementation notes kind is writers-only and every other built-in is open (#429)", () => {
+test("the implementation notes kind is writers-only and every other built-in is open (#429)", () => {
   const closed = [...BUILT_IN_ARTIFACT_KINDS.values()]
     .filter(isWriterPrivateKind).map((kind) => kind.key);
   assertEquals(closed, ["bakery-implementation-receipt"]);
 });
 
-Deno.test("a reviewer step wired to a writers-only document does not compile (#429)", async () => {
+test("a reviewer step wired to a writers-only document does not compile (#429)", async () => {
   const notes = writes("notes", "bakery-implementation-receipt");
   for (
     const from of [
@@ -69,7 +70,7 @@ Deno.test("a reviewer step wired to a writers-only document does not compile (#4
   }
 });
 
-Deno.test("a writer step may read writers-only notes and a reviewer may read a plan (#429)", async () => {
+test("a writer step may read writers-only notes and a reviewer may read a plan (#429)", async () => {
   const notes = writes("notes", "bakery-implementation-receipt");
   const writer = await compile([
     notes,
@@ -83,7 +84,7 @@ Deno.test("a writer step may read writers-only notes and a reviewer may read a p
   assert(open.ok, open.ok ? "" : JSON.stringify(open.diagnostics));
 });
 
-Deno.test("the reviewer input rule reaches a step inside a branch (#429)", async () => {
+test("the reviewer input rule reaches a step inside a branch (#429)", async () => {
   const codes = await refusals([
     writes("notes", "bakery-implementation-receipt"),
     {

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { EventEmitter } from "node:events";
 import { Buffer } from "node:buffer";
 import type { request as httpsRequest } from "node:https";
@@ -89,14 +90,14 @@ async function fetchCode(
 }
 
 for (const sourceType of ["git", "url"] as const) {
-  Deno.test(`a ${sourceType} source on a non-public address is refused before any connection`, async () => {
+  test(`a ${sourceType} source on a non-public address is refused before any connection`, async () => {
     for (const locator of refusedLocators) {
       const { code, calls } = await fetchCode(sourceType, locator);
       assertEquals([code, calls], ["SOURCE_ORIGIN_REJECTED", []], locator);
     }
   });
 
-  Deno.test(`a ${sourceType} source on a public address reaches the transport`, async () => {
+  test(`a ${sourceType} source on a public address reaches the transport`, async () => {
     const { code, calls } = await fetchCode(
       sourceType,
       "https://skills.example.com/skills.git",
@@ -106,7 +107,7 @@ for (const sourceType of ["git", "url"] as const) {
   });
 }
 
-Deno.test("a url source that answers with a redirect is refused without following it", async () => {
+test("a url source that answers with a redirect is refused without following it", async () => {
   const { code, calls } = await fetchCode(
     "url",
     "https://skills.example.com/archive.tar.gz",
@@ -115,7 +116,7 @@ Deno.test("a url source that answers with a redirect is refused without followin
   assertEquals(calls, ["https://skills.example.com/archive.tar.gz"]);
 });
 
-Deno.test("a git source fetches with redirects turned off", async () => {
+test("a git source fetches with redirects turned off", async () => {
   const seen: string[][] = [];
   const adapter = createSkillSourceAdapterForTest({
     resolveHost,
@@ -141,7 +142,7 @@ Deno.test("a git source fetches with redirects turned off", async () => {
   assertEquals(remote?.includes("http.followRedirects=false"), true);
 });
 
-Deno.test("registering a source holds its address to the outbound rules", async () => {
+test("registering a source holds its address to the outbound rules", async () => {
   const normalize = createSkillSourceLocatorNormalizer(resolveHost);
   for (const locator of refusedLocators) {
     const error = await assertRejects(
@@ -165,7 +166,7 @@ function answersInTurn(...lists: string[][]) {
 
 const REMOTE_GIT = new Set(["fetch", "ls-remote"]);
 
-Deno.test("a git source looks its host up once and every remote git call dials that address", async () => {
+test("a git source looks its host up once and every remote git call dials that address", async () => {
   const dns = answersInTurn(["93.184.216.34"], ["10.0.0.7"]);
   const remote: string[][] = [];
   const adapter = createSkillSourceAdapterForTest({
@@ -208,7 +209,7 @@ Deno.test("a git source looks its host up once and every remote git call dials t
   }
 });
 
-Deno.test("a git command to a remote with no pinned address is not run", () => {
+test("a git command to a remote with no pinned address is not run", () => {
   const unpinned = [
     "-c",
     "credential.helper=",
@@ -233,7 +234,7 @@ Deno.test("a git command to a remote with no pinned address is not run", () => {
 });
 
 for (const sourceType of ["git", "url"] as const) {
-  Deno.test(`a ${sourceType} source whose host cannot be looked up gets a retriable code`, async () => {
+  test(`a ${sourceType} source whose host cannot be looked up gets a retriable code`, async () => {
     const { code, calls } = await fetchCode(
       sourceType,
       "https://missing.example.com/skills.git",
@@ -242,7 +243,7 @@ for (const sourceType of ["git", "url"] as const) {
   });
 }
 
-Deno.test("registering a source whose host cannot be looked up names that, not a refusal", async () => {
+test("registering a source whose host cannot be looked up names that, not a refusal", async () => {
   const normalize = createSkillSourceLocatorNormalizer(resolveHost);
   const error = await assertRejects(
     () => normalize("https://missing.example.com/skills.git"),
@@ -251,7 +252,7 @@ Deno.test("registering a source whose host cannot be looked up names that, not a
   assertEquals(error.code, "SOURCE_HOST_NOT_FOUND");
 });
 
-Deno.test("a url source dials only an address it checked when the host answers differently later", async () => {
+test("a url source dials only an address it checked when the host answers differently later", async () => {
   const dns = answersInTurn(["93.184.216.34"], ["10.0.0.7"]);
   const adapter = createSkillSourceAdapterForTest({ resolveHost: dns.resolve });
   const error = await assertRejects(
@@ -267,7 +268,7 @@ Deno.test("a url source dials only an address it checked when the host answers d
   assertEquals(dns.calls(), 2);
 });
 
-Deno.test("the production url source fetch is the pinned fetch", async () => {
+test("the production url source fetch is the pinned fetch", async () => {
   const source = await readFile(
     new URL(
       "../../apps/server/src/modules/catalog/source-adapters.ts",
@@ -302,7 +303,7 @@ function answering(events: (res: EventEmitter) => void) {
   }) as unknown as typeof httpsRequest;
 }
 
-Deno.test("a pinned answer cut off before its end is an error, not a short body", async () => {
+test("a pinned answer cut off before its end is an error, not a short body", async () => {
   const fetcher = createPinnedFetch({
     request: answering((res) => {
       res.emit("data", Buffer.from("part"));
@@ -315,7 +316,7 @@ Deno.test("a pinned answer cut off before its end is an error, not a short body"
   assert(isIncompleteBody(error));
 });
 
-Deno.test("a pinned answer stopped at the size cap still returns what was kept", async () => {
+test("a pinned answer stopped at the size cap still returns what was kept", async () => {
   const fetcher = createPinnedFetch({
     maxBodyBytes: 4,
     request: answering((res) => {
@@ -326,7 +327,7 @@ Deno.test("a pinned answer stopped at the size cap still returns what was kept",
   assertEquals(await response.text(), "abcd");
 });
 
-Deno.test("a url source whose answer is cut off before its end is a retriable failure", async () => {
+test("a url source whose answer is cut off before its end is a retriable failure", async () => {
   const adapter = createSkillSourceAdapterForTest({
     resolveHost,
     httpFetch: createPinnedHttpSourceFetch(
@@ -354,7 +355,7 @@ const nameAnswers: Record<string, string> = {
   postgres: "172.18.0.5",
 };
 
-Deno.test("a host written with a trailing dot is held to the same rules at registration", async () => {
+test("a host written with a trailing dot is held to the same rules at registration", async () => {
   for (
     const template of [
       "https://postgres./mcp",
@@ -406,7 +407,7 @@ function lookupError(
   );
 }
 
-Deno.test("a host written with a trailing dot is refused when the connection looks it up", async () => {
+test("a host written with a trailing dot is refused when the connection looks it up", async () => {
   const lookup = (name: string) =>
     nameAnswers[name] === undefined
       ? Promise.reject(new Error("NOT_FOUND_IN_TEST"))

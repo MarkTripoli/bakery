@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { toWorkflowDefinition } from "../../apps/server/src/modules/workflows/postgres.ts";
 
 /**
@@ -35,7 +36,7 @@ function row(overrides: Record<string, unknown> = {}) {
   };
 }
 
-Deno.test("an authored definition carries no catalog origin", () => {
+test("an authored definition carries no catalog origin", () => {
   const definition = toWorkflowDefinition(row());
   assertEquals(definition.origin, {
     kind: "authored",
@@ -48,7 +49,7 @@ Deno.test("an authored definition carries no catalog origin", () => {
   assertEquals(definition.visibility, "listed");
 });
 
-Deno.test("an installed definition carries the catalog key and version it came from", () => {
+test("an installed definition carries the catalog key and version it came from", () => {
   const definition = toWorkflowDefinition(
     row({
       slug: "preset:review",
@@ -67,7 +68,7 @@ Deno.test("an installed definition carries the catalog key and version it came f
   });
 });
 
-Deno.test("a copied definition is distinguishable from an installed one", () => {
+test("a copied definition is distinguishable from an installed one", () => {
   // The distinction AC2 depends on: a copy is editable, an install is locked,
   // and both may share a slug shape. Only the origin tells them apart.
   const copy = toWorkflowDefinition(
@@ -86,7 +87,7 @@ Deno.test("a copied definition is distinguishable from an installed one", () => 
   assertEquals(copy.origin.catalogKey, null);
 });
 
-Deno.test("origin is reported beside the fields it qualifies, not instead of them", () => {
+test("origin is reported beside the fields it qualifies, not instead of them", () => {
   // A regression guard: adding provenance must not drop the existing shape.
   const definition = toWorkflowDefinition(
     row({
@@ -101,7 +102,7 @@ Deno.test("origin is reported beside the fields it qualifies, not instead of the
   assertEquals(definition.version, 1);
 });
 
-Deno.test("a coordinator definition names the conversation and turn that proposed it and reads as unlisted", () => {
+test("a coordinator definition names the conversation and turn that proposed it and reads as unlisted", () => {
   const definition = toWorkflowDefinition(
     row({
       origin_kind: "coordinator",

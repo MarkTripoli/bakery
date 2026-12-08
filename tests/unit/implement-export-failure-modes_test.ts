@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type DeliveryLedger,
   type DeliveryTransport,
@@ -93,7 +94,7 @@ function ports(): { ledger: DeliveryLedger; transport: DeliveryTransport } {
 
 const raw = new TextEncoder().encode('{"event":"issue.opened"}');
 
-Deno.test("a signing failure is terminal, not an uncertain delivery", async () => {
+test("a signing failure is terminal, not an uncertain delivery", async () => {
   const { ledger, transport } = ports();
   const result = await dispatchEventExport({
     snapshot: snapshot(),
@@ -118,7 +119,7 @@ Deno.test("a signing failure is terminal, not an uncertain delivery", async () =
   assertEquals(result, { ok: false, reason: "signing_failed" });
 });
 
-Deno.test("a signing failure sends nothing and records nothing", async () => {
+test("a signing failure sends nothing and records nothing", async () => {
   let recorded = 0;
   let sent = 0;
   const result = await dispatchEventExport({
@@ -159,7 +160,7 @@ Deno.test("a signing failure sends nothing and records nothing", async () => {
   assertEquals(sent, 0);
 });
 
-Deno.test("authority revoked between the snapshot and the send is not sent", async () => {
+test("authority revoked between the snapshot and the send is not sent", async () => {
   const { ledger, transport } = ports();
   const result = await dispatchEventExport({
     snapshot: snapshot(),
@@ -184,7 +185,7 @@ Deno.test("authority revoked between the snapshot and the send is not sent", asy
   assertEquals(result, { ok: false, reason: "authority_changed" });
 });
 
-Deno.test("the abandoned attempt is settled rather than left due", async () => {
+test("the abandoned attempt is settled rather than left due", async () => {
   const settled: { status: string; outcomeCode: string | null }[] = [];
   let sent = 0;
   const result = await dispatchEventExport({

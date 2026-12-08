@@ -1,4 +1,9 @@
-import { assertEquals, assertRejects, assertStrictEquals } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertStrictEquals,
+} from "../helpers/assert.ts";
 import type { ActionDefinition } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { authorizeWithBindings } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
@@ -51,7 +56,7 @@ function spy(answer: boolean) {
   };
 }
 
-Deno.test("approving: a guest who holds the approve power is let through, asked once for that power", async () => {
+test("approving: a guest who holds the approve power is let through, asked once for that power", async () => {
   const actor = person("guest");
   const power = spy(true);
   const permitted = await authorizeWithBindings(
@@ -65,7 +70,7 @@ Deno.test("approving: a guest who holds the approve power is let through, asked 
   assertEquals(power.asked, ["approve"]);
 });
 
-Deno.test("answering asks for the answer power and nothing else", async () => {
+test("answering asks for the answer power and nothing else", async () => {
   const power = spy(true);
   await authorizeWithBindings(
     action("questions.answer"),
@@ -77,7 +82,7 @@ Deno.test("answering asks for the answer power and nothing else", async () => {
   assertEquals(power.asked, ["answer"]);
 });
 
-Deno.test("without the power the original refusal stands", async () => {
+test("without the power the original refusal stands", async () => {
   const refused = await assertRejects(
     () =>
       authorizeWithBindings(
@@ -97,7 +102,7 @@ Deno.test("without the power the original refusal stands", async () => {
   );
 });
 
-Deno.test("an action that is not a power never asks for one", async () => {
+test("an action that is not a power never asks for one", async () => {
   const power = spy(true);
   for (
     const name of [
@@ -123,7 +128,7 @@ Deno.test("an action that is not a power never asks for one", async () => {
   assertEquals(power.asked, []);
 });
 
-Deno.test("a read-only token is a scope refusal even with the power", async () => {
+test("a read-only token is a scope refusal even with the power", async () => {
   const power = spy(true);
   const refused = await assertRejects(
     () =>
@@ -139,7 +144,7 @@ Deno.test("a read-only token is a scope refusal even with the power", async () =
   assertEquals((refused as StandardError).code, "INSUFFICIENT_SCOPE");
 });
 
-Deno.test("a non-human is never widened by a power", async () => {
+test("a non-human is never widened by a power", async () => {
   const power = spy(true);
   await assertRejects(
     () =>
@@ -155,7 +160,7 @@ Deno.test("a non-human is never widened by a power", async () => {
   assertEquals(power.asked, []);
 });
 
-Deno.test("a denial that is not a permission miss is passed on and no power is looked up", async () => {
+test("a denial that is not a permission miss is passed on and no power is looked up", async () => {
   // A developer holds the permission, so a read-only token is refused for its
   // scope by the role check itself, which is not a permission miss.
   const power = spy(true);

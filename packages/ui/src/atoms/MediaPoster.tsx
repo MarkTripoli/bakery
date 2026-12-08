@@ -23,7 +23,7 @@ export function MediaPoster(
       aria-label={label}
       aria-hidden={label ? undefined : true}
       data-ui-component="mediaPoster"
-      data-variant={kind}
+      data-variant={kind === "video" ? "default" : kind}
       data-state="default"
     >
       <IconGlyph name={glyphs[kind]} size="large" />

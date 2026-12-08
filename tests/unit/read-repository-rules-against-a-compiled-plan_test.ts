@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   OrganizationRepositoryRulesSchema,
   type RepositoryRuleStageRequirement,
@@ -73,7 +74,7 @@ const seq = (...stages: Stage[]) => stages.map((stage) => node(stage));
 const reasons = (steps: WorkflowNode[]) =>
   planRuleViolations(REQS, steps).map((v) => `${v.commandId}:${v.reason}`);
 
-Deno.test("a plan that is a plain list reads exactly as the flat guard reads it", () => {
+test("a plan that is a plain list reads exactly as the flat guard reads it", () => {
   const stageOf = (stage: Stage) => ({
     checks: stage === "C*"
       ? [RULE_GUARD_ALL_CHECKS]
@@ -102,7 +103,7 @@ Deno.test("a plan that is a plain list reads exactly as the flat guard reads it"
   assertEquals(compared, 3905);
 });
 
-Deno.test("a guarded step satisfies nothing, as a conditional stage does in a flat workflow", () => {
+test("a guarded step satisfies nothing, as a conditional stage does in a flat workflow", () => {
   assertEquals(
     reasons([node("R"), node("C*", true)]),
     ["x:stage_missing", "y:stage_missing"],
@@ -114,7 +115,7 @@ Deno.test("a guarded step satisfies nothing, as a conditional stage does in a fl
   );
 });
 
-Deno.test("a check in one arm of a branch covers nothing, and a check in both arms covers", () => {
+test("a check in one arm of a branch covers nothing, and a check in both arms covers", () => {
   const branch = (then: WorkflowNode[], other: WorkflowNode[]) =>
     ({
       kind: "branch",
@@ -141,7 +142,7 @@ Deno.test("a check in one arm of a branch covers nothing, and a check in both ar
   );
 });
 
-Deno.test("a repeat body runs zero or more times: a repair needs its own check inside the body", () => {
+test("a repeat body runs zero or more times: a repair needs its own check inside the body", () => {
   const repeat = (body: WorkflowNode[], seedSteps: WorkflowNode[] = []) =>
     ({
       kind: "repeat",
@@ -184,7 +185,7 @@ Deno.test("a repeat body runs zero or more times: a repair needs its own check i
   );
 });
 
-Deno.test("a forEach body runs zero or more times, like a repeat body", () => {
+test("a forEach body runs zero or more times, like a repeat body", () => {
   const loop = (body: WorkflowNode[]) =>
     ({
       kind: "forEach",
@@ -217,7 +218,7 @@ Deno.test("a forEach body runs zero or more times, like a repeat body", () => {
   );
 });
 
-Deno.test("the lanes of a parallel group have no order: a check beside a revision covers nothing, beside other checks it adds up", () => {
+test("the lanes of a parallel group have no order: a check beside a revision covers nothing, beside other checks it adds up", () => {
   const parallel = (...lanes: WorkflowNode[][]) =>
     ({
       kind: "parallel",
@@ -247,7 +248,7 @@ Deno.test("the lanes of a parallel group have no order: a check beside a revisio
   );
 });
 
-Deno.test("a plan that never changes a revision is not bound, and a check after the last revision of a compiled plan is read from its real nodes", async () => {
+test("a plan that never changes a revision is not bound, and a check after the last revision of a compiled plan is read from its real nodes", async () => {
   assertEquals(reasons([node("N"), node("N")]), []);
   const document = await compiled([
     {
@@ -276,7 +277,7 @@ Deno.test("a plan that never changes a revision is not bound, and a check after 
   ]);
 });
 
-Deno.test("a lane that cannot revise does not undo the check a revising lane runs after its own revision", () => {
+test("a lane that cannot revise does not undo the check a revising lane runs after its own revision", () => {
   const parallel = (...lanes: WorkflowNode[][]) =>
     ({
       kind: "parallel",
@@ -304,7 +305,7 @@ Deno.test("a lane that cannot revise does not undo the check a revising lane run
   );
 });
 
-Deno.test("a check on both arms of a branch always runs, so a revision after it is the reason, not a missing stage", () => {
+test("a check on both arms of a branch always runs, so a revision after it is the reason, not a missing stage", () => {
   const branch = (then: WorkflowNode[], other: WorkflowNode[]) =>
     ({
       kind: "branch",
@@ -331,7 +332,7 @@ Deno.test("a check on both arms of a branch always runs, so a revision after it 
   );
 });
 
-Deno.test("the all-checks marker is never taken from a literal list, where it would only forge coverage", () => {
+test("the all-checks marker is never taken from a literal list, where it would only forge coverage", () => {
   const forged = (checks: unknown) =>
     ({
       kind: "action",
@@ -387,7 +388,7 @@ async function planOf(preset: WorkflowPresetDocument) {
   return result.document;
 }
 
-Deno.test("the plan guard reads a bound require rule: the reviewed preset satisfies it, fixed-coding does not", async () => {
+test("the plan guard reads a bound require rule: the reviewed preset satisfies it, fixed-coding does not", async () => {
   const reviewed = await planOf(FIXED_CODING_REVIEWED_DEFINITION);
   const plain = await planOf(FIXED_CODING_DEFINITION);
   // Any bound command is covered by the reviewed plan's check after implement.

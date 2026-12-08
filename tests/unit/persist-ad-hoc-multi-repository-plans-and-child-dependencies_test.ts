@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   coordinationPlanDigest,
   CoordinationPlanInvalidError,
@@ -93,18 +94,18 @@ const valid = () =>
     lane("mobile", "mobile"),
   ]);
 
-Deno.test("two independent lanes and a dependant resolve to concrete repositories", async () => {
+test("two independent lanes and a dependant resolve to concrete repositories", async () => {
   const lanes = await resolveCoordinationPlan(valid(), scope());
   assertEquals(lanes.map((l) => l.repositoryId), [API, WEB, MOBILE]);
   assert(lanes.every((l) => /^[0-9a-f]{64}$/.test(l.laneDigest)));
 });
 
-Deno.test("ambiguous and unknown aliases are rejected without picking a target", async () => {
+test("ambiguous and unknown aliases are rejected without picking a target", async () => {
   assertEquals(await codes(spec([lane("a", "shared")])), ["alias_ambiguous"]);
   assertEquals(await codes(spec([lane("a", "missing")])), ["alias_unknown"]);
 });
 
-Deno.test("cycles, self prerequisites and unknown prerequisites are rejected", async () => {
+test("cycles, self prerequisites and unknown prerequisites are rejected", async () => {
   assertEquals(
     await codes(spec([
       lane("a", "api", { prerequisites: ["b"] }),
@@ -122,7 +123,7 @@ Deno.test("cycles, self prerequisites and unknown prerequisites are rejected", a
   );
 });
 
-Deno.test("foreign repositories and repositories outside the parent's links are rejected", async () => {
+test("foreign repositories and repositories outside the parent's links are rejected", async () => {
   const foreign = scope({
     aliases: new Map([["api", [{ repositoryId: OTHER, role: "backend" }]]]),
   });
@@ -135,14 +136,14 @@ Deno.test("foreign repositories and repositories outside the parent's links are 
   ]);
 });
 
-Deno.test("two writer lanes on one repository would share a writable checkout", async () => {
+test("two writer lanes on one repository would share a writable checkout", async () => {
   assertEquals(
     await codes(spec([lane("a", "api"), lane("b", "api")])),
     ["shared_writable_checkout"],
   );
 });
 
-Deno.test("typed inputs must be declared by an upstream lane", () => {
+test("typed inputs must be declared by an upstream lane", () => {
   const undeclared = spec([
     lane("api", "api"),
     lane("web", "web", {
@@ -172,7 +173,7 @@ Deno.test("typed inputs must be declared by an upstream lane", () => {
   );
 });
 
-Deno.test("the spec rejects unknown fields and out-of-range concurrency", () => {
+test("the spec rejects unknown fields and out-of-range concurrency", () => {
   assert(
     !CoordinationPlanSpecSchema.safeParse({
       lanes: [lane("a", "api")],
@@ -191,7 +192,7 @@ Deno.test("the spec rejects unknown fields and out-of-range concurrency", () => 
   );
 });
 
-Deno.test("plan digests are canonical and lane digests fold in upstream changes", async () => {
+test("plan digests are canonical and lane digests fold in upstream changes", async () => {
   const a = valid();
   const reordered = CoordinationPlanSpecSchema.parse(
     JSON.parse(
@@ -225,7 +226,7 @@ Deno.test("plan digests are canonical and lane digests fold in upstream changes"
   assertEquals(base[2].laneDigest, changed[2].laneDigest);
 });
 
-Deno.test("projection: all-required join, stop-dependent failure, partial delivery", () => {
+test("projection: all-required join, stop-dependent failure, partial delivery", () => {
   const lanes = (
     statuses: Record<string, "planned" | "running" | "completed" | "failed">,
   ) => [
@@ -265,7 +266,7 @@ Deno.test("projection: all-required join, stop-dependent failure, partial delive
   );
 });
 
-Deno.test("an invalid spec is reported as a typed error carrying every issue", async () => {
+test("an invalid spec is reported as a typed error carrying every issue", async () => {
   const error = await assertRejects(
     () =>
       resolveCoordinationPlan(
@@ -280,7 +281,7 @@ Deno.test("an invalid spec is reported as a typed error carrying every issue", a
   ]);
 });
 
-Deno.test("projection: a ready dependant waits until its prerequisites complete", () => {
+test("projection: a ready dependant waits until its prerequisites complete", () => {
   const lanes = (api: "ready" | "running" | "completed") => [
     { key: "api", prerequisites: [], status: api },
     { key: "web", prerequisites: ["api"], status: "ready" as const },
@@ -296,7 +297,7 @@ Deno.test("projection: a ready dependant waits until its prerequisites complete"
   );
 });
 
-Deno.test("an unknown artifact type is rejected at plan create", () => {
+test("an unknown artifact type is rejected at plan create", () => {
   const plan = valid();
   const bad = {
     ...plan,

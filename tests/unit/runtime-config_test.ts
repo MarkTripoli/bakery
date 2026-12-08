@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { readSkillFileRootConfig } from "@bakery/config";
 
 const safeDirectory = {
@@ -8,7 +9,7 @@ const safeDirectory = {
   uid: 1000,
 };
 
-Deno.test("skill file root is optional and accepts a private owned Linux directory", () => {
+test("skill file root is optional and accepts a private owned Linux directory", () => {
   assertEquals(readSkillFileRootConfig(undefined), undefined);
   assertEquals(
     readSkillFileRootConfig("/srv/bakery/skills", {
@@ -20,7 +21,7 @@ Deno.test("skill file root is optional and accepts a private owned Linux directo
   );
 });
 
-Deno.test("skill file root rejects malformed and unsupported paths", () => {
+test("skill file root rejects malformed and unsupported paths", () => {
   for (
     const root of ["relative/root", "/tmp/bad\u0000root", "/tmp/bad\u007froot"]
   ) {
@@ -47,7 +48,7 @@ Deno.test("skill file root rejects malformed and unsupported paths", () => {
   );
 });
 
-Deno.test("skill file root rejects links, foreign owners, and unsafe modes", () => {
+test("skill file root rejects links, foreign owners, and unsafe modes", () => {
   for (
     const stat of [
       { ...safeDirectory, isDirectory: false },

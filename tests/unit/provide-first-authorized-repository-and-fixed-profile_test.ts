@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   canonicalJson,
@@ -22,7 +28,7 @@ function bindingTransaction(rows: unknown[]): {
   return { transaction };
 }
 
-Deno.test("resolveExecutableBinding gives RESOURCE_NOT_FOUND when no repository row is visible", async () => {
+test("resolveExecutableBinding gives RESOURCE_NOT_FOUND when no repository row is visible", async () => {
   const { transaction } = bindingTransaction([]);
   const error = await assertRejects(
     () =>
@@ -37,7 +43,7 @@ Deno.test("resolveExecutableBinding gives RESOURCE_NOT_FOUND when no repository 
   assertEquals(error.code, "RESOURCE_NOT_FOUND");
 });
 
-Deno.test("resolveExecutableBinding gives STATE_CONFLICT when the repository is archived", async () => {
+test("resolveExecutableBinding gives STATE_CONFLICT when the repository is archived", async () => {
   const { transaction } = bindingTransaction([
     {
       archived_at: new Date("2026-09-12T00:00:00.000Z"),
@@ -60,7 +66,7 @@ Deno.test("resolveExecutableBinding gives STATE_CONFLICT when the repository is 
   assertEquals(error.params, { reason: "repository_archived" });
 });
 
-Deno.test("resolveExecutableBinding gives STATE_CONFLICT when the repository has no active profile", async () => {
+test("resolveExecutableBinding gives STATE_CONFLICT when the repository has no active profile", async () => {
   const { transaction } = bindingTransaction([
     {
       archived_at: null,
@@ -83,7 +89,7 @@ Deno.test("resolveExecutableBinding gives STATE_CONFLICT when the repository has
   assertEquals(error.params, { reason: "no_active_profile" });
 });
 
-Deno.test("resolveExecutableBinding says the default branch changed when the profile was made for another branch", async () => {
+test("resolveExecutableBinding says the default branch changed when the profile was made for another branch", async () => {
   const config = {
     schemaVersion: 1,
     workflow: { kind: "fixed" },
@@ -115,7 +121,7 @@ Deno.test("resolveExecutableBinding says the default branch changed when the pro
   assertEquals(error.params, { reason: "default_branch_changed" });
 });
 
-Deno.test("resolveExecutableBinding returns the pinned profile identity, revision and digest", async () => {
+test("resolveExecutableBinding returns the pinned profile identity, revision and digest", async () => {
   const config = {
     schemaVersion: 1,
     workflow: { kind: "fixed" },
@@ -149,7 +155,7 @@ Deno.test("resolveExecutableBinding returns the pinned profile identity, revisio
   });
 });
 
-Deno.test("profileDigest (sha256Hex of canonicalJson) is stable across key order", async () => {
+test("profileDigest (sha256Hex of canonicalJson) is stable across key order", async () => {
   const configA = {
     schemaVersion: 1,
     workflow: { kind: "fixed" },
@@ -168,7 +174,7 @@ Deno.test("profileDigest (sha256Hex of canonicalJson) is stable across key order
   assert(/^[a-f0-9]{64}$/.test(digestA));
 });
 
-Deno.test("assertNextRevision accepts exactly the next revision and rejects any other", () => {
+test("assertNextRevision accepts exactly the next revision and rejects any other", () => {
   assertNextRevision(0, 1);
   assertNextRevision(1, 2);
   for (const requested of [1, 3]) {

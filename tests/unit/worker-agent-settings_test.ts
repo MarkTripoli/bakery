@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   type AgentSetting,
@@ -46,7 +47,7 @@ function refusedWith(code: string, run: () => unknown) {
   assertEquals(error.code, code);
 }
 
-Deno.test("the first detected agent becomes the default and later ones join the end of the order", () => {
+test("the first detected agent becomes the default and later ones join the end of the order", () => {
   assertEquals(
     summary(newlyDetectedAgentSettings([], ["claude_code", "codex"])),
     ["1:claude_code:on:default", "2:codex:on"],
@@ -64,7 +65,7 @@ Deno.test("the first detected agent becomes the default and later ones join the 
   );
 });
 
-Deno.test("an agent detected on a machine with every agent turned off becomes the default", () => {
+test("an agent detected on a machine with every agent turned off becomes the default", () => {
   assertEquals(
     summary(
       newlyDetectedAgentSettings([setting("codex", 1, { enabled: false })], [
@@ -75,14 +76,14 @@ Deno.test("an agent detected on a machine with every agent turned off becomes th
   );
 });
 
-Deno.test("making an agent the default leaves exactly one default", () => {
+test("making an agent the default leaves exactly one default", () => {
   assertEquals(
     summary(applyAgentSettingChange(machine, "codex", { isDefault: true })),
     ["1:claude_code:on", "2:codex:on:default", "3:pi:on"],
   );
 });
 
-Deno.test("a disabled agent cannot be made the default", () => {
+test("a disabled agent cannot be made the default", () => {
   const codexOff = applyAgentSettingChange(machine, "codex", {
     enabled: false,
   });
@@ -100,7 +101,7 @@ Deno.test("a disabled agent cannot be made the default", () => {
   );
 });
 
-Deno.test("clearing the current default without choosing another is refused", () => {
+test("clearing the current default without choosing another is refused", () => {
   refusedWith(
     "UNPROCESSABLE",
     () => applyAgentSettingChange(machine, "claude_code", { isDefault: false }),
@@ -111,7 +112,7 @@ Deno.test("clearing the current default without choosing another is refused", ()
   );
 });
 
-Deno.test("turning off the default moves it to the next agent that is on, after the old default", () => {
+test("turning off the default moves it to the next agent that is on, after the old default", () => {
   const reordered = applyAgentSettingChange(machine, "pi", { position: 1 });
   assertEquals(
     summary(applyAgentSettingChange(reordered, "claude_code", {
@@ -139,7 +140,7 @@ Deno.test("turning off the default moves it to the next agent that is on, after 
   );
 });
 
-Deno.test("a default the latest report leaves out moves to the next agent that is on and detected", () => {
+test("a default the latest report leaves out moves to the next agent that is on and detected", () => {
   const settings = [
     setting("claude_code", 1),
     setting("codex", 2, { isDefault: true }),
@@ -167,7 +168,7 @@ Deno.test("a default the latest report leaves out moves to the next agent that i
   );
 });
 
-Deno.test("an agent the machine no longer detects cannot be made the default and is skipped when it moves", () => {
+test("an agent the machine no longer detects cannot be made the default and is skipped when it moves", () => {
   const codexGone = [
     setting("claude_code", 1, { isDefault: true }),
     setting("codex", 2, { detected: false }),
@@ -185,7 +186,7 @@ Deno.test("an agent the machine no longer detects cannot be made the default and
   );
 });
 
-Deno.test("turning off the last enabled agent is allowed and leaves no default", () => {
+test("turning off the last enabled agent is allowed and leaves no default", () => {
   const onlyClaude = [
     setting("claude_code", 1, { isDefault: true }),
     setting("codex", 2, { enabled: false }),
@@ -198,7 +199,7 @@ Deno.test("turning off the last enabled agent is allowed and leaves no default",
   );
 });
 
-Deno.test("turning an agent back on when none is the default makes it the default", () => {
+test("turning an agent back on when none is the default makes it the default", () => {
   const allOff = [
     setting("claude_code", 1, { enabled: false }),
     setting("codex", 2, { enabled: false }),
@@ -209,7 +210,7 @@ Deno.test("turning an agent back on when none is the default makes it the defaul
   );
 });
 
-Deno.test("moving an agent renumbers the order densely", () => {
+test("moving an agent renumbers the order densely", () => {
   assertEquals(
     summary(applyAgentSettingChange(machine, "claude_code", { position: 3 })),
     ["1:codex:on", "2:pi:on", "3:claude_code:on:default"],
@@ -232,19 +233,19 @@ Deno.test("moving an agent renumbers the order densely", () => {
   );
 });
 
-Deno.test("auto-update changes only the named agent", () => {
+test("auto-update changes only the named agent", () => {
   const next = applyAgentSettingChange(machine, "codex", { autoUpdate: true });
   assertEquals(next.map((entry) => entry.autoUpdate), [false, true, false]);
 });
 
-Deno.test("an agent the machine has no row for is not found", () => {
+test("an agent the machine has no row for is not found", () => {
   refusedWith(
     "RESOURCE_NOT_FOUND",
     () => applyAgentSettingChange(machine, "acp:other", { enabled: false }),
   );
 });
 
-Deno.test("an agent row reads one status from its detection", () => {
+test("an agent row reads one status from its detection", () => {
   const detection = {
     detected: true,
     support: "supported",
@@ -277,7 +278,7 @@ Deno.test("an agent row reads one status from its detection", () => {
   assertEquals(agentVersionIsNewer("unknown", "0.44.9"), false);
 });
 
-Deno.test("an ACP agent cannot be made the default", () => {
+test("an ACP agent cannot be made the default", () => {
   assertThrows(
     () =>
       applyAgentSettingChange(
@@ -292,7 +293,7 @@ Deno.test("an ACP agent cannot be made the default", () => {
   );
 });
 
-Deno.test("turning off the only built-in agent leaves no default even with an ACP agent on", () => {
+test("turning off the only built-in agent leaves no default even with an ACP agent on", () => {
   const after = applyAgentSettingChange(
     [
       setting("claude_code", 1, { isDefault: true }),
@@ -304,7 +305,7 @@ Deno.test("turning off the only built-in agent leaves no default even with an AC
   assertEquals(after.map((each) => each.isDefault), [false, false]);
 });
 
-Deno.test("an ACP agent detected first does not become the default", () => {
+test("an ACP agent detected first does not become the default", () => {
   const after = reconcileDetectedAgentSettings([], ["acp:gemini", "codex"]);
   assertEquals(
     after.map((each) => [each.agentKey, each.isDefault]),

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   CURRENT_INTERPRETER_REVISION,
   INTERPRETER_REVISIONS,
@@ -59,12 +60,12 @@ const gates = (...pairs: [string, string[]][]) => ({
   gates: pairs.map(([to, after]) => ({ to, after })),
 });
 
-Deno.test("revision 8 is kept beside the current interpreter", () => {
+test("revision 8 is kept beside the current interpreter", () => {
   assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assert(revisionEight === nextStepWithRouteGates);
 });
 
-Deno.test("revision 8 sends work bound for a gated exit to the seat still owed a turn", async () => {
+test("revision 8 sends work bound for a gated exit to the seat still owed a turn", async () => {
   const document = await compiled([
     team(gates(["done", ["tester", "reviewer"]])),
     noop("after"),
@@ -93,7 +94,7 @@ Deno.test("revision 8 sends work bound for a gated exit to the seat still owed a
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 8 sends work to the first owed seat in the order the gate lists them", async () => {
+test("revision 8 sends work to the first owed seat in the order the gate lists them", async () => {
   const document = await compiled([
     team(gates(["done", ["tester", "reviewer"]])),
   ]);
@@ -115,7 +116,7 @@ Deno.test("revision 8 sends work to the first owed seat in the order the gate li
   });
 });
 
-Deno.test("revision 8 gates a seat the same way as an exit", async () => {
+test("revision 8 gates a seat the same way as an exit", async () => {
   const document = await compiled([
     team(gates(["reviewer", ["tester"]])),
   ]);
@@ -138,7 +139,7 @@ Deno.test("revision 8 gates a seat the same way as an exit", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 8 counts the seat that tries the gated handoff as having had its turn", async () => {
+test("revision 8 counts the seat that tries the gated handoff as having had its turn", async () => {
   const document = await compiled([
     team(gates(["done", ["reviewer"]])),
   ]);
@@ -152,7 +153,7 @@ Deno.test("revision 8 counts the seat that tries the gated handoff as having had
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 8 leaves the deciding visit ungated", async () => {
+test("revision 8 leaves the deciding visit ungated", async () => {
   const document = await compiled([
     team({ maxHops: 1, ...gates(["done", ["tester"]]) }),
   ]);
@@ -166,7 +167,7 @@ Deno.test("revision 8 leaves the deciding visit ungated", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 8 counts a redirected handoff towards ping-pong", async () => {
+test("revision 8 counts a redirected handoff towards ping-pong", async () => {
   const document = await compiled([
     team({ maxPingPong: 1, ...gates(["reviewer", ["tester"]]) }),
   ]);
@@ -184,7 +185,7 @@ Deno.test("revision 8 counts a redirected handoff towards ping-pong", async () =
   );
 });
 
-Deno.test("revision 7 ignores gates", async () => {
+test("revision 7 ignores gates", async () => {
   const document = await compiled([
     team(gates(["done", ["tester"]])),
   ]);
@@ -198,7 +199,7 @@ Deno.test("revision 7 ignores gates", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 8 follows a chain of gates to the first seat whose own gate is open", async () => {
+test("revision 8 follows a chain of gates to the first seat whose own gate is open", async () => {
   const document = await compiled([
     team({
       seats: [

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type RepositoryStanding,
   repositoryStanding,
@@ -16,7 +17,7 @@ const WORDS: Record<RepositoryStanding, string> = {
 const of = (input: Parameters<typeof repositoryStanding>[0]) =>
   WORDS[repositoryStanding(input)];
 
-Deno.test("the row's word follows the page's rule for every state (#65)", () => {
+test("the row's word follows the page's rule for every state (#65)", () => {
   // No version in use: the repository is not set up.
   assertEquals(
     of({
@@ -67,7 +68,7 @@ Deno.test("the row's word follows the page's rule for every state (#65)", () => 
   );
 });
 
-Deno.test("a retired repository says archived whatever its evidence was (#65)", () => {
+test("a retired repository says archived whatever its evidence was (#65)", () => {
   for (
     const input of [
       { hasActiveVersion: false, activeIsCheckMade: false, checkPassed: false },
@@ -79,7 +80,7 @@ Deno.test("a retired repository says archived whatever its evidence was (#65)", 
   }
 });
 
-Deno.test("every state has a word, so the list never renders an empty badge (#65)", () => {
+test("every state has a word, so the list never renders an empty badge (#65)", () => {
   assertEquals(Object.keys(WORDS).length, 5);
   for (const word of Object.values(WORDS)) {
     assertEquals(word.trim().length > 0, true);

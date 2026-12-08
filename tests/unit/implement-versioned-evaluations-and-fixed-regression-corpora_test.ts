@@ -6,7 +6,8 @@
  * apart from zero, and an interrupted result that recovers is counted once.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   budgetReport,
   checkSpecOf,
@@ -28,7 +29,7 @@ import { canonical } from "../../apps/server/src/modules/evaluations/store.ts";
 
 const ID = "6f1d2c3a-4b5e-4f60-8a71-92b3c4d5e6f7";
 
-Deno.test("AC1: a pin names one exact version and nothing else", () => {
+test("AC1: a pin names one exact version and nothing else", () => {
   const ok = validatePin({ kind: "agentVersion", id: ID, version: 3 });
   assertEquals(ok, {
     ok: true,
@@ -87,7 +88,7 @@ const base = {
   repetitions: 1,
 };
 
-Deno.test("AC1: the same pins give the same canonical spec whatever the order, and any change gives another", () => {
+test("AC1: the same pins give the same canonical spec whatever the order, and any change gives another", () => {
   const same = canonical(pinSpec(base));
   assertEquals(
     canonical(pinSpec({ ...base, scorers: [...base.scorers].reverse() })),
@@ -125,7 +126,7 @@ Deno.test("AC1: the same pins give the same canonical spec whatever the order, a
   }
 });
 
-Deno.test("AC2: only a pinned model scorer can be optional; a deterministic check is always required", () => {
+test("AC2: only a pinned model scorer can be optional; a deterministic check is always required", () => {
   const scorers = [
     { scorerId: "check", evaluatorType: "deterministic" },
     { scorerId: "judge", evaluatorType: "model" },
@@ -152,7 +153,7 @@ const fact = (
   interrupted = false,
 ): ReportFact => ({ state, attempts, interrupted });
 
-Deno.test("AC3: unknown and unrun are counted apart from failed, and shares are never a made-up zero", () => {
+test("AC3: unknown and unrun are counted apart from failed, and shares are never a made-up zero", () => {
   const report = corpusReport([
     fact("passed", 1),
     fact("passed", 2),
@@ -194,7 +195,7 @@ Deno.test("AC3: unknown and unrun are counted apart from failed, and shares are 
   assertEquals(corpusReport([]).passedOfAttempted, null);
 });
 
-Deno.test("AC3: of the interrupted results, the share that recovered to a measurement", () => {
+test("AC3: of the interrupted results, the share that recovered to a measurement", () => {
   const report = corpusReport([
     fact("passed", 2, true),
     fact("failed", 2, true),
@@ -217,7 +218,7 @@ Deno.test("AC3: of the interrupted results, the share that recovered to a measur
   ]);
 });
 
-Deno.test("an interrupted attempt leaves its result an error; every other state is its own", () => {
+test("an interrupted attempt leaves its result an error; every other state is its own", () => {
   assertEquals(resultStateOfAttempt("interrupted"), "error");
   for (
     const state of [
@@ -232,7 +233,7 @@ Deno.test("an interrupted attempt leaves its result an error; every other state 
   }
 });
 
-Deno.test("AC3: a cost is whole micro-dollars and survives a round trip, and a bad amount is not a number", () => {
+test("AC3: a cost is whole micro-dollars and survives a round trip, and a bad amount is not a number", () => {
   assertEquals(toMicroUsd("0.030000"), 30_000);
   assertEquals(toMicroUsd("12"), 12_000_000);
   assertEquals(toMicroUsd(" 1.5 "), 1_500_000);
@@ -244,7 +245,7 @@ Deno.test("AC3: a cost is whole micro-dollars and survives a round trip, and a b
   assertEquals(formatMicroUsd(toMicroUsd("199.999999")!), "199.999999");
 });
 
-Deno.test("AC3: unknown cost is not zero: it counts on its own and keeps the batch from saying it is within its limit", () => {
+test("AC3: unknown cost is not zero: it counts on its own and keeps the batch from saying it is within its limit", () => {
   const none = budgetReport(null, [
     { measurement: "reported", count: 2, costUsd: "0.300000" },
   ]);
@@ -291,7 +292,7 @@ Deno.test("AC3: unknown cost is not zero: it counts on its own and keeps the bat
   assertEquals(budgetReport("5", []).status, "within");
 });
 
-Deno.test("AC2: another model attempt starts only while the batch is provably within its limit", () => {
+test("AC2: another model attempt starts only while the batch is provably within its limit", () => {
   const allowed = (
     limit: string | null,
     groups: Parameters<typeof budgetReport>[1],
@@ -317,7 +318,7 @@ Deno.test("AC2: another model attempt starts only while the batch is provably wi
   );
 });
 
-Deno.test("AC3: a deterministic check has no usage; a model attempt with no ledger row is unknown, never free", () => {
+test("AC3: a deterministic check has no usage; a model attempt with no ledger row is unknown, never free", () => {
   assertEquals(usageGroupOf("deterministic", null), null);
   assertEquals(usageGroupOf("model", null), {
     measurement: "unknown",
@@ -332,7 +333,7 @@ Deno.test("AC3: a deterministic check has no usage; a model attempt with no ledg
   );
 });
 
-Deno.test("AC1: a scorer config is a check with a known kind, or a reason it is not", () => {
+test("AC1: a scorer config is a check with a known kind, or a reason it is not", () => {
   assertEquals(
     checkSpecOf({ kind: "contains", config: { substring: "ok" } }),
     { ok: true, spec: { kind: "contains", config: { substring: "ok" } } },
@@ -350,7 +351,7 @@ Deno.test("AC1: a scorer config is a check with a known kind, or a reason it is 
   }
 });
 
-Deno.test("AC2: a local run checks the candidate's deterministic results and skips the rest, never replacing a check with an opinion", () => {
+test("AC2: a local run checks the candidate's deterministic results and skips the rest, never replacing a check with an opinion", () => {
   assertEquals(
     localRunStep({ role: "candidate", evaluatorType: "deterministic" }),
     {
@@ -374,7 +375,7 @@ Deno.test("AC2: a local run checks the candidate's deterministic results and ski
   );
 });
 
-Deno.test("an estimate is shown apart from a bill, and the report says whether new model attempts are held", () => {
+test("an estimate is shown apart from a bill, and the report says whether new model attempts are held", () => {
   const mixed = budgetReport("1", [
     { measurement: "reported", count: 2, costUsd: "0.300000" },
     { measurement: "estimated", count: 1, costUsd: "0.100000" },
@@ -410,7 +411,7 @@ Deno.test("an estimate is shown apart from a bill, and the report says whether n
   );
 });
 
-Deno.test("an unknown cost says since when it has been unknown: the earliest, and null when none is", () => {
+test("an unknown cost says since when it has been unknown: the earliest, and null when none is", () => {
   const report = budgetReport("1", [
     {
       measurement: "unknown",

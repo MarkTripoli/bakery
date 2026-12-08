@@ -1,14 +1,15 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { isLoopbackServerAddress } from "../../apps/server/src/platform/migrate.ts";
 
-Deno.test("loopback server address accepts bare loopback and unix socket", () => {
+test("loopback server address accepts bare loopback and unix socket", () => {
   assert(isLoopbackServerAddress("127.0.0.1"));
   assert(isLoopbackServerAddress("::1"));
   assert(isLoopbackServerAddress(null));
   assert(isLoopbackServerAddress(undefined));
 });
 
-Deno.test("loopback server address rejects other hosts and prefixed forms", () => {
+test("loopback server address rejects other hosts and prefixed forms", () => {
   for (
     const address of [
       "10.0.0.5",

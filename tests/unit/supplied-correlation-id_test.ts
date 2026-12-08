@@ -1,4 +1,5 @@
-import { assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertMatch } from "../helpers/assert.ts";
 import {
   type CatalogActionName,
   contractSchemas,
@@ -16,7 +17,7 @@ import { requestMetadataLocal } from "../../apps/server/src/modules/execution/pr
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const KEPT = "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d";
 
-Deno.test("a supplied correlation id is kept only in a UUID or 32-hex shape", () => {
+test("a supplied correlation id is kept only in a UUID or 32-hex shape", () => {
   assertEquals(suppliedCorrelationId(KEPT), KEPT);
   assertEquals(suppliedCorrelationId(` ${KEPT} `), KEPT);
   assertEquals(
@@ -61,7 +62,7 @@ async function requestIdFor(header: string): Promise<string> {
   return (await response.json()).requestId;
 }
 
-Deno.test("provider-binding routes replace request and trace id headers that are not ids", () => {
+test("provider-binding routes replace request and trace id headers that are not ids", () => {
   const context = {
     req: {
       header: (name: string) =>
@@ -76,7 +77,7 @@ Deno.test("provider-binding routes replace request and trace id headers that are
   assertMatch(metadata.traceId, UUID);
 });
 
-Deno.test("the API router replaces a request id header that is not an id", async () => {
+test("the API router replaces a request id header that is not an id", async () => {
   for (const header of ["ProbePublicPollReq1130", "a".repeat(4096)]) {
     const requestId = await requestIdFor(header);
     assertMatch(requestId, UUID);

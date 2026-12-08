@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -47,7 +48,7 @@ function context(
   } as unknown as ActionContext;
 }
 
-Deno.test("a call dispatched by an agent session is attributed to an agent, not the person", () => {
+test("a call dispatched by an agent session is attributed to an agent, not the person", () => {
   const person = attributeAction(context(), PERSON);
   assertEquals(person.actorKind, "person");
   const session = attributeAction(
@@ -59,7 +60,7 @@ Deno.test("a call dispatched by an agent session is attributed to an agent, not 
   assertEquals(session.actorKind, "agent");
 });
 
-Deno.test("an agent session cannot create a grant, so it cannot grant itself a power", async () => {
+test("an agent session cannot create a grant, so it cannot grant itself a power", async () => {
   const refused = await assertRejects(
     () =>
       createAgentPowerGrant(
@@ -75,7 +76,7 @@ Deno.test("an agent session cannot create a grant, so it cannot grant itself a p
   );
 });
 
-Deno.test("an agent session cannot revoke a grant either", async () => {
+test("an agent session cannot revoke a grant either", async () => {
   const refused = await assertRejects(
     () =>
       deleteAgentPowerGrant(
@@ -88,7 +89,7 @@ Deno.test("an agent session cannot revoke a grant either", async () => {
   assertEquals(refused.code, "AUTH_FORBIDDEN");
 });
 
-Deno.test("a session whose attempt belongs to no run holds no power", async () => {
+test("a session whose attempt belongs to no run holds no power", async () => {
   // A job with no run (a coordinator turn) has no workflow a grant could name,
   // so the guard refuses instead of guessing. A stub transaction that finds no
   // origin stands in for the attempt with no run.

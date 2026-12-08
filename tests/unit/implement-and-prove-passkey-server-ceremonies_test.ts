@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   passkeyOrigins,
   passkeyRpId,
 } from "../../apps/server/src/modules/auth/adapters/passkey-policy.ts";
 import { rewritePasskeyResponse } from "../../apps/server/src/modules/auth/transport/http/routes.ts";
 
-Deno.test("the RP ID is the public origin's hostname without its port", () => {
+test("the RP ID is the public origin's hostname without its port", () => {
   assertEquals(
     passkeyRpId({ publicOrigin: "http://localhost:18788" }),
     "localhost",
@@ -20,7 +21,7 @@ Deno.test("the RP ID is the public origin's hostname without its port", () => {
   );
 });
 
-Deno.test("passkey origins keep only origins in the RP ID's realm", () => {
+test("passkey origins keep only origins in the RP ID's realm", () => {
   const publicOrigin = "https://bakery.example.test";
   const cases = [
     {
@@ -82,7 +83,7 @@ type RewriteCase = {
   expected: { status: number; body: unknown } | undefined;
 };
 
-Deno.test("passkey envelope rewrites are scoped to path, status and body", () => {
+test("passkey envelope rewrites are scoped to path, status and body", () => {
   const registrationPath = "/api/auth/passkey/verify-registration";
   const authenticationPath = "/api/auth/passkey/verify-authentication";
   const failure = { code: "FAILED_TO_VERIFY_REGISTRATION", message: "no" };

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   nextRestoreStep,
   RESTORE_STEPS,
@@ -16,7 +17,7 @@ import { readFileSync } from "node:fs";
 const root = new URL("../../apps/server/src/", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 
-Deno.test("a worker claim asks for the workers door", () => {
+test("a worker claim asks for the workers door", () => {
   assertEquals(
     /assertNotQuiesced\(transaction, "workers"\)/.test(
       read("modules/execution/claim.ts"),
@@ -25,7 +26,7 @@ Deno.test("a worker claim asks for the workers door", () => {
   );
 });
 
-Deno.test("the retention collector and the storage purge ask for the dispatch door", () => {
+test("the retention collector and the storage purge ask for the dispatch door", () => {
   assertEquals(
     /assertNotQuiesced\(transaction, "dispatch"\)/.test(
       read("modules/knowledge/retention/collector.ts"),
@@ -36,7 +37,7 @@ Deno.test("the retention collector and the storage purge ask for the dispatch do
   assertEquals(purge.match(/assertNotQuiesced\(tx, "dispatch"\)/g)?.length, 2);
 });
 
-Deno.test("run creation, imports, catalog changes and intake ask for the intake door", () => {
+test("run creation, imports, catalog changes and intake ask for the intake door", () => {
   for (
     const path of [
       "modules/work/run-command.ts",
@@ -64,7 +65,7 @@ Deno.test("run creation, imports, catalog changes and intake ask for the intake 
   }
 });
 
-Deno.test("the steps are intake, dispatch, workers, and the next one is the first not taken", () => {
+test("the steps are intake, dispatch, workers, and the next one is the first not taken", () => {
   assertEquals([...RESTORE_STEPS], ["intake", "dispatch", "workers"]);
   const none = { intake: false, dispatch: false, workers: false };
   assertEquals(nextRestoreStep(none), "intake");

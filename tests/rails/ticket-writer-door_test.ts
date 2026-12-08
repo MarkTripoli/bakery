@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { extname, join, relative } from "node:path";
+import { test } from "node:test";
 
 /**
  * The ticket tables (issue #82) hold what admission stands on: the source
@@ -183,13 +184,13 @@ export function ticketWriteViolations(
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (!skipDirectories.has(entry.name)) {
         files.push(...await sourceFiles(path));
       }
-    } else if (entry.isFile && sourceExtensions.has(extname(entry.name))) {
+    } else if (entry.isFile() && sourceExtensions.has(extname(entry.name))) {
       files.push(path);
     }
   }
@@ -213,7 +214,7 @@ async function productionSources(): Promise<[string, string][]> {
   const files: [string, string][] = [];
   for (const directory of productionRoots) {
     // The community build deletes ee/, so an absent root has nothing to scan.
-    if (!await Deno.stat(join(root, directory)).then(() => true, () => false)) {
+    if (!await stat(join(root, directory)).then(() => true, () => false)) {
       continue;
     }
     for (const path of await sourceFiles(join(root, directory))) {
@@ -227,7 +228,7 @@ async function productionSources(): Promise<[string, string][]> {
   return files;
 }
 
-Deno.test("only the ticket store and the request and source commands write the ticket tables", async () => {
+test("only the ticket store and the request and source commands write the ticket tables", async () => {
   const violations: string[] = [];
   for (const [path, source] of await productionSources()) {
     violations.push(...ticketWriteViolations(path, source));
@@ -235,7 +236,7 @@ Deno.test("only the ticket store and the request and source commands write the t
   assertEquals(violations, []);
 });
 
-Deno.test("ticket_readiness_reports is insert-only, even for the store", async () => {
+test("ticket_readiness_reports is insert-only, even for the store", async () => {
   const updates: string[] = [];
   for (const [path, source] of await productionSources()) {
     for (const write of ticketWrites(path, source)) {
@@ -249,7 +250,7 @@ Deno.test("ticket_readiness_reports is insert-only, even for the store", async (
   assertEquals(updates, []);
 });
 
-Deno.test("no source file deletes from, merges into, truncates or copies a ticket table", async () => {
+test("no source file deletes from, merges into, truncates or copies a ticket table", async () => {
   const forbidden: string[] = [];
   for (const [path, source] of await productionSources()) {
     for (const write of ticketWrites(path, source)) {
@@ -264,7 +265,7 @@ Deno.test("no source file deletes from, merges into, truncates or copies a ticke
   assertEquals(forbidden, []);
 });
 
-Deno.test("each allowed writer still writes its tables", async () => {
+test("each allowed writer still writes its tables", async () => {
   for (const table of TABLES) {
     for (const path of writers[table]) {
       const writes = ticketWrites(
@@ -280,7 +281,7 @@ Deno.test("each allowed writer still writes its tables", async () => {
   }
 });
 
-Deno.test("only real test code is exempt from the scan", () => {
+test("only real test code is exempt from the scan", () => {
   for (
     const path of [
       "apps/web/tests/helpers/seed.ts",
@@ -303,7 +304,7 @@ Deno.test("only real test code is exempt from the scan", () => {
 
 const OTHER = "apps/server/src/modules/work/other.ts";
 
-Deno.test("the detector sees a write split across lines, concatenated or escaped", () => {
+test("the detector sees a write split across lines, concatenated or escaped", () => {
   const writes = [
     'q("insert into " + "bakery.ticket_requests (id) values ($1)")',
     "q(`insert into ` +\n  'bakery.ticket_requests (id) values ($1)')",
@@ -332,7 +333,7 @@ Deno.test("the detector sees a write split across lines, concatenated or escaped
   );
 });
 
-Deno.test("the detector flags every write form on every ticket table and ignores reads and comments", () => {
+test("the detector flags every write form on every ticket table and ignores reads and comments", () => {
   for (const table of TABLES) {
     const flagged: [string, Verb][] = [
       [`insert into bakery.${table} (id) values ($1)`, "insert"],
@@ -375,7 +376,7 @@ Deno.test("the detector flags every write form on every ticket table and ignores
   }
 });
 
-Deno.test("the rail lets the allowed writers insert and update their tables and refuses everything else", () => {
+test("the rail lets the allowed writers insert and update their tables and refuses everything else", () => {
   const insert = "insert into bakery.ticket_requests (id) values ($1)";
   assertEquals(ticketWriteViolations(STORE, `q(\`${insert}\`)`), []);
   assertEquals(
@@ -408,7 +409,7 @@ Deno.test("the rail lets the allowed writers insert and update their tables and 
   );
 });
 
-Deno.test("a readiness report is insert-only: an update, or an insert that updates on conflict, is refused for the store too", () => {
+test("a readiness report is insert-only: an update, or an insert that updates on conflict, is refused for the store too", () => {
   const insert = "insert into bakery.ticket_readiness_reports (id) values ($1)";
   assertEquals(ticketWriteViolations(STORE, `q(\`${insert}\`)`), []);
   assertEquals(

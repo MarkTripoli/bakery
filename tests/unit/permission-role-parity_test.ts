@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type CatalogActionName,
   catalogActions,
@@ -15,7 +16,7 @@ import {
   type SystemRole,
 } from "../../apps/server/src/modules/auth/application/permissions.ts";
 
-Deno.test("permission role sets preserve implemented admin and developer decisions", () => {
+test("permission role sets preserve implemented admin and developer decisions", () => {
   const implemented = new Set<CatalogActionName>(implementedActions);
   const roles = [
     { organizationRole: OrganizationRole.Admin, systemRole: "admin" },
@@ -49,7 +50,7 @@ Deno.test("permission role sets preserve implemented admin and developer decisio
   assertEquals(decisions, implementedActions.length * roles.length);
 });
 
-Deno.test("attempt-level worker control stays admin-only", () => {
+test("attempt-level worker control stays admin-only", () => {
   assertEquals(permissionMinimumRole("worker:manage"), OrganizationRole.Admin);
   assertEquals(roleHasPermission("admin", "worker:manage"), true);
   for (const role of ["developer", "viewer", "guest"] as const) {
@@ -57,7 +58,7 @@ Deno.test("attempt-level worker control stays admin-only", () => {
   }
 });
 
-Deno.test("every member who can build signs in their own provider accounts", () => {
+test("every member who can build signs in their own provider accounts", () => {
   assertEquals(
     permissionMinimumRole("providerAccount:manageOwn"),
     OrganizationRole.Developer,

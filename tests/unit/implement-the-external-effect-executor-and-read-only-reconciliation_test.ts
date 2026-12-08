@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   activateDeployedIntegrations,
@@ -189,7 +190,7 @@ const respond = (status: number, headers: Record<string, string> = {}) =>
   (() =>
     Promise.resolve(new Response("{}", { status, headers }))) as typeof fetch;
 
-Deno.test("outcome class schema is described and strict", () => {
+test("outcome class schema is described and strict", () => {
   assertEquals(findSchemaDescriptionDefects(ProviderFailureClassSchema), []);
   assert(
     !ProviderFailureClassSchema.safeParse({
@@ -207,7 +208,7 @@ Deno.test("outcome class schema is described and strict", () => {
   );
 });
 
-Deno.test("marks live on the error object only and primitives stay unknown", () => {
+test("marks live on the error object only and primitives stay unknown", () => {
   const error = new Error("x");
   assertEquals(providerFailureClass(error), undefined);
   markProviderFailure(error, { kind: "not_sent", retryable: false });
@@ -220,7 +221,7 @@ Deno.test("marks live on the error object only and primitives stay unknown", () 
   assertEquals(providerFailureClass(undefined), undefined);
 });
 
-Deno.test("broker: 2xx success reaches the caller unmarked", async () => {
+test("broker: 2xx success reaches the caller unmarked", async () => {
   const { broker } = rig((() => Promise.resolve(COMMENT_OK())) as typeof fetch);
   const bound = await bind();
   const out = await broker.request(bound, REQUEST_REF, REQUEST_INPUT) as {
@@ -229,7 +230,7 @@ Deno.test("broker: 2xx success reaches the caller unmarked", async () => {
   assertEquals(out.id, 1);
 });
 
-Deno.test("broker: authoritative rejections are marked rejected with unchanged text", async () => {
+test("broker: authoritative rejections are marked rejected with unchanged text", async () => {
   for (const status of [400, 403, 404, 409, 410, 422]) {
     const { error, calls } = await failureOf(respond(status));
     assertEquals(error.code, "UNPROCESSABLE");
@@ -242,7 +243,7 @@ Deno.test("broker: authoritative rejections are marked rejected with unchanged t
   }
 });
 
-Deno.test("broker: rate limits are retryable with bounded Retry-After", async () => {
+test("broker: rate limits are retryable with bounded Retry-After", async () => {
   const cases: Array<[number, Record<string, string>, number | undefined]> = [
     [429, {}, undefined],
     [429, { "retry-after": "30" }, 30],
@@ -269,7 +270,7 @@ Deno.test("broker: rate limits are retryable with bounded Retry-After", async ()
   }
 });
 
-Deno.test("broker: 408, 5xx and transport failures stay unmarked", async () => {
+test("broker: 408, 5xx and transport failures stay unmarked", async () => {
   for (const status of [408, 500, 502, 503, 504]) {
     const { error } = await failureOf(respond(status));
     assertEquals(providerFailureClass(error), undefined, `status ${status}`);
@@ -289,7 +290,7 @@ Deno.test("broker: 408, 5xx and transport failures stay unmarked", async () => {
   assertEquals(providerFailureClass(abort.error), undefined);
 });
 
-Deno.test("broker: unparseable and credential-leaking successes stay unmarked", async () => {
+test("broker: unparseable and credential-leaking successes stay unmarked", async () => {
   const bad = await failureOf(
     (() =>
       Promise.resolve(
@@ -310,7 +311,7 @@ Deno.test("broker: unparseable and credential-leaking successes stay unmarked", 
   assertEquals(providerFailureClass(leak.error), undefined);
 });
 
-Deno.test("broker: failures before fetch are not_sent and never reach the provider", async () => {
+test("broker: failures before fetch are not_sent and never reach the provider", async () => {
   const bound = await bind();
   // Policy denial: undeclared request reference is terminal.
   const denied = rig((() => Promise.resolve(COMMENT_OK())) as typeof fetch);
@@ -398,7 +399,7 @@ Deno.test("broker: failures before fetch are not_sent and never reach the provid
   }
 });
 
-Deno.test("denyAllProviderRequests rejects not_sent terminal", async () => {
+test("denyAllProviderRequests rejects not_sent terminal", async () => {
   const bound = await bind();
   const error = await assertRejects(() =>
     denyAllProviderRequests.request(bound, REQUEST_REF, REQUEST_INPUT)
@@ -409,7 +410,7 @@ Deno.test("denyAllProviderRequests rejects not_sent terminal", async () => {
   });
 });
 
-Deno.test("github profile declares installation and repository as external identity", () => {
+test("github profile declares installation and repository as external identity", () => {
   const kind = HOST_AUTH_PROFILES["github-app"]!.resourceKinds[
     "github.repository"
   ]!;
@@ -420,7 +421,7 @@ Deno.test("github profile declares installation and repository as external ident
   assertHostProfile(HOST_AUTH_PROFILES["github-app"]!);
 });
 
-Deno.test("assertHostProfile rejects bad external identity declarations", () => {
+test("assertHostProfile rejects bad external identity declarations", () => {
   const github = HOST_AUTH_PROFILES["github-app"]!;
   const kind = github.resourceKinds["github.repository"]!;
   const withIdentity = (
@@ -464,7 +465,7 @@ const identity: EffectIdentity = {
   approval: null,
 };
 
-Deno.test("request digest is canonical and stable", async () => {
+test("request digest is canonical and stable", async () => {
   const first = await computeRequestDigest(identity);
   assert(/^[0-9a-f]{64}$/.test(first));
   const reordered = await computeRequestDigest({
@@ -474,7 +475,7 @@ Deno.test("request digest is canonical and stable", async () => {
   assertEquals(reordered, first);
 });
 
-Deno.test("request digest changes with every identity field", async () => {
+test("request digest changes with every identity field", async () => {
   const base = await computeRequestDigest(identity);
   const variants: Record<string, EffectIdentity> = {
     operation: { ...identity, operation: "github.issue.comment.update" },
@@ -502,7 +503,7 @@ Deno.test("request digest changes with every identity field", async () => {
   }
 });
 
-Deno.test("request digest ignores authority version counters", async () => {
+test("request digest ignores authority version counters", async () => {
   const base = await computeRequestDigest(identity);
   const withCounters = {
     ...identity,
@@ -562,11 +563,11 @@ const rowBase = {
   version: 1,
 };
 
-Deno.test("ledger row schema accepts a complete integration row", () => {
+test("ledger row schema accepts a complete integration row", () => {
   assert(ExternalEffectRowSchema.safeParse(rowBase).success);
 });
 
-Deno.test("ledger row schema enforces the integration-effect invariant", () => {
+test("ledger row schema enforces the integration-effect invariant", () => {
   for (
     const column of [
       "integrationConnectionId",
@@ -603,7 +604,7 @@ Deno.test("ledger row schema enforces the integration-effect invariant", () => {
   );
 });
 
-Deno.test("ledger row schema enforces approval and state rules", () => {
+test("ledger row schema enforces approval and state rules", () => {
   const parse = (patch: Record<string, unknown>) =>
     ExternalEffectRowSchema.safeParse({ ...rowBase, ...patch }).success;
   assert(!parse({ approvalId: CONNECTION }));
@@ -629,7 +630,7 @@ Deno.test("ledger row schema enforces approval and state rules", () => {
   assert(!parse({ extra: true }));
 });
 
-Deno.test("effect schemas carry meaningful descriptions", () => {
+test("effect schemas carry meaningful descriptions", () => {
   for (
     const schema of [
       ExternalEffectRowSchema,
@@ -647,7 +648,7 @@ Deno.test("effect schemas carry meaningful descriptions", () => {
   }
 });
 
-Deno.test("run admission blocks terminal runs, canceled jobs and finished jobs only", () => {
+test("run admission blocks terminal runs, canceled jobs and finished jobs only", () => {
   const run = (runStatus: string, stepStatus = "running") => ({
     runId: "r",
     taskId: "t",
@@ -703,7 +704,7 @@ const classify = (
 
 const THREW: HandlerEnd = { kind: "threw", timedOut: false };
 
-Deno.test("classify: every started request must settle before anything but uncertain", () => {
+test("classify: every started request must settle before anything but uncertain", () => {
   // An unsettled request wins over any handler end.
   assertEquals(
     classify({ kind: "resolved", output: { remoteId: "1" } }, [
@@ -717,7 +718,7 @@ Deno.test("classify: every started request must settle before anything but uncer
   });
 });
 
-Deno.test("classify: resolved handler confirms with a bounded result", () => {
+test("classify: resolved handler confirms with a bounded result", () => {
   assertEquals(
     classify({ kind: "resolved", output: { remoteId: "42" } }, [
       req("fulfilled"),
@@ -740,7 +741,7 @@ Deno.test("classify: resolved handler confirms with a bounded result", () => {
   }
 });
 
-Deno.test("classify: a throw is final only when nothing may have reached the provider or it was refused", () => {
+test("classify: a throw is final only when nothing may have reached the provider or it was refused", () => {
   // Never sent.
   assertEquals(classify(THREW, []), {
     kind: "failed",
@@ -797,7 +798,7 @@ Deno.test("classify: a throw is final only when nothing may have reached the pro
   });
 });
 
-Deno.test("retry delay: provider hint is bounded, backoff doubles and is capped", () => {
+test("retry delay: provider hint is bounded, backoff doubles and is capped", () => {
   assertEquals(retryDelaySeconds(1, 5), 5);
   assertEquals(retryDelaySeconds(1, 0), 1);
   assertEquals(retryDelaySeconds(1, 99_999), 3600);
@@ -819,7 +820,7 @@ function innerPort(
 
 const COMMENT_REF_FOR_TEST = { id: ACTION, version: 1 };
 
-Deno.test("a fire-and-forget handler that returns leaves an unsettled request and is uncertain", async () => {
+test("a fire-and-forget handler that returns leaves an unsettled request and is uncertain", async () => {
   const bound = await bind();
   const inner = innerPort(async () => {
     await tick(40);
@@ -841,7 +842,7 @@ Deno.test("a fire-and-forget handler that returns leaves an unsettled request an
   assertEquals(inner.calls(), 1);
 });
 
-Deno.test("a fire-and-forget handler that then throws is uncertain, never failed", async () => {
+test("a fire-and-forget handler that then throws is uncertain, never failed", async () => {
   const bound = await bind();
   const inner = innerPort(async () => {
     await tick(40);
@@ -863,7 +864,7 @@ Deno.test("a fire-and-forget handler that then throws is uncertain, never failed
   assertEquals(result.outcome, { kind: "uncertain" });
 });
 
-Deno.test("a request started after the handler settled is refused before the inner port", async () => {
+test("a request started after the handler settled is refused before the inner port", async () => {
   const bound = await bind();
   const inner = innerPort(() => Promise.resolve({ id: 1 }));
   let late: Promise<unknown> | undefined;
@@ -891,7 +892,7 @@ Deno.test("a request started after the handler settled is refused before the inn
   assertEquals(result.requests.length, 0);
 });
 
-Deno.test("a handler that outlives the deadline is uncertain", async () => {
+test("a handler that outlives the deadline is uncertain", async () => {
   const bound = await bind();
   const inner = innerPort(() => new Promise(() => {}));
   const result = await runObserved({
@@ -904,7 +905,7 @@ Deno.test("a handler that outlives the deadline is uncertain", async () => {
   assertEquals(result.outcome, { kind: "uncertain" });
 });
 
-Deno.test("observed requests carry the broker failure class into the outcome", async () => {
+test("observed requests carry the broker failure class into the outcome", async () => {
   const bound = await bind();
   const refusal = (cls: Parameters<typeof markProviderFailure>[1]) =>
     runObserved({
@@ -941,7 +942,7 @@ Deno.test("observed requests carry the broker failure class into the outcome", a
   assertEquals(unmarked.outcome, { kind: "uncertain" });
 });
 
-Deno.test("a confirmed result over the size bound is stored as null and keeps the remote id", () => {
+test("a confirmed result over the size bound is stored as null and keeps the remote id", () => {
   const small = confirmedOutcome({ remoteId: "9", note: "ok" });
   assertEquals(small.remoteId, "9");
   assertEquals(small.safeResult, { remoteId: "9", note: "ok" });
@@ -951,7 +952,7 @@ Deno.test("a confirmed result over the size bound is stored as null and keeps th
   assertEquals(confirmedOutcome(undefined).safeResult, null);
 });
 
-Deno.test("executor lease timings must be positive whole seconds that outlast the deadline", () => {
+test("executor lease timings must be positive whole seconds that outlast the deadline", () => {
   assertLeaseTimings({});
   assertLeaseTimings({
     leaseSeconds: 31,
@@ -987,7 +988,7 @@ Deno.test("executor lease timings must be positive whole seconds that outlast th
   }
 });
 
-Deno.test("executor schemas carry meaningful descriptions", () => {
+test("executor schemas carry meaningful descriptions", () => {
   for (
     const schema of [
       RecordOutcomeInputSchema,
@@ -999,7 +1000,7 @@ Deno.test("executor schemas carry meaningful descriptions", () => {
   }
 });
 
-Deno.test("source scan: one write call, reconcile reads only, no forbidden imports", async () => {
+test("source scan: one write call, reconcile reads only, no forbidden imports", async () => {
   const dir = new URL(
     "../../apps/server/src/modules/effects/",
     import.meta.url,

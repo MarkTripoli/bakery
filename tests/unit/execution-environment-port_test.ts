@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -59,13 +60,13 @@ registerExecutionEnvironmentContract(
   }),
 );
 
-Deno.test("the deployed execution provider list leaves out the test-only fake provider", () => {
+test("the deployed execution provider list leaves out the test-only fake provider", () => {
   assert(!deployedExecutionProviderSlugs().includes("local-fake"));
   assertEquals(executionProviderForSlug("local-fake"), undefined);
   assertEquals(executionProviderForSlug("local-fake", "deployed"), undefined);
 });
 
-Deno.test("local development finds the test-only fake provider and the registry has no defects", () => {
+test("local development finds the test-only fake provider and the registry has no defects", () => {
   assertEquals(executionProviderDefects(), []);
   assertEquals(
     executionProviderForSlug("local-fake", "local_development"),
@@ -78,7 +79,7 @@ Deno.test("local development finds the test-only fake provider and the registry 
   assertEquals(LOCAL_FAKE_EXECUTION_PROVIDER.needsHostedAccount, false);
 });
 
-Deno.test("registry defects name a duplicated slug, a bad slug and a missing name", () => {
+test("registry defects name a duplicated slug, a bad slug and a missing name", () => {
   assertEquals(
     executionProviderDefects([
       { slug: "e2b", name: "E2B" },
@@ -94,7 +95,7 @@ Deno.test("registry defects name a duplicated slug, a bad slug and a missing nam
   );
 });
 
-Deno.test("the registry entry builds a working local fake port", async () => {
+test("the registry entry builds a working local fake port", async () => {
   const port = LOCAL_FAKE_EXECUTION_PROVIDER.createPort({ commandEnvironment });
   try {
     assertEquals(port.provider.slug, "local-fake");
@@ -103,7 +104,7 @@ Deno.test("the registry entry builds a working local fake port", async () => {
   }
 });
 
-Deno.test("the local fake forgets a finished command's process group once it is empty", async () => {
+test("the local fake forgets a finished command's process group once it is empty", async () => {
   const port = createLocalFakeExecutionEnvironmentPort({ commandEnvironment });
   try {
     const { environmentId } = await port.create({
@@ -141,7 +142,7 @@ Deno.test("the local fake forgets a finished command's process group once it is 
   }
 });
 
-Deno.test("closing the local fake removes its whole temp root", async () => {
+test("closing the local fake removes its whole temp root", async () => {
   const port = createLocalFakeExecutionEnvironmentPort({ commandEnvironment });
   const root = await port.rootDirectory;
   await port.create({
