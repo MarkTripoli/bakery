@@ -61,8 +61,6 @@ if (!response.ok || await response.text() !== "private archive") {
           GITHUB_REPOSITORY: "owner/repo",
           API_ORIGIN: apiOrigin,
         },
-        stdout: "piped",
-        stderr: "piped",
       });
       assertEquals(
         fetched.success,

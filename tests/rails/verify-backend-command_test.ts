@@ -210,8 +210,6 @@ Deno.test("revision facts come from this checkout", async () => {
     const output = await commandOutput(command[0]!, {
       args: command.slice(1),
       cwd,
-      stdout: "piped",
-      stderr: "null",
     });
     return {
       code: output.code,

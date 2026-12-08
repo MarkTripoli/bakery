@@ -759,8 +759,6 @@ Deno.test("the account home is the one the account database gives this uid (#257
   const entry = new TextDecoder().decode(
     (await commandOutput("getent", {
       args: ["passwd", String(uid)],
-      stdout: "piped",
-      stderr: "null",
     })).stdout,
   ).trim();
   const expected = entry.split(":")[5];

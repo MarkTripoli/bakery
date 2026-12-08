@@ -23,8 +23,6 @@ const runPnpmScript = async (command: string): Promise<void> => {
   const result = await commandOutput("pnpm", {
     args: [command],
     cwd: root,
-    stdout: "piped",
-    stderr: "piped",
   });
   const stdout = new TextDecoder().decode(result.stdout);
   const stderr = new TextDecoder().decode(result.stderr);
@@ -683,8 +681,6 @@ Deno.test("createsuperuser reads only its declared environment variables", async
       BAKERY_INNGEST_LOCAL_COMPOSE: "0",
       BETTER_AUTH_SECRET: "short",
     },
-    stdout: "piped",
-    stderr: "piped",
   });
   const output = `${new TextDecoder().decode(result.stdout)}${
     new TextDecoder().decode(result.stderr)
@@ -706,8 +702,6 @@ Deno.test("dispatch starts without auth imports or unrestricted environment acce
       INNGEST_EVENT_KEY: "dispatch-startup-test",
       BAKERY_INNGEST_LOCAL_COMPOSE: "0",
     },
-    stdout: "piped",
-    stderr: "piped",
   });
   const output = `${new TextDecoder().decode(result.stdout)}${
     new TextDecoder().decode(result.stderr)

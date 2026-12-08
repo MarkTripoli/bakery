@@ -39,9 +39,6 @@ async function runLane(lane: string, env: Record<string, string>) {
       `tests/${lane}/lane-home-is-isolated_test.ts`,
     ],
     env,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
   });
   return {
     code: run.code,
@@ -146,9 +143,6 @@ Deno.test("a lane that writes into its HOME is told how many entries it wrote", 
         `${FIXTURES}/writes-home.fixture.ts`,
       ],
       env: await laneEnvironment(tmp, {}),
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
     });
     const text = new TextDecoder().decode(run.stdout) +
       new TextDecoder().decode(run.stderr);
@@ -220,9 +214,6 @@ Deno.test("the runner refuses to run when it cannot make an isolated root", asyn
       `${FIXTURES}/writes-home.fixture.ts`,
     ],
     env: await laneEnvironment("/nonexistent/bakery-tmp", {}),
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
   });
   assertEquals(run.code, 3);
   assert(

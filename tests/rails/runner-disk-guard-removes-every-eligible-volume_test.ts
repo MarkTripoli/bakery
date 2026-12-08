@@ -124,8 +124,6 @@ async function onStubHost(
         GUARD_RUN_DIR: join(root, "run"),
         ...extra.env,
       },
-      stdout: "piped",
-      stderr: "piped",
     });
     if (!result.success) {
       throw new Error(decoder.decode(result.stderr));
@@ -354,8 +352,6 @@ Deno.test("the git guard only ever touches the ci-runner checkout", async () => 
         GUARD_CHECKOUTS: checkout,
         DRY_RUN: "1",
       },
-      stdout: "piped",
-      stderr: "piped",
     });
     // The checkout belongs to whoever runs this test, not to ci-runner.
     assertStringIncludes(decoder.decode(out.stdout), "not ci-runner: skipped");
@@ -437,8 +433,6 @@ async function onStackHost(
         GUARD,
         GUARD_LOG_FILE: logFile,
       },
-      stdout: "piped",
-      stderr: "piped",
     });
     if (!result.success) throw new Error(decoder.decode(result.stderr));
     const list = (directory: string) =>

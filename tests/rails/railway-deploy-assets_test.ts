@@ -37,8 +37,6 @@ async function ignoreStatus(
       "-q",
       path,
     ],
-    stdout: "null",
-    stderr: "null",
   });
   return code;
 }
@@ -141,8 +139,6 @@ Deno.test("ignore rules keep every build-time read and drop the rest", async () 
       "-q",
       ".bakery-release-sha",
     ],
-    stdout: "null",
-    stderr: "null",
   });
   assertEquals(own.code, 1, ".bakery-release-sha must not be gitignored");
 });

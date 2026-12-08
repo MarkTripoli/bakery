@@ -205,8 +205,6 @@ Deno.test("the launcher refuses a spool it cannot honestly grant", async () => {
   const run = async (arg: string) => {
     const result = await commandOutput(LAUNCHER, {
       args: [uuid, arg],
-      stdout: "null",
-      stderr: "null",
     });
     return result.code;
   };
@@ -266,8 +264,6 @@ Deno.test("a host without a user bus reports the sandbox as unavailable", async 
   if (bus) return;
   const result = await commandOutput(LAUNCHER, {
     args: [uuid],
-    stdout: "null",
-    stderr: "null",
   });
   assertEquals(result.code, 69);
 });

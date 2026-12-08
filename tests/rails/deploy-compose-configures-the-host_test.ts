@@ -31,8 +31,6 @@ async function composeArgs(
         ...env,
       },
       clearEnv: true,
-      stdout: "piped",
-      stderr: "piped",
     });
     const stderr = new TextDecoder().decode(output.stderr);
     if (env.EXPECT_REFUSAL) {

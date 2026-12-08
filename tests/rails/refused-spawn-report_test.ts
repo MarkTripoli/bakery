@@ -203,9 +203,6 @@ Deno.test("the lane runner hands the test process its startup PATH and its --all
       BAKERY_TEST_EXPECT_PATH: marker,
     },
     cwd: repository,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
   });
   const text = decoder.decode(run.stdout) + decoder.decode(run.stderr);
   assertEquals(run.code, 0, `the lane failed:\n${text.slice(-1500)}`);

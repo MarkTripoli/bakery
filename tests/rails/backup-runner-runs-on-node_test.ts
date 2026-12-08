@@ -90,7 +90,6 @@ async function versionGate(nodeMajor: string): Promise<number> {
       args: ["-c", gate],
       env: { PATH: `${bin}:/usr/bin:/bin` },
       clearEnv: true,
-      stderr: "null",
     });
     return run.code;
   } finally {

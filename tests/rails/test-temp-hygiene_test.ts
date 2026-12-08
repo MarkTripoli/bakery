@@ -29,9 +29,6 @@ Deno.test("a unit lane run leaves nothing behind in the temp dir", async () => {
         ...SUBSET,
       ],
       env: { TMPDIR: base, BAKERY_TEST_TMP_STRICT: "1" },
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
     });
     const text = new TextDecoder().decode(run.stdout) +
       new TextDecoder().decode(run.stderr);
@@ -121,9 +118,6 @@ async function runUnitLane(files: string[], strict: boolean) {
         ...files,
       ],
       env: { TMPDIR: base, BAKERY_TEST_TMP_STRICT: strict ? "1" : "0" },
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
     });
     return {
       code: run.code,
@@ -193,9 +187,6 @@ Deno.test("a swapped lane root is reported, as a link and never followed, and is
     // symlink under a scoped grant, so the link is made by `ln`.
     const made = await commandOutput("ln", {
       args: ["-s", outside, link],
-      stdin: "null",
-      stdout: "null",
-      stderr: "piped",
     });
     assertEquals(made.code, 0, new TextDecoder().decode(made.stderr));
     const run = await new Deno.Command(Deno.execPath(), {

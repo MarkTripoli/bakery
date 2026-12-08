@@ -1,5 +1,6 @@
 import { constants } from "node:os";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { runCommand } from "../../scripts/ci/run-command.ts";
 
 export async function commandOutput(
@@ -9,15 +10,12 @@ export async function commandOutput(
     readonly env?: Readonly<Record<string, string>>;
     readonly clearEnv?: boolean;
     readonly cwd?: string | URL;
-    readonly stdin?: "null";
-    readonly stdout?: "piped" | "null";
-    readonly stderr?: "piped" | "null";
   } = {},
 ): Promise<
   { code: number; success: boolean; stdout: Uint8Array; stderr: Uint8Array }
 > {
   const { success, code, signal, stdout, stderr } = await runCommand(
-    command instanceof URL ? command.pathname : command,
+    command instanceof URL ? fileURLToPath(command) : command,
     options.args ?? [],
     {
       cwd: options.cwd,
