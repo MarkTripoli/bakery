@@ -4033,7 +4033,7 @@ const transportSchemas = {
           "bounds": {
             "maxItems": 10
           },
-          "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
+          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
         },
         {
           "name": "approvalId",
@@ -44106,7 +44106,7 @@ const transportSchemas = {
       "description": "What one pasted link refers to.",
       "fieldDescriptions": {
         "url": "The link exactly as it was sent.",
-        "status": "resolved: read. no_access: no connected account of the person can see it. not_found: the provider says it does not exist. unavailable: the provider did not answer in time. unrecognized: not a known kind of link.",
+        "status": "resolved: read. no_access: no connected account of the person can see it. not_found: the provider says it does not exist. unavailable: no usable answer just now, or this person asked too often. unrecognized: not a known kind of link.",
         "type": "Reference type; null for an unrecognized link.",
         "key": "Canonical name to send back in TaskCreate.references; null for an unrecognized link.",
         "label": "Short label for the chip, such as Issue #88.",

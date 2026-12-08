@@ -6,6 +6,7 @@ import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { withRunAttachmentSlots } from "../../apps/server/src/modules/workflow-adapter/step-context-inputs.ts";
+import { readRunReferences } from "../../apps/server/src/modules/work/task-references.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
   apiCall,
@@ -258,6 +259,22 @@ Deno.test("a run's first step is given the attached file versions it started wit
       "attachment-1",
       "attachment-2",
     ]);
+    const nearlyFull = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        withRunAttachmentSlots(transaction, {
+          organizationId: fixture.organizationId,
+          runId: run.id,
+          runStepId: crypto.randomUUID(),
+          modelStep: true,
+          versionIds: [versionId, versionId, versionId],
+          declared: Array.from(
+            { length: 31 },
+            (_, index) => ({ slot: `declared-${index}`, value: "declared" }),
+          ),
+        }),
+    );
+    assertEquals(nearlyFull.length, 32);
   }));
 
 Deno.test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>
@@ -456,9 +473,7 @@ Deno.test("a task's references reach the coding step as files and are named in i
       200,
     )).items;
     const run = await expectJson<{ id: string; workflowVersionId: string }>(
-      await startPresetRun(fixture, fixture, task, repository, {
-        extra: { attachmentVersionIds: [reference.versionId] },
-      }),
+      await startPresetRun(fixture, fixture, task, repository, {}),
       201,
     );
     const admitted = await admitPresetRun(fixture.pgDatabase, fixture, run);
@@ -479,6 +494,27 @@ Deno.test("a task's references reach the coding step as files and are named in i
       ),
       job.input,
     );
+
+    const { principalId } = (await fixture.pgDatabase.query<
+      { principalId: string }
+    >(
+      `update bakery.storage_entries entry set trashed_at = now()
+         from bakery.artifact_versions version
+        where version.id = $1 and entry.artifact_id = version.artifact_id
+       returning version.author_id as "principalId"`,
+      [reference.versionId],
+    )).rows[0];
+    const later = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        readRunReferences(transaction, {
+          organizationId: fixture.organizationId,
+          principalId,
+          context: {},
+        }, task.id),
+    );
+    assertEquals(later.files, []);
+    assert(later.notes?.includes("its file is not available"), later.notes!);
   }));
 
 Deno.test("the worker can read the file a reference was stored as (#1531)", () =>

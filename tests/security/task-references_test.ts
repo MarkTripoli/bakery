@@ -57,6 +57,10 @@ function referenceGitHub() {
         comments: 1,
       });
     }
+    if (path === "readme") {
+      return Response.json({ encoding: "base64", content: "!!!" });
+    }
+    if (path === "contents") return Response.json([]);
     if (path === "issues/88/comments") {
       return Response.json([{
         body: "It also happens on mobile.",
@@ -243,6 +247,35 @@ Deno.test("a task keeps what it referred to as files marked as outside content (
       (await referencesOf(fixture, during.id))[0].status,
       "unavailable",
     );
+    github.state.down = false;
+
+    const garbled = await expectBody<{ id: string }>(
+      await adminJson(
+        fixture,
+        "POST",
+        "/v1/tasks",
+        task(applicationId, [{ type: "github.repository", key: shared }]),
+      ),
+      201,
+    );
+    assertEquals(
+      (await referencesOf(fixture, garbled.id))[0].status,
+      "unavailable",
+    );
+
+    await fixture.pgDatabase.query(
+      `update public."rateLimit" set count = 100
+        where key like 'bakery:reference-reads:%'`,
+    );
+    const before = github.requests.length;
+    const throttled = await expectBody<{ items: Resolved[] }>(
+      await adminJson(fixture, "POST", "/v1/references/resolve", {
+        urls: [`https://github.com/${shared}/issues/88`],
+      }),
+      200,
+    );
+    assertEquals(throttled.items[0].status, "unavailable");
+    assertEquals(github.requests.length, before);
 
     for (
       const [references, code] of [

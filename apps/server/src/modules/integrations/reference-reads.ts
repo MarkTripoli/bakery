@@ -10,6 +10,7 @@ import {
   type PgTransactionClient,
   withPgTransaction,
 } from "../../platform/database.ts";
+import { spendRateLimitAttempt } from "../auth/adapters/rate-limit-postgres.ts";
 import { accessScopeClause } from "../auth/application/bindings.ts";
 import type {
   LocatedRepository,
@@ -43,6 +44,8 @@ const REFERENCE_PERMISSIONS: Readonly<
   },
   "github.repository": { metadata: "read", contents: "read" },
 };
+
+const READS_PER_PERSON = { max: 100, windowMs: 5 * 60_000 };
 
 type ResourceRow = {
   resourceId: string;
@@ -101,11 +104,12 @@ async function locate(
   transaction: PgTransactionClient,
   request: {
     organizationId: string;
+    principalId: string;
     fullName: string;
     scope: RepositoryScope;
   },
 ): Promise<LocatedRepository> {
-  const { organizationId, fullName, scope } = request;
+  const { organizationId, principalId, fullName, scope } = request;
   if (scope === "none") {
     return { kind: "no_access", reason: "repository_not_shared" };
   }
@@ -134,6 +138,7 @@ async function locate(
       kind: "readable",
       handle: {
         organizationId,
+        principalId,
         connectionId: row.connectionId,
         resourceId: row.resourceId,
         externalRepositoryId: row.externalId,
@@ -163,22 +168,19 @@ export type ReferenceReaderDependencies = Readonly<{
 
 function failureOf(error: unknown): ReferenceRead {
   if (error instanceof GitHubReadFailure) {
-    return {
-      kind: error.kind === "rejected" || error.kind === "forbidden"
-        ? "no_access"
-        : "unavailable",
-    };
+    return { kind: error.kind === "forbidden" ? "no_access" : "unavailable" };
   }
   if (error instanceof StandardError) {
     if (
       error.code === "STATE_CONFLICT" || error.code === "RESOURCE_NOT_FOUND"
     ) return { kind: "no_access" };
-    if (
-      error.code === "DEPENDENCY_UNAVAILABLE" ||
-      error.code === "DEPENDENCY_TIMEOUT"
-    ) return { kind: "unavailable" };
+    return { kind: "unavailable" };
   }
-  throw error;
+  console.warn(JSON.stringify({
+    event: "references.read_failed",
+    error: error instanceof Error ? error.name : "unknown",
+  }));
+  return { kind: "unavailable" };
 }
 
 export function createReferenceReader(
@@ -244,6 +246,7 @@ export function createReferenceReader(
     target: ReferenceTarget,
     detail: ReferenceDetail,
     token: string,
+    tokenFor: (type: ReferenceType) => Promise<string | null>,
     signal: AbortSignal,
   ): Promise<ReferenceRead> {
     const parts = parseReferenceKey(target);
@@ -280,6 +283,8 @@ export function createReferenceReader(
           await issueDocument(client, item, issue, withContent, signal),
         );
       }
+      const pullToken = await tokenFor("github.pull_request");
+      if (pullToken === null) return { kind: "no_access" };
       return await readWith(
         handle,
         {
@@ -291,7 +296,8 @@ export function createReferenceReader(
           ),
         },
         detail,
-        await mint(handle, "github.pull_request", signal) ?? token,
+        pullToken,
+        tokenFor,
         signal,
       );
     }
@@ -310,10 +316,26 @@ export function createReferenceReader(
     locate,
     async read(handle, target, detail, signal) {
       let token: string | null = null;
+      const tokenFor = async (type: ReferenceType) =>
+        token = await mint(handle, type, signal);
       try {
-        token = await mint(handle, target.type, signal);
-        if (token === null) return { kind: "no_access" };
-        return await readWith(handle, target, detail, token, signal);
+        const retryAfter = await spendRateLimitAttempt(
+          database,
+          `bakery:reference-reads:${handle.organizationId}:${handle.principalId}`,
+          READS_PER_PERSON,
+          Date.now(),
+        );
+        if (retryAfter !== undefined) return { kind: "unavailable" };
+        const first = await tokenFor(target.type);
+        if (first === null) return { kind: "no_access" };
+        return await readWith(
+          handle,
+          target,
+          detail,
+          first,
+          tokenFor,
+          signal,
+        );
       } catch (error) {
         if (token !== null) {
           forgetFailedToken(

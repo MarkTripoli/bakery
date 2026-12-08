@@ -1187,7 +1187,7 @@ export async function createRunCommand(
       : undefined);
   const references = await readRunReferences(
     transaction,
-    organizationId,
+    { organizationId, principalId, context },
     task.id,
   );
   const briefed = { ...task, referenceNotes: references.notes };

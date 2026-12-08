@@ -223,19 +223,22 @@ export async function withRunAttachmentSlots(
   if (!Array.isArray(options.versionIds) || options.versionIds.length === 0) {
     return options.declared;
   }
-  if (!options.modelStep) {
-    const earlierStepHadAJob = await transaction.query(
-      `select 1
-         from bakery.jobs job
-         join bakery.run_steps step
-           on step.organization_id = job.organization_id
-          and step.id = job.run_step_id
-        where step.organization_id = $1 and step.run_id = $2 and step.id <> $3
-        limit 1`,
-      [options.organizationId, options.runId, options.runStepId],
-    );
-    if (earlierStepHadAJob.rows.length > 0) return options.declared;
-  }
+  const earlierStepHadAJob = await transaction.query(
+    `select 1
+       from bakery.jobs job
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+      where step.organization_id = $1 and step.run_id = $2 and step.id <> $3
+      limit 1`,
+    [options.organizationId, options.runId, options.runStepId],
+  );
+  const firstJob = earlierStepHadAJob.rows.length === 0;
+  if (!firstJob && !options.modelStep) return options.declared;
+  const versionIds = firstJob ? options.versionIds : options.versionIds.slice(
+    0,
+    Math.max(0, MAX_STEP_CONTEXT_INPUTS - options.declared.length),
+  );
   const names = await transaction.query<{ id: string; name: string }>(
     `select version.id, entry.name
        from bakery.artifact_versions version
@@ -249,7 +252,7 @@ export async function withRunAttachmentSlots(
   const taken = new Set(options.declared.map((item) => item.slot));
   const slots = [...options.declared];
   let number = 0;
-  for (const versionId of options.versionIds) {
+  for (const versionId of versionIds) {
     do number++; while (taken.has(`attachment-${number}`));
     slots.push({
       slot: `attachment-${number}`,

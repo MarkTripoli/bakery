@@ -30,6 +30,17 @@ const oneLine = (value: string, max: number) =>
 
 const author = (user: { login: string } | null) => user?.login ?? "ghost";
 
+const NAME_MAX = 500;
+
+function fenced(language: string, text: string): string[] {
+  const longest = Math.max(
+    3,
+    ...Array.from(text.matchAll(/~+/g), ([run]) => run.length),
+  );
+  const fence = "~".repeat(longest + 1);
+  return [`${fence}${language}`, text, fence];
+}
+
 const section = (
   heading: string,
   text: string,
@@ -60,7 +71,9 @@ function comments(heading: string, found: Comments | null): string[] {
   for (const comment of found) {
     const place = comment.path === undefined
       ? ""
-      : ` on ${comment.path}${comment.line ? ` line ${comment.line}` : ""}`;
+      : ` on ${oneLine(comment.path, NAME_MAX)}${
+        comment.line ? ` line ${comment.line}` : ""
+      }`;
     lines.push(
       `### ${author(comment.user)}, ${comment.created_at}${place}`,
       "",
@@ -93,7 +106,7 @@ export async function issueDocument(
     ? []
     : await optional(client.issueComments(item, signal), signal);
   const labels = issue.labels.map((label) =>
-    typeof label === "string" ? label : label.name
+    oneLine(typeof label === "string" ? label : label.name, NAME_MAX)
   );
   return finished(issue.title, issue.state, [
     `Title: ${oneLine(issue.title, TITLE_MAX)}`,
@@ -120,7 +133,9 @@ function changedFiles(
   let room = REFERENCE_PATCHES_MAX;
   for (const file of files) {
     lines.push(
-      `### ${file.filename} (${file.status}, +${file.additions} -${file.deletions})`,
+      `### ${
+        oneLine(file.filename, NAME_MAX)
+      } (${file.status}, +${file.additions} -${file.deletions})`,
       "",
     );
     if (file.patch === undefined) {
@@ -133,7 +148,7 @@ function changedFiles(
       continue;
     }
     room -= size;
-    lines.push("~~~~diff", cut(file.patch, REFERENCE_PATCH_MAX), "~~~~", "");
+    lines.push(...fenced("diff", cut(file.patch, REFERENCE_PATCH_MAX)), "");
   }
   return lines;
 }
@@ -192,11 +207,10 @@ export async function repositoryDocument(
     "",
     ...section(
       "Top level",
-      entries === null
-        ? "This could not be read."
-        : entries.map((entry) =>
-          entry.type === "dir" ? `${entry.name}/` : entry.name
-        ).join("\n"),
+      entries === null ? "This could not be read." : entries.map((entry) => {
+        const name = oneLine(entry.name, NAME_MAX);
+        return entry.type === "dir" ? `${name}/` : name;
+      }).join("\n"),
     ),
     ...section(
       "README",

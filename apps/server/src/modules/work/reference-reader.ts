@@ -7,6 +7,7 @@ import type { AccessScope } from "../auth/application/bindings.ts";
 
 export type RepositoryHandle = Readonly<{
   organizationId: string;
+  principalId: string;
   connectionId: string;
   resourceId: string;
   externalRepositoryId: string;
@@ -39,6 +40,7 @@ export interface ReferenceReader {
     transaction: PgTransactionClient,
     request: Readonly<{
       organizationId: string;
+      principalId: string;
       fullName: string;
       scope: RepositoryScope;
     }>,
