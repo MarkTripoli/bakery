@@ -1,6 +1,7 @@
 import process from "node:process";
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { test } from "node:test";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const script = `${root}infra/railway/secrets-key.sh`;
@@ -66,7 +67,7 @@ const b64 = (bytes: number): string => {
   return btoa(String.fromCharCode(...data));
 };
 
-Deno.test("a valid 32-byte key becomes a 0600 file and the variable is unset", async () => {
+test("a valid 32-byte key becomes a 0600 file and the variable is unset", async () => {
   const key = b64(32);
   const result = await scenario({
     BAKERY_SECRETS_KEY_B64: key,
@@ -83,7 +84,7 @@ Deno.test("a valid 32-byte key becomes a 0600 file and the variable is unset", a
   assert(!result.stdout.includes(key) && !result.stderr.includes(key));
 });
 
-Deno.test("wrong lengths and non-base64 exit 78 without leaving or echoing anything", async () => {
+test("wrong lengths and non-base64 exit 78 without leaving or echoing anything", async () => {
   for (
     const value of [b64(31), b64(33), "@@@not-base64@@@", btoa("short")]
   ) {
@@ -100,7 +101,7 @@ Deno.test("wrong lengths and non-base64 exit 78 without leaving or echoing anyth
   }
 });
 
-Deno.test("a missing or malformed key id fails even for a valid key", async () => {
+test("a missing or malformed key id fails even for a valid key", async () => {
   for (const id of [undefined, "", "bad id", "a/b"]) {
     const result = await scenario({
       BAKERY_SECRETS_KEY_B64: b64(32),
@@ -111,7 +112,7 @@ Deno.test("a missing or malformed key id fails even for a valid key", async () =
   }
 });
 
-Deno.test("an unset or empty variable writes nothing and exports nothing", async () => {
+test("an unset or empty variable writes nothing and exports nothing", async () => {
   const cases: Record<string, string>[] = [{}, { BAKERY_SECRETS_KEY_B64: "" }];
   for (const environment of cases) {
     const result = await scenario({

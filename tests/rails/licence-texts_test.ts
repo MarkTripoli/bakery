@@ -1,5 +1,6 @@
 import { readFile, readdir, stat } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import { test } from "node:test";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
@@ -76,11 +77,11 @@ const permittedImport = (from: string, specifier: string): boolean => {
     permissive.some((name) => target.startsWith(`packages/${name}/`));
 };
 
-Deno.test("root LICENSE is the verbatim AGPL-3.0 text", async () => {
+test("root LICENSE is the verbatim AGPL-3.0 text", async () => {
   assertEquals(await sha256Hex(`${root}LICENSE`), agplSha256);
 });
 
-Deno.test("each permissive package carries the verbatim Apache-2.0 text", async () => {
+test("each permissive package carries the verbatim Apache-2.0 text", async () => {
   for (const name of permissive) {
     assertEquals(
       await sha256Hex(`${root}packages/${name}/LICENSE`),
@@ -90,7 +91,7 @@ Deno.test("each permissive package carries the verbatim Apache-2.0 text", async 
   }
 });
 
-Deno.test("every workspace manifest declares its license", async () => {
+test("every workspace manifest declares its license", async () => {
   for (const manifest of await workspaceManifests()) {
     const { license } = JSON.parse(
       await readFile(`${root}${manifest}`, "utf8"),
@@ -104,7 +105,7 @@ Deno.test("every workspace manifest declares its license", async () => {
   }
 });
 
-Deno.test("permissive packages import nothing under the AGPL", async () => {
+test("permissive packages import nothing under the AGPL", async () => {
   const refused: string[] = [];
   for (const name of permissive) {
     for await (const path of sources(`${root}packages/${name}`)) {
@@ -123,13 +124,13 @@ Deno.test("permissive packages import nothing under the AGPL", async () => {
   assertEquals(refused, []);
 });
 
-Deno.test("the repository carries one root licence file", async () => {
+test("the repository carries one root licence file", async () => {
   for (const path of ["LICENSE.md", "COPYING", "LICENCE"]) {
     assert(!await exists(`${root}${path}`), `${path} must not exist`);
   }
 });
 
-Deno.test("NOTICE names both licenses and the commercial contact", async () => {
+test("NOTICE names both licenses and the commercial contact", async () => {
   const notice = await readFile(`${root}NOTICE`, "utf8");
   assert(notice.includes('"LICENSE"'), "NOTICE must name the root LICENSE");
   assert(notice.includes("AGPL-3.0-only"));

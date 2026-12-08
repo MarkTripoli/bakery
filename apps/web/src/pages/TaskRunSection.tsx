@@ -233,6 +233,33 @@ function BlockedNotice(
   );
 }
 
+function PlacementNotice(
+  { reason }: { readonly reason: "no_machine_online" | "no_permitted_account" },
+) {
+  const { translate: t } = useI18n();
+  const navigate = useNavigate();
+  const message = reason === "no_permitted_account"
+    ? t("tasks.run.placement.noPermittedAccount", { machines: LINK_SLOT })
+    : t("tasks.run.placement.noMachineOnline", { machines: LINK_SLOT });
+  return (
+    <UI.Text>
+      {withLink(
+        message,
+        <UI.Link
+          variant="sentence"
+          href="/machines"
+          onClick={(event) => {
+            event.preventDefault();
+            void navigate({ to: "/machines" });
+          }}
+        >
+          {t("shell.navigation.machines")}
+        </UI.Link>,
+      )}
+    </UI.Text>
+  );
+}
+
 function runEnding(
   run: Readonly<{ status: string; seatLimitStop?: unknown }>,
   fileCheck: FileCheckLine | undefined,
@@ -328,6 +355,11 @@ export function TaskRunSection(
   const run = useQuery({
     ...runQueryOptions(api, scope, runId),
     enabled: enabled && scope.organizationId !== null,
+    refetchInterval: (query) =>
+      query.state.data?.status === "queued" ||
+        query.state.data?.status === "running"
+        ? 15_000
+        : false,
   });
   const validRun = !run.isError && run.data?.taskId === taskId;
   const activeRun = enabled && validRun;
@@ -1127,6 +1159,9 @@ export function TaskRunSection(
                     : t(`tasks.run.status.${run.data.status}`)}
                 </UI.Badge>
               )
+              : null}
+            {validRun && run.data?.placementReason
+              ? <PlacementNotice reason={run.data.placementReason} />
               : null}
             {seatWaitSentence}
             {validRun && run.data && run.data.status !== "blocked" &&

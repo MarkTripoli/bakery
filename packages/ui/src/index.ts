@@ -15,6 +15,8 @@ export * from "./organisms/WorkflowStageStrip.tsx";
 export * from "./molecules/PaneSection.tsx";
 export * from "./molecules/Panel.tsx";
 export * from "./molecules/PanelHead.tsx";
+export * from "./molecules/SidePanel.tsx";
+export type { PaneName, PaneSize } from "./foundations/pane-size.ts";
 export * from "./molecules/StepCard.tsx";
 export * from "./molecules/CanvasFrame.tsx";
 export * from "./molecules/OutlineList.tsx";

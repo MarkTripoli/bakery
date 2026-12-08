@@ -17,7 +17,9 @@ done
 [[ -n "$public_ip" && -n "$public_host" && -n "$acme_email" && -f "$deploy_public_key" ]] || exit 64
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes ca-certificates curl unzip git bubblewrap util-linux dbus-user-session uidmap docker.io docker-compose age sudo nftables python3
+DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes apparmor ca-certificates curl unzip git bubblewrap util-linux dbus-user-session uidmap docker.io docker-compose age sudo nftables python3
+install -m 0644 "$repo/infra/exec-boundary/apparmor/bakery-server" /etc/apparmor.d/bakery-server
+apparmor_parser -r -W /etc/apparmor.d/bakery-server
 systemctl enable --now docker
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT

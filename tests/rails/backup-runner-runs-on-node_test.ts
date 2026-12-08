@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { readFile, rm, writeFile, mkdtemp } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { test } from "node:test";
 
 const runtime = await readFile(
   new URL("../../scripts/deploy/runtime.sh", import.meta.url),
@@ -23,7 +24,7 @@ function execTokens(lines: string[]): string[] {
   return line.split(" ").map((token) => token.replace(/^"(.*)"$/, "$1"));
 }
 
-Deno.test("the backup runner runs on node --permission, not deno", () => {
+test("the backup runner runs on node --permission, not deno", () => {
   const lines = backupRunnerCase();
   const tokens = execTokens(lines);
   assertEquals(tokens.slice(0, 3), ["exec", "node", "--permission"]);
@@ -31,7 +32,7 @@ Deno.test("the backup runner runs on node --permission, not deno", () => {
   assert(!lines.some((line) => /\bdeno\b|DENO_DIR/.test(line)));
 });
 
-Deno.test("the backup runner reads and writes only what it did under deno", () => {
+test("the backup runner reads and writes only what it did under deno", () => {
   const tokens = execTokens(backupRunnerCase());
   const grants = (flag: string) =>
     tokens.filter((t) => t.startsWith(flag + "=")).map((t) =>
@@ -56,7 +57,7 @@ Deno.test("the backup runner reads and writes only what it did under deno", () =
   assert(!tokens.some((t) => t.startsWith("--allow-wasi")));
 });
 
-Deno.test("the backup runner stops with exit 69 before exec when node is missing", () => {
+test("the backup runner stops with exit 69 before exec when node is missing", () => {
   const lines = backupRunnerCase();
   const check = lines.findIndex((line) =>
     line ===
@@ -67,7 +68,7 @@ Deno.test("the backup runner stops with exit 69 before exec when node is missing
   assert(check < exec);
 });
 
-Deno.test("the backup runner resolves the release before granting reads under it", () => {
+test("the backup runner resolves the release before granting reads under it", () => {
   const lines = backupRunnerCase();
   const resolved = lines.indexOf('release=$(readlink -f "$root/background")');
   assert(resolved >= 0);
@@ -99,7 +100,7 @@ async function versionGate(nodeMajor: string): Promise<number> {
   }
 }
 
-Deno.test("the backup runner refuses a Node older than 24 with exit 69", async () => {
+test("the backup runner refuses a Node older than 24 with exit 69", async () => {
   assertEquals(await versionGate("22"), 69);
   assertEquals(await versionGate("garbage"), 69);
   assertEquals(await versionGate("24"), 0);
