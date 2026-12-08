@@ -215,6 +215,7 @@ export async function withRunAttachmentSlots(
     organizationId: string;
     runId: string;
     runStepId: string;
+    modelStep: boolean;
     versionIds: unknown;
     declared: readonly StepSlot[];
   },
@@ -222,17 +223,19 @@ export async function withRunAttachmentSlots(
   if (!Array.isArray(options.versionIds) || options.versionIds.length === 0) {
     return options.declared;
   }
-  const earlierStepHadAJob = await transaction.query(
-    `select 1
-       from bakery.jobs job
-       join bakery.run_steps step
-         on step.organization_id = job.organization_id
-        and step.id = job.run_step_id
-      where step.organization_id = $1 and step.run_id = $2 and step.id <> $3
-      limit 1`,
-    [options.organizationId, options.runId, options.runStepId],
-  );
-  if (earlierStepHadAJob.rows.length > 0) return options.declared;
+  if (!options.modelStep) {
+    const earlierStepHadAJob = await transaction.query(
+      `select 1
+         from bakery.jobs job
+         join bakery.run_steps step
+           on step.organization_id = job.organization_id
+          and step.id = job.run_step_id
+        where step.organization_id = $1 and step.run_id = $2 and step.id <> $3
+        limit 1`,
+      [options.organizationId, options.runId, options.runStepId],
+    );
+    if (earlierStepHadAJob.rows.length > 0) return options.declared;
+  }
   const names = await transaction.query<{ id: string; name: string }>(
     `select version.id, entry.name
        from bakery.artifact_versions version

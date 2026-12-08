@@ -177,19 +177,14 @@ export type ApprovedPlanForInstructions = Readonly<{
   >[];
 }>;
 
-/**
- * Deterministic implement-step instructions: the task title and description,
- * then the approved plan when one exists. Output never exceeds
- * `IMPLEMENT_INSTRUCTIONS_MAX_LENGTH` UTF-16 code units; a longer text is cut
- * on a code point boundary (never inside a surrogate pair) and ends with a
- * fixed marker.
- */
 export function renderImplementInstructions(input: {
   title: string;
   description: string;
+  referenceNotes?: string | null;
   approvedPlan?: ApprovedPlanForInstructions | null;
 }): string {
   const lines = [`Task: ${input.title}`];
+  if (input.referenceNotes) lines.push("", input.referenceNotes);
   if (input.description.length > 0) lines.push("", input.description);
   const plan = input.approvedPlan;
   if (plan) {

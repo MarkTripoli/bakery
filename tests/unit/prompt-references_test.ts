@@ -1,0 +1,154 @@
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  matchReferenceUrl,
+  referenceHref,
+  referenceLabel,
+} from "../../packages/contracts/src/references.ts";
+import { createGitHubReferenceClient } from "../../apps/server/src/modules/integrations/github-reference-client.ts";
+import {
+  pullRequestDocument,
+  repositoryDocument,
+} from "../../apps/server/src/modules/integrations/reference-documents.ts";
+
+Deno.test("only GitHub issue, pull request and repository links are references (#1531)", () => {
+  const matched = (url: string) => {
+    const target = matchReferenceUrl(url);
+    return target && [referenceLabel(target), referenceHref(target)];
+  };
+  assertEquals(
+    matched("https://github.com/acme/storefront/issues/88#issuecomment-1"),
+    ["Issue #88", "https://github.com/acme/storefront/issues/88"],
+  );
+  assertEquals(
+    matched("https://www.github.com/acme/storefront/pull/219/files?w=1"),
+    ["Pull request #219", "https://github.com/acme/storefront/pull/219"],
+  );
+  assertEquals(matched(" https://github.com/acme/storefront.git "), [
+    "acme/storefront",
+    "https://github.com/acme/storefront",
+  ]);
+  for (
+    const url of [
+      "https://gitlab.com/acme/storefront/issues/88",
+      "https://github.com.evil.test/acme/storefront",
+      "https://user@github.com/acme/storefront",
+      "https://github.com:8443/acme/storefront",
+      "ftp://github.com/acme/storefront",
+      "https://github.com/acme",
+      "https://github.com/settings/profile",
+      "https://github.com/acme/..",
+      "https://github.com/acme/storefront/issues",
+      "https://github.com/acme/storefront/issues/0",
+      "https://github.com/acme/storefront/wiki",
+      "not a link",
+    ]
+  ) assertEquals(matchReferenceUrl(url), null, url);
+});
+
+function github(routes: Record<string, unknown>) {
+  const requested: string[] = [];
+  const client = createGitHubReferenceClient(
+    ((input: string | URL | Request) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      requested.push(url.pathname);
+      const body = routes[url.pathname];
+      return Promise.resolve(
+        body === undefined
+          ? new Response("{}", { status: 404 })
+          : Response.json(body),
+      );
+    }) as typeof fetch,
+  );
+  return { client, requested };
+}
+
+const repository = { token: "t", fullName: "acme/storefront" };
+const signal = new AbortController().signal;
+
+Deno.test("a pull request reference carries its diff, reviews and conversation (#1531)", async () => {
+  const { client } = github({
+    "/repos/acme/storefront/pulls/219": {
+      title: "Keep the coupon",
+      state: "closed",
+      merged: true,
+      body: "Fixes it.",
+      user: { login: "author" },
+      base: { ref: "main" },
+      head: { ref: "fix/coupon", sha: "abc123" },
+      changed_files: 2,
+    },
+    "/repos/acme/storefront/pulls/219/files": [
+      {
+        filename: "cart.ts",
+        status: "modified",
+        additions: 1,
+        deletions: 1,
+        patch: "-drop\n+keep",
+      },
+      {
+        filename: "logo.png",
+        status: "added",
+        additions: 0,
+        deletions: 0,
+      },
+    ],
+    "/repos/acme/storefront/pulls/219/comments": [{
+      body: "Name this.",
+      user: null,
+      created_at: "2026-12-01T10:00:00Z",
+      path: "cart.ts",
+      line: 4,
+    }],
+  });
+  const found = await pullRequestDocument(
+    client,
+    { ...repository, number: 219 },
+    true,
+    signal,
+  );
+  assert(found);
+  assertEquals([found.title, found.state], ["Keep the coupon", "merged"]);
+  for (
+    const part of [
+      "Branches: fix/coupon into main",
+      "+keep",
+      "No diff is available for this file.",
+      "### ghost, 2026-12-01T10:00:00Z on cart.ts line 4",
+      "## Conversation\n\nThese could not be read.",
+    ]
+  ) assertStringIncludes(found.document, part);
+});
+
+Deno.test("a repository reference is a summary, and a label needs only one read (#1531)", async () => {
+  const routes = {
+    "/repos/acme/storefront": {
+      id: 1,
+      description: "The shop",
+      default_branch: "main",
+      language: "TypeScript",
+    },
+    "/repos/acme/storefront/readme": {
+      encoding: "base64",
+      content: btoa("# Storefront"),
+    },
+    "/repos/acme/storefront/contents": [
+      { name: "apps", type: "dir" },
+      { name: "README.md", type: "file" },
+    ],
+  };
+  const full = github(routes);
+  const found = await repositoryDocument(
+    full.client,
+    repository,
+    true,
+    signal,
+  );
+  assert(found);
+  assertStringIncludes(found.document, "apps/\nREADME.md");
+  assertStringIncludes(found.document, "# Storefront");
+  assertStringIncludes(found.document, "is not checked out");
+
+  const label = github(routes);
+  await repositoryDocument(label.client, repository, false, signal);
+  assertEquals(label.requested, ["/repos/acme/storefront"]);
+});

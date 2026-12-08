@@ -132,6 +132,7 @@ export async function openAuthFixture(options: {
   databaseConfig?: ReturnType<typeof readTestDatabaseConfig>;
   secretsKey?: Parameters<typeof createApp>[0]["config"]["secretsKey"];
   secretsFetch?: typeof fetch;
+  referenceFetch?: typeof fetch;
   /** GitHub App API port; tests pass the fake from fake-github-app.ts. */
   githubAppClient?: Parameters<typeof createApp>[0]["githubAppClient"];
   oauth2Fetch?: Parameters<typeof createApp>[0]["oauth2Fetch"];
@@ -287,6 +288,7 @@ export async function openAuthFixture(options: {
       eventsSocket: options.eventsSocket,
       collaborationSocket: options.collaborationSocket,
       secretsFetch: options.secretsFetch,
+      referenceFetch: options.referenceFetch,
       githubAppClient: options.githubAppClient,
       oauth2Fetch: options.oauth2Fetch,
       telemetry: options.telemetry,

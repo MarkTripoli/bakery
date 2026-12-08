@@ -4780,6 +4780,15 @@
           "type": "TaskTargetRequest",
           "required": false,
           "description": "A file this task is asked to change. The caller must be able to edit it; a run then starts from the chosen version and needs a workflow that publishes after an approval."
+        },
+        {
+          "name": "references",
+          "type": "TaskReferenceRequest[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 10
+          },
+          "description": "Things the description refers to. Entry n (counting from 1) is the one the description marks as [ref:n]. Bakery reads each now, with the creator's access, and gives it to the task's runs as a file. One that cannot be read never blocks the task: its file holds only the address. Only a person may send references."
         }
       ],
       "description": "Creates a new task, the top-level unit of user-visible work and optionally a parent epic, under a Bakery application."
@@ -17263,6 +17272,49 @@
         }
       ],
       "description": "The size and minimized state the member chose for one side panel."
+    },
+    "ReferenceResolve": {
+      "fields": [
+        {
+          "name": "urls",
+          "type": "string[]",
+          "required": true,
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "description": "Links to turn into reference labels, as pasted. A link of no known kind is answered as unrecognized and is never fetched."
+        }
+      ],
+      "rules": [
+        "Reads only through the organization's connected providers, never the link itself. A person sees only repositories their own access covers. It writes nothing and needs no idempotency header."
+      ],
+      "description": "Asks what pasted links refer to, for the person asking."
+    },
+    "TaskReferenceRequest": {
+      "fields": [
+        {
+          "name": "type",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "github.issue",
+            "github.pull_request",
+            "github.repository"
+          ],
+          "description": "Kind of thing referred to."
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 200
+          },
+          "description": "Canonical name of the thing as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository."
+        }
+      ],
+      "description": "One thing a new task refers to."
     }
   },
   "projections": {
@@ -44007,6 +44059,123 @@
         "minimized": "Whether the panel is saved as minimized."
       },
       "description": "One side panel's saved width and minimized state."
+    },
+    "ResolvedReference": {
+      "fields": [
+        "url",
+        "status",
+        "type",
+        "key",
+        "label",
+        "href",
+        "title",
+        "state",
+        "reason"
+      ],
+      "fieldTypes": {
+        "url": "string",
+        "status": "enum(resolved|no_access|not_found|unavailable|unrecognized)",
+        "type": "string|null",
+        "key": "string|null",
+        "label": "string|null",
+        "href": "string|null",
+        "title": "string|null",
+        "state": "string|null",
+        "reason": "enum(not_connected|repository_not_shared)|null"
+      },
+      "nullableFields": [
+        "type",
+        "key",
+        "label",
+        "href",
+        "title",
+        "state",
+        "reason"
+      ],
+      "description": "What one pasted link refers to.",
+      "fieldDescriptions": {
+        "url": "The link exactly as it was sent.",
+        "status": "resolved: read. no_access: no connected account of the person can see it. not_found: the provider says it does not exist. unavailable: the provider did not answer in time. unrecognized: not a known kind of link.",
+        "type": "Reference type; null for an unrecognized link.",
+        "key": "Canonical name to send back in TaskCreate.references; null for an unrecognized link.",
+        "label": "Short label for the chip, such as Issue #88.",
+        "href": "Where the chip opens.",
+        "title": "Title read from the provider; only for a resolved reference.",
+        "state": "State read from the provider, such as open, closed, merged or draft.",
+        "reason": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
+      }
+    },
+    "ReferenceResolution": {
+      "fields": [
+        "items"
+      ],
+      "fieldTypes": {
+        "items": "ResolvedReference[]"
+      },
+      "nullableFields": [],
+      "description": "The answers for the links sent.",
+      "fieldDescriptions": {
+        "items": "One answer per link, in the order sent."
+      }
+    },
+    "TaskReference": {
+      "fields": [
+        "position",
+        "type",
+        "key",
+        "label",
+        "href",
+        "status",
+        "title",
+        "state",
+        "fetchedAt",
+        "artifactId",
+        "versionId"
+      ],
+      "fieldTypes": {
+        "position": "integer",
+        "type": "enum(github.issue|github.pull_request|github.repository)",
+        "key": "string",
+        "label": "string",
+        "href": "string",
+        "status": "enum(read|no_access|not_found|unavailable)",
+        "title": "string|null",
+        "state": "string|null",
+        "fetchedAt": "timestamp",
+        "artifactId": "uuid",
+        "versionId": "uuid"
+      },
+      "nullableFields": [
+        "title",
+        "state"
+      ],
+      "description": "One thing a task refers to, with what Bakery read.",
+      "fieldDescriptions": {
+        "position": "The n of [ref:n] in the task description.",
+        "type": "Kind of thing referred to.",
+        "key": "Canonical name of the thing.",
+        "label": "Short label for the chip.",
+        "href": "Where the chip opens.",
+        "status": "Whether the content was read when the task was created.",
+        "title": "Title at the time it was read.",
+        "state": "State at the time it was read.",
+        "fetchedAt": "When Bakery read it.",
+        "artifactId": "The task file holding what the agent is given.",
+        "versionId": "The exact version of that file."
+      }
+    },
+    "TaskReferenceList": {
+      "fields": [
+        "items"
+      ],
+      "fieldTypes": {
+        "items": "TaskReference[]"
+      },
+      "nullableFields": [],
+      "description": "Everything a task refers to.",
+      "fieldDescriptions": {
+        "items": "The task's references in position order, at most 10."
+      }
     }
   },
   "pageEnvelope": {

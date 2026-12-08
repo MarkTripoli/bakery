@@ -663,6 +663,49 @@
     },
     {
       "group": "Work",
+      "method": "POST",
+      "path": "/v1/references/resolve",
+      "action": "references.resolve",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "ReferenceResolve",
+      "output": "ReferenceResolution",
+      "event": "",
+      "mcp": "bakery_references_resolve",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/references",
+      "action": "taskReferences.list",
+      "access": "Developer",
+      "permission": "task:read",
+      "input": "IdPath",
+      "output": "TaskReferenceList",
+      "event": "",
+      "mcp": "bakery_taskReferences_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
       "method": "GET",
       "path": "/v1/tasks/{id}/target",
       "action": "taskTargets.get",
@@ -16572,6 +16615,8 @@
     "taskDependencies.delete",
     "taskTargets.get",
     "taskTargets.save",
+    "references.resolve",
+    "taskReferences.list",
     "runs.create",
     "runs.list",
     "runs.get",
@@ -19079,6 +19124,116 @@
                   "$ref": "#/components/schemas/TaskUpdate"
                 }
               }
+            }
+          }
+        }
+      },
+      "/v1/references/resolve": {
+        "post": {
+          "operationId": "references.resolve",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ReferenceResolution"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceResolve"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/tasks/{id}/references": {
+        "get": {
+          "operationId": "taskReferences.list",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TaskReferenceList"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "500": {
+              "description": "Internal server error."
             }
           }
         }
@@ -70672,6 +70827,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "references.resolve",
+                "taskReferences.list",
                 "taskTargets.get",
                 "taskTargets.save",
                 "tasks.create",
@@ -75003,6 +75160,36 @@
                 "baseVersionId"
               ],
               "additionalProperties": false
+            },
+            "references": {
+              "description": "Things the description refers to. Entry n (counting from 1) is the one the description marks as [ref:n]. Bakery reads each now, with the creator's access, and gives it to the task's runs as a file. One that cannot be read never blocks the task: its file holds only the address. Only a person may send references. TaskCreate.references must contain at most 10 items.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "github.issue",
+                      "github.pull_request",
+                      "github.repository"
+                    ],
+                    "description": "Kind of thing referred to."
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Canonical name of the thing as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. TaskReferenceRequest.key must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "type",
+                  "key"
+                ],
+                "additionalProperties": false,
+                "description": "Things the description refers to. Entry n (counting from 1) is the one the description marks as [ref:n]. Bakery reads each now, with the creator's access, and gives it to the task's runs as a file. One that cannot be read never blocks the task: its file holds only the address. Only a person may send references. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -100673,6 +100860,54 @@
           ],
           "additionalProperties": false,
           "description": "The size and minimized state the member chose for one side panel."
+        },
+        "ReferenceResolve": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "urls": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Links to turn into reference labels, as pasted. A link of no known kind is answered as unrecognized and is never fetched. Each array item follows this format."
+              },
+              "description": "Links to turn into reference labels, as pasted. A link of no known kind is answered as unrecognized and is never fetched. ReferenceResolve.urls must contain at least 1 items. ReferenceResolve.urls must contain at most 20 items."
+            }
+          },
+          "required": [
+            "urls"
+          ],
+          "additionalProperties": false,
+          "description": "Asks what pasted links refer to, for the person asking."
+        },
+        "TaskReferenceRequest": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "github.issue",
+                "github.pull_request",
+                "github.repository"
+              ],
+              "description": "Kind of thing referred to."
+            },
+            "key": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Canonical name of the thing as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. TaskReferenceRequest.key must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "type",
+            "key"
+          ],
+          "additionalProperties": false,
+          "description": "One thing a new task refers to."
         },
         "applications": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -127252,6 +127487,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "references.resolve",
+                "taskReferences.list",
                 "taskTargets.get",
                 "taskTargets.save",
                 "tasks.create",
@@ -128015,6 +128252,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "references.resolve",
+                "taskReferences.list",
                 "taskTargets.get",
                 "taskTargets.save",
                 "tasks.create",
@@ -128778,6 +129017,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "references.resolve",
+                "taskReferences.list",
                 "taskTargets.get",
                 "taskTargets.save",
                 "tasks.create",
@@ -178388,6 +178629,8 @@
                       "repositoryObservations.get",
                       "tasks.list",
                       "tasks.get",
+                      "references.resolve",
+                      "taskReferences.list",
                       "taskTargets.get",
                       "taskTargets.save",
                       "tasks.create",
@@ -325503,6 +325746,520 @@
           "additionalProperties": false,
           "description": "One side panel's saved width and minimized state."
         },
+        "ResolvedReference": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The link exactly as it was sent."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "resolved",
+                "no_access",
+                "not_found",
+                "unavailable",
+                "unrecognized"
+              ],
+              "description": "resolved: read. no_access: no connected account of the person can see it. not_found: the provider says it does not exist. unavailable: the provider did not answer in time. unrecognized: not a known kind of link."
+            },
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Reference type; null for an unrecognized link."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ResolvedReference.type may be null in this transport value."
+            },
+            "key": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Canonical name to send back in TaskCreate.references; null for an unrecognized link."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ResolvedReference.key may be null in this transport value."
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Short label for the chip, such as Issue #88."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ResolvedReference.label may be null in this transport value."
+            },
+            "href": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Where the chip opens."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ResolvedReference.href may be null in this transport value."
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Title read from the provider; only for a resolved reference."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ResolvedReference.title may be null in this transport value."
+            },
+            "state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "State read from the provider, such as open, closed, merged or draft."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ResolvedReference.state may be null in this transport value."
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "not_connected",
+                    "repository_not_shared"
+                  ],
+                  "description": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ResolvedReference.reason may be null in this transport value."
+            }
+          },
+          "required": [
+            "url",
+            "status",
+            "type",
+            "key",
+            "label",
+            "href",
+            "title",
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "What one pasted link refers to."
+        },
+        "ReferenceResolution": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The link exactly as it was sent."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "resolved",
+                      "no_access",
+                      "not_found",
+                      "unavailable",
+                      "unrecognized"
+                    ],
+                    "description": "resolved: read. no_access: no connected account of the person can see it. not_found: the provider says it does not exist. unavailable: the provider did not answer in time. unrecognized: not a known kind of link."
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Reference type; null for an unrecognized link."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ResolvedReference.type may be null in this transport value."
+                  },
+                  "key": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Canonical name to send back in TaskCreate.references; null for an unrecognized link."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ResolvedReference.key may be null in this transport value."
+                  },
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Short label for the chip, such as Issue #88."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ResolvedReference.label may be null in this transport value."
+                  },
+                  "href": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Where the chip opens."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ResolvedReference.href may be null in this transport value."
+                  },
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Title read from the provider; only for a resolved reference."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ResolvedReference.title may be null in this transport value."
+                  },
+                  "state": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "State read from the provider, such as open, closed, merged or draft."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ResolvedReference.state may be null in this transport value."
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "not_connected",
+                          "repository_not_shared"
+                        ],
+                        "description": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ResolvedReference.reason may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "url",
+                  "status",
+                  "type",
+                  "key",
+                  "label",
+                  "href",
+                  "title",
+                  "state",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "description": "One answer per link, in the order sent. Each array item follows this format."
+              },
+              "description": "One answer per link, in the order sent."
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false,
+          "description": "The answers for the links sent."
+        },
+        "TaskReference": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "position": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "The n of [ref:n] in the task description."
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "github.issue",
+                "github.pull_request",
+                "github.repository"
+              ],
+              "description": "Kind of thing referred to."
+            },
+            "key": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Canonical name of the thing."
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Short label for the chip."
+            },
+            "href": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Where the chip opens."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "read",
+                "no_access",
+                "not_found",
+                "unavailable"
+              ],
+              "description": "Whether the content was read when the task was created."
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Title at the time it was read."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskReference.title may be null in this transport value."
+            },
+            "state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "State at the time it was read."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskReference.state may be null in this transport value."
+            },
+            "fetchedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When Bakery read it."
+            },
+            "artifactId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task file holding what the agent is given."
+            },
+            "versionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The exact version of that file."
+            }
+          },
+          "required": [
+            "position",
+            "type",
+            "key",
+            "label",
+            "href",
+            "status",
+            "title",
+            "state",
+            "fetchedAt",
+            "artifactId",
+            "versionId"
+          ],
+          "additionalProperties": false,
+          "description": "One thing a task refers to, with what Bakery read."
+        },
+        "TaskReferenceList": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The n of [ref:n] in the task description."
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "github.issue",
+                      "github.pull_request",
+                      "github.repository"
+                    ],
+                    "description": "Kind of thing referred to."
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Canonical name of the thing."
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Short label for the chip."
+                  },
+                  "href": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Where the chip opens."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "read",
+                      "no_access",
+                      "not_found",
+                      "unavailable"
+                    ],
+                    "description": "Whether the content was read when the task was created."
+                  },
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Title at the time it was read."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "TaskReference.title may be null in this transport value."
+                  },
+                  "state": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "State at the time it was read."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "TaskReference.state may be null in this transport value."
+                  },
+                  "fetchedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When Bakery read it."
+                  },
+                  "artifactId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task file holding what the agent is given."
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The exact version of that file."
+                  }
+                },
+                "required": [
+                  "position",
+                  "type",
+                  "key",
+                  "label",
+                  "href",
+                  "status",
+                  "title",
+                  "state",
+                  "fetchedAt",
+                  "artifactId",
+                  "versionId"
+                ],
+                "additionalProperties": false,
+                "description": "The task's references in position order, at most 10. Each array item follows this format."
+              },
+              "description": "The task's references in position order, at most 10."
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false,
+          "description": "Everything a task refers to."
+        },
         "ArtifactOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -335376,6 +336133,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "references.resolve",
+            "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
             "tasks.create",
@@ -339713,6 +340472,36 @@
             "baseVersionId"
           ],
           "additionalProperties": false
+        },
+        "references": {
+          "description": "Things the description refers to. Entry n (counting from 1) is the one the description marks as [ref:n]. Bakery reads each now, with the creator's access, and gives it to the task's runs as a file. One that cannot be read never blocks the task: its file holds only the address. Only a person may send references. TaskCreate.references must contain at most 10 items.",
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "github.issue",
+                  "github.pull_request",
+                  "github.repository"
+                ],
+                "description": "Kind of thing referred to."
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Canonical name of the thing as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. TaskReferenceRequest.key must contain at most 200 characters."
+              }
+            },
+            "required": [
+              "type",
+              "key"
+            ],
+            "additionalProperties": false,
+            "description": "Things the description refers to. Entry n (counting from 1) is the one the description marks as [ref:n]. Bakery reads each now, with the creator's access, and gives it to the task's runs as a file. One that cannot be read never blocks the task: its file holds only the address. Only a person may send references. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -365471,6 +366260,54 @@
       ],
       "additionalProperties": false,
       "description": "The size and minimized state the member chose for one side panel."
+    },
+    "ReferenceResolve": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "urls": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Links to turn into reference labels, as pasted. A link of no known kind is answered as unrecognized and is never fetched. Each array item follows this format."
+          },
+          "description": "Links to turn into reference labels, as pasted. A link of no known kind is answered as unrecognized and is never fetched. ReferenceResolve.urls must contain at least 1 items. ReferenceResolve.urls must contain at most 20 items."
+        }
+      },
+      "required": [
+        "urls"
+      ],
+      "additionalProperties": false,
+      "description": "Asks what pasted links refer to, for the person asking."
+    },
+    "TaskReferenceRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "github.issue",
+            "github.pull_request",
+            "github.repository"
+          ],
+          "description": "Kind of thing referred to."
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Canonical name of the thing as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. TaskReferenceRequest.key must contain at most 200 characters."
+        }
+      },
+      "required": [
+        "type",
+        "key"
+      ],
+      "additionalProperties": false,
+      "description": "One thing a new task refers to."
     },
     "applications": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -392144,6 +392981,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "references.resolve",
+            "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
             "tasks.create",
@@ -392907,6 +393746,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "references.resolve",
+            "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
             "tasks.create",
@@ -393670,6 +394511,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "references.resolve",
+            "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
             "tasks.create",
@@ -443430,6 +444273,8 @@
                   "repositoryObservations.get",
                   "tasks.list",
                   "tasks.get",
+                  "references.resolve",
+                  "taskReferences.list",
                   "taskTargets.get",
                   "taskTargets.save",
                   "tasks.create",
@@ -590738,6 +591583,520 @@
       ],
       "additionalProperties": false,
       "description": "One side panel's saved width and minimized state."
+    },
+    "ResolvedReference": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The link exactly as it was sent."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "resolved",
+            "no_access",
+            "not_found",
+            "unavailable",
+            "unrecognized"
+          ],
+          "description": "resolved: read. no_access: no connected account of the person can see it. not_found: the provider says it does not exist. unavailable: the provider did not answer in time. unrecognized: not a known kind of link."
+        },
+        "type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Reference type; null for an unrecognized link."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "ResolvedReference.type may be null in this transport value."
+        },
+        "key": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Canonical name to send back in TaskCreate.references; null for an unrecognized link."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "ResolvedReference.key may be null in this transport value."
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Short label for the chip, such as Issue #88."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "ResolvedReference.label may be null in this transport value."
+        },
+        "href": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Where the chip opens."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "ResolvedReference.href may be null in this transport value."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Title read from the provider; only for a resolved reference."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "ResolvedReference.title may be null in this transport value."
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "State read from the provider, such as open, closed, merged or draft."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "ResolvedReference.state may be null in this transport value."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "not_connected",
+                "repository_not_shared"
+              ],
+              "description": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "ResolvedReference.reason may be null in this transport value."
+        }
+      },
+      "required": [
+        "url",
+        "status",
+        "type",
+        "key",
+        "label",
+        "href",
+        "title",
+        "state",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "What one pasted link refers to."
+    },
+    "ReferenceResolution": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The link exactly as it was sent."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "resolved",
+                  "no_access",
+                  "not_found",
+                  "unavailable",
+                  "unrecognized"
+                ],
+                "description": "resolved: read. no_access: no connected account of the person can see it. not_found: the provider says it does not exist. unavailable: the provider did not answer in time. unrecognized: not a known kind of link."
+              },
+              "type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Reference type; null for an unrecognized link."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ResolvedReference.type may be null in this transport value."
+              },
+              "key": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Canonical name to send back in TaskCreate.references; null for an unrecognized link."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ResolvedReference.key may be null in this transport value."
+              },
+              "label": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Short label for the chip, such as Issue #88."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ResolvedReference.label may be null in this transport value."
+              },
+              "href": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Where the chip opens."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ResolvedReference.href may be null in this transport value."
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Title read from the provider; only for a resolved reference."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ResolvedReference.title may be null in this transport value."
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "State read from the provider, such as open, closed, merged or draft."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ResolvedReference.state may be null in this transport value."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "not_connected",
+                      "repository_not_shared"
+                    ],
+                    "description": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ResolvedReference.reason may be null in this transport value."
+              }
+            },
+            "required": [
+              "url",
+              "status",
+              "type",
+              "key",
+              "label",
+              "href",
+              "title",
+              "state",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "description": "One answer per link, in the order sent. Each array item follows this format."
+          },
+          "description": "One answer per link, in the order sent."
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "The answers for the links sent."
+    },
+    "TaskReference": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The n of [ref:n] in the task description."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "github.issue",
+            "github.pull_request",
+            "github.repository"
+          ],
+          "description": "Kind of thing referred to."
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Canonical name of the thing."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Short label for the chip."
+        },
+        "href": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Where the chip opens."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "read",
+            "no_access",
+            "not_found",
+            "unavailable"
+          ],
+          "description": "Whether the content was read when the task was created."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Title at the time it was read."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskReference.title may be null in this transport value."
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "State at the time it was read."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskReference.state may be null in this transport value."
+        },
+        "fetchedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "When Bakery read it."
+        },
+        "artifactId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The task file holding what the agent is given."
+        },
+        "versionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The exact version of that file."
+        }
+      },
+      "required": [
+        "position",
+        "type",
+        "key",
+        "label",
+        "href",
+        "status",
+        "title",
+        "state",
+        "fetchedAt",
+        "artifactId",
+        "versionId"
+      ],
+      "additionalProperties": false,
+      "description": "One thing a task refers to, with what Bakery read."
+    },
+    "TaskReferenceList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The n of [ref:n] in the task description."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "github.issue",
+                  "github.pull_request",
+                  "github.repository"
+                ],
+                "description": "Kind of thing referred to."
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Canonical name of the thing."
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Short label for the chip."
+              },
+              "href": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Where the chip opens."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "no_access",
+                  "not_found",
+                  "unavailable"
+                ],
+                "description": "Whether the content was read when the task was created."
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Title at the time it was read."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskReference.title may be null in this transport value."
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "State at the time it was read."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskReference.state may be null in this transport value."
+              },
+              "fetchedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When Bakery read it."
+              },
+              "artifactId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The task file holding what the agent is given."
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The exact version of that file."
+              }
+            },
+            "required": [
+              "position",
+              "type",
+              "key",
+              "label",
+              "href",
+              "status",
+              "title",
+              "state",
+              "fetchedAt",
+              "artifactId",
+              "versionId"
+            ],
+            "additionalProperties": false,
+            "description": "The task's references in position order, at most 10. Each array item follows this format."
+          },
+          "description": "The task's references in position order, at most 10."
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "Everything a task refers to."
     },
     "ArtifactOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

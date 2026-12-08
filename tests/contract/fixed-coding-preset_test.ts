@@ -98,6 +98,8 @@ Deno.test("workflowPresets.list is a Developer read route with the generated que
     deleteDependency: () => null as never,
     targetGet: () => null as never,
     targetSave: () => null as never,
+    referencesResolve: () => null as never,
+    referencesList: () => null as never,
     runsCreate: () => null as never,
     runsList: () => null as never,
     runsGet: () => null as never,

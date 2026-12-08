@@ -69,6 +69,18 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.TaskTarget>
     | Promise<z.output<typeof contractSchemas.TaskTarget>>;
+  referencesResolve: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.ReferenceResolve>,
+  ) =>
+    | z.output<typeof contractSchemas.ReferenceResolution>
+    | Promise<z.output<typeof contractSchemas.ReferenceResolution>>;
+  referencesList: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.TaskReferenceList>
+    | Promise<z.output<typeof contractSchemas.TaskReferenceList>>;
   runsCreate: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.RunCreate>,
@@ -219,6 +231,25 @@ export function createTaskActionRegistry(
     successStatus: 200,
     policy: commandPolicy,
     handler: handlers.targetSave,
+  });
+  registry.register({
+    name: TaskImplementedAction.ReferencesResolve,
+    method: HttpMethod.Post,
+    path: "/v1/references/resolve",
+    input: contractSchemas.ReferenceResolve,
+    output: contractSchemas.ReferenceResolution,
+    successStatus: 200,
+    policy,
+    handler: handlers.referencesResolve,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskReferencesList,
+    method: HttpMethod.Get,
+    path: "/v1/tasks/:id/references",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.TaskReferenceList,
+    policy,
+    handler: handlers.referencesList,
   });
   registry.register({
     name: TaskImplementedAction.RunsCreate,
