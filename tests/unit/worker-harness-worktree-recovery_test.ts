@@ -345,15 +345,18 @@ test("the restore marker exists while a run is live and is gone after an abort",
   const executor = codexWithState(scratch.dir, executable, stateDir);
   await executor.initialize!();
   const controller = new AbortController();
-  const running = executor.execute(
-    await assignment(scratch.dir),
-    controller.signal,
-  );
+  const claimed = await assignment(scratch.dir);
+  const running = executor.execute(claimed, controller.signal);
   await waitFor(() => exists(`${scratch.dir}/fake-started`));
   const marker = JSON.parse(
     await readFile(harnessRestoreMarkerPath(stateDir, scratch.dir), "utf8"),
   );
-  assertEquals(marker, { worktree: scratch.dir, baseSha: scratch.baseSha });
+  assertEquals(marker, {
+    worktree: scratch.dir,
+    baseSha: scratch.baseSha,
+    jobId: claimed.jobId,
+    fence: claimed.fence,
+  });
   // Readiness mid-run neither inspects nor resets the live clone.
   const midRun = await executor.readinessChecks!();
   assertEquals(
