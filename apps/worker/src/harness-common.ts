@@ -1190,16 +1190,22 @@ export async function initializeHarnessWorktree(
   await pass;
 }
 
+function namingRescuedWork(detail: string, ref: string): string {
+  const recovery = ` Recover work from ${ref}.`;
+  return detail.slice(0, 2_000 - recovery.length) + recovery;
+}
+
 async function restoreAndClearMarker(
   target: HarnessRestoreTarget,
   stateDir: string | undefined,
-): Promise<void> {
-  await restoreHarnessWorktree(target);
+): Promise<string | null> {
+  const rescuedRef = await restoreHarnessWorktree(target);
   if (
     stateDir && target.worktree && await harnessWorktreeIsClean(target.worktree)
   ) {
     await clearHarnessRestoreMarker(stateDir, target.worktree);
   }
+  return rescuedRef;
 }
 
 /**
@@ -1220,28 +1226,23 @@ export async function withHarnessRestore(
   try {
     outcome = await run(target);
   } catch (error) {
-    await restoreAndClearMarker(target, stateDir);
+    const rescuedRef = await restoreAndClearMarker(target, stateDir);
+    if (rescuedRef && error instanceof Error) {
+      error.message = namingRescuedWork(error.message, rescuedRef);
+    }
     throw error;
   }
   if (outcome.status !== "completed") {
-    const rescuedRef = await restoreHarnessWorktree(target);
+    const rescuedRef = await restoreAndClearMarker(target, stateDir);
     if (
       rescuedRef && outcome.status === "failed" &&
       typeof outcome.fault === "object" && outcome.fault !== null &&
       !Array.isArray(outcome.fault) && typeof outcome.fault.detail === "string"
     ) {
-      outcome.fault.detail = `${
-        outcome.fault.detail.slice(
-          0,
-          Math.max(0, 2_000 - ` Recover work from ${rescuedRef}.`.length),
-        )
-      } Recover work from ${rescuedRef}.`;
-    }
-    if (
-      stateDir && target.worktree &&
-      await harnessWorktreeIsClean(target.worktree)
-    ) {
-      await clearHarnessRestoreMarker(stateDir, target.worktree);
+      outcome.fault.detail = namingRescuedWork(
+        outcome.fault.detail,
+        rescuedRef,
+      );
     }
   } else if (stateDir && target.worktree) {
     await clearHarnessRestoreMarker(stateDir, target.worktree);

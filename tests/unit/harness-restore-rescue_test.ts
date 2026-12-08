@@ -252,3 +252,25 @@ test("rescue reference survives the fault detail limit", async () => {
     await rm(repo.dir, { recursive: true });
   }
 });
+
+test("a thrown run names where its work was saved", async () => {
+  const repo = await prepareScratchRepository("harness-rescue-");
+  try {
+    await writeFile(repo.notesPath, "changed before a throw\n");
+    const failure = await withHarnessRestore(
+      (target) => {
+        target.worktree = repo.dir;
+        target.baseSha = repo.baseSha;
+        return Promise.reject(new Error("boom"));
+      },
+      undefined,
+      { jobId: "job-throw", fence: "1" },
+    ).catch((error: Error) => error.message);
+    assertEquals(
+      failure,
+      "boom Recover work from refs/bakery/rescued/job-throw-1.",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
