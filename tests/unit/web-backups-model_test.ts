@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   BackupDrill,
   BackupRun,
@@ -73,7 +74,7 @@ function notice(
   });
 }
 
-Deno.test("spans use the largest whole unit and never go negative", () => {
+test("spans use the largest whole unit and never go negative", () => {
   assertEquals(spanSince("2026-11-23T11:59:30.000Z", NOW), {
     unit: "second",
     value: 30,
@@ -93,7 +94,7 @@ Deno.test("spans use the largest whole unit and never go negative", () => {
   assertEquals(spanOfSeconds(125), { unit: "minute", value: 2 });
 });
 
-Deno.test("a protected installation says protected, with or without an off-site copy", () => {
+test("a protected installation says protected, with or without an off-site copy", () => {
   const withCopy = notice();
   assertEquals(withCopy.id, "protected");
   assertEquals(withCopy.tone, "success");
@@ -112,14 +113,14 @@ Deno.test("a protected installation says protected, with or without an off-site 
   );
 });
 
-Deno.test("nothing ever finished is an error that asks for a first backup", () => {
+test("nothing ever finished is an error that asks for a first backup", () => {
   const result = notice({ state: "failed", lastGoodBackupAt: null });
   assertEquals(result.id, "never");
   assertEquals(result.tone, "error");
   assertEquals(result.lines.length, 1);
 });
 
-Deno.test("a failed backup names the cause and the fix, and leaves the raw answer out", () => {
+test("a failed backup names the cause and the fix, and leaves the raw answer out", () => {
   const result = notice(
     {
       state: "failed",
@@ -143,7 +144,7 @@ Deno.test("a failed backup names the cause and the fix, and leaves the raw answe
   }]);
 });
 
-Deno.test("a cause with no fix uses the sentence that ends at the cause", () => {
+test("a cause with no fix uses the sentence that ends at the cause", () => {
   const result = notice(
     { state: "failed" },
     run({ status: "failed", failureCode: "runner_error" }),
@@ -154,14 +155,14 @@ Deno.test("a cause with no fix uses the sentence that ends at the cause", () => 
   );
 });
 
-Deno.test("a failure without a cause says it did not finish", () => {
+test("a failure without a cause says it did not finish", () => {
   assertEquals(
     notice({ state: "failed" }, null).lines[0]?.key,
     "installation.backups.notice.failed.unknown",
   );
 });
 
-Deno.test("a stale backup reports its age and the cause only when the latest run failed", () => {
+test("a stale backup reports its age and the cause only when the latest run failed", () => {
   const quiet = notice({
     state: "stale",
     lastGoodBackupAt: "2026-11-20T12:00:00.000Z",
@@ -176,7 +177,7 @@ Deno.test("a stale backup reports its age and the cause only when the latest run
   assertEquals(withCause.lines.length, 2);
 });
 
-Deno.test("a backup kept on this server only is a warning with the host copy called good", () => {
+test("a backup kept on this server only is a warning with the host copy called good", () => {
   const result = notice(
     { state: "not_copied" },
     run({ failureCode: "destination_refused" }),
@@ -193,7 +194,7 @@ Deno.test("a backup kept on this server only is a warning with the host copy cal
   );
 });
 
-Deno.test("a running backup shows its percent, or says it waits for the service", () => {
+test("a running backup shows its percent, or says it waits for the service", () => {
   const running = notice({
     state: "running",
     runningRunId: "r",
@@ -221,13 +222,13 @@ Deno.test("a running backup shows its percent, or says it waits for the service"
   assertEquals(isBackingUp(status()), false);
 });
 
-Deno.test("held work adds the caption under the notice", () => {
+test("held work adds the caption under the notice", () => {
   assertEquals(notice({ maintenanceState: "draining" }).holdingWork, true);
   assertEquals(notice({ maintenanceState: "quiesced" }).holdingWork, true);
   assertEquals(notice().holdingWork, false);
 });
 
-Deno.test("the next backup is worked out from the schedule in UTC", () => {
+test("the next backup is worked out from the schedule in UTC", () => {
   assertEquals(
     nextBackup(
       { enabled: false, interval: "daily", timeOfDayUtc: "03:00" },
@@ -279,7 +280,7 @@ Deno.test("the next backup is worked out from the schedule in UTC", () => {
   );
 });
 
-Deno.test("the last restore check is never, passed or failed with its time", () => {
+test("the last restore check is never, passed or failed with its time", () => {
   assertEquals(restoreCheckFact(null), { kind: "never" });
   const drill = {
     outcome: "failed",
@@ -294,7 +295,7 @@ Deno.test("the last restore check is never, passed or failed with its time", () 
   });
 });
 
-Deno.test("rows say who started them, where they are kept and how they ended", () => {
+test("rows say who started them, where they are kept and how they ended", () => {
   assertEquals(
     startedByKey(run({ triggerKind: "scheduled" })),
     "installation.backups.startedBy.scheduled",
@@ -337,7 +338,7 @@ Deno.test("rows say who started them, where they are kept and how they ended", (
   assertEquals(runResult(run({ status: "running" })).tone, "information");
 });
 
-Deno.test("a row is taken when it finished, else when it started or was asked for", () => {
+test("a row is taken when it finished, else when it started or was asked for", () => {
   assertEquals(takenAt(run()), "2026-11-23T09:05:00.000Z");
   assertEquals(
     takenAt(run({ finishedAt: null })),
@@ -349,20 +350,20 @@ Deno.test("a row is taken when it finished, else when it started or was asked fo
   );
 });
 
-Deno.test("sizes step up by thousands and an unreadable size is none", () => {
+test("sizes step up by thousands and an unreadable size is none", () => {
   assertEquals(sizeOf(null), null);
   assertEquals(sizeOf("abc"), null);
   assertEquals(sizeOf("512"), { unit: "byte", value: 512 });
   assertEquals(sizeOf("1500000"), { unit: "megabyte", value: 1.5 });
 });
 
-Deno.test("the service is quiet after more than an hour", () => {
+test("the service is quiet after more than an hour", () => {
   assertEquals(isQuiet(null, NOW), false);
   assertEquals(isQuiet("2026-11-23T11:00:00.000Z", NOW), false);
   assertEquals(isQuiet("2026-11-23T10:59:00.000Z", NOW), true);
 });
 
-Deno.test("the schedule is told in a few words", () => {
+test("the schedule is told in a few words", () => {
   assertEquals(
     scheduleWords({ enabled: false, interval: "daily", timeOfDayUtc: "03:00" }),
     { key: "installation.backups.settings.schedule.off", values: {} },
@@ -379,7 +380,7 @@ Deno.test("the schedule is told in a few words", () => {
   );
 });
 
-Deno.test("every failed restore check says what to do next, and an unknown code still does", () => {
+test("every failed restore check says what to do next, and an unknown code still does", () => {
   const failed = (failureCode: string | null) => ({
     id: "d1",
     backupName: "set",

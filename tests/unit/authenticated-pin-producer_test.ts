@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { extractFixedWorkflowSteps } from "../../apps/server/src/modules/work/run-steps.ts";
 import { actionAndInputFromSnapshot } from "../../packages/persistence/src/repository-admission.ts";
 
@@ -91,7 +92,7 @@ function snapshot(options: {
   };
 }
 
-Deno.test("fixed-step extraction uses one workflow action binding for same-action steps", () => {
+test("fixed-step extraction uses one workflow action binding for same-action steps", () => {
   assertEquals(
     extractFixedWorkflowSteps(
       workflow({ workflowBinding: workflowAgent, twoSteps: true }),
@@ -108,7 +109,7 @@ Deno.test("fixed-step extraction uses one workflow action binding for same-actio
   );
 });
 
-Deno.test("fixed-step extraction accepts a valid step agent selector", () => {
+test("fixed-step extraction accepts a valid step agent selector", () => {
   const [step] = extractFixedWorkflowSteps(
     workflow({
       workflowBinding: workflowAgent,
@@ -120,7 +121,7 @@ Deno.test("fixed-step extraction accepts a valid step agent selector", () => {
   assertEquals(step.workflowAgentVersionId, workflowAgent);
 });
 
-Deno.test("fixed-step extraction rejects malformed step agent selectors", () => {
+test("fixed-step extraction rejects malformed step agent selectors", () => {
   for (const value of [null, "not-a-uuid", {}, undefined]) {
     assertThrows(() =>
       extractFixedWorkflowSteps(
@@ -134,7 +135,7 @@ Deno.test("fixed-step extraction rejects malformed step agent selectors", () => 
   }
 });
 
-Deno.test("fixed-step extraction rejects malformed or unbounded workflow bindings", () => {
+test("fixed-step extraction rejects malformed or unbounded workflow bindings", () => {
   assertThrows(() =>
     extractFixedWorkflowSteps(
       workflow({ workflowBinding: "not-a-uuid" }),
@@ -154,7 +155,7 @@ Deno.test("fixed-step extraction rejects malformed or unbounded workflow binding
   );
 });
 
-Deno.test("snapshot projection gives workflow action binding sole override precedence", () => {
+test("snapshot projection gives workflow action binding sole override precedence", () => {
   const projected = actionAndInputFromSnapshot({
     runSnapshot: snapshot({
       workflowBinding: workflowAgent,
@@ -187,7 +188,7 @@ Deno.test("snapshot projection gives workflow action binding sole override prece
   );
 });
 
-Deno.test("snapshot projection uses profile binding only as fallback", () => {
+test("snapshot projection uses profile binding only as fallback", () => {
   assertEquals(
     actionAndInputFromSnapshot({
       runSnapshot: snapshot({
@@ -202,7 +203,7 @@ Deno.test("snapshot projection uses profile binding only as fallback", () => {
   );
 });
 
-Deno.test("snapshot projection rejects malformed step selectors", () => {
+test("snapshot projection rejects malformed step selectors", () => {
   for (const value of [null, "not-a-uuid", {}, undefined]) {
     assertThrows(
       () =>
@@ -223,7 +224,7 @@ Deno.test("snapshot projection rejects malformed step selectors", () => {
   }
 });
 
-Deno.test("snapshot projection gives a valid step selector precedence over workflow and profile", () => {
+test("snapshot projection gives a valid step selector precedence over workflow and profile", () => {
   const projected = actionAndInputFromSnapshot({
     runSnapshot: snapshot({
       workflowBinding: workflowAgent,
@@ -267,7 +268,7 @@ Deno.test("snapshot projection gives a valid step selector precedence over workf
   );
 });
 
-Deno.test("legacy snapshots remain agentless but new selectors require frozen context", () => {
+test("legacy snapshots remain agentless but new selectors require frozen context", () => {
   assertEquals(
     actionAndInputFromSnapshot({
       runSnapshot: snapshot({ includeFrozenMap: false }),

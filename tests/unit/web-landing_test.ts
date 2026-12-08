@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   landingDestination,
   landingRoute,
@@ -9,14 +10,14 @@ import {
 const ID = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0f9";
 const TASK = "11111111-2222-4333-8444-555555555555";
 
-Deno.test("an anchor is a kind and an id, or a version number", () => {
+test("an anchor is a kind and an id, or a version number", () => {
   assertEquals(parseLanding(`step:${ID}`), { kind: "step", id: ID });
   assertEquals(parseLanding("version:3"), { kind: "version", id: "3" });
   assertEquals(parseLanding(`comment:${ID}`), { kind: "comment", id: ID });
   assertEquals(parseLanding(`message:${ID}`), { kind: "message", id: ID });
 });
 
-Deno.test("anything else is no landing", () => {
+test("anything else is no landing", () => {
   for (
     const bad of [
       null,
@@ -34,7 +35,7 @@ Deno.test("anything else is no landing", () => {
   ) assertEquals(parseLanding(bad), null);
 });
 
-Deno.test("the search keeps only well-formed landing keys", () => {
+test("the search keeps only well-formed landing keys", () => {
   assertEquals(
     landingSearch({ at: `step:${ID}`, gone: "1", n: ID, r: "4", other: "x" }),
     { at: `step:${ID}`, gone: true, n: ID, r: 4 },
@@ -42,7 +43,7 @@ Deno.test("the search keeps only well-formed landing keys", () => {
   assertEquals(landingSearch({ at: "nope", n: "x", r: "0", gone: "0" }), {});
 });
 
-Deno.test("an available target opens its path with its anchor and the read marker", () => {
+test("an available target opens its path with its anchor and the read marker", () => {
   assertEquals(
     landingDestination(
       { status: "available", path: `/tasks/${TASK}`, anchor: `step:${ID}` },
@@ -55,7 +56,7 @@ Deno.test("an available target opens its path with its anchor and the read marke
   );
 });
 
-Deno.test("a gone part opens the page, says so, and carries no anchor", () => {
+test("a gone part opens the page, says so, and carries no anchor", () => {
   assertEquals(
     landingDestination(
       { status: "part_unavailable", path: `/tasks/${TASK}`, anchor: null },
@@ -68,7 +69,7 @@ Deno.test("a gone part opens the page, says so, and carries no anchor", () => {
   );
 });
 
-Deno.test("an unavailable or unexpected target goes nowhere", () => {
+test("an unavailable or unexpected target goes nowhere", () => {
   const note = { id: ID, revision: 1 };
   assertEquals(
     landingDestination(
@@ -87,7 +88,7 @@ Deno.test("an unavailable or unexpected target goes nowhere", () => {
   }
 });
 
-Deno.test("the document route is allowed, with its version anchor", () => {
+test("the document route is allowed, with its version anchor", () => {
   const art = "99999999-8888-4777-8666-555555555555";
   assertEquals(
     landingDestination(
@@ -115,7 +116,7 @@ const COMMENT = "cccccccc-dddd-4eee-8fff-000000000000";
 const CONVERSATION = "dddddddd-eeee-4fff-8000-111111111111";
 const MESSAGE = "eeeeeeee-ffff-4000-8111-222222222222";
 
-Deno.test("a grant-only reader's document path opens the shared document, with its version and comment", () => {
+test("a grant-only reader's document path opens the shared document, with its version and comment", () => {
   assertEquals(
     landingRoute(
       `/shared/documents/${DOC}?version=${VERSION}&comment=${COMMENT}`,
@@ -133,7 +134,7 @@ Deno.test("a grant-only reader's document path opens the shared document, with i
   });
 });
 
-Deno.test("a grant-only reader's conversation path opens the shared conversation at its message", () => {
+test("a grant-only reader's conversation path opens the shared conversation at its message", () => {
   assertEquals(
     landingRoute(`/shared/conversations/${CONVERSATION}?message=${MESSAGE}`),
     {
@@ -144,7 +145,7 @@ Deno.test("a grant-only reader's conversation path opens the shared conversation
   );
 });
 
-Deno.test("a shared path with a bad id, a bad parameter or another prefix is not followed", () => {
+test("a shared path with a bad id, a bad parameter or another prefix is not followed", () => {
   assertEquals(landingRoute("/shared/documents/not-a-uuid"), null);
   assertEquals(landingRoute(`/shared/documents/${DOC}/extra`), null);
   assertEquals(landingRoute(`/shared/files/${DOC}`), null);
@@ -159,7 +160,7 @@ Deno.test("a shared path with a bad id, a bad parameter or another prefix is not
   );
 });
 
-Deno.test("a shared target opens its page with its own search, the anchor and the read marker", () => {
+test("a shared target opens its page with its own search, the anchor and the read marker", () => {
   assertEquals(
     landingDestination(
       {

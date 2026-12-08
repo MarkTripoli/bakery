@@ -3,7 +3,7 @@ import {
   assertEquals,
   assertFalse,
   assertStringIncludes,
-} from "@std/assert";
+} from "../assert.ts";
 import { readFile } from "node:fs/promises";
 import { Buffer } from "node:buffer";
 import { renderFixReport } from "../../../apps/server/src/modules/delivery/step-documents.ts";

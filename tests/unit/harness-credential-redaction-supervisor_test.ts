@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { publicationAuthorityForAssignment } from "../../apps/worker/src/supervisor-recovery.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { RegistrationStore } from "../../apps/worker/src/registration.ts";
@@ -21,6 +21,8 @@ import {
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
 import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 /**
  * The supervisor asks the executor for per-attempt credential values before it
@@ -62,7 +64,7 @@ function outputBinding(
 async function supervised(
   hook: ((abort: () => void) => Promise<readonly string[]>) | undefined,
 ): Promise<{ executed: number; persisted: string }> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-credential-redaction-",
   });
   try {
@@ -197,7 +199,7 @@ async function supervised(
   }
 }
 
-Deno.test("a credential value from the executor hook is stored as [REDACTED] (#430)", async () => {
+test("a credential value from the executor hook is stored as [REDACTED] (#430)", async () => {
   const control = await supervised(undefined);
   assertEquals(control.executed, 1);
   assert(
@@ -210,7 +212,7 @@ Deno.test("a credential value from the executor hook is stored as [REDACTED] (#4
   assert(redacted.persisted.includes("[REDACTED]"));
 });
 
-Deno.test("a credential the hook cannot read fails the attempt before the executor runs (#430)", async () => {
+test("a credential the hook cannot read fails the attempt before the executor runs (#430)", async () => {
   // The hook aborts the attempt as it throws, only so the test does not wait
   // out the unacknowledged terminal drain.
   const failed = await supervised((abort) => {

@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertRejects,
+} from "../helpers/assert.ts";
 import {
   chmod,
   lstat,
@@ -94,7 +100,7 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
   throw new Error("expected a refusal");
 }
 
-Deno.test("the server address is an https origin, or plain http for this machine only", () => {
+test("the server address is an https origin, or plain http for this machine only", () => {
   assertEquals(normalizeServerOrigin("https://bakery.example"), ORIGIN);
   assertEquals(normalizeServerOrigin("https://bakery.example/"), ORIGIN);
   assertEquals(
@@ -111,7 +117,7 @@ Deno.test("the server address is an https origin, or plain http for this machine
   );
 });
 
-Deno.test("an address that is not a bare origin is refused, so nothing else can steer where the code goes", async () => {
+test("an address that is not a bare origin is refused, so nothing else can steer where the code goes", async () => {
   const refused: [string, string][] = [
     ["http://bakery.example", "PAIRING_SERVER_INSECURE"],
     ["http://10.0.0.5", "PAIRING_SERVER_INSECURE"],
@@ -133,7 +139,7 @@ Deno.test("an address that is not a bare origin is refused, so nothing else can 
   }
 });
 
-Deno.test("a protected file is read only when it is a plain file nobody else can read, holding one short code", async () => {
+test("a protected file is read only when it is a plain file nobody else can read, holding one short code", async () => {
   const root = await tempRoot();
   try {
     const good = join(root, "good");
@@ -225,7 +231,7 @@ function fakeTerminal(options: { tty: boolean }) {
   };
 }
 
-Deno.test("the hidden prompt never echoes the code, lets backspace edit it, and restores the terminal", async () => {
+test("the hidden prompt never echoes the code, lets backspace edit it, and restores the terminal", async () => {
   const terminal = fakeTerminal({ tty: true });
   const shown: string[] = [];
   const reading = readHiddenToken(terminal.stream, (text) => shown.push(text));
@@ -241,7 +247,7 @@ Deno.test("the hidden prompt never echoes the code, lets backspace edit it, and 
   assertEquals(terminal.listeners.size, 0);
 });
 
-Deno.test("the hidden prompt refuses a pipe, and Ctrl-C ends it with no code and the terminal restored", async () => {
+test("the hidden prompt refuses a pipe, and Ctrl-C ends it with no code and the terminal restored", async () => {
   const pipe = fakeTerminal({ tty: false });
   assertEquals(
     await codeOf(readHiddenToken(pipe.stream, () => undefined)),
@@ -258,7 +264,7 @@ Deno.test("the hidden prompt refuses a pipe, and Ctrl-C ends it with no code and
   assertEquals(terminal.listeners.size, 0);
 });
 
-Deno.test("inspection posts the code in the body to one fixed path, refuses redirects, and says nothing the server said", async () => {
+test("inspection posts the code in the body to one fixed path, refuses redirects, and says nothing the server said", async () => {
   const fake = server(() => ok(preview()));
   const result = await inspectEnrollment({
     origin: ORIGIN,
@@ -313,7 +319,7 @@ Deno.test("inspection posts the code in the body to one fixed path, refuses redi
   assertFalse(JSON.stringify(error).includes(SECRET));
 });
 
-Deno.test("an inspection answer in the wrong shape, or too big, is refused before anything is shown", async () => {
+test("an inspection answer in the wrong shape, or too big, is refused before anything is shown", async () => {
   const malformed: unknown[] = [
     null,
     [],
@@ -390,7 +396,7 @@ function pairing(root: string, fake: ReturnType<typeof server>, extra: {
   };
 }
 
-Deno.test("a first pairing asks first, then records the organization and keeps the code where only its owner can read it", async () => {
+test("a first pairing asks first, then records the organization and keeps the code where only its owner can read it", async () => {
   const root = await tempRoot();
   try {
     const fake = server(() => ok(preview()));
@@ -426,7 +432,7 @@ Deno.test("a first pairing asks first, then records the organization and keeps t
   }
 });
 
-Deno.test("declining, an expired code and a server that does not answer all leave the root exactly as it was", async () => {
+test("declining, an expired code and a server that does not answer all leave the root exactly as it was", async () => {
   const root = await tempRoot();
   try {
     const declined = pairing(root, server(() => ok(preview())), {
@@ -459,7 +465,7 @@ Deno.test("declining, an expired code and a server that does not answer all leav
   }
 });
 
-Deno.test("a rerun of the same setup creates nothing new and asks nothing; a stop between the two files is resumed", async () => {
+test("a rerun of the same setup creates nothing new and asks nothing; a stop between the two files is resumed", async () => {
   const root = await tempRoot();
   try {
     const fake = server(() => ok(preview()));
@@ -485,7 +491,7 @@ Deno.test("a rerun of the same setup creates nothing new and asks nothing; a sto
   }
 });
 
-Deno.test("another organization, another server, or another setup of the same organization is refused and changes nothing", async () => {
+test("another organization, another server, or another setup of the same organization is refused and changes nothing", async () => {
   const root = await tempRoot();
   try {
     await pairing(root, server(() => ok(preview()))).run();
@@ -533,7 +539,7 @@ Deno.test("another organization, another server, or another setup of the same or
   }
 });
 
-Deno.test("a record that cannot be trusted is refused and never replaced, and a root that is not the user's own is refused", async () => {
+test("a record that cannot be trusted is refused and never replaced, and a root that is not the user's own is refused", async () => {
   const root = await tempRoot();
   try {
     const fake = server(() => ok(preview()));
@@ -620,7 +626,7 @@ Deno.test("a record that cannot be trusted is refused and never replaced, and a 
 
 const HOME_ROOT = { root: "/home/operator/.local/share/bakery-worker" };
 
-Deno.test("setup and pair take a server, an optional root and a protected file or descriptor, and nothing that carries the code", () => {
+test("setup and pair take a server, an optional root and a protected file or descriptor, and nothing that carries the code", () => {
   assertEquals(
     parseCommand(["pair", "--server", ORIGIN], {}, HOME_ROOT),
     { name: "pair", server: ORIGIN, root: HOME_ROOT.root, tokenFile: null },
@@ -703,7 +709,7 @@ Deno.test("setup and pair take a server, an optional root and a protected file o
   );
 });
 
-Deno.test("a code on the command line or in the environment is refused by name, whatever else is asked", () => {
+test("a code on the command line or in the environment is refused by name, whatever else is asked", () => {
   const refuse = (argv: string[], environment: Record<string, string> = {}) => {
     try {
       parseCommand(argv, environment, HOME_ROOT);
@@ -779,7 +785,7 @@ async function protectedCodeFile(root: string): Promise<string> {
   return path;
 }
 
-Deno.test("pair shows the organization, asks locally, pairs, and prints only fixed words", async () => {
+test("pair shows the organization, asks locally, pairs, and prints only fixed words", async () => {
   const root = await tempRoot();
   try {
     const file = await protectedCodeFile(root);
@@ -814,7 +820,7 @@ Deno.test("pair shows the organization, asks locally, pairs, and prints only fix
   }
 });
 
-Deno.test("anything but yes pairs nothing, and an unexpected failure says nothing about its cause", async () => {
+test("anything but yes pairs nothing, and an unexpected failure says nothing about its cause", async () => {
   const root = await tempRoot();
   try {
     const file = await protectedCodeFile(root);
@@ -855,7 +861,7 @@ Deno.test("anything but yes pairs nothing, and an unexpected failure says nothin
   }
 });
 
-Deno.test("setup needs the worker installed first, then pairs the same way", async () => {
+test("setup needs the worker installed first, then pairs the same way", async () => {
   const root = await tempRoot();
   try {
     const file = await protectedCodeFile(root);
@@ -923,7 +929,7 @@ const HOSTILE: [string, string][] = [
   ["lone surrogate", "a\ud800b"],
 ];
 
-Deno.test("no text the server supplies can carry a control, line-break or direction-changing character to the person", async () => {
+test("no text the server supplies can carry a control, line-break or direction-changing character to the person", async () => {
   const fields: [string, (hostile: string) => unknown][] = [
     [
       "organizationName",
@@ -957,7 +963,7 @@ Deno.test("no text the server supplies can carry a control, line-break or direct
   }
 });
 
-Deno.test("a name must show something: fillers, marks with no base and spaces do not count", () => {
+test("a name must show something: fillers, marks with no base and spaces do not count", () => {
   for (
     const blank of [
       "",
@@ -992,7 +998,7 @@ Deno.test("a name must show something: fillers, marks with no base and spaces do
   }
 });
 
-Deno.test("the same unsafe characters are named by one check", () => {
+test("the same unsafe characters are named by one check", () => {
   for (const [label, hostile] of HOSTILE) {
     assert(hasUnsafeCharacter(hostile), label);
   }
@@ -1012,7 +1018,7 @@ Deno.test("the same unsafe characters are named by one check", () => {
   }
 });
 
-Deno.test("an answer with an extra or missing field, a blank name or an odd type is refused", async () => {
+test("an answer with an extra or missing field, a blank name or an odd type is refused", async () => {
   const bad: [string, unknown][] = [
     ["extra field", { ...preview(), extra: "x" }],
     ["extra field that looks harmless", { ...preview(), note: "" }],
@@ -1134,7 +1140,7 @@ Deno.test("an answer with an extra or missing field, a blank name or an odd type
   assertEquals(accepted.capabilities.length, 150);
 });
 
-Deno.test("a hostile organization name never reaches the screen: nothing is printed, asked or written", async () => {
+test("a hostile organization name never reaches the screen: nothing is printed, asked or written", async () => {
   const root = await tempRoot();
   try {
     const file = await protectedCodeFile(root);

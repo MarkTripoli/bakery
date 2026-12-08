@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   isSupportedSystem as serverSupports,
   SUPPORTED_WORKER_SYSTEMS,
@@ -17,7 +18,7 @@ import { readFile } from "node:fs/promises";
 
 // #70 slice 3: one typed list of systems is read by every step of the wizard.
 
-Deno.test("Linux on arm64 and on x86_64 are supported, none is chosen for the person, and the macOS rows are not", () => {
+test("Linux on arm64 and on x86_64 are supported, none is chosen for the person, and the macOS rows are not", () => {
   assertEquals(
     SYSTEM_ROWS.map((row) => [row.os, row.architecture, row.supported]),
     [
@@ -35,7 +36,7 @@ Deno.test("Linux on arm64 and on x86_64 are supported, none is chosen for the pe
   assertEquals(defaultSystemRow(), null);
 });
 
-Deno.test("a supported row has an installer and offers every coding agent; any other row offers none", () => {
+test("a supported row has an installer and offers every coding agent; any other row offers none", () => {
   for (const row of SYSTEM_ROWS) {
     assertEquals(row.installedAs !== null, row.supported, row.id);
     assertEquals(
@@ -46,7 +47,7 @@ Deno.test("a supported row has an installer and offers every coding agent; any o
   }
 });
 
-Deno.test("a system is looked up by its system and processor, and an unlisted one is not supported", () => {
+test("a system is looked up by its system and processor, and an unlisted one is not supported", () => {
   assertEquals(systemRow("linux", "arm64")?.id, "linux-arm64");
   assertEquals(systemRow("linux", "riscv64"), null);
   assertEquals(isSupportedSystem("linux", "arm64"), true);
@@ -57,14 +58,14 @@ Deno.test("a system is looked up by its system and processor, and an unlisted on
   assertEquals(isSupportedSystem("", ""), false);
 });
 
-Deno.test("the row ids are unique", () => {
+test("the row ids are unique", () => {
   assertEquals(
     new Set(SYSTEM_ROWS.map((row) => row.id)).size,
     SYSTEM_ROWS.length,
   );
 });
 
-Deno.test("a machine has set-up steps on Linux with any processor, never on macOS, and that is separate from being supported", () => {
+test("a machine has set-up steps on Linux with any processor, never on macOS, and that is separate from being supported", () => {
   for (const row of SYSTEM_ROWS) {
     assertEquals(row.steps !== null, row.os === "linux", row.id);
   }
@@ -80,7 +81,7 @@ Deno.test("a machine has set-up steps on Linux with any processor, never on macO
   );
 });
 
-Deno.test("a processor reads the way the server stores it: x86_64, amd64 and x64 are one, aarch64 is arm64", () => {
+test("a processor reads the way the server stores it: x86_64, amd64 and x64 are one, aarch64 is arm64", () => {
   for (const value of ["x64", "x86_64", "X86-64", " amd64 ", "x8664"]) {
     assertEquals(normalizeArchitecture(value), "x64", value);
   }
@@ -90,7 +91,7 @@ Deno.test("a processor reads the way the server stores it: x86_64, amd64 and x64
   assertEquals(normalizeArchitecture("riscv64"), "riscv64");
 });
 
-Deno.test("a machine stored as x64 finds the x86_64 row, so the table and the server agree", () => {
+test("a machine stored as x64 finds the x86_64 row, so the table and the server agree", () => {
   assertEquals(systemRow("linux", "x64")?.id, "linux-x86_64");
   assertEquals(systemRow("linux", "x86_64")?.id, "linux-x86_64");
   assertEquals(systemRow("linux", "aarch64")?.id, "linux-arm64");
@@ -103,7 +104,7 @@ Deno.test("a machine stored as x64 finds the x86_64 row, so the table and the se
 // The web table copies the server's list of systems it can set up. These tests
 // fail the moment the two disagree, in either direction.
 
-Deno.test("the systems the web table calls supported are exactly the server's list", () => {
+test("the systems the web table calls supported are exactly the server's list", () => {
   const web = SYSTEM_ROWS.filter((row) => row.supported).map((row) =>
     `${row.os}/${row.architecture}`
   ).sort();
@@ -113,7 +114,7 @@ Deno.test("the systems the web table calls supported are exactly the server's li
   assertEquals(web, server);
 });
 
-Deno.test("every web row agrees with the server on whether its system is supported", () => {
+test("every web row agrees with the server on whether its system is supported", () => {
   for (const row of SYSTEM_ROWS) {
     assertEquals(
       serverSupports(row.os, row.architecture),
@@ -128,7 +129,7 @@ Deno.test("every web row agrees with the server on whether its system is support
 // A target is added here only when its matrix row is verified, and these tests
 // fail the moment the two disagree.
 
-Deno.test("the supported systems are exactly the matrix's verified worker targets", async () => {
+test("the supported systems are exactly the matrix's verified worker targets", async () => {
   const matrix = JSON.parse(
     await readFile(
       new URL(
@@ -155,7 +156,7 @@ Deno.test("the supported systems are exactly the matrix's verified worker target
   assertEquals(server, verified);
 });
 
-Deno.test("the system's name is read the same way everywhere: trimmed and in any case", () => {
+test("the system's name is read the same way everywhere: trimmed and in any case", () => {
   for (const os of ["linux", "Linux", " LINUX "]) {
     assertEquals(hasSetupSteps(os), true, os);
     assertEquals(systemRow(os, "arm64")?.id, "linux-arm64", os);

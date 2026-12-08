@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { isSkillExecutableMedia } from "../../apps/server/src/modules/catalog/validation.ts";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   base64ToText,
   groupFiles,
@@ -26,14 +27,14 @@ const file = (path: string, id = path) => ({
   sha256: "a".repeat(64),
 });
 
-Deno.test("a slug is made from the name: lowercase, digits and single hyphens", () => {
+test("a slug is made from the name: lowercase, digits and single hyphens", () => {
   assertEquals(slugOf("Release checklist, v2!"), "release-checklist-v2");
   assertEquals(slugOf("  Café   au lait  "), "cafe-au-lait");
   assertEquals(slugOf("!!!"), "skill");
   assertEquals(slugOf("a".repeat(150)).length, 100);
 });
 
-Deno.test("text media are the ones the editor can show", () => {
+test("text media are the ones the editor can show", () => {
   assertEquals(isTextMedia("text/markdown; charset=utf-8"), true);
   assertEquals(isTextMedia("application/json"), true);
   assertEquals(isTextMedia("application/vnd.api+json"), true);
@@ -41,7 +42,7 @@ Deno.test("text media are the ones the editor can show", () => {
   assertEquals(isTextMedia("image/png"), false);
 });
 
-Deno.test("a file's type and whether it is a script come from its name", () => {
+test("a file's type and whether it is a script come from its name", () => {
   assertEquals(mediaTypeOf("SKILL.md"), "text/markdown");
   assertEquals(mediaTypeOf("scripts/check.sh"), "text/x-shellscript");
   assertEquals(mediaTypeOf("notes"), "text/plain");
@@ -49,7 +50,7 @@ Deno.test("a file's type and whether it is a script come from its name", () => {
   assertEquals(isScript("SKILL.md"), false);
 });
 
-Deno.test("a file's type comes from its bytes first, then what the browser says", () => {
+test("a file's type comes from its bytes first, then what the browser says", () => {
   const png = btoa(String.fromCharCode(137, 80, 78, 71, 13, 10, 26, 10, 0));
   const jpeg = btoa(String.fromCharCode(255, 216, 255, 224, 0, 16));
   const gif = btoa("GIF89a\0\0");
@@ -86,7 +87,7 @@ Deno.test("a file's type comes from its bytes first, then what the browser says"
   assertEquals(isTextContent(textToBase64("")), true);
 });
 
-Deno.test("every name offered as runnable gets a type the server lets run", () => {
+test("every name offered as runnable gets a type the server lets run", () => {
   for (const name of ["a.sh", "a.bash", "a.py", "a.js", "a.ts", "a.rb"]) {
     if (!isScript(name)) continue;
     assertEquals(isSkillExecutableMedia(mediaTypeOf(name)), true, name);
@@ -94,7 +95,7 @@ Deno.test("every name offered as runnable gets a type the server lets run", () =
   assertEquals(isScript("a.js"), false);
 });
 
-Deno.test("a long name keeps its end whole", () => {
+test("a long name keeps its end whole", () => {
   assertEquals(splitName("SKILL.md"), { head: "SKILL.md" });
   assertEquals(splitName("examples/good-answer.md"), {
     head: "examples/go",
@@ -102,13 +103,13 @@ Deno.test("a long name keeps its end whole", () => {
   });
 });
 
-Deno.test("text survives the trip to base64 and back, accents included", () => {
+test("text survives the trip to base64 and back, accents included", () => {
   const text = "Plain words, café, 日本語\n";
   assertEquals(base64ToText(textToBase64(text)), text);
   assertEquals(textToBase64(""), "");
 });
 
-Deno.test("a new file name is refused for the reasons a person can fix", () => {
+test("a new file name is refused for the reasons a person can fix", () => {
   const files = [file("SKILL.md"), file("examples/a.md")];
   assertEquals(pathProblem(files, "  "), "empty");
   assertEquals(pathProblem(files, "skill.MD"), "taken");
@@ -123,7 +124,7 @@ Deno.test("a new file name is refused for the reasons a person can fix", () => {
   assertEquals(pathProblem(full, "renamed.md", "f1.md"), null);
 });
 
-Deno.test("files are grouped as the instructions and the rest", () => {
+test("files are grouped as the instructions and the rest", () => {
   const draft = {
     entryPath: "SKILL.md",
     files: [file("a.md"), file("SKILL.md"), file("b.md")],
@@ -134,7 +135,7 @@ Deno.test("files are grouped as the instructions and the rest", () => {
   assertEquals(groupFiles({ entryPath: "SKILL.md", files: [] }).entry, null);
 });
 
-Deno.test("a problem says where it is and what is wrong", () => {
+test("a problem says where it is and what is wrong", () => {
   const problem = {
     column: null,
     severity: "error" as const,
@@ -170,7 +171,7 @@ Deno.test("a problem says where it is and what is wrong", () => {
   );
 });
 
-Deno.test("a missing licence is said in plain words, not the server's", () => {
+test("a missing licence is said in plain words, not the server's", () => {
   assertEquals(
     problemWords({
       file: null,
@@ -192,7 +193,7 @@ Deno.test("a missing licence is said in plain words, not the server's", () => {
   );
 });
 
-Deno.test("what the contract leaves untyped is read as files and problems, and shapes that are not are dropped", () => {
+test("what the contract leaves untyped is read as files and problems, and shapes that are not are dropped", () => {
   const draft = typedDraft({
     id: "d",
     skillId: "s",
@@ -232,7 +233,7 @@ Deno.test("what the contract leaves untyped is read as files and problems, and s
   ]);
 });
 
-Deno.test("a server problem that starts with Column N gives the column and the rest", () => {
+test("a server problem that starts with Column N gives the column and the rest", () => {
   const check = typedCheck({
     ok: false,
     draftVersion: 2,
@@ -256,7 +257,7 @@ Deno.test("a server problem that starts with Column N gives the column and the r
   }]);
 });
 
-Deno.test("a server problem keeps its severity, its params and the column the server gave", () => {
+test("a server problem keeps its severity, its params and the column the server gave", () => {
   const check = typedCheck({
     ok: true,
     draftVersion: 2,

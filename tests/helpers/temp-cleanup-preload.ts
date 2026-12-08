@@ -99,11 +99,6 @@ if (holder[INSTALLED] === undefined) {
     }[name];
   }
 
-  // #229: a spawn the lane's --allow-run refuses prints what the process saw
-  // (spawn-capability-report.ts), then throws the same error it was going to.
-  // Only the failure path changes: results, options and errors are the originals.
-  // On the pinned Deno all three methods throw a run refusal synchronously, never
-  // as a rejected promise (tests/rails/refused-spawn-report_test.ts covers each).
   const reportRefusedSpawn = createSpawnFailureReporter((text) =>
     console.error(text)
   );
@@ -119,7 +114,14 @@ if (holder[INSTALLED] === undefined) {
     command[name] = {
       [name](this: unknown, ...args: unknown[]): unknown {
         try {
-          return original.apply(this, args);
+          const result = original.apply(this, args);
+          if (result instanceof Promise) {
+            return result.catch((error: unknown) => {
+              reportRefusedSpawn(error);
+              throw error;
+            });
+          }
+          return result;
         } catch (error) {
           reportRefusedSpawn(error);
           throw error;

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   ApiProblemError,
   ApiTransportError,
@@ -24,21 +25,21 @@ function problem(status: number, code: string) {
   });
 }
 
-Deno.test("a server problem names its request ID", () => {
+test("a server problem names its request ID", () => {
   assertEquals(statusOfError(problem(500, "INTERNAL_ERROR"), true), {
     kind: "server-error",
     requestId,
   });
 });
 
-Deno.test("a 503 is maintenance", () => {
+test("a 503 is maintenance", () => {
   assertEquals(statusOfError(problem(503, "DEPENDENCY_UNAVAILABLE"), true), {
     kind: "maintenance",
     requestId,
   });
 });
 
-Deno.test("a forbidden problem is forbidden, from the server or a route guard", () => {
+test("a forbidden problem is forbidden, from the server or a route guard", () => {
   assertEquals(
     statusOfError(problem(403, "AUTH_FORBIDDEN"), true).kind,
     "forbidden",
@@ -49,7 +50,7 @@ Deno.test("a forbidden problem is forbidden, from the server or a route guard", 
   );
 });
 
-Deno.test("a network failure is offline when the browser says so, else reconnecting", () => {
+test("a network failure is offline when the browser says so, else reconnecting", () => {
   const failure = new ApiTransportError("network");
   assertEquals(statusOfError(failure, false), {
     kind: "offline",
@@ -61,14 +62,14 @@ Deno.test("a network failure is offline when the browser says so, else reconnect
   });
 });
 
-Deno.test("any other error is a server error without a request ID", () => {
+test("any other error is a server error without a request ID", () => {
   assertEquals(statusOfError(new Error("boom"), true), {
     kind: "server-error",
     requestId: null,
   });
 });
 
-Deno.test("an already projected failure keeps its request ID and its kind", () => {
+test("an already projected failure keeps its request ID and its kind", () => {
   assertEquals(
     statusOfError(toApiFailure(problem(500, "INTERNAL")), true),
     { kind: "server-error", requestId },

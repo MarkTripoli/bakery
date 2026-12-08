@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import "../helpers/private-local-storage.ts";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   ApiFailure,
   ApiResult,
@@ -529,7 +530,7 @@ function fakeApi(
   };
 }
 
-Deno.test("refresh maps every auth code and keeps the snapshot on a non-auth failure", async () => {
+test("refresh maps every auth code and keeps the snapshot on a non-auth failure", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let identity: BakeryApiClient["identity"] = () =>
     Promise.resolve(okIdentity(identityOf("p-1")));
@@ -589,7 +590,7 @@ Deno.test("refresh maps every auth code and keeps the snapshot on a non-auth fai
   });
 });
 
-Deno.test("refreshForContinuation marks an unclassified identity result indeterminate without replacing the stale snapshot", async () => {
+test("refreshForContinuation marks an unclassified identity result indeterminate without replacing the stale snapshot", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let identity: BakeryApiClient["identity"] = () =>
     Promise.resolve(failIdentity(authFailure("AUTH_FACTOR_REQUIRED")));
@@ -610,7 +611,7 @@ Deno.test("refreshForContinuation marks an unclassified identity result indeterm
   assertEquals(controller.getSnapshot(), result.snapshot);
 });
 
-Deno.test("refresh resets the protected scope when the authenticated principal changes across an expiry", async () => {
+test("refresh resets the protected scope when the authenticated principal changes across an expiry", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let identity: BakeryApiClient["identity"] = () =>
     Promise.resolve(okIdentity(identityOf("p-1")));
@@ -635,7 +636,7 @@ Deno.test("refresh resets the protected scope when the authenticated principal c
   );
 });
 
-Deno.test("refresh resets the protected scope when an identity-only failure is followed by a different principal's sign-in", async () => {
+test("refresh resets the protected scope when an identity-only failure is followed by a different principal's sign-in", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let identity: BakeryApiClient["identity"] = () =>
     Promise.resolve(failIdentity(authFailure("AUTH_EXPIRED")));
@@ -657,7 +658,7 @@ Deno.test("refresh resets the protected scope when an identity-only failure is f
   );
 });
 
-Deno.test("refresh resets the protected scope on the first authenticated principal, even with no prior principal recorded", async () => {
+test("refresh resets the protected scope on the first authenticated principal, even with no prior principal recorded", async () => {
   const queryClient = new QueryClient();
   const queryScope = new QueryScopeController(queryClient);
   let identity: BakeryApiClient["identity"] = () =>
@@ -689,7 +690,7 @@ Deno.test("refresh resets the protected scope on the first authenticated princip
   assertEquals(queryClient.getQueryData(key), undefined);
 });
 
-Deno.test("refresh does not reset the protected scope when the principal is unchanged", async () => {
+test("refresh does not reset the protected scope when the principal is unchanged", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   const controller = new SessionController(
     fakeApi(() => Promise.resolve(okIdentity(identityOf("p-1")))),
@@ -705,7 +706,7 @@ Deno.test("refresh does not reset the protected scope when the principal is unch
   );
 });
 
-Deno.test("signOut wins the race against a slower in-flight refresh", async () => {
+test("signOut wins the race against a slower in-flight refresh", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let resolveIdentity!: (value: ApiResult<PrincipalIdentity>) => void;
   const pending = new Promise<ApiResult<PrincipalIdentity>>((resolve) => {
@@ -728,7 +729,7 @@ Deno.test("signOut wins the race against a slower in-flight refresh", async () =
   });
 });
 
-Deno.test("signOut wins the race against a refresh started during its own pending provider call", async () => {
+test("signOut wins the race against a refresh started during its own pending provider call", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let resolveSignOut!: () => void;
   const signOutPending = new Promise<void>((resolve) => {
@@ -763,7 +764,7 @@ Deno.test("signOut wins the race against a refresh started during its own pendin
   });
 });
 
-Deno.test("refresh does not publish when aborted while the identity call is in flight", async () => {
+test("refresh does not publish when aborted while the identity call is in flight", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let resolveIdentity!: (value: ApiResult<PrincipalIdentity>) => void;
   const pending = new Promise<ApiResult<PrincipalIdentity>>((resolve) => {
@@ -781,7 +782,7 @@ Deno.test("refresh does not publish when aborted while the identity call is in f
   assertEquals(controller.getSnapshot(), { status: "unknown", identity: null });
 });
 
-Deno.test("signOut resets scope and clears the organization preference before publishing anonymous, even when the provider call rejects", async () => {
+test("signOut resets scope and clears the organization preference before publishing anonymous, even when the provider call rejects", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   const controller = new SessionController(
     fakeApi(
@@ -824,7 +825,7 @@ Deno.test("signOut resets scope and clears the organization preference before pu
   }
 });
 
-Deno.test("reset drops every protected query and advances the generation", () => {
+test("reset drops every protected query and advances the generation", () => {
   const queryClient = new QueryClient();
   const queryScope = new QueryScopeController(queryClient);
   const key = protectedQueryKey(queryScope.getSnapshot(), "tasks.list", {
@@ -852,7 +853,7 @@ Deno.test("reset drops every protected query and advances the generation", () =>
   );
 });
 
-Deno.test("a different principal signing in never inherits the remembered organization", async () => {
+test("a different principal signing in never inherits the remembered organization", async () => {
   const queryScope = new QueryScopeController(new QueryClient());
   let identity: BakeryApiClient["identity"] = () =>
     Promise.resolve(okIdentity(identityOf("p-1")));

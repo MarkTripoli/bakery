@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   LAUNCHER,
@@ -23,7 +24,7 @@ const SECRETS = {
   BETTER_AUTH_SECRET: "better-auth-secret-abcdefgh",
 };
 
-Deno.test("rollback and restore change nothing without the target's own name typed (#50 AC3)", async () => {
+test("rollback and restore change nothing without the target's own name typed (#50 AC3)", async () => {
   await withLauncherSandbox(
     { healthUrl: "http://127.0.0.1:9/health/ready" },
     async (sandbox) => {
@@ -69,7 +70,7 @@ Deno.test("rollback and restore change nothing without the target's own name typ
   );
 });
 
-Deno.test("the diagnostic report never carries a secret from the host env files or a URL password (#50 AC3)", async () => {
+test("the diagnostic report never carries a secret from the host env files or a URL password (#50 AC3)", async () => {
   await withLauncherSandbox(
     {
       healthUrl: "http://127.0.0.1:9/health/ready",
@@ -119,7 +120,7 @@ Deno.test("the diagnostic report never carries a secret from the host env files 
   );
 });
 
-Deno.test("the launcher cannot be driven over HTTP: it refuses a CGI gateway and opens no listener (#50 AC3)", async () => {
+test("the launcher cannot be driven over HTTP: it refuses a CGI gateway and opens no listener (#50 AC3)", async () => {
   await withLauncherSandbox(
     { healthUrl: "http://127.0.0.1:9/health/ready" },
     async (sandbox) => {

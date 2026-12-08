@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 
-Deno.test("outbox constraints validate in a later transaction", async () => {
+test("outbox constraints validate in a later transaction", async () => {
   const migrationRoot = new URL(
     "../../apps/server/src/modules/work/migrations/bakery/",
     import.meta.url,

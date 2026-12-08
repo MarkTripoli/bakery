@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   ApiFailure,
   ApiResult,
@@ -93,7 +94,7 @@ function seededState(cursor = "cursor-0") {
   });
 }
 
-Deno.test("durable task sync consumes server cursors and preserves the terminal checkpoint", async () => {
+test("durable task sync consumes server cursors and preserves the terminal checkpoint", async () => {
   const calls: Parameters<BakeryApiClient["sync"]>[0][] = [];
   const result = await pollDurableTaskSync({
     client: queuedClient([
@@ -125,7 +126,7 @@ Deno.test("durable task sync consumes server cursors and preserves the terminal 
   assertEquals(result.state.connectivity, "online");
 });
 
-Deno.test("durable task sync bounds pagination and retains the actual continuation", async () => {
+test("durable task sync bounds pagination and retains the actual continuation", async () => {
   const calls: Parameters<BakeryApiClient["sync"]>[0][] = [];
   const result = await pollDurableTaskSync({
     client: queuedClient([
@@ -145,7 +146,7 @@ Deno.test("durable task sync bounds pagination and retains the actual continuati
   assertEquals(result.state.caughtUp, false);
 });
 
-Deno.test("network retry preserves the confirmed cursor and reports explicit connectivity", async () => {
+test("network retry preserves the confirmed cursor and reports explicit connectivity", async () => {
   const calls: Parameters<BakeryApiClient["sync"]>[0][] = [];
   const network = { ok: false as const, error: { kind: "network" as const } };
   assertEquals(
@@ -187,7 +188,7 @@ Deno.test("network retry preserves the confirmed cursor and reports explicit con
   assertEquals(offline.state.confirmedCursor, null);
 });
 
-Deno.test("cursor reset performs one fresh snapshot and never loops", async () => {
+test("cursor reset performs one fresh snapshot and never loops", async () => {
   const calls: Parameters<BakeryApiClient["sync"]>[0][] = [];
   const recovered = await pollDurableTaskSync({
     client: queuedClient([
@@ -224,7 +225,7 @@ Deno.test("cursor reset performs one fresh snapshot and never loops", async () =
   assertEquals(bounded.state.confirmedCursor, "cursor-expired");
 });
 
-Deno.test("events are deduplicated invalidation hints and never patch the snapshot", async () => {
+test("events are deduplicated invalidation hints and never patch the snapshot", async () => {
   const duplicate = event("event-a", "8");
   const result = await pollDurableTaskSync({
     client: queuedClient([
@@ -263,7 +264,7 @@ Deno.test("events are deduplicated invalidation hints and never patch the snapsh
   assertEquals(staleAuthority, result.state);
 });
 
-Deno.test("late responses after cancellation or authority change are ignored", async () => {
+test("late responses after cancellation or authority change are ignored", async () => {
   for (const stop of ["cancel", "scope"] as const) {
     const controller = new AbortController();
     let current = true;

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type Fetcher,
   WorkerApiClient,
@@ -54,7 +55,7 @@ const CALL = {
   args: { key: "a" },
 };
 
-Deno.test("a broker call carries the attempt's proof and the request id, and reads a result", async () => {
+test("a broker call carries the attempt's proof and the request id, and reads a result", async () => {
   const seen: Request[] = [];
   const client = clientFor(
     () =>
@@ -88,7 +89,7 @@ Deno.test("a broker call carries the attempt's proof and the request id, and rea
   assertEquals(await request.json(), CALL);
 });
 
-Deno.test("a replayed result is read as replayed", async () => {
+test("a replayed result is read as replayed", async () => {
   const client = clientFor(() =>
     json({ ok: true, result: null, replayed: true, denial: null })
   );
@@ -98,7 +99,7 @@ Deno.test("a replayed result is read as replayed", async () => {
   );
 });
 
-Deno.test("a broker denial is read as a denial", async () => {
+test("a broker denial is read as a denial", async () => {
   const client = clientFor(() =>
     json({ ok: false, result: null, replayed: null, denial: "install_off" })
   );
@@ -108,7 +109,7 @@ Deno.test("a broker denial is read as a denial", async () => {
   );
 });
 
-Deno.test("an answer that is neither a clean result nor a clean denial is refused", async () => {
+test("an answer that is neither a clean result nor a clean denial is refused", async () => {
   for (
     const wire of [
       { ok: true, result: 1, replayed: null, denial: null },
@@ -129,7 +130,7 @@ Deno.test("an answer that is neither a clean result nor a clean denial is refuse
   }
 });
 
-Deno.test("the files call sends no body, carries the proof and reads the files", async () => {
+test("the files call sends no body, carries the proof and reads the files", async () => {
   const seen: Request[] = [];
   const body = {
     bundleDigest: "a".repeat(64),
@@ -151,7 +152,7 @@ Deno.test("the files call sends no body, carries the proof and reads the files",
   assertEquals(await seen[0].text(), "");
 });
 
-Deno.test("a malformed file list is refused", async () => {
+test("a malformed file list is refused", async () => {
   for (
     const body of [
       {
@@ -186,7 +187,7 @@ Deno.test("a malformed file list is refused", async () => {
   }
 });
 
-Deno.test("a refusal reaches the caller as an error that carries the status", async () => {
+test("a refusal reaches the caller as an error that carries the status", async () => {
   const client = clientFor(() =>
     json({
       type: "about:blank",

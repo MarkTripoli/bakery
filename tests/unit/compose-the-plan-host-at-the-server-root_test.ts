@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readdir, readFile } from "node:fs/promises";
 
 // #397. The engine learns `$delivery` and a recorded stop through an injected
@@ -28,7 +29,7 @@ const KERNEL_DIRS = [
 /** An import or re-export whose specifier names the delivery module. */
 const DELIVERY_IMPORT = /(?:from\s*|import\s*\(\s*)["'][^"']*\/delivery\//;
 
-Deno.test("no kernel file imports the delivery module", async () => {
+test("no kernel file imports the delivery module", async () => {
   const offenders: string[] = [];
   for (const dir of KERNEL_DIRS) {
     for await (const path of walk(`${ROOT}/${dir}`)) {
@@ -42,7 +43,7 @@ Deno.test("no kernel file imports the delivery module", async () => {
   assertEquals(offenders, []);
 });
 
-Deno.test("the server root hands the plan host to both engine functions", async () => {
+test("the server root hands the plan host to both engine functions", async () => {
   const text = await readFile(
     `${ROOT}/apps/server/src/modules/execution/inngest-http.ts`,
     "utf8",

@@ -7,7 +7,7 @@
  * rather than starting without them.
  */
 
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import type { WorkerContextInput } from "../../apps/worker/src/client.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
@@ -15,6 +15,8 @@ import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts"
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { rm, readFile } from "node:fs/promises";
 import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const encoder = new TextEncoder();
 
@@ -54,10 +56,10 @@ function withPins(pins: readonly Pin[]): JobAssignment {
 }
 
 async function scratch(): Promise<string> {
-  return await Deno.makeTempDir({ prefix: "harness-context-" });
+  return await makeTempDir({ prefix: "harness-context-" });
 }
 
-Deno.test("a step with no pinned inputs is left exactly as it was", async () => {
+test("a step with no pinned inputs is left exactly as it was", async () => {
   const root = await scratch();
   try {
     let reads = 0;
@@ -83,7 +85,7 @@ Deno.test("a step with no pinned inputs is left exactly as it was", async () => 
   }
 });
 
-Deno.test("pinned inputs become files and an index that names every slot", async () => {
+test("pinned inputs become files and an index that names every slot", async () => {
   const root = await scratch();
   try {
     const plan = await pinned("plan", "plan.md", "# The plan");
@@ -123,7 +125,7 @@ Deno.test("pinned inputs become files and an index that names every slot", async
   }
 });
 
-Deno.test("the facts the read carries reach the index the agent reads", async () => {
+test("the facts the read carries reach the index the agent reads", async () => {
   const root = await scratch();
   try {
     const plan = await pinned("plan", "plan.md", "# The plan");
@@ -166,7 +168,7 @@ Deno.test("the facts the read carries reach the index the agent reads", async ()
   }
 });
 
-Deno.test("bytes that are not the pinned bytes refuse the attempt", async () => {
+test("bytes that are not the pinned bytes refuse the attempt", async () => {
   const root = await scratch();
   try {
     const plan = await pinned("plan", "plan.md", "# The plan");
@@ -192,7 +194,7 @@ Deno.test("bytes that are not the pinned bytes refuse the attempt", async () => 
   }
 });
 
-Deno.test("pins with no reader refuse the attempt instead of starting without them", async () => {
+test("pins with no reader refuse the attempt instead of starting without them", async () => {
   const plan = await pinned("plan", "plan.md", "# The plan");
   const result = await prepareHarnessContext({
     assignment: withPins([plan.pin]),
@@ -206,7 +208,7 @@ Deno.test("pins with no reader refuse the attempt instead of starting without th
   assertEquals(result.retryable, false);
 });
 
-Deno.test("a reader that cannot reach the server is a retryable fault", async () => {
+test("a reader that cannot reach the server is a retryable fault", async () => {
   const root = await scratch();
   try {
     const plan = await pinned("plan", "plan.md", "# The plan");
@@ -227,7 +229,7 @@ Deno.test("a reader that cannot reach the server is a retryable fault", async ()
   }
 });
 
-Deno.test("the worker main wires the attempt-context reader into every coding harness", async () => {
+test("the worker main wires the attempt-context reader into every coding harness", async () => {
   const main = await readFile(
     new URL("../../apps/worker/src/main.ts", import.meta.url),
     "utf8",

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type DockerRun,
   parseLaneStacks,
@@ -8,7 +9,7 @@ import {
 // #246: the compose stacks a lane run left up are removed by the runner, by the
 // names its fixtures registered, and by nothing else.
 
-Deno.test("the registry's names are read once each, and a line that is not a compose project of this repository is ignored", () => {
+test("the registry's names are read once each, and a line that is not a compose project of this repository is ignored", () => {
   assertEquals(
     parseLaneStacks(
       [
@@ -102,7 +103,7 @@ function fakeDocker(
   return { docker, calls };
 }
 
-Deno.test("a registered project with something left is removed by name; one already torn down is not touched", async () => {
+test("a registered project with something left is removed by name; one already torn down is not touched", async () => {
   const { docker, calls } = fakeDocker({
     "bakery-issue40-inngest-a": {
       containers: ["c1", "c2"],
@@ -129,7 +130,7 @@ Deno.test("a registered project with something left is removed by name; one alre
   ]);
 });
 
-Deno.test("what compose could not remove goes by id from the project's own label, and a project that cannot be emptied is reported", async () => {
+test("what compose could not remove goes by id from the project's own label, and a project that cannot be emptied is reported", async () => {
   const stubborn = fakeDocker(
     {
       "bakery-e2e-a": {
@@ -181,7 +182,7 @@ Deno.test("what compose could not remove goes by id from the project's own label
   );
 });
 
-Deno.test("a stack nobody registered is never touched, whatever else is up", async () => {
+test("a stack nobody registered is never touched, whatever else is up", async () => {
   const { docker, calls } = fakeDocker({
     "bakery-e2e-theirs": { containers: ["x"], networks: ["y"], volumes: ["z"] },
     "bakery-e2e-mine": { containers: ["a"], networks: [], volumes: [] },

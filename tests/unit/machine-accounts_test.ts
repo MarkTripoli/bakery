@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type AccountFacts,
   accountLines,
@@ -47,7 +48,7 @@ const account = (id: string, owner: string): AccountFacts => ({
   lastCheckedAt: "2026-11-30T10:00:00Z",
 });
 
-Deno.test("an account of mine bound to the agent shows signed in with its plan and time", () => {
+test("an account of mine bound to the agent shows signed in with its plan and time", () => {
   const [line] = accountLines(
     [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
     [account("a1", ME)],
@@ -59,7 +60,7 @@ Deno.test("an account of mine bound to the agent shows signed in with its plan a
   assertEquals(line.canSignIn, false);
 });
 
-Deno.test("someone else's account on the agent is not signed in for me", () => {
+test("someone else's account on the agent is not signed in for me", () => {
   const [line] = accountLines(
     [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
     [account("a1", OTHER)],
@@ -71,7 +72,7 @@ Deno.test("someone else's account on the agent is not signed in for me", () => {
   assertEquals(line.canSignIn, true);
 });
 
-Deno.test("a signed-out account of mine says signed out and can be signed in again", () => {
+test("a signed-out account of mine says signed out and can be signed in again", () => {
   const [line] = accountLines(
     [agentRow("claude", "signedOut", binding("a1", "2026-11-30T11:00:00Z"))],
     [account("a1", ME)],
@@ -81,7 +82,7 @@ Deno.test("a signed-out account of mine says signed out and can be signed in aga
   assertEquals(line.canSignIn, true);
 });
 
-Deno.test("an account not yet checked reads Checking", () => {
+test("an account not yet checked reads Checking", () => {
   const [line] = accountLines(
     [agentRow("codex", "notChecked", binding("a1", null))],
     [account("a1", ME)],
@@ -91,7 +92,7 @@ Deno.test("an account not yet checked reads Checking", () => {
   assertEquals(line.canSignIn, false);
 });
 
-Deno.test("an agent with nothing to sign in to cannot be signed in", () => {
+test("an agent with nothing to sign in to cannot be signed in", () => {
   const [line] = accountLines(
     [agentRow("pi", "notSignedIn", null, null)],
     [],
@@ -101,7 +102,7 @@ Deno.test("an agent with nothing to sign in to cannot be signed in", () => {
   assertEquals(line.canSignIn, false);
 });
 
-Deno.test("with no known person, every agent is not signed in", () => {
+test("with no known person, every agent is not signed in", () => {
   const [line] = accountLines(
     [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
     [account("a1", ME)],
@@ -110,7 +111,7 @@ Deno.test("with no known person, every agent is not signed in", () => {
   assertEquals(line.status, "notSignedIn");
 });
 
-Deno.test("the tab count is only my signed-out accounts, never agents I have not signed in to", () => {
+test("the tab count is only my signed-out accounts, never agents I have not signed in to", () => {
   const lines = accountLines(
     [
       agentRow("claude", "signedOut", binding("a1", "2026-11-30T11:00:00Z")),
@@ -123,7 +124,7 @@ Deno.test("the tab count is only my signed-out accounts, never agents I have not
   assertEquals(lines.filter((line) => line.status === "signedOut").length, 1);
 });
 
-Deno.test("my account's menu is Check sign-in and Sign out; offline leaves Check out and keeps Sign out", () => {
+test("my account's menu is Check sign-in and Sign out; offline leaves Check out and keeps Sign out", () => {
   const [line] = accountLines(
     [agentRow("claude", "ready", binding("a1", null))],
     [account("a1", ME)],
@@ -138,7 +139,7 @@ Deno.test("my account's menu is Check sign-in and Sign out; offline leaves Check
   ]);
 });
 
-Deno.test("an agent with no account of mine has no menu, and neither does someone else's", () => {
+test("an agent with no account of mine has no menu, and neither does someone else's", () => {
   const [none] = accountLines(
     [agentRow("claude", "notSignedIn", null)],
     [],
@@ -153,7 +154,7 @@ Deno.test("an agent with no account of mine has no menu, and neither does someon
   assertEquals(accountMenuItems(theirs, false), []);
 });
 
-Deno.test("two accounts of mine for the agent give a default line and an alternative to switch to", () => {
+test("two accounts of mine for the agent give a default line and an alternative to switch to", () => {
   const lines = accountLines(
     [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
     [
@@ -182,7 +183,7 @@ Deno.test("two accounts of mine for the agent give a default line and an alterna
   ]);
 });
 
-Deno.test("another person's account and another provider's account are never alternatives", () => {
+test("another person's account and another provider's account are never alternatives", () => {
   const lines = accountLines(
     [agentRow("claude", "ready", binding("a1", null))],
     [
@@ -196,7 +197,7 @@ Deno.test("another person's account and another provider's account are never alt
   assertEquals(lines[0].hasSeveral, false);
 });
 
-Deno.test("an account signed in on another machine reads not signed in here, with no check time", () => {
+test("an account signed in on another machine reads not signed in here, with no check time", () => {
   const lines = accountLines(
     [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
     [
@@ -215,7 +216,7 @@ Deno.test("an account signed in on another machine reads not signed in here, wit
   assertEquals(lines[1].canSignIn, false);
 });
 
-Deno.test("a placement the server just switched reads not signed in and offers Sign in", () => {
+test("a placement the server just switched reads not signed in and offers Sign in", () => {
   const switched = {
     ...binding("a2", null),
     safeProblem: "not_signed_in",
@@ -238,7 +239,7 @@ Deno.test("a placement the server just switched reads not signed in and offers S
   assertEquals(lines[0].canSignIn, true);
 });
 
-Deno.test("the notice after Use by default says it uses the account only when it is signed in here", () => {
+test("the notice after Use by default says it uses the account only when it is signed in here", () => {
   const accounts = [
     { ...account("a1", ME), provider: "anthropic" },
     { ...account("a2", ME), provider: "anthropic" },
@@ -267,7 +268,7 @@ Deno.test("the notice after Use by default says it uses the account only when it
   assertEquals(chosenNoticeOf(stale, chose), null);
 });
 
-Deno.test("with three accounts each alternative has its own test id", () => {
+test("with three accounts each alternative has its own test id", () => {
   const lines = accountLines(
     [agentRow("claude", "ready", binding("a1", null))],
     ["a1", "a2", "a3"].map((id) => ({

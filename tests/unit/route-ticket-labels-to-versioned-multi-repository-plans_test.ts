@@ -1,7 +1,8 @@
 /**
  * #31 unit lane: the pure label route resolver and its readiness outcome.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   TICKET_CHECK_REASONS,
   TICKET_NON_SUSPENDING_REASONS,
@@ -37,7 +38,7 @@ function rule(
   };
 }
 
-Deno.test("#31 unit: the union of matched rules, one target per repository, ordered by role", () => {
+test("#31 unit: the union of matched rules, one target per repository, ordered by role", () => {
   const rules = [
     rule("frontend", B, "frontend"),
     rule("backend", A, "backend"),
@@ -73,7 +74,7 @@ Deno.test("#31 unit: the union of matched rules, one target per repository, orde
   });
 });
 
-Deno.test("#31 unit: no rule, or no matching rule, falls back to the source repository", () => {
+test("#31 unit: no rule, or no matching rule, falls back to the source repository", () => {
   const fallback = {
     repositoryId: SOURCE_REPO,
     role: "default",
@@ -98,7 +99,7 @@ Deno.test("#31 unit: no rule, or no matching rule, falls back to the source repo
   });
 });
 
-Deno.test("#31 unit: deleted, inaccessible and ambiguous matches block with a named reason", () => {
+test("#31 unit: deleted, inaccessible and ambiguous matches block with a named reason", () => {
   const labels = ["backend", "frontend"];
   assertEquals(
     resolveTicketRoutes(labels, [
@@ -150,7 +151,7 @@ Deno.test("#31 unit: deleted, inaccessible and ambiguous matches block with a na
   );
 });
 
-Deno.test("#31 unit: a read without label ids, or a target without a role binding, is never guessed", () => {
+test("#31 unit: a read without label ids, or a target without a role binding, is never guessed", () => {
   const rules = [rule("backend", A, "backend")];
   assertEquals(resolveTicketRoutes(null, rules, SOURCE_REPO), {
     kind: "blocked",
@@ -170,7 +171,7 @@ Deno.test("#31 unit: a read without label ids, or a target without a role bindin
   );
 });
 
-Deno.test("#31 unit: route reasons never suspend and belong to repository_ready", () => {
+test("#31 unit: route reasons never suspend and belong to repository_ready", () => {
   for (const reason of TICKET_ROUTE_BLOCK_REASONS) {
     assertEquals(
       (TICKET_NON_SUSPENDING_REASONS as readonly string[]).includes(reason),

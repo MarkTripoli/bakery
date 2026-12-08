@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmod,
@@ -28,10 +33,12 @@ import {
   readWorkerConfig,
   readWorkerLaunchPermissions,
 } from "../../apps/worker/src/config.ts";
+import { test } from "node:test";
+import process from "node:process";
 
 const DIGEST = "a".repeat(64);
 
-Deno.test("a stdio launch pins an absolute command, plain arguments and a digest", () => {
+test("a stdio launch pins an absolute command, plain arguments and a digest", () => {
   const spec = StdioLaunchSpecSchema.parse({
     command: "/usr/local/bin/mcp-files",
     artifactDigest: DIGEST,
@@ -50,7 +57,7 @@ Deno.test("a stdio launch pins an absolute command, plain arguments and a digest
   }
 });
 
-Deno.test("only an exact allowlisted digest runs outside the sandbox", () => {
+test("only an exact allowlisted digest runs outside the sandbox", () => {
   assertEquals(stdioIsolation({ artifactDigest: DIGEST }, []), "sandbox");
   assertEquals(
     stdioIsolation({ artifactDigest: DIGEST }, ["b".repeat(64)]),
@@ -72,22 +79,22 @@ Deno.test("only an exact allowlisted digest runs outside the sandbox", () => {
 function withEnv<T>(values: Record<string, string>, fn: () => T): T {
   const previous = new Map<string, string | undefined>();
   for (const name of Object.keys(values)) {
-    previous.set(name, Deno.env.get(name));
+    previous.set(name, process.env[name]);
   }
   try {
     for (const [name, value] of Object.entries(values)) {
-      Deno.env.set(name, value);
+      process.env[name] = value;
     }
     return fn();
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 }
 
-Deno.test("the worker reads its stdio allowlist from BAKERY_WORKER_MCP_STDIO_ALLOWLIST", () => {
+test("the worker reads its stdio allowlist from BAKERY_WORKER_MCP_STDIO_ALLOWLIST", () => {
   const base = {
     BAKERY_SERVER_URL: "http://127.0.0.1:8000",
     BAKERY_WORKER_STATE_DIR: "/tmp/bakery-441-stdio-allowlist-state",
@@ -111,7 +118,7 @@ Deno.test("the worker reads its stdio allowlist from BAKERY_WORKER_MCP_STDIO_ALL
   );
 });
 
-Deno.test("the T1 sandbox has no network, no host home and only the pinned copy", () => {
+test("the T1 sandbox has no network, no host home and only the pinned copy", () => {
   const args = stdioSandboxArguments("/state/bakery-mcp-x/server", ["--flag"]);
   for (
     const flag of [
@@ -150,7 +157,7 @@ async function pinRefusal(command: string, workDir: string): Promise<string> {
   return error.code;
 }
 
-Deno.test("the pinned copy refuses a device, an oversized file and a missing one", async () => {
+test("the pinned copy refuses a device, an oversized file and a missing one", async () => {
   const workDir = await mkdtemp(join(tmpdir(), "bakery-pin-refusals-"));
   try {
     const oversized = join(workDir, "oversized");
@@ -174,7 +181,7 @@ Deno.test("the pinned copy refuses a device, an oversized file and a missing one
   }
 });
 
-Deno.test("the pinned copy is the checked file, byte for byte, across copy chunks", async () => {
+test("the pinned copy is the checked file, byte for byte, across copy chunks", async () => {
   const workDir = await mkdtemp(join(tmpdir(), "bakery-pin-copy-"));
   try {
     const command = join(workDir, "server");
@@ -206,7 +213,7 @@ Deno.test("the pinned copy is the checked file, byte for byte, across copy chunk
   }
 });
 
-Deno.test("the launcher installs only allowlisted programs and clears old copies", async () => {
+test("the launcher installs only allowlisted programs and clears old copies", async () => {
   const base = await mkdtemp(join(tmpdir(), "bakery-stdio-install-"));
   try {
     const workDir = join(base, "mcp-stdio");
@@ -260,7 +267,7 @@ Deno.test("the launcher installs only allowlisted programs and clears old copies
   }
 });
 
-Deno.test("the launch grants read each named program and run only its installed copy", () => {
+test("the launch grants read each named program and run only its installed copy", () => {
   const env = {
     BAKERY_SERVER_URL: "http://127.0.0.1:8000",
     BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-stdio-grants",

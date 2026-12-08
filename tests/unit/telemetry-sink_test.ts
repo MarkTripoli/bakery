@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createLogSink,
   createOtlpSink,
@@ -78,7 +79,7 @@ function memoryFileSystem(): RotatingLogFileSystem & {
 
 const signal = () => new AbortController().signal;
 
-Deno.test("a log line is one line, whatever the values contain", () => {
+test("a log line is one line, whatever the values contain", () => {
   // A newline inside a value would split one record across two log lines, and a
   // log reader would then count two events where there was one.
   const line = encodeLogLine(
@@ -93,7 +94,7 @@ Deno.test("a log line is one line, whatever the values contain", () => {
   assertEquals(parsed.attributes.action, "a\nb");
 });
 
-Deno.test("the log sink writes only the fields it was given", async () => {
+test("the log sink writes only the fields it was given", async () => {
   // The allowlist ran upstream. A sink that added a field would be a second,
   // unnoticed redaction boundary - and the one that leaks.
   const written: string[] = [];
@@ -114,7 +115,7 @@ Deno.test("the log sink writes only the fields it was given", async () => {
   ]);
 });
 
-Deno.test("the log sink stops at an aborted signal instead of writing the batch", async () => {
+test("the log sink stops at an aborted signal instead of writing the batch", async () => {
   const written: string[] = [];
   const controller = new AbortController();
   controller.abort();
@@ -125,7 +126,7 @@ Deno.test("the log sink stops at an aborted signal instead of writing the batch"
   assertEquals(written.length, 0);
 });
 
-Deno.test("rotation keeps the directory bounded and never exceeds a file's cap", async () => {
+test("rotation keeps the directory bounded and never exceeds a file's cap", async () => {
   const fileSystem = memoryFileSystem();
   const sink = createRotatingLogSink({
     directory: "/var/log/bakery",
@@ -155,7 +156,7 @@ Deno.test("rotation keeps the directory bounded and never exceeds a file's cap",
   assert(current !== undefined && current.byteLength > 0);
 });
 
-Deno.test("a rotation that cannot rename fails the batch rather than reporting it sent", async () => {
+test("a rotation that cannot rename fails the batch rather than reporting it sent", async () => {
   // QA found this: the batch wrote nothing, returned normally, and the fan-out
   // counted it as sent. A batch the operator believes exists and does not is the
   // one outcome nothing later can detect.
@@ -184,7 +185,7 @@ Deno.test("a rotation that cannot rename fails the batch rather than reporting i
   }
 });
 
-Deno.test("a rotation that cannot remove the oldest file fails the batch too", async () => {
+test("a rotation that cannot remove the oldest file fails the batch too", async () => {
   const fileSystem = memoryFileSystem();
   fileSystem.remove = () => Promise.reject(new Error("EACCES"));
   const sink = createRotatingLogSink({
@@ -202,7 +203,7 @@ Deno.test("a rotation that cannot remove the oldest file fails the batch too", a
   assertEquals(threw, true);
 });
 
-Deno.test("a partial write fails the batch, so the dropped records are visible", async () => {
+test("a partial write fails the batch, so the dropped records are visible", async () => {
   // Record 1 succeeds and record 2 fails. Returning normally would report the
   // whole batch as sent while most of it was dropped.
   const fileSystem = memoryFileSystem();
@@ -228,7 +229,7 @@ Deno.test("a partial write fails the batch, so the dropped records are visible",
   assertEquals(threw, true);
 });
 
-Deno.test("a collector base resolves to one URL per signal, and a signal URL is refused", () => {
+test("a collector base resolves to one URL per signal, and a signal URL is refused", () => {
   // OTLP/HTTP has one path per signal. A single URL cannot serve both, so an
   // endpoint that already names a signal is refused rather than quietly dropping
   // the other half of the telemetry.
@@ -250,7 +251,7 @@ Deno.test("a collector base resolves to one URL per signal, and a signal URL is 
   );
 });
 
-Deno.test("every span carries the ids OTLP requires, including one with no trace", () => {
+test("every span carries the ids OTLP requires, including one with no trace", () => {
   // A span without a trace and span id is invalid and a real collector rejects
   // the batch. A record with no W3C context becomes its own root instead.
   const body = encodeOtlpTraces([
@@ -289,7 +290,7 @@ Deno.test("every span carries the ids OTLP requires, including one with no trace
   assertEquals(keys.includes("trace_id"), false);
 });
 
-Deno.test("two events under one trace context get different span ids", () => {
+test("two events under one trace context get different span ids", () => {
   // A collector keys spans by spanId, so reusing the context's span id collapsed
   // every event of one trace into a single span. That was the reviewer's Medium.
   const context = {
@@ -315,7 +316,7 @@ Deno.test("two events under one trace context get different span ids", () => {
   assertEquals(spans[1]!.parentSpanId, "b7ad6b7169203331");
 });
 
-Deno.test("metrics are grouped once per instrument, as a gauge or a monotonic sum", () => {
+test("metrics are grouped once per instrument, as a gauge or a monotonic sum", () => {
   // OTLP defines a metric once and carries the series as its data points.
   // Emitting one metric per sample describes the same instrument many times, and
   // a counter is a monotonic cumulative sum rather than a flag.
@@ -363,7 +364,7 @@ Deno.test("metrics are grouped once per instrument, as a gauge or a monotonic su
   assertEquals(counter.gauge, undefined);
 });
 
-Deno.test("the OTLP sink posts each signal to its own path, and only when it has one", async () => {
+test("the OTLP sink posts each signal to its own path, and only when it has one", async () => {
   // Posting resourceSpans and resourceMetrics in one body to one URL is rejected
   // by every real collector - that was the defect this test exists for.
   const calls: { url: string; body: Record<string, unknown> }[] = [];
@@ -396,7 +397,7 @@ Deno.test("the OTLP sink posts each signal to its own path, and only when it has
   assertEquals(calls[0]!.body.resourceSpans, undefined);
 });
 
-Deno.test("an OTLP destination that answers badly fails the batch so it is retried", async () => {
+test("an OTLP destination that answers badly fails the batch so it is retried", async () => {
   const sink = createOtlpSink({
     endpoint: "https://collector.test",
     fetch: (() =>
@@ -411,7 +412,7 @@ Deno.test("an OTLP destination that answers badly fails the batch so it is retri
   assertEquals(threw, true);
 });
 
-Deno.test("an abort sends nothing", async () => {
+test("an abort sends nothing", async () => {
   let called = 0;
   const controller = new AbortController();
   controller.abort();
@@ -426,7 +427,7 @@ Deno.test("an abort sends nothing", async () => {
   assertEquals(called, 0);
 });
 
-Deno.test("one failed destination does not cost the other its batch, and both are counted", async () => {
+test("one failed destination does not cost the other its batch, and both are counted", async () => {
   // "telemetry is failing" and "the log directory is full while OTLP is fine"
   // call for different responses, so the counters are per destination.
   let logged = 0;
@@ -448,7 +449,7 @@ Deno.test("one failed destination does not cost the other its batch, and both ar
   assertEquals(failures, ["otlp"]);
 });
 
-Deno.test("the batch counts as lost once, when every destination failed", async () => {
+test("the batch counts as lost once, when every destination failed", async () => {
   const failures: string[] = [];
   const sink = createTelemetrySink({
     log: () => Promise.reject(new Error("ENOSPC")),
@@ -471,7 +472,7 @@ Deno.test("the batch counts as lost once, when every destination failed", async 
   assertEquals(sink.stats().otlp.failed, 1);
 });
 
-Deno.test("a sink with no destinations reports the batch lost rather than exported", async () => {
+test("a sink with no destinations reports the batch lost rather than exported", async () => {
   // A batch that reached no destination is lost. Returning normally made the
   // exporter count it as exported, which is a claim no later check can refute.
   const sink = createTelemetrySink({});
@@ -484,7 +485,7 @@ Deno.test("a sink with no destinations reports the batch lost rather than export
   assertEquals(threw, true);
 });
 
-Deno.test("a write failure is reported once, not swallowed", async () => {
+test("a write failure is reported once, not swallowed", async () => {
   // Swallowing it would make a permanently full disk indistinguishable from an
   // idle server, and failedBatches would never see it.
   const sink = createRotatingLogSink({

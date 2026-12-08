@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   parseUpdateArgs,
   UPDATE_REFUSAL_EXIT_CODES,
@@ -10,7 +11,7 @@ import {
  * has an exit code the launcher can tell apart without reading text.
  */
 
-Deno.test("one known subcommand is accepted", () => {
+test("one known subcommand is accepted", () => {
   for (
     const name of ["pause", "resume", "counts", "unsure", "policy"] as const
   ) {
@@ -18,7 +19,7 @@ Deno.test("one known subcommand is accepted", () => {
   }
 });
 
-Deno.test("resume takes --accept-moved, the way out after a blocked update", () => {
+test("resume takes --accept-moved, the way out after a blocked update", () => {
   assertEquals(parseUpdateArgs(["resume", "--accept-moved"]), {
     name: "resume",
     acceptMoved: true,
@@ -30,7 +31,7 @@ Deno.test("resume takes --accept-moved, the way out after a blocked update", () 
   );
 });
 
-Deno.test("pause takes --rollback, the pause a hand-run rollback takes without waiting on a broken release", () => {
+test("pause takes --rollback, the pause a hand-run rollback takes without waiting on a broken release", () => {
   assertEquals(parseUpdateArgs(["pause", "--rollback"]), {
     name: "pause",
     rollback: true,
@@ -47,7 +48,7 @@ Deno.test("pause takes --rollback, the pause a hand-run rollback takes without w
   );
 });
 
-Deno.test("no subcommand, an unknown one, or anything after it is refused", () => {
+test("no subcommand, an unknown one, or anything after it is refused", () => {
   assertThrows(() => parseUpdateArgs([]), Error, "UPDATE_SUBCOMMAND_INVALID");
   assertThrows(
     () => parseUpdateArgs(["drop"]),
@@ -61,7 +62,7 @@ Deno.test("no subcommand, an unknown one, or anything after it is refused", () =
   );
 });
 
-Deno.test("each refusal of a pause has its own exit code, matching the launcher", () => {
+test("each refusal of a pause has its own exit code, matching the launcher", () => {
   // scripts/deploy/release.mjs maps these three codes back to the words.
   assertEquals(UPDATE_REFUSAL_EXIT_CODES, {
     DRAIN_TIMEOUT: 74,
@@ -76,7 +77,7 @@ const ID = "3f2c1b9e-7a64-4c1d-9d0e-5b2a1c3d4e5f";
 const FROM = "b".repeat(40), TO = "a".repeat(40);
 const AT = "2026-11-21T14:11:09.000Z";
 
-Deno.test("record takes exactly an id, a kind, a user, an ISO time, two releases and a detail", () => {
+test("record takes exactly an id, a kind, a user, an ISO time, two releases and a detail", () => {
   const parsed = parseUpdateArgs([
     "record",
     ID,
@@ -97,7 +98,7 @@ Deno.test("record takes exactly an id, a kind, a user, an ISO time, two releases
   assertEquals(parsed.event.detail, null);
 });
 
-Deno.test("a dash means none: Bakery's own going back has no user, a refusal has a detail and one release", () => {
+test("a dash means none: Bakery's own going back has no user, a refusal has a detail and one release", () => {
   const parsed = parseUpdateArgs([
     "record",
     ID,
@@ -118,7 +119,7 @@ Deno.test("a dash means none: Bakery's own going back has no user, a refusal has
   );
 });
 
-Deno.test("record refuses every malformed value before the database is opened", () => {
+test("record refuses every malformed value before the database is opened", () => {
   const good = [ID, "updated", "mark", AT, FROM, TO, "-"];
   const bad: Array<[number, string]> = [
     [0, "not-a-uuid"],

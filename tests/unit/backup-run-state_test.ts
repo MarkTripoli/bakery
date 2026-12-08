@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -48,7 +49,7 @@ function code(fn: () => unknown): string | undefined {
   return undefined;
 }
 
-Deno.test("only the next sequence applies; gaps and regressions conflict", () => {
+test("only the next sequence applies; gaps and regressions conflict", () => {
   assertEquals(decideReport(run(), running(3, 50), "d", now), {
     kind: "apply",
   });
@@ -62,7 +63,7 @@ Deno.test("only the next sequence applies; gaps and regressions conflict", () =>
   );
 });
 
-Deno.test("the stored sequence replays when the body is identical and mismatches when it is not", () => {
+test("the stored sequence replays when the body is identical and mismatches when it is not", () => {
   assertEquals(decideReport(run(), running(2, 40), "stored", now), {
     kind: "replay",
   });
@@ -82,7 +83,7 @@ Deno.test("the stored sequence replays when the body is identical and mismatches
   );
 });
 
-Deno.test("a finished run, an unclaimed run and a lapsed lease take no new report", () => {
+test("a finished run, an unclaimed run and a lapsed lease take no new report", () => {
   for (const status of [BackupRunStatus.Completed, BackupRunStatus.Failed]) {
     assertEquals(
       code(() => decideReport(run({ status }), running(3), "d", now)),
@@ -114,7 +115,7 @@ Deno.test("a finished run, an unclaimed run and a lapsed lease take no new repor
   );
 });
 
-Deno.test("progress never goes back", () => {
+test("progress never goes back", () => {
   assertEquals(
     code(() => decideReport(run(), running(3, 39), "d", now)),
     "UNPROCESSABLE",
@@ -126,7 +127,7 @@ Deno.test("progress never goes back", () => {
   );
 });
 
-Deno.test("each status needs its own figures and refuses the others", () => {
+test("each status needs its own figures and refuses the others", () => {
   assertReportShape({ sequence: 1, status: "running", progressPercent: 5 });
   assertReportShape({
     sequence: 1,
@@ -190,14 +191,14 @@ Deno.test("each status needs its own figures and refuses the others", () => {
   }
 });
 
-Deno.test("the report digest is stable and changes with the body", async () => {
+test("the report digest is stable and changes with the body", async () => {
   const a = await reportDigest(running(3, 50));
   assertEquals(a, await reportDigest(running(3, 50)));
   assert(a !== await reportDigest(running(3, 51)));
   assert(a !== await reportDigest(running(4, 50)));
 });
 
-Deno.test("the state word follows the held run, the newest attempt, then age", () => {
+test("the state word follows the held run, the newest attempt, then age", () => {
   const held = (leaseExpiresAt: Date | null) => ({ leaseExpiresAt });
   const word = (
     overrides: Partial<Parameters<typeof backupStateWord>[0]> = {},
@@ -232,7 +233,7 @@ Deno.test("the state word follows the held run, the newest attempt, then age", (
   );
 });
 
-Deno.test("the report schema is strict and has no field for bytes or keys", () => {
+test("the report schema is strict and has no field for bytes or keys", () => {
   const valid = {
     leaseToken: "a".repeat(43),
     sequence: 1,
@@ -305,7 +306,7 @@ function issueCode(fn: () => unknown): string | undefined {
   return undefined;
 }
 
-Deno.test("a completed report may say why the off-site copy failed, and only then", () => {
+test("a completed report may say why the off-site copy failed, and only then", () => {
   const taken = {
     sequence: 1,
     status: "completed",
@@ -394,7 +395,7 @@ Deno.test("a completed report may say why the off-site copy failed, and only the
   );
 });
 
-Deno.test("a completed-with-failure report replays identically and a changed cause is a mismatch", async () => {
+test("a completed-with-failure report replays identically and a changed cause is a mismatch", async () => {
   const report: ReportBody = {
     sequence: 3,
     status: "completed",
@@ -424,7 +425,7 @@ Deno.test("a completed-with-failure report replays identically and a changed cau
   assert(digest !== await reportDigest({ ...report, failureDetail: "other" }));
 });
 
-Deno.test("not_copied: the newest finished attempt decides, a later good backup supersedes it, a live run beats it", () => {
+test("not_copied: the newest finished attempt decides, a later good backup supersedes it, a live run beats it", () => {
   const held = (leaseExpiresAt: Date | null) => ({ leaseExpiresAt });
   const recent = new Date(now.getTime() - 1000);
   const word = (
@@ -464,7 +465,7 @@ Deno.test("not_copied: the newest finished attempt decides, a later good backup 
   );
 });
 
-Deno.test("stale beats not_copied once the last good backup passes the threshold", () => {
+test("stale beats not_copied once the last good backup passes the threshold", () => {
   const DAY = 24 * 60 * 60 * 1000;
   const word = (
     overrides: Partial<Parameters<typeof backupStateWord>[0]> = {},
@@ -516,7 +517,7 @@ Deno.test("stale beats not_copied once the last good backup passes the threshold
   );
 });
 
-Deno.test("the status schema accepts the not_copied word and still refuses unknown ones", () => {
+test("the status schema accepts the not_copied word and still refuses unknown ones", () => {
   const status = {
     state: "not_copied",
     lastGoodBackupAt: "2026-11-20T11:59:59.000Z",
@@ -574,7 +575,7 @@ Deno.test("the status schema accepts the not_copied word and still refuses unkno
   );
 });
 
-Deno.test("drain_timeout is a failure cause: accepted on a failed report, refused on every other", () => {
+test("drain_timeout is a failure cause: accepted on a failed report, refused on every other", () => {
   assertReportShape({
     sequence: 2,
     status: "failed",
@@ -602,7 +603,7 @@ Deno.test("drain_timeout is a failure cause: accepted on a failed report, refuse
   );
 });
 
-Deno.test("the maintenance request and answer have their own strict shapes", () => {
+test("the maintenance request and answer have their own strict shapes", () => {
   const request = contractSchemas.BackupRunMaintenance;
   assert(request.safeParse({ leaseToken: "a".repeat(43) }).success);
   assert(!request.safeParse({}).success);
@@ -628,7 +629,7 @@ Deno.test("the maintenance request and answer have their own strict shapes", () 
   );
 });
 
-Deno.test("incomplete_set is a failure cause: accepted on a failed report, refused on a completed one", () => {
+test("incomplete_set is a failure cause: accepted on a failed report, refused on a completed one", () => {
   // The set did not contain every declared store, so the run failed.
   assertReportShape({
     sequence: 2,

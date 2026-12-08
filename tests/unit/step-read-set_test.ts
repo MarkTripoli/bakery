@@ -3,7 +3,8 @@
  * records (chapter 25 section 17.6, O46).
  */
 
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   chooseRead,
   listingDigest,
@@ -17,30 +18,30 @@ const reader = {
 };
 const pin = { versionId: "version-pinned", sha256: "a".repeat(64) };
 
-Deno.test("an agent's read of a declared input serves the pinned version", () => {
+test("an agent's read of a declared input serves the pinned version", () => {
   assertEquals(chooseRead({ reader, pin, revision: null }), {
     kind: "pinned",
     versionId: "version-pinned",
   });
 });
 
-Deno.test("a named revision is the latest on request, never the pin", () => {
+test("a named revision is the latest on request, never the pin", () => {
   assertEquals(chooseRead({ reader, pin, revision: 3 }), { kind: "latest" });
 });
 
-Deno.test("a file that is not a declared input is read as the latest", () => {
+test("a file that is not a declared input is read as the latest", () => {
   assertEquals(chooseRead({ reader, pin: null, revision: null }), {
     kind: "latest",
   });
 });
 
-Deno.test("a person's read is never pinned", () => {
+test("a person's read is never pinned", () => {
   assertEquals(chooseRead({ reader: null, pin, revision: null }), {
     kind: "latest",
   });
 });
 
-Deno.test("a person's read records no read-set row", () => {
+test("a person's read records no read-set row", () => {
   assertEquals(
     stepReadSetRow(null, {
       organizationId: "org",
@@ -53,7 +54,7 @@ Deno.test("a person's read records no read-set row", () => {
   );
 });
 
-Deno.test("a record-area read names the artifact version and the pin", () => {
+test("a record-area read names the artifact version and the pin", () => {
   assertEquals(
     stepReadSetRow(reader, {
       organizationId: "org",
@@ -75,7 +76,7 @@ Deno.test("a record-area read names the artifact version and the pin", () => {
   );
 });
 
-Deno.test("a working-area read names the storage version, unpinned", () => {
+test("a working-area read names the storage version, unpinned", () => {
   const row = stepReadSetRow(reader, {
     organizationId: "org",
     entryId: "entry",
@@ -88,7 +89,7 @@ Deno.test("a working-area read names the storage version, unpinned", () => {
   assertEquals(row?.pinned, false);
 });
 
-Deno.test("a folder listing names no version and digests what it listed", async () => {
+test("a folder listing names no version and digests what it listed", async () => {
   const items = [{ id: "a", kind: "file", versionId: "v1" }];
   const row = stepReadSetRow(reader, {
     organizationId: "org",

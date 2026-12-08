@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   emitExecutionEvent,
   EXECUTION_TELEMETRY_EVENTS,
@@ -12,7 +13,7 @@ import { createServerTelemetry } from "../../apps/server/src/platform/telemetry.
 // type-checked by the unit lane, so if any of them ever stops being an error,
 // the lane fails on an unused expectation.
 
-Deno.test("an arbitrary telemetry port does not type-check against the routes' port (#247)", () => {
+test("an arbitrary telemetry port does not type-check against the routes' port (#247)", () => {
   // A promise-returning event: the exact shape that made the emitter need
   // `Promise.prototype.then.call` in the first place.
   // @ts-expect-error a bare { event } is not the facade
@@ -29,7 +30,7 @@ Deno.test("an arbitrary telemetry port does not type-check against the routes' p
   assertEquals(typeof unknownPort, "object");
 });
 
-Deno.test("the server facade is the port, and emitting through it is safe (#247)", () => {
+test("the server facade is the port, and emitting through it is safe (#247)", () => {
   const sent: string[] = [];
   const telemetry: ExecutionTelemetry = createServerTelemetry({
     send: (batch) => {
@@ -47,7 +48,7 @@ Deno.test("the server facade is the port, and emitting through it is safe (#247)
   assertEquals(typeof telemetry.event, "function");
 });
 
-Deno.test("an absent port is still nothing to do (#247)", () => {
+test("an absent port is still nothing to do (#247)", () => {
   emitExecutionEvent(undefined, EXECUTION_TELEMETRY_EVENTS.jobCompleted, {
     outcome: "completed",
   });

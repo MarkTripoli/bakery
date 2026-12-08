@@ -8,7 +8,8 @@
  * `ps` output or a command that quietly does something the scope never allowed.
  */
 
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import {
   createSessionApi,
@@ -164,7 +165,7 @@ function gatewayOf(
   );
 }
 
-Deno.test("the credential comes from a file, never from an environment variable", async () => {
+test("the credential comes from a file, never from an environment variable", async () => {
   // The contract's own words are why: a session credential "must never be copied
   // into job input, a log, an artifact or a subprocess environment". An
   // environment variable is a subprocess environment.
@@ -189,7 +190,7 @@ Deno.test("the credential comes from a file, never from an environment variable"
   assertEquals(config.baseUrl, "https://bakery.example.com");
 });
 
-Deno.test("a session needs an address and one file, and nothing else", async () => {
+test("a session needs an address and one file, and nothing else", async () => {
   // Every real session failed at its first command because this asked for the
   // host token, the attempt id and the organization — none of which the worker
   // puts in an agent's environment, and none of which a session should hold.
@@ -215,7 +216,7 @@ Deno.test("a session needs an address and one file, and nothing else", async () 
   );
 });
 
-Deno.test("a session with no credential file is refused, not guessed at", async () => {
+test("a session with no credential file is refused, not guessed at", async () => {
   const missing = await assertRejectsUsage(() =>
     readSessionConfig({
       environment: environmentOf({
@@ -231,7 +232,7 @@ Deno.test("a session with no credential file is refused, not guessed at", async 
   );
 });
 
-Deno.test("one credential travels, in the session header", async () => {
+test("one credential travels, in the session header", async () => {
   // The host token identifies the machine and stays with the worker: an agent
   // that carried it could claim work and report a result as that machine. So a
   // session sends the session credential and no `authorization` at all.
@@ -251,7 +252,7 @@ Deno.test("one credential travels, in the session header", async () => {
   assertEquals(seen.url, "https://bakery.example.com/v1/session/tools");
 });
 
-Deno.test("a call names the operation and carries the arguments unchanged", async () => {
+test("a call names the operation and carries the arguments unchanged", async () => {
   const gateway = gatewayOf(() =>
     new Response(
       JSON.stringify({
@@ -272,7 +273,7 @@ Deno.test("a call names the operation and carries the arguments unchanged", asyn
   });
 });
 
-Deno.test("a listing that runs past the page guard is refused, not cut short", async () => {
+test("a listing that runs past the page guard is refused, not cut short", async () => {
   // Every page says "there is another". Returning what came back would hand an
   // agent a list that looks complete, so the files past the last page would read
   // as files that do not exist.
@@ -296,7 +297,7 @@ Deno.test("a listing that runs past the page guard is refused, not cut short", a
   assertEquals(calls, 1_000);
 });
 
-Deno.test("the offered list is asked for once, not once per call", async () => {
+test("the offered list is asked for once, not once per call", async () => {
   // The offer comes from the credential's scopes and cannot change in a session's
   // life, so asking per page was one round trip per page for the same answer.
   const gateway = gatewayOf(() =>
@@ -316,7 +317,7 @@ Deno.test("the offered list is asked for once, not once per call", async () => {
   assertEquals(listings, 1, `the tool list was asked for ${listings} times`);
 });
 
-Deno.test("the server's refusal is repeated with the operation named", async () => {
+test("the server's refusal is repeated with the operation named", async () => {
   const gateway = gatewayOf(() =>
     new Response(
       JSON.stringify({
@@ -341,7 +342,7 @@ Deno.test("the server's refusal is repeated with the operation named", async () 
   );
 });
 
-Deno.test("an audited denial is a failure, never an empty success", async () => {
+test("an audited denial is a failure, never an empty success", async () => {
   // The gateway answers a denied call with an outcome rather than a problem, so
   // a caller that only checked the status would print "done" for a refusal.
   const gateway = gatewayOf(() =>
@@ -356,7 +357,7 @@ Deno.test("an audited denial is a failure, never an empty success", async () => 
   );
 });
 
-Deno.test("a file's bytes come back decoded, and a wrong digest is refused", async () => {
+test("a file's bytes come back decoded, and a wrong digest is refused", async () => {
   const text = "plan v2\n";
   const good = gatewayOf(() =>
     new Response(
@@ -392,7 +393,7 @@ Deno.test("a file's bytes come back decoded, and a wrong digest is refused", asy
   assert(error instanceof SessionFileMismatch, "a mismatch was not named");
 });
 
-Deno.test("a command whose operation was not granted is refused before the call", async () => {
+test("a command whose operation was not granted is refused before the call", async () => {
   // A credential with `files.read` but not `library.read`: the search is refused
   // here, and the refusal names the operation rather than the command, because
   // the grant is held by operation.
@@ -411,7 +412,7 @@ Deno.test("a command whose operation was not granted is refused before the call"
   assertEquals(gateway.seen.length, 1);
 });
 
-Deno.test("a pin is refused with the reason a person can act on", async () => {
+test("a pin is refused with the reason a person can act on", async () => {
   const gateway = gatewayOf(() =>
     new Response(JSON.stringify({ outcome: "allowed" }), {
       headers: JSON_HEADERS,
@@ -427,7 +428,7 @@ Deno.test("a pin is refused with the reason a person can act on", async () => {
   );
 });
 
-Deno.test("a search the session cannot filter is refused, not widened", async () => {
+test("a search the session cannot filter is refused, not widened", async () => {
   const gateway = fakeGateway(() =>
     new Response(JSON.stringify({ tools: TOOLS }), { headers: JSON_HEADERS })
   );
@@ -438,7 +439,7 @@ Deno.test("a search the session cannot filter is refused, not widened", async ()
   assert(message.includes("path"), `the refusal names no filter: ${message}`);
 });
 
-Deno.test("bakery tools lists what the session may call, and nothing else", async () => {
+test("bakery tools lists what the session may call, and nothing else", async () => {
   const gateway = fakeGateway(() =>
     new Response(JSON.stringify({ tools: TOOLS }), { headers: JSON_HEADERS })
   );

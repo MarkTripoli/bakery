@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   AgentDefaultChoice,
   AgentDefaults,
@@ -18,7 +19,7 @@ const agent = (
 
 const unset: AgentDefaults = { writer: null, reviewer: null, version: 0 };
 
-Deno.test("the picker lists agents by name", () => {
+test("the picker lists agents by name", () => {
   assertEquals(
     agentsByName([agent("2", "writer"), agent("1", "Reviewer")], "en").map((
       item,
@@ -27,7 +28,7 @@ Deno.test("the picker lists agents by name", () => {
   );
 });
 
-Deno.test("the fields give way to a notice only when no agent is on and none is chosen", () => {
+test("the fields give way to a notice only when no agent is on and none is chosen", () => {
   const off = [agent("1", "Old", "turned_off")];
   assertEquals(nothingToChoose([], unset), true);
   assertEquals(nothingToChoose(off, unset), true);
@@ -38,7 +39,7 @@ Deno.test("the fields give way to a notice only when no agent is on and none is 
   );
 });
 
-Deno.test("an unset default reads as not chosen and compares with the draft", () => {
+test("an unset default reads as not chosen and compares with the draft", () => {
   const saved = savedDraft({ ...unset, reviewer: agent("2", "Reviewer") });
   assertEquals(saved, { writer: "", reviewer: "2" });
   assertEquals(sameDraft(saved, { writer: "", reviewer: "2" }), true);

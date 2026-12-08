@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { startFor } from "../../apps/web/src/pages/integrations/providers/start-for.ts";
 
-Deno.test("another provider's slug does not start the Slack flow", () => {
+test("another provider's slug does not start the Slack flow", () => {
   const started: string[] = [];
   for (const slug of ["linear", "github", "", "slack-enterprise"]) {
     startFor("slack", slug, () => started.push(slug));
@@ -9,7 +10,7 @@ Deno.test("another provider's slug does not start the Slack flow", () => {
   assertEquals(started, []);
 });
 
-Deno.test("the Slack slug starts the Slack flow once", () => {
+test("the Slack slug starts the Slack flow once", () => {
   const started: string[] = [];
   startFor("slack", "slack", () => started.push("slack"));
   assertEquals(started, ["slack"]);

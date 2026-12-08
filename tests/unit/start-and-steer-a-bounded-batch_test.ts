@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
@@ -165,7 +166,7 @@ const valid = {
   continueMode: "ask_first" as const,
 };
 
-Deno.test("a start needs a spend above zero, a repository that exists and takes issues, and one live batch", async () => {
+test("a start needs a spend above zero, a repository that exists and takes issues, and one live batch", async () => {
   {
     const { context, writes } = stand();
     await refusedWith(
@@ -204,7 +205,7 @@ Deno.test("a start needs a spend above zero, a repository that exists and takes 
   }
 });
 
-Deno.test("someone without the authority to start work cannot start or steer a batch", async () => {
+test("someone without the authority to start work cannot start or steer a batch", async () => {
   for (
     const run of [
       (c: ActionContext) => createBatch(c, valid as never),
@@ -221,7 +222,7 @@ Deno.test("someone without the authority to start work cannot start or steer a b
   }
 });
 
-Deno.test("a start with the smallest positive amount is accepted and stored with the starter and the choice", async () => {
+test("a start with the smallest positive amount is accepted and stored with the starter and the choice", async () => {
   const { context, writes } = stand();
   const created = await createBatch(
     context,
@@ -243,7 +244,7 @@ Deno.test("a start with the smallest positive amount is accepted and stored with
   ]);
 });
 
-Deno.test("a start names a built-in workflow, and a missing or unknown one is refused before anything is stored", async () => {
+test("a start names a built-in workflow, and a missing or unknown one is refused before anything is stored", async () => {
   for (const presetId of [undefined, "", "no-such-workflow"]) {
     const { context, writes } = stand();
     await refusedWith(
@@ -255,7 +256,7 @@ Deno.test("a start names a built-in workflow, and a missing or unknown one is re
   }
 });
 
-Deno.test("pause stops new starts, repeats are harmless, and only a running or waiting batch can be paused", async () => {
+test("pause stops new starts, repeats are harmless, and only a running or waiting batch can be paused", async () => {
   const running = stand({ state: "running" });
   assertEquals((await pauseBatch(running.context)).state, "paused");
   assertEquals((await pauseBatch(running.context)).state, "paused");
@@ -274,7 +275,7 @@ Deno.test("pause stops new starts, repeats are harmless, and only a running or w
   }
 });
 
-Deno.test("resume, start next and finish each need the state they are for", async () => {
+test("resume, start next and finish each need the state they are for", async () => {
   assertEquals(
     (await resumeBatch(stand({ state: "paused" }).context)).state,
     "running",
@@ -324,7 +325,7 @@ Deno.test("resume, start next and finish each need the state they are for", asyn
   }
 });
 
-Deno.test("stop: nothing new starts either way, and the batch is Stopping until the current issue has ended", async () => {
+test("stop: nothing new starts either way, and the batch is Stopping until the current issue has ended", async () => {
   const working = [{ state: "started" }];
   // Let it finish: Stopping, with no cancel asked for.
   const letFinish = await stopBatch(stand({ issues: working }).context, {
@@ -376,7 +377,7 @@ Deno.test("stop: nothing new starts either way, and the batch is Stopping until 
   );
 });
 
-Deno.test("what a control does is audited by name and states, never by more", async () => {
+test("what a control does is audited by name and states, never by more", async () => {
   const { context, audits } = stand({ state: "running" });
   await pauseBatch(context);
   assertEquals(audits.length, 1);

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   InstallationUpdateEvent,
   InstallationUpdateStatus,
@@ -48,7 +49,7 @@ const status = (
   ...fields,
 });
 
-Deno.test("each kind has its badge, tone, sentence and new version", () => {
+test("each kind has its badge, tone, sentence and new version", () => {
   const rows = updateRows([
     event("installed", { toRelease: A }),
     event("updated", { fromRelease: B, toRelease: A }),
@@ -130,7 +131,7 @@ Deno.test("each kind has its badge, tone, sentence and new version", () => {
   );
 });
 
-Deno.test("an update that a later choice stayed on reads as Not ready", () => {
+test("an update that a later choice stayed on reads as Not ready", () => {
   const rows = updateRows([
     event("decided_stay", { by: "ana", fromRelease: A, toRelease: B }),
     event("updated", { fromRelease: B, toRelease: A }),
@@ -145,7 +146,7 @@ Deno.test("an update that a later choice stayed on reads as Not ready", () => {
   assertEquals(other[1]?.result, "installation.updates.result.updated");
 });
 
-Deno.test("each last failure has its notice; staying is the danger tone", () => {
+test("each last failure has its notice; staying is the danger tone", () => {
   assertEquals(failureNotice(null), null);
   assertEquals(failureNotice(event("went_back")), {
     title: "installation.updates.notice.didNotGoThrough",
@@ -173,7 +174,7 @@ Deno.test("each last failure has its notice; staying is the danger tone", () => 
   assertEquals(failureNotice(event("updated")), null);
 });
 
-Deno.test("facts leave out the dates the history does not have", () => {
+test("facts leave out the dates the history does not have", () => {
   assertEquals(
     runningFact(status()).key,
     "installation.updates.facts.runningValue",
@@ -196,13 +197,13 @@ Deno.test("facts leave out the dates the history does not have", () => {
   );
 });
 
-Deno.test("the policy is locked while a restore holds Bakery or an update runs", () => {
+test("the policy is locked while a restore holds Bakery or an update runs", () => {
   assertEquals(policyLock({}), null);
   assertEquals(policyLock({ restoreHeld: true, updatePaused: true }), "held");
   assertEquals(policyLock({ updatePaused: true }), "paused");
 });
 
-Deno.test("a sentence splits around its slots, in order", () => {
+test("a sentence splits around its slots, in order", () => {
   assertEquals(
     splitSlots(`Updated from ${slot("from")} to ${slot("to")}.`),
     [
@@ -216,7 +217,7 @@ Deno.test("a sentence splits around its slots, in order", () => {
   assertEquals(splitSlots(slot("release")), [{ slot: "release" }]);
 });
 
-Deno.test("punctuation after a slot joins the slot; the text read is the same", () => {
+test("punctuation after a slot joins the slot; the text read is the same", () => {
   assertEquals(
     joinPunctuation(
       splitSlots(`went back to ${slot("to")}. Paused ${slot("by")}`),

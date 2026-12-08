@@ -1,4 +1,4 @@
-import { assertEquals, assertMatch } from "@std/assert";
+import { assertEquals, assertMatch } from "../helpers/assert.ts";
 import {
   evaluateArtifacts,
   type LanePolicy,
@@ -9,6 +9,8 @@ import {
 } from "../../scripts/ci/write-evidence.ts";
 import { writeFile, rm, stat, mkdir, readFile } from "node:fs/promises";
 import process from "node:process";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const candidateSha = "a".repeat(40);
 const baseSha = "b".repeat(40);
@@ -16,7 +18,7 @@ const workflowSha = "c".repeat(40);
 const runId = "123456789";
 const runAttempt = "2";
 
-Deno.test("evidence CLI mapping requires and preserves run identity", () => {
+test("evidence CLI mapping requires and preserves run identity", () => {
   const environment = {
     JOB_STATUS: "success",
     CANDIDATE_SHA: candidateSha,
@@ -50,7 +52,7 @@ Deno.test("evidence CLI mapping requires and preserves run identity", () => {
   );
 });
 
-Deno.test("evidenceInputFrom keeps the declared artifact paths", () => {
+test("evidenceInputFrom keeps the declared artifact paths", () => {
   const environment = {
     JOB_STATUS: "success",
     CANDIDATE_SHA: candidateSha,
@@ -67,8 +69,8 @@ Deno.test("evidenceInputFrom keeps the declared artifact paths", () => {
   assertEquals(input?.artifacts, paths);
 });
 
-Deno.test("digestArtifacts hashes a real file and flags an absent one", async () => {
-  const directory = await Deno.makeTempDir();
+test("digestArtifacts hashes a real file and flags an absent one", async () => {
+  const directory = await makeTempDir();
   try {
     const filePath = `${directory}/artifact.json`;
     await writeFile(filePath, '{"ok":true}');
@@ -84,8 +86,8 @@ Deno.test("digestArtifacts hashes a real file and flags an absent one", async ()
   }
 });
 
-Deno.test("digestArtifacts hands off each present artifact under the handoff directory", async () => {
-  const handoff = await Deno.makeTempDir();
+test("digestArtifacts hands off each present artifact under the handoff directory", async () => {
+  const handoff = await makeTempDir();
   try {
     const path = "scripts/ci/required-checks.json";
     const declaration = await digestArtifacts(
@@ -113,8 +115,8 @@ Deno.test("digestArtifacts hands off each present artifact under the handoff dir
 
 // The writer's declaration for the auth plus enterprise artifact set must be
 // exactly what the trusted evaluator accepts when the policy lists all four.
-Deno.test("digestArtifacts declaration for the auth and enterprise set round-trips through evaluateArtifacts", async () => {
-  const work = await Deno.makeTempDir();
+test("digestArtifacts declaration for the auth and enterprise set round-trips through evaluateArtifacts", async () => {
+  const work = await makeTempDir();
   const previous = process.cwd();
   try {
     const documents: Record<string, unknown> = {

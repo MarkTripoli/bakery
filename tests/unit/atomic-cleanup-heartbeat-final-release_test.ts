@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { RegistrationStore } from "../../apps/worker/src/registration.ts";
 import { EventSpool } from "../../apps/worker/src/spool.ts";
@@ -19,14 +19,16 @@ import {
   waitForCondition,
 } from "../helpers/worker-execution/recovery-support.ts";
 import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 // Keep the production control-plane queue. A direct work(signal) callback would
 // manufacture an interleaving that the production supervisor does not allow.
 for (
   const barrier of ["before-clear", "after-clear", "before-release"] as const
 ) {
-  Deno.test(`exact cleanup survives omitted heartbeat at ${barrier}`, async () => {
-    const directory = await Deno.makeTempDir({
+  test(`exact cleanup survives omitted heartbeat at ${barrier}`, async () => {
+    const directory = await makeTempDir({
       prefix: "atomic-cleanup-repro-",
     });
     let barrierReached = false;
@@ -302,8 +304,8 @@ for (
     "stale-fence",
   ] as const
 ) {
-  Deno.test(`rejected ${proof} cleanup retains durable quarantine after omitted heartbeat`, async () => {
-    const directory = await Deno.makeTempDir({ prefix: "negative-cleanup-" });
+  test(`rejected ${proof} cleanup retains durable quarantine after omitted heartbeat`, async () => {
+    const directory = await makeTempDir({ prefix: "negative-cleanup-" });
     const resume = Promise.withResolvers<void>();
     let entered = false;
     const queued = Promise.withResolvers<void>();
@@ -563,8 +565,8 @@ for (
 
 // A restarted process acquires its session through heartbeat before retrying
 // persisted old-owner evidence. No off-queue mutation during confirmation.
-Deno.test("restarted session owner cannot confirm stale durable cleanup", async () => {
-  const directory = await Deno.makeTempDir({
+test("restarted session owner cannot confirm stale durable cleanup", async () => {
+  const directory = await makeTempDir({
     prefix: "replaced-cleanup-owner-",
   });
   try {
@@ -704,8 +706,8 @@ Deno.test("restarted session owner cannot confirm stale durable cleanup", async 
 // already holds the control plane as an execution saves its evidence must leave
 // the confirmation to that execution, queued behind it, or the same cleanup is
 // posted twice.
-Deno.test("a heartbeat tick holding the control plane leaves an unsettled execution to confirm its own cleanup once", async () => {
-  const directory = await Deno.makeTempDir({
+test("a heartbeat tick holding the control plane leaves an unsettled execution to confirm its own cleanup once", async () => {
+  const directory = await makeTempDir({
     prefix: "cleanup-single-flight-",
   });
   const heartbeatParked = Promise.withResolvers<void>();

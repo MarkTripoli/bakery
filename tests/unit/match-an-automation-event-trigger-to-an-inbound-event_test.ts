@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { automationEventsOf } from "../../apps/server/src/modules/integrations/automation-events.ts";
 import {
   assertSupportedEventTrigger,
@@ -32,7 +33,7 @@ const event = (over: Partial<EventFacts> = {}): EventFacts => ({
   ...over,
 });
 
-Deno.test("the kind must be equal, and the action only when the trigger names one", () => {
+test("the kind must be equal, and the action only when the trigger names one", () => {
   assert(eventMatches(trigger(), event()));
   assert(eventMatches(trigger({ action: "opened" }), event()));
   assert(!eventMatches(trigger({ action: "closed" }), event()));
@@ -43,7 +44,7 @@ Deno.test("the kind must be equal, and the action only when the trigger names on
   assert(!eventMatches(trigger({ action: "opened" }), event({ action: null })));
 });
 
-Deno.test("every filter entry must equal the event's field, strictly", () => {
+test("every filter entry must equal the event's field, strictly", () => {
   assert(eventMatches(trigger({ filter: { number: 7 } }), event()));
   assert(!eventMatches(trigger({ filter: { number: 8 } }), event()));
   // Strict: a string is not the number, and a missing field equals nothing.
@@ -78,7 +79,7 @@ Deno.test("every filter entry must equal the event's field, strictly", () => {
   );
 });
 
-Deno.test("a filter key the receipt does not carry never matches, even if the event object had it", () => {
+test("a filter key the receipt does not carry never matches, even if the event object had it", () => {
   // The trigger parser accepts any scalar key; the matcher reads only the
   // projection's fields, whatever else an object carries.
   const loose = { ...event(), sender: "octocat" } as unknown as EventFacts;
@@ -87,7 +88,7 @@ Deno.test("a filter key the receipt does not carry never matches, even if the ev
   assert(!eventMatches(trigger({ filter: { action: "opened" } }), event()));
 });
 
-Deno.test("only kinds the receipt routes and filter keys it carries can be named, with the right type", () => {
+test("only kinds the receipt routes and filter keys it carries can be named, with the right type", () => {
   const declared = automationEventsOf("github")!;
   for (const kind of declared.kinds) {
     assertSupportedEventTrigger(trigger({ kind }));
@@ -142,7 +143,7 @@ Deno.test("only kinds the receipt routes and filter keys it carries can be named
   );
 });
 
-Deno.test("a provider that declares nothing routes nothing: its triggers are refused and match nothing", () => {
+test("a provider that declares nothing routes nothing: its triggers are refused and match nothing", () => {
   const other = { ...trigger(), provider: "gitlab" } as unknown as EventTrigger;
   const error = assertThrows(
     () => assertSupportedEventTrigger(other),

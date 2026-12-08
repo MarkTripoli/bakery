@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { compileWorkflowDocument } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
@@ -97,7 +98,7 @@ const health = (deploymentId: unknown): Step => ({
   with: { deploymentId },
 });
 
-Deno.test("every A1 action resolves in the default catalog and compiles with valid input", async () => {
+test("every A1 action resolves in the default catalog and compiles with valid input", async () => {
   const uses: [string, Step[]][] = [
     ["rpi.research", [research]],
     ["delivery.candidate_evidence", [{
@@ -128,7 +129,7 @@ Deno.test("every A1 action resolves in the default catalog and compiles with val
   }
 });
 
-Deno.test("the doc 06 delivery chain compiles end to end, each step reading the last one's output", async () => {
+test("the doc 06 delivery chain compiles end to end, each step reading the last one's output", async () => {
   assertEquals(
     await diagnose([
       merge(),
@@ -140,7 +141,7 @@ Deno.test("the doc 06 delivery chain compiles end to end, each step reading the 
   );
 });
 
-Deno.test("a step output field that the producing action does not declare is refused", async () => {
+test("a step output field that the producing action does not declare is refused", async () => {
   assertEquals(
     await diagnose([
       merge(),
@@ -152,7 +153,7 @@ Deno.test("a step output field that the producing action does not declare is ref
   );
 });
 
-Deno.test("an output of the wrong type is refused where the consumer needs a uuid", async () => {
+test("an output of the wrong type is refused where the consumer needs a uuid", async () => {
   // DeployOutput.commitSha is a string; HealthInput.deploymentId is a uuid.
   assertEquals(
     await diagnose([
@@ -165,7 +166,7 @@ Deno.test("an output of the wrong type is refused where the consumer needs a uui
   );
 });
 
-Deno.test("missing, unknown and mistyped input fields are refused at their paths", async () => {
+test("missing, unknown and mistyped input fields are refused at their paths", async () => {
   const cases: [string, Step, { path: string; code: string }[]][] = [
     [
       "research without taskId",
@@ -213,7 +214,7 @@ Deno.test("missing, unknown and mistyped input fields are refused at their paths
   }
 });
 
-Deno.test("effectKey is the step's, not an authored input: giving it twice is refused", async () => {
+test("effectKey is the step's, not an authored input: giving it twice is refused", async () => {
   // MergeInput and DeployInput list effectKey (doc 06), and the compiler
   // supplies it from the step-level effectKey. Authoring it in `with` as well
   // would be two sources for one key.
@@ -243,7 +244,7 @@ const contract = (name: string): Parser => {
 const accepts = (name: string, value: unknown) =>
   contract(name).safeParse(value).success;
 
-Deno.test("PrepareInput enforces its bounds", () => {
+test("PrepareInput enforces its bounds", () => {
   const ok = { repositoryId: UUID, headSha: SHA, profileRevision: 1 };
   assert(accepts("PrepareInput", ok));
   assert(!accepts("PrepareInput", { ...ok, profileRevision: 0 }));
@@ -252,7 +253,7 @@ Deno.test("PrepareInput enforces its bounds", () => {
   assert(!accepts("PrepareInput", { ...ok, extra: true }));
 });
 
-Deno.test("MergeInput and DeployInput require their effect key", () => {
+test("MergeInput and DeployInput require their effect key", () => {
   const merge = {
     repositoryId: UUID,
     candidate: CANDIDATE,
@@ -271,14 +272,14 @@ Deno.test("MergeInput and DeployInput require their effect key", () => {
   assert(!accepts("DeployInput", { ...deploy, environment: "" }));
 });
 
-Deno.test("CandidateEvidence needs at least one check run and a bounded finding count", () => {
+test("CandidateEvidence needs at least one check run and a bounded finding count", () => {
   assert(accepts("CandidateEvidence", CANDIDATE));
   assert(!accepts("CandidateEvidence", { ...CANDIDATE, checkRunIds: [] }));
   assert(!accepts("CandidateEvidence", { ...CANDIDATE, blockingFindings: -1 }));
   assert(!accepts("CandidateEvidence", { ...CANDIDATE, policyDigest: "" }));
 });
 
-Deno.test("action outputs are fixed shapes: a status outside the declared set is refused", () => {
+test("action outputs are fixed shapes: a status outside the declared set is refused", () => {
   const prepared = {
     releaseId: "r1",
     artifactDigest: "sha256:abc",
@@ -328,7 +329,7 @@ Deno.test("action outputs are fixed shapes: a status outside the declared set is
   assert(!accepts("ResearchOutput", { ...researched, repositoryRevision: "" }));
 });
 
-Deno.test("every status an output declares is accepted, not only the first", () => {
+test("every status an output declares is accepted, not only the first", () => {
   const evidence = {
     artifactId: UUID,
     versionId: UUID,
@@ -383,7 +384,7 @@ const report = noop("report", {
 const grow = (step: Dispatch): StepRecord =>
   completed({ next: ((step as ActionDispatch).input as { n: number }).n + 1 });
 
-Deno.test("AC1: a clean seed runs zero iterations and is the final result, unchanged", async () => {
+test("AC1: a clean seed runs zero iterations and is the final result, unchanged", async () => {
   const document = await compiled([
     counter({ seed: { currentCandidate: { n: 5 } } }),
     report,
@@ -397,7 +398,7 @@ Deno.test("AC1: a clean seed runs zero iterations and is the final result, uncha
   });
 });
 
-Deno.test("AC1: a failed or canceled iteration preserves the prior completed candidate", async () => {
+test("AC1: a failed or canceled iteration preserves the prior completed candidate", async () => {
   for (const status of ["failed", "canceled", "timed_out"] as const) {
     const document = await compiled([
       counter({ until: "$repeat.currentCandidate.n >= 99" }),
@@ -416,7 +417,7 @@ Deno.test("AC1: a failed or canceled iteration preserves the prior completed can
   }
 });
 
-Deno.test("AC1: an exhausted repeat cannot satisfy a delivery gate", async () => {
+test("AC1: an exhausted repeat cannot satisfy a delivery gate", async () => {
   const document = await compiled([
     counter({ until: "$repeat.currentCandidate.n >= 99" }),
     noop("deliver", {
@@ -434,7 +435,7 @@ Deno.test("AC1: an exhausted repeat cannot satisfy a delivery gate", async () =>
   });
 });
 
-Deno.test("#157: with no needs edge anywhere the interpreter still runs the plan in plan order", async () => {
+test("#157: with no needs edge anywhere the interpreter still runs the plan in plan order", async () => {
   // doc 06: sequence order is execution order; a step that reads an earlier
   // one needs no `needs` edge. Merge-then-deploy is the shape that matters.
   const steps = [

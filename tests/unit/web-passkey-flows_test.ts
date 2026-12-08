@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   AuthProviderError,
   type AuthProviderFailureCode,
@@ -104,7 +105,7 @@ const baseAdd = {
   onPasswordless: () => {},
 };
 
-Deno.test("a fresh passwordless session adds a passkey without a password proof", async () => {
+test("a fresh passwordless session adds a passkey without a password proof", async () => {
   const { auth, calls } = fakeAuth({
     hasPassword: false,
     fresh: true,
@@ -128,7 +129,7 @@ Deno.test("a fresh passwordless session adds a passkey without a password proof"
   ]);
 });
 
-Deno.test("a fresh passwordless session removes a passkey, and skips the probe once known", async () => {
+test("a fresh passwordless session removes a passkey, and skips the probe once known", async () => {
   const { auth, calls } = fakeAuth({
     hasPassword: false,
     fresh: true,
@@ -151,7 +152,7 @@ Deno.test("a fresh passwordless session removes a passkey, and skips the probe o
   ]);
 });
 
-Deno.test("a stale passwordless session gets exactly one sign-out-then-sign-in, then succeeds", async () => {
+test("a stale passwordless session gets exactly one sign-out-then-sign-in, then succeeds", async () => {
   const account: Account = {
     hasPassword: false,
     fresh: false,
@@ -186,14 +187,14 @@ Deno.test("a stale passwordless session gets exactly one sign-out-then-sign-in, 
   assertEquals(calls.filter((call) => call === "reauthenticate").length, 1);
 });
 
-Deno.test("a stale password account still routes to re-authentication, not sign-out", () => {
+test("a stale password account still routes to re-authentication, not sign-out", () => {
   assertEquals(
     passkeyActionFailure(providerError("FRESH_SIGN_IN_REQUIRED"), false),
     { kind: "reauthRequired" },
   );
 });
 
-Deno.test("a password account is re-proved in place before the action", async () => {
+test("a password account is re-proved in place before the action", async () => {
   const { auth, calls } = fakeAuth({
     hasPassword: true,
     fresh: false,
@@ -224,7 +225,7 @@ Deno.test("a password account is re-proved in place before the action", async ()
   assertEquals(passkeyActionFailure(error, false), { kind: "invalidPassword" });
 });
 
-Deno.test("passkey removal proves the factor in place with a backup code as well as a TOTP code", async () => {
+test("passkey removal proves the factor in place with a backup code as well as a TOTP code", async () => {
   for (
     const [codeKind, expected] of [
       ["totp", "verifyTotp"],
@@ -259,7 +260,7 @@ Deno.test("passkey removal proves the factor in place with a backup code as well
   }
 });
 
-Deno.test("Cancel while the credential resolves never calls verify-registration", async () => {
+test("Cancel while the credential resolves never calls verify-registration", async () => {
   const { auth, calls } = fakeAuth({
     hasPassword: false,
     fresh: true,
@@ -281,7 +282,7 @@ Deno.test("Cancel while the credential resolves never calls verify-registration"
   assert(!calls.includes("verifyRegistration"));
 });
 
-Deno.test("a blank password field is sent as typed, so a password account is told it is wrong", async () => {
+test("a blank password field is sent as typed, so a password account is told it is wrong", async () => {
   const { auth, sentPasswords } = fakeAuth({
     hasPassword: true,
     fresh: false,
@@ -298,7 +299,7 @@ Deno.test("a blank password field is sent as typed, so a password account is tol
   assertEquals(passkeyActionFailure(error, false), { kind: "invalidPassword" });
 });
 
-Deno.test("a passwordless account is detected from a blank field via PASSWORD_NOT_SET", async () => {
+test("a passwordless account is detected from a blank field via PASSWORD_NOT_SET", async () => {
   const { auth, sentPasswords, calls } = fakeAuth({
     hasPassword: false,
     fresh: true,

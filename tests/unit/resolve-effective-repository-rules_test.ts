@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   EffectiveRepositoryRulesSchema,
   type OrganizationRepositoryRules,
@@ -55,7 +61,7 @@ const override = (
   entries: [{ ...commits(types), enabled }],
 });
 
-Deno.test("absent override inherits organization entry", async () => {
+test("absent override inherits organization entry", async () => {
   const result = await resolveRepositoryRules(org(3, false), { entries: [] });
   assertEquals(result.organizationRevision, 3);
   assertEquals(result.entries.length, 1);
@@ -69,7 +75,7 @@ Deno.test("absent override inherits organization entry", async () => {
   });
 });
 
-Deno.test("unlocked override replaces whole entry; arrays do not merge", async () => {
+test("unlocked override replaces whole entry; arrays do not merge", async () => {
   const result = await resolveRepositoryRules(
     org(3, false),
     override(["docs"]),
@@ -88,7 +94,7 @@ Deno.test("unlocked override replaces whole entry; arrays do not merge", async (
   );
 });
 
-Deno.test("locked entry wins, override superseded, lock removal reactivates", async () => {
+test("locked entry wins, override superseded, lock removal reactivates", async () => {
   const saved = override(["docs"]);
   const locked = await resolveRepositoryRules(org(4, true), saved);
   assertEquals(locked.entries[0].provenance, "locked_by_organization");
@@ -107,7 +113,7 @@ Deno.test("locked entry wins, override superseded, lock removal reactivates", as
   );
 });
 
-Deno.test("disabled override on locked rule is a typed lock conflict", () => {
+test("disabled override on locked rule is a typed lock conflict", () => {
   const result = validateRepositoryRuleOverrides(
     org(4, true),
     override(["feat"], false),
@@ -131,7 +137,7 @@ Deno.test("disabled override on locked rule is a typed lock conflict", () => {
   );
 });
 
-Deno.test("resolving a lock conflict never weakens the lock", async () => {
+test("resolving a lock conflict never weakens the lock", async () => {
   const result = await resolveRepositoryRules(
     org(4, true),
     override(["feat"], false),
@@ -140,7 +146,7 @@ Deno.test("resolving a lock conflict never weakens the lock", async () => {
   assertEquals(result.entries[0].provenance, "locked_by_organization");
 });
 
-Deno.test("no organization revision is an empty baseline; repository-only", async () => {
+test("no organization revision is an empty baseline; repository-only", async () => {
   for (const baseline of [null, undefined]) {
     const result = await resolveRepositoryRules(baseline, override(["feat"]));
     assertEquals(result.organizationRevision, 0);
@@ -151,7 +157,7 @@ Deno.test("no organization revision is an empty baseline; repository-only", asyn
   assertEquals(empty.entries, []);
 });
 
-Deno.test("disabled override differs from absent override", async () => {
+test("disabled override differs from absent override", async () => {
   const absent = await resolveRepositoryRules(org(2, false), { entries: [] });
   const disabled = await resolveRepositoryRules(
     org(2, false),
@@ -162,7 +168,7 @@ Deno.test("disabled override differs from absent override", async () => {
   assert(absent.digest !== disabled.digest);
 });
 
-Deno.test("digest is stable, sensitive to effective data, blind to superseded", async () => {
+test("digest is stable, sensitive to effective data, blind to superseded", async () => {
   const a = await resolveRepositoryRules(org(3, false), override(["docs"]));
   const b = await resolveRepositoryRules(org(3, false), override(["docs"]));
   assertEquals(a.digest, b.digest);
@@ -185,7 +191,7 @@ Deno.test("digest is stable, sensitive to effective data, blind to superseded", 
   assertEquals(lockedA.digest, lockedB.digest);
 });
 
-Deno.test("schemas are strict, unique and bounded", async () => {
+test("schemas are strict, unique and bounded", async () => {
   assertThrows(() =>
     OrganizationRepositoryRulesSchema.parse({
       ...org(1, false),
@@ -208,7 +214,7 @@ Deno.test("schemas are strict, unique and bounded", async () => {
   assertEquals(REPOSITORY_RULE_KEYS.length, 5);
 });
 
-Deno.test("locked entry equals the whole organization entry", async () => {
+test("locked entry equals the whole organization entry", async () => {
   const result = await resolveRepositoryRules(org(4, true), override(["docs"]));
   const { locked: _locked, ...orgEntry } = org(4, true).entries[0];
   assertEquals(result.entries[0], {
@@ -218,13 +224,13 @@ Deno.test("locked entry equals the whole organization entry", async () => {
   });
 });
 
-Deno.test("revision zero is rejected; empty baseline is null", () => {
+test("revision zero is rejected; empty baseline is null", () => {
   assertThrows(() =>
     OrganizationRepositoryRulesSchema.parse({ revision: 0, entries: [] })
   );
 });
 
-Deno.test("digest covers revision and provenance", async () => {
+test("digest covers revision and provenance", async () => {
   const r3 = await resolveRepositoryRules(
     { revision: 3, entries: [] },
     { entries: [] },

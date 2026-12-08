@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
@@ -52,7 +53,7 @@ async function refusalOf(text: string, sizeBytes?: number) {
   return error.code;
 }
 
-Deno.test("a text version stored as a blob is read by window", async () => {
+test("a text version stored as a blob is read by window", async () => {
   const { context, store } = await blobVersion("first line\nsecond line\n");
   const window = await extractArtifactVersion(
     context,
@@ -65,7 +66,7 @@ Deno.test("a text version stored as a blob is read by window", async () => {
   );
 });
 
-Deno.test("a context pack carries the text of a blob version", async () => {
+test("a context pack carries the text of a blob version", async () => {
   const { context, store } = await blobVersion("notes for the step");
   const pack = await buildContextPack(context, {
     envelope: {
@@ -87,7 +88,7 @@ Deno.test("a context pack carries the text of a blob version", async () => {
   assertEquals(pack.items.map((item) => item.text), ["notes for the step"]);
 });
 
-Deno.test("a blob that is not text, or is past the inline size, is refused", async () => {
+test("a blob that is not text, or is past the inline size, is refused", async () => {
   assertEquals(await refusalOf("a\u0000b"), "UNPROCESSABLE");
   assertEquals(await refusalOf("small", 11 * 1_048_576), "UNPROCESSABLE");
 });

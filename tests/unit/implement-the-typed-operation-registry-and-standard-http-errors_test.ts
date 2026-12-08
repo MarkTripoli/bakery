@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   ActionAuthorizationError,
   type ActionDefinition,
@@ -37,7 +43,7 @@ const definition: ActionDefinition = {
   policy: { type: ActionKind.Query, access: ActionAccess.Developer },
   handler: () => ({}),
 };
-Deno.test("action registry rejects duplicates, invalid policy, and unknown contracts", () => {
+test("action registry rejects duplicates, invalid policy, and unknown contracts", () => {
   const registry = new ActionRegistry().register(definition);
   assertThrows(
     () => registry.register(definition),
@@ -89,7 +95,7 @@ Deno.test("action registry rejects duplicates, invalid policy, and unknown contr
     ActionRegistryError,
   );
 });
-Deno.test("action registry rejects duplicate route shapes", () => {
+test("action registry rejects duplicate route shapes", () => {
   const registry = new ActionRegistry().register({
     ...definition,
     name: "health.path-one" as CatalogActionName,
@@ -128,7 +134,7 @@ function taskActionRegistry(): ActionRegistry {
   });
 }
 
-Deno.test("task actions must match their catalog entries", () => {
+test("task actions must match their catalog entries", () => {
   const mutations: [
     string,
     (action: ReturnType<ActionRegistry["list"]>[number]) => void,
@@ -150,7 +156,7 @@ Deno.test("task actions must match their catalog entries", () => {
     );
   }
 });
-Deno.test("catalog and executable access policies must match", () => {
+test("catalog and executable access policies must match", () => {
   const registry = taskActionRegistry();
   registry.get("tasks.list").policy.access = "Admin";
   assertThrows(
@@ -159,7 +165,7 @@ Deno.test("catalog and executable access policies must match", () => {
     "tasks.list access mismatch",
   );
 });
-Deno.test("catalog and executable idempotency policies must match", () => {
+test("catalog and executable idempotency policies must match", () => {
   const registry = taskActionRegistry();
   registry.get("tasks.list").naturalIdempotency = true;
   assertThrows(
@@ -168,7 +174,7 @@ Deno.test("catalog and executable idempotency policies must match", () => {
     "tasks.list natural idempotency mismatch",
   );
 });
-Deno.test("action registry parity preserves path parameter names", () => {
+test("action registry parity preserves path parameter names", () => {
   const registry = taskActionRegistry();
   registry.get("tasks.get").path = "/v1/tasks/:taskId";
   assertThrows(
@@ -177,7 +183,7 @@ Deno.test("action registry parity preserves path parameter names", () => {
     "tasks.get path parameter names mismatch",
   );
 });
-Deno.test("problem mapping is stable and redacts unknown errors", () => {
+test("problem mapping is stable and redacts unknown errors", () => {
   const problem = toProblem(new Error("secret sql"), {
     requestId: "req-1",
     traceId: "trace-1",
@@ -199,7 +205,7 @@ Deno.test("problem mapping is stable and redacts unknown errors", () => {
   assertEquals("reason" in domain, false);
 });
 
-Deno.test("a state conflict names its rule only with a safe slug", () => {
+test("a state conflict names its rule only with a safe slug", () => {
   const options = {
     requestId: "req-1",
     traceId: "trace-1",
@@ -237,7 +243,7 @@ Deno.test("a state conflict names its rule only with a safe slug", () => {
   assertEquals("reason" in other, false);
 });
 
-Deno.test("a state conflict carries bounded issues only when its params list them", () => {
+test("a state conflict carries bounded issues only when its params list them", () => {
   const options = {
     requestId: "req-1",
     traceId: "trace-1",
@@ -272,7 +278,7 @@ Deno.test("a state conflict carries bounded issues only when its params list the
   assertEquals(JSON.stringify(bare).includes("secret"), false);
 });
 
-Deno.test("Bakery exceptions preserve inheritance and internal redaction", () => {
+test("Bakery exceptions preserve inheritance and internal redaction", () => {
   const standard = new StandardError({ code: "STATE_CONFLICT" });
   const registry = new ActionRegistryError("registry");
   const authorization = new ActionAuthorizationError("authorization");
@@ -305,7 +311,7 @@ Deno.test("Bakery exceptions preserve inheritance and internal redaction", () =>
   }
 });
 
-Deno.test("execute validates path params before adapter authorization", async () => {
+test("execute validates path params before adapter authorization", async () => {
   let called = false;
   const registry = new ActionRegistry().register({
     name: "task.direct" as CatalogActionName,
@@ -338,7 +344,7 @@ Deno.test("execute validates path params before adapter authorization", async ()
   assertEquals(called, false);
 });
 
-Deno.test("execute rejects mismatched path fields and accepts matching fields", async () => {
+test("execute rejects mismatched path fields and accepts matching fields", async () => {
   let calls = 0;
   const registry = new ActionRegistry().register({
     name: "task.match" as CatalogActionName,
@@ -378,7 +384,7 @@ Deno.test("execute rejects mismatched path fields and accepts matching fields", 
   assertEquals(calls, 1);
 });
 
-Deno.test("invalid StandardError status falls back to catalog status", () => {
+test("invalid StandardError status falls back to catalog status", () => {
   for (const status of [200, 302, 600, NaN, Infinity, -1]) {
     const problem = toProblem(
       new StandardError({
@@ -396,7 +402,7 @@ Deno.test("invalid StandardError status falls back to catalog status", () => {
   }
 });
 
-Deno.test("identity resolution requires one enabled principal", async () => {
+test("identity resolution requires one enabled principal", async () => {
   const principalId = asPrincipalId("00000000-0000-4000-8000-000000000001");
   assertEquals(
     await resolvePrincipal(
@@ -435,7 +441,7 @@ Deno.test("identity resolution requires one enabled principal", async () => {
   }
 });
 
-Deno.test("query coercion turns only exact boolean and numeric literals into typed values", () => {
+test("query coercion turns only exact boolean and numeric literals into typed values", () => {
   const schema = contractSchemas.IntegrationResourceQuery;
   assertEquals(
     coerceQueryInput(schema, {

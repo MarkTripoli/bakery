@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   deployedIntegrations,
@@ -27,7 +28,7 @@ const handlerSchemas = () =>
     )
   );
 
-Deno.test("every deployed handler schema converts to JSON Schema after the registry freeze", () => {
+test("every deployed handler schema converts to JSON Schema after the registry freeze", () => {
   const failures: string[] = [];
   for (const { label, schema } of handlerSchemas()) {
     try {
@@ -45,7 +46,7 @@ Deno.test("every deployed handler schema converts to JSON Schema after the regis
   );
 });
 
-Deno.test("the deployed registry can compute a manifest digest for every provider", () => {
+test("the deployed registry can compute a manifest digest for every provider", () => {
   assert(deployedIntegrations.length > 0, "no providers deployed to check");
   for (const definition of deployedIntegrations) {
     const digest = computeManifestDigest(definition);
@@ -57,7 +58,7 @@ Deno.test("the deployed registry can compute a manifest digest for every provide
   }
 });
 
-Deno.test("the freeze still protects what it was written for", () => {
+test("the freeze still protects what it was written for", () => {
   for (const definition of deployedIntegrations) {
     assert(
       Object.isFrozen(definition.manifest),

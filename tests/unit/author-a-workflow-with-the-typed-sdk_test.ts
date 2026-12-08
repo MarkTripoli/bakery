@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   defineAction,
   defineWorkflow,
@@ -74,14 +75,14 @@ const HAND_WRITTEN_YAML = [
   "",
 ].join("\n");
 
-Deno.test("the builder's output equals the decoded YAML of the same workflow", () => {
+test("the builder's output equals the decoded YAML of the same workflow", () => {
   const built = fixedCoding().toJSON();
   const decoded = decodeWorkflowYaml(HAND_WRITTEN_YAML);
   assert(decoded.ok);
   assertEquals(built as unknown, decoded.value as unknown);
 });
 
-Deno.test("the builder's output survives export to YAML and import back unchanged", () => {
+test("the builder's output survives export to YAML and import back unchanged", () => {
   const built = fixedCoding().toJSON();
   const exported = encodeWorkflowYaml(built as unknown as WorkflowJsonValue);
   assert(exported.ok);
@@ -90,7 +91,7 @@ Deno.test("the builder's output survives export to YAML and import back unchange
   assertEquals(imported.value as unknown, built as unknown);
 });
 
-Deno.test("the builder's output compiles against the real catalog", async () => {
+test("the builder's output compiles against the real catalog", async () => {
   const result = await compileWorkflowDocument(
     fixedCoding().toJSON() as unknown,
     {
@@ -103,7 +104,7 @@ Deno.test("the builder's output compiles against the real catalog", async () => 
   );
 });
 
-Deno.test("the output is inert plain JSON: it serializes to itself and cannot be mutated", () => {
+test("the output is inert plain JSON: it serializes to itself and cannot be mutated", () => {
   const built = fixedCoding().toJSON();
   assertEquals(JSON.parse(JSON.stringify(built)), built);
   assert(Object.isFrozen(built) && Object.isFrozen(built.steps));
@@ -112,7 +113,7 @@ Deno.test("the output is inert plain JSON: it serializes to itself and cannot be
   }, TypeError);
 });
 
-Deno.test("dependencies come from the references, in declaration order", () => {
+test("dependencies come from the references, in declaration order", () => {
   const built = fixedCoding().toJSON();
   assertEquals(built.steps[0]!.needs, undefined);
   assertEquals(built.steps[1]!.needs, ["brief"]);
@@ -123,7 +124,7 @@ Deno.test("dependencies come from the references, in declaration order", () => {
   assertEquals(w.toJSON().steps[1]!.needs, ["first"]);
 });
 
-Deno.test("a duplicate id, an undeclared read and a foreign step are refused at build time", () => {
+test("a duplicate id, an undeclared read and a foreign step are refused at build time", () => {
   const w = defineWorkflow({ name: "guards", inputs: { x: uuidInput() } });
   w.action("a", "task.brief", {});
   assertThrows(() => w.action("a", "task.brief", {}), Error, "already used");
@@ -147,7 +148,7 @@ Deno.test("a duplicate id, an undeclared read and a foreign step are refused at 
   );
 });
 
-Deno.test("only a whole string that begins with $step. is a reference; mid-text mentions stay text", () => {
+test("only a whole string that begins with $step. is a reference; mid-text mentions stay text", () => {
   const w = defineWorkflow({ name: "text", inputs: {} });
   w.action("a", "task.brief", { note: "see $step.ghost for details" });
   assertEquals(w.toJSON().steps[0]!.with, {
@@ -161,7 +162,7 @@ Deno.test("only a whole string that begins with $step. is a reference; mid-text 
   );
 });
 
-Deno.test("a function or symbol binding is refused, not dropped", () => {
+test("a function or symbol binding is refused, not dropped", () => {
   const w = defineWorkflow({ name: "data", inputs: {} });
   assertThrows(
     () => w.action("a", "task.brief", { run: () => 1 }),
@@ -176,7 +177,7 @@ Deno.test("a function or symbol binding is refused, not dropped", () => {
   assertEquals(w.toJSON().steps.length, 0);
 });
 
-Deno.test("types: a reference of the wrong type is a compile-time error", () => {
+test("types: a reference of the wrong type is a compile-time error", () => {
   const w = defineWorkflow({
     name: "types",
     inputs: { repositoryId: uuidInput() },
@@ -253,7 +254,7 @@ function evaluationBatch() {
   return w;
 }
 
-Deno.test("a forEach builds the document the compiler reads, with needs from the data", () => {
+test("a forEach builds the document the compiler reads, with needs from the data", () => {
   assertEquals(evaluationBatch().toJSON().steps as unknown, [
     {
       id: "prepare",
@@ -301,7 +302,7 @@ Deno.test("a forEach builds the document the compiler reads, with needs from the
   ]);
 });
 
-Deno.test("a forEach built by the SDK compiles and survives YAML", async () => {
+test("a forEach built by the SDK compiles and survives YAML", async () => {
   const built = evaluationBatch().toJSON();
   const result = await compileWorkflowDocument(built as unknown);
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
@@ -313,7 +314,7 @@ Deno.test("a forEach built by the SDK compiles and survives YAML", async () => {
   assertEquals(imported.value as unknown, built as unknown);
 });
 
-Deno.test("a forEach is refused at build time when its body is empty, misplaced or misnamed", () => {
+test("a forEach is refused at build time when its body is empty, misplaced or misnamed", () => {
   const w = defineWorkflow({ name: "loops", inputs: {} });
   w.action("prepare", "task.brief", {});
   assertThrows(
@@ -375,7 +376,7 @@ Deno.test("a forEach is refused at build time when its body is empty, misplaced 
   assertEquals(loop.id, "ok");
 });
 
-Deno.test("types: a forEach item is typed by the list it walks", () => {
+test("types: a forEach item is typed by the list it walks", () => {
   const w = defineWorkflow({
     name: "loop-types",
     inputs: { repositoryId: uuidInput() },
@@ -409,7 +410,7 @@ Deno.test("types: a forEach item is typed by the list it walks", () => {
 // child's inputs, and the caller reads only what the child declares.
 const CALLED = "11111111-1111-4111-8111-111111111111";
 
-Deno.test("a call builds the document the compiler inlines, and its outputs are declared", async () => {
+test("a call builds the document the compiler inlines, and its outputs are declared", async () => {
   const child = defineWorkflow({
     name: "sdk-child",
     inputs: { topic: stringInput() },
@@ -449,7 +450,7 @@ Deno.test("a call builds the document the compiler inlines, and its outputs are 
   assertEquals(result.document.steps[0]?.kind, "sequence");
 });
 
-Deno.test("a call is refused at build time when its version is not an id or its outputs are not references", () => {
+test("a call is refused at build time when its version is not an id or its outputs are not references", () => {
   const w = defineWorkflow({ name: "calls", inputs: {} });
   assertThrows(
     () => w.call("research", "not-a-version", {}),

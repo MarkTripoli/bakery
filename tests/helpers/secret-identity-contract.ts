@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "./assert.ts";
 import {
   contractSchemas,
   workerActionOutputSchema,
@@ -81,7 +82,7 @@ async function identityAssignment(): Promise<JobAssignment> {
 }
 
 export function registerSecretIdentityContractTests(prefix: string): void {
-  Deno.test(`${prefix}: identity input and safe output are strict and bounded`, () => {
+  test(`${prefix}: identity input and safe output are strict and bounded`, () => {
     const identityRef = crypto.randomUUID();
     assertEquals(SecretIdentityReadInputSchema.parse({ identityRef }), {
       identityRef,
@@ -125,7 +126,7 @@ export function registerSecretIdentityContractTests(prefix: string): void {
     );
   });
 
-  Deno.test(`${prefix}: generated assignment requires one nullable sealed field`, async () => {
+  test(`${prefix}: generated assignment requires one nullable sealed field`, async () => {
     const assignment = await identityAssignment();
     assert(
       SealedCredentialOperationSchema.safeParse(
@@ -157,7 +158,7 @@ export function registerSecretIdentityContractTests(prefix: string): void {
     );
   });
 
-  Deno.test(`${prefix}: daemon invocation uses only sealed operation and lease proof`, async () => {
+  test(`${prefix}: daemon invocation uses only sealed operation and lease proof`, async () => {
     const assignment = await identityAssignment();
     const requests: Request[] = [];
     const client = new WorkerApiClient({
@@ -220,7 +221,7 @@ export function registerSecretIdentityContractTests(prefix: string): void {
     assert(!wire.includes("account"));
   });
 
-  Deno.test(`${prefix}: transport failure is unpublished and never becomes a result`, async () => {
+  test(`${prefix}: transport failure is unpublished and never becomes a result`, async () => {
     const assignment = await identityAssignment();
     const client = new WorkerApiClient({
       baseUrl: "https://worker.example.test",
@@ -239,7 +240,7 @@ export function registerSecretIdentityContractTests(prefix: string): void {
     assert(error.cause instanceof Error);
   });
 
-  Deno.test(`${prefix}: invoker rejects a changed assignment digest before HTTP`, async () => {
+  test(`${prefix}: invoker rejects a changed assignment digest before HTTP`, async () => {
     const assignment = await identityAssignment();
     let calls = 0;
     const client = new WorkerApiClient({

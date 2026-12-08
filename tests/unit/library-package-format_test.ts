@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   BakeryPackageSchema,
   buildPackage,
@@ -39,7 +40,7 @@ const kind: PackageItemDraft = {
   },
 };
 
-Deno.test("a built package parses and has no defects", async () => {
+test("a built package parses and has no defects", async () => {
   const pkg = await buildPackage("Starter", [
     workflow({ steps: [{ id: "a", uses: "noop" }] }),
     kind,
@@ -48,7 +49,7 @@ Deno.test("a built package parses and has no defects", async () => {
   assertEquals(await packageDefects(pkg), []);
 });
 
-Deno.test("the same items always give the same package digest", async () => {
+test("the same items always give the same package digest", async () => {
   const items = [workflow({ steps: [] }), kind];
   assertEquals(
     (await buildPackage("A", items)).packageDigest,
@@ -56,7 +57,7 @@ Deno.test("the same items always give the same package digest", async () => {
   );
 });
 
-Deno.test("a changed item no longer matches its digest, and so does the package", async () => {
+test("a changed item no longer matches its digest, and so does the package", async () => {
   const pkg = await buildPackage("Starter", [workflow({ steps: [] })]);
   const tampered = structuredClone(pkg);
   tampered.items[0]!.data = {
@@ -67,7 +68,7 @@ Deno.test("a changed item no longer matches its digest, and so does the package"
   assert(codes.includes("digest_mismatch"));
 });
 
-Deno.test("an edited item list fails the package digest", async () => {
+test("an edited item list fails the package digest", async () => {
   const pkg = await buildPackage("Starter", [workflow({ steps: [] }), kind]);
   const dropped = { ...pkg, items: pkg.items.slice(0, 1) };
   assertEquals(
@@ -76,7 +77,7 @@ Deno.test("an edited item list fails the package digest", async () => {
   );
 });
 
-Deno.test("an item that appears twice is refused", async () => {
+test("an item that appears twice is refused", async () => {
   const pkg = await buildPackage("Starter", [
     workflow({ steps: [] }),
     workflow({ steps: [] }),
@@ -84,7 +85,7 @@ Deno.test("an item that appears twice is refused", async () => {
   assert((await packageDefects(pkg)).some((d) => d.code === "duplicate_item"));
 });
 
-Deno.test("an item keyed differently from its slug is refused, because the importer reads both", async () => {
+test("an item keyed differently from its slug is refused, because the importer reads both", async () => {
   const pkg = await buildPackage("Starter", [
     { ...workflow({ steps: [] }), key: "other-key" },
   ]);
@@ -100,7 +101,7 @@ Deno.test("an item keyed differently from its slug is refused, because the impor
   );
 });
 
-Deno.test("grants, credentials, connections, repository bindings, runs and activations never travel", async () => {
+test("grants, credentials, connections, repository bindings, runs and activations never travel", async () => {
   for (
     const member of [
       "grants",
@@ -124,7 +125,7 @@ Deno.test("grants, credentials, connections, repository bindings, runs and activ
   }
 });
 
-Deno.test("a definition that is not canonical JSON is refused", async () => {
+test("a definition that is not canonical JSON is refused", async () => {
   const pkg = await buildPackage("Starter", [workflow({ b: 1, a: 2 })]);
   const loose = structuredClone(pkg);
   const data = loose.items[0]!.data as { definition: string };
@@ -133,7 +134,7 @@ Deno.test("a definition that is not canonical JSON is refused", async () => {
   assert(codes.includes("workflow_definition_not_canonical"));
 });
 
-Deno.test("the format has no field that accepts code or an unknown member", () => {
+test("the format has no field that accepts code or an unknown member", () => {
   const extra = BakeryPackageSchema.safeParse({
     formatVersion: 1,
     name: "x",
@@ -178,7 +179,7 @@ const withReferences = () => ({
   ],
 });
 
-Deno.test("export keeps references to what the package carries and removes the rest, naming it", () => {
+test("export keeps references to what the package carries and removes the rest, naming it", () => {
   const { definition, openBindings } = exportReferences(
     withReferences(),
     known,
@@ -200,7 +201,7 @@ Deno.test("export keeps references to what the package carries and removes the r
   );
 });
 
-Deno.test("import swaps each package reference for the id it just made", () => {
+test("import swaps each package reference for the id it just made", () => {
   const { definition } = exportReferences(withReferences(), known);
   const back = importReferences(definition, {
     skill: new Map([["review-style", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]]),
@@ -212,7 +213,7 @@ Deno.test("import swaps each package reference for the id it just made", () => {
   assertEquals(text.includes("package:"), false);
 });
 
-Deno.test("a reference to something the package does not carry is a defect", async () => {
+test("a reference to something the package does not carry is a defect", async () => {
   const pkg = await buildPackage("Starter", [
     workflow({
       steps: [{ id: "a", uses: "x", skills: ["package:skill/missing"] }],
@@ -225,7 +226,7 @@ Deno.test("a reference to something the package does not carry is a defect", asy
   );
 });
 
-Deno.test("a path that could leave its directory is refused, wherever a package carries one", async () => {
+test("a path that could leave its directory is refused, wherever a package carries one", async () => {
   for (
     const path of [
       "../../x",
@@ -295,7 +296,7 @@ Deno.test("a path that could leave its directory is refused, wherever a package 
   );
 });
 
-Deno.test("a skill or agent bound by a raw id, which another organization's id would be, is refused", async () => {
+test("a skill or agent bound by a raw id, which another organization's id would be, is refused", async () => {
   const raw = {
     agents: { "agent.freeform": AGENT_VERSION },
     steps: [{

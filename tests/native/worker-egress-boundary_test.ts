@@ -4,9 +4,15 @@ import { randomUUID } from "node:crypto";
 import { connect, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { serveOuterRelay } from "../../apps/worker/src/egress.ts";
 import { launchPlan } from "../helpers/worker-launch-plan.ts";
+import { test } from "node:test";
+import process from "node:process";
 
 const egressLauncher = new URL(
   "../../infra/exec-boundary/egress.sh",
@@ -104,7 +110,7 @@ const childAttempt = (port) => cp.spawnSync("/usr/bin/bash", ["-c", "exec 3<>/de
 })();
 `;
 
-Deno.test("inside the egress boundary the worker and its children reach a listed endpoint and nothing else", async () => {
+test("inside the egress boundary the worker and its children reach a listed endpoint and nothing else", async () => {
   const listed = await target("listed-ok");
   const unlisted = await target("unlisted-leak");
   try {
@@ -133,7 +139,7 @@ Deno.test("inside the egress boundary the worker and its children reach a listed
   }
 });
 
-Deno.test("a bad allowlist stops the launch before the command runs", async () => {
+test("a bad allowlist stops the launch before the command runs", async () => {
   const directory = mkdtempSync("/var/tmp/bakery-egress-refuse-");
   const marker = join(directory, "ran");
   try {
@@ -149,7 +155,7 @@ Deno.test("a bad allowlist stops the launch before the command runs", async () =
   }
 });
 
-Deno.test("the relay and its scratch directory are gone when the command ends", async () => {
+test("the relay and its scratch directory are gone when the command ends", async () => {
   const before = new Set(
     readdirSync(tmpdir()).filter((name) => name.startsWith("bakery-egress-")),
   );
@@ -175,7 +181,7 @@ async function ask(socketPath: string, request: string): Promise<string> {
   });
 }
 
-Deno.test("the outside relay dials only an exactly listed endpoint", async () => {
+test("the outside relay dials only an exactly listed endpoint", async () => {
   const listed = await target("served");
   const unlisted = await target("leaked");
   const directory = mkdtempSync(join(tmpdir(), "bakery-egress-relay-"));
@@ -208,11 +214,10 @@ Deno.test("the outside relay dials only an exactly listed endpoint", async () =>
 });
 const REPOSITORY = new URL("../../", import.meta.url).pathname;
 
-Deno.test({
-  name:
-    "the egress boundary starts inside the worker image under the compose security options",
-  ignore: Deno.env.get("BAKERY_TEST_DOCKER") !== "1",
-  fn: async () => {
+test(
+  "the egress boundary starts inside the worker image under the compose security options",
+  { skip: process.env.BAKERY_TEST_DOCKER !== "1" },
+  async () => {
     const tag = "bakery-worker-egress-test:local";
     const run = (args: string[]): Promise<Result> =>
       new Promise((resolve) => {
@@ -298,8 +303,8 @@ setTimeout(() => process.exit(1), 4000);`;
       await run(["rmi", "-f", tag]);
     }
   },
-});
-Deno.test("the worker launch plan leaves no host socket and no name resolution inside the egress boundary", async () => {
+);
+test("the worker launch plan leaves no host socket and no name resolution inside the egress boundary", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "bakery-egress-plan-"));
   try {
     const plan = launchPlan({

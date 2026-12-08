@@ -1,13 +1,14 @@
-import { assertEquals, assertMatch } from "@std/assert";
+import { assertEquals, assertMatch } from "./assert.ts";
 import { spawnSync } from "node:child_process";
+import { writeFile, chmod } from "node:fs/promises";
 
 export const WORKER_ROOT =
   new URL("../../apps/worker/", import.meta.url).pathname;
 export const REPOSITORY_ROOT = new URL("../../", import.meta.url).pathname;
 
 export async function program(path: string, body: string): Promise<void> {
-  await Deno.writeTextFile(path, body);
-  await Deno.chmod(path, 0o755);
+  await writeFile(path, body);
+  await chmod(path, 0o755);
 }
 
 export type Plan = { netAllow: string; runAllow: string; argv: string[] };

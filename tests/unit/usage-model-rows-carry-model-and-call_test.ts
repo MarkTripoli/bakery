@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   normalizeReceipt,
   type ParsedUsageReceipt,
@@ -31,18 +32,18 @@ function reasonOf(value: ParsedUsageReceipt): string | undefined {
   }
 }
 
-Deno.test("a complete model receipt is accepted", () => {
+test("a complete model receipt is accepted", () => {
   assertEquals(normalizeReceipt(receipt).model, "claude-sonnet-5-5");
 });
 
-Deno.test("a model receipt without a provider call is refused", () => {
+test("a model receipt without a provider call is refused", () => {
   assertEquals(
     reasonOf({ ...receipt, providerCallId: " " }),
     "provider_call_identity_missing",
   );
 });
 
-Deno.test("a model receipt without a model is refused", () => {
+test("a model receipt without a model is refused", () => {
   assertEquals(
     reasonOf({ ...receipt, model: "" }),
     "usage_policy_snapshot_missing",

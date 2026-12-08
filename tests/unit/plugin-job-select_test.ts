@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -32,7 +33,7 @@ function fake(name: string, supported: boolean, probed: string[]) {
   });
 }
 
-Deno.test("with nothing enabled no runtime is chosen and none is even probed", async () => {
+test("with nothing enabled no runtime is chosen and none is even probed", async () => {
   const probed: string[] = [];
   const choice = await selectPluginRuntime({}, {
     docker: fake("docker", true, probed),
@@ -46,7 +47,7 @@ Deno.test("with nothing enabled no runtime is chosen and none is even probed", a
   );
 });
 
-Deno.test("an enabled runtime that proves its boundary is chosen; a disabled one is never probed", async () => {
+test("an enabled runtime that proves its boundary is chosen; a disabled one is never probed", async () => {
   const probed: string[] = [];
   const choice = await selectPluginRuntime(
     { BAKERY_PLUGIN_JOBS_DOCKER: "1" },
@@ -63,7 +64,7 @@ Deno.test("an enabled runtime that proves its boundary is chosen; a disabled one
   assertEquals(probed, ["docker"]);
 });
 
-Deno.test("docker is tried before bubblewrap, and a failed probe falls through to the next", async () => {
+test("docker is tried before bubblewrap, and a failed probe falls through to the next", async () => {
   const probed: string[] = [];
   const choice = await selectPluginRuntime(
     { BAKERY_PLUGIN_JOBS_DOCKER: "1", BAKERY_PLUGIN_JOBS_BWRAP: "1" },
@@ -79,7 +80,7 @@ Deno.test("docker is tried before bubblewrap, and a failed probe falls through t
   assertEquals(probed, ["docker", "bwrap"]);
 });
 
-Deno.test("when every enabled runtime fails its probe none is chosen and each reason is kept", async () => {
+test("when every enabled runtime fails its probe none is chosen and each reason is kept", async () => {
   const probed: string[] = [];
   const choice = await selectPluginRuntime(
     { BAKERY_PLUGIN_JOBS_DOCKER: "1", BAKERY_PLUGIN_JOBS_BWRAP: "1" },
@@ -95,7 +96,7 @@ Deno.test("when every enabled runtime fails its probe none is chosen and each re
   );
 });
 
-Deno.test("only the exact flag value 1 enables a runtime", async () => {
+test("only the exact flag value 1 enables a runtime", async () => {
   for (const value of ["", "0", "true", "yes", " 1", "1 "]) {
     const probed: string[] = [];
     const choice = await selectPluginRuntime(
@@ -107,7 +108,7 @@ Deno.test("only the exact flag value 1 enables a runtime", async () => {
   }
 });
 
-Deno.test("the job command is the configured runner, or a locked-down node, then the entry under /code", () => {
+test("the job command is the configured runner, or a locked-down node, then the entry under /code", () => {
   assertEquals(jobCommand({}, "jobs/a.js"), [
     "node",
     "--permission",
@@ -124,7 +125,7 @@ Deno.test("the job command is the configured runner, or a locked-down node, then
   );
 });
 
-Deno.test("the default job command runs the entry and lets it read only its own code", async () => {
+test("the default job command runs the entry and lets it read only its own code", async () => {
   const root = await mkdtemp(join(tmpdir(), "plugin-command-"));
   try {
     const mount = join(root, "code");
@@ -146,7 +147,7 @@ console.log("job ran, outside " + outside);`,
   }
 });
 
-Deno.test("the capability a worker advertises is the one the action requires", async () => {
+test("the capability a worker advertises is the one the action requires", async () => {
   const transport = JSON.parse(
     await readFile("docs/technical-design/transport-schemas.json", "utf8"),
   );

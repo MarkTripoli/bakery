@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   assertBlobObjectKey,
   assertObjectKey,
@@ -19,20 +20,20 @@ function refusal(key: string, code = "BLOB_KEY_INVALID"): void {
   assertEquals(error.code, code, key);
 }
 
-Deno.test("a blob key puts the organization and the digest in the path", () => {
+test("a blob key puts the organization and the digest in the path", () => {
   const key = blobObjectKey(ORG, DIGEST);
   assertEquals(key, `organizations/${ORG}/blobs/sha256/${DIGEST}`);
   assertEquals(blobKeyOrganization(key), ORG);
   assertEquals(blobKeyDigest(key), DIGEST);
 });
 
-Deno.test("the same digest in two organizations is two different keys", () => {
+test("the same digest in two organizations is two different keys", () => {
   // This is the assertion that kills a sha256-only key: deduplication must
   // never cross organizations.
   assert(blobObjectKey(ORG, DIGEST) !== blobObjectKey(OTHER_ORG, DIGEST));
 });
 
-Deno.test("a key that escapes the organization prefix is refused", () => {
+test("a key that escapes the organization prefix is refused", () => {
   for (
     const key of [
       `organizations/../blobs/sha256/${DIGEST}`,
@@ -49,7 +50,7 @@ Deno.test("a key that escapes the organization prefix is refused", () => {
   ) refusal(key);
 });
 
-Deno.test("a skill-version key is not a blob key and vice versa", () => {
+test("a skill-version key is not a blob key and vice versa", () => {
   const skill =
     `organizations/${ORG}/skill-versions/${OTHER_ORG}/sha256/${DIGEST}`;
   refusal(skill);
@@ -61,7 +62,7 @@ Deno.test("a skill-version key is not a blob key and vice versa", () => {
   assert(blob !== skill);
 });
 
-Deno.test("a non-uuid organization is refused rather than accepted loosely", () => {
+test("a non-uuid organization is refused rather than accepted loosely", () => {
   for (
     const org of ["", "org", "11111111-1111-4111-8111-11111111111", `${ORG}0`]
   ) {
@@ -69,7 +70,7 @@ Deno.test("a non-uuid organization is refused rather than accepted loosely", () 
   }
 });
 
-Deno.test("a store of one shape refuses the other shape's key", () => {
+test("a store of one shape refuses the other shape's key", () => {
   const skill =
     `organizations/${ORG}/skill-versions/${OTHER_ORG}/sha256/${DIGEST}`;
   const blob = blobObjectKey(ORG, DIGEST);
@@ -81,7 +82,7 @@ Deno.test("a store of one shape refuses the other shape's key", () => {
   assertThrows(() => assertObjectKey("skill-version", blob));
 });
 
-Deno.test("a stored object key is a skill-version or blob key that starts with its organization", () => {
+test("a stored object key is a skill-version or blob key that starts with its organization", () => {
   const skill =
     `organizations/${ORG}/skill-versions/${OTHER_ORG}/sha256/${DIGEST}`;
   assertEquals(parseStoredObjectKey(skill), {

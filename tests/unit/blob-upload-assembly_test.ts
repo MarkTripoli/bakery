@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -28,7 +34,7 @@ async function* stream(
   for (const part of parts) yield part;
 }
 
-Deno.test("contiguous parts that match the declaration join into the file", async () => {
+test("contiguous parts that match the declaration join into the file", async () => {
   const parts = [
     { partNumber: 1, content: bytes("hello ") },
     { partNumber: 2, content: bytes("world") },
@@ -40,7 +46,7 @@ Deno.test("contiguous parts that match the declaration join into the file", asyn
   assertEquals(new TextDecoder().decode(assembled), "hello world");
 });
 
-Deno.test("a part numbered out of order is refused, not sorted into place", async () => {
+test("a part numbered out of order is refused, not sorted into place", async () => {
   // Sorting would accept a client's mistake and assemble a file nobody sent.
   const outOfOrder = [
     { partNumber: 2, content: bytes("world") },
@@ -55,7 +61,7 @@ Deno.test("a part numbered out of order is refused, not sorted into place", asyn
   assertEquals(refusal(error), "upload_parts_incomplete");
 });
 
-Deno.test("a gap in the ordinals is refused", async () => {
+test("a gap in the ordinals is refused", async () => {
   // A gap means the client has not sent everything it said it would.
   const gap = [
     { partNumber: 1, content: bytes("hello ") },
@@ -70,7 +76,7 @@ Deno.test("a gap in the ordinals is refused", async () => {
   assertEquals(refusal(error), "upload_parts_incomplete");
 });
 
-Deno.test("a duplicate ordinal is refused", async () => {
+test("a duplicate ordinal is refused", async () => {
   const duplicated = [
     { partNumber: 1, content: bytes("hello ") },
     { partNumber: 1, content: bytes("world") },
@@ -83,7 +89,7 @@ Deno.test("a duplicate ordinal is refused", async () => {
   );
 });
 
-Deno.test("a session with no parts completes only for a file declared and hashed as empty (#446)", async () => {
+test("a session with no parts completes only for a file declared and hashed as empty (#446)", async () => {
   const missing = await assertRejects(() =>
     assembleVerifiedBytes(stream([]), {
       sha256: digestOf("hello"),
@@ -105,7 +111,7 @@ Deno.test("a session with no parts completes only for a file declared and hashed
   assertEquals(empty.byteLength, 0);
 });
 
-Deno.test("a size that differs from the declaration is refused before storage", async () => {
+test("a size that differs from the declaration is refused before storage", async () => {
   const parts = [{ partNumber: 1, content: bytes("hello world") }];
   const tooShort = await assertRejects(() =>
     assembleVerifiedBytes(stream(parts), {
@@ -123,7 +129,7 @@ Deno.test("a size that differs from the declaration is refused before storage", 
   assertEquals(refusal(tooLong), "upload_size_mismatch");
 });
 
-Deno.test("parts whose bytes miss the declared digest are refused", async () => {
+test("parts whose bytes miss the declared digest are refused", async () => {
   // The declaration is a claim until the bytes are hashed; this is the check
   // that turns it into a fact.
   const parts = [{ partNumber: 1, content: bytes("hello world") }];
@@ -136,7 +142,7 @@ Deno.test("parts whose bytes miss the declared digest are refused", async () => 
   assertEquals(refusal(error), "upload_digest_mismatch");
 });
 
-Deno.test("verification consumes each part before the next is produced", async () => {
+test("verification consumes each part before the next is produced", async () => {
   // The declared size may be 5 GiB. Collecting the parts and then hashing their
   // copy peaks at twice that, which is what turns one large upload into an
   // out-of-memory kill. This pins the streaming property from the outside: the
@@ -160,7 +166,7 @@ Deno.test("verification consumes each part before the next is produced", async (
   });
 });
 
-Deno.test("a session deadline is absolute, not extended by use", () => {
+test("a session deadline is absolute, not extended by use", () => {
   // A sliding deadline lets a stalled upload keep itself alive forever, which
   // is the same as having no deadline.
   const now = Date.now();
@@ -170,11 +176,11 @@ Deno.test("a session deadline is absolute, not extended by use", () => {
   assert(UPLOAD_SESSION_TTL_MS > 0);
 });
 
-Deno.test("the file ceiling is 5 GiB and is refused above it", () => {
+test("the file ceiling is 5 GiB and is refused above it", () => {
   assertEquals(MAX_BLOB_BYTES, 5 * 1024 * 1024 * 1024);
 });
 
-Deno.test("a malformed digest is refused by the server, not by a constraint", async () => {
+test("a malformed digest is refused by the server, not by a constraint", async () => {
   // The migration holds structure; the rules live here, so a refusal can name
   // the field instead of surfacing driver text.
   for (
@@ -193,7 +199,7 @@ Deno.test("a malformed digest is refused by the server, not by a constraint", as
   }
 });
 
-Deno.test("a negative or non-integer size is refused by the server", async () => {
+test("a negative or non-integer size is refused by the server", async () => {
   for (const sizeBytes of [-1, 1.5, Number.NaN]) {
     const error = await assertRejects(() =>
       startUploadSession({} as never, {
@@ -208,7 +214,7 @@ Deno.test("a negative or non-integer size is refused by the server", async () =>
   }
 });
 
-Deno.test("a session row a caller reads is checked before they trust it", async () => {
+test("a session row a caller reads is checked before they trust it", async () => {
   // The pairing is only worth anything if a real read enforces it. A row that
   // says completed but names no blob must refuse at lockUploadSession rather
   // than travel to a caller that would act on the word alone.
@@ -237,7 +243,7 @@ Deno.test("a session row a caller reads is checked before they trust it", async 
   assertEquals((error as StandardError).code, "INTERNAL");
 });
 
-Deno.test("a completed session without a blob is a contradiction, not data", () => {
+test("a completed session without a blob is a contradiction, not data", () => {
   const broken = {
     id: "s",
     organizationId: "org",

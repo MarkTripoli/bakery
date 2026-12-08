@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   decodeWorkflowYaml,
   rewriteWorkflowYaml,
@@ -32,11 +37,11 @@ function rewritten(steps: readonly unknown[], source = SOURCE): string {
   return text;
 }
 
-Deno.test("an unchanged definition keeps the authored text", () => {
+test("an unchanged definition keeps the authored text", () => {
   assertEquals(rewritten([brief, build]), SOURCE);
 });
 
-Deno.test("moving, adding and changing a step keeps the comments with their steps", () => {
+test("moving, adding and changing a step keeps the comments with their steps", () => {
   const text = rewritten([
     { ...build, with: { tries: 3 } },
     review,
@@ -49,19 +54,19 @@ Deno.test("moving, adding and changing a step keeps the comments with their step
   assert(text.indexOf("# read the task first") < text.indexOf("id: brief"));
 });
 
-Deno.test("a removed step takes its comment with it", () => {
+test("a removed step takes its comment with it", () => {
   const text = rewritten([build]);
   assert(!text.includes("read the task first"));
   assertStringIncludes(text, "# the long one");
 });
 
-Deno.test("a definition stored on one line is rewritten as a readable export", () => {
+test("a definition stored on one line is rewritten as a readable export", () => {
   const stored = JSON.stringify({ ...base, steps: [brief] });
   const text = rewritten([brief, build], stored);
   assert(text.split("\n").length > 5);
 });
 
-Deno.test("source the importer refuses is replaced by a plain export", () => {
+test("source the importer refuses is replaced by a plain export", () => {
   const text = rewritten([brief], "steps: [unclosed");
   assertStringIncludes(text, "apiVersion: bakery.dev/v1");
 });

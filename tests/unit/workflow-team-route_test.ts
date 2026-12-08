@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createTranslator } from "../../packages/i18n/src/index.ts";
 import {
   capacityInline,
@@ -74,7 +75,7 @@ const authored = {
   ],
 };
 
-Deno.test("the team box says its name, its limit and who decides", () => {
+test("the team box says its name, its limit and who decides", () => {
   const route = routeOf(authored, "Draft and review");
   assertEquals(teamTitle(route, say), "Team: Draft and review");
   assertEquals(teamTitle(routeOf(authored), say), "Team");
@@ -85,7 +86,7 @@ Deno.test("the team box says its name, its limit and who decides", () => {
   assertEquals(exitsLine(route, say, "en"), "Ends when: done, dropped");
 });
 
-Deno.test("only a team with a seat that is neither an agent session nor a person cannot be started", () => {
+test("only a team with a seat that is neither an agent session nor a person cannot be started", () => {
   const agent = { id: "writer", uses: "agent.freeform", handsTo: ["done"] };
   const team = (...seats: Record<string, unknown>[]) =>
     routeOf({ ...authored, seats });
@@ -112,7 +113,7 @@ Deno.test("only a team with a seat that is neither an agent session nor a person
   }
 });
 
-Deno.test("a seat filled by a workflow does not stop a team from starting", () => {
+test("a seat filled by a workflow does not stop a team from starting", () => {
   const agent = { id: "writer", uses: "agent.freeform", handsTo: ["done"] };
   const workflow = { id: "lead", call: { workflow: "version-1" }, handsTo: [] };
   assertEquals(
@@ -123,7 +124,7 @@ Deno.test("a seat filled by a workflow does not stop a team from starting", () =
   );
 });
 
-Deno.test("without an escalation the entry seat decides, and without any seat to ask only the limit shows", () => {
+test("without an escalation the entry seat decides, and without any seat to ask only the limit shows", () => {
   const { escalation: _, ...rest } = authored;
   assertEquals(
     teamSubtitle(routeOf(rest), say),
@@ -138,7 +139,7 @@ Deno.test("without an escalation the entry seat decides, and without any seat to
   ]);
 });
 
-Deno.test("each seat card says what fills it and where it hands to", () => {
+test("each seat card says what fills it and where it hands to", () => {
   const route = routeOf(authored);
   const [writer, reviewer, lead, spare] = route.seats;
   assertEquals(
@@ -152,7 +153,7 @@ Deno.test("each seat card says what fills it and where it hands to", () => {
   assertEquals(handsToLine(route, spare, say), "Doesn't hand on");
 });
 
-Deno.test("a seat that calls a workflow is filled by that workflow", () => {
+test("a seat that calls a workflow is filled by that workflow", () => {
   const route = routeOf({
     ...authored,
     seats: [{
@@ -165,7 +166,7 @@ Deno.test("a seat that calls a workflow is filled by that workflow", () => {
   assertEquals(filledBy(route.seats[0], say), "Workflow: Drafting");
 });
 
-Deno.test("a seat filled by a workflow names the workflow and its version", () => {
+test("a seat filled by a workflow names the workflow and its version", () => {
   const route = routeOf({
     ...authored,
     seats: [{ id: "writer", call: { workflow: "v-1" }, handsTo: ["done"] }],
@@ -181,7 +182,7 @@ Deno.test("a seat filled by a workflow names the workflow and its version", () =
   );
 });
 
-Deno.test("the side panel lists seats, exits and limits", () => {
+test("the side panel lists seats, exits and limits", () => {
   const route = routeOf(authored);
   assertEquals(teamSeatRows(route, say, "en", () => "Ada"), [
     {
@@ -254,7 +255,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
   );
 });
 
-Deno.test("outline rows name each seat with what fills it", () => {
+test("outline rows name each seat with what fills it", () => {
   const route = routeOf(authored);
   assertEquals(
     route.seats.map((seat) =>
@@ -272,7 +273,7 @@ Deno.test("outline rows name each seat with what fills it", () => {
   );
 });
 
-Deno.test("a seat with no name is named by its id, never by its action", () => {
+test("a seat with no name is named by its id, never by its action", () => {
   const route = routeOf({
     entry: "writer",
     maxHops: 2,
@@ -304,7 +305,7 @@ const gated = {
   ],
 };
 
-Deno.test('a gate reads "only after" on the exit or seat it guards', () => {
+test('a gate reads "only after" on the exit or seat it guards', () => {
   const route = routeOf(gated);
   assertEquals(
     exitsLine(route, say, "en"),
@@ -320,7 +321,7 @@ Deno.test('a gate reads "only after" on the exit or seat it guards', () => {
   assertEquals(onlyAfter(route, "lead", say, "en"), undefined);
 });
 
-Deno.test("the side panel adds an Only after column and says what a gate does", () => {
+test("the side panel adds an Only after column and says what a gate does", () => {
   const route = routeOf(gated);
   assertEquals(
     teamSeatRows(route, say, "en").map((row) => [row.id, row.onlyAfter]),
@@ -342,7 +343,7 @@ Deno.test("the side panel adds an Only after column and says what a gate does", 
   assertEquals(teamLimitLines(routeOf(authored), say, "en").length, 3);
 });
 
-Deno.test("a seat's limit reads up to n at once, alone or beside its gate", () => {
+test("a seat's limit reads up to n at once, alone or beside its gate", () => {
   const route = routeOf({
     ...authored,
     gates: [{ to: "reviewer", after: ["writer"] }],
@@ -378,7 +379,7 @@ Deno.test("a seat's limit reads up to n at once, alone or beside its gate", () =
   );
 });
 
-Deno.test("a seat limit that is not a whole number from 1 is not drawn", () => {
+test("a seat limit that is not a whole number from 1 is not drawn", () => {
   const route = routeOf({
     ...authored,
     seats: authored.seats.map((seat, index) => ({
@@ -395,7 +396,7 @@ Deno.test("a seat limit that is not a whole number from 1 is not drawn", () => {
   );
 });
 
-Deno.test("an items held limit says which seats the other runs are at", () => {
+test("an items held limit says which seats the other runs are at", () => {
   const held = (max: number, seats: string[]) =>
     routeOf({
       ...authored,
@@ -417,7 +418,7 @@ Deno.test("an items held limit says which seats the other runs are at", () => {
   );
 });
 
-Deno.test("team limits and counter waits are said in the limits list and on the seats they hold", () => {
+test("team limits and counter waits are said in the limits list and on the seats they hold", () => {
   const route = routeOf({
     ...authored,
     maxActiveItems: 12,

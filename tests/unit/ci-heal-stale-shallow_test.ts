@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { execFile } from "node:child_process";
 import {
   mkdir,
@@ -83,7 +84,7 @@ async function readShallow(repo: string): Promise<string | null> {
 const isShallow = async (repo: string) =>
   await git(repo, "rev-parse", "--is-shallow-repository") === "true";
 
-Deno.test("a complete repository is left alone", async () => {
+test("a complete repository is left alone", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const result = await healStaleShallow(repo);
@@ -94,7 +95,7 @@ Deno.test("a complete repository is left alone", async () => {
   });
 });
 
-Deno.test("a stale entry whose commit no ref reaches is dropped and the repository becomes complete", async () => {
+test("a stale entry whose commit no ref reaches is dropped and the repository becomes complete", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const stale = await danglingCommit(repo, "docs: from the old repository");
@@ -114,7 +115,7 @@ Deno.test("a stale entry whose commit no ref reaches is dropped and the reposito
   });
 });
 
-Deno.test("a stale entry whose commit is not in the repository at all is dropped", async () => {
+test("a stale entry whose commit is not in the repository at all is dropped", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const absent = "38f398e8c80cd54ffe9a19f6b3807e076c8d2724";
@@ -128,7 +129,7 @@ Deno.test("a stale entry whose commit is not in the repository at all is dropped
   });
 });
 
-Deno.test("a real boundary of a shallow clone is kept byte for byte and the repository stays shallow", async () => {
+test("a real boundary of a shallow clone is kept byte for byte and the repository stays shallow", async () => {
   await withDir(async (dir) => {
     const origin = await makeRepo(dir);
     const clone = join(dir, "clone");
@@ -145,7 +146,7 @@ Deno.test("a real boundary of a shallow clone is kept byte for byte and the repo
   });
 });
 
-Deno.test("only the stale entry goes when a real boundary sits beside it", async () => {
+test("only the stale entry goes when a real boundary sits beside it", async () => {
   await withDir(async (dir) => {
     const origin = await makeRepo(dir);
     const clone = join(dir, "clone");
@@ -164,7 +165,7 @@ Deno.test("only the stale entry goes when a real boundary sits beside it", async
   });
 });
 
-Deno.test("a boundary that is an ancestor of a ref, not its tip, is real and kept", async () => {
+test("a boundary that is an ancestor of a ref, not its tip, is real and kept", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const middle = await git(repo, "rev-parse", "HEAD~1");
@@ -176,7 +177,7 @@ Deno.test("a boundary that is an ancestor of a ref, not its tip, is real and kep
   });
 });
 
-Deno.test("an entry reached only through a tag or a remote-tracking ref is kept", async () => {
+test("an entry reached only through a tag or a remote-tracking ref is kept", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const side = await danglingCommit(repo, "only a tag reaches this");
@@ -190,7 +191,7 @@ Deno.test("an entry reached only through a tag or a remote-tracking ref is kept"
   });
 });
 
-Deno.test("a boundary reachable only from a detached HEAD is real and kept", async () => {
+test("a boundary reachable only from a detached HEAD is real and kept", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     // No branch, remote-tracking ref or tag has these two commits: only the
@@ -223,7 +224,7 @@ Deno.test("a boundary reachable only from a detached HEAD is real and kept", asy
   });
 });
 
-Deno.test("an entry outside the history of HEAD and of every ref is still dropped", async () => {
+test("an entry outside the history of HEAD and of every ref is still dropped", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     await git(repo, "checkout", "-q", "--detach");
@@ -245,7 +246,7 @@ Deno.test("an entry outside the history of HEAD and of every ref is still droppe
 // of the branch and tag refspecs never touches them, so they outlive their PRs
 // and, here, the repository itself.
 
-Deno.test("an entry held only by leftover PR-merge refs is dropped and those refs are removed", async () => {
+test("an entry held only by leftover PR-merge refs is dropped and those refs are removed", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const old = await danglingCommit(repo, "chore(ui): from the archived repo");
@@ -279,7 +280,7 @@ Deno.test("an entry held only by leftover PR-merge refs is dropped and those ref
   });
 });
 
-Deno.test("an entry a local branch holds is kept even when a PR-merge ref holds it too", async () => {
+test("an entry a local branch holds is kept even when a PR-merge ref holds it too", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const shared = await danglingCommit(repo, "held by a branch");
@@ -300,7 +301,7 @@ Deno.test("an entry a local branch holds is kept even when a PR-merge ref holds 
   });
 });
 
-Deno.test("a removal that fails part-way leaves the shallow file unchanged and a rerun finishes the repair", async () => {
+test("a removal that fails part-way leaves the shallow file unchanged and a rerun finishes the repair", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const old = await danglingCommit(repo, "from the archived repo");
@@ -341,7 +342,7 @@ Deno.test("a removal that fails part-way leaves the shallow file unchanged and a
   });
 });
 
-Deno.test("an entry a PR-merge ref and a real remote-tracking ref both hold is kept and no ref is removed", async () => {
+test("an entry a PR-merge ref and a real remote-tracking ref both hold is kept and no ref is removed", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const shared = await danglingCommit(repo, "reachable from origin");
@@ -363,7 +364,7 @@ Deno.test("an entry a PR-merge ref and a real remote-tracking ref both hold is k
   });
 });
 
-Deno.test("a boundary the checked-out PR-merge commit reaches is real even when only PR-merge refs hold it", async () => {
+test("a boundary the checked-out PR-merge commit reaches is real even when only PR-merge refs hold it", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     // A pull_request run: the merge commit is fetched into
@@ -393,7 +394,7 @@ Deno.test("a boundary the checked-out PR-merge commit reaches is real even when 
   });
 });
 
-Deno.test("only the exact PR-merge namespace is treated as a leftover cache", async () => {
+test("only the exact PR-merge namespace is treated as a leftover cache", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const held = await danglingCommit(repo, "a branch named pull/5 on origin");
@@ -410,7 +411,7 @@ Deno.test("only the exact PR-merge namespace is treated as a leftover cache", as
   });
 });
 
-Deno.test("a PR-merge ref that cannot be removed leaves the shallow file and every ref untouched", async () => {
+test("a PR-merge ref that cannot be removed leaves the shallow file and every ref untouched", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const old = await danglingCommit(repo, "from the archived repo");
@@ -437,7 +438,7 @@ Deno.test("a PR-merge ref that cannot be removed leaves the shallow file and eve
   });
 });
 
-Deno.test("healing an entry held only by PR-merge refs twice changes nothing the second time", async () => {
+test("healing an entry held only by PR-merge refs twice changes nothing the second time", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const old = await danglingCommit(repo, "from the archived repo");
@@ -454,7 +455,7 @@ Deno.test("healing an entry held only by PR-merge refs twice changes nothing the
   });
 });
 
-Deno.test("when git cannot answer whether HEAD reaches an entry nothing is dropped", async () => {
+test("when git cannot answer whether HEAD reaches an entry nothing is dropped", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const stale = await danglingCommit(repo, "leftover");
@@ -476,7 +477,7 @@ Deno.test("when git cannot answer whether HEAD reaches an entry nothing is dropp
   });
 });
 
-Deno.test("a shallow file with nothing to drop is not rewritten at all", async () => {
+test("a shallow file with nothing to drop is not rewritten at all", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const middle = await git(repo, "rev-parse", "HEAD~1");
@@ -488,7 +489,7 @@ Deno.test("a shallow file with nothing to drop is not rewritten at all", async (
   });
 });
 
-Deno.test("healing twice changes nothing the second time", async () => {
+test("healing twice changes nothing the second time", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     await writeFile(
@@ -502,7 +503,7 @@ Deno.test("healing twice changes nothing the second time", async () => {
   });
 });
 
-Deno.test("a shallow file git itself rejects is refused and left untouched", async () => {
+test("a shallow file git itself rejects is refused and left untouched", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const garbage = "not-a-sha\n";
@@ -516,7 +517,7 @@ Deno.test("a shallow file git itself rejects is refused and left untouched", asy
   });
 });
 
-Deno.test("an entry git accepts but this parser does not fully understand is refused, not rewritten", async () => {
+test("an entry git accepts but this parser does not fully understand is refused, not rewritten", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     // git reads hex case-insensitively; this tool only rewrites what it can
@@ -533,7 +534,7 @@ Deno.test("an entry git accepts but this parser does not fully understand is ref
   });
 });
 
-Deno.test("a directory that is not a repository is an error, never a repair", async () => {
+test("a directory that is not a repository is an error, never a repair", async () => {
   await withDir(async (dir) => {
     const empty = join(dir, "empty");
     await mkdir(empty);
@@ -546,7 +547,7 @@ Deno.test("a directory that is not a repository is an error, never a repair", as
   });
 });
 
-Deno.test("when git cannot answer the reachability question nothing is dropped", async () => {
+test("when git cannot answer the reachability question nothing is dropped", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const stale = await danglingCommit(repo, "leftover");
@@ -568,7 +569,7 @@ Deno.test("when git cannot answer the reachability question nothing is dropped",
   });
 });
 
-Deno.test("runGit reports git's own exit code, including a non-zero answer", async () => {
+test("runGit reports git's own exit code, including a non-zero answer", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     const ok = await runGit(repo, ["rev-parse", "HEAD"]);
@@ -583,7 +584,7 @@ Deno.test("runGit reports git's own exit code, including a non-zero answer", asy
   });
 });
 
-Deno.test("runGit reports a failure to start git as non-zero, never as success", async () => {
+test("runGit reports a failure to start git as non-zero, never as success", async () => {
   await withDir(async (dir) => {
     const missing = join(dir, "no-such-directory");
     const result = await runGit(missing, ["--version"]);
@@ -598,7 +599,7 @@ Deno.test("runGit reports a failure to start git as non-zero, never as success",
   });
 });
 
-Deno.test("a repository git calls shallow but with no shallow file is reported unchanged", async () => {
+test("a repository git calls shallow but with no shallow file is reported unchanged", async () => {
   await withDir(async (dir) => {
     const repo = await makeRepo(dir);
     // git says shallow, yet there is nothing to read: a race with another
@@ -618,7 +619,7 @@ Deno.test("a repository git calls shallow but with no shallow file is reported u
   });
 });
 
-Deno.test("the error text never carries a path or a git message", async () => {
+test("the error text never carries a path or a git message", async () => {
   await withDir(async (dir) => {
     const empty = join(dir, "SECRET-DIR-NAME");
     await mkdir(empty);

@@ -1,16 +1,18 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { verifyContextDocument } from "../../apps/worker/src/context-digest.ts";
 import type { ContextDocument } from "../../apps/worker/src/context-document.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import { mkdir, writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 /** A throwaway context directory the test owns and removes. */
 async function withContextDir(
   files: Record<string, string>,
   run: (dir: string) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "context-digest-" });
+  const dir = await makeTempDir({ prefix: "context-digest-" });
   try {
     for (const [path, content] of Object.entries(files)) {
       const full = join(dir, path);
@@ -38,7 +40,7 @@ function documentFor(
   };
 }
 
-Deno.test("a directory whose bytes match the index has no faults", async () => {
+test("a directory whose bytes match the index has no faults", async () => {
   const bytes = "the brief";
   await withContextDir({ "brief/notes.md": bytes }, async (dir) => {
     const document = documentFor(dir, [{
@@ -55,7 +57,7 @@ Deno.test("a directory whose bytes match the index has no faults", async () => {
   });
 });
 
-Deno.test("bytes that differ from the declaration are refused with both sides", async () => {
+test("bytes that differ from the declaration are refused with both sides", async () => {
   await withContextDir(
     { "brief/notes.md": "what was written" },
     async (dir) => {
@@ -85,7 +87,7 @@ Deno.test("bytes that differ from the declaration are refused with both sides", 
   );
 });
 
-Deno.test("the digest the caller holds is not trusted over the disk", async () => {
+test("the digest the caller holds is not trusted over the disk", async () => {
   // The point of the gate: a caller that computed the digest from the same
   // bytes it wrote would always agree. Here the index claims a digest that the
   // bytes on disk do not have, and the disk wins.
@@ -102,7 +104,7 @@ Deno.test("the digest the caller holds is not trusted over the disk", async () =
   });
 });
 
-Deno.test("every mismatched input is reported, not only the first", async () => {
+test("every mismatched input is reported, not only the first", async () => {
   await withContextDir(
     { "a/one.md": "one", "b/two.md": "two" },
     async (dir) => {
@@ -128,7 +130,7 @@ Deno.test("every mismatched input is reported, not only the first", async () => 
   );
 });
 
-Deno.test("only the inputs that disagree are named", async () => {
+test("only the inputs that disagree are named", async () => {
   const good = "matches";
   await withContextDir({ "ok.md": good, "bad.md": "other" }, async (dir) => {
     const document = documentFor(dir, [
@@ -152,7 +154,7 @@ Deno.test("only the inputs that disagree are named", async () => {
   });
 });
 
-Deno.test("an unsafe path is refused as unsafe, not as a mismatch", async () => {
+test("an unsafe path is refused as unsafe, not as a mismatch", async () => {
   // The reader refuses an unsafe path itself rather than trusting its caller.
   // The fault must not masquerade as a digest mismatch, because the bytes were
   // never read and there is no `actual` to report.
@@ -183,7 +185,7 @@ Deno.test("an unsafe path is refused as unsafe, not as a mismatch", async () => 
   }]);
 });
 
-Deno.test("an unreadable file throws rather than reporting a mismatch", async () => {
+test("an unreadable file throws rather than reporting a mismatch", async () => {
   // Reading can throw; mismatching cannot. A caller must be able to tell "the
   // index lies" from "the host is broken", and the two must not share a word.
   await withContextDir({}, async (dir) => {
@@ -204,7 +206,7 @@ Deno.test("an unreadable file throws rather than reporting a mismatch", async ()
   });
 });
 
-Deno.test("a document with no inputs has nothing to verify", async () => {
+test("a document with no inputs has nothing to verify", async () => {
   await withContextDir({}, async (dir) => {
     const document = documentFor(dir, []);
     assertEquals(

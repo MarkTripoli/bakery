@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { AuthProviderError } from "../../packages/contracts/src/auth-provider-client.ts";
 import type { AuthProviderFailureCode } from "../../packages/contracts/src/auth-provider-client.ts";
 import { twoFactorFailure } from "../../apps/web/src/app/two-factor-failures.ts";
@@ -18,7 +19,7 @@ function providerError(
   });
 }
 
-Deno.test("two-factor failures name the field or the navigation the page must take", () => {
+test("two-factor failures name the field or the navigation the page must take", () => {
   assertEquals(twoFactorFailure(providerError("INVALID_CREDENTIALS")), {
     kind: "invalidPassword",
   });
@@ -36,7 +37,7 @@ Deno.test("two-factor failures name the field or the navigation the page must ta
   });
 });
 
-Deno.test("a rate limit is only a countdown when the server said how long", () => {
+test("a rate limit is only a countdown when the server said how long", () => {
   assertEquals(twoFactorFailure(providerError("RATE_LIMITED", 30)), {
     kind: "notice",
     messageKey: "auth.signIn.rateLimited",
@@ -49,7 +50,7 @@ Deno.test("a rate limit is only a countdown when the server said how long", () =
   });
 });
 
-Deno.test("unknown and non-provider failures read as the unavailable notice, never as a credential problem", () => {
+test("unknown and non-provider failures read as the unavailable notice, never as a credential problem", () => {
   const unavailable = {
     kind: "notice",
     messageKey: "auth.signIn.unavailable",
@@ -69,7 +70,7 @@ Deno.test("unknown and non-provider failures read as the unavailable notice, nev
   });
 });
 
-Deno.test("other sessions exclude the current browser and lead with the most recently refreshed", () => {
+test("other sessions exclude the current browser and lead with the most recently refreshed", () => {
   const session = (
     id: string,
     current: boolean,
@@ -93,7 +94,7 @@ Deno.test("other sessions exclude the current browser and lead with the most rec
   assertEquals(others.map((entry) => entry.id), ["newer", "older"]);
 });
 
-Deno.test("a handheld user agent reads as a phone; anything else, including none, as a desktop", () => {
+test("a handheld user agent reads as a phone; anything else, including none, as a desktop", () => {
   assertEquals(
     deviceKind(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",

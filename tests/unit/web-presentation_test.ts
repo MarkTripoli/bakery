@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   effectiveTimeZone,
   initialLocale,
@@ -11,7 +12,7 @@ import {
 } from "../../packages/ui/src/atoms/locale-cache.ts";
 import { readFile } from "node:fs/promises";
 
-Deno.test("initial locale prefers a fixture override, then the cache, then the browser", () => {
+test("initial locale prefers a fixture override, then the cache, then the browser", () => {
   const browserLocales = ["en-GB"];
   assertEquals(
     initialLocale({
@@ -40,7 +41,7 @@ Deno.test("initial locale prefers a fixture override, then the cache, then the b
   );
 });
 
-Deno.test("the server locale wins and the preference answer outranks identity", () => {
+test("the server locale wins and the preference answer outranks identity", () => {
   const identity = { locale: "en", direction: "ltr" as const, timeZone: null };
   assertEquals(serverPresentation({ identity }, "Europe/London"), {
     locale: "en",
@@ -60,7 +61,7 @@ Deno.test("the server locale wins and the preference answer outranks identity", 
   );
 });
 
-Deno.test("an unsupported server locale falls back to English with its direction", () => {
+test("an unsupported server locale falls back to English with its direction", () => {
   const presentation = serverPresentation({
     identity: { locale: "fr", direction: "rtl", timeZone: null },
   }, "UTC");
@@ -68,7 +69,7 @@ Deno.test("an unsupported server locale falls back to English with its direction
   assertEquals(presentation.direction, "ltr");
 });
 
-Deno.test("time zone comes from the preference and falls back to the browser", () => {
+test("time zone comes from the preference and falls back to the browser", () => {
   assertEquals(
     effectiveTimeZone("America/New_York", "UTC"),
     "America/New_York",
@@ -77,7 +78,7 @@ Deno.test("time zone comes from the preference and falls back to the browser", (
   assertEquals(effectiveTimeZone("Not/AZone", "Europe/Paris"), "Europe/Paris");
 });
 
-Deno.test("the locale cache accepts only a plausible tag with a known direction", () => {
+test("the locale cache accepts only a plausible tag with a known direction", () => {
   assertEquals(
     parseLocaleCache('{"locale":"ar-XB","dir":"rtl"}'),
     { locale: "ar-XB", dir: "rtl" },
@@ -111,7 +112,7 @@ function fakeGlobal(stored: Record<string, string>) {
   };
 }
 
-Deno.test("applyLocaleToDocument sets lang and dir", () => {
+test("applyLocaleToDocument sets lang and dir", () => {
   const { root, scope } = fakeGlobal({});
   const saved = Object.getOwnPropertyDescriptor(globalThis, "document");
   Object.defineProperty(globalThis, "document", {
@@ -137,7 +138,7 @@ async function runBootstrap(stored: Record<string, string>): Promise<FakeRoot> {
   return root;
 }
 
-Deno.test("the committed bootstrap sets theme, lang and dir from the caches", async () => {
+test("the committed bootstrap sets theme, lang and dir from the caches", async () => {
   const root = await runBootstrap({
     "bakery.theme.v1": "dark",
     [LOCALE_STORAGE_KEY]: '{"locale":"ar-XB","dir":"rtl"}',
@@ -147,7 +148,7 @@ Deno.test("the committed bootstrap sets theme, lang and dir from the caches", as
   assertEquals([root.lang, root.dir], ["ar-XB", "rtl"]);
 });
 
-Deno.test("the committed bootstrap leaves lang and dir alone without a valid cache", async () => {
+test("the committed bootstrap leaves lang and dir alone without a valid cache", async () => {
   const empty = await runBootstrap({});
   assertEquals([empty.lang, empty.dir], ["en", "ltr"]);
   const invalid = await runBootstrap({

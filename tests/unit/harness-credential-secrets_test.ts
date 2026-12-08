@@ -1,7 +1,14 @@
-import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertRejects,
+} from "../helpers/assert.ts";
 import { join } from "node:path";
 import { harnessCredentialSecrets } from "../../apps/worker/src/harness-common.ts";
 import { rm, writeFile, symlink, mkdir } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const TOKEN_A = "sk-ant-oat01-SYNTHETIC-aaaaaaaaaaaaaaaaaaaa";
 const TOKEN_B = "sk-ant-ort01-SYNTHETIC-bbbbbbbbbbbbbbbbbbbb";
@@ -9,7 +16,7 @@ const TOKEN_B = "sk-ant-ort01-SYNTHETIC-bbbbbbbbbbbbbbbbbbbb";
 async function withDirectory(
   body: (directory: string) => Promise<void>,
 ): Promise<void> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-credential-secrets-",
   });
   try {
@@ -19,7 +26,7 @@ async function withDirectory(
   }
 }
 
-Deno.test("a missing credential file yields no secrets and does not throw (#430)", async () => {
+test("a missing credential file yields no secrets and does not throw (#430)", async () => {
   await withDirectory(async (directory) => {
     assertEquals(
       await harnessCredentialSecrets(join(directory, "absent.json")),
@@ -28,7 +35,7 @@ Deno.test("a missing credential file yields no secrets and does not throw (#430)
   });
 });
 
-Deno.test("nested tokens are collected; short, whitespace and non-string values are skipped (#430)", async () => {
+test("nested tokens are collected; short, whitespace and non-string values are skipped (#430)", async () => {
   await withDirectory(async (directory) => {
     const file = join(directory, "creds.json");
     await writeFile(
@@ -54,7 +61,7 @@ Deno.test("nested tokens are collected; short, whitespace and non-string values 
   });
 });
 
-Deno.test("an unreadable credential file fails closed without leaking a value (#430)", async () => {
+test("an unreadable credential file fails closed without leaking a value (#430)", async () => {
   await withDirectory(async (directory) => {
     const real = join(directory, "real.json");
     await writeFile(real, JSON.stringify({ token: TOKEN_A }));
@@ -116,7 +123,7 @@ Deno.test("an unreadable credential file fails closed without leaking a value (#
   });
 });
 
-Deno.test("more than 4 KiB of secrets fails closed (#430)", async () => {
+test("more than 4 KiB of secrets fails closed (#430)", async () => {
   await withDirectory(async (directory) => {
     const file = join(directory, "creds.json");
     await writeFile(

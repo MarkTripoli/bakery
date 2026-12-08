@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { runCursorPageRequest } from "../../apps/web/src/app/cursor-pages/cursor-page-request.ts";
 
-Deno.test("cursor reset discards stale page results, errors and completion while the new scope is loading", async () => {
+test("cursor reset discards stale page results, errors and completion while the new scope is loading", async () => {
   for (const staleOutcome of ["success", "error"] as const) {
     const oldPage = Promise.withResolvers<readonly string[]>();
     const newPage = Promise.withResolvers<readonly string[]>();

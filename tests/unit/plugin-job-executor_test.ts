@@ -1,4 +1,8 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   executePluginJob,
   outcomeFor,
@@ -16,6 +20,8 @@ import {
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { rm } from "node:fs/promises";
 import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const INSTALL = crypto.randomUUID();
 const VERSION = crypto.randomUUID();
@@ -102,7 +108,7 @@ async function withDeps<T>(
     parent: string,
   ) => Promise<T>,
 ): Promise<T> {
-  const parent = await Deno.makeTempDir({ prefix: "plugin-exec-test-" });
+  const parent = await makeTempDir({ prefix: "plugin-exec-test-" });
   const { runtime, log } = fakeRuntime(script);
   try {
     return await run(
@@ -136,7 +142,7 @@ const left = (parent: string) =>
 const faultOf = (outcome: { status: string; fault?: unknown }) =>
   (outcome.fault as { code: string } | undefined)?.code;
 
-Deno.test("a result completes the attempt, runs the entry the job names, and leaves no code behind", () =>
+test("a result completes the attempt, runs the entry the job names, and leaves no code behind", () =>
   withDeps(
     { lines: ['{"result":{"done":true}}'] },
     {},
@@ -155,7 +161,7 @@ Deno.test("a result completes the attempt, runs the entry the job names, and lea
     },
   ));
 
-Deno.test("a job's requests go through the relay and its answers come back", () => {
+test("a job's requests go through the relay and its answers come back", () => {
   const seen: string[] = [];
   return withDeps(
     {
@@ -187,7 +193,7 @@ Deno.test("a job's requests go through the relay and its answers come back", () 
   );
 });
 
-Deno.test("each way a job can end is a distinct, truthful outcome", () => {
+test("each way a job can end is a distinct, truthful outcome", () => {
   const code = (end: Parameters<typeof outcomeFor>[0]) =>
     faultOf(outcomeFor(end) as never);
   assertEquals(code({ kind: "timeout" }), "DEPENDENCY_TIMEOUT");
@@ -239,7 +245,7 @@ Deno.test("each way a job can end is a distinct, truthful outcome", () => {
   );
 });
 
-Deno.test("a job that runs past its budget is stopped and reported as a timeout", () =>
+test("a job that runs past its budget is stopped and reported as a timeout", () =>
   withDeps({ hang: true }, {}, async (deps, log, parent) => {
     const outcome = await executePluginJob(
       assignment(),
@@ -251,7 +257,7 @@ Deno.test("a job that runs past its budget is stopped and reported as a timeout"
     assertEquals(left(parent), 0);
   }));
 
-Deno.test("a worker that cannot contain jobs runs nothing and says why", () =>
+test("a worker that cannot contain jobs runs nothing and says why", () =>
   withDeps({ supported: false }, {}, async (deps, log, parent) => {
     const outcome = await executePluginJob(
       assignment(),
@@ -264,7 +270,7 @@ Deno.test("a worker that cannot contain jobs runs nothing and says why", () =>
     assertEquals(left(parent), 0);
   }));
 
-Deno.test("code the server refuses, or the worker refuses, never runs", async () => {
+test("code the server refuses, or the worker refuses, never runs", async () => {
   const refusal = Object.assign(new Error("refused"), { status: 409 });
   const cases: [string, Partial<PluginJobDeps>, string][] = [
     [
@@ -319,7 +325,7 @@ Deno.test("code the server refuses, or the worker refuses, never runs", async ()
   }
 });
 
-Deno.test("an invalid input, or an abort before or during the run, is handled and cleaned up", async () => {
+test("an invalid input, or an abort before or during the run, is handled and cleaned up", async () => {
   await withDeps({ lines: [] }, {}, async (deps, log) => {
     const bad = await executePluginJob(
       assignment({ input: { installId: "not-a-uuid", entry: "x" } }),
@@ -356,7 +362,7 @@ Deno.test("an invalid input, or an abort before or during the run, is handled an
   );
 });
 
-Deno.test("an abort while the code is being fetched ends the attempt as canceled, not as an outage", () => {
+test("an abort while the code is being fetched ends the attempt as canceled, not as an outage", () => {
   const controller = new AbortController();
   return withDeps(
     { lines: ['{"result":1}'] },
@@ -382,7 +388,7 @@ Deno.test("an abort while the code is being fetched ends the attempt as canceled
   );
 });
 
-Deno.test("context the server attaches beside the input is ignored; a missing field is still refused", () =>
+test("context the server attaches beside the input is ignored; a missing field is still refused", () =>
   withDeps({ lines: ['{"result":1}'] }, {}, async (deps) => {
     const withContext = await executePluginJob(
       assignment({
@@ -408,7 +414,7 @@ Deno.test("context the server attaches beside the input is ignored; a missing fi
     }
   }));
 
-Deno.test("code the runtime refuses ends as code_rejected with its reason", async () => {
+test("code the runtime refuses ends as code_rejected with its reason", async () => {
   const end = await runPluginJob({
     runtime: {
       name: "refusing",

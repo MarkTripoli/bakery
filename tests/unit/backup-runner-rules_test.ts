@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   backupTimestamp,
   isBackupName,
@@ -18,7 +19,7 @@ const set = (iso: string, n = 1) =>
 const NOW = new Date("2026-11-20T12:00:00Z");
 const noProtect = new Set<string>();
 
-Deno.test("a backup set name parses to its UTC time and nothing else does", () => {
+test("a backup set name parses to its UTC time and nothing else does", () => {
   assertEquals(
     backupTimestamp(set("2026-11-20T03:00:00Z"))?.toISOString(),
     "2026-11-20T03:00:00.000Z",
@@ -40,7 +41,7 @@ Deno.test("a backup set name parses to its UTC time and nothing else does", () =
   ) assertEquals(isBackupName(bad), false, bad);
 });
 
-Deno.test("only sets strictly older than daysToKeep expire, and never the newest or the protected one", () => {
+test("only sets strictly older than daysToKeep expire, and never the newest or the protected one", () => {
   // 7 days before NOW is 2026-11-13T12:00:00Z.
   const exactlyAtCutoff = set("2026-11-13T12:00:00Z", 1);
   const justOlder = set("2026-11-13T11:59:59Z", 2);
@@ -70,7 +71,7 @@ Deno.test("only sets strictly older than daysToKeep expire, and never the newest
   );
 });
 
-Deno.test("the newest set is kept however old it is", () => {
+test("the newest set is kept however old it is", () => {
   const a = set("2025-01-01T00:00:00Z", 1);
   const b = set("2025-02-01T00:00:00Z", 2);
   assertEquals(
@@ -88,7 +89,7 @@ Deno.test("the newest set is kept however old it is", () => {
   );
 });
 
-Deno.test("names that are not backup sets are never selected", () => {
+test("names that are not backup sets are never selected", () => {
   const old = set("2020-01-01T00:00:00Z", 1);
   const newest = set("2026-11-20T03:00:00Z", 2);
   const junk = [
@@ -118,7 +119,7 @@ Deno.test("names that are not backup sets are never selected", () => {
   );
 });
 
-Deno.test("a bad daysToKeep keeps everything", () => {
+test("a bad daysToKeep keeps everything", () => {
   const old = set("2020-01-01T00:00:00Z", 1);
   const newest = set("2026-11-20T03:00:00Z", 2);
   for (const days of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
@@ -135,7 +136,7 @@ Deno.test("a bad daysToKeep keeps everything", () => {
   }
 });
 
-Deno.test("a future-dated set (a clock that ran ahead) is never expired", () => {
+test("a future-dated set (a clock that ran ahead) is never expired", () => {
   const future = set("2027-06-01T00:00:00Z", 1);
   const old = set("2026-01-01T00:00:00Z", 2);
   assertEquals(
@@ -149,7 +150,7 @@ Deno.test("a future-dated set (a clock that ran ahead) is never expired", () => 
   );
 });
 
-Deno.test("backup.sh output maps to the failure codes the server knows", () => {
+test("backup.sh output maps to the failure codes the server knows", () => {
   const cases: [string, string][] = [
     ["tar: write error: No space left on device", "disk_full"],
     ["pg_dump: error: could not write: ENOSPC", "disk_full"],
@@ -176,7 +177,7 @@ Deno.test("backup.sh output maps to the failure codes the server knows", () => {
   );
 });
 
-Deno.test("redaction removes every known secret, bearer tokens and control characters, and bounds the length", () => {
+test("redaction removes every known secret, bearer tokens and control characters, and bounds the length", () => {
   const secrets = createSecrets(["runner-token-0123456789abcdef"]);
   addSecret(secrets, "AKIAEXAMPLEKEY12");
   addSecret(secrets, "short"); // too short to scrub: ignored
@@ -194,7 +195,7 @@ Deno.test("redaction removes every known secret, bearer tokens and control chara
   assertNotEquals(redact(text, secrets), text);
 });
 
-Deno.test("a secret that contains another is removed whole", () => {
+test("a secret that contains another is removed whole", () => {
   const secrets = createSecrets(["abcdefgh", "abcdefghIJKLMNOP"]);
   assertEquals(
     redact("key=abcdefghIJKLMNOP end", secrets),
@@ -202,7 +203,7 @@ Deno.test("a secret that contains another is removed whole", () => {
   );
 });
 
-Deno.test("an incomplete set is never the newest: it shields no complete set and is pruned by age", () => {
+test("an incomplete set is never the newest: it shields no complete set and is pruned by age", () => {
   const completeOld = set("2026-10-01T03:00:00Z", 1);
   const completeNewest = set("2026-11-01T03:00:00Z", 2);
   const incompleteRecent = set("2026-11-19T03:00:00Z", 3);

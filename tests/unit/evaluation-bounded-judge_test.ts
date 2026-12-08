@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   JUDGE_PROVIDER_NOT_CONFIGURED,
   type JudgeCall,
@@ -128,7 +129,7 @@ function resultOf(outcome: ExecutionOutcome): Record<string, unknown> {
   return result;
 }
 
-Deno.test("a schema-valid judge answer is a score, and the server records it as measured", async () => {
+test("a schema-valid judge answer is a score, and the server records it as measured", async () => {
   const { transport, calls } = fake({
     kind: "answered",
     answer: {
@@ -164,7 +165,7 @@ Deno.test("a schema-valid judge answer is a score, and the server records it as 
   );
 });
 
-Deno.test("a failing verdict keeps the judge reason", async () => {
+test("a failing verdict keeps the judge reason", async () => {
   const { transport } = fake({
     kind: "answered",
     answer: {
@@ -181,7 +182,7 @@ Deno.test("a failing verdict keeps the judge reason", async () => {
   assertEquals(result.reason, "wrong number");
 });
 
-Deno.test("an answer that breaks the output schema or the envelope is unscored", async () => {
+test("an answer that breaks the output schema or the envelope is unscored", async () => {
   for (
     const answer of [
       { score: 0.9, passed: true, reason: null, answer: { verdict: 3 } },
@@ -212,7 +213,7 @@ Deno.test("an answer that breaks the output schema or the envelope is unscored",
   }
 });
 
-Deno.test("no transport or an unavailable provider is unscored with an explicit reason", async () => {
+test("no transport or an unavailable provider is unscored with an explicit reason", async () => {
   const missing = resultOf(await score(undefined));
   assertEquals(missing.state, "unscored");
   assertEquals(missing.reason, JUDGE_PROVIDER_NOT_CONFIGURED);
@@ -225,7 +226,7 @@ Deno.test("no transport or an unavailable provider is unscored with an explicit 
   assertEquals(unavailable.usage, undefined);
 });
 
-Deno.test("a judge timeout is unscored; a transport failure is an error", async () => {
+test("a judge timeout is unscored; a transport failure is an error", async () => {
   const timedOut = resultOf(await score(fake({ kind: "timeout" }).transport));
   assertEquals(timedOut.state, "unscored");
   assertEquals(timedOut.reason, "the judge did not answer within 5000 ms");
@@ -238,7 +239,7 @@ Deno.test("a judge timeout is unscored; a transport failure is an error", async 
   assert(failed.usage);
 });
 
-Deno.test("a timed-out call is recorded as unknown usage, never free", async () => {
+test("a timed-out call is recorded as unknown usage, never free", async () => {
   const outcome = await score(fake({ kind: "timeout" }).transport);
   assertEquals(resultOf(outcome).state, "unscored");
   assertEquals(outcome.usage, {
@@ -255,12 +256,12 @@ Deno.test("a timed-out call is recorded as unknown usage, never free", async () 
   assert(contractSchemas.UsageReceipt.safeParse(outcome.usage).success);
 });
 
-Deno.test("a canceled call returns the canceled outcome", async () => {
+test("a canceled call returns the canceled outcome", async () => {
   const outcome = await score(fake({ kind: "canceled" }).transport);
   assertEquals(outcome.status, "canceled");
 });
 
-Deno.test("a judged call carries a usage receipt against the pinned billing policy", async () => {
+test("a judged call carries a usage receipt against the pinned billing policy", async () => {
   const { transport } = fake({
     kind: "answered",
     answer: { score: 1, passed: true, reason: null, answer: { verdict: "y" } },
@@ -288,7 +289,7 @@ Deno.test("a judged call carries a usage receipt against the pinned billing poli
   assertEquals(unbilled.usage, undefined);
 });
 
-Deno.test("an invalid output schema is an error and makes no call", async () => {
+test("an invalid output schema is an error and makes no call", async () => {
   const { transport, calls } = fake({ kind: "timeout" });
   const served = [await pinned(OUTPUT)];
   const outcome = await createEvaluationExecutor(inner, {

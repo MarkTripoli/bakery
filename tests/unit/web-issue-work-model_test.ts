@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   currentRequest,
   noteView,
@@ -21,7 +22,7 @@ import {
 const ME = "0195f000-0000-7000-8000-00000000000a";
 const OTHER = "0195f000-0000-7000-8000-00000000000b";
 
-Deno.test("every progress value has the design's one next step", () => {
+test("every progress value has the design's one next step", () => {
   assertEquals(progressNext("pending"), "none");
   assertEquals(progressNext("waiting"), "none");
   assertEquals(progressNext("suspended"), "none");
@@ -34,7 +35,7 @@ Deno.test("every progress value has the design's one next step", () => {
   assertEquals(progressNext("rejected"), "none");
 });
 
-Deno.test("only waiting, paused and not-started lines quote the reason", () => {
+test("only waiting, paused and not-started lines quote the reason", () => {
   const code = "predecessor_open";
   for (const progress of ["waiting", "suspended", "rejected"] as const) {
     assertEquals(
@@ -59,7 +60,7 @@ Deno.test("only waiting, paused and not-started lines quote the reason", () => {
   }
 });
 
-Deno.test("who started the work: the viewer, a teammate, or a label", () => {
+test("who started the work: the viewer, a teammate, or a label", () => {
   const manual = {
     origin: "manual",
     requestedByPrincipalId: ME,
@@ -109,7 +110,7 @@ Deno.test("who started the work: the viewer, a teammate, or a label", () => {
   }
 });
 
-Deno.test("the note's state and the reason a failed one gives", () => {
+test("the note's state and the reason a failed one gives", () => {
   assertEquals(
     noteView({ syncHealth: "unknown", lastProblemCode: null }),
     { state: "unknown" },
@@ -147,7 +148,7 @@ Deno.test("the note's state and the reason a failed one gives", () => {
   );
 });
 
-Deno.test("a paused request earns its banner, an unpaused one none", () => {
+test("a paused request earns its banner, an unpaused one none", () => {
   const suspended = { progress: "suspended" } as const;
   assertEquals(
     pausedBanner({ ...suspended, pausedReason: "edited_after_setup" }),
@@ -173,7 +174,7 @@ Deno.test("a paused request earns its banner, an unpaused one none", () => {
   );
 });
 
-Deno.test("the page speaks about the newest request", () => {
+test("the page speaks about the newest request", () => {
   assertEquals(currentRequest([]), null);
   const newest = { id: "a" } as never;
   assertEquals(currentRequest([newest, { id: "b" } as never]), newest);
@@ -187,7 +188,7 @@ const asked = (
   kind: "question" | "approval" = "question",
 ) => ({ kind, status, prompt, createdAt });
 
-Deno.test("no questions, or only answered ones, show no row", () => {
+test("no questions, or only answered ones, show no row", () => {
   assertEquals(questionRow([]), null);
   assertEquals(
     questionRow([asked("answered", "2026-01-01T10:00:00.000Z")]),
@@ -195,7 +196,7 @@ Deno.test("no questions, or only answered ones, show no row", () => {
   );
 });
 
-Deno.test("an open question shows its first two lines and when it was asked", () => {
+test("an open question shows its first two lines and when it was asked", () => {
   assertEquals(
     questionRow([
       asked(
@@ -213,7 +214,7 @@ Deno.test("an open question shows its first two lines and when it was asked", ()
   );
 });
 
-Deno.test("several open questions are counted and the oldest is shown", () => {
+test("several open questions are counted and the oldest is shown", () => {
   const row = questionRow([
     asked("open", "2026-01-01T12:00:00.000Z", "Newer"),
     asked("open", "2026-01-01T09:00:00.000Z", "Oldest"),
@@ -228,7 +229,7 @@ Deno.test("several open questions are counted and the oldest is shown", () => {
   });
 });
 
-Deno.test("an approval is a decision on the task page, not a question here", () => {
+test("an approval is a decision on the task page, not a question here", () => {
   assertEquals(
     questionRow([
       asked(
@@ -242,7 +243,7 @@ Deno.test("an approval is a decision on the task page, not a question here", () 
   );
 });
 
-Deno.test("an expired question shows only while it is the newest", () => {
+test("an expired question shows only while it is the newest", () => {
   assertEquals(
     questionRow([asked("expired", "2026-01-01T10:00:00.000Z")]),
     { kind: "expired" },
@@ -265,7 +266,7 @@ Deno.test("an expired question shows only while it is the newest", () => {
   );
 });
 
-Deno.test("the badge says Needs an answer only while work is under way and a question is open", () => {
+test("the badge says Needs an answer only while work is under way and a question is open", () => {
   const open = questionRow([asked("open", "2026-01-01T10:00:00.000Z")]);
   assertEquals(waitsOnAnswer("active", open), true);
   assertEquals(waitsOnAnswer("admitted", open), true);
@@ -291,7 +292,7 @@ Deno.test("the badge says Needs an answer only while work is under way and a que
   );
 });
 
-Deno.test("a run can be stopped only while it is starting, working or paused", () => {
+test("a run can be stopped only while it is starting, working or paused", () => {
   const RUN = "0195f000-0000-7000-8000-0000000000c1";
   for (const progress of ["admitted", "active", "suspended"] as const) {
     assertEquals(stoppableRunId({ progress, workflowRunId: RUN }), RUN);
@@ -310,13 +311,13 @@ Deno.test("a run can be stopped only while it is starting, working or paused", (
   }
 });
 
-Deno.test("a request with no run has nothing to stop yet", () => {
+test("a request with no run has nothing to stop yet", () => {
   for (const progress of ["admitted", "active", "suspended"] as const) {
     assertEquals(stoppableRunId({ progress, workflowRunId: null }), null);
   }
 });
 
-Deno.test("work started from a label with no run yet says how to stop it on GitHub", () => {
+test("work started from a label with no run yet says how to stop it on GitHub", () => {
   for (const origin of ["webhook", "poll"] as const) {
     for (
       const progress of ["pending", "waiting", "admitted", "suspended"] as const
@@ -329,7 +330,7 @@ Deno.test("work started from a label with no run yet says how to stop it on GitH
   }
 });
 
-Deno.test("the label sentence is not shown for a person's start, a started run or finished work", () => {
+test("the label sentence is not shown for a person's start, a started run or finished work", () => {
   const RUN = "0195f000-0000-7000-8000-0000000000c1";
   for (const origin of ["manual", "adoption"] as const) {
     assertEquals(
@@ -355,7 +356,7 @@ Deno.test("the label sentence is not shown for a person's start, a started run o
   }
 });
 
-Deno.test("work is finished once it completed, failed, was stopped or was not started", () => {
+test("work is finished once it completed, failed, was stopped or was not started", () => {
   for (
     const progress of ["completed", "failed", "canceled", "rejected"] as const
   ) assertEquals(workFinished(progress), true);

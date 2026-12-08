@@ -13,8 +13,9 @@
  * the session credential in its list at each of its publication sites.
  */
 
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { secretNeedleVariants } from "../../apps/worker/src/native-output.ts";
 
@@ -27,7 +28,7 @@ const HARNESSES = ["claude-harness.ts", "codex-harness.ts", "pi-harness.ts"];
 
 const SESSION_CREDENTIAL = "session-credential-6f1c9a2b4d8e0f37";
 
-Deno.test("a secret in the list is found inside a line of output", () => {
+test("a secret in the list is found inside a line of output", () => {
   const needles = secretNeedleVariants([SESSION_CREDENTIAL]);
   assert(needles.length > 0, "the list produced no needle");
   // What `cat` of the credential file prints, surrounded by the rest of the
@@ -40,7 +41,7 @@ Deno.test("a secret in the list is found inside a line of output", () => {
   );
 });
 
-Deno.test("every harness redacts the session credential at every publication site", async () => {
+test("every harness redacts the session credential at every publication site", async () => {
   for (const harness of HARNESSES) {
     const source = await readFile(join(SOURCE_DIR, harness), "utf8");
     const sites = source.match(/assignment\.leaseToken,/g) ?? [];
@@ -56,7 +57,7 @@ Deno.test("every harness redacts the session credential at every publication sit
   }
 });
 
-Deno.test("the credential is written as a file and never put in a child environment", async () => {
+test("the credential is written as a file and never put in a child environment", async () => {
   const source = await readFile(
     join(SOURCE_DIR, "session-credential-file.ts"),
     "utf8",

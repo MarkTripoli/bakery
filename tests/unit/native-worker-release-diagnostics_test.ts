@@ -1,9 +1,11 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { readReleasePresence } from "../../scripts/ci/native-worker-release-diagnostics.ts";
 import { writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
-Deno.test("native failure preserves field-presence diagnostics before deleting owned state", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "native-presence-" });
+test("native failure preserves field-presence diagnostics before deleting owned state", async () => {
+  const directory = await makeTempDir({ prefix: "native-presence-" });
   const path = `${directory}/registration.json`;
   const attemptId = "private-attempt-id";
   const credential = "private-credential-must-never-appear";
@@ -52,8 +54,8 @@ Deno.test("native failure preserves field-presence diagnostics before deleting o
   }
 });
 
-Deno.test("native presence diagnostics never echo malformed state or read errors", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "native-unreadable-" });
+test("native presence diagnostics never echo malformed state or read errors", async () => {
+  const directory = await makeTempDir({ prefix: "native-unreadable-" });
   const path = `${directory}/registration.json`;
   try {
     for (
@@ -81,8 +83,8 @@ Deno.test("native presence diagnostics never echo malformed state or read errors
   }
 });
 
-Deno.test("native diagnostics identify each surviving release field without credentials or IDs", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "native-fields-" });
+test("native diagnostics identify each surviving release field without credentials or IDs", async () => {
+  const directory = await makeTempDir({ prefix: "native-fields-" });
   const path = `${directory}/registration.json`;
   const attemptId = "private-attempt-id";
   const credential = "private-credential";

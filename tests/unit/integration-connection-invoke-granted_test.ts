@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -159,7 +160,7 @@ const deps = (snapshot: AuthoritySnapshot | null) => ({
   },
 } as never);
 
-Deno.test("a Developer holding the exact grant RESOLVES the provider by name", () => {
+test("a Developer holding the exact grant RESOLVES the provider by name", () => {
   // The first production caller of getBySlug, proved on the positive path rather
   // than only for unknown providers.
   const resolved = activeIntegrationForConnection(
@@ -173,7 +174,7 @@ Deno.test("a Developer holding the exact grant RESOLVES the provider by name", (
   assertEquals(resolved!.providerId, integration.providerId);
 });
 
-Deno.test("the positive path is REACHED: a granted Developer clears the gate and the handler", async () => {
+test("the positive path is REACHED: a granted Developer clears the gate and the handler", async () => {
   // The decisive test, and the reason it exists: every other test here proves a
   // refusal, and a route that refuses everything passes all of them.
   //
@@ -229,7 +230,7 @@ Deno.test("the positive path is REACHED: a granted Developer clears the gate and
   );
 });
 
-Deno.test("a confirmed write answers with its externalEffectId, a read with its output", () => {
+test("a confirmed write answers with its externalEffectId, a read with its output", () => {
   // The response contract QA asked to see, asserted directly so it cannot be
   // left to a stack run: a write reports the ledger's effect id and, until the
   // effect is confirmed, no result; a read reports its handler output.
@@ -257,7 +258,7 @@ Deno.test("a confirmed write answers with its externalEffectId, a read with its 
   assertEquals(read.result, { id: 7 });
 });
 
-Deno.test("the grant is what admits it: without one the same call is refused", async () => {
+test("the grant is what admits it: without one the same call is refused", async () => {
   // The must-fail control. Same actor, same connection, same action, no grant.
   // If this passed, the positive test above would prove nothing about grants.
   const failure = await (async () => {
@@ -287,7 +288,7 @@ Deno.test("the grant is what admits it: without one the same call is refused", a
   );
 });
 
-Deno.test("a REVOKED grant is refused, so revocation is live rather than stored", async () => {
+test("a REVOKED grant is refused, so revocation is live rather than stored", async () => {
   const failure = await (async () => {
     try {
       await invokeConnectionAction(
@@ -317,7 +318,7 @@ Deno.test("a REVOKED grant is refused, so revocation is live rather than stored"
   assertEquals(failure.code, "AUTH_FORBIDDEN");
 });
 
-Deno.test("an EXPIRED grant is refused", async () => {
+test("an EXPIRED grant is refused", async () => {
   const failure = await (async () => {
     try {
       await invokeConnectionAction(
@@ -349,7 +350,7 @@ Deno.test("an EXPIRED grant is refused", async () => {
   assertEquals(failure.code, "AUTH_FORBIDDEN");
 });
 
-Deno.test("a grant for a DIFFERENT action version is refused", async () => {
+test("a grant for a DIFFERENT action version is refused", async () => {
   // The version is part of the grant. A grant for v1 must not authorize v2, so a
   // capability that names the wrong version is not a close-enough match.
   const snapshot = snapshotWith();
@@ -450,7 +451,7 @@ async function refusalOf(
   }
 }
 
-Deno.test("a non-uuid connection id is answered 404, not a cast failure that reads as 500", async () => {
+test("a non-uuid connection id is answered 404, not a cast failure that reads as 500", async () => {
   // The router's own path schema would refuse this, but the door is also reached
   // through the action runner, so it validates rather than trusting the caller.
   const failure = await refusalOf(
@@ -461,7 +462,7 @@ Deno.test("a non-uuid connection id is answered 404, not a cast failure that rea
   assertEquals(failure.code, "RESOURCE_NOT_FOUND");
 });
 
-Deno.test("the caller's Idempotency-Key reaches the ledger, so a repeat is not a retry", async () => {
+test("the caller's Idempotency-Key reaches the ledger, so a repeat is not a retry", async () => {
   // Without forwarding, every repeat looks like a retry of the first write: the
   // ledger would collapse two deliberate calls into one effect.
   const withKey = recordingDatabase();
@@ -507,7 +508,7 @@ Deno.test("the caller's Idempotency-Key reaches the ledger, so a repeat is not a
   );
 });
 
-Deno.test("a grant for ANOTHER resource is refused, so a grant is not a capability", async () => {
+test("a grant for ANOTHER resource is refused, so a grant is not a capability", async () => {
   // The grant names the resource it was issued for. A caller holding a grant on
   // one repository must not reach another by naming its id, which is the whole
   // difference between a grant and a permission.

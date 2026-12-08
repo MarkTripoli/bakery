@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { Translator } from "@bakery/i18n";
 import { createTranslator } from "../../packages/i18n/src/index.ts";
 import {
@@ -42,7 +43,7 @@ const delivery = (
 const line = (overrides: Partial<IssueDeliveryView>): string | null =>
   deliveryLine(delivery(overrides), t);
 
-Deno.test("an issue's delivery line says where its work is (#429)", () => {
+test("an issue's delivery line says where its work is (#429)", () => {
   assertEquals(line({ state: "starting" }), "Starting");
   assertEquals(line({}), "Working");
   assertEquals(
@@ -77,7 +78,7 @@ Deno.test("an issue's delivery line says where its work is (#429)", () => {
   );
 });
 
-Deno.test("a paused issue names the person who paused it (#429)", () => {
+test("a paused issue names the person who paused it (#429)", () => {
   assertEquals(
     line({ state: "paused", pausedBy: "person", pausedByName: "Dana" }),
     "By Dana",
@@ -93,7 +94,7 @@ Deno.test("a paused issue names the person who paused it (#429)", () => {
   );
 });
 
-Deno.test("a stopped issue gives only the reason, when there is one (#429)", () => {
+test("a stopped issue gives only the reason, when there is one (#429)", () => {
   const stopped = (stopReason: IssueDeliveryView["stopReason"]) =>
     line({ state: "stopped", stopReason });
   assertEquals(stopped(null), null);
@@ -127,7 +128,7 @@ Deno.test("a stopped issue gives only the reason, when there is one (#429)", () 
   );
 });
 
-Deno.test("the issue page keeps a line only where nothing else says it (#429)", () => {
+test("the issue page keeps a line only where nothing else says it (#429)", () => {
   const onPage = (overrides: Partial<IssueDeliveryView>) =>
     pageDeliveryLine(delivery(overrides), t);
   assertEquals(onPage({ state: "starting" }), "Starting");
@@ -156,7 +157,7 @@ const row = (
     state: "open",
   }) as unknown as IssueRow;
 
-Deno.test("the status word follows the delivery unless Bakery suspended the request (#429)", () => {
+test("the status word follows the delivery unless Bakery suspended the request (#429)", () => {
   assertEquals(listedStatus(row("active", "stopped"), false), "stopped");
   assertEquals(listedStatus(row("active", "paused"), false), "deliveryPaused");
   assertEquals(
@@ -170,7 +171,7 @@ Deno.test("the status word follows the delivery unless Bakery suspended the requ
   );
 });
 
-Deno.test("a closed or switched-off issue, or one that cannot start, keeps its status word over a stopped delivery (#429)", () => {
+test("a closed or switched-off issue, or one that cannot start, keeps its status word over a stopped delivery (#429)", () => {
   const closed = {
     ...row("completed", "stopped"),
     snapshot: { state: "closed" },
@@ -202,7 +203,7 @@ Deno.test("a closed or switched-off issue, or one that cannot start, keeps its s
   assertEquals(listedStatus(ready, false), "stopped");
 });
 
-Deno.test("the work badge never reads as running once the delivery stopped (#429)", () => {
+test("the work badge never reads as running once the delivery stopped (#429)", () => {
   const request = (progress: "active" | "completed") => ({
     progress,
     workflowRunId: "00000000-0000-4000-8000-000000000002",
@@ -223,7 +224,7 @@ Deno.test("the work badge never reads as running once the delivery stopped (#429
   );
 });
 
-Deno.test("finished, merged and released issues name the branch or environment (#429)", () => {
+test("finished, merged and released issues name the branch or environment (#429)", () => {
   assertEquals(line({ state: "finished" }), "Done");
   assertEquals(line({ state: "finished", pullRequestNumber: 214 }), "Done");
   assertEquals(line({ state: "merged" }), "Merged");

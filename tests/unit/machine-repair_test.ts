@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { issueRepair } from "../../apps/web/src/pages/machine-repair.ts";
 
 const conflict = {
@@ -48,7 +49,7 @@ function world(
   return { api, calls };
 }
 
-Deno.test("a pending code for this machine is canceled and a new one issued", async () => {
+test("a pending code for this machine is canceled and a new one issued", async () => {
   const { api, calls } = world([
     { targetWorkerHostId: "other", state: "pending" },
     { targetWorkerHostId: "m1", state: "expired" },
@@ -58,7 +59,7 @@ Deno.test("a pending code for this machine is canceled and a new one issued", as
   assertEquals(calls, ["issue", "list", "cancel e2 3", "issue"]);
 });
 
-Deno.test("a conflict with no pending code for this machine is passed on", async () => {
+test("a conflict with no pending code for this machine is passed on", async () => {
   const { api, calls } = world([
     { targetWorkerHostId: "other", state: "pending" },
   ]);
@@ -66,13 +67,13 @@ Deno.test("a conflict with no pending code for this machine is passed on", async
   assertEquals(calls, ["issue", "list"]);
 });
 
-Deno.test("a first code that works reads and cancels nothing", async () => {
+test("a first code that works reads and cancels nothing", async () => {
   const { api, calls } = world([], issued);
   assertEquals(await issueRepair(api, "org", "m1"), issued as never);
   assertEquals(calls, ["issue"]);
 });
 
-Deno.test("a pending code on a later page is found and canceled", async () => {
+test("a pending code on a later page is found and canceled", async () => {
   const { api, calls } = world(
     [
       { targetWorkerHostId: "other", state: "pending" },

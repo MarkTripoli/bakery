@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createHmac } from "node:crypto";
 import {
   type AlertMessage,
@@ -43,7 +44,7 @@ const send = (
     ...overrides,
   });
 
-Deno.test("a webhook is signed over its timestamp and body, and names the message", async () => {
+test("a webhook is signed over its timestamp and body, and names the message", async () => {
   const { seen, fetcher } = recorder();
   const outcome = await send(fetcher);
   assertEquals(outcome, { ok: true, status: 200, reason: null, answer: "ok" });
@@ -69,7 +70,7 @@ Deno.test("a webhook is signed over its timestamp and body, and names the messag
   );
 });
 
-Deno.test("an alert about work in a trace carries the trace id in the header and the body", async () => {
+test("an alert about work in a trace carries the trace id in the header and the body", async () => {
   const { seen, fetcher } = recorder();
   const traceparent = `00-${TRACE}-${SPAN}-01`;
   await send(fetcher, { message: { ...message, traceparent } });
@@ -86,7 +87,7 @@ Deno.test("an alert about work in a trace carries the trace id in the header and
   );
 });
 
-Deno.test("an alert with no trace, or a malformed one, sends neither header nor id", async () => {
+test("an alert with no trace, or a malformed one, sends neither header nor id", async () => {
   for (
     const traceparent of [
       undefined,
@@ -105,7 +106,7 @@ Deno.test("an alert with no trace, or a malformed one, sends neither header nor 
   }
 });
 
-Deno.test("a refused address, a redirect, a refusal and a timeout each read as a plain failure", async () => {
+test("a refused address, a redirect, a refusal and a timeout each read as a plain failure", async () => {
   const refused = await send(recorder().fetcher, {
     addressPolicy: () => Promise.resolve({ ok: false, reason: "private" }),
   });

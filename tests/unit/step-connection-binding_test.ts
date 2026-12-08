@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   boundStepConnections,
   compileWorkflowDocument,
@@ -40,13 +41,13 @@ const compile = (files: unknown) =>
     { catalog: defaultWorkflowCompilerCatalog() },
   );
 
-Deno.test("contract: the bound connections list is described", () => {
+test("contract: the bound connections list is described", () => {
   assert(
     (WorkflowStepFilesSchema.shape.connections.description ?? "").length > 40,
   );
 });
 
-Deno.test("compiler: a binding is normalized, sorted and lower-cased", async () => {
+test("compiler: a binding is normalized, sorted and lower-cased", async () => {
   const result = await compile({
     read: ["connections", "project"],
     connections: [OTHER.toUpperCase(), BOUND],
@@ -60,7 +61,7 @@ Deno.test("compiler: a binding is normalized, sorted and lower-cased", async () 
   });
 });
 
-Deno.test("compiler: a binding without a connections read, a repeat or a non-id is refused", async () => {
+test("compiler: a binding without a connections read, a repeat or a non-id is refused", async () => {
   for (
     const files of [
       { read: ["project"], connections: [BOUND] },
@@ -89,7 +90,7 @@ Deno.test("compiler: a binding without a connections read, a repeat or a non-id 
   assert(!sealed.ok);
 });
 
-Deno.test("sdk: an action step carries its files section and binding", async () => {
+test("sdk: an action step carries its files section and binding", async () => {
   const flow = defineWorkflow({ name: "sdk-bound", inputs: {} });
   flow.action("aa", "workflow.noop", {}, {
     files: { read: ["connections"], connections: [BOUND] },
@@ -106,7 +107,7 @@ Deno.test("sdk: an action step carries its files section and binding", async () 
   assert(result.ok, JSON.stringify(result));
 });
 
-Deno.test("claim: a bound step mints the connections read and one scope per bound connection", async () => {
+test("claim: a bound step mints the connections read and one scope per bound connection", async () => {
   const result = await compile({ read: ["connections"], connections: [BOUND] });
   assert(result.ok);
   const files = stepFilesFromSnapshot(
@@ -130,7 +131,7 @@ Deno.test("claim: a bound step mints the connections read and one scope per boun
   assertEquals(mountSystemKey(BOUND), connectionMountKey(BOUND));
 });
 
-Deno.test("guard: /connections opens under a bound mount and nowhere else", () => {
+test("guard: /connections opens under a bound mount and nowhere else", () => {
   const declared = declaredTreeAreas(
     stepFileScopes({ read: ["connections"], write: [], connections: [BOUND] }),
     "read",

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { validateWorkflowSourceYaml } from "../../apps/server/src/modules/workflows/validation.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 
@@ -15,11 +16,11 @@ const SECRET = "do-not-echo-this-value";
 const codes = (source: string, value: unknown = definition) =>
   validateWorkflowSourceYaml(source, value).map((issue) => issue.code);
 
-Deno.test("the canonical JSON a draft stores by default is a safe, matching source", () => {
+test("the canonical JSON a draft stores by default is a safe, matching source", () => {
   assertEquals(codes(canonicalJson(definition)), []);
 });
 
-Deno.test("block YAML that describes the definition is accepted, whatever its formatting", () => {
+test("block YAML that describes the definition is accepted, whatever its formatting", () => {
   const yaml = [
     "# a comment",
     "kind: fixed",
@@ -31,7 +32,7 @@ Deno.test("block YAML that describes the definition is accepted, whatever its fo
   assertEquals(codes(yaml), []);
 });
 
-Deno.test("an unsafe YAML is blocked with a code and a pointer, never an echo", () => {
+test("an unsafe YAML is blocked with a code and a pointer, never an echo", () => {
   const cases: [string, string][] = [
     [`kind: !!str fixed\nsteps: []\nnote: ${SECRET}`, "yaml_tag_forbidden"],
     [`base: &a\n  v: ${SECRET}\nuse: *a`, "yaml_alias_forbidden"],
@@ -53,17 +54,17 @@ Deno.test("an unsafe YAML is blocked with a code and a pointer, never an echo", 
   }
 });
 
-Deno.test("a YAML that decodes to a different definition is blocked as a mismatch", () => {
+test("a YAML that decodes to a different definition is blocked as a mismatch", () => {
   assertEquals(
     codes("kind: fixed\nsteps:\n  - id: other\n    uses: workflow.noop\n"),
     ["source_yaml_mismatch"],
   );
 });
 
-Deno.test("a text over the byte ceiling is refused before it is parsed", () => {
+test("a text over the byte ceiling is refused before it is parsed", () => {
   assertEquals(codes(`kind: ${"x".repeat(200_000)}`), ["definition_too_large"]);
 });
 
-Deno.test("malformed YAML is one fixed finding", () => {
+test("malformed YAML is one fixed finding", () => {
   assertEquals(codes("kind: [unterminated"), ["yaml_bracket_unclosed"]);
 });

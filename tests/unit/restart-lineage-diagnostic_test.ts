@@ -1,10 +1,11 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   formatRestartLineageDiagnostic,
   MAX_RESTART_LINEAGE_DIAGNOSTIC_BYTES,
 } from "../helpers/restart-lineage.ts";
 
-Deno.test("restart lineage diagnostic keeps only bounded allow-listed metadata", () => {
+test("restart lineage diagnostic keeps only bounded allow-listed metadata", () => {
   const secret = "postgres://operator:secret@host/database";
   const diagnostic = formatRestartLineageDiagnostic({
     ownerGeneration: "2",
@@ -44,7 +45,7 @@ Deno.test("restart lineage diagnostic keeps only bounded allow-listed metadata",
   );
 });
 
-Deno.test("restart lineage diagnostic replaces unsafe values", () => {
+test("restart lineage diagnostic replaces unsafe values", () => {
   const diagnostic = formatRestartLineageDiagnostic({
     ownerGeneration: "../../secret",
     invocationCount: -1,
@@ -103,7 +104,7 @@ Deno.test("restart lineage diagnostic replaces unsafe values", () => {
   });
 });
 
-Deno.test("restart lineage diagnostic labels a lapsed lease and its recovery invocation", () => {
+test("restart lineage diagnostic labels a lapsed lease and its recovery invocation", () => {
   const runId = "48e55aa2-85d6-4839-96fc-6aa8da8cc9d9";
   const invocation = (eventId: string, startedAt: string, finish: string) => ({
     functionSlug: "bakery-server-bakery-fixed-workflow",
@@ -169,7 +170,7 @@ Deno.test("restart lineage diagnostic labels a lapsed lease and its recovery inv
   );
 });
 
-Deno.test("restart lineage diagnostic keeps a missing lease expiry as null", () => {
+test("restart lineage diagnostic keeps a missing lease expiry as null", () => {
   const parsed = JSON.parse(formatRestartLineageDiagnostic({
     ownerGeneration: "2",
     invocationCount: 0,

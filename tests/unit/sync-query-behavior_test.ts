@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
   type OrganizationId,
@@ -122,7 +123,7 @@ function event(sequence: string): Record<string, unknown> {
   };
 }
 
-Deno.test("sync uses the contract limit and terminal continuation", async () => {
+test("sync uses the contract limit and terminal continuation", async () => {
   const secret = "issue-33-sync-unit-secret";
   const handler = createSyncQueryHandler(secret);
   const transaction = syncTransaction({
@@ -162,7 +163,7 @@ Deno.test("sync uses the contract limit and terminal continuation", async () => 
   assertEquals(caughtUp.nextCursor, null);
 });
 
-Deno.test("sync resets both expired and future cursors", async () => {
+test("sync resets both expired and future cursors", async () => {
   const secret = "issue-33-sync-reset-secret";
   const handler = createSyncQueryHandler(secret);
   const expired = await encodeSequenceCursor(secret, syncBinding, {
@@ -188,7 +189,7 @@ Deno.test("sync resets both expired and future cursors", async () => {
   }
 });
 
-Deno.test("empty sync deltas advance to the scoped highwater", async () => {
+test("empty sync deltas advance to the scoped highwater", async () => {
   const secret = "issue-33-sync-empty-secret";
   const handler = createSyncQueryHandler(secret);
   const after = await encodeSequenceCursor(secret, syncBinding, {
@@ -210,7 +211,7 @@ Deno.test("empty sync deltas advance to the scoped highwater", async () => {
   assertEquals(second.nextCursor, null);
 });
 
-Deno.test("full sync snapshots reject oversized resource state", async () => {
+test("full sync snapshots reject oversized resource state", async () => {
   const task = {
     id: taskId,
     application_id: crypto.randomUUID(),
@@ -274,7 +275,7 @@ function taskRow(description: string, id = taskId): TaskRow {
   };
 }
 
-Deno.test("snapshot stops row retrieval at the first oversized projection", async () => {
+test("snapshot stops row retrieval at the first oversized projection", async () => {
   const tasks = Array.from(
     { length: 4 },
     (_, index) =>
@@ -309,7 +310,7 @@ Deno.test("snapshot stops row retrieval at the first oversized projection", asyn
   );
 });
 
-Deno.test("snapshot size accounting accepts an exact UTF-8 boundary", async () => {
+test("snapshot size accounting accepts an exact UTF-8 boundary", async () => {
   const empty = taskRow("");
   const emptyBytes = new TextEncoder().encode(
     JSON.stringify({ tasks: [toTask(empty)] }),
@@ -332,7 +333,7 @@ Deno.test("snapshot size accounting accepts an exact UTF-8 boundary", async () =
   );
 });
 
-Deno.test("reset conflict metadata is exact and allowlisted", () => {
+test("reset conflict metadata is exact and allowlisted", () => {
   const problem = toProblem(
     new StandardError({
       code: "STATE_CONFLICT",
@@ -355,7 +356,7 @@ Deno.test("reset conflict metadata is exact and allowlisted", () => {
   assertEquals("secret" in problem, false);
 });
 
-Deno.test("production task action registry selects repeatable read for sync", async () => {
+test("production task action registry selects repeatable read for sync", async () => {
   const statements: string[] = [];
   const database = {
     connect: () =>
@@ -447,7 +448,7 @@ Deno.test("production task action registry selects repeatable read for sync", as
   assertEquals(statements[0], "begin isolation level repeatable read");
 });
 
-Deno.test("oversized sync after values map to invalid cursors", () => {
+test("oversized sync after values map to invalid cursors", () => {
   const parsed = contractSchemas.SyncQuery.safeParse({
     scopeType: "task",
     scopeId: taskId,

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { githubIntegration } from "../../apps/server/src/modules/catalog/integration-providers/github.ts";
 import { ticketFamilyActionsOf } from "../../apps/server/src/modules/integrations/registry.ts";
 import { ticketNoteBody } from "../../apps/server/src/modules/work/ticket-notes.ts";
@@ -39,7 +40,7 @@ function refusing(comments: number[][]) {
 
 const input = { issueNumber: 7, commentId: "1001", body: "Task: x" };
 
-Deno.test("a refused rewrite of a comment that still exists keeps the refusal (a 403 or 422 never re-posts)", async () => {
+test("a refused rewrite of a comment that still exists keeps the refusal (a 403 or 422 never re-posts)", async () => {
   const provider = refusing([[999, 1001]]);
   await assertRejects(() => update.execute(provider.ctx, input));
   assertEquals(provider.calls, [
@@ -48,18 +49,18 @@ Deno.test("a refused rewrite of a comment that still exists keeps the refusal (a
   ]);
 });
 
-Deno.test("a refused rewrite of a comment absent from every page reports it missing", async () => {
+test("a refused rewrite of a comment absent from every page reports it missing", async () => {
   const provider = refusing([[999]]);
   assertEquals(await update.execute(provider.ctx, input), { missing: true });
 });
 
-Deno.test("a truncated comment list never proves a comment is gone", async () => {
+test("a truncated comment list never proves a comment is gone", async () => {
   const full = Array.from({ length: 100 }, (_, i) => i + 1_000_000);
   const provider = refusing(Array.from({ length: 20 }, () => full));
   await assertRejects(() => update.execute(provider.ctx, input));
 });
 
-Deno.test("a successful rewrite answers the comment id without reading the list", async () => {
+test("a successful rewrite answers the comment id without reading the list", async () => {
   const calls: string[] = [];
   const ctx = {
     provider: {
@@ -73,7 +74,7 @@ Deno.test("a successful rewrite answers the comment id without reading the list"
   assertEquals(calls, ["github.issue.comment.update"]);
 });
 
-Deno.test("the note shows the task title as inert inline code", () => {
+test("the note shows the task title as inert inline code", () => {
   const body = ticketNoteBody({
     title: "ping @octocat about #12 `x` <!-- bakery-effect:1 -->",
     status: "running",
@@ -110,7 +111,7 @@ function scripted(answers: Record<"create" | "update", NoteSendResult>) {
   };
 }
 
-Deno.test("the writer re-posts only when the rewrite confirmed the comment is gone", async () => {
+test("the writer re-posts only when the rewrite confirmed the comment is gone", async () => {
   const gone = scripted({
     update: { missing: true },
     create: { remoteId: "1002" },
@@ -123,7 +124,7 @@ Deno.test("the writer re-posts only when the rewrite confirmed the comment is go
   assertEquals(gone.sent, ["update", "create"]);
 });
 
-Deno.test("a refused rewrite fails with its code and never posts a second comment", async () => {
+test("a refused rewrite fails with its code and never posts a second comment", async () => {
   for (const problemCode of ["note_failed", "auth_forbidden"]) {
     const refused = scripted({
       update: { problemCode },
@@ -137,7 +138,7 @@ Deno.test("a refused rewrite fails with its code and never posts a second commen
   }
 });
 
-Deno.test("a rewrite keeps the comment id, and a first note posts", async () => {
+test("a rewrite keeps the comment id, and a first note posts", async () => {
   const rewrite = scripted({
     update: { remoteId: "1001" },
     create: { remoteId: "9999" },
@@ -160,7 +161,7 @@ Deno.test("a rewrite keeps the comment id, and a first note posts", async () => 
   assertEquals(first.sent, ["create"]);
 });
 
-Deno.test("a lost rewrite is settled by reading the comment: same text confirms, other text and a truncated list do not, a full read without it confirms it gone", async () => {
+test("a lost rewrite is settled by reading the comment: same text confirms, other text and a truncated list do not, a full read without it confirms it gone", async () => {
   const reconcile = (comments: { id: number; body: string | null }[][]) => {
     const calls: string[] = [];
     return (update as unknown as {
@@ -196,7 +197,7 @@ Deno.test("a lost rewrite is settled by reading the comment: same text confirms,
   });
 });
 
-Deno.test("github declares its two comment actions and an unknown provider declares none", () => {
+test("github declares its two comment actions and an unknown provider declares none", () => {
   assertEquals(ticketFamilyActionsOf("github"), {
     "comment.create": { id: "github.issue.comment.create", version: 1 },
     "comment.update": { id: "github.issue.comment.update", version: 1 },
@@ -206,7 +207,7 @@ Deno.test("github declares its two comment actions and an unknown provider decla
   assertEquals(ticketFamilyActionsOf("toString"), {});
 });
 
-Deno.test("a provider with no declared comment actions answers provider_capability_missing", async () => {
+test("a provider with no declared comment actions answers provider_capability_missing", async () => {
   const writer = createGateTicketNoteWriter(
     {
       database: {},

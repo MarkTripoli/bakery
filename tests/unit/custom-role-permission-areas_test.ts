@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import en from "../../packages/i18n/locales/en.json" with { type: "json" };
 import {
@@ -17,7 +18,7 @@ const keys = [
   ),
 ];
 
-Deno.test("every permission resource is placed in a named area", () => {
+test("every permission resource is placed in a named area", () => {
   const unplaced = [...new Set(keys.map((key) => key.split(":")[0]))].filter(
     (resource) => !isResource(resource),
   );
@@ -28,14 +29,14 @@ Deno.test("every permission resource is placed in a named area", () => {
   );
 });
 
-Deno.test("every permission verb has a sentence", () => {
+test("every permission verb has a sentence", () => {
   const unworded = [...new Set(keys.map((key) => key.split(":")[1]))].filter(
     (verb) => !isVerb(verb),
   );
   assertEquals(unworded, []);
 });
 
-Deno.test("no area is empty and no resource names a missing area", () => {
+test("no area is empty and no resource names a missing area", () => {
   for (const area of PERMISSION_AREAS) {
     assert(
       Object.values(RESOURCE_AREAS).includes(area),
@@ -50,7 +51,7 @@ Deno.test("no area is empty and no resource names a missing area", () => {
   }
 });
 
-Deno.test("the batch permissions are named for what they do and read plainly on the role form", () => {
+test("the batch permissions are named for what they do and read plainly on the role form", () => {
   // A batch cannot be changed or removed: it is started, paused, resumed, stopped and finished.
   assert(keys.includes("batch:control"));
   assert(keys.includes("batch:read"));

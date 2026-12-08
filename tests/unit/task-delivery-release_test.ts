@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type DeliveryDeployment,
   type DeliveryInput,
@@ -89,7 +90,7 @@ const release = (
   ...over,
 });
 
-Deno.test("a merged change with a release shows the release headline", () => {
+test("a merged change with a release shows the release headline", () => {
   const model = deliveryModel(
     input({ deployments: [deployment()], mayDeploy: true }),
   );
@@ -102,7 +103,7 @@ Deno.test("a merged change with a release shows the release headline", () => {
   );
 });
 
-Deno.test("the headline stays as it is before the merge and with no release", () => {
+test("the headline stays as it is before the merge and with no release", () => {
   const open = deliveryModel(
     input({
       pullRequests: [mergedPullRequest({ status: "open", mergedSha: null })],
@@ -123,7 +124,7 @@ Deno.test("the headline stays as it is before the merge and with no release", ()
   assertEquals(noCommit.release, null, "never merged without GitHub's commit");
 });
 
-Deno.test("the newest release of the run is the one shown", () => {
+test("the newest release of the run is the one shown", () => {
   const view = releaseView(
     [
       deployment({ id: "old", createdAt: "2026-11-23T09:00:00.000Z" }),
@@ -135,14 +136,14 @@ Deno.test("the newest release of the run is the one shown", () => {
   assertEquals(view?.id, "new");
 });
 
-Deno.test("an environment the page has no words for is not shown", () => {
+test("an environment the page has no words for is not shown", () => {
   assertEquals(
     releaseView([deployment({ environment: "canary" })], true, true),
     null,
   );
 });
 
-Deno.test("Go back is offered to who may deploy, only with a release before it", () => {
+test("Go back is offered to who may deploy, only with a release before it", () => {
   const go = (over: Partial<DeliveryDeployment>, may: boolean) =>
     releaseView([deployment(over)], true, may)?.goBack;
   assertEquals(go({}, true), "offer");
@@ -165,7 +166,7 @@ Deno.test("Go back is offered to who may deploy, only with a release before it",
   }
 });
 
-Deno.test("each release status says what the design says", () => {
+test("each release status says what the design says", () => {
   const rows: [
     NowCard & { kind: "release" },
     string,
@@ -261,7 +262,7 @@ Deno.test("each release status says what the design says", () => {
   }
 });
 
-Deno.test("the preview environment is never called Preview", () => {
+test("the preview environment is never called Preview", () => {
   const copy = releaseCopy(
     t,
     release({ environment: "preview", status: "unknown" }),
@@ -273,7 +274,7 @@ Deno.test("the preview environment is never called Preview", () => {
   );
 });
 
-Deno.test("a rollback that failed is the headline, whatever the status", () => {
+test("a rollback that failed is the headline, whatever the status", () => {
   for (const status of ["failed", "healthy", "degraded"] as const) {
     const now = release({ status, rollbackFailed: true, goBack: "offer" });
     const failed = releaseCopy(t, now, shortCommit);
@@ -287,7 +288,7 @@ Deno.test("a rollback that failed is the headline, whatever the status", () => {
   }
 });
 
-Deno.test("the Details group names this release and the one kept before it", () => {
+test("the Details group names this release and the one kept before it", () => {
   const view = releaseView([deployment()], true, true);
   assert(view !== null);
   const details = releaseDetails(t, view, (sha) => sha.slice(0, 7));
@@ -305,7 +306,7 @@ Deno.test("the Details group names this release and the one kept before it", () 
   assertEquals(releaseDetails(t, first, (sha) => sha.slice(0, 7)).before, null);
 });
 
-Deno.test("a refused or lost request to go back reads by its reason", () => {
+test("a refused or lost request to go back reads by its reason", () => {
   const problem = (
     status: number,
     reason?: string,

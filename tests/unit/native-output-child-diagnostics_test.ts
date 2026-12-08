@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   classifyNativeOutputChildFailure,
   nativeOutputChildFailureMessage,
@@ -6,7 +7,7 @@ import {
 
 const encoder = new TextEncoder();
 
-Deno.test("native output child diagnostic surfaces only known phase and failure class", () => {
+test("native output child diagnostic surfaces only known phase and failure class", () => {
   const output = {
     stdout: encoder.encode(
       "native-output-e2e: happy-path\n" +
@@ -28,7 +29,7 @@ Deno.test("native output child diagnostic surfaces only known phase and failure 
   );
 });
 
-Deno.test("native output child diagnostic fails closed for untrusted output", () => {
+test("native output child diagnostic fails closed for untrusted output", () => {
   const secret = "credential=arbitrary-secret-value";
   const untrusted = `${"x".repeat(70_000)}\n\u001b[2J${secret}\n` +
     "Error: arbitrary hosted stack text";
@@ -48,7 +49,7 @@ Deno.test("native output child diagnostic fails closed for untrusted output", ()
   assertEquals(encoder.encode(message).byteLength < 128, true);
 });
 
-Deno.test("native output child diagnostic reports timeout without child text", () => {
+test("native output child diagnostic reports timeout without child text", () => {
   const output = {
     stdout: encoder.encode("native-output-e2e: inspection"),
     stderr: encoder.encode("credential=must-not-appear"),
@@ -60,7 +61,7 @@ Deno.test("native output child diagnostic reports timeout without child text", (
   );
 });
 
-Deno.test("native output child diagnostic relays only the child's enumerated state line", () => {
+test("native output child diagnostic relays only the child's enumerated state line", () => {
   const detail =
     '{"worker":"cancellation","code":"WORKER_REQUEST_TIMEOUT","attempts":[{"status":"leased"}]}';
   const output = {
@@ -85,7 +86,7 @@ Deno.test("native output child diagnostic relays only the child's enumerated sta
   assertEquals(message.includes("hosted-secret-value"), false);
 });
 
-Deno.test("native output child diagnostic drops detail lines outside the safe set", () => {
+test("native output child diagnostic drops detail lines outside the safe set", () => {
   for (
     const line of [
       "NATIVE_OUTPUT_DETAIL:\u001b[2Jcredential=x",

@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   NativeExecutorError,
   serializePreparedSkillRoots,
@@ -33,6 +33,8 @@ import {
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
 import { rm, chmod } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const VERSION_ID = "50000000-0000-8000-8000-000000000005";
 const DIGEST = "a".repeat(64);
@@ -50,7 +52,7 @@ async function createExecutionFixture(options: {
   mutateAfterPrepare?: (fixture: ExecutionFixture) => void;
   boundaryFailure?: boolean;
 }): Promise<ExecutionFixture> {
-  const directory = await Deno.makeTempDir({ prefix: "issue279-supervisor-" });
+  const directory = await makeTempDir({ prefix: "issue279-supervisor-" });
   const base = localAssignment();
   const assignment = {
     ...base,
@@ -192,7 +194,7 @@ async function runExecution(fixture: ExecutionFixture): Promise<string[]> {
   return fatal;
 }
 
-Deno.test("supervisor prepares after renewal, rechecks final authority, and releases only settled execution roots", async () => {
+test("supervisor prepares after renewal, rechecks final authority, and releases only settled execution roots", async () => {
   const valid = await createExecutionFixture({ withSkill: true });
   try {
     assertEquals(await runExecution(valid), []);
@@ -249,7 +251,7 @@ Deno.test("supervisor prepares after renewal, rechecks final authority, and rele
   }
 });
 
-Deno.test("empty pins preserve executor behavior and boundary uncertainty retains prepared roots", async () => {
+test("empty pins preserve executor behavior and boundary uncertainty retains prepared roots", async () => {
   const empty = await createExecutionFixture({ withSkill: false });
   try {
     assertEquals(await runExecution(empty), []);
@@ -273,7 +275,7 @@ Deno.test("empty pins preserve executor behavior and boundary uncertainty retain
   }
 });
 
-Deno.test("startup cache reconciliation uses persisted assignment and termination evidence, never PID state", () => {
+test("startup cache reconciliation uses persisted assignment and termination evidence, never PID state", () => {
   const assignment = localAssignment();
   const owner = {
     workerHostId: assignment.workerHostId,
@@ -344,8 +346,8 @@ Deno.test("startup cache reconciliation uses persisted assignment and terminatio
   );
 });
 
-Deno.test("native context serialization exposes only validated independent attempt roots", async () => {
-  const directory = await Deno.makeTempDir({
+test("native context serialization exposes only validated independent attempt roots", async () => {
+  const directory = await makeTempDir({
     prefix: "issue279-native-roots-",
   });
   try {
@@ -401,7 +403,7 @@ for (
     true,
   ]] as const
 ) {
-  Deno.test(`an attempt that ${label} forgets its model key`, async () => {
+  test(`an attempt that ${label} forgets its model key`, async () => {
     const fixture = await createExecutionFixture({ withSkill: true });
     let reads = 0;
     const keys = readOncePerAttempt(() => {

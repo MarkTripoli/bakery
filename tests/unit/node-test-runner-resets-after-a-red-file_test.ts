@@ -1,8 +1,10 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { text } from "node:stream/consumers";
 import { writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const runner = new URL("../../scripts/node-test/run.mjs", import.meta.url)
   .pathname;
@@ -10,7 +12,7 @@ const runner = new URL("../../scripts/node-test/run.mjs", import.meta.url)
 async function withRedThenGreen(
   body: (dir: string) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
   try {
     await writeFile(
       `${dir}/a_test.mjs`,
@@ -49,7 +51,7 @@ async function runIn(dir: string, args: string[]) {
   return { code, text: output };
 }
 
-Deno.test("the reset command runs after a red file and before the next file starts", async () => {
+test("the reset command runs after a red file and before the next file starts", async () => {
   await withRedThenGreen(async (dir) => {
     const { text } = await runIn(dir, [
       `--after-red=touch ${dir}/reset-marker`,
@@ -60,14 +62,14 @@ Deno.test("the reset command runs after a red file and before the next file star
   });
 });
 
-Deno.test("without a reset command the next file does not see the marker", async () => {
+test("without a reset command the next file does not see the marker", async () => {
   await withRedThenGreen(async (dir) => {
     const { text } = await runIn(dir, []);
     assert(text.includes("failed file: b_test.mjs"), text);
   });
 });
 
-Deno.test("a failing reset command fails the run after a red file", async () => {
+test("a failing reset command fails the run after a red file", async () => {
   await withRedThenGreen(async (dir) => {
     const { code, text } = await runIn(dir, ["--after-red=exit 3"]);
     assertEquals(code, 1, text);

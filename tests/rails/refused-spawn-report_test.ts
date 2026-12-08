@@ -1,15 +1,8 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { dirname, join } from "node:path";
+import process from "node:process";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { resolveOnPath } from "../../scripts/node-test/spawn-allow.mjs";
-
-// #229: `NotCapable: Requires run access to "git"` seen twice on the rig host,
-// every rerun passing. Reproduced with a throwaway script on Deno 2.9.1: the
-// lane's --allow-run=git,/usr/bin/git is resolved against the PATH the process
-// started with, and a bare `git` against the PATH of the moment it is spawned,
-// so a PATH that changes after the start refuses a spawn the grant names. A
-// refused spawn now prints what it saw. These run the real thing, in
-// subprocesses, so they fail if the Deno behaviour this relies on changes.
 
 const repository = new URL("../../", import.meta.url).pathname;
 const decoder = new TextDecoder();
@@ -36,7 +29,7 @@ const FIXTURE_PATH = withLaneTools("/usr/bin");
 
 const FIXTURE = `
 const [mode, shadow, method] = Deno.args;
-if (mode === "shadow") {
+if (mode.startsWith("shadow")) {
   Deno.env.set("PATH", shadow + ":" + Deno.env.get("PATH"));
 }
 if (mode === "shape") {
@@ -50,11 +43,11 @@ if (mode === "shape") {
 }
 const program = mode === "missing-absolute"
   ? "/nonexistent/kill"
-  : mode === "ungranted"
+  : mode.endsWith("ungranted")
   ? "ls"
   : "git";
 const command = new Deno.Command(program, {
-  args: [mode === "ungranted" ? "/" : "--version"],
+  args: [mode.endsWith("ungranted") ? "/" : "--version"],
   stdout: "null",
   stderr: "null",
 });
@@ -87,13 +80,13 @@ async function withFixture(
     const fixture = join(base, "fixture.ts");
     await Deno.writeTextFile(fixture, FIXTURE);
     await body(async (mode, method = "output") => {
-      const result = await new Deno.Command("deno", {
+      const result = await new Deno.Command(process.execPath, {
         args: [
-          "run",
-          "--allow-run=git,/usr/bin/git",
-          "--allow-env",
-          "--allow-read",
-          "--preload",
+          "--experimental-transform-types",
+          "--no-warnings",
+          "--import",
+          join(repository, "scripts/node-test/register.mjs"),
+          "--import",
           join(repository, "tests/helpers/temp-cleanup-preload.ts"),
           fixture,
           mode,
@@ -121,31 +114,36 @@ async function withFixture(
   }
 }
 
-Deno.test("a PATH that changes after the start refuses a bare git, with the same error and a report that says so", async () => {
-  await withFixture(async (run) => {
-    const { out, err } = await run("shadow");
-    assertEquals(out, "caught NotCapable", "the refusal is the original error");
-    assertStringIncludes(err, "[bakery-test] spawn refused (#229)");
-    assertStringIncludes(err, "PATH changed since start: YES");
-    assertStringIncludes(err, "resolves to the same path: NO");
-    assertStringIncludes(err, `PATH at lane start:      ${FIXTURE_PATH}`);
-    assertStringIncludes(err, "lane --allow-run:        git,/usr/bin/git");
-    assertStringIncludes(err, "shadow-bin/git -> /usr/bin/git");
-    // What changed the PATH, which is the fact #304 could not supply: the file
-    // and line that set it, so the next incident names its cause.
-    assertStringIncludes(err, "PATH changes in this process: 1");
-    assertStringIncludes(err, "fixture.ts:");
-    assertStringIncludes(err, "set by ");
-  });
-});
-
-Deno.test("every way of spawning is covered: output, outputSync and spawn each throw the original error and report", async () => {
+Deno.test("a PATH that changes after the start still spawns a granted bare git and prints nothing", async () => {
   await withFixture(async (run) => {
     for (const method of ["output", "outputSync", "spawn"]) {
       const { out, err } = await run("shadow", method);
-      assertEquals(out, "caught NotCapable", method);
-      assertStringIncludes(err, "PATH changed since start: YES");
+      assertEquals(out, "spawned", method);
+      assert(!err.includes("[bakery-test]"), `unexpected report:\n${err}`);
     }
+  });
+});
+
+Deno.test("every way of spawning reports a refusal and throws the original error", async () => {
+  await withFixture(async (run) => {
+    for (const method of ["output", "outputSync", "spawn"]) {
+      const { out, err } = await run("ungranted", method);
+      assertEquals(out, "caught NotCapable", method);
+      assertStringIncludes(err, "[bakery-test] spawn refused (#229)", method);
+    }
+  });
+});
+
+Deno.test("a refusal after a PATH change names the file and line that changed it", async () => {
+  await withFixture(async (run) => {
+    const { out, err } = await run("shadow-ungranted");
+    assertEquals(out, "caught NotCapable");
+    assertStringIncludes(err, "PATH changed since start: YES");
+    assertStringIncludes(err, "PATH changes in this process: 1");
+    assert(/set by \S*fixture\.ts:\d+/.test(err), err);
+    assert(!err.includes("is refused"), err);
+    assertStringIncludes(err, `, node ${process.version}, cwd`);
+    assert(!err.includes("deno 2"), err);
   });
 });
 

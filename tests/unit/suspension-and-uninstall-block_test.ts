@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { readInngestRuntimeConfig } from "@bakery/config";
 import type { PgDatabase } from "@bakery/persistence";
 import type { Inngest } from "inngest";
@@ -42,7 +43,7 @@ function registered(
   return captured.filter(({ id }) => String(id).startsWith(prefix));
 }
 
-Deno.test("the integration lifecycle, discovery, intake, intake retention and fact sweep functions register with the integrations runtime only", () => {
+test("the integration lifecycle, discovery, intake, intake retention and fact sweep functions register with the integrations runtime only", () => {
   assertEquals(registered(false), []);
   assertEquals(registered(true), [
     {
@@ -79,7 +80,7 @@ Deno.test("the integration lifecycle, discovery, intake, intake retention and fa
   ]);
 });
 
-Deno.test("the ticket intake and poll functions register with the integrations runtime only", () => {
+test("the ticket intake and poll functions register with the integrations runtime only", () => {
   assertEquals(registered(false, "bakery-ticket-"), []);
   assertEquals(registered(true, "bakery-ticket-"), [
     {
@@ -125,7 +126,7 @@ async function paced(results: DiscoveryResult[]) {
   return { outcome, runs, sleeps };
 }
 
-Deno.test("the discovery function sleeps until the Postgres pacing time, then runs the discovery", async () => {
+test("the discovery function sleeps until the Postgres pacing time, then runs the discovery", async () => {
   const until = "2026-10-28T12:00:30.000Z";
   const finished: DiscoveryResult = {
     kind: "finished",
@@ -143,7 +144,7 @@ Deno.test("the discovery function sleeps until the Postgres pacing time, then ru
   assertEquals(sleeps, [{ id: "pace-d-1-0", until }]);
 });
 
-Deno.test("the discovery function defers to recovery after its bounded pacing waits", async () => {
+test("the discovery function defers to recovery after its bounded pacing waits", async () => {
   const until = "2026-10-28T12:00:30.000Z";
   const { outcome, runs, sleeps } = await paced(
     Array.from({ length: 10 }, () => ({ kind: "waiting" as const, until })),

@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   chmod,
@@ -191,7 +192,7 @@ const run = (
     ...over,
   });
 
-Deno.test("the manifest and the file are fetched from the fixed origin at their fixed paths, with no credentials and no encoding", async () => {
+test("the manifest and the file are fetched from the fixed origin at their fixed paths, with no credentials and no encoding", async () => {
   const root = await tempRoot();
   try {
     const fake = origin(release("1.2.3", BINARY));
@@ -224,7 +225,7 @@ Deno.test("the manifest and the file are fetched from the fixed origin at their 
   }
 });
 
-Deno.test("only an exact release is asked for, and nothing is requested for anything else or for a target not supported", async () => {
+test("only an exact release is asked for, and nothing is requested for anything else or for a target not supported", async () => {
   const root = await tempRoot();
   try {
     for (
@@ -272,7 +273,7 @@ Deno.test("only an exact release is asked for, and nothing is requested for anyt
   }
 });
 
-Deno.test("a manifest the server declares a length for (as real servers do) is read whole, however short of the ceiling", async () => {
+test("a manifest the server declares a length for (as real servers do) is read whole, however short of the ceiling", async () => {
   const root = await tempRoot();
   try {
     const text = envelope(manifestFor("1.2.3", BINARY));
@@ -290,7 +291,7 @@ Deno.test("a manifest the server declares a length for (as real servers do) is r
   }
 });
 
-Deno.test("what the build says about the protocol and the state format is what the manifest is checked against", async () => {
+test("what the build says about the protocol and the state format is what the manifest is checked against", async () => {
   for (
     const [label, config, expected] of [
       [
@@ -324,7 +325,7 @@ Deno.test("what the build says about the protocol and the state format is what t
   }
 });
 
-Deno.test("a manifest that is badly signed, signed by a stranger, expired, for another protocol or another release installs nothing", async () => {
+test("a manifest that is badly signed, signed by a stranger, expired, for another protocol or another release installs nothing", async () => {
   const cases: [string, Record<string, Answer>, string][] = [
     [
       "a stranger's key",
@@ -382,7 +383,7 @@ Deno.test("a manifest that is badly signed, signed by a stranger, expired, for a
   }
 });
 
-Deno.test("a manifest over the size ceiling, or sent compressed or somewhere else, is refused unread", async () => {
+test("a manifest over the size ceiling, or sent compressed or somewhere else, is refused unread", async () => {
   const cases: [string, Answer, string][] = [
     [
       "declared too long",
@@ -445,7 +446,7 @@ Deno.test("a manifest over the size ceiling, or sent compressed or somewhere els
   }
 });
 
-Deno.test("a download that fails after a good manifest leaves a prior working install exactly as it was", async () => {
+test("a download that fails after a good manifest leaves a prior working install exactly as it was", async () => {
   const root = await tempRoot();
   try {
     await run(root, origin(release("1.2.3", BINARY)));
@@ -518,7 +519,7 @@ Deno.test("a download that fails after a good manifest leaves a prior working in
   }
 });
 
-Deno.test("a rerun installs nothing new, and a different release needs explicit consent", async () => {
+test("a rerun installs nothing new, and a different release needs explicit consent", async () => {
   const root = await tempRoot();
   try {
     const first = await run(root, origin(release("1.2.3", BINARY)));
@@ -551,7 +552,7 @@ Deno.test("a rerun installs nothing new, and a different release needs explicit 
   }
 });
 
-Deno.test("a refused permission leaves nothing behind: a root others can write to, a parent that cannot be written, or a root that is not absolute", async () => {
+test("a refused permission leaves nothing behind: a root others can write to, a parent that cannot be written, or a root that is not absolute", async () => {
   const parent = await tempRoot();
   try {
     const root = join(parent, "worker");
@@ -585,7 +586,7 @@ Deno.test("a refused permission leaves nothing behind: a root others can write t
   }
 });
 
-Deno.test("a releases or staging name in the root that is a link, a file or open to others carries nothing out of the root", async () => {
+test("a releases or staging name in the root that is a link, a file or open to others carries nothing out of the root", async () => {
   const hostile: [
     string,
     string,
@@ -658,7 +659,7 @@ Deno.test("a releases or staging name in the root that is a link, a file or open
   }
 });
 
-Deno.test("the origin must be a fixed https origin: a path, a login or a plain http address is refused before any request", async () => {
+test("the origin must be a fixed https origin: a path, a login or a plain http address is refused before any request", async () => {
   for (
     const origin of [
       "http://releases.bakery.example",

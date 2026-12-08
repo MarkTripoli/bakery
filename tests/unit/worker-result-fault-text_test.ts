@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { errorFault } from "../../apps/worker/src/supervisor-support.ts";
@@ -29,7 +30,7 @@ const acceptsExactly = (
   schema.safeParse(at(limit)).success &&
   !schema.safeParse(at(limit + 1)).success;
 
-Deno.test("the worker's fault limits are the ones the contract publishes", () => {
+test("the worker's fault limits are the ones the contract publishes", () => {
   const problem = shapeOf("Problem");
   const issue = shapeOf("ValidationIssue");
   const text = (n: number) => "x".repeat(n);
@@ -56,7 +57,7 @@ const mismatches = Array.from(
     }, found ${"b".repeat(64)}`,
 ).join("; ");
 
-Deno.test("a fault longer than the published limits is trimmed before the result is sent", async () => {
+test("a fault longer than the published limits is trimmed before the result is sent", async () => {
   assert(mismatches.length > PROBLEM_DETAIL_MAX_LENGTH);
   const sent: unknown[] = [];
   const client = new WorkerApiClient({
@@ -85,7 +86,7 @@ Deno.test("a fault longer than the published limits is trimmed before the result
   assertEquals(contractSchemas.WorkerResult.safeParse(wire).success, true);
 });
 
-Deno.test("fault text inside the limits is sent unchanged, and a surrogate pair is never split", () => {
+test("fault text inside the limits is sent unchanged, and a surrogate pair is never split", () => {
   const short = errorFault("X", "short detail");
   assertEquals(fitFaultText(short), short);
   const emoji = "a".repeat(PROBLEM_DETAIL_MAX_LENGTH - 2) + "😀😀";

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createTranslator } from "../../packages/i18n/src/index.ts";
 import {
   cardCopy,
@@ -74,7 +75,7 @@ const offer = (over: Partial<Offer> = {}): Offer => ({
   ...over,
 });
 
-Deno.test("the card and the run badge wait until the incident is sixty seconds old", () => {
+test("the card and the run badge wait until the incident is sixty seconds old", () => {
   assertEquals(isShown(offer({ since: ago(59) }), NOW), false);
   assertEquals(isShown(offer({ since: ago(60) }), NOW), true);
   assertEquals(isShown(offer({ since: ago(3600) }), NOW), true);
@@ -84,7 +85,7 @@ Deno.test("the card and the run badge wait until the incident is sixty seconds o
   assertEquals(shownOffers([young, old], NOW).map((o) => o.runStepId), ["b"]);
 });
 
-Deno.test("several waiting steps show one card each, oldest first", () => {
+test("several waiting steps show one card each, oldest first", () => {
   const first = offer({ runStepId: "a", stepKey: "plan", since: ago(900) });
   const second = offer({ runStepId: "b", stepKey: "build", since: ago(200) });
   const third = offer({ runStepId: "c", stepKey: "ship", since: ago(200) });
@@ -94,7 +95,7 @@ Deno.test("several waiting steps show one card each, oldest first", () => {
   );
 });
 
-Deno.test("the page knows when the next hidden card is due", () => {
+test("the page knows when the next hidden card is due", () => {
   assertEquals(msUntilNextShown([], NOW), null);
   assertEquals(msUntilNextShown([offer({ since: ago(120) })], NOW), null);
   assertEquals(
@@ -106,7 +107,7 @@ Deno.test("the page knows when the next hidden card is due", () => {
   );
 });
 
-Deno.test("every reason reads as its own sentence", () => {
+test("every reason reads as its own sentence", () => {
   const expected = {
     rate_limited: "Anthropic has been limiting requests since <12:00>.",
     quota_exhausted: "It has been at its usage limit since <12:00>.",
@@ -133,7 +134,7 @@ Deno.test("every reason reads as its own sentence", () => {
   }
 });
 
-Deno.test("a reason the page does not know reads as errors, never as raw text", () => {
+test("a reason the page does not know reads as errors, never as raw text", () => {
   const copy = cardCopy(
     offer({ reason: "something_new" as Offer["reason"] }),
     t,
@@ -143,7 +144,7 @@ Deno.test("a reason the page does not know reads as errors, never as raw text", 
   assert(copy.text.includes("has been returning errors since"));
 });
 
-Deno.test("the card names the agent and the badge, and the step as its tab does", () => {
+test("the card names the agent and the badge, and the step as its tab does", () => {
   const copy = cardCopy(offer(), t, when, name);
   assertEquals(copy.badge, "Waiting on a model");
   assertEquals(copy.title, "Waiting: Claude Code cannot reach its model");
@@ -156,21 +157,21 @@ Deno.test("the card names the agent and the badge, and the step as its tab does"
   );
 });
 
-Deno.test("the second line, with a next check", () => {
+test("the second line, with a next check", () => {
   assertEquals(
     cardCopy(offer(), t, when, name).second,
     "Bakery has not moved this work anywhere else. It tries the step again with the same model, and the waiting ends when a try works. Bakery also checks Anthropic at <12:05>.",
   );
 });
 
-Deno.test("the second line, with no next check, drops the last sentence", () => {
+test("the second line, with no next check, drops the last sentence", () => {
   assertEquals(
     cardCopy(offer({ nextCheckAt: null }), t, when, name).second,
     "Bakery has not moved this work anywhere else. It tries the step again with the same model, and the waiting ends when a try works.",
   );
 });
 
-Deno.test("the second line says there is no other way only when no target can be chosen", () => {
+test("the second line says there is no other way only when no target can be chosen", () => {
   const waits =
     "Bakery has not moved this work anywhere else. It tries the step again with the same model, and the waiting ends when a try works.";
   const second = (targets: ReturnType<typeof target>[]) =>
@@ -185,7 +186,7 @@ Deno.test("the second line says there is no other way only when no target can be
   }
 });
 
-Deno.test("no card sentence says the step carries on by itself", () => {
+test("no card sentence says the step carries on by itself", () => {
   for (
     const given of [
       offer(),
@@ -199,14 +200,14 @@ Deno.test("no card sentence says the step carries on by itself", () => {
   }
 });
 
-Deno.test("the step's row says what it waits on and that it does not restart", () => {
+test("the step's row says what it waits on and that it does not restart", () => {
   assertEquals(
     stepRowCopy(offer(), t),
     "Waiting on Claude Code with claude-opus. Bakery tries it again with the same model.",
   );
 });
 
-Deno.test("each payment reads in plain words", () => {
+test("each payment reads in plain words", () => {
   const source = offer().source;
   const text = (billingRoute: Target["billingRoute"]) =>
     cardCopy(offer({ source: { ...source, billingRoute } }), t, when, name)
@@ -216,7 +217,7 @@ Deno.test("each payment reads in plain words", () => {
   assert(text("local").includes("using a model running on a machine."));
 });
 
-Deno.test("a provider's name is spelled out, an unknown one is shown as keyed", () => {
+test("a provider's name is spelled out, an unknown one is shown as keyed", () => {
   assertEquals(providerName("anthropic"), "Anthropic");
   assertEquals(providerName("openai"), "OpenAI");
   assertEquals(providerName("google"), "Google");
@@ -225,7 +226,7 @@ Deno.test("a provider's name is spelled out, an unknown one is shown as keyed", 
   assertEquals(providerName("acme-llm"), "acme-llm");
 });
 
-Deno.test("a moment is the time today and the date and time otherwise", () => {
+test("a moment is the time today and the date and time otherwise", () => {
   const format = (value: Date, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(
       value,
@@ -250,7 +251,7 @@ const route = (over: Partial<Target> = {}): Target =>
     ...over,
   });
 
-Deno.test("models read Working, Not tried yet, Having trouble too, then by name", () => {
+test("models read Working, Not tried yet, Having trouble too, then by name", () => {
   const rows = orderTargets([
     route({ modelName: "b", health: "degraded" }),
     route({ modelName: "z", health: "healthy" }),
@@ -267,7 +268,7 @@ Deno.test("models read Working, Not tried yet, Having trouble too, then by name"
   ]);
 });
 
-Deno.test("Suggested: Working, priced and paid the same way, same provider first, at most five", () => {
+test("Suggested: Working, priced and paid the same way, same provider first, at most five", () => {
   const openai = (m: string) =>
     route({ provider: "openai", providerName: "OpenAI", modelName: m });
   const targets = [
@@ -309,7 +310,7 @@ Deno.test("Suggested: Working, priced and paid the same way, same provider first
   assertEquals(none.map((e) => e.key), ["anthropic"]);
 });
 
-Deno.test("search matches model and provider names across every provider", () => {
+test("search matches model and provider names across every provider", () => {
   const targets = [
     route({ modelName: "claude-sonnet" }),
     route({ provider: "openai", providerName: "OpenAI", modelName: "gpt-5" }),
@@ -338,7 +339,7 @@ Deno.test("search matches model and provider names across every provider", () =>
   );
 });
 
-Deno.test("the end bar names the choice, the payment change and the cost", () => {
+test("the end bar names the choice, the payment change and the cost", () => {
   const metered = route({
     provider: "openai",
     providerName: "OpenAI",
@@ -368,7 +369,7 @@ Deno.test("the end bar names the choice, the payment change and the cost", () =>
   assertEquals(stateLabel(t, route()).text, "Working");
 });
 
-Deno.test("routes that cannot be used read as counts, one line per reason", () => {
+test("routes that cannot be used read as counts, one line per reason", () => {
   const o = offer({
     unavailable: [
       {
@@ -424,7 +425,7 @@ Deno.test("routes that cannot be used read as counts, one line per reason", () =
   );
 });
 
-Deno.test("a refused choice maps to where it is said and whether choices reload", () => {
+test("a refused choice maps to where it is said and whether choices reload", () => {
   const conflict = (reason?: string) => ({
     kind: "problem",
     problem: { code: "STATE_CONFLICT", reason, status: 409, retryable: false },

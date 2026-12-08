@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   clip,
   copyName,
@@ -9,7 +10,7 @@ import {
   versionSource,
 } from "../../apps/web/src/pages/library/copy-workflow.ts";
 
-Deno.test("a name becomes an address the server accepts", () => {
+test("a name becomes an address the server accepts", () => {
   assertEquals(slugOf("Release train (copy)"), "release-train-copy");
   assertEquals(slugOf("  Café déploiement  "), "cafe-deploiement");
   assertEquals(slugOf("!!!"), "workflow");
@@ -20,7 +21,7 @@ Deno.test("a name becomes an address the server accepts", () => {
   }
 });
 
-Deno.test("an address taken by another workflow gets the next free number", () => {
+test("an address taken by another workflow gets the next free number", () => {
   assertEquals(uniqueSlug("Release train", new Set()), "release-train");
   assertEquals(
     uniqueSlug("Release train", new Set(["release-train"])),
@@ -32,14 +33,14 @@ Deno.test("an address taken by another workflow gets the next free number", () =
   );
 });
 
-Deno.test("a copy's name says it is a copy and stays within the limit", () => {
+test("a copy's name says it is a copy and stays within the limit", () => {
   assertEquals(copyName("Release train", "(copy)"), "Release train (copy)");
   const long = copyName("n".repeat(400), "(copy)");
   assertEquals(long.length <= NAME_LIMIT, true);
   assertEquals(long.endsWith(" (copy)"), true);
 });
 
-Deno.test("a built-in workflow becomes a copy that keeps its whole document: sign-offs, repeats and limits (#429)", () => {
+test("a built-in workflow becomes a copy that keeps its whole document: sign-offs, repeats and limits (#429)", () => {
   const document = {
     apiVersion: "bakery.dev/v1",
     kind: "workflow",
@@ -70,7 +71,7 @@ Deno.test("a built-in workflow becomes a copy that keeps its whole document: sig
   assertEquals("sourceYaml" in source, false);
 });
 
-Deno.test("a copy of a version carries its definition and its file when it has one", () => {
+test("a copy of a version carries its definition and its file when it has one", () => {
   const spec = { steps: [{ id: "a", uses: "task.brief" }] };
   const starts = [{
     id: "issue-opened",
@@ -97,7 +98,7 @@ Deno.test("a copy of a version carries its definition and its file when it has o
   assertEquals(without.description, "");
 });
 
-Deno.test("a cut never leaves half of an emoji, and counts as the server does", () => {
+test("a cut never leaves half of an emoji, and counts as the server does", () => {
   assertEquals(clip("short", 200), "short");
   const text = "a".repeat(199) + "\u{1F35E}" + "tail";
   const cut = clip(text, 200);

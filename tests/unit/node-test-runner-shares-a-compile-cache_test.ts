@@ -1,15 +1,17 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { makeTempFile } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 
-Deno.test("the runner gives its test processes one compile cache and removes it", async () => {
-  const out = await Deno.makeTempFile({ prefix: "bakery-compile-cache-seen-" });
+test("the runner gives its test processes one compile cache and removes it", async () => {
+  const out = await makeTempFile({ prefix: "bakery-compile-cache-seen-" });
   await promisify(execFile)("node", [
     "scripts/node-test/run.mjs",
     "--compile-cache",

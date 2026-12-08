@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   CREDENTIAL_AUDIT_OPERATIONS,
   PASSWORD_CHANGE_OPERATION,
 } from "../../apps/server/src/modules/auth/adapters/credential-audit.ts";
 import { AUDIT_MATRIX_CREDENTIAL_OPERATIONS } from "../helpers/audit-matrix-actions.ts";
 
-Deno.test("credential audit operations match the audit matrix, passkeys included", () => {
+test("credential audit operations match the audit matrix, passkeys included", () => {
   assertEquals(
     [...Object.values(CREDENTIAL_AUDIT_OPERATIONS), PASSWORD_CHANGE_OPERATION]
       .sort(),

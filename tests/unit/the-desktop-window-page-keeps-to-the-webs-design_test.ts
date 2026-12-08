@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile, stat } from "node:fs/promises";
 
 // The desktop window's page is checked against what design-ux asked for and against the web's own
@@ -19,7 +20,7 @@ function rule(selector: string): string {
   return match[1];
 }
 
-Deno.test("every token the panel uses is one the web defines", () => {
+test("every token the panel uses is one the web defines", () => {
   const used = new Set(
     [...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]),
   );
@@ -28,7 +29,7 @@ Deno.test("every token the panel uses is one the web defines", () => {
   assertEquals(missing, [], "tokens the web does not define");
 });
 
-Deno.test("the heading takes focus without a ring, because a heading is not a control", () => {
+test("the heading takes focus without a ring, because a heading is not a control", () => {
   const combined = [...css.matchAll(/\.panel__heading:focus[^{]*\{([^}]*)\}/g)]
     .map((m) => m[1]).join(" ");
   assert(
@@ -41,7 +42,7 @@ Deno.test("the heading takes focus without a ring, because a heading is not a co
   );
 });
 
-Deno.test("the sentence under each heading is the web's body size, 14 on 20", () => {
+test("the sentence under each heading is the web's body size, 14 on 20", () => {
   assert(/font:\s*var\(--type-body\)/.test(rule(".panel__text")));
   assert(
     /--type-body:\s*400 14px\/20px/.test(tokens),
@@ -49,7 +50,7 @@ Deno.test("the sentence under each heading is the web's body size, 14 on 20", ()
   );
 });
 
-Deno.test("Geist is bundled in the three weights the web uses, from the web's own files", async () => {
+test("Geist is bundled in the three weights the web uses, from the web's own files", async () => {
   for (const weight of ["400", "500", "600"]) {
     assert(
       new RegExp(`font-weight:\\s*${weight};[^}]*geist-${weight}\\.ttf`).test(
@@ -79,12 +80,12 @@ Deno.test("Geist is bundled in the three weights the web uses, from the web's ow
   assert(/--font-sans:\s*Geist/.test(tokens), "the web's text face is Geist");
 });
 
-Deno.test("the finishing box carries words beside its spinner", () => {
+test("the finishing box carries words beside its spinner", () => {
   assert(/case "working"/.test(js));
   assert(/detail\.text/.test(js), "the words come from the app");
 });
 
-Deno.test("nothing is inline, so the strict content security policy can hold", () => {
+test("nothing is inline, so the strict content security policy can hold", () => {
   assert(!/\sstyle\s*=/.test(html), "no style attribute");
   assert(!/\son[a-z]+\s*=/i.test(html), "no inline event handler");
   for (const tag of html.matchAll(/<script\b([^>]*)>/g)) {

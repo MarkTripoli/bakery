@@ -9,7 +9,8 @@
  * morning.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { SESSION_FILE_OPERATIONS } from "../../packages/cli/src/session-files.ts";
 import {
   assertSessionToolAllowed,
@@ -18,7 +19,7 @@ import {
 
 const OFFERED = new Set(sessionOperationScopes());
 
-Deno.test("every operation the session CLI names is one a session may be offered", () => {
+test("every operation the session CLI names is one a session may be offered", () => {
   for (const [method, operation] of Object.entries(SESSION_FILE_OPERATIONS)) {
     assert(
       OFFERED.has(operation),
@@ -27,7 +28,7 @@ Deno.test("every operation the session CLI names is one a session may be offered
   }
 });
 
-Deno.test("the CLI names no operation a person keeps to themselves", () => {
+test("the CLI names no operation a person keeps to themselves", () => {
   // Purge, restore and granting are people's operations (O51). Naming one here
   // would make the CLI advertise a command that can only ever be refused, which
   // reads to an agent as a permissions bug rather than a design decision.
@@ -39,13 +40,13 @@ Deno.test("the CLI names no operation a person keeps to themselves", () => {
   }
 });
 
-Deno.test("the session CLI's search stays the library search", () => {
+test("the session CLI's search stays the library search", () => {
   assertEquals(SESSION_FILE_OPERATIONS.search, "library.search");
   assert(OFFERED.has(SESSION_FILE_OPERATIONS.search));
   assert(OFFERED.has("files.search"));
 });
 
-Deno.test("a pin stays an administrator's action, not a session tool", () => {
+test("a pin stays an administrator's action, not a session tool", () => {
   // The one files command the CLI keeps for people. Encode it here so a later
   // widening of the session map is a deliberate change with a failing rail.
   assert(
@@ -54,7 +55,7 @@ Deno.test("a pin stays an administrator's action, not a session tool", () => {
   );
 });
 
-Deno.test("each operation the CLI calls needs exactly one read scope", () => {
+test("each operation the CLI calls needs exactly one read scope", () => {
   // Proven against the gateway's own derivation rather than by reading it. The
   // expected scope is written out per command, so a scope moving on the server
   // side shows up here as the CLI's commands changing what they need.

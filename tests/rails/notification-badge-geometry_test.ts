@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 /**
  * The badge's placement is a design number, not a taste: it sits on the bell
@@ -369,11 +370,11 @@ const component = await readFile(
   "utf8",
 );
 
-Deno.test("the badge's geometry is the design's, derived from the tokens", () => {
+test("the badge's geometry is the design's, derived from the tokens", () => {
   assertEquals(badgeGeometryViolations(css, tokensCss, component), []);
 });
 
-Deno.test("a width-scoped offset is reported, because it broke both surfaces", () => {
+test("a width-scoped offset is reported, because it broke both surfaces", () => {
   const broken = `${css}
 @media (min-width: 744px) {
   .ui-notification-bell__badge {
@@ -387,7 +388,7 @@ Deno.test("a width-scoped offset is reported, because it broke both surfaces", (
   );
 });
 
-Deno.test("a pill that stops being 16px tall is reported", () => {
+test("a pill that stops being 16px tall is reported", () => {
   const taller = tokensCss.replace(
     "--type-badge: 400 11px/16px",
     "--type-badge: 400 11px/20px",
@@ -400,7 +401,7 @@ Deno.test("a pill that stops being 16px tall is reported", () => {
   );
 });
 
-Deno.test("an overlap that drifts off 8px is reported", () => {
+test("an overlap that drifts off 8px is reported", () => {
   const drifted = css.replace(
     "inset-block-start: calc(var(--space-1) * -2);",
     "inset-block-start: calc(var(--space-1) * -3);",
@@ -412,7 +413,7 @@ Deno.test("an overlap that drifts off 8px is reported", () => {
   );
 });
 
-Deno.test("a physical inset is reported, because it kills the mirror", () => {
+test("a physical inset is reported, because it kills the mirror", () => {
   const physical = css.replace(
     "inset-inline-start: calc(100% - var(--space-1) * 2);",
     "right: calc(var(--space-1) * -2);",
@@ -424,7 +425,7 @@ Deno.test("a physical inset is reported, because it kills the mirror", () => {
   );
 });
 
-Deno.test("a cap without its left-to-right isolate is reported", () => {
+test("a cap without its left-to-right isolate is reported", () => {
   const unisolated = css.replace("unicode-bidi: isolate;", "");
   assert(
     badgeGeometryViolations(unisolated, tokensCss, component).some((
@@ -433,7 +434,7 @@ Deno.test("a cap without its left-to-right isolate is reported", () => {
   );
 });
 
-Deno.test("a pill taller than the design's 16px is reported even when the token still says 16px", () => {
+test("a pill taller than the design's 16px is reported even when the token still says 16px", () => {
   // The exact hole this check closes: `min-block-size` sets a floor and so beats
   // the line box, meaning a taller declaration wins while --type-badge stays
   // correct. Checking only the token reported nothing here.
@@ -450,7 +451,7 @@ Deno.test("a pill taller than the design's 16px is reported even when the token 
   );
 });
 
-Deno.test("a pill sized only by its line box is reported as not pinned", () => {
+test("a pill sized only by its line box is reported as not pinned", () => {
   // Dropping the floor entirely leaves the height to the line box: 16px today,
   // but nothing in the rule states it, which is a different defect from tall.
   const unpinned = css.replace("min-block-size: var(--space-4);", "");
@@ -463,7 +464,7 @@ Deno.test("a pill sized only by its line box is reported as not pinned", () => {
   );
 });
 
-Deno.test("the last declaration of a property is the one that is checked", () => {
+test("the last declaration of a property is the one that is checked", () => {
   // CSS lets the later declaration win. The first one is 16px, the one the
   // browser draws is 20px: reading the first would report nothing.
   const doubled = css.replace(
@@ -479,7 +480,7 @@ Deno.test("the last declaration of a property is the one that is checked", () =>
   );
 });
 
-Deno.test("block padding and border count toward the painted height", () => {
+test("block padding and border count toward the painted height", () => {
   const padded = css.replace(
     "padding-block: 0;",
     "padding-block: var(--space-1);",

@@ -4,7 +4,8 @@
  * version before and after it. A person's own write is in no step's set.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   StepWriteOp,
   stepWriteSetRow,
@@ -13,7 +14,7 @@ import {
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const entryId = "00000000-0000-4000-8000-000000000002";
 
-Deno.test("an agent's write builds one row naming its attempt, session and versions", () => {
+test("an agent's write builds one row naming its attempt, session and versions", () => {
   assertEquals(
     stepWriteSetRow(
       { attemptId: "attempt", agentSessionId: "session", fileGrantId: "g" },
@@ -40,7 +41,7 @@ Deno.test("an agent's write builds one row naming its attempt, session and versi
   );
 });
 
-Deno.test("a write in a default area with no session still records its attempt", () => {
+test("a write in a default area with no session still records its attempt", () => {
   const row = stepWriteSetRow(
     { attemptId: "attempt", agentSessionId: null, fileGrantId: null },
     {
@@ -56,7 +57,7 @@ Deno.test("a write in a default area with no session still records its attempt",
   assertEquals(row?.op, "mkdir");
 });
 
-Deno.test("a person's own write is in no step's write set", () => {
+test("a person's own write is in no step's write set", () => {
   assertEquals(
     stepWriteSetRow(null, {
       organizationId,
@@ -69,7 +70,7 @@ Deno.test("a person's own write is in no step's write set", () => {
   );
 });
 
-Deno.test("the write set names exactly the five storage operations", () => {
+test("the write set names exactly the five storage operations", () => {
   assertEquals(Object.values(StepWriteOp).sort(), [
     "copy",
     "mkdir",

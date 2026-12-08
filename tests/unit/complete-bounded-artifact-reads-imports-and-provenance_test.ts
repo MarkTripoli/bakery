@@ -1,4 +1,9 @@
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import {
   canonicalJson,
@@ -94,7 +99,7 @@ function noQueryTransaction(): PgTransactionClient & { calls: number } {
   return transaction as unknown as PgTransactionClient & { calls: number };
 }
 
-Deno.test("trusted repository resolver validates and freezes the operator snapshot", async () => {
+test("trusted repository resolver validates and freezes the operator snapshot", async () => {
   const config = await validOperatorConfig();
   const resolver = createTrustedRepositoryResolver(config);
   const expected = {
@@ -112,7 +117,7 @@ Deno.test("trusted repository resolver validates and freezes the operator snapsh
   assertEquals(await stringResolver.resolve(scope), expected);
 });
 
-Deno.test("environment configuration is read once at route construction time", async () => {
+test("environment configuration is read once at route construction time", async () => {
   const config = await validOperatorConfig();
   const previous = process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
   try {
@@ -132,7 +137,7 @@ Deno.test("environment configuration is read once at route construction time", a
   }
 });
 
-Deno.test("missing trusted repository environment fails closed", async () => {
+test("missing trusted repository environment fails closed", async () => {
   const previous = process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
   try {
     delete process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
@@ -150,7 +155,7 @@ Deno.test("missing trusted repository environment fails closed", async () => {
   }
 });
 
-Deno.test("resolver rejects bounded, ambiguous, revoked, and digest-invalid config", async () => {
+test("resolver rejects bounded, ambiguous, revoked, and digest-invalid config", async () => {
   const base = await validOperatorConfig();
   const overEntryLimit = {
     schemaVersion: 1,
@@ -237,7 +242,7 @@ Deno.test("resolver rejects bounded, ambiguous, revoked, and digest-invalid conf
   );
 });
 
-Deno.test("import input and parent preconditions fail before Git or database access", async () => {
+test("import input and parent preconditions fail before Git or database access", async () => {
   const transaction = noQueryTransaction();
   const resolver = createTrustedRepositoryResolver(await validOperatorConfig());
   const context = {
@@ -317,7 +322,7 @@ Deno.test("import input and parent preconditions fail before Git or database acc
   );
   assertEquals(transaction.calls, 0);
 });
-Deno.test("import provenance validation fails before authority and Git access", async () => {
+test("import provenance validation fails before authority and Git access", async () => {
   const transaction = noQueryTransaction();
   const resolver = createTrustedRepositoryResolver(await validOperatorConfig());
   const context = {
@@ -399,7 +404,7 @@ Deno.test("import provenance validation fails before authority and Git access", 
   );
 });
 
-Deno.test("bounded media decisions and multipart reader cleanup are consumer-visible", async () => {
+test("bounded media decisions and multipart reader cleanup are consumer-visible", async () => {
   const encoder = new TextEncoder();
   const plain = encoder.encode("plain text");
   assertEquals(

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type MarkdownBlock,
   markdownBlocks,
@@ -29,13 +30,13 @@ function outline(blocks: readonly MarkdownBlock[]): unknown[] {
   });
 }
 
-Deno.test("numbered steps stay separate items and keep their start", () => {
+test("numbered steps stay separate items and keep their start", () => {
   assertEquals(outline(markdownBlocks("3. Read\n4. Check\n5. Ship")), [
     ["ol 3", [["Read"], ["Check"], ["Ship"]]],
   ]);
 });
 
-Deno.test("nested lists keep their levels at two or more spaces", () => {
+test("nested lists keep their levels at two or more spaces", () => {
   const source = "1. Read\n  - the diff\n  - the tests\n2. Check\n\n   - twice";
   assertEquals(outline(markdownBlocks(source)), [
     ["ol 1", [
@@ -45,7 +46,7 @@ Deno.test("nested lists keep their levels at two or more spaces", () => {
   ]);
 });
 
-Deno.test("a list item keeps its wrapped line, its code and its blank lines", () => {
+test("a list item keeps its wrapped line, its code and its blank lines", () => {
   const source =
     "- Run it\nand wait\n\n  ```bash\n  pnpm test\n  ```\n- Done\n\nAfter";
   assertEquals(outline(markdownBlocks(source)), [
@@ -54,20 +55,20 @@ Deno.test("a list item keeps its wrapped line, its code and its blank lines", ()
   ]);
 });
 
-Deno.test("a year at the start of a wrapped line does not open a list", () => {
+test("a year at the start of a wrapped line does not open a list", () => {
   assertEquals(outline(markdownBlocks("It shipped in\n2026. Then more.")), [
     "It shipped in\n2026. Then more.",
   ]);
 });
 
-Deno.test("quotes hold their own blocks", () => {
+test("quotes hold their own blocks", () => {
   assertEquals(outline(markdownBlocks("> Note\n>\n> - one\n\nout")), [
     ["quote", ["Note", ["ul", [["one"]]]]],
     "out",
   ]);
 });
 
-Deno.test("raw HTML is its own block and an autolink is not HTML", () => {
+test("raw HTML is its own block and an autolink is not HTML", () => {
   assertEquals(
     outline(markdownBlocks("<script>alert(1)</script>\n\n<!-- x -->")),
     ["html: <script>alert(1)</script>", "html: <!-- x -->"],
@@ -89,7 +90,7 @@ const depthOf = (blocks: readonly MarkdownBlock[]): number =>
     ),
   );
 
-Deno.test("nesting stops at the limit and hostile files are read in time", () => {
+test("nesting stops at the limit and hostile files are read in time", () => {
   const read = (source: string) => {
     const started = performance.now();
     const blocks = markdownBlocks(source);
@@ -117,14 +118,14 @@ Deno.test("nesting stops at the limit and hostile files are read in time", () =>
   read("a\n".repeat(60_000));
 });
 
-Deno.test("a line that opens with an inline code span is not a fence", () => {
+test("a line that opens with an inline code span is not a fence", () => {
   assertEquals(
     outline(markdownBlocks("```npm test``` runs them.\n\n# After")),
     ["```npm test``` runs them.", "heading"],
   );
 });
 
-Deno.test("only a bare run of the same fence closes a code block", () => {
+test("only a bare run of the same fence closes a code block", () => {
   assertEquals(
     outline(markdownBlocks("```md\n```bash\nls\n```\nAfter")),
     ["code md: ```bash\nls", "After"],
@@ -139,7 +140,7 @@ Deno.test("only a bare run of the same fence closes a code block", () => {
   );
 });
 
-Deno.test("a wrapped quote line without its marker stays in the quote", () => {
+test("a wrapped quote line without its marker stays in the quote", () => {
   assertEquals(
     outline(markdownBlocks("> Read the diff\nbefore you answer.\n\nAfter")),
     [["quote", ["Read the diff\nbefore you answer."]], "After"],
@@ -154,7 +155,7 @@ Deno.test("a wrapped quote line without its marker stays in the quote", () => {
   ]);
 });
 
-Deno.test("a wrapped line that starts with a placeholder stays in its paragraph", () => {
+test("a wrapped line that starts with a placeholder stays in its paragraph", () => {
   assertEquals(
     outline(markdownBlocks("Close the\n<issue> when done.")),
     ["Close the\n<issue> when done."],
@@ -229,7 +230,7 @@ function marks(cases: readonly (readonly [string, string])[]) {
   }
 }
 
-Deno.test("emphasis opens after a slash, a dot, code or a link", () => {
+test("emphasis opens after a slash, a dot, code or a link", () => {
   marks([
     [
       "**read**/**write** access",
@@ -249,7 +250,7 @@ Deno.test("emphasis opens after a slash, a dot, code or a link", () => {
   ]);
 });
 
-Deno.test("marks nest inside marks and links", () => {
+test("marks nest inside marks and links", () => {
   marks([
     [
       "**Run `pnpm test` first**",
@@ -279,7 +280,7 @@ Deno.test("marks nest inside marks and links", () => {
   ]);
 });
 
-Deno.test("escapes, code, addresses, entities and line breaks are read", () => {
+test("escapes, code, addresses, entities and line breaks are read", () => {
   marks([
     ["[x](https://a.test/A_(b))", "<p><a https://a.test/A_(b)>x</a></p>"],
     [
@@ -301,7 +302,7 @@ Deno.test("escapes, code, addresses, entities and line breaks are read", () => {
   ]);
 });
 
-Deno.test("indented code, other heading forms and spaced rules are blocks", () => {
+test("indented code, other heading forms and spaced rules are blocks", () => {
   marks([
     ["    indented code\n    more", "<pre>indented code\nmore</pre>"],
     [
@@ -318,7 +319,7 @@ Deno.test("indented code, other heading forms and spaced rules are blocks", () =
   ]);
 });
 
-Deno.test("asterisks in file patterns and sums stay as written", () => {
+test("asterisks in file patterns and sums stay as written", () => {
   for (
     const text of [
       "src/*.ts and tests/*.ts",
@@ -340,7 +341,7 @@ Deno.test("asterisks in file patterns and sums stay as written", () => {
   }
 });
 
-Deno.test("emphasis may still end in a slash or start like a path", () => {
+test("emphasis may still end in a slash or start like a path", () => {
   for (
     const word of [
       "scripts/",
@@ -359,7 +360,7 @@ Deno.test("emphasis may still end in a slash or start like a path", () => {
   }
 });
 
-Deno.test("an address that could run code is never a link", () => {
+test("an address that could run code is never a link", () => {
   for (
     const source of [
       "[x](javascript:alert(1))",
@@ -385,7 +386,7 @@ Deno.test("an address that could run code is never a link", () => {
   }
 });
 
-Deno.test("other addresses show as source and images are only named", () => {
+test("other addresses show as source and images are only named", () => {
   marks([
     ["[docs](./a.md)", "<p>[docs](./a.md)</p>"],
     ["<ftp://a.test>", "<p><ftp://a.test></p>"],
@@ -402,7 +403,7 @@ Deno.test("other addresses show as source and images are only named", () => {
   ]);
 });
 
-Deno.test("an address with square brackets still links", () => {
+test("an address with square brackets still links", () => {
   for (
     const address of [
       "https://api.test/items?page[size]=2",
@@ -423,7 +424,7 @@ const bomb = (columns: number, rows: number) =>
     ...Array.from({ length: rows }, () => "|"),
   ].join("\n");
 
-Deno.test("a table never renders more cells than the limit", () => {
+test("a table never renders more cells than the limit", () => {
   const wide = markdownBlocks(bomb(800, 800));
   assertEquals(wide.map((block) => block.kind), ["overflow", "paragraph"]);
   const lines = wide.flatMap((block) =>
@@ -438,7 +439,7 @@ Deno.test("a table never renders more cells than the limit", () => {
   assertEquals(two.map((block) => block.kind), ["table", "overflow"]);
 });
 
-Deno.test("long hostile lines are read in time", () => {
+test("long hostile lines are read in time", () => {
   for (
     const source of [
       "[".repeat(120_000),
@@ -472,20 +473,20 @@ Deno.test("long hostile lines are read in time", () => {
   }
 });
 
-Deno.test("marks nested too deep are shown as typed", () => {
+test("marks nested too deep are shown as typed", () => {
   const shown = reads(`${"*a **b ".repeat(200)}x${" b** a*".repeat(200)}`);
   assert(shown.includes("x"), shown.slice(0, 200));
   assert(shown.split("<strong>").length + shown.split("<em>").length <= 34);
 });
 
-Deno.test("a fence indented under a numbered item keeps its inner indent", () => {
+test("a fence indented under a numbered item keeps its inner indent", () => {
   const fence = "  ```py\n  def run():\n      return 1\n  ```";
   assertEquals(outline(markdownBlocks(`1. Run it\n${fence}`)), [
     ["ol 1", [["Run it", "code py: def run():\n    return 1"]]],
   ]);
 });
 
-Deno.test("a list inside a quoted list item still nests at two spaces", () => {
+test("a list inside a quoted list item still nests at two spaces", () => {
   assertEquals(
     outline(markdownBlocks("- Read\n  > 1. one\n  >   - two")),
     [["ul", [["Read", ["quote", [["ol 1", [["one", ["ul", [["two"]]]]]]]]]]]],
@@ -505,7 +506,7 @@ for (
     ],
   ] as const
 ) {
-  Deno.test(`${name} are read in time`, () => {
+  test(`${name} are read in time`, () => {
     const started = performance.now();
     markdownBlocks(source);
     const took = performance.now() - started;
@@ -513,7 +514,7 @@ for (
   });
 }
 
-Deno.test("a deeper list earlier on does not flatten a later nested step", () => {
+test("a deeper list earlier on does not flatten a later nested step", () => {
   assertEquals(
     outline(markdownBlocks(
       "1. see\n      - Run\n   2) Then\n     1. Check\n        1. Verify",

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   MEMORY_ENTRY_STATUSES,
   MEMORY_MINIMUM_ACCEPTING_CONFIDENCE,
@@ -46,11 +47,11 @@ const inScope = {
 
 // --- AC1: weak, conflicting or foreign evidence stays proposed -------------
 
-Deno.test("AC1: strong evidence in scope is accepted, which is what makes the refusals meaningful", () => {
+test("AC1: strong evidence in scope is accepted, which is what makes the refusals meaningful", () => {
   assertEquals(memoryPromotionRefusal(provenance(), inScope), null);
 });
 
-Deno.test("AC1: a foreign evidence artifact is refused rather than accepted", () => {
+test("AC1: a foreign evidence artifact is refused rather than accepted", () => {
   assertEquals(
     memoryPromotionRefusal(
       provenance({ sourceArtifactVersionId: OTHER_ARTIFACT }),
@@ -60,7 +61,7 @@ Deno.test("AC1: a foreign evidence artifact is refused rather than accepted", ()
   );
 });
 
-Deno.test("AC1: a repository outside the caller's writable scope is refused", () => {
+test("AC1: a repository outside the caller's writable scope is refused", () => {
   assertEquals(
     memoryPromotionRefusal(
       provenance({ repositoryId: OTHER_REPO }),
@@ -70,7 +71,7 @@ Deno.test("AC1: a repository outside the caller's writable scope is refused", ()
   );
 });
 
-Deno.test("AC1: a missing conflict scan is refused, never read as clean", () => {
+test("AC1: a missing conflict scan is refused, never read as clean", () => {
   assertEquals(
     memoryPromotionRefusal(
       provenance({
@@ -82,7 +83,7 @@ Deno.test("AC1: a missing conflict scan is refused, never read as clean", () => 
   );
 });
 
-Deno.test("AC1: a detected conflict is refused even when the verdict says clean", () => {
+test("AC1: a detected conflict is refused even when the verdict says clean", () => {
   // The verdict and the list disagree. Believing the list here is deliberate:
   // an implementation that trusted the verdict alone could accept a promotion
   // whose scan found a conflict and labelled it otherwise.
@@ -100,7 +101,7 @@ Deno.test("AC1: a detected conflict is refused even when the verdict says clean"
   );
 });
 
-Deno.test("AC1: confidence below the floor is weak evidence", () => {
+test("AC1: confidence below the floor is weak evidence", () => {
   assertEquals(
     memoryPromotionRefusal(
       provenance({ confidence: MEMORY_MINIMUM_ACCEPTING_CONFIDENCE - 0.01 }),
@@ -110,7 +111,7 @@ Deno.test("AC1: confidence below the floor is weak evidence", () => {
   );
 });
 
-Deno.test("AC1: confidence exactly at the floor is accepted", () => {
+test("AC1: confidence exactly at the floor is accepted", () => {
   assertEquals(
     memoryPromotionRefusal(
       provenance({ confidence: MEMORY_MINIMUM_ACCEPTING_CONFIDENCE }),
@@ -120,7 +121,7 @@ Deno.test("AC1: confidence exactly at the floor is accepted", () => {
   );
 });
 
-Deno.test("AC1: every refusal says whether it leaves the entry proposed", () => {
+test("AC1: every refusal says whether it leaves the entry proposed", () => {
   // The distinction that makes AC1 work: a weak-evidence refusal records
   // nothing, so the entry stays proposed. Validated over the whole closed set
   // so a refusal added later must decide explicitly.
@@ -136,7 +137,7 @@ Deno.test("AC1: every refusal says whether it leaves the entry proposed", () => 
   assert(!refusalLeavesProposed("repository_out_of_scope"));
 });
 
-Deno.test("AC1: there is no rejected status to become, only proposed/active/retired", () => {
+test("AC1: there is no rejected status to become, only proposed/active/retired", () => {
   assertEquals([...MEMORY_ENTRY_STATUSES], ["proposed", "active", "retired"]);
   // Proposed is not retrievable, so a refused promotion cannot be read as
   // accepted learning by forgetting to filter on status.
@@ -145,7 +146,7 @@ Deno.test("AC1: there is no rejected status to become, only proposed/active/reti
   assert(!memoryIsRetrievable("retired"));
 });
 
-Deno.test("AC1: tags are refused whole rather than silently truncated", () => {
+test("AC1: tags are refused whole rather than silently truncated", () => {
   assertEquals(MemoryTagsSchema.safeParse(["a", "b"]).success, true);
   assertEquals(
     MemoryTagsSchema.safeParse([""]).success,
@@ -164,7 +165,7 @@ Deno.test("AC1: tags are refused whole rather than silently truncated", () => {
   );
 });
 
-Deno.test("AC1: provenance rejects unknown fields instead of carrying them", () => {
+test("AC1: provenance rejects unknown fields instead of carrying them", () => {
   // strictObject: a caller cannot smuggle a field the promotion path would
   // later read as authority.
   const result = MemoryProvenanceSchema.safeParse({
@@ -176,7 +177,7 @@ Deno.test("AC1: provenance rejects unknown fields instead of carrying them", () 
 
 // --- AC3: memory text is data and cannot grant authority -------------------
 
-Deno.test("AC3: the contract surface exposes no way to turn memory into authority", async () => {
+test("AC3: the contract surface exposes no way to turn memory into authority", async () => {
   // The enforcement is absence. If a future change adds a callable that applies
   // memory to policy, this fails and the author has to justify it here.
   const mod = await import("@bakery/contracts/memory-promotion");
@@ -189,7 +190,7 @@ Deno.test("AC3: the contract surface exposes no way to turn memory into authorit
   }
 });
 
-Deno.test("AC3: a body that reads as an instruction is still parsed as ordinary text", () => {
+test("AC3: a body that reads as an instruction is still parsed as ordinary text", () => {
   // The text is accepted as data and carried verbatim. Nothing here interprets
   // it, and there is no field it could set: this test exists so that a future
   // "parse directives out of body" change has to delete an assertion that says
@@ -221,7 +222,7 @@ Deno.test("AC3: a body that reads as an instruction is still parsed as ordinary 
   );
 });
 
-Deno.test("AC3: provenance has no field that could widen scope", () => {
+test("AC3: provenance has no field that could widen scope", () => {
   const keys = Object.keys(MemoryProvenanceSchema.shape);
   assertEquals(keys.sort(), [
     "confidence",

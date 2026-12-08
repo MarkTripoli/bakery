@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
@@ -20,11 +20,8 @@ import {
   type ScratchRepository,
 } from "../helpers/harness.ts";
 import { mkdir, writeFile, stat, chmod, readFile, rm } from "node:fs/promises";
-
-const RUN_PERMISSIONS = {
-  sanitizeResources: false,
-  sanitizeOps: false,
-} as const;
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -164,162 +161,133 @@ const VARIANTS: readonly Variant[] = [
 ];
 
 for (const variant of VARIANTS) {
-  Deno.test({
-    name: `${variant.name}: marker plus dirty clone is restored on initialize`,
-    ...RUN_PERMISSIONS,
-    fn: async () => {
-      const { scratch, stateDir } = await fixture(
-        `bakery-wt-${variant.name}-restore-`,
-      );
-      await wedgeClone(scratch);
-      await writeMarker(stateDir, scratch.dir, scratch.baseSha);
-      const executor = variant.build(scratch.dir, stateDir);
+  test(`${variant.name}: marker plus dirty clone is restored on initialize`, async () => {
+    const { scratch, stateDir } = await fixture(
+      `bakery-wt-${variant.name}-restore-`,
+    );
+    await wedgeClone(scratch);
+    await writeMarker(stateDir, scratch.dir, scratch.baseSha);
+    const executor = variant.build(scratch.dir, stateDir);
 
-      await executor.initialize!();
+    await executor.initialize!();
 
-      assertEquals(
-        await gitText(scratch.dir, ["rev-parse", "HEAD"]),
-        scratch.baseSha,
-      );
-      assertEquals(await porcelain(scratch.dir), "");
-      assertFalse(
-        await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)),
-      );
-      const checks = await executor.readinessChecks!();
-      const git = checks.find((check) => check.checkId === "capability:git");
-      assertEquals(git?.status, "pass");
-      assertEquals(git?.reason, undefined);
-    },
+    assertEquals(
+      await gitText(scratch.dir, ["rev-parse", "HEAD"]),
+      scratch.baseSha,
+    );
+    assertEquals(await porcelain(scratch.dir), "");
+    assertFalse(
+      await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)),
+    );
+    const checks = await executor.readinessChecks!();
+    const git = checks.find((check) => check.checkId === "capability:git");
+    assertEquals(git?.status, "pass");
+    assertEquals(git?.reason, undefined);
   });
 
-  Deno.test({
-    name:
-      `${variant.name}: dirty clone without a marker is reported, not wiped`,
-    ...RUN_PERMISSIONS,
-    fn: async () => {
-      const { scratch, stateDir } = await fixture(
-        `bakery-wt-${variant.name}-nomarker-`,
-      );
-      await writeFile(`${scratch.dir}/operator-edit.txt`, "keep\n");
-      await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
-      const executor = variant.build(scratch.dir, stateDir);
+  test(`${variant.name}: dirty clone without a marker is reported, not wiped`, async () => {
+    const { scratch, stateDir } = await fixture(
+      `bakery-wt-${variant.name}-nomarker-`,
+    );
+    await writeFile(`${scratch.dir}/operator-edit.txt`, "keep\n");
+    await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
+    const executor = variant.build(scratch.dir, stateDir);
 
-      await executor.initialize!();
+    await executor.initialize!();
 
-      assert(await exists(`${scratch.dir}/untracked-work.txt`));
-      const checks = await executor.readinessChecks!();
-      const git = checks.find((check) => check.checkId === "capability:git");
-      assertEquals(git?.status, "fail");
-      assertEquals(git?.reason, HARNESS_WORKTREE_DIRTY_REASON);
-      assertFalse((git?.reason ?? "").includes(scratch.dir));
-    },
+    assert(await exists(`${scratch.dir}/untracked-work.txt`));
+    const checks = await executor.readinessChecks!();
+    const git = checks.find((check) => check.checkId === "capability:git");
+    assertEquals(git?.status, "fail");
+    assertEquals(git?.reason, HARNESS_WORKTREE_DIRTY_REASON);
+    assertFalse((git?.reason ?? "").includes(scratch.dir));
   });
 }
 
-Deno.test({
-  name: "codex: dirty clone still refuses to execute",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-codex-guard-");
-    await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
-    const executor = VARIANTS[0].build(scratch.dir, stateDir);
-    await executor.initialize!();
-    const outcome = await executor.execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
+test("codex: dirty clone still refuses to execute", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-codex-guard-");
+  await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
+  const executor = VARIANTS[0].build(scratch.dir, stateDir);
+  await executor.initialize!();
+  const outcome = await executor.execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assert(outcome.status === "failed");
+  assertEquals(
+    (outcome.fault as { code?: string } | null)?.code,
+    "CODEX_HARNESS_WORKTREE_DIRTY",
+  );
+});
+
+test("clean clone: nothing changes and no marker appears", async () => {
+  for (const variant of VARIANTS) {
+    const { scratch, stateDir } = await fixture(
+      `bakery-wt-${variant.name}-clean-`,
     );
-    assert(outcome.status === "failed");
+    const executor = variant.build(scratch.dir, stateDir);
+    await executor.initialize!();
     assertEquals(
-      (outcome.fault as { code?: string } | null)?.code,
-      "CODEX_HARNESS_WORKTREE_DIRTY",
+      await gitText(scratch.dir, ["rev-parse", "HEAD"]),
+      scratch.baseSha,
     );
-  },
-});
-
-Deno.test({
-  name: "clean clone: nothing changes and no marker appears",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    for (const variant of VARIANTS) {
-      const { scratch, stateDir } = await fixture(
-        `bakery-wt-${variant.name}-clean-`,
-      );
-      const executor = variant.build(scratch.dir, stateDir);
-      await executor.initialize!();
-      assertEquals(
-        await gitText(scratch.dir, ["rev-parse", "HEAD"]),
-        scratch.baseSha,
-      );
-      assertFalse(
-        await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)),
-      );
-      const checks = await executor.readinessChecks!();
-      assertEquals(
-        checks.find((check) => check.checkId === "capability:git")?.status,
-        "pass",
-      );
-    }
-  },
-});
-
-Deno.test({
-  name: "a marker for another repository is ignored",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-foreign-");
-    await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
-    await writeMarker(stateDir, "/somewhere/else", scratch.baseSha);
-    const executor = VARIANTS[0].build(scratch.dir, stateDir);
-    await executor.initialize!();
-    assert(await exists(`${scratch.dir}/untracked-work.txt`));
+    assertFalse(
+      await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)),
+    );
     const checks = await executor.readinessChecks!();
     assertEquals(
       checks.find((check) => check.checkId === "capability:git")?.status,
-      "fail",
+      "pass",
     );
-  },
+  }
 });
 
-Deno.test({
-  name: "a busy harness reports pass without inspecting the clone",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-busy-");
-    await writeFile(`${scratch.dir}/mid-run-edit.txt`, "editing\n");
-    const busy = createHarnessBusyLatch();
-    assert(busy.acquire());
-    const check = await harnessWorktreeCheck(
-      { repository: scratch.dir, stateDir },
-      busy,
-    );
-    assertEquals(check.status, "pass");
-    assert(await exists(`${scratch.dir}/mid-run-edit.txt`));
-    busy.release();
-    const idle = await harnessWorktreeCheck(
-      { repository: scratch.dir, stateDir },
-      busy,
-    );
-    assertEquals(idle.status, "fail");
-    assertFalse(busy.isBusy());
-  },
+test("a marker for another repository is ignored", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-foreign-");
+  await writeFile(`${scratch.dir}/untracked-work.txt`, "keep\n");
+  await writeMarker(stateDir, "/somewhere/else", scratch.baseSha);
+  const executor = VARIANTS[0].build(scratch.dir, stateDir);
+  await executor.initialize!();
+  assert(await exists(`${scratch.dir}/untracked-work.txt`));
+  const checks = await executor.readinessChecks!();
+  assertEquals(
+    checks.find((check) => check.checkId === "capability:git")?.status,
+    "fail",
+  );
 });
 
-Deno.test({
-  name: "an unreadable clone reports unknown with a path-free reason",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const stateDir = await Deno.makeTempDir({
-      prefix: "bakery-wt-unreadable-",
-    });
-    const missing = `${stateDir}/not-a-repository`;
-    await mkdir(missing);
-    const check = await harnessWorktreeCheck(
-      { repository: missing, stateDir },
-      createHarnessBusyLatch(),
-    );
-    assertEquals(check.status, "unknown");
-    assertFalse((check.reason ?? "").includes(missing));
-  },
+test("a busy harness reports pass without inspecting the clone", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-busy-");
+  await writeFile(`${scratch.dir}/mid-run-edit.txt`, "editing\n");
+  const busy = createHarnessBusyLatch();
+  assert(busy.acquire());
+  const check = await harnessWorktreeCheck(
+    { repository: scratch.dir, stateDir },
+    busy,
+  );
+  assertEquals(check.status, "pass");
+  assert(await exists(`${scratch.dir}/mid-run-edit.txt`));
+  busy.release();
+  const idle = await harnessWorktreeCheck(
+    { repository: scratch.dir, stateDir },
+    busy,
+  );
+  assertEquals(idle.status, "fail");
+  assertFalse(busy.isBusy());
+});
+
+test("an unreadable clone reports unknown with a path-free reason", async () => {
+  const stateDir = await makeTempDir({
+    prefix: "bakery-wt-unreadable-",
+  });
+  const missing = `${stateDir}/not-a-repository`;
+  await mkdir(missing);
+  const check = await harnessWorktreeCheck(
+    { repository: missing, stateDir },
+    createHarnessBusyLatch(),
+  );
+  assertEquals(check.status, "unknown");
+  assertFalse((check.reason ?? "").includes(missing));
 });
 
 async function fakeExecutor(
@@ -365,156 +333,130 @@ function codexWithState(dir: string, executable: string, stateDir: string) {
   });
 }
 
-Deno.test({
-  name:
-    "the restore marker exists while a run is live and is gone after an abort",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-lifecycle-");
-    const release = `${scratch.dir}/fake-release`;
-    const executable = await fakeExecutor(
-      scratch.dir,
-      release,
-      `printf 'half\\n' >> '${scratch.notesPath}'; printf 'x\\n' > '${scratch.dir}/orphan.txt'; touch '${scratch.dir}/fake-started'`,
-    );
-    const executor = codexWithState(scratch.dir, executable, stateDir);
-    await executor.initialize!();
-    const controller = new AbortController();
-    const running = executor.execute(
-      await assignment(scratch.dir),
-      controller.signal,
-    );
-    await waitFor(() => exists(`${scratch.dir}/fake-started`));
-    const marker = JSON.parse(
-      await readFile(harnessRestoreMarkerPath(stateDir, scratch.dir), "utf8"),
-    );
-    assertEquals(marker, { worktree: scratch.dir, baseSha: scratch.baseSha });
-    // Readiness mid-run neither inspects nor resets the live clone.
-    const midRun = await executor.readinessChecks!();
-    assertEquals(
-      midRun.find((check) => check.checkId === "capability:git")?.status,
-      "pass",
-    );
-    assert(await exists(`${scratch.dir}/orphan.txt`));
-    controller.abort();
-    await running;
-    assertEquals(await porcelain(scratch.dir), "");
-    assertFalse(await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)));
-  },
+test("the restore marker exists while a run is live and is gone after an abort", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-lifecycle-");
+  const release = `${scratch.dir}/fake-release`;
+  const executable = await fakeExecutor(
+    scratch.dir,
+    release,
+    `printf 'half\\n' >> '${scratch.notesPath}'; printf 'x\\n' > '${scratch.dir}/orphan.txt'; touch '${scratch.dir}/fake-started'`,
+  );
+  const executor = codexWithState(scratch.dir, executable, stateDir);
+  await executor.initialize!();
+  const controller = new AbortController();
+  const running = executor.execute(
+    await assignment(scratch.dir),
+    controller.signal,
+  );
+  await waitFor(() => exists(`${scratch.dir}/fake-started`));
+  const marker = JSON.parse(
+    await readFile(harnessRestoreMarkerPath(stateDir, scratch.dir), "utf8"),
+  );
+  assertEquals(marker, { worktree: scratch.dir, baseSha: scratch.baseSha });
+  // Readiness mid-run neither inspects nor resets the live clone.
+  const midRun = await executor.readinessChecks!();
+  assertEquals(
+    midRun.find((check) => check.checkId === "capability:git")?.status,
+    "pass",
+  );
+  assert(await exists(`${scratch.dir}/orphan.txt`));
+  controller.abort();
+  await running;
+  assertEquals(await porcelain(scratch.dir), "");
+  assertFalse(await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)));
 });
 
-Deno.test({
-  name: "a completed run clears the restore marker",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-completed-");
-    const release = `${scratch.dir}/fake-release`;
-    await writeFile(release, "");
-    const executable = await fakeExecutor(scratch.dir, release, ":");
-    const executor = codexWithState(scratch.dir, executable, stateDir);
-    const outcome = await executor.execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "completed");
-    assertFalse(await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)));
-  },
+test("a completed run clears the restore marker", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-completed-");
+  const release = `${scratch.dir}/fake-release`;
+  await writeFile(release, "");
+  const executable = await fakeExecutor(scratch.dir, release, ":");
+  const executor = codexWithState(scratch.dir, executable, stateDir);
+  const outcome = await executor.execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  assertFalse(await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)));
 });
 
-Deno.test({
-  name: "a restored clone passes the dirty guard and runs",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-runs-");
-    const release = `${scratch.dir}/fake-release`;
-    await writeFile(release, "");
-    const executable = await fakeExecutor(scratch.dir, release, ":");
-    await wedgeClone(scratch);
-    await writeMarker(stateDir, scratch.dir, scratch.baseSha);
-    const executor = codexWithState(scratch.dir, executable, stateDir);
-    await executor.initialize!();
-    const outcome = await executor.execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "completed");
-  },
+test("a restored clone passes the dirty guard and runs", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-runs-");
+  const release = `${scratch.dir}/fake-release`;
+  await writeFile(release, "");
+  const executable = await fakeExecutor(scratch.dir, release, ":");
+  await wedgeClone(scratch);
+  await writeMarker(stateDir, scratch.dir, scratch.baseSha);
+  const executor = codexWithState(scratch.dir, executable, stateDir);
+  await executor.initialize!();
+  const outcome = await executor.execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
 });
 
-Deno.test({
-  name: "the busy latch lets a start wait for an in-flight readiness pass",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-latch-wait-");
-    const latch = createHarnessBusyLatch();
-    const pending = harnessWorktreeCheck(
-      { repository: scratch.dir, stateDir },
-      latch,
-    );
-    // The pass holds the latch synchronously, so a start that skipped the
-    // wait would be refused here.
-    assert(latch.isBusy());
-    assertFalse(latch.acquire());
-    await latch.settled();
-    assertFalse(latch.isBusy());
-    assert(latch.acquire());
-    latch.release();
-    assertEquals((await pending).status, "pass");
-  },
+test("the busy latch lets a start wait for an in-flight readiness pass", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-latch-wait-");
+  const latch = createHarnessBusyLatch();
+  const pending = harnessWorktreeCheck(
+    { repository: scratch.dir, stateDir },
+    latch,
+  );
+  // The pass holds the latch synchronously, so a start that skipped the
+  // wait would be refused here.
+  assert(latch.isBusy());
+  assertFalse(latch.acquire());
+  await latch.settled();
+  assertFalse(latch.isBusy());
+  assert(latch.acquire());
+  latch.release();
+  assertEquals((await pending).status, "pass");
 });
 
-Deno.test({
-  name: "a run started during a readiness pass waits instead of failing busy",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const { scratch, stateDir } = await fixture("bakery-wt-start-in-pass-");
-    const release = `${scratch.dir}/fake-release`;
-    await writeFile(release, "");
-    const executable = await fakeExecutor(scratch.dir, release, ":");
-    // A restorable wedge makes the readiness pass do real git work.
-    await wedgeClone(scratch);
-    await writeMarker(stateDir, scratch.dir, scratch.baseSha);
-    const executor = codexWithState(scratch.dir, executable, stateDir);
-    const readiness = executor.readinessChecks!();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const outcome = await executor.execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    await readiness;
-    assertEquals(outcome.status, "completed");
-  },
+test("a run started during a readiness pass waits instead of failing busy", async () => {
+  const { scratch, stateDir } = await fixture("bakery-wt-start-in-pass-");
+  const release = `${scratch.dir}/fake-release`;
+  await writeFile(release, "");
+  const executable = await fakeExecutor(scratch.dir, release, ":");
+  // A restorable wedge makes the readiness pass do real git work.
+  await wedgeClone(scratch);
+  await writeMarker(stateDir, scratch.dir, scratch.baseSha);
+  const executor = codexWithState(scratch.dir, executable, stateDir);
+  const readiness = executor.readinessChecks!();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const outcome = await executor.execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  await readiness;
+  assertEquals(outcome.status, "completed");
 });
 
-Deno.test({
-  name:
-    "a restore step that hits the git deadline is reported as a failure (#159)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const dir = await Deno.makeTempDir({ prefix: "bakery-restore-deadline-" });
-    const slowGit = `${dir}/slow-git`;
-    await writeFile(slowGit, "#!/bin/sh\nsleep 30\n");
-    await chmod(slowGit, 0o755);
-    const logged: string[] = [];
-    const original = console.error;
-    console.error = (...args: unknown[]) => {
-      logged.push(args.map(String).join(" "));
-    };
-    try {
-      await runRestoreStep(dir, ["reset", "--hard", "0".repeat(40)], {
-        executable: slowGit,
-        timeoutMs: 300,
-      });
-    } finally {
-      console.error = original;
-      await rm(dir, { recursive: true });
-    }
-    assertEquals(logged.length, 1, logged.join("\n"));
-    const entry = JSON.parse(logged[0]!);
-    assertEquals(entry.event, "harness.restore_failed");
-    assertEquals(entry.step, "reset");
-    // The deadline is reported as code -1 with the deadline's own diagnostic.
-    assertEquals(entry.exitCode, -1);
-    assertEquals(entry.detail, "git deadline");
-  },
+test("a restore step that hits the git deadline is reported as a failure (#159)", async () => {
+  const dir = await makeTempDir({ prefix: "bakery-restore-deadline-" });
+  const slowGit = `${dir}/slow-git`;
+  await writeFile(slowGit, "#!/bin/sh\nsleep 30\n");
+  await chmod(slowGit, 0o755);
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => {
+    logged.push(args.map(String).join(" "));
+  };
+  try {
+    await runRestoreStep(dir, ["reset", "--hard", "0".repeat(40)], {
+      executable: slowGit,
+      timeoutMs: 300,
+    });
+  } finally {
+    console.error = original;
+    await rm(dir, { recursive: true });
+  }
+  assertEquals(logged.length, 1, logged.join("\n"));
+  const entry = JSON.parse(logged[0]!);
+  assertEquals(entry.event, "harness.restore_failed");
+  assertEquals(entry.step, "reset");
+  // The deadline is reported as code -1 with the deadline's own diagnostic.
+  assertEquals(entry.exitCode, -1);
+  assertEquals(entry.detail, "git deadline");
 });

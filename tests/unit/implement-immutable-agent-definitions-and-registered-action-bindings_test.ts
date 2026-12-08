@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   AgentVersionCreateConfigSchema,
   contractSchemas,
@@ -37,6 +43,7 @@ import { WorkflowActionRegistry } from "../../packages/contracts/src/workflow-ac
 import * as persistence from "../../packages/persistence/src/index.ts";
 import { extractFixedWorkflowSteps } from "../../apps/server/src/modules/work/run-steps.ts";
 import { actionAndInputFromSnapshot } from "../../packages/persistence/src/repository-admission.ts";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 const stepAgent = "00000000-0000-4000-8000-000000000001";
@@ -45,7 +52,7 @@ const profileAgent = "00000000-0000-4000-8000-000000000003";
 const digest = "a".repeat(64);
 const action = "quality.check";
 
-Deno.test("selectStepAgentVersion resolves all eight presence combinations", () => {
+test("selectStepAgentVersion resolves all eight presence combinations", () => {
   for (const hasStep of [false, true]) {
     for (const hasWorkflow of [false, true]) {
       for (const hasProfile of [false, true]) {
@@ -70,7 +77,7 @@ Deno.test("selectStepAgentVersion resolves all eight presence combinations", () 
   }
 });
 
-Deno.test("selectStepAgentVersion ignores bindings for other actions", () => {
+test("selectStepAgentVersion ignores bindings for other actions", () => {
   assertEquals(
     selectStepAgentVersion({
       action,
@@ -82,7 +89,7 @@ Deno.test("selectStepAgentVersion ignores bindings for other actions", () => {
   );
 });
 
-Deno.test("isAgentVersionSelector accepts only well-formed uuid strings", () => {
+test("isAgentVersionSelector accepts only well-formed uuid strings", () => {
   for (const value of [stepAgent, workflowAgent, stepAgent.toUpperCase()]) {
     assertEquals(isAgentVersionSelector(value), true);
   }
@@ -105,7 +112,7 @@ Deno.test("isAgentVersionSelector accepts only well-formed uuid strings", () => 
   assertEquals(AGENT_VERSION_ID_PATTERN.test(stepAgent), true);
 });
 
-Deno.test("the selector pattern has exactly one definition", async () => {
+test("the selector pattern has exactly one definition", async () => {
   assertEquals(persistence.AGENT_VERSION_ID_PATTERN, AGENT_VERSION_ID_PATTERN);
   for (
     const path of [
@@ -137,7 +144,7 @@ function workflowSpec(stepSelector?: unknown, withSelector = false) {
   };
 }
 
-Deno.test("run step extraction accepts valid and rejects malformed step selectors", () => {
+test("run step extraction accepts valid and rejects malformed step selectors", () => {
   assertEquals(
     extractFixedWorkflowSteps(workflowSpec(stepAgent, true))[0]
       .stepAgentVersionId,
@@ -188,7 +195,7 @@ function snapshot(frozenAgentId: string, stepSelector?: string) {
   };
 }
 
-Deno.test("snapshot projection precedence is step, then workflow, then profile", () => {
+test("snapshot projection precedence is step, then workflow, then profile", () => {
   const project = (frozen: string, selector?: string) =>
     actionAndInputFromSnapshot({
       runSnapshot: snapshot(frozen, selector),
@@ -246,7 +253,7 @@ async function stubTransaction(
   } as unknown as PgTransactionClient;
 }
 
-Deno.test("static validation: invalid step selector and override keys never echo values", async () => {
+test("static validation: invalid step selector and override keys never echo values", async () => {
   const report = await validateWorkflowDefinitionStatic({
     kind: "fixed",
     model: "leaked-model-value",
@@ -280,7 +287,7 @@ Deno.test("static validation: invalid step selector and override keys never echo
   }
 });
 
-Deno.test("model_agent_unbound warns only when neither step nor workflow binds", async () => {
+test("model_agent_unbound warns only when neither step nor workflow binds", async () => {
   const warningsFor = async (
     steps: unknown[],
     extra: Record<string, unknown> = {},
@@ -306,7 +313,7 @@ Deno.test("model_agent_unbound warns only when neither step nor workflow binds",
   );
 });
 
-Deno.test("bindings report step, workflow and none sources with pointer attribution inputs", async () => {
+test("bindings report step, workflow and none sources with pointer attribution inputs", async () => {
   const transaction = await stubTransaction(
     ["git", "shell", "web", "model", "browser"],
   );
@@ -351,7 +358,7 @@ Deno.test("bindings report step, workflow and none sources with pointer attribut
   }
 });
 
-Deno.test("binding failures attribute to the step or the workflow map, never both", async () => {
+test("binding failures attribute to the step or the workflow map, never both", async () => {
   // No billing: the model-requiring implement action is refused for both bindings.
   const transaction = await stubTransaction(["git", "shell", "web", "model"], {
     billing: false,
@@ -371,7 +378,7 @@ Deno.test("binding failures attribute to the step or the workflow map, never bot
   assertFalse(JSON.stringify(result).includes(stepAgent));
 });
 
-Deno.test("unknown step-level version fails at the step pointer without echoing the id", async () => {
+test("unknown step-level version fails at the step pointer without echoing the id", async () => {
   const transaction = await stubTransaction(["git", "shell", "web", "model"], {
     agentIds: [],
   });
@@ -389,7 +396,7 @@ Deno.test("unknown step-level version fails at the step pointer without echoing 
   assertFalse(JSON.stringify(result).includes(stepAgent));
 });
 
-Deno.test("unbound steps need no database round trip", async () => {
+test("unbound steps need no database round trip", async () => {
   const transaction = {
     query: () => Promise.reject(new Error("must not query")),
   } as unknown as PgTransactionClient;
@@ -404,7 +411,7 @@ Deno.test("unbound steps need no database round trip", async () => {
 type Json = Record<string, unknown>;
 
 const generated = JSON.parse(
-  await readFile(
+  readFileSync(
     new URL(
       "../../packages/contracts/generated/contracts.json",
       import.meta.url,
@@ -441,7 +448,7 @@ const declarationOf = (actionId: (typeof WORKFLOW_ACTION_NAMES)[number]) => ({
     .includes("model"),
 });
 
-Deno.test("transport declaration enums equal the registry value sets", () => {
+test("transport declaration enums equal the registry value sets", () => {
   const all = WORKFLOW_ACTION_NAMES.map((name) =>
     WORKFLOW_ACTION_METADATA[name]
   );
@@ -484,7 +491,7 @@ Deno.test("transport declaration enums equal the registry value sets", () => {
   );
 });
 
-Deno.test("modelBillingRequired is true exactly when capabilities include model", () => {
+test("modelBillingRequired is true exactly when capabilities include model", () => {
   for (const name of WORKFLOW_ACTION_NAMES) {
     assertEquals(
       declarationOf(name).modelBillingRequired,
@@ -497,7 +504,7 @@ Deno.test("modelBillingRequired is true exactly when capabilities include model"
   assertEquals(declarationOf("workflow.noop").modelBillingRequired, false);
 });
 
-Deno.test("WorkflowStepBinding publishes four sources and a bare sha256 digest", () => {
+test("WorkflowStepBinding publishes four sources and a bare sha256 digest", () => {
   assertEquals(
     enumOf(generated.schemas.WorkflowStepBinding, "source"),
     ["none", "profile", "step", "workflow"],
@@ -564,7 +571,7 @@ const validImplement = {
   planArtifact: "00000000-0000-4000-8000-0000000000a2",
 };
 
-Deno.test("runtime registers the exact set and the dispatchable assertion rejects omissions", () => {
+test("runtime registers the exact set and the dispatchable assertion rejects omissions", () => {
   assertEquals([...workflowRuntimeImplementedActions].sort(), runtimeSet);
   const runtime = createWorkflowActionRuntime();
   assertEquals(runtime.list().map(({ action }) => action).sort(), runtimeSet);
@@ -589,7 +596,7 @@ Deno.test("runtime registers the exact set and the dispatchable assertion reject
   }
 });
 
-Deno.test("worker-dispatched declarations pin outputSchema to the registry and the worker contract", () => {
+test("worker-dispatched declarations pin outputSchema to the registry and the worker contract", () => {
   const runtime = createWorkflowActionRuntime();
   for (const name of runtimeSet) {
     if (
@@ -608,7 +615,7 @@ Deno.test("worker-dispatched declarations pin outputSchema to the registry and t
   }
 });
 
-Deno.test("harness.implement handler admits valid input and rejects model or unknown keys", () => {
+test("harness.implement handler admits valid input and rejects model or unknown keys", () => {
   const { handle } = createWorkflowActionRuntime().get("harness.implement")
     .handler;
   const result = handle(validImplement) as Record<string, unknown>;
@@ -624,7 +631,7 @@ Deno.test("harness.implement handler admits valid input and rejects model or unk
   assertThrows(() => handle({}));
 });
 
-Deno.test("rpi.plan is a worker job: its handler admits a design artifact and dispatches", () => {
+test("rpi.plan is a worker job: its handler admits a design artifact and dispatches", () => {
   const { handle } = createWorkflowActionRuntime().get("rpi.plan").handler;
   const request = handle({ designArtifact: validImplement.planArtifact });
   assertEquals(request, {
@@ -641,7 +648,7 @@ Deno.test("rpi.plan is a worker job: its handler admits a design artifact and di
   );
 });
 
-Deno.test("runtime and discovery construction fail on schema drift", () => {
+test("runtime and discovery construction fail on schema drift", () => {
   const { PlanInput: _omitted, ...drifted } = contractSchemas;
   assertThrows(
     () => createWorkflowActionRuntime(drifted),
@@ -660,7 +667,7 @@ Deno.test("runtime and discovery construction fail on schema drift", () => {
   );
 });
 
-Deno.test("a delivery step handler validates its input and never runs the step itself (#43)", () => {
+test("a delivery step handler validates its input and never runs the step itself (#43)", () => {
   const runtime = createWorkflowActionRuntime();
   const repositoryId = "00000000-0000-4000-8000-0000000000a1";
   const valid: Record<string, unknown> = {
@@ -689,7 +696,7 @@ Deno.test("a delivery step handler validates its input and never runs the step i
   }
 });
 
-Deno.test("tool.call handler validates its input and never makes the call itself (#435)", () => {
+test("tool.call handler validates its input and never makes the call itself (#435)", () => {
   const { handle } = createWorkflowActionRuntime().get("tool.call").handler;
   const connectionId = "00000000-0000-4000-8000-0000000000a1";
   const error = assertThrows(() =>

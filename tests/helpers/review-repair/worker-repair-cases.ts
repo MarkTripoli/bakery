@@ -3,7 +3,7 @@ import {
   assertEquals,
   assertFalse,
   assertStringIncludes,
-} from "@std/assert";
+} from "../assert.ts";
 import { join } from "node:path";
 import { workerActionOutputSchema } from "../../../packages/contracts/src/contracts.ts";
 import { createClaudeHarnessExecutor } from "../../../apps/worker/src/claude-harness.ts";
@@ -33,6 +33,8 @@ import {
   type ReviewProfile,
   reviewProfile,
 } from "./worker-fixtures.ts";
+import { test } from "node:test";
+import { writeFile, chmod, mkdir, readFile, lstat } from "node:fs/promises";
 
 /**
  * Cases for `harness.repair` in the three coding-harness adapters and the
@@ -42,7 +44,6 @@ import {
  * proven here.
  */
 
-const SANITIZERS = { sanitizeResources: false, sanitizeOps: false } as const;
 const NATIVE_SESSION = "00000000-0000-4000-8000-0000000000b2";
 const CLAUDE_INIT = JSON.stringify({
   type: "system",
@@ -67,7 +68,7 @@ const DISPUTE_ANSWER = [
 ].join("\n");
 
 function repairTest(name: string, fn: () => Promise<void>): void {
-  Deno.test({ name: `repair: ${name}`, ...SANITIZERS, fn });
+  test(`repair: ${name}`, fn);
 }
 
 type Behavior = "edit" | "none" | "edit-then-fail" | "dispute";
@@ -110,8 +111,8 @@ function piDisputeMessage(behavior: Behavior): string {
 }
 
 async function writeExecutable(path: string, body: string): Promise<string> {
-  await Deno.writeTextFile(path, body);
-  await Deno.chmod(path, 0o755);
+  await writeFile(path, body);
+  await chmod(path, 0o755);
   return path;
 }
 
@@ -132,7 +133,7 @@ const adapters: readonly Adapter[] = [
     prefix: "CODEX_HARNESS",
     build: async (repository, behavior) => {
       const aux = repository.aux;
-      await Deno.mkdir(join(aux, "worker-state"), { mode: 0o700 });
+      await mkdir(join(aux, "worker-state"), { mode: 0o700 });
       const ranPath = join(aux, "ran");
       const promptPath = join(aux, "prompt.txt");
       const executable = await writeExecutable(
@@ -165,7 +166,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
         }),
         ranPath,
         redactionAuth: authSourceDir,
-        prompt: () => Deno.readTextFile(promptPath),
+        prompt: () => readFile(promptPath, "utf8"),
       };
     },
   },
@@ -174,7 +175,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
     prefix: "CLAUDE_HARNESS",
     build: async (repository, behavior) => {
       const aux = repository.aux;
-      await Deno.mkdir(join(aux, "worker-state"), { mode: 0o700 });
+      await mkdir(join(aux, "worker-state"), { mode: 0o700 });
       const ranPath = join(aux, "ran");
       const promptPath = join(aux, "prompt.txt");
       const executable = await writeExecutable(
@@ -190,8 +191,8 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
 `,
       );
       const authSourceDir = join(aux, "auth-source");
-      await Deno.mkdir(authSourceDir, { recursive: true, mode: 0o700 });
-      await Deno.writeTextFile(
+      await mkdir(authSourceDir, { recursive: true, mode: 0o700 });
+      await writeFile(
         join(authSourceDir, ".credentials.json"),
         JSON.stringify({
           claudeAiOauth: {
@@ -211,7 +212,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
         }),
         ranPath,
         redactionAuth: authSourceDir,
-        prompt: () => Deno.readTextFile(promptPath),
+        prompt: () => readFile(promptPath, "utf8"),
       };
     },
   },
@@ -220,7 +221,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
     prefix: "PI_HARNESS",
     build: async (repository, behavior) => {
       const aux = repository.aux;
-      await Deno.mkdir(join(aux, "worker-state"), { mode: 0o700 });
+      await mkdir(join(aux, "worker-state"), { mode: 0o700 });
       const ranPath = join(aux, "ran");
       const promptsPath = join(aux, "prompts.txt");
       // The Pi RPC stream says the provider failed after the edit was made.
@@ -274,7 +275,7 @@ done
         ranPath,
         redactionAuth: piAgentSourceDir,
         prompt: async () => {
-          const line = (await Deno.readTextFile(promptsPath)).trim()
+          const line = (await readFile(promptsPath, "utf8")).trim()
             .split("\n")[0];
           return JSON.parse(line).message as string;
         },
@@ -285,7 +286,7 @@ done
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.lstat(path);
+    await lstat(path);
     return true;
   } catch {
     return false;
@@ -518,7 +519,7 @@ export function registerWorkerRepairCases(): void {
             // follows is the adapter's restore and nothing else.
             assert(await exists(driver.ranPath), "the CLI never ran");
             assertEquals(
-              await Deno.readTextFile(join(repository.aux, "edit-proof")),
+              await readFile(join(repository.aux, "edit-proof"), "utf8"),
               "repaired\n",
             );
             assertEquals(outcome.status, "failed");

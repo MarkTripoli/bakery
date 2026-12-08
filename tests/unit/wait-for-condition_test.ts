@@ -1,14 +1,16 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { RegistrationStore } from "../../apps/worker/src/registration-store.ts";
 import { acquireStateLock } from "../../apps/worker/src/storage.ts";
 import { waitForCondition } from "../helpers/worker-execution/recovery-support.ts";
 import { rm } from "node:fs/promises";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 function locked(): Error {
   return new Error("WORKER_STATE_LOCKED");
 }
 
-Deno.test("waitForCondition polls again after the worker state lock timed out a read", async () => {
+test("waitForCondition polls again after the worker state lock timed out a read", async () => {
   let reads = 0;
   await waitForCondition(() => {
     reads += 1;
@@ -18,7 +20,7 @@ Deno.test("waitForCondition polls again after the worker state lock timed out a 
   assertEquals(reads, 3);
 });
 
-Deno.test("waitForCondition lets any other error from the check end the wait", async () => {
+test("waitForCondition lets any other error from the check end the wait", async () => {
   let reads = 0;
   await assertRejects(
     () =>
@@ -32,7 +34,7 @@ Deno.test("waitForCondition lets any other error from the check end the wait", a
   assertEquals(reads, 1);
 });
 
-Deno.test("waitForCondition still times out when the state stays locked and names the lock", async () => {
+test("waitForCondition still times out when the state stays locked and names the lock", async () => {
   const error = await assertRejects(
     () =>
       waitForCondition(
@@ -46,8 +48,8 @@ Deno.test("waitForCondition still times out when the state stays locked and name
   assertEquals((error.cause as Error).message, "WORKER_STATE_LOCKED");
 });
 
-Deno.test("waitForCondition reads a registration store whose lock is held past the 1s lock budget", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "wait-for-condition-" });
+test("waitForCondition reads a registration store whose lock is held past the 1s lock budget", async () => {
+  const directory = await makeTempDir({ prefix: "wait-for-condition-" });
   try {
     const path = `${directory}/registration.json`;
     const store = new RegistrationStore(path);
@@ -69,7 +71,7 @@ Deno.test("waitForCondition reads a registration store whose lock is held past t
   }
 });
 
-Deno.test("waitForCondition names a lock error only while the state is still locked", async () => {
+test("waitForCondition names a lock error only while the state is still locked", async () => {
   let reads = 0;
   const error = await assertRejects(
     () =>

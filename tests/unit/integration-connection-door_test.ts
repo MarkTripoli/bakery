@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createConnection } from "../../apps/server/src/modules/integrations/connections.ts";
 import {
   GITHUB_PROVIDER_IDENTITY,
@@ -48,7 +49,7 @@ function outcome(providerId: string): string {
   }
 }
 
-Deno.test("GitHub and Linear need an auth attempt, and an unknown provider is not found", () => {
+test("GitHub and Linear need an auth attempt, and an unknown provider is not found", () => {
   assertEquals(
     outcome(GITHUB_PROVIDER_IDENTITY.uuid),
     "STATE_CONFLICT:auth_attempt_required",

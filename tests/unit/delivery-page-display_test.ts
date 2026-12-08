@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type {
   MetricSeries,
   MetricSource,
@@ -45,14 +46,14 @@ function series(over: Partial<MetricSeries> = {}): MetricSeries {
   };
 }
 
-Deno.test("a count that was never read is unknown, not zero", () => {
+test("a count that was never read is unknown, not zero", () => {
   assertEquals(countFigure(undefined), { kind: "unknown" });
   assertEquals(countFigure(series({ completeness: "unknown" })), {
     kind: "unknown",
   });
 });
 
-Deno.test("a count that was read and found nothing is a real zero", () => {
+test("a count that was read and found nothing is a real zero", () => {
   assertEquals(countFigure(series({ sampleCount: 0 })), {
     kind: "value",
     value: 0,
@@ -63,7 +64,7 @@ Deno.test("a count that was read and found nothing is a real zero", () => {
   });
 });
 
-Deno.test("still open is the last point in time, not a sum of the points", () => {
+test("still open is the last point in time, not a sum of the points", () => {
   const points = [
     { at: "a", value: 7, unknownReason: null },
     { at: "b", value: 3, unknownReason: null },
@@ -78,7 +79,7 @@ Deno.test("still open is the last point in time, not a sum of the points", () =>
   assertEquals(openFigure(series({ points: [] })), { kind: "unknown" });
 });
 
-Deno.test("freshness: disconnected outranks stale outranks missing", () => {
+test("freshness: disconnected outranks stale outranks missing", () => {
   const connected = {
     repositoryId: "r1",
     state: "connected" as const,
@@ -127,7 +128,7 @@ Deno.test("freshness: disconnected outranks stale outranks missing", () => {
   );
 });
 
-Deno.test("a missing reason always has words, even one the page does not know", () => {
+test("a missing reason always has words, even one the page does not know", () => {
   assertEquals(missingKey(null), null);
   assertEquals(missingKey("no_diff_totals"), "delivery.missing.noDiffTotals");
   assertEquals(missingKey("something_new"), "delivery.missing.other");
@@ -142,7 +143,7 @@ Deno.test("a missing reason always has words, even one the page does not know", 
   );
 });
 
-Deno.test("hours between two times are known only when both are", () => {
+test("hours between two times are known only when both are", () => {
   assertEquals(
     hoursBetween("2026-11-01T00:00:00Z", "2026-11-01T03:30:00Z"),
     3.5,
@@ -154,7 +155,7 @@ Deno.test("hours between two times are known only when both are", () => {
   );
 });
 
-Deno.test("a pull request row opens the task it delivers; a task row opens itself", () => {
+test("a pull request row opens the task it delivers; a task row opens itself", () => {
   const base: MetricSource = {
     kind: "pullRequest",
     id: "pr-1",
@@ -192,7 +193,7 @@ Deno.test("a pull request row opens the task it delivers; a task row opens itsel
   );
 });
 
-Deno.test("each figure opens the metric that lists exactly what it counts", () => {
+test("each figure opens the metric that lists exactly what it counts", () => {
   assertEquals(isDeliveryShow("merged"), true);
   assertEquals(isDeliveryShow("opened"), true);
   assertEquals(isDeliveryShow("lines"), true);
@@ -200,7 +201,7 @@ Deno.test("each figure opens the metric that lists exactly what it counts", () =
   assertEquals(SHOW_METRIC.merged, "prs.changedLines");
 });
 
-Deno.test("a duration reads in the two units that matter and never as 0", () => {
+test("a duration reads in the two units that matter and never as 0", () => {
   assertEquals(durationWords(0).key, "delivery.duration.none");
   assertEquals(durationWords(0.001).key, "delivery.duration.lessThanMinute");
   assertEquals(durationWords(0.5), {
@@ -241,7 +242,7 @@ const taskSeries = (
     },
   }) as unknown as MetricSeries;
 
-Deno.test("the time bar adds up to its total, with Not accounted for last and Blocked never a part", () => {
+test("the time bar adds up to its total, with Not accounted for last and Blocked never a part", () => {
   const lead = leadTimeOf(taskSeries([
     share("agentWorking", 6),
     share("queue", 2),
@@ -263,7 +264,7 @@ Deno.test("the time bar adds up to its total, with Not accounted for last and Bl
   assertEquals([lead.count, lead.median, lead.p90], [5, 4, 9]);
 });
 
-Deno.test("a part with no time is absent, and a known Blocked becomes a part", () => {
+test("a part with no time is absent, and a known Blocked becomes a part", () => {
   const lead = leadTimeOf(taskSeries([
     share("agentWorking", 3),
     share("queue", 0),
@@ -278,7 +279,7 @@ Deno.test("a part with no time is absent, and a known Blocked becomes a part", (
   assertEquals(lead.runCount, 3);
 });
 
-Deno.test("no tasks delivered means no lead-time summary, never a bar of zeros", () => {
+test("no tasks delivered means no lead-time summary, never a bar of zeros", () => {
   assertEquals(leadTimeOf(undefined), null);
   assertEquals(
     leadTimeOf(taskSeries([share("agentWorking", 0)], [0, 0])),
@@ -287,7 +288,7 @@ Deno.test("no tasks delivered means no lead-time summary, never a bar of zeros",
   assertEquals(leadTimeOf(taskSeries([], [0, 2]))!.point, "run");
 });
 
-Deno.test("the rule line names the definitions version only when one is served", () => {
+test("the rule line names the definitions version only when one is served", () => {
   assertEquals(ruleKey("merged", "3"), "delivery.records.rule.merged");
   assertEquals(ruleKey("tasks", "3"), "delivery.records.rule.tasks");
   assertEquals(
@@ -300,7 +301,7 @@ Deno.test("the rule line names the definitions version only when one is served",
   );
 });
 
-Deno.test("a chart breaks its line where nothing was measured and names the gaps", () => {
+test("a chart breaks its line where nothing was measured and names the gaps", () => {
   const points = [
     { at: "2026-11-01T00:00:00.000Z", value: 3 },
     { at: "2026-11-02T00:00:00.000Z", value: 5 },
@@ -321,7 +322,7 @@ Deno.test("a chart breaks its line where nothing was measured and names the gaps
   assertEquals(chartGaps([]).length, 0);
 });
 
-Deno.test("chart gaps count the actual days in partial weekly buckets", () => {
+test("chart gaps count the actual days in partial weekly buckets", () => {
   const points = [
     { at: "2026-01-01T00:00:00.000Z", value: null },
     { at: "2026-01-08T00:00:00.000Z", value: null },
@@ -334,7 +335,7 @@ Deno.test("chart gaps count the actual days in partial weekly buckets", () => {
   );
 });
 
-Deno.test("size and quality sums the counted lines and carries what could not be counted", () => {
+test("size and quality sums the counted lines and carries what could not be counted", () => {
   const lines = series({
     name: "prs.changedLines",
     points: [
@@ -351,7 +352,7 @@ Deno.test("size and quality sums the counted lines and carries what could not be
   });
 });
 
-Deno.test("size and quality is unknown, not zero, for a series that was never read", () => {
+test("size and quality is unknown, not zero, for a series that was never read", () => {
   assertEquals(sizeAndQualityOf(undefined), { lines: null, uncounted: 0 });
   assertEquals(
     sizeAndQualityOf(series({ completeness: "unknown", sampleCount: 0 })),

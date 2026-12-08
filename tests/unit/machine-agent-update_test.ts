@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   agentRows,
   type ComponentFacts,
@@ -41,7 +42,7 @@ const operation = (phase: string, result: unknown = null) =>
     createdAt: "2026-11-28T10:00:00.000Z",
   } as never);
 
-Deno.test("a report names the key an update is sent under and who installed it", () => {
+test("a report names the key an update is sent under and who installed it", () => {
   const detected = row().detected!;
   assertEquals(detected.updateKey, "harness.claude");
   assertEquals(detected.agentKey, "claude_code");
@@ -49,7 +50,7 @@ Deno.test("a report names the key an update is sent under and who installed it",
   assertEquals(row({ installOwner: "bakery" }).detected!.external, false);
 });
 
-Deno.test("an operation on the agent's component decides the update state", () => {
+test("an operation on the agent's component decides the update state", () => {
   const agent = row();
   assertEquals(agentUpdate(agent, null), { kind: "none" });
   assertEquals(agentUpdate(agent, operation("waiting_for_idle")), {
@@ -63,12 +64,12 @@ Deno.test("an operation on the agent's component decides the update state", () =
   assertEquals(agentUpdate(agent, operation("succeeded")), { kind: "none" });
 });
 
-Deno.test("an operation on another component leaves the agent alone", () => {
+test("an operation on another component leaves the agent alone", () => {
   const other = { ...operation("applying"), name: "worker" } as OperationCard;
   assertEquals(agentUpdate(row(), other), { kind: "none" });
 });
 
-Deno.test("a failed update keeps its reason, its diagnostic and its target", () => {
+test("a failed update keeps its reason, its diagnostic and its target", () => {
   const failed = (reason: string, diagnostic?: string) =>
     agentUpdate(row(), operation("failed", { reason, diagnostic }));
   assertEquals(failed("update_failed", " disk full "), {
@@ -95,7 +96,7 @@ Deno.test("a failed update keeps its reason, its diagnostic and its target", () 
   });
 });
 
-Deno.test("an update that waited too long reads as busy", () => {
+test("an update that waited too long reads as busy", () => {
   assertEquals(
     agentUpdate(
       row(),
@@ -111,7 +112,7 @@ Deno.test("an update that waited too long reads as busy", () => {
   );
 });
 
-Deno.test("the badge follows the update, and nothing else changes it", () => {
+test("the badge follows the update, and nothing else changes it", () => {
   const agent = row();
   assertEquals(agentStatus(agent), "updateAvailable");
   assertEquals(
@@ -128,7 +129,7 @@ Deno.test("the badge follows the update, and nothing else changes it", () => {
   assertEquals(agentStatus(row({ support: "unsupported" })), "unsupported");
 });
 
-Deno.test("Try again aims at the version that failed, Update at the newest", () => {
+test("Try again aims at the version that failed, Update at the newest", () => {
   const agent = row({ availableVersion: "2.3.0" });
   assertEquals(updateTarget(agent, { kind: "none" }), "2.3.0");
   assertEquals(

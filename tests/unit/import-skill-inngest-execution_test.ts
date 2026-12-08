@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { readInngestRuntimeConfig } from "@bakery/config";
 import type { PgDatabase } from "@bakery/persistence";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -44,7 +45,7 @@ const skillFileStore = {
   readRange: () => Promise.resolve(new Uint8Array()),
 } satisfies SkillFileStoreOperations;
 
-Deno.test("default Inngest registration keeps workflow and budget recovery handlers and adds the import handlers and the automation clock", () => {
+test("default Inngest registration keeps workflow and budget recovery handlers and adds the import handlers and the automation clock", () => {
   const captured: CapturedFunction[] = [];
   const config = readInngestRuntimeConfig({
     BAKERY_ENV: "test",
@@ -113,7 +114,7 @@ Deno.test("default Inngest registration keeps workflow and budget recovery handl
   assertEquals(captured[16].config.concurrency, [{ limit: 1 }]);
 });
 
-Deno.test("import workflow accepts only the import event payload and stores no bytes in step output", async () => {
+test("import workflow accepts only the import event payload and stores no bytes in step output", async () => {
   const captured: CapturedFunction[] = [];
   const runId = "22222222-2222-4222-8222-222222222222";
   const calls: string[] = [];
@@ -159,7 +160,7 @@ Deno.test("import workflow accepts only the import event payload and stores no b
   });
 });
 
-Deno.test("import workflow marks deterministic source and authority faults non-retriable inside the step", async () => {
+test("import workflow marks deterministic source and authority faults non-retriable inside the step", async () => {
   const captured: CapturedFunction[] = [];
   const runId = "55555555-5555-4555-8555-555555555555";
   createSkillImportWorkflow({
@@ -193,7 +194,7 @@ Deno.test("import workflow marks deterministic source and authority faults non-r
   );
 });
 
-Deno.test("import recovery rearms only import runs with generation-bound events", async () => {
+test("import recovery rearms only import runs with generation-bound events", async () => {
   const captured: CapturedFunction[] = [];
   const runId = "44444444-4444-4444-8444-444444444444";
   createSkillImportRecovery({

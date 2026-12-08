@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "files": ["src/eslint-plugin.ts", "src/run-plugin.ts"]
+}

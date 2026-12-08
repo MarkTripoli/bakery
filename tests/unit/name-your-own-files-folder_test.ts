@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   isOwnFolder,
   kindText,
@@ -7,7 +8,7 @@ import {
 import { stepTitle } from "../../apps/web/src/pages/task-timeline.ts";
 import type { Translator } from "@bakery/i18n";
 
-Deno.test("only a person's own top folder is named as theirs, however the server parents it (#446)", () => {
+test("only a person's own top folder is named as theirs, however the server parents it (#446)", () => {
   const personal = (path: string, kind: "folder" | "file" = "folder") =>
     isOwnFolder({ path, kind, policy: "personal" });
   assertEquals(personal("/users/4f5170e2-d899-442f-ac73-5a4a5c1f5ebd"), true);
@@ -20,7 +21,7 @@ Deno.test("only a person's own top folder is named as theirs, however the server
   );
 });
 
-Deno.test("a search hit's folder reads as the breadcrumb does, never as a person's id (#446)", () => {
+test("a search hit's folder reads as the breadcrumb does, never as a person's id (#446)", () => {
   const place = (path: string, folderNames: string[]) =>
     searchPlace({ path, folderNames }, (key) => key);
   const person = "4f5170e2-d899-442f-ac73-5a4a5c1f5ebd";
@@ -44,7 +45,7 @@ Deno.test("a search hit's folder reads as the breadcrumb does, never as a person
   assertEquals(place("/notes.txt", []), "files.breadcrumb.root");
 });
 
-Deno.test("a run's output folders in a search hit read as the folder list and the run page do (#446)", () => {
+test("a run's output folders in a search hit read as the folder list and the run page do (#446)", () => {
   const t: Translator = (key, values) =>
     values === undefined ? key : `${key}${JSON.stringify(values)}`;
   const stepKey = "files@2.fixes@3.repair";
@@ -95,7 +96,7 @@ Deno.test("a run's output folders in a search hit read as the folder list and th
   );
 });
 
-Deno.test("a stored kind reads as a label, never as its stored id (#446)", () => {
+test("a stored kind reads as a label, never as its stored id (#446)", () => {
   const read = (kind: string) => kindText(kind, (key) => key);
   assertEquals(read("attachment"), "files.kind.artifact.attachment");
   assertEquals(read("workflow"), "files.library.kind.workflow");

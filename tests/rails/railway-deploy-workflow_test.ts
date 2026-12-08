@@ -1,13 +1,15 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { parseDeployConfig } from "../../scripts/deploy/railway-deploy.ts";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const read = (path: string): Promise<string> =>
-  Deno.readTextFile(`${root}${path}`);
+  readFile(`${root}${path}`, "utf8");
 
 const workflowPath = ".github/workflows/deploy-qa.yml";
 
-Deno.test("deploy-qa runs only after green main CI or a main dispatch, serialised and bounded", async () => {
+test("deploy-qa runs only after green main CI or a main dispatch, serialised and bounded", async () => {
   const workflow = await read(workflowPath);
   assertMatch(
     workflow,
@@ -37,7 +39,7 @@ Deno.test("deploy-qa runs only after green main CI or a main dispatch, serialise
 // The job timeout and the script's own cap are two numbers that have to agree:
 // if the job dies first, the rollout is killed mid-poll and reports nothing,
 // which is how a deploy failure becomes invisible.
-Deno.test("the job timeout outlasts the script's own rollout cap", async () => {
+test("the job timeout outlasts the script's own rollout cap", async () => {
   const workflow = await read(workflowPath);
   const declared = workflow.match(/timeout-minutes: (\d+)\b/);
   assert(declared, "deploy-qa must declare timeout-minutes");
@@ -61,7 +63,7 @@ Deno.test("the job timeout outlasts the script's own rollout cap", async () => {
   );
 });
 
-Deno.test("deploy-qa is read-only and takes one secret, the project token", async () => {
+test("deploy-qa is read-only and takes one secret, the project token", async () => {
   const workflow = await read(workflowPath);
   assertMatch(workflow, /^permissions:\n {2}contents: read\n/m);
   assert(!/:\s*write\b/.test(workflow));
@@ -75,7 +77,7 @@ Deno.test("deploy-qa is read-only and takes one secret, the project token", asyn
   assert(!/\$\{\{\s*github\.event\./.test(runBlocks));
 });
 
-Deno.test("deploy-qa pins actions by commit and the Railway CLI by checksum", async () => {
+test("deploy-qa pins actions by commit and the Railway CLI by checksum", async () => {
   const workflow = await read(workflowPath);
   for (const match of workflow.matchAll(/uses: ([^\s@]+)@(\S+)/g)) {
     assertMatch(match[2], /^[0-9a-f]{40}$/, `${match[1]} must be pinned`);
@@ -91,7 +93,7 @@ Deno.test("deploy-qa pins actions by commit and the Railway CLI by checksum", as
   );
 });
 
-Deno.test("deploy-qa supplies the script every environment variable it reads and grants it only process spawning and reading the checkout", async () => {
+test("deploy-qa supplies the script every environment variable it reads and grants it only process spawning and reading the checkout", async () => {
   const workflow = await read(workflowPath);
   const script = await read("scripts/deploy/railway-deploy.ts");
   const deployStep = workflow.slice(
@@ -125,7 +127,7 @@ Deno.test("deploy-qa supplies the script every environment variable it reads and
   }
 });
 
-Deno.test("deploy-qa skips a candidate that predates the deploy script instead of failing", async () => {
+test("deploy-qa skips a candidate that predates the deploy script instead of failing", async () => {
   const workflow = await read(workflowPath);
   // The check runs right after checkout and before anything that needs the script.
   const check = workflow.indexOf("id: script");

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   fields,
   relatedIssue,
@@ -58,7 +59,7 @@ const pr = [
 const head = "a".repeat(40);
 const base = "b".repeat(40);
 
-Deno.test("authoring accepts canonical forms, established inline fields and focused show-me views", () => {
+test("authoring accepts canonical forms, established inline fields and focused show-me views", () => {
   assertEquals(validateDescription("issue", work), []);
   assertEquals(
     validateDescription("issue", work.replaceAll("## ", "### ")),
@@ -88,7 +89,7 @@ Deno.test("authoring accepts canonical forms, established inline fields and focu
   );
 });
 
-Deno.test("authoring rejects missing, duplicated, reordered and hidden fields", () => {
+test("authoring rejects missing, duplicated, reordered and hidden fields", () => {
   for (const field of fields.issue) {
     const without = work.replace("## " + field, "## Unrelated section");
     assert(
@@ -129,7 +130,7 @@ Deno.test("authoring rejects missing, duplicated, reordered and hidden fields", 
   );
 });
 
-Deno.test("authoring rejects empty scaffold and checks concrete content shape", () => {
+test("authoring rejects empty scaffold and checks concrete content shape", () => {
   for (
     const value of [
       "",
@@ -228,7 +229,7 @@ Deno.test("authoring rejects empty scaffold and checks concrete content shape", 
   );
 });
 
-Deno.test("authoring preserves literal code delimiters and ignores raw HTML code blocks", () => {
+test("authoring preserves literal code delimiters and ignores raw HTML code blocks", () => {
   assertEquals(
     validateDescription(
       "issue",
@@ -337,7 +338,7 @@ function fixture() {
   return { data, api, writes };
 }
 
-Deno.test("live admission check is read-only and rejects concurrent metadata changes", async () => {
+test("live admission check is read-only and rejects concurrent metadata changes", async () => {
   const f = fixture();
   const checked = await checkLive(f.api, "pr", 170);
   assertEquals(checked.ok, true);
@@ -352,7 +353,7 @@ Deno.test("live admission check is read-only and rejects concurrent metadata cha
   assertEquals(f.writes, []);
 });
 
-Deno.test("read-only policy refuses invalid issue, moved PR head, and missing owner", async () => {
+test("read-only policy refuses invalid issue, moved PR head, and missing owner", async () => {
   const f = fixture();
   f.data.work.body = "TODO";
   assertEquals((await checkLive(f.api, "issue", 169)).ok, false);
@@ -378,7 +379,7 @@ Deno.test("read-only policy refuses invalid issue, moved PR head, and missing ow
   assertEquals(f.writes, []);
 });
 
-Deno.test("authoring keeps PR descriptions short and asks for risk, decisions and evidence", () => {
+test("authoring keeps PR descriptions short and asks for risk, decisions and evidence", () => {
   const has = (body: string, text: string) =>
     validateDescription("pr", body).some((e) => e.includes(text));
   assertEquals(
@@ -493,7 +494,7 @@ Deno.test("authoring keeps PR descriptions short and asks for risk, decisions an
   );
 });
 
-Deno.test("review verdicts are short: verdict, head, severity-tagged findings", () => {
+test("review verdicts are short: verdict, head, severity-tagged findings", () => {
   const review = [
     "Verdict: Changes requested",
     "Head: `90b2092d`",
@@ -523,7 +524,7 @@ Deno.test("review verdicts are short: verdict, head, severity-tagged findings", 
   );
 });
 
-Deno.test("Evidence refuses routine checks but accepts a test file named format", () => {
+test("Evidence refuses routine checks but accepts a test file named format", () => {
   // Owner rule: Evidence is UI screenshots or recordings and the new tests.
   // Routine checks belong to CI, so a table of green ticks proves nothing.
   const withEvidence = (evidence: string) =>
@@ -556,7 +557,7 @@ Deno.test("Evidence refuses routine checks but accepts a test file named format"
   );
 });
 
-Deno.test("a bullet inside a fenced block is quoted code, not a finding", () => {
+test("a bullet inside a fenced block is quoted code, not a finding", () => {
   // The reviewer's repro: a block pasted to show the bug, whose lines start
   // with "- " and carry no severity tag. Counting them as findings failed the
   // severity and 25-word rules on lines that were never findings.
@@ -575,7 +576,7 @@ Deno.test("a bullet inside a fenced block is quoted code, not a finding", () => 
   assertEquals(validateReview(review), []);
 });
 
-Deno.test("the verification checklist gates the merge until every box is resolved", () => {
+test("the verification checklist gates the merge until every box is resolved", () => {
   const errs = (body: string) => validateDescription("pr", body).join(" ");
   assertEquals(validateDescription("pr", pr), []);
   assert(
@@ -593,7 +594,7 @@ Deno.test("the verification checklist gates the merge until every box is resolve
   );
 });
 
-Deno.test("one ticked verification line cannot satisfy every item", () => {
+test("one ticked verification line cannot satisfy every item", () => {
   const errs = (body: string) => validateDescription("pr", body).join(" ");
   // All four phrases stuffed into the Backend line, the other three lines
   // removed: the stuffed line resolves only its own item.
@@ -627,7 +628,7 @@ Deno.test("one ticked verification line cannot satisfy every item", () => {
 // The three shapes qa-qa probed on the merged #536 validator. Each passed
 // when it should have failed: the gate said "resolved" for a line that had
 // not decided anything. They are kept as the red-proofs for the hardening.
-Deno.test("a ticked box and an N/A on the same line is not a resolution", () => {
+test("a ticked box and an N/A on the same line is not a resolution", () => {
   const errs = (body: string) => validateDescription("pr", body).join(" ");
   // Both answers at once: the reviewer has not decided, and the old check
   // accepted it because it tested "ticked OR N/A" instead of exactly one.
@@ -653,7 +654,7 @@ Deno.test("a ticked box and an N/A on the same line is not a resolution", () => 
   assertEquals(validateDescription("pr", pr), []);
 });
 
-Deno.test("a ticked box with no claim is not a resolution", () => {
+test("a ticked box with no claim is not a resolution", () => {
   const errs = (body: string) => validateDescription("pr", body).join(" ");
   // A bare tick claims nothing. The old check only asked whether the box was
   // ticked, so an empty claim gated the merge.
@@ -679,7 +680,7 @@ Deno.test("a ticked box with no claim is not a resolution", () => {
   );
 });
 
-Deno.test("a duplicated verification item is an unresolved edit", () => {
+test("a duplicated verification item is an unresolved edit", () => {
   const errs = (body: string) => validateDescription("pr", body).join(" ");
   // Two lines for one item: the reader cannot tell which is the answer, and
   // a ticked duplicate beside an open one would gate on the tick.
@@ -695,7 +696,7 @@ Deno.test("a duplicated verification item is an unresolved edit", () => {
   assertEquals(validateDescription("pr", pr), []);
 });
 
-Deno.test("N/A cannot stand in for work that has not happened yet", () => {
+test("N/A cannot stand in for work that has not happened yet", () => {
   const body = pr.replace(
     /- \[x\] UI verified[^\n]*/,
     "- [ ] UI verified (design-ux): N/A: not yet signed off.",
@@ -716,7 +717,7 @@ Deno.test("N/A cannot stand in for work that has not happened yet", () => {
 });
 
 /** #780: a verification line nobody has ticked is pending, never a failed check. */
-Deno.test("an unticked verification line passes the check and is reported as pending", async () => {
+test("an unticked verification line passes the check and is reported as pending", async () => {
   const f = fixture();
   f.data.pull.body = pr.replace("- [x] UI verified", "- [ ] UI verified");
   const checked = await checkLive(f.api, "pr", 170);
@@ -727,7 +728,7 @@ Deno.test("an unticked verification line passes the check and is reported as pen
   assertEquals(f.writes, [], "the check itself writes nothing");
 });
 
-Deno.test("every line ticked or N/A at the head leaves nothing open, and a new head opens the old ticks again", async () => {
+test("every line ticked or N/A at the head leaves nothing open, and a new head opens the old ticks again", async () => {
   const f = fixture();
   const checked = await checkLive(f.api, "pr", 170);
   // The workflow runs the `verification` job only when this list is empty.
@@ -740,7 +741,7 @@ Deno.test("every line ticked or N/A at the head leaves nothing open, and a new h
   assertEquals(moved.pending.length, 3);
 });
 
-Deno.test("a broken body still fails the check with the message the validator prints", async () => {
+test("a broken body still fails the check with the message the validator prints", async () => {
   const f = fixture();
   const broken = pr.replace(
     "- New test `authoring_test.ts`: rejects a PR body over 300 words.",
@@ -755,7 +756,7 @@ Deno.test("a broken body still fails the check with the message the validator pr
   assertEquals(checked.pending, direct.pending);
 });
 
-Deno.test("a Head: line under the metadata line is not part of the Walkthrough", () => {
+test("a Head: line under the metadata line is not part of the Walkthrough", () => {
   const withHead = pr.replace(
     "Walkthrough: not requested\n",
     "Walkthrough: not requested\nHead: `" + head + "`\n",
@@ -782,7 +783,7 @@ Deno.test("a Head: line under the metadata line is not part of the Walkthrough",
   );
 });
 
-Deno.test("a tick at an older head is pending again, so a later edit cannot turn verification green", async () => {
+test("a tick at an older head is pending again, so a later edit cannot turn verification green", async () => {
   // Ticked at the head: nothing stale.
   assertEquals(staleVerification(pr, head), []);
   // The branch moved on: every tick now names code that is gone.
@@ -812,7 +813,7 @@ Deno.test("a tick at an older head is pending again, so a later edit cannot turn
   assertEquals(checked.pending.length, 3);
 });
 
-Deno.test("format errors and pending lines are split by one rule", () => {
+test("format errors and pending lines are split by one rule", () => {
   const split = splitMessages([
     'Verification pending: "backend verified" is not ticked or marked N/A: <reason>.',
     "The description is too long.",

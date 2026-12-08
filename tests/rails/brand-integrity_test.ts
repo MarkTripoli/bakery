@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -58,7 +59,7 @@ type Credits = {
 
 const credits = JSON.parse(await text("assets/brand/credits.json")) as Credits;
 
-Deno.test("every generated brand image records how it was made", async () => {
+test("every generated brand image records how it was made", async () => {
   assert(credits.images.length > 0, "credits.json lists no images");
   for (const image of credits.images) {
     for (const field of ["tool", "model", "generationId", "prompt"] as const) {
@@ -76,7 +77,7 @@ Deno.test("every generated brand image records how it was made", async () => {
   }
 });
 
-Deno.test("the images made before records were kept are identified by their bytes", async () => {
+test("the images made before records were kept are identified by their bytes", async () => {
   const legacy = credits.legacy.images;
   assertEquals(legacy.map((image) => image.file).sort(), [
     "assets/brand/bakery-favicon-master.png",
@@ -98,7 +99,7 @@ Deno.test("the images made before records were kept are identified by their byte
   }
 });
 
-Deno.test("every shipped brand file is credited and every credit matches a file", async () => {
+test("every shipped brand file is credited and every credit matches a file", async () => {
   const shipped = [
     ...(await Promise.all(
       ["logo", "favicon", "social", "scenes"].map((dir) =>
@@ -120,7 +121,7 @@ Deno.test("every shipped brand file is credited and every credit matches a file"
   assertEquals(dangling, [], "credits that match no file");
 });
 
-Deno.test("the web app serves the brand favicons byte for byte", async () => {
+test("the web app serves the brand favicons byte for byte", async () => {
   const served = (await walk("apps/web/public")).filter((file) =>
     !file.endsWith(".js")
   );
@@ -165,7 +166,7 @@ Deno.test("the web app serves the brand favicons byte for byte", async () => {
   }
 });
 
-Deno.test("variants.json names only files that exist and sizes every SVG", async () => {
+test("variants.json names only files that exist and sizes every SVG", async () => {
   const variants = JSON.parse(
     await text("assets/brand/logo/variants.json"),
   ) as {
@@ -201,7 +202,7 @@ Deno.test("variants.json names only files that exist and sizes every SVG", async
   }
 });
 
-Deno.test("the logo SVGs are plain, scalable art", async () => {
+test("the logo SVGs are plain, scalable art", async () => {
   const svgs = [
     ...(await Promise.all(
       ["mark", "lockup", "wordmark"].map((dir) =>

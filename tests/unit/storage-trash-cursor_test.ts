@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   decodeCursor,
   encodeCursor,
@@ -6,7 +7,7 @@ import {
 
 // The trash list pages by deletion time; a second page needs its ordering to
 // be one the cursor binding accepts.
-Deno.test("the trash list's cursor round-trips", async () => {
+test("the trash list's cursor round-trips", async () => {
   const binding = {
     action: "storageTrash.list",
     principalId: "00000000-0000-4000-8000-000000000001",

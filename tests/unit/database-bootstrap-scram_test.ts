@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   assertUriSafePassword,
   BootstrapError,
@@ -25,7 +31,7 @@ function bytes(base64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
 }
 
-Deno.test("scramVerifier reproduces the RFC 7677 keys for a fixed salt", async () => {
+test("scramVerifier reproduces the RFC 7677 keys for a fixed salt", async () => {
   const verifier = await scramVerifier("pencil", {
     salt: bytes(RFC_SALT_B64),
     iterations: 4096,
@@ -55,7 +61,7 @@ Deno.test("scramVerifier reproduces the RFC 7677 keys for a fixed salt", async (
   assertEquals(btoa(String.fromCharCode(...signature)), RFC_SERVER_SIGNATURE);
 });
 
-Deno.test("scramVerifier defaults to 4096 iterations and a fresh 16 byte salt", async () => {
+test("scramVerifier defaults to 4096 iterations and a fresh 16 byte salt", async () => {
   const first = parseScramVerifier(await scramVerifier("pencil"));
   const second = parseScramVerifier(await scramVerifier("pencil"));
   assert(first && second);
@@ -64,7 +70,7 @@ Deno.test("scramVerifier defaults to 4096 iterations and a fresh 16 byte salt", 
   assert(first.salt !== second.salt);
 });
 
-Deno.test("scramVerifierMatches recomputes with the stored salt and iterations", async () => {
+test("scramVerifierMatches recomputes with the stored salt and iterations", async () => {
   const stored = await scramVerifier("correct-horse", { iterations: 4096 });
   assert(await scramVerifierMatches("correct-horse", stored));
   assert(!await scramVerifierMatches("correct-horsf", stored));
@@ -86,7 +92,7 @@ Deno.test("scramVerifierMatches recomputes with the stored salt and iterations",
   }
 });
 
-Deno.test("scramVerifier rejects a non-positive iteration count", async () => {
+test("scramVerifier rejects a non-positive iteration count", async () => {
   await assertRejects(
     () => scramVerifier("pencil", { iterations: 0 }),
     BootstrapError,
@@ -94,7 +100,7 @@ Deno.test("scramVerifier rejects a non-positive iteration count", async () => {
   );
 });
 
-Deno.test("assertUriSafePassword accepts URI-safe passwords only", () => {
+test("assertUriSafePassword accepts URI-safe passwords only", () => {
   assertEquals(assertUriSafePassword("Aa0._~-"), "Aa0._~-");
   for (
     const bad of [undefined, "", "a b", "a/b", "a@b", "a:b", "a%41", "a'b"]
@@ -162,7 +168,7 @@ function assertNoPlaintext(statements: readonly BootstrapStatement[]) {
   }
 }
 
-Deno.test("buildBootstrapStatements creates everything from nothing with verifiers only", async () => {
+test("buildBootstrapStatements creates everything from nothing with verifiers only", async () => {
   const statements = buildBootstrapStatements({
     names: DEFAULT_BOOTSTRAP_NAMES,
     verifiers: await verifiers(),
@@ -193,7 +199,7 @@ Deno.test("buildBootstrapStatements creates everything from nothing with verifie
   assertNoPlaintext(statements);
 });
 
-Deno.test("buildBootstrapStatements alters only differing attributes and stale passwords", async () => {
+test("buildBootstrapStatements alters only differing attributes and stale passwords", async () => {
   const statements = buildBootstrapStatements({
     names: DEFAULT_BOOTSTRAP_NAMES,
     verifiers: await verifiers(),
@@ -229,7 +235,7 @@ Deno.test("buildBootstrapStatements alters only differing attributes and stale p
   assertNoPlaintext(statements);
 });
 
-Deno.test("buildBootstrapStatements is empty when everything is current", async () => {
+test("buildBootstrapStatements is empty when everything is current", async () => {
   const statements = buildBootstrapStatements({
     names: DEFAULT_BOOTSTRAP_NAMES,
     verifiers: await verifiers(),
@@ -239,7 +245,7 @@ Deno.test("buildBootstrapStatements is empty when everything is current", async 
   assertNoPlaintext(statements);
 });
 
-Deno.test("buildBootstrapStatements leaves CONNECT to a drain in progress", async () => {
+test("buildBootstrapStatements leaves CONNECT to a drain in progress", async () => {
   const statements = buildBootstrapStatements({
     names: DEFAULT_BOOTSTRAP_NAMES,
     verifiers: await verifiers(),
@@ -251,7 +257,7 @@ Deno.test("buildBootstrapStatements leaves CONNECT to a drain in progress", asyn
   assertEquals(statements, []);
 });
 
-Deno.test("buildBootstrapStatements refuses a bakery_app with role memberships", () => {
+test("buildBootstrapStatements refuses a bakery_app with role memberships", () => {
   assertThrows(
     () =>
       buildBootstrapStatements({
@@ -268,7 +274,7 @@ Deno.test("buildBootstrapStatements refuses a bakery_app with role memberships",
   );
 });
 
-Deno.test("buildBootstrapStatements rejects unsafe or duplicate names", () => {
+test("buildBootstrapStatements rejects unsafe or duplicate names", () => {
   const input = {
     verifiers: { owner: "x", app: "x", inngest: "x" },
     observation: observation(),

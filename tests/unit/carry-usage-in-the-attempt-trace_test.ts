@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { usageAttributes } from "../../apps/server/src/modules/execution/telemetry.ts";
 import { createServerTelemetry } from "../../apps/server/src/platform/telemetry.ts";
 import { measurementsOf } from "../../apps/server/src/platform/telemetry-destinations/index.ts";
@@ -10,7 +11,7 @@ import { measurementsOf } from "../../apps/server/src/platform/telemetry-destina
 
 const ATTEMPT = "22222222-2222-4222-8222-222222222222";
 
-Deno.test("a settled receipt becomes token counts, how they were measured and the route", () => {
+test("a settled receipt becomes token counts, how they were measured and the route", () => {
   assertEquals(
     usageAttributes({
       inputTokens: "1500000",
@@ -27,7 +28,7 @@ Deno.test("a settled receipt becomes token counts, how they were measured and th
   );
 });
 
-Deno.test("a token count that is missing or not a safe whole number is left out, never guessed", () => {
+test("a token count that is missing or not a safe whole number is left out, never guessed", () => {
   const attributes = usageAttributes({
     inputTokens: null,
     outputTokens: "99999999999999999999",
@@ -49,7 +50,7 @@ Deno.test("a token count that is missing or not a safe whole number is left out,
   );
 });
 
-Deno.test("the telemetry keeps the usage fields and drops what is not a count or a listed word", async () => {
+test("the telemetry keeps the usage fields and drops what is not a count or a listed word", async () => {
   const sent: { attributes: Record<string, unknown> }[] = [];
   const telemetry = createServerTelemetry({
     send: (batch) => {
@@ -88,7 +89,7 @@ Deno.test("the telemetry keeps the usage fields and drops what is not a count or
   assert(!JSON.stringify(sent).includes("sk-live-canary"));
 });
 
-Deno.test("a destination that takes results gets the usage span; cost is still not a kind it can take", () => {
+test("a destination that takes results gets the usage span; cost is still not a kind it can take", () => {
   assertEquals(
     measurementsOf({
       kind: "event",

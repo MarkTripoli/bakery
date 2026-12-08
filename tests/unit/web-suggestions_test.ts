@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt/base64";
 import type { DraftSuggestionResponse } from "../../apps/web/src/api/client.ts";
 import {
@@ -34,7 +35,7 @@ const make = (id: string, over: Record<string, unknown> = {}) =>
     ...over,
   }) as unknown as DraftSuggestionResponse;
 
-Deno.test("a suggestion's range is found through its cursors, and follows edits before it", () => {
+test("a suggestion's range is found through its cursors, and follows edits before it", () => {
   const { doc, text, cursors } = world();
   const mine = cursors(6, 11);
   assertEquals(suggestionRange(doc, mine), { from: 6, to: 11 });
@@ -43,7 +44,7 @@ Deno.test("a suggestion's range is found through its cursors, and follows edits 
   assertEquals(suggestionRange(doc, mine), { from: 9, to: 14 });
 });
 
-Deno.test("a cursor the document cannot read is not a range", () => {
+test("a cursor the document cannot read is not a range", () => {
   const { doc } = world();
   assertEquals(
     suggestionRange(doc, { startCursor: "not base64 !", endCursor: "AAAA" }),
@@ -51,7 +52,7 @@ Deno.test("a cursor the document cannot read is not a range", () => {
   );
 });
 
-Deno.test("suggestions come in document order, unplaceable ones last", () => {
+test("suggestions come in document order, unplaceable ones last", () => {
   const { doc, cursors } = world();
   const a = make("a", cursors(12, 15));
   const b = make("b", cursors(0, 5));
@@ -63,7 +64,7 @@ Deno.test("suggestions come in document order, unplaceable ones last", () => {
   ]);
 });
 
-Deno.test("only waiting, no-longer-fitting and unknown suggestions are listed", () => {
+test("only waiting, no-longer-fitting and unknown suggestions are listed", () => {
   const states = [
     "waiting",
     "accepted",
@@ -81,7 +82,7 @@ Deno.test("only waiting, no-longer-fitting and unknown suggestions are listed", 
   ]);
 });
 
-Deno.test("a change is a replace, an add or a remove", () => {
+test("a change is a replace, an add or a remove", () => {
   assertEquals(
     suggestionChange({ expectedText: "a", replacement: "b" }),
     "replace",
@@ -93,13 +94,13 @@ Deno.test("a change is a replace, an add or a remove", () => {
   );
 });
 
-Deno.test("the card look follows the state, and unknown is never shown as applied", () => {
+test("the card look follows the state, and unknown is never shown as applied", () => {
   assertEquals(cardKind({ state: "waiting" }), "default");
   assertEquals(cardKind({ state: "no_longer_fits" }), "outdated");
   assertEquals(cardKind({ state: "unknown" }), "unknown");
 });
 
-Deno.test("new suggestions are the ones not seen before", () => {
+test("new suggestions are the ones not seen before", () => {
   assertEquals(
     newSuggestionCount(new Set(["a"]), [{ id: "a" }, { id: "b" }, { id: "c" }]),
     2,

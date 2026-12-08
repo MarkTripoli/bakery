@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createPeopleTagStepRunner,
   PEOPLE_TAG_PACING,
@@ -25,7 +26,7 @@ const request = (input: Record<string, unknown>): EngineStepRequest => ({
   input,
 });
 
-Deno.test("a tag step input is refused before anything is read", async () => {
+test("a tag step input is refused before anything is read", async () => {
   const runner = createPeopleTagStepRunner({ database: unreachable });
   const person = crypto.randomUUID();
   for (
@@ -48,7 +49,7 @@ Deno.test("a tag step input is refused before anything is read", async () => {
   }
 });
 
-Deno.test("a tag step waits up to a day past its request's seven days plus the longest wait before asking next, looked at each minute", () => {
+test("a tag step waits up to a day past its request's seven days plus the longest wait before asking next, looked at each minute", () => {
   const runner = createPeopleTagStepRunner({ database: unreachable });
   assertEquals(runner.handles("people.tag"), true);
   assertEquals(runner.handles("coordination.split"), false);

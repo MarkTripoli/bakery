@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { DraftProblem } from "../../apps/web/src/pages/library/skill-draft-state.ts";
 import {
   fixFor,
@@ -27,7 +28,7 @@ const live = (text: string) => liveProblems("SKILL.md", text, null);
 const codes = (problems: readonly DraftProblem[]) =>
   problems.map((problem) => problem.code);
 
-Deno.test("a new template asks for a description first, then lists what is left to write", () => {
+test("a new template asks for a description first, then lists what is left to write", () => {
   const problems = shownProblems(
     live(skillMdTemplate("House style")),
     null,
@@ -50,7 +51,7 @@ Deno.test("a new template asks for a description first, then lists what is left 
   );
 });
 
-Deno.test("with only sections left, the status says publishing works and names the next section", () => {
+test("with only sections left, the status says publishing works and names the next section", () => {
   const text = skillMdTemplate("a").replace(
     "description:",
     "description: Does a thing.",
@@ -61,7 +62,7 @@ Deno.test("with only sections left, the status says publishing works and names t
   assertEquals(status.next?.words.values, { section: "Purpose" });
 });
 
-Deno.test("a clean file is ready, and warnings alone still publish", () => {
+test("a clean file is ready, and warnings alone still publish", () => {
   const clean = "---\nname: a\ndescription: x\n---\n\n# A\n";
   assertEquals(skillStatus(live(clean)).tone, "success");
   const warned = skillStatus(
@@ -72,7 +73,7 @@ Deno.test("a clean file is ready, and warnings alone still publish", () => {
   assertEquals(warned.next, null);
 });
 
-Deno.test("the live check replaces the server's rules for the entry file and keeps the rest", () => {
+test("the live check replaces the server's rules for the entry file and keeps the rest", () => {
   const shown = shownProblems(
     [],
     [
@@ -85,7 +86,7 @@ Deno.test("the live check replaces the server's rules for the entry file and kee
   assertEquals(codes(shown), ["license", "reference_chain"]);
 });
 
-Deno.test("errors list before warnings, and warnings before what is left to write", () => {
+test("errors list before warnings, and warnings before what is left to write", () => {
   const shown = shownProblems(
     [
       server("template_text", "SKILL.md", "todo"),
@@ -97,7 +98,7 @@ Deno.test("errors list before warnings, and warnings before what is left to writ
   assertEquals(codes(shown), ["license", "field_unknown", "template_text"]);
 });
 
-Deno.test("name and description problems belong to their field", () => {
+test("name and description problems belong to their field", () => {
   assertEquals(problemField(server("name_invalid", "SKILL.md")), "name");
   assertEquals(
     problemField(server("description_too_long", "SKILL.md")),
@@ -106,7 +107,7 @@ Deno.test("name and description problems belong to their field", () => {
   assertEquals(problemField(server("allowed_tools_list", "SKILL.md")), null);
 });
 
-Deno.test("each fixable problem has a one-press fix that clears it", () => {
+test("each fixable problem has a one-press fix that clears it", () => {
   const cases: readonly [string, string][] = [
     ["# Notes\n", "front_matter_missing"],
     ["---\nname: House Style\ndescription: x\n---\n", "name_invalid"],
@@ -129,7 +130,7 @@ Deno.test("each fixable problem has a one-press fix that clears it", () => {
   }
 });
 
-Deno.test("a problem with no mechanical fix offers none", () => {
+test("a problem with no mechanical fix offers none", () => {
   const problem = live("---\nname: a\n---\n").find((item) =>
     item.code === "description_missing"
   );

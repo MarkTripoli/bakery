@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import { declaredArtifactVersionIds } from "../../apps/server/src/modules/work/declared-input-versions.ts";
@@ -11,7 +12,7 @@ const V1 = "11111111-1111-4111-8111-111111111111";
 const V2 = "22222222-2222-4222-8222-222222222222";
 const V3 = "33333333-3333-4333-8333-333333333333";
 
-Deno.test("declared artifact versions are found at any depth and deduplicated", () => {
+test("declared artifact versions are found at any depth and deduplicated", () => {
   const inputs = {
     brief: { artifactVersionId: V1 },
     context: [
@@ -23,7 +24,7 @@ Deno.test("declared artifact versions are found at any depth and deduplicated", 
   assertEquals(declaredArtifactVersionIds(inputs), [V1, V2]);
 });
 
-Deno.test("a version key with a non-string value is not a declaration", () => {
+test("a version key with a non-string value is not a declaration", () => {
   assertEquals(
     declaredArtifactVersionIds({
       artifactVersionId: 42,
@@ -33,7 +34,7 @@ Deno.test("a version key with a non-string value is not a declaration", () => {
   );
 });
 
-Deno.test("unrelated keys never read as a declaration", () => {
+test("unrelated keys never read as a declaration", () => {
   assertEquals(
     declaredArtifactVersionIds({
       artifactId: V1,
@@ -44,7 +45,7 @@ Deno.test("unrelated keys never read as a declaration", () => {
   );
 });
 
-Deno.test("inputs with no declaration pin nothing", () => {
+test("inputs with no declaration pin nothing", () => {
   assertEquals(declaredArtifactVersionIds(undefined), []);
   assertEquals(declaredArtifactVersionIds(null), []);
   assertEquals(declaredArtifactVersionIds("plain string"), []);
@@ -84,7 +85,7 @@ const issueOf = (error: StandardError) =>
   (error.params as { issues: { code: string; message: string }[] }).issues[0];
 
 for (const status of ["staged", "refused"]) {
-  Deno.test(`a ${status} version is refused as a declared run input and pins nothing`, async () => {
+  test(`a ${status} version is refused as a declared run input and pins nothing`, async () => {
     const { transaction, pins } = versionTransaction(status);
     const error = await assertRejects(
       () =>
@@ -103,7 +104,7 @@ for (const status of ["staged", "refused"]) {
     assertEquals(pins.length, 0);
   });
 
-  Deno.test(`a storage path resolving to a ${status} version is refused and pins nothing`, async () => {
+  test(`a storage path resolving to a ${status} version is refused and pins nothing`, async () => {
     const { transaction, pins } = versionTransaction(status);
     const error = await assertRejects(
       () =>
@@ -126,7 +127,7 @@ for (const status of ["staged", "refused"]) {
   });
 }
 
-Deno.test("a current version is pinned as a declared run input", async () => {
+test("a current version is pinned as a declared run input", async () => {
   const { transaction, pins } = versionTransaction("current");
   await pinDeclaredRunInputs(transaction, {
     organizationId: V3,

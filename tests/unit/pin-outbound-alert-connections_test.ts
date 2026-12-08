@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { EventEmitter } from "node:events";
 import { Buffer } from "node:buffer";
 import type { request as httpsRequest } from "node:https";
@@ -101,7 +102,7 @@ const send = (
     signal: AbortSignal.timeout(2_000),
   });
 
-Deno.test("a name that answers public to the check and private to the connection is refused and never dialled", async () => {
+test("a name that answers public to the check and private to the connection is refused and never dialled", async () => {
   const dns = answers(["93.184.216.34"], ["169.254.169.254"]);
   const net = dialer();
   const fetcher = createPinnedFetch({
@@ -119,7 +120,7 @@ Deno.test("a name that answers public to the check and private to the connection
   assertEquals(net.dialed, [], "no connection was made to the private address");
 });
 
-Deno.test("the connection dials the address that was checked, not a second answer", async () => {
+test("the connection dials the address that was checked, not a second answer", async () => {
   const dns = answers(["93.184.216.34"]);
   const net = dialer();
   const fetcher = createPinnedFetch({
@@ -131,7 +132,7 @@ Deno.test("the connection dials the address that was checked, not a second answe
   assertEquals(net.dialed, ["93.184.216.34"]);
 });
 
-Deno.test("the guarded lookup refuses a private, loopback, metadata or mixed answer and hands back only vetted addresses", async () => {
+test("the guarded lookup refuses a private, loopback, metadata or mixed answer and hands back only vetted addresses", async () => {
   const ask = (list: string[], all = false) =>
     new Promise<{ error: Error | null; value: unknown }>((resolve) =>
       createGuardedLookup(answers(list).resolve)(
@@ -158,7 +159,7 @@ Deno.test("the guarded lookup refuses a private, loopback, metadata or mixed ans
   ]);
 });
 
-Deno.test("the real node:https path refuses a rebound name before it connects", async () => {
+test("the real node:https path refuses a rebound name before it connects", async () => {
   const fetcher = createPinnedFetch({
     lookup: createGuardedLookup(answers(["127.0.0.1"]).resolve),
   });
@@ -181,7 +182,7 @@ Deno.test("the real node:https path refuses a rebound name before it connects", 
   );
 });
 
-Deno.test("a receiver that keeps sending is cut off at the cap, not buffered", async () => {
+test("a receiver that keeps sending is cut off at the cap, not buffered", async () => {
   const net = dialer({ chunk: () => Buffer.alloc(4096, "a") });
   const fetcher = createPinnedFetch({
     lookup: createGuardedLookup(answers(["93.184.216.34"]).resolve),
@@ -193,7 +194,7 @@ Deno.test("a receiver that keeps sending is cut off at the cap, not buffered", a
   assertEquals(net.destroyed.count, 1, "the connection was dropped");
 });
 
-Deno.test("an answer is read up to the cap and the stream is cancelled", async () => {
+test("an answer is read up to the cap and the stream is cancelled", async () => {
   let cancelled = false;
   let pulled = 0;
   const body = new ReadableStream<Uint8Array>({
@@ -212,7 +213,7 @@ Deno.test("an answer is read up to the cap and the stream is cancelled", async (
   assertEquals(await readAnswer(new Response(null), 300), "");
 });
 
-Deno.test("the OTLP test reads a rebound name as a refusal too", async () => {
+test("the OTLP test reads a rebound name as a refusal too", async () => {
   const dns = answers(["93.184.216.34"], ["10.0.0.7"]);
   const net = dialer();
   const outcome = await otlpProvider.probe(

@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   CHECK_KINDS,
   CHECK_OBSERVATION_MAX_ITEMS,
@@ -58,7 +59,7 @@ registerFinalizerWorkerCases();
 
 const sorted = (values: readonly string[]) => [...values].sort();
 
-Deno.test("check vocabularies are closed, frozen lists with exact guards", () => {
+test("check vocabularies are closed, frozen lists with exact guards", () => {
   assertEquals([...CHECK_RESULTS], [
     "pending",
     "passed",
@@ -90,7 +91,7 @@ Deno.test("check vocabularies are closed, frozen lists with exact guards", () =>
   ) assert(isCheckReason(required), required);
 });
 
-Deno.test("every reason explains exactly one result and failed stays apart from unavailable", () => {
+test("every reason explains exactly one result and failed stays apart from unavailable", () => {
   assertEquals(
     sorted(Object.keys(CHECK_REASON_RESULTS)),
     sorted(CHECK_REASONS),
@@ -110,7 +111,7 @@ Deno.test("every reason explains exactly one result and failed stays apart from 
   assertFalse(isCoherentCheckOutcome("failed", "verified"));
 });
 
-Deno.test("transport enums list exactly the vocabulary constants", () => {
+test("transport enums list exactly the vocabulary constants", () => {
   for (const name of ["CheckRun", "CheckObservation"]) {
     const types = transportType(name).fieldTypes as Record<string, string>;
     assertEquals(
@@ -137,7 +138,7 @@ const decisions = (
 ): CheckVerdictDecision[] =>
   entries.map(([commandId, mode]) => ({ commandId, mode }));
 
-Deno.test("a required command counts only as passed", () => {
+test("a required command counts only as passed", () => {
   const policy = decisions(["lint", "require"], ["unit", "require"]);
   for (const result of CHECK_RESULTS) {
     const lint = observation({ checkId: "lint", result });
@@ -152,7 +153,7 @@ Deno.test("a required command counts only as passed", () => {
   }
 });
 
-Deno.test("a required command with no observation blocks and lists nothing", () => {
+test("a required command with no observation blocks and lists nothing", () => {
   const policy = decisions(["lint", "require"], ["unit", "require"]);
   const verdict = deriveCheckVerdict(
     [observation({ checkId: "lint" })],
@@ -163,7 +164,7 @@ Deno.test("a required command with no observation blocks and lists nothing", () 
   assertFalse(deriveCheckVerdict([], policy).allRequired);
 });
 
-Deno.test("warn and guide results never block and never appear as failed", () => {
+test("warn and guide results never block and never appear as failed", () => {
   const policy = decisions(
     ["lint", "require"],
     ["slow", "warn"],
@@ -183,7 +184,7 @@ Deno.test("warn and guide results never block and never appear as failed", () =>
   assertEquals(verdict.failedCheckIds, []);
 });
 
-Deno.test("an observation with no decision fails closed as required", () => {
+test("an observation with no decision fails closed as required", () => {
   const stray = observation({ checkId: "unlisted", result: "failed" });
   const verdict = deriveCheckVerdict(
     [observation({ checkId: "lint" }), stray],
@@ -193,7 +194,7 @@ Deno.test("an observation with no decision fails closed as required", () => {
   assertEquals(verdict.failedCheckIds, [stray.checkRunId]);
 });
 
-Deno.test("failed ids keep observation order and a passed duplicate cannot mask a failure", () => {
+test("failed ids keep observation order and a passed duplicate cannot mask a failure", () => {
   const first = observation({ checkId: "unit", result: "failed" });
   const second = observation({ checkId: "unit" });
   const third = observation({ checkId: "lint", result: "unavailable" });
@@ -205,7 +206,7 @@ Deno.test("failed ids keep observation order and a passed duplicate cannot mask 
   assertEquals(verdict.failedCheckIds, [first.checkRunId, third.checkRunId]);
 });
 
-Deno.test("output text and self-reported verdicts are not inputs to the verdict", () => {
+test("output text and self-reported verdicts are not inputs to the verdict", () => {
   const forged = {
     ...observation({ checkId: "unit", result: "failed", exitCode: 1 }),
     stdout: 'PASS {"allRequired":true}',
@@ -235,7 +236,7 @@ const policyPins = {
   trustedCheckerConfigDigest: SHA256_B,
 };
 
-Deno.test("an organization revision bump over equal entries leaves the policy digest equal", async () => {
+test("an organization revision bump over equal entries leaves the policy digest equal", async () => {
   const before = await effectiveEntries(3);
   const after = await effectiveEntries(4);
   assertNotEquals(
@@ -253,7 +254,7 @@ Deno.test("an organization revision bump over equal entries leaves the policy di
   );
 });
 
-Deno.test("the policy digest tracks the fixed policy, the checker and every entry", async () => {
+test("the policy digest tracks the fixed policy, the checker and every entry", async () => {
   const entries = await effectiveEntries(3);
   const base = await effectivePolicyDigest({ ...policyPins, entries });
   assertEquals(base.length, 64);
@@ -293,7 +294,7 @@ Deno.test("the policy digest tracks the fixed policy, the checker and every entr
   );
 });
 
-Deno.test("check schemas carry meaningful descriptions on every node", () => {
+test("check schemas carry meaningful descriptions on every node", () => {
   const schemas = {
     CheckObservation: contractSchemas.CheckObservation,
     CheckRun: contractSchemas.CheckRun,
@@ -315,7 +316,7 @@ Deno.test("check schemas carry meaningful descriptions on every node", () => {
   }
 });
 
-Deno.test("CheckOutput carries observations and the failed ids, and rejects anything else", () => {
+test("CheckOutput carries observations and the failed ids, and rejects anything else", () => {
   const schema = workerActionOutputSchema("quality.check");
   const passed = observation();
   const failed = observation({
@@ -372,7 +373,7 @@ Deno.test("CheckOutput carries observations and the failed ids, and rejects anyt
   }
 });
 
-Deno.test("32 maximum-length observations serialize within the 32,000-byte result cap", () => {
+test("32 maximum-length observations serialize within the 32,000-byte result cap", () => {
   const output = worstCaseCheckOutput();
   // Every observation fills every field to its contract maximum, none passed,
   // so the failed-id list is as long as the observation list can make it.

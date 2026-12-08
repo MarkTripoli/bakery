@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { presetDeclaresGates } from "../../apps/web/src/pages/library/library-state.ts";
 
-Deno.test("a preset declares gates only when its definition lists a gates input", () => {
+test("a preset declares gates only when its definition lists a gates input", () => {
   assertEquals(
     presetDeclaresGates({
       inputs: { brief: { type: "TaskBrief" }, gates: { type: "string" } },

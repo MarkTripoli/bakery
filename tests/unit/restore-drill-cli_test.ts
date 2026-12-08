@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   ApiFatal,
   ApiUnavailable,
@@ -103,7 +104,7 @@ const keep = (sent: DrillReport[]): DrillReporter["drill"] => (report) => {
   );
 };
 
-Deno.test("a passed drill prints one line with its age and time, reports it, and exits 0", async () => {
+test("a passed drill prints one line with its age and time, reports it, and exits 0", async () => {
   const [h, options] = harness(passed, keep);
   assertEquals(await main(ARGS, options), EXIT.passed);
   assertEquals(h.out, ["RESTORE_DRILL_PASSED backup=set-1 rpo=3595s rto=142s"]);
@@ -115,7 +116,7 @@ Deno.test("a passed drill prints one line with its age and time, reports it, and
   assertEquals(h.drilled[0].releaseRoot, "/opt/bakery/background");
 });
 
-Deno.test("a failed drill names the failing check and its code, is still reported, and exits 1", async () => {
+test("a failed drill names the failing check and its code, is still reported, and exits 1", async () => {
   const [h, options] = harness(failed, keep);
   assertEquals(await main(ARGS, options), EXIT.failed);
   assertEquals(h.out.length, 1);
@@ -129,7 +130,7 @@ Deno.test("a failed drill names the failing check and its code, is still reporte
   assertEquals(h.sent[0].checksFailed, ["migrations"]);
 });
 
-Deno.test("--no-report runs the drill and prints the result without touching the server", async () => {
+test("--no-report runs the drill and prints the result without touching the server", async () => {
   const [h, options] = harness(passed, keep);
   assertEquals(
     await main([...ARGS, "--no-report"], { ...options, env: {} }),
@@ -139,7 +140,7 @@ Deno.test("--no-report runs the drill and prints the result without touching the
   assertEquals(h.out.length, 1);
 });
 
-Deno.test("a network error or a 5xx is retried with the same report, up to three tries", async () => {
+test("a network error or a 5xx is retried with the same report, up to three tries", async () => {
   let tries = 0;
   const seen: string[] = [];
   const [h, options] = harness(passed, () => (report) => {
@@ -161,7 +162,7 @@ Deno.test("a network error or a 5xx is retried with the same report, up to three
   assertEquals(h.waits.length, 2);
 });
 
-Deno.test("a result that cannot be delivered after three tries exits 3 and says the drill itself passed", async () => {
+test("a result that cannot be delivered after three tries exits 3 and says the drill itself passed", async () => {
   const [h, options] = harness(
     passed,
     () => () => Promise.reject(new ApiUnavailable("status 503")),
@@ -175,7 +176,7 @@ Deno.test("a result that cannot be delivered after three tries exits 3 and says 
   assertEquals(h.out.length, 1);
 });
 
-Deno.test("a server refusal is not retried and exits 3", async () => {
+test("a server refusal is not retried and exits 3", async () => {
   let tries = 0;
   const [h, options] = harness(passed, () => () => {
     tries += 1;
@@ -186,7 +187,7 @@ Deno.test("a server refusal is not retried and exits 3", async () => {
   assert(h.log.some((line) => line.includes("drill_id_reused")));
 });
 
-Deno.test("bad arguments exit 64 before any drill runs", async () => {
+test("bad arguments exit 64 before any drill runs", async () => {
   for (
     const args of [
       [],
@@ -202,7 +203,7 @@ Deno.test("bad arguments exit 64 before any drill runs", async () => {
   }
 });
 
-Deno.test("without a usable runner credential the drill is not run at all unless --no-report is given", async () => {
+test("without a usable runner credential the drill is not run at all unless --no-report is given", async () => {
   const [h, options] = harness(passed, keep);
   const { api: _unused, ...rest } = options;
   assertEquals(
@@ -221,7 +222,7 @@ Deno.test("without a usable runner credential the drill is not run at all unless
   assertEquals(h.drilled.length, 1);
 });
 
-Deno.test("the runner's credential never appears in anything the command prints", async () => {
+test("the runner's credential never appears in anything the command prints", async () => {
   const [h, options] = harness(
     failed,
     () => () => Promise.reject(new ApiUnavailable(`bearer ${TOKEN}`)),
@@ -230,7 +231,7 @@ Deno.test("the runner's credential never appears in anything the command prints"
   for (const line of [...h.out, ...h.log]) assert(!line.includes(TOKEN), line);
 });
 
-Deno.test("a set with no cutoff prints an unknown age, not a number", async () => {
+test("a set with no cutoff prints an unknown age, not a number", async () => {
   const [h, options] = harness(
     { ...failed, cutoffAt: null, rpoSeconds: null },
     keep,
@@ -240,7 +241,7 @@ Deno.test("a set with no cutoff prints an unknown age, not a number", async () =
   assert(!h.out[0].includes("unknowns"));
 });
 
-Deno.test("--scratch-root is passed to the drill, so the wrapper and the drill agree on where it writes", async () => {
+test("--scratch-root is passed to the drill, so the wrapper and the drill agree on where it writes", async () => {
   const [h, options] = harness(passed, keep);
   await main(
     [...ARGS, "--scratch-root", "/srv/scratch", "--no-report"],

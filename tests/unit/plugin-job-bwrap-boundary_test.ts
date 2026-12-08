@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import {
   STRIP_LIMITS,
   type StripResult,
@@ -29,20 +30,20 @@ import {
 const tmpfsDirs = (args: readonly string[]) =>
   args.flatMap((arg, i) => args[i - 1] === "--tmpfs" ? [arg] : []);
 
-Deno.test("only directories the host has are hidden: a host without /media still starts", () => {
+test("only directories the host has are hidden: a host without /media still starts", () => {
   const present = new Set(["/run", "/home", "/root", "/mnt", "/var/tmp"]);
   const dirs = tmpfsDirs(boundaryArgs({ exists: (p) => present.has(p) }));
   assertEquals(dirs.includes("/media"), false);
   for (const dir of present) assertEquals(dirs.includes(dir), true, dir);
 });
 
-Deno.test("every default directory is hidden when it exists, and /tmp always", () => {
+test("every default directory is hidden when it exists, and /tmp always", () => {
   const dirs = tmpfsDirs(boundaryArgs({ exists: () => true }));
   assertEquals(dirs.includes("/tmp"), true);
   for (const dir of HIDDEN_DIRS) assertEquals(dirs.includes(dir), true, dir);
 });
 
-Deno.test("the worker's state directory is hidden too, when it exists", () => {
+test("the worker's state directory is hidden too, when it exists", () => {
   const args = boundaryArgs({
     hide: ["/var/lib/bakery-worker"],
     exists: () => true,
@@ -55,7 +56,7 @@ Deno.test("the worker's state directory is hidden too, when it exists", () => {
   assertEquals(tmpfsDirs(gone).includes("/var/lib/bakery-worker"), false);
 });
 
-Deno.test("a job inherits no environment: it is cleared and only PATH and HOME are set", () => {
+test("a job inherits no environment: it is cleared and only PATH and HOME are set", () => {
   const args = boundaryArgs({ exists: () => false });
   assertEquals(args.includes("--clearenv"), true);
   const set = args.flatMap((arg, i) => args[i - 1] === "--setenv" ? [arg] : []);
@@ -64,7 +65,7 @@ Deno.test("a job inherits no environment: it is cleared and only PATH and HOME a
   assertEquals(args.indexOf("--clearenv") < args.indexOf("--ro-bind"), true);
 });
 
-Deno.test("the code is mounted under /tmp, which the boundary creates itself", () => {
+test("the code is mounted under /tmp, which the boundary creates itself", () => {
   assertEquals(BWRAP_CODE_MOUNT.startsWith("/tmp/"), true);
   const args = boundaryArgs({ exists: () => false });
   assertEquals(args.includes("/tmp"), true);
@@ -75,7 +76,7 @@ Deno.test("the code is mounted under /tmp, which the boundary creates itself", (
   assertEquals(jobCommand({}, "main.ts").at(-1), "/code/main.ts");
 });
 
-Deno.test("a failure that is not a namespace refusal is not reported as one", () => {
+test("a failure that is not a namespace refusal is not reported as one", () => {
   assertStringIncludes(
     refusalReason("bwrap: Can't mkdir /media: Read-only file system"),
     "Read-only file system",
@@ -93,7 +94,7 @@ Deno.test("a failure that is not a namespace refusal is not reported as one", ()
   assertStringIncludes(refusalReason(""), "said nothing");
 });
 
-Deno.test("the boundary always unshares user, pid, net, ipc and uts and drops every capability", () => {
+test("the boundary always unshares user, pid, net, ipc and uts and drops every capability", () => {
   const args = boundaryArgs({ exists: () => false });
   for (
     const flag of [
@@ -113,7 +114,7 @@ Deno.test("the boundary always unshares user, pid, net, ipc and uts and drops ev
   assertEquals([args[root + 1], args[root + 2]], ["/", "/"]);
 });
 
-Deno.test("the production environment directory is hidden by default, where the host token and secrets key live", () => {
+test("the production environment directory is hidden by default, where the host token and secrets key live", () => {
   assertEquals(HIDDEN_DIRS.includes("/etc/bakery" as never), true);
   const args = boundaryArgs({
     stat: (p) => p === "/etc/bakery" ? "dir" : undefined,
@@ -126,7 +127,7 @@ Deno.test("the production environment directory is hidden by default, where the 
   );
 });
 
-Deno.test("a secret file is covered by an empty file and a secret directory by an empty tmpfs", () => {
+test("a secret file is covered by an empty file and a secret directory by an empty tmpfs", () => {
   const kinds: Record<string, "dir" | "file"> = {
     "/var/lib/bakery-worker": "dir",
     "/var/lib/bakery-worker/registration.json": "file",
@@ -147,7 +148,7 @@ Deno.test("a secret file is covered by an empty file and a secret directory by a
   );
 });
 
-Deno.test("every path the worker keeps secrets in is handed to the boundary", () => {
+test("every path the worker keeps secrets in is handed to the boundary", () => {
   const owned = workerOwnedPaths({
     stateDir: "/var/lib/bakery-worker",
     registrationPath: "/var/lib/bakery-worker/registration.json",
@@ -175,7 +176,7 @@ Deno.test("every path the worker keeps secrets in is handed to the boundary", ()
   );
 });
 
-Deno.test("a node job starts without the JIT, which cannot reserve memory under the data limit", () => {
+test("a node job starts without the JIT, which cannot reserve memory under the data limit", () => {
   assertEquals(withoutJit(["node", "/tmp/code/main.js"]), [
     "node",
     "--jitless",
@@ -183,7 +184,7 @@ Deno.test("a node job starts without the JIT, which cannot reserve memory under 
   ]);
   assertEquals(withoutJit(["sh", "main.sh"]), ["sh", "main.sh"]);
 });
-Deno.test("a TypeScript job runs its stripped entry with the loader that finds stripped imports", () => {
+test("a TypeScript job runs its stripped entry with the loader that finds stripped imports", () => {
   assertEquals(
     withStrippedLoader([
       "node",
@@ -251,7 +252,7 @@ async function startWithStrip(
   }
 }
 
-Deno.test("the strip step runs under its own memory and CPU caps and its own time budget", async () => {
+test("the strip step runs under its own memory and CPU caps and its own time budget", async () => {
   const { calls, error } = await startWithStrip("main.ts", {
     code: 65,
     stderr: "TYPESCRIPT_STRIP_FAILED:main.ts",
@@ -269,7 +270,7 @@ Deno.test("the strip step runs under its own memory and CPU caps and its own tim
   );
 });
 
-Deno.test("a strip step that runs out of time rejects the code by name", async () => {
+test("a strip step that runs out of time rejects the code by name", async () => {
   const { error } = await startWithStrip("main.ts", {
     code: null,
     stderr: "",
@@ -279,7 +280,7 @@ Deno.test("a strip step that runs out of time rejects the code by name", async (
   assertStringIncludes((error as Error).message, "TYPESCRIPT_STRIP_TIMEOUT");
 });
 
-Deno.test("a JavaScript job beside declaration files only is not stripped", async () => {
+test("a JavaScript job beside declaration files only is not stripped", async () => {
   const { calls } = await startWithStrip("main.js", {
     code: 0,
     stderr: "",
@@ -288,7 +289,7 @@ Deno.test("a JavaScript job beside declaration files only is not stripped", asyn
   assertEquals(calls, []);
 });
 
-Deno.test("a JavaScript entry beside TypeScript it imports is stripped, and the entry is named to the strip step", async () => {
+test("a JavaScript entry beside TypeScript it imports is stripped, and the entry is named to the strip step", async () => {
   const { calls } = await startWithStrip("main.js", {
     code: 65,
     stderr: "TYPESCRIPT_STRIP_FAILED:h.ts",
@@ -301,7 +302,7 @@ Deno.test("a JavaScript entry beside TypeScript it imports is stripped, and the 
   assertEquals(calls[0].args.at(-1), "main.js");
 });
 
-Deno.test("a strip step that fails for any other reason is a start failure whose output stays out of the fault", async () => {
+test("a strip step that fails for any other reason is a start failure whose output stays out of the fault", async () => {
   const { error } = await startWithStrip("main.ts", {
     code: 1,
     stderr: "bwrap: Can't find source path /nowhere\nNode.js v26.7.0",

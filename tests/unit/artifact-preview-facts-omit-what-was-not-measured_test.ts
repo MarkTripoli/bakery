@@ -7,7 +7,8 @@
  * em dash. A line that guesses is worse than a shorter line, because a reader
  * cannot tell which numbers were measured.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   previewFacts,
   type PreviewFactsTranslate,
@@ -22,7 +23,7 @@ const t: PreviewFactsTranslate = (key, values) => {
   return `[${key}${rendered ? ` ${rendered}` : ""}]`;
 };
 
-Deno.test("an image states its size, its pixels and its bytes", () => {
+test("an image states its size, its pixels and its bytes", () => {
   assertEquals(
     previewFacts(
       {
@@ -42,7 +43,7 @@ Deno.test("an image states its size, its pixels and its bytes", () => {
   );
 });
 
-Deno.test("a video states its length, not a size it does not have", () => {
+test("a video states its length, not a size it does not have", () => {
   assertEquals(
     previewFacts(
       {
@@ -63,7 +64,7 @@ Deno.test("a video states its length, not a size it does not have", () => {
   );
 });
 
-Deno.test("an audio file states its length", () => {
+test("an audio file states its length", () => {
   assertEquals(
     previewFacts(
       {
@@ -82,7 +83,7 @@ Deno.test("an audio file states its length", () => {
   );
 });
 
-Deno.test("a text file states its lines, and says nothing about pixels", () => {
+test("a text file states its lines, and says nothing about pixels", () => {
   assertEquals(
     previewFacts(
       {
@@ -102,7 +103,7 @@ Deno.test("a text file states its lines, and says nothing about pixels", () => {
   );
 });
 
-Deno.test("a measured fact with no number is dropped, not rendered empty", () => {
+test("a measured fact with no number is dropped, not rendered empty", () => {
   // The probe answered, but this format does not state a duration. The line
   // must get shorter, not say "Duration: unknown".
   const facts = previewFacts(
@@ -124,7 +125,7 @@ Deno.test("a measured fact with no number is dropped, not rendered empty", () =>
   // beside it cannot disagree about how big the file is.
 });
 
-Deno.test("nothing described means no facts line at all", () => {
+test("nothing described means no facts line at all", () => {
   // A refusal, or a version never probed, produces an empty string so a caller
   // can render nothing rather than an empty line with a separator in it.
   for (
@@ -139,7 +140,7 @@ Deno.test("nothing described means no facts line at all", () => {
   }
 });
 
-Deno.test("bytes are the Files screens' own units, under a kilobyte included", () => {
+test("bytes are the Files screens' own units, under a kilobyte included", () => {
   // 1.5 KB: one fraction digit at most, so it reads "1.5" and never "1.50".
   assertEquals(
     previewFacts(

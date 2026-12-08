@@ -10,7 +10,8 @@
  * act on it. These tests hold both halves, since the whole value of the split is
  * that the two audiences stay apart.
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { FAULTS, StandardError } from "../../packages/contracts/src/http.ts";
 import { assertStoredBytes } from "../../apps/server/src/modules/knowledge/stored-bytes.ts";
 import { readFile } from "node:fs/promises";
@@ -21,14 +22,14 @@ const digest = Array.from(
   (byte) => byte.toString(16).padStart(2, "0"),
 ).join("");
 
-Deno.test("bytes that match their record pass", async () => {
+test("bytes that match their record pass", async () => {
   await assertStoredBytes(
     { size_bytes: bytes.byteLength, sha256: digest },
     bytes,
   );
 });
 
-Deno.test("a reader names a mismatch, so the page can say what is wrong", async () => {
+test("a reader names a mismatch, so the page can say what is wrong", async () => {
   const other = new TextEncoder().encode("these are different bytes");
   const error = await assertRejects(
     () =>
@@ -48,7 +49,7 @@ Deno.test("a reader names a mismatch, so the page can say what is wrong", async 
   assertEquals(FAULTS[error.code][1], false);
 });
 
-Deno.test("a writer meeting the same bytes keeps it internal", async () => {
+test("a writer meeting the same bytes keeps it internal", async () => {
   const other = new TextEncoder().encode("these are different bytes");
   const error = await assertRejects(
     () =>
@@ -65,7 +66,7 @@ Deno.test("a writer meeting the same bytes keeps it internal", async () => {
   );
 });
 
-Deno.test("a size that disagrees is still internal on both sides", async () => {
+test("a size that disagrees is still internal on both sides", async () => {
   // The size check runs before the hash and is never a user-facing mismatch: a
   // row whose size is wrong is a corrupt row, whichever side notices.
   for (const mismatch of ["content-mismatch", undefined] as const) {
@@ -82,7 +83,7 @@ Deno.test("a size that disagrees is still internal on both sides", async () => {
   }
 });
 
-Deno.test("the read paths that serve files all ask for the named refusal", async () => {
+test("the read paths that serve files all ask for the named refusal", async () => {
   // The option is worthless if a reader forgets it, and a forgotten one shows up
   // as a file that silently reports itself broken. Both readers that serve bytes
   // to a person are read here, at the call sites, not at the helper.

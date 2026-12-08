@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   isRulesDirty,
   isRulesSavable,
@@ -35,7 +36,7 @@ const row = (key: string, labelId: string, repositoryId: string): RuleRow => ({
   repositoryId,
 });
 
-Deno.test("saved rules become rows keyed by the rule", () => {
+test("saved rules become rows keyed by the rule", () => {
   const rows = rowsOf({
     ticketSourceId: WEB,
     policyRevision: 1,
@@ -63,7 +64,7 @@ Deno.test("saved rules become rows keyed by the rule", () => {
   assertEquals(rowsOf(undefined), []);
 });
 
-Deno.test("the same label to the same repository twice is a problem on the second row only", () => {
+test("the same label to the same repository twice is a problem on the second row only", () => {
   const problems = problemsOf(
     [row("a", "10", API), row("b", "10", API), row("c", "10", WEB)],
     repositories,
@@ -71,7 +72,7 @@ Deno.test("the same label to the same repository twice is a problem on the secon
   assertEquals([...problems], [["b", "duplicate"]]);
 });
 
-Deno.test("an archived repository and one with no role are problems, an unchosen row is not", () => {
+test("an archived repository and one with no role are problems, an unchosen row is not", () => {
   const problems = problemsOf(
     [
       row("a", "10", OLD),
@@ -84,7 +85,7 @@ Deno.test("an archived repository and one with no role are problems, an unchosen
   assertEquals([...problems], [["a", "archived"], ["b", "noRole"]]);
 });
 
-Deno.test("dirty means the pairs differ, whatever the order", () => {
+test("dirty means the pairs differ, whatever the order", () => {
   const saved = [row("a", "10", API), row("b", "11", WEB)];
   assertEquals(
     isRulesDirty([row("x", "11", WEB), row("y", "10", API)], saved),
@@ -98,7 +99,7 @@ Deno.test("dirty means the pairs differ, whatever the order", () => {
   );
 });
 
-Deno.test("a list is savable only when complete, free of problems and within the limit", () => {
+test("a list is savable only when complete, free of problems and within the limit", () => {
   assert(isRulesSavable([row("a", "10", API)], new Map()));
   assert(!isRulesSavable([row("a", "", API)], new Map()));
   assert(!isRulesSavable([row("a", "10", "")], new Map()));
@@ -111,7 +112,7 @@ Deno.test("a list is savable only when complete, free of problems and within the
   assert(isRulesSavable(many.slice(0, MAX_RULES), new Map()));
 });
 
-Deno.test("the request carries the repository's own role and no row keys", () => {
+test("the request carries the repository's own role and no row keys", () => {
   assertEquals(
     ruleSetOf([row("a", "10", API), row("b", "11", WEB)], repositories),
     {
@@ -133,7 +134,7 @@ Deno.test("the request carries the repository's own role and no row keys", () =>
   );
 });
 
-Deno.test("a server refusal is read by its stable issue code", () => {
+test("a server refusal is read by its stable issue code", () => {
   assertEquals(refusalOf(["routing_rule_duplicate"]), "duplicate");
   assertEquals(
     refusalOf(["x", "routing_repository_unavailable"]),

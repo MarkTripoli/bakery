@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   installationOf,
@@ -16,11 +16,13 @@ import { createSupervisorState } from "../../apps/worker/src/supervisor-state.ts
 import type { WorkerInventoryComponent } from "../../apps/worker/src/types.ts";
 import { writeFileSync, chmodSync, rmSync } from "node:fs";
 import process from "node:process";
+import { makeTempDirSync } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 type StateOptions = Parameters<typeof createSupervisorState>[0];
 
 function emptyDirectory(): string {
-  return Deno.makeTempDirSync({ prefix: "bakery-agent-change-" });
+  return makeTempDirSync({ prefix: "bakery-agent-change-" });
 }
 
 function install(directory: string, program: string): void {
@@ -51,7 +53,7 @@ function stateWith(options: Partial<StateOptions>) {
   });
 }
 
-Deno.test("the launch may look for each agent that is not installed yet", () => {
+test("the launch may look for each agent that is not installed yet", () => {
   const bin = emptyDirectory();
   try {
     const permissions = readWorkerLaunchPermissions(
@@ -66,7 +68,7 @@ Deno.test("the launch may look for each agent that is not installed yet", () => 
   }
 });
 
-Deno.test("installing an agent restarts an idle worker once the change settles", async () => {
+test("installing an agent restarts an idle worker once the change settles", async () => {
   const bin = emptyDirectory();
   try {
     const config = readWorkerConfig(linkedWorker(bin));
@@ -91,7 +93,7 @@ Deno.test("installing an agent restarts an idle worker once the change settles",
   }
 });
 
-Deno.test("removing an agent changes what the worker found", () => {
+test("removing an agent changes what the worker found", () => {
   const bin = emptyDirectory();
   try {
     install(bin, "claude");
@@ -106,7 +108,7 @@ Deno.test("removing an agent changes what the worker found", () => {
   }
 });
 
-Deno.test("a worker without an agent workspace never watches for agents", async () => {
+test("a worker without an agent workspace never watches for agents", async () => {
   const env = linkedWorker(emptyDirectory());
   delete env.BAKERY_WORKER_AGENT_WORKSPACE;
   const state = stateWith({ config: readWorkerConfig(env) });
@@ -172,7 +174,7 @@ async function reportsFrom(
   }
 }
 
-Deno.test("a worker with no agent installed reports an empty inventory after a heartbeat", async () => {
+test("a worker with no agent installed reports an empty inventory after a heartbeat", async () => {
   const { reports } = await reportsFrom((state) =>
     refreshReadiness(
       state,
@@ -183,7 +185,7 @@ Deno.test("a worker with no agent installed reports an empty inventory after a h
   assertEquals(reports, [[]]);
 });
 
-Deno.test("Check now looks again and reports before it finishes, even with no agent", async () => {
+test("Check now looks again and reports before it finishes, even with no agent", async () => {
   const { reports, detections } = await reportsFrom((state) =>
     refreshDetectedAgents(state, new AbortController().signal)
   );
@@ -200,14 +202,14 @@ const afterHeartbeat = (state: ReturnType<typeof stateWith>) =>
 
 const watched = { searchPath: "", programs: ["claude"], found: "" };
 
-Deno.test("a linked worker with no agent says its model work cannot start", async () => {
+test("a linked worker with no agent says its model work cannot start", async () => {
   const { checks } = await reportsFrom(afterHeartbeat, {
     agentInstallation: watched,
   });
   assertEquals(checks, ["capability:model fail", "capability:git pass"]);
 });
 
-Deno.test("git is reported as installed, missing or unreadable by what the file says", async () => {
+test("git is reported as installed, missing or unreadable by what the file says", async () => {
   const directory = emptyDirectory();
   try {
     install(directory, "git");
@@ -224,7 +226,7 @@ Deno.test("git is reported as installed, missing or unreadable by what the file 
   }
 });
 
-Deno.test("a worker with no agent installed may read the git it reports on", () => {
+test("a worker with no agent installed may read the git it reports on", () => {
   const bin = emptyDirectory();
   try {
     const permissions = readWorkerLaunchPermissions(
@@ -237,7 +239,7 @@ Deno.test("a worker with no agent installed may read the git it reports on", () 
   }
 });
 
-Deno.test("a worker that does not look for agents claims nothing about them", async () => {
+test("a worker that does not look for agents claims nothing about them", async () => {
   const { checks } = await reportsFrom(afterHeartbeat);
   assertEquals(checks, []);
 });

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   expiryOutcome,
   fallbackLines,
@@ -36,7 +37,7 @@ const ask = (
 
 const due = "2026-02-02T00:00:00.000Z";
 
-Deno.test("a waiting step says who, and who is asked next", () => {
+test("a waiting step says who, and who is asked next", () => {
   assertEquals(waitingLines([ask("Dana"), ask("Lee")]).map((l) => l.kind), [
     "waiting",
   ]);
@@ -46,7 +47,7 @@ Deno.test("a waiting step says who, and who is asked next", () => {
   assertEquals(line.kind === "next" && [line.next, line.dueAt], [null, due]);
 });
 
-Deno.test("a passed on step names both rounds and when", () => {
+test("a passed on step names both rounds and when", () => {
   const asked = "2026-02-02T00:05:00.000Z";
   const [line] = waitingLines([
     ask("Dana", { nextAsk: { dueAt: due, askedAt: asked, who: "Lee" } }),
@@ -58,7 +59,7 @@ Deno.test("a passed on step names both rounds and when", () => {
   );
 });
 
-Deno.test("expiry is said only when nobody answered", () => {
+test("expiry is said only when nobody answered", () => {
   assertEquals(
     waitingLines([ask("Dana", { status: "expired" })]).map((l) => l.kind),
     ["expired"],
@@ -73,14 +74,14 @@ Deno.test("expiry is said only when nobody answered", () => {
   assertEquals(waitingLines([ask("Dana", { intent: "fyi" })]), []);
 });
 
-Deno.test("a name that was not found names the owner asked instead", () => {
+test("a name that was not found names the owner asked instead", () => {
   assertEquals(
     fallbackLines([ask("Sam", { fallbackForName: "Design reviewers" })]),
     [{ name: "Design reviewers", owner: "Sam" }],
   );
 });
 
-Deno.test("an earlier round of the same step does not speak for the latest", () => {
+test("an earlier round of the same step does not speak for the latest", () => {
   const later = "2026-02-09T00:00:00.000Z";
   assertEquals(
     waitingLines([
@@ -98,7 +99,7 @@ Deno.test("an earlier round of the same step does not speak for the latest", () 
   );
 });
 
-Deno.test("expiry says whether the workflow went on", () => {
+test("expiry says whether the workflow went on", () => {
   const step = (status: "completed" | "waiting", iteration = 0) => ({
     stepKey: "build.ask",
     iteration,
@@ -112,7 +113,7 @@ Deno.test("expiry says whether the workflow went on", () => {
   );
 });
 
-Deno.test("did not answer names only the round the next ask followed", () => {
+test("did not answer names only the round the next ask followed", () => {
   const first = "2026-02-02T00:05:00.000Z";
   const second = "2026-02-04T00:05:00.000Z";
   const [line] = waitingLines([
@@ -133,7 +134,7 @@ Deno.test("did not answer names only the round the next ask followed", () => {
   );
 });
 
-Deno.test("one missing name is said once", () => {
+test("one missing name is said once", () => {
   const missing = { fallbackForName: "Design reviewers" };
   assertEquals(
     fallbackLines([

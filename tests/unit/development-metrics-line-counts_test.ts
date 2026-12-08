@@ -5,7 +5,8 @@
  * and the metric's definition is its own revision.
  */
 
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   classify,
   COUNTER_VERSION,
@@ -38,7 +39,7 @@ const file = (
   ...over,
 });
 
-Deno.test("classify: lock, vendored, generated and minified files are excluded; tests, docs and config have their own category", () => {
+test("classify: lock, vendored, generated and minified files are excluded; tests, docs and config have their own category", () => {
   for (
     const path of [
       "pnpm-lock.yaml",
@@ -62,7 +63,7 @@ Deno.test("classify: lock, vendored, generated and minified files are excluded; 
   assertEquals(classify("Dockerfile"), LineCategory.Config);
 });
 
-Deno.test("countLines: a complete list sums counted files by category and keeps excluded files out of the lines", () => {
+test("countLines: a complete list sums counted files by category and keeps excluded files out of the lines", () => {
   const count = countLines([
     file("src/a.ts", 10, 2),
     file("src/b.ts", 5, 0),
@@ -85,7 +86,7 @@ Deno.test("countLines: a complete list sums counted files by category and keeps 
   });
 });
 
-Deno.test("countLines: a binary file makes the count binary, and its lines are not counted as zero lines of a complete count", () => {
+test("countLines: a binary file makes the count binary, and its lines are not counted as zero lines of a complete count", () => {
   const count = countLines([
     file("src/a.ts", 3, 1),
     file("assets/logo.png", 0, 0, { status: "added", hasPatch: false }),
@@ -96,7 +97,7 @@ Deno.test("countLines: a binary file makes the count binary, and its lines are n
   );
 });
 
-Deno.test("countLines: a list shorter than the changed-file total, or cut at the page cap, is truncated whatever it held", () => {
+test("countLines: a list shorter than the changed-file total, or cut at the page cap, is truncated whatever it held", () => {
   const files = [file("src/a.ts", 3, 1)];
   assertEquals(
     countLines(files, { expectedFiles: 2, listCut: false }).coverage,
@@ -156,7 +157,7 @@ function merged(id: string, lineCount: LineCount | null): PullRequestFact {
   };
 }
 
-Deno.test("loc.changedLines counts only complete counts; no count, a binary file or a truncated list is missing with its reason", () => {
+test("loc.changedLines counts only complete counts; no count, a binary file or a truncated list is missing with its reason", () => {
   const facts = [
     merged("a", counted("complete")),
     merged("b", counted("binary")),
@@ -196,7 +197,7 @@ Deno.test("loc.changedLines counts only complete counts; no count, a binary file
   );
 });
 
-Deno.test("loc.changedLines is its own measurement, never the provider totals of prs.changedLines", () => {
+test("loc.changedLines is its own measurement, never the provider totals of prs.changedLines", () => {
   assertNotEquals(
     measurementRevision(MetricKey.CountedLines),
     measurementRevision(MetricKey.ChangedLines),

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   buildCoordinatorTurnJobInput,
@@ -49,7 +50,7 @@ function walk(schema: z.ZodType, path: string, bad: string[]): void {
   visit(schema, path);
 }
 
-Deno.test("every coordinator turn schema node is described", () => {
+test("every coordinator turn schema node is described", () => {
   const bad: string[] = [];
   walk(CoordinatorTurnJobInputSchema, "input", bad);
   walk(CoordinatorTurnJobOutputSchema, "output", bad);
@@ -66,7 +67,7 @@ function maxOutput(bodyBytes: number) {
   };
 }
 
-Deno.test("output at cap passes and cap+1 fails", () => {
+test("output at cap passes and cap+1 fails", () => {
   const base = enc.encode(JSON.stringify(maxOutput(0))).length;
   const atCap = maxOutput(COORDINATOR_OUTPUT_MAX_BYTES - base);
   assertEquals(
@@ -80,7 +81,7 @@ Deno.test("output at cap passes and cap+1 fails", () => {
   assertEquals(COORDINATOR_OUTPUT_MAX_BYTES, 32_000 - 4_096);
 });
 
-Deno.test("twenty maximum effects exceed the total cap, 21 effects fail count", () => {
+test("twenty maximum effects exceed the total cap, 21 effects fail count", () => {
   const plan = {
     type: "planRevision",
     title: "t".repeat(300),
@@ -116,7 +117,7 @@ const question = (audience?: unknown) => ({
   claudeCodeVersion: "v",
 });
 
-Deno.test("principals audience is rejected and absent from the JSON schema", () => {
+test("principals audience is rejected and absent from the JSON schema", () => {
   assertFalse(
     CoordinatorTurnJobOutputSchema.safeParse(
       question({ type: "principals", principalIds: [uuid] }),
@@ -132,7 +133,7 @@ Deno.test("principals audience is rejected and absent from the JSON schema", () 
   );
 });
 
-Deno.test("1000-message transcript is trimmed then fits transport", () => {
+test("1000-message transcript is trimmed then fits transport", () => {
   const messages = Array.from({ length: 1000 }, (_, i) => ({
     sequence: String(i + 1),
     authorId: i % 2 ? null : uuid,
@@ -245,7 +246,7 @@ function valid(schema: Record<string, unknown>, value: unknown): boolean {
   return true;
 }
 
-Deno.test("JSON schema and Zod agree on fixtures", async () => {
+test("JSON schema and Zod agree on fixtures", async () => {
   const json = coordinatorOutputJsonSchema();
   const dir = new URL(
     "../fixtures/scripted-coordinator/templates/",
@@ -288,7 +289,7 @@ Deno.test("JSON schema and Zod agree on fixtures", async () => {
   for (const f of rejects) assertFalse(valid(json, f));
 });
 
-Deno.test("coordinator.turn is a registered non-workflow model action", () => {
+test("coordinator.turn is a registered non-workflow model action", () => {
   assertFalse(
     (WORKFLOW_ACTION_NAMES as readonly string[]).includes(
       COORDINATOR_TURN_ACTION,

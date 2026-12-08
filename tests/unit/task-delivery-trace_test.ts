@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   deliveryTrace,
   mayDo,
@@ -60,7 +61,7 @@ function deployment(
   };
 }
 
-Deno.test("the path runs issue, pull request, merge and release in order", () => {
+test("the path runs issue, pull request, merge and release in order", () => {
   const parts = tracePath(trace({ deployment: deployment() }));
   assertEquals(parts.map((part) => part.kind), [
     "issue",
@@ -70,19 +71,19 @@ Deno.test("the path runs issue, pull request, merge and release in order", () =>
   ]);
 });
 
-Deno.test("the path leaves out the issue when there is none", () => {
+test("the path leaves out the issue when there is none", () => {
   const parts = tracePath(trace({ issue: null }));
   assertEquals(parts.map((part) => part.kind), ["pullRequest", "merged"]);
 });
 
-Deno.test("the path says merged only when the merge is merged", () => {
+test("the path says merged only when the merge is merged", () => {
   const parts = tracePath(
     trace({ merge: { state: "unknown", mergedSha: null, attemptId: null } }),
   );
   assertEquals(parts.map((part) => part.kind), ["issue", "pullRequest"]);
 });
 
-Deno.test("the path says running only when the release is healthy", () => {
+test("the path says running only when the release is healthy", () => {
   for (
     const health of [
       "pending",
@@ -97,7 +98,7 @@ Deno.test("the path says running only when the release is healthy", () => {
   }
 });
 
-Deno.test("an evidence code with no home is unknown, the known ones are not", () => {
+test("an evidence code with no home is unknown, the known ones are not", () => {
   assertEquals(
     unknownEvidence([
       "candidate_moved",
@@ -110,19 +111,19 @@ Deno.test("an evidence code with no home is unknown, the known ones are not", ()
   assertEquals(unknownEvidence(["candidate_moved", "something_new"]), true);
 });
 
-Deno.test("a button shows only when the trace lists the action", () => {
+test("a button shows only when the trace lists the action", () => {
   const listed = deliveryTrace(trace({ allowedActions: ["rollback"] }));
   assert(mayDo(listed, "rollback", true));
   assert(!mayDo(listed, "merge", true));
   assert(mayDo(listed, "rollback", false));
 });
 
-Deno.test("without a trace the existing rules decide", () => {
+test("without a trace the existing rules decide", () => {
   assert(mayDo(null, "merge", true));
   assert(!mayDo(null, "merge", false));
 });
 
-Deno.test("rollback is offered only when the release can be rolled back", () => {
+test("rollback is offered only when the release can be rolled back", () => {
   assertEquals(
     deliveryTrace(trace({ deployment: deployment() })).rollback
       ?.previousRevision,

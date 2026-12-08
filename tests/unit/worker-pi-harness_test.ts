@@ -4,7 +4,7 @@ import {
   assertFalse,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import {
   LARGE_INPUT_TOKEN,
@@ -54,11 +54,9 @@ import {
   rm,
 } from "node:fs/promises";
 import { isNotFound } from "@bakery/config/process";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
-const RUN_PERMISSIONS = {
-  sanitizeResources: false,
-  sanitizeOps: false,
-} as const;
 const SESSION_ID = "00000000-0000-4000-8000-000000000011";
 const FOREIGN_ID = "00000000-0000-4000-8000-000000000099";
 const PI_STDOUT_SECRET = "pi-stdout-secret-value-442";
@@ -270,103 +268,96 @@ function executorFor(
   });
 }
 
-Deno.test({
-  name:
-    "Pi RPC normalizes LF-byte events, waits for agent_settled, and records telemetry only",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-unit-");
-    const fake = await fakePi(scratch.dir);
-    const repositoryId = crypto.randomUUID();
-    const value = await assignment(scratch.dir, repositoryId);
-    const stateDir = `${scratch.dir}/worker-state`;
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      stateDir,
-    ).execute(value, new AbortController().signal);
+test("Pi RPC normalizes LF-byte events, waits for agent_settled, and records telemetry only", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const repositoryId = crypto.randomUUID();
+  const value = await assignment(scratch.dir, repositoryId);
+  const stateDir = `${scratch.dir}/worker-state`;
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    stateDir,
+  ).execute(value, new AbortController().signal);
 
-    assertEquals(outcome.status, "completed");
-    if (outcome.status !== "completed") throw new Error("unreachable");
-    const result = workerActionOutputSchema("harness.implement").parse(
-      outcome.result,
-    ) as Record<string, unknown>;
-    assertEquals(result.sessionId, value.agentSessionId);
-    assertEquals(result.piVersion, "pi 0.8.0-fake");
-    const checkpoint = result.checkpoint as Record<string, unknown>;
-    assertEquals(checkpoint.repositoryId, repositoryId);
-    assertEquals(checkpoint.agentSessionId, value.agentSessionId);
-    assertEquals(checkpoint.nativeSessionId, SESSION_ID);
-    assertFalse("sessionId" in checkpoint);
-    assertEquals(checkpoint.sessionFile, "session.jsonl");
-    assertEquals(checkpoint.eligible, true);
-    assertEquals(checkpoint.resumeEligible, true);
-    assertEquals(checkpoint.checkpointEligible, true);
-    assertStringIncludes(
-      checkpoint.checkpointToken as string,
-      `pi-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}/session.jsonl`,
-    );
-    assertEquals(result.capabilities, [
-      "stream",
-      "resume",
-      "steer",
-      "follow_up",
-    ]);
-    assertEquals(result.telemetry, {
-      providerUsage: { input: 3, output: 5, totalTokens: 8 },
-      costUsd: null,
-    });
-    assertFalse("usage" in outcome);
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  const result = workerActionOutputSchema("harness.implement").parse(
+    outcome.result,
+  ) as Record<string, unknown>;
+  assertEquals(result.sessionId, value.agentSessionId);
+  assertEquals(result.piVersion, "pi 0.8.0-fake");
+  const checkpoint = result.checkpoint as Record<string, unknown>;
+  assertEquals(checkpoint.repositoryId, repositoryId);
+  assertEquals(checkpoint.agentSessionId, value.agentSessionId);
+  assertEquals(checkpoint.nativeSessionId, SESSION_ID);
+  assertFalse("sessionId" in checkpoint);
+  assertEquals(checkpoint.sessionFile, "session.jsonl");
+  assertEquals(checkpoint.eligible, true);
+  assertEquals(checkpoint.resumeEligible, true);
+  assertEquals(checkpoint.checkpointEligible, true);
+  assertStringIncludes(
+    checkpoint.checkpointToken as string,
+    `pi-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}/session.jsonl`,
+  );
+  assertEquals(result.capabilities, [
+    "stream",
+    "resume",
+    "steer",
+    "follow_up",
+  ]);
+  assertEquals(result.telemetry, {
+    providerUsage: { input: 3, output: 5, totalTokens: 8 },
+    costUsd: null,
+  });
+  assertFalse("usage" in outcome);
 
-    const events = result.events as Array<Record<string, unknown>>;
-    assertEquals(events.map((event) => event.type), [
-      "agent_start",
-      "turn_start",
-      "message_start",
-      "message_update",
-      "message_update",
-      "message_update",
-      "message_update",
-      "message_update",
-      "message_update",
-      "message_end",
-      "turn_end",
-      "agent_end",
-      "agent_settled",
-    ]);
-    const messageEnd = events.find((event) => event.type === "message_end");
-    assertEquals(
-      (messageEnd?.message as Record<string, unknown>).content,
-      [
-        { type: "text", text: "hello \u2028\u2029world" },
-        {
-          type: "toolCall",
-          id: "call-1",
-          name: "read",
-          arguments: { path: "notes.txt" },
-        },
-      ],
-    );
+  const events = result.events as Array<Record<string, unknown>>;
+  assertEquals(events.map((event) => event.type), [
+    "agent_start",
+    "turn_start",
+    "message_start",
+    "message_update",
+    "message_update",
+    "message_update",
+    "message_update",
+    "message_update",
+    "message_update",
+    "message_end",
+    "turn_end",
+    "agent_end",
+    "agent_settled",
+  ]);
+  const messageEnd = events.find((event) => event.type === "message_end");
+  assertEquals(
+    (messageEnd?.message as Record<string, unknown>).content,
+    [
+      { type: "text", text: "hello \u2028\u2029world" },
+      {
+        type: "toolCall",
+        id: "call-1",
+        name: "read",
+        arguments: { path: "notes.txt" },
+      },
+    ],
+  );
 
-    const args = await readFile(fake.argsPath, "utf8");
-    assertStringIncludes(args, "--mode\nrpc\n");
-    assertStringIncludes(
-      args,
-      `--session-dir\n${stateDir}/pi-harness/${value.attemptId}/session\n`,
-    );
-    assertStringIncludes(args, "--no-context-files\n");
-    assertStringIncludes(args, "--tools\nread,edit,write,grep,find,ls\n");
-    assertStringIncludes(
-      await readFile(fake.promptPath, "utf8"),
-      "Do not change any file.",
-    );
-    await assertRejects(() =>
-      stat(`${stateDir}/pi-harness/${value.attemptId}`)
-    );
-    await stat(
-      `${stateDir}/pi-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}/session.jsonl`,
-    );
-  },
+  const args = await readFile(fake.argsPath, "utf8");
+  assertStringIncludes(args, "--mode\nrpc\n");
+  assertStringIncludes(
+    args,
+    `--session-dir\n${stateDir}/pi-harness/${value.attemptId}/session\n`,
+  );
+  assertStringIncludes(args, "--no-context-files\n");
+  assertStringIncludes(args, "--tools\nread,edit,write,grep,find,ls\n");
+  assertStringIncludes(
+    await readFile(fake.promptPath, "utf8"),
+    "Do not change any file.",
+  );
+  await assertRejects(() => stat(`${stateDir}/pi-harness/${value.attemptId}`));
+  await stat(
+    `${stateDir}/pi-harness/sessions/${repositoryId}/${value.agentSessionId}/${SESSION_ID}/session.jsonl`,
+  );
 });
 
 // Answers the reference queries validateWorkerReferences issues for one
@@ -425,162 +416,229 @@ async function referenceErrorCode(
   return undefined;
 }
 
-Deno.test({
-  name:
-    "Pi completed result with checkpoint and events passes server reference validation",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-reference-");
-    const fake = await fakePi(scratch.dir, "reference");
-    const value = await assignment(scratch.dir);
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-    ).execute(value, new AbortController().signal);
-    assertEquals(outcome.status, "completed");
-    if (outcome.status !== "completed") throw new Error("unreachable");
-    const result = workerActionOutputSchema("harness.implement").parse(
-      outcome.result,
-    ) as Record<string, unknown>;
-    assert(result.checkpoint);
-    const runStepId = crypto.randomUUID();
-    const versions = new Set(
-      (result.artifacts as Array<Record<string, unknown>>).map((artifact) =>
-        artifact.versionId as string
-      ),
-    );
-    const attempt: AttemptRow = {
-      id: value.attemptId,
-      organizationId: crypto.randomUUID(),
-      jobId: value.jobId,
-      workerHostId: crypto.randomUUID(),
-      workerSessionId: null,
-      workerSessionGeneration: "1",
-      fence: "1",
-      leaseTokenHash: "a".repeat(64),
-      leaseExpiresAt: new Date(),
-      leaseExpired: false,
-      jobCurrentFence: "1",
-      status: "running",
-      lastEventSeq: "0",
-    };
-    const transaction = referenceTransaction(
-      runStepId,
-      value.agentSessionId!,
-      versions,
-    );
-    // The checkpoint alone must not carry a server-resolved session key.
-    assertEquals(
-      await referenceErrorCode(() =>
-        validateWorkerReferences(transaction, attempt, "job.succeeded", {
-          result: { ...result, events: [] },
-        })
-      ),
-      undefined,
-    );
-    assertEquals(
-      await referenceErrorCode(() =>
-        validateWorkerReferences(transaction, attempt, "job.succeeded", {
-          result,
-        })
-      ),
-      undefined,
-    );
-    assertEquals(
-      await referenceErrorCode(() =>
-        validateWorkerReferences(transaction, attempt, "job.succeeded", {
-          result: { ...result, sessionId: crypto.randomUUID() },
-        })
-      ),
-      "RESOURCE_NOT_FOUND",
-    );
-    assertFalse(JSON.stringify(result.events).includes(FOREIGN_ID));
-    const messageEnd = (result.events as Array<Record<string, unknown>>)
-      .find((event) => event.type === "message_end");
-    assertEquals(
-      ((messageEnd?.message as Record<string, unknown>).content as unknown[])
-        .at(-1),
-      {
-        type: "toolCall",
-        id: "call-1",
-        name: "read",
-        arguments: { path: "notes.txt", nested: {} },
-      },
-    );
-  },
+test("Pi completed result with checkpoint and events passes server reference validation", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-reference-");
+  const fake = await fakePi(scratch.dir, "reference");
+  const value = await assignment(scratch.dir);
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(value, new AbortController().signal);
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  const result = workerActionOutputSchema("harness.implement").parse(
+    outcome.result,
+  ) as Record<string, unknown>;
+  assert(result.checkpoint);
+  const runStepId = crypto.randomUUID();
+  const versions = new Set(
+    (result.artifacts as Array<Record<string, unknown>>).map((artifact) =>
+      artifact.versionId as string
+    ),
+  );
+  const attempt: AttemptRow = {
+    id: value.attemptId,
+    organizationId: crypto.randomUUID(),
+    jobId: value.jobId,
+    workerHostId: crypto.randomUUID(),
+    workerSessionId: null,
+    workerSessionGeneration: "1",
+    fence: "1",
+    leaseTokenHash: "a".repeat(64),
+    leaseExpiresAt: new Date(),
+    leaseExpired: false,
+    jobCurrentFence: "1",
+    status: "running",
+    lastEventSeq: "0",
+  };
+  const transaction = referenceTransaction(
+    runStepId,
+    value.agentSessionId!,
+    versions,
+  );
+  // The checkpoint alone must not carry a server-resolved session key.
+  assertEquals(
+    await referenceErrorCode(() =>
+      validateWorkerReferences(transaction, attempt, "job.succeeded", {
+        result: { ...result, events: [] },
+      })
+    ),
+    undefined,
+  );
+  assertEquals(
+    await referenceErrorCode(() =>
+      validateWorkerReferences(transaction, attempt, "job.succeeded", {
+        result,
+      })
+    ),
+    undefined,
+  );
+  assertEquals(
+    await referenceErrorCode(() =>
+      validateWorkerReferences(transaction, attempt, "job.succeeded", {
+        result: { ...result, sessionId: crypto.randomUUID() },
+      })
+    ),
+    "RESOURCE_NOT_FOUND",
+  );
+  assertFalse(JSON.stringify(result.events).includes(FOREIGN_ID));
+  const messageEnd = (result.events as Array<Record<string, unknown>>)
+    .find((event) => event.type === "message_end");
+  assertEquals(
+    ((messageEnd?.message as Record<string, unknown>).content as unknown[])
+      .at(-1),
+    {
+      type: "toolCall",
+      id: "call-1",
+      name: "read",
+      arguments: { path: "notes.txt", nested: {} },
+    },
+  );
 });
 
-Deno.test({
-  name: "Pi bounds completed event payloads below the worker result cap",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-large-events-");
-    const fake = await fakePi(scratch.dir, "large");
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-    ).execute(await assignment(scratch.dir), new AbortController().signal);
+test("Pi bounds completed event payloads below the worker result cap", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-large-events-");
+  const fake = await fakePi(scratch.dir, "large");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
 
-    assertEquals(outcome.status, "completed");
-    if (outcome.status !== "completed") throw new Error("unreachable");
-    workerActionOutputSchema("harness.implement").parse(outcome.result);
-    const resultBytes = new TextEncoder().encode(
-      JSON.stringify(outcomeResult(outcome)),
-    ).byteLength;
-    assert(resultBytes < 32_000);
-  },
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  workerActionOutputSchema("harness.implement").parse(outcome.result);
+  const resultBytes = new TextEncoder().encode(
+    JSON.stringify(outcomeResult(outcome)),
+  ).byteLength;
+  assert(resultBytes < 32_000);
 });
 
-Deno.test({
-  name: "Pi rejects assistant message accumulation past the state cap",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository(
-      "bakery-pi-message-overflow-",
-    );
-    const fake = await fakePi(scratch.dir, "overflow");
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-    ).execute(await assignment(scratch.dir), new AbortController().signal);
+test("Pi rejects assistant message accumulation past the state cap", async () => {
+  const scratch = await prepareScratchRepository(
+    "bakery-pi-message-overflow-",
+  );
+  const fake = await fakePi(scratch.dir, "overflow");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
 
-    assertEquals(outcome.status, "failed");
-    if (outcome.status !== "failed") throw new Error("unreachable");
-    assertEquals(
-      (outcomeResult(outcome).fault as Record<string, unknown>).code,
-      "PI_HARNESS_EXIT_NONZERO",
-    );
-  },
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcomeResult(outcome).fault as Record<string, unknown>).code,
+    "PI_HARNESS_EXIT_NONZERO",
+  );
 });
 
-Deno.test({
-  name: "Pi resumes a retained session and refuses a tampered checkpoint",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const worktree = await prepareScratchRepository(
-      "bakery-pi-resume-worktree-",
-    );
-    const fixture = await prepareScratchRepository(
-      "bakery-pi-resume-fixture-",
-    );
-    const fake = await fakePi(fixture.dir);
-    const stateDir = `${fixture.dir}/worker-state`;
-    const firstAssignment = await assignment(worktree.dir);
-    const executor = executorFor(worktree.dir, fake.executable, stateDir);
-    const first = await executor.execute(
-      firstAssignment,
-      new AbortController().signal,
-    );
-    assertEquals(first.status, "completed");
-    if (first.status !== "completed") throw new Error("unreachable");
-    const firstResult = workerActionOutputSchema("harness.implement").parse(
-      first.result,
-    ) as Record<string, unknown>;
-    const checkpoint = firstResult.checkpoint as Record<string, unknown>;
-    const resumeInput = {
+test("Pi resumes a retained session and refuses a tampered checkpoint", async () => {
+  const worktree = await prepareScratchRepository(
+    "bakery-pi-resume-worktree-",
+  );
+  const fixture = await prepareScratchRepository(
+    "bakery-pi-resume-fixture-",
+  );
+  const fake = await fakePi(fixture.dir);
+  const stateDir = `${fixture.dir}/worker-state`;
+  const firstAssignment = await assignment(worktree.dir);
+  const executor = executorFor(worktree.dir, fake.executable, stateDir);
+  const first = await executor.execute(
+    firstAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(first.status, "completed");
+  if (first.status !== "completed") throw new Error("unreachable");
+  const firstResult = workerActionOutputSchema("harness.implement").parse(
+    first.result,
+  ) as Record<string, unknown>;
+  const checkpoint = firstResult.checkpoint as Record<string, unknown>;
+  const resumeInput = {
+    ...(firstAssignment.input as Record<string, unknown>),
+    resume: {
+      sessionId: checkpoint.nativeSessionId,
+      worktreeRevision: checkpoint.worktreeRevision,
+      checkpointToken: checkpoint.checkpointToken,
+      eligible: true,
+      resumeEligible: true,
+      checkpointEligible: true,
+    },
+  };
+  const resumedAssignment = {
+    ...firstAssignment,
+    attemptId: crypto.randomUUID(),
+    input: resumeInput,
+    currentCheckpoints: [checkpoint],
+  } as JobAssignment;
+  const resumed = await executor.execute(
+    resumedAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(resumed.status, "completed");
+  if (resumed.status !== "completed") throw new Error("unreachable");
+  const resumedResult = workerActionOutputSchema("harness.implement").parse(
+    resumed.result,
+  ) as Record<string, unknown>;
+  assertEquals(resumedResult.sessionId, firstAssignment.agentSessionId);
+  assertStringIncludes(
+    await readFile(fake.argsPath, "utf8"),
+    `--session\n${stateDir}/pi-harness/${resumedAssignment.attemptId}/session/${SESSION_ID}.jsonl\n`,
+  );
+
+  const retainedSession = `${stateDir}/pi-harness/sessions/${
+    (firstAssignment.input as Record<string, unknown>).repositoryId
+  }/${firstAssignment.agentSessionId}/${SESSION_ID}/session.jsonl`;
+  await writeFile(
+    retainedSession,
+    `{"type":"session","id":"${SESSION_ID}"}\ntampered\n`,
+  );
+  const tamperedAssignment = {
+    ...resumedAssignment,
+    attemptId: crypto.randomUUID(),
+  } as JobAssignment;
+  const tampered = await executor.execute(
+    tamperedAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(tampered.status, "completed");
+  assert(
+    !(await readFile(fake.argsPath, "utf8")).includes(
+      `--session\n${stateDir}/pi-harness/${tamperedAssignment.attemptId}/session/`,
+    ),
+  );
+});
+
+test("Pi starts fresh when the CLI version changed since the checkpoint (#418)", async () => {
+  const worktree = await prepareScratchRepository("bakery-pi-ver-worktree-");
+  const fixture = await prepareScratchRepository("bakery-pi-ver-fixture-");
+  const fake = await fakePi(fixture.dir);
+  const stateDir = `${fixture.dir}/worker-state`;
+  const firstAssignment = await assignment(worktree.dir);
+  const executor = executorFor(worktree.dir, fake.executable, stateDir);
+  const first = await executor.execute(
+    firstAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(first.status, "completed");
+  if (first.status !== "completed") throw new Error("unreachable");
+  const checkpoint = (first.result as Record<string, unknown>)
+    .checkpoint as Record<string, unknown>;
+  assertEquals(checkpoint.harnessVersion, "pi 0.8.0-fake");
+  // The contract field is additive (older checkpoints lack it), so a
+  // checkpoint without it still parses; the adapter treats it as a version
+  // mismatch and starts fresh (asserted below, for a changed version and for a
+  // missing one).
+  const { harnessVersion: _omitted, ...withoutVersion } = checkpoint;
+  workerActionOutputSchema("harness.implement").parse({
+    ...(first.result as Record<string, unknown>),
+    checkpoint: withoutVersion,
+  });
+  const resumeFrom = (attemptId: string) => ({
+    ...firstAssignment,
+    attemptId,
+    input: {
       ...(firstAssignment.input as Record<string, unknown>),
       resume: {
         sessionId: checkpoint.nativeSessionId,
@@ -590,147 +648,58 @@ Deno.test({
         resumeEligible: true,
         checkpointEligible: true,
       },
-    };
-    const resumedAssignment = {
-      ...firstAssignment,
-      attemptId: crypto.randomUUID(),
-      input: resumeInput,
-      currentCheckpoints: [checkpoint],
-    } as JobAssignment;
-    const resumed = await executor.execute(
-      resumedAssignment,
-      new AbortController().signal,
-    );
-    assertEquals(resumed.status, "completed");
-    if (resumed.status !== "completed") throw new Error("unreachable");
-    const resumedResult = workerActionOutputSchema("harness.implement").parse(
-      resumed.result,
-    ) as Record<string, unknown>;
-    assertEquals(resumedResult.sessionId, firstAssignment.agentSessionId);
-    assertStringIncludes(
-      await readFile(fake.argsPath, "utf8"),
-      `--session\n${stateDir}/pi-harness/${resumedAssignment.attemptId}/session/${SESSION_ID}.jsonl\n`,
-    );
-
-    const retainedSession = `${stateDir}/pi-harness/sessions/${
-      (firstAssignment.input as Record<string, unknown>).repositoryId
-    }/${firstAssignment.agentSessionId}/${SESSION_ID}/session.jsonl`;
-    await writeFile(
-      retainedSession,
-      `{"type":"session","id":"${SESSION_ID}"}\ntampered\n`,
-    );
-    const tamperedAssignment = {
-      ...resumedAssignment,
-      attemptId: crypto.randomUUID(),
-    } as JobAssignment;
-    const tampered = await executor.execute(
-      tamperedAssignment,
-      new AbortController().signal,
-    );
-    assertEquals(tampered.status, "completed");
-    assert(
-      !(await readFile(fake.argsPath, "utf8")).includes(
-        `--session\n${stateDir}/pi-harness/${tamperedAssignment.attemptId}/session/`,
-      ),
-    );
-  },
+    },
+    currentCheckpoints: [checkpoint],
+  } as JobAssignment);
+  // The CLI is upgraded between the checkpoint and the resume.
+  await writeFile(
+    fake.executable,
+    (await readFile(fake.executable, "utf8")).replace(
+      "pi 0.8.0-fake",
+      "pi 0.9.0-fake",
+    ),
+  );
+  const upgraded = resumeFrom(crypto.randomUUID());
+  const outcome = await executor.execute(
+    upgraded,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  assertFalse(
+    (await readFile(fake.argsPath, "utf8")).includes("--session\n"),
+    "a checkpoint from another Pi version must not resume",
+  );
+  // An older checkpoint sidecar that lacks `harnessVersion` must not resume
+  // either, even though the CLI version now matches the one it was written by.
+  const sidecars: string[] = [];
+  const collect = async (dir: string): Promise<void> => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) await collect(path);
+      else if (entry.name === ".bakery-checkpoint.json") sidecars.push(path);
+    }
+  };
+  await collect(stateDir);
+  assertEquals(sidecars.length, 1);
+  const sidecar = JSON.parse(await readFile(sidecars[0]!, "utf8")) as Record<
+    string,
+    unknown
+  >;
+  assertEquals(sidecar.harnessVersion, "pi 0.9.0-fake");
+  delete sidecar.harnessVersion;
+  await writeFile(sidecars[0]!, JSON.stringify(sidecar));
+  const legacyOutcome = await executor.execute(
+    resumeFrom(crypto.randomUUID()),
+    new AbortController().signal,
+  );
+  assertEquals(legacyOutcome.status, "completed");
+  assertFalse(
+    (await readFile(fake.argsPath, "utf8")).includes("--session\n"),
+    "a checkpoint without harnessVersion must not resume",
+  );
 });
 
-Deno.test({
-  name:
-    "Pi starts fresh when the CLI version changed since the checkpoint (#418)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const worktree = await prepareScratchRepository("bakery-pi-ver-worktree-");
-    const fixture = await prepareScratchRepository("bakery-pi-ver-fixture-");
-    const fake = await fakePi(fixture.dir);
-    const stateDir = `${fixture.dir}/worker-state`;
-    const firstAssignment = await assignment(worktree.dir);
-    const executor = executorFor(worktree.dir, fake.executable, stateDir);
-    const first = await executor.execute(
-      firstAssignment,
-      new AbortController().signal,
-    );
-    assertEquals(first.status, "completed");
-    if (first.status !== "completed") throw new Error("unreachable");
-    const checkpoint = (first.result as Record<string, unknown>)
-      .checkpoint as Record<string, unknown>;
-    assertEquals(checkpoint.harnessVersion, "pi 0.8.0-fake");
-    // The contract field is additive (older checkpoints lack it), so a
-    // checkpoint without it still parses; the adapter treats it as a version
-    // mismatch and starts fresh (asserted below, for a changed version and for a
-    // missing one).
-    const { harnessVersion: _omitted, ...withoutVersion } = checkpoint;
-    workerActionOutputSchema("harness.implement").parse({
-      ...(first.result as Record<string, unknown>),
-      checkpoint: withoutVersion,
-    });
-    const resumeFrom = (attemptId: string) => ({
-      ...firstAssignment,
-      attemptId,
-      input: {
-        ...(firstAssignment.input as Record<string, unknown>),
-        resume: {
-          sessionId: checkpoint.nativeSessionId,
-          worktreeRevision: checkpoint.worktreeRevision,
-          checkpointToken: checkpoint.checkpointToken,
-          eligible: true,
-          resumeEligible: true,
-          checkpointEligible: true,
-        },
-      },
-      currentCheckpoints: [checkpoint],
-    } as JobAssignment);
-    // The CLI is upgraded between the checkpoint and the resume.
-    await writeFile(
-      fake.executable,
-      (await readFile(fake.executable, "utf8")).replace(
-        "pi 0.8.0-fake",
-        "pi 0.9.0-fake",
-      ),
-    );
-    const upgraded = resumeFrom(crypto.randomUUID());
-    const outcome = await executor.execute(
-      upgraded,
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "completed");
-    assertFalse(
-      (await readFile(fake.argsPath, "utf8")).includes("--session\n"),
-      "a checkpoint from another Pi version must not resume",
-    );
-    // An older checkpoint sidecar that lacks `harnessVersion` must not resume
-    // either, even though the CLI version now matches the one it was written by.
-    const sidecars: string[] = [];
-    const collect = async (dir: string): Promise<void> => {
-      for (const entry of await readdir(dir, { withFileTypes: true })) {
-        const path = `${dir}/${entry.name}`;
-        if (entry.isDirectory()) await collect(path);
-        else if (entry.name === ".bakery-checkpoint.json") sidecars.push(path);
-      }
-    };
-    await collect(stateDir);
-    assertEquals(sidecars.length, 1);
-    const sidecar = JSON.parse(await readFile(sidecars[0]!, "utf8")) as Record<
-      string,
-      unknown
-    >;
-    assertEquals(sidecar.harnessVersion, "pi 0.9.0-fake");
-    delete sidecar.harnessVersion;
-    await writeFile(sidecars[0]!, JSON.stringify(sidecar));
-    const legacyOutcome = await executor.execute(
-      resumeFrom(crypto.randomUUID()),
-      new AbortController().signal,
-    );
-    assertEquals(legacyOutcome.status, "completed");
-    assertFalse(
-      (await readFile(fake.argsPath, "utf8")).includes("--session\n"),
-      "a checkpoint without harnessVersion must not resume",
-    );
-  },
-});
-
-Deno.test("Pi resume requires identity, revision, and checkpoint proof", () => {
+test("Pi resume requires identity, revision, and checkpoint proof", () => {
   const base = localAssignment() as JobAssignment;
   const agentSessionId = base.agentSessionId ?? crypto.randomUUID();
   const checkpoint = {
@@ -778,100 +747,87 @@ Deno.test("Pi resume requires identity, revision, and checkpoint proof", () => {
   );
 });
 
-Deno.test({
-  name: "Pi maps steer and follow-up controls to advertised streaming behavior",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-controls-");
-    const fake = await fakePi(scratch.dir, "control");
-    const value = await assignment(scratch.dir);
-    const ready = Promise.withResolvers<PiHarnessControl>();
-    const executor = executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      { registerControl: (control) => control && ready.resolve(control) },
-    );
-    const running = executor.execute(value, new AbortController().signal);
-    const busy = await executor.execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    assertEquals(busy.status, "failed");
-    if (busy.status !== "failed") throw new Error("unreachable");
-    assertEquals(
-      (outcomeResult(busy).fault as Record<string, unknown>).code,
-      "PI_HARNESS_BUSY",
-    );
-    assertEquals(
-      (outcomeResult(busy).fault as Record<string, unknown>).retryable,
-      true,
-    );
-    const control = await ready.promise;
-    assertEquals(
-      await control.send("steer_message", "steer-1", "Use the smaller change."),
-      "accepted",
-    );
-    assertEquals(
-      await control.send("follow_up_message", "follow-1", "Then summarize it."),
-      "accepted",
-    );
-    assertEquals((await running).status, "completed");
-  },
+test("Pi maps steer and follow-up controls to advertised streaming behavior", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-controls-");
+  const fake = await fakePi(scratch.dir, "control");
+  const value = await assignment(scratch.dir);
+  const ready = Promise.withResolvers<PiHarnessControl>();
+  const executor = executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    { registerControl: (control) => control && ready.resolve(control) },
+  );
+  const running = executor.execute(value, new AbortController().signal);
+  const busy = await executor.execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(busy.status, "failed");
+  if (busy.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcomeResult(busy).fault as Record<string, unknown>).code,
+    "PI_HARNESS_BUSY",
+  );
+  assertEquals(
+    (outcomeResult(busy).fault as Record<string, unknown>).retryable,
+    true,
+  );
+  const control = await ready.promise;
+  assertEquals(
+    await control.send("steer_message", "steer-1", "Use the smaller change."),
+    "accepted",
+  );
+  assertEquals(
+    await control.send("follow_up_message", "follow-1", "Then summarize it."),
+    "accepted",
+  );
+  assertEquals((await running).status, "completed");
 });
 
-Deno.test({
-  name: "Pi reports steering unsupported when the capability is not advertised",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository(
-      "bakery-pi-control-unsupported-",
-    );
-    const fake = await fakePi(scratch.dir, "control");
-    const ready = Promise.withResolvers<PiHarnessControl>();
-    const controller = new AbortController();
-    const running = executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      {
-        capabilities: ["stream"],
-        registerControl: (control) => control && ready.resolve(control),
-      },
-    ).execute(await assignment(scratch.dir), controller.signal);
-    const control = await ready.promise;
-    assertEquals(
-      await control.send("steer_message", "unsupported-1", "No steering."),
-      "unsupported",
-    );
-    controller.abort();
-    assertEquals((await running).status, "canceled");
-  },
+test("Pi reports steering unsupported when the capability is not advertised", async () => {
+  const scratch = await prepareScratchRepository(
+    "bakery-pi-control-unsupported-",
+  );
+  const fake = await fakePi(scratch.dir, "control");
+  const ready = Promise.withResolvers<PiHarnessControl>();
+  const controller = new AbortController();
+  const running = executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    {
+      capabilities: ["stream"],
+      registerControl: (control) => control && ready.resolve(control),
+    },
+  ).execute(await assignment(scratch.dir), controller.signal);
+  const control = await ready.promise;
+  assertEquals(
+    await control.send("steer_message", "unsupported-1", "No steering."),
+    "unsupported",
+  );
+  controller.abort();
+  assertEquals((await running).status, "canceled");
 });
 
-Deno.test({
-  name:
-    "Pi no-id parse responses fail without waiting for a fabricated completion",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-parse-");
-    const fake = await fakePi(scratch.dir, "parse");
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-    ).execute(await assignment(scratch.dir), new AbortController().signal);
-    assertEquals(outcome.status, "failed");
-    if (outcome.status !== "failed") throw new Error("unreachable");
-    assertEquals(
-      (outcomeResult(outcome).fault as Record<string, unknown>).code,
-      "PI_HARNESS_EXIT_NONZERO",
-    );
-    assertFalse("usage" in outcome);
-  },
+test("Pi no-id parse responses fail without waiting for a fabricated completion", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-parse-");
+  const fake = await fakePi(scratch.dir, "parse");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcomeResult(outcome).fault as Record<string, unknown>).code,
+    "PI_HARNESS_EXIT_NONZERO",
+  );
+  assertFalse("usage" in outcome);
 });
 
-Deno.test("Pi maps invalid input and unsupported actions to non-retryable faults", async () => {
+test("Pi maps invalid input and unsupported actions to non-retryable faults", async () => {
   const scratch = await prepareScratchRepository("bakery-pi-faults-");
   const fake = await fakePi(scratch.dir);
   const executor = executorFor(
@@ -911,36 +867,32 @@ Deno.test("Pi maps invalid input and unsupported actions to non-retryable faults
   );
 });
 
-Deno.test({
-  name: "Pi refuses a dirty worktree before starting the child",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-dirty-");
-    await writeFile(`${scratch.dir}/notes.txt`, "edited leftover\n");
-    const fake = await fakePi(scratch.dir);
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-    ).execute(
-      await assignment(scratch.dir),
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "failed");
-    if (outcome.status !== "failed") throw new Error("unreachable");
-    const fault = outcome.fault as Record<string, unknown>;
-    assertEquals(fault.code, "PI_HARNESS_WORKTREE_DIRTY");
-    assertEquals(fault.status, 409);
-    assertEquals(fault.retryable, false);
-    let started = true;
-    try {
-      await stat(fake.argsPath);
-    } catch (error) {
-      if (!isNotFound(error)) throw error;
-      started = false;
-    }
-    assertFalse(started);
-  },
+test("Pi refuses a dirty worktree before starting the child", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-dirty-");
+  await writeFile(`${scratch.dir}/notes.txt`, "edited leftover\n");
+  const fake = await fakePi(scratch.dir);
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  const fault = outcome.fault as Record<string, unknown>;
+  assertEquals(fault.code, "PI_HARNESS_WORKTREE_DIRTY");
+  assertEquals(fault.status, 409);
+  assertEquals(fault.retryable, false);
+  let started = true;
+  try {
+    await stat(fake.argsPath);
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+    started = false;
+  }
+  assertFalse(started);
 });
 
 // #528: agent.freeform on the Pi harness.
@@ -1079,431 +1031,350 @@ function freeformResult(
   return outcome.result as { sessionId: string; status: string };
 }
 
-Deno.test({
-  name:
-    "Pi freeform answers with only the tools it asked for and publishes the last message",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [turn("thinking"), turn("the final answer"), settled].join("\n"),
-    );
-    const result = freeformResult(run.outcome);
-    assertEquals(result.status, "completed");
-    assertEquals(result.sessionId, run.value.agentSessionId);
-    assertEquals<unknown>(
-      parseActionOutput(run.value, result as unknown as JsonValue),
-      result,
-    );
-    assertEquals(run.published, ["the final answer"]);
-    assertStringIncludes(run.prompt, FREEFORM_INPUT.prompt);
-    assertStringIncludes(run.args, "--tools\nread\n");
-    assertFalse(run.args.includes("--no-approve"));
-    assertFalse(run.args.includes("edit"));
-    assertFalse(run.args.includes("bash"));
-  },
+test("Pi freeform answers with only the tools it asked for and publishes the last message", async () => {
+  const run = await freeformRun(
+    [turn("thinking"), turn("the final answer"), settled].join("\n"),
+  );
+  const result = freeformResult(run.outcome);
+  assertEquals(result.status, "completed");
+  assertEquals(result.sessionId, run.value.agentSessionId);
+  assertEquals<unknown>(
+    parseActionOutput(run.value, result as unknown as JsonValue),
+    result,
+  );
+  assertEquals(run.published, ["the final answer"]);
+  assertStringIncludes(run.prompt, FREEFORM_INPUT.prompt);
+  assertStringIncludes(run.args, "--tools\nread\n");
+  assertFalse(run.args.includes("--no-approve"));
+  assertFalse(run.args.includes("edit"));
+  assertFalse(run.args.includes("bash"));
 });
 
-Deno.test({
-  name: "Pi freeform reading a checkout ignores the files it brings (#429)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [turn("ok"), settled].join("\n"),
-      {},
-      20_000,
-      undefined,
-      { checkout: true },
-    );
-    assertEquals(freeformResult(run.outcome).status, "completed");
-    assertStringIncludes(run.args, "--no-context-files\n--no-approve\n");
-  },
+test("Pi freeform reading a checkout ignores the files it brings (#429)", async () => {
+  const run = await freeformRun(
+    [turn("ok"), settled].join("\n"),
+    {},
+    20_000,
+    undefined,
+    { checkout: true },
+  );
+  assertEquals(freeformResult(run.outcome).status, "completed");
+  assertStringIncludes(run.args, "--no-context-files\n--no-approve\n");
 });
 
-Deno.test({
-  name:
-    "Pi freeform reads a large input by range through an extension, and writes it whole without a gateway",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const body = [turn("ok"), settled].join("\n");
-    const onDemandFixture = await largeInputFixture();
-    const onDemand = await freeformRun(body, {}, 5_000, undefined, {
-      largeInput: onDemandFixture,
-      toolGateway: onDemandFixture.toolGateway,
-    });
-    assertEquals(freeformResult(onDemand.outcome).status, "completed");
-    assertStringIncludes(onDemand.prompt, "## Large inputs, read by range");
-    assertStringIncludes(onDemand.prompt, "bakery_input_read");
-    assertStringIncludes(onDemand.prompt, onDemandFixture.versionId);
-    assertFalse(
-      onDemand.contextListing.includes("dataset.txt"),
-      "the large input is not written into the session",
-    );
-    assertEquals(onDemandFixture.ranges, []);
-    assertStringIncludes(onDemand.args, "--extension\n");
-    assertStringIncludes(onDemand.args, "--tools\nread,bakery_input_read\n");
+test("Pi freeform reads a large input by range through an extension, and writes it whole without a gateway", async () => {
+  const body = [turn("ok"), settled].join("\n");
+  const onDemandFixture = await largeInputFixture();
+  const onDemand = await freeformRun(body, {}, 5_000, undefined, {
+    largeInput: onDemandFixture,
+    toolGateway: onDemandFixture.toolGateway,
+  });
+  assertEquals(freeformResult(onDemand.outcome).status, "completed");
+  assertStringIncludes(onDemand.prompt, "## Large inputs, read by range");
+  assertStringIncludes(onDemand.prompt, "bakery_input_read");
+  assertStringIncludes(onDemand.prompt, onDemandFixture.versionId);
+  assertFalse(
+    onDemand.contextListing.includes("dataset.txt"),
+    "the large input is not written into the session",
+  );
+  assertEquals(onDemandFixture.ranges, []);
+  assertStringIncludes(onDemand.args, "--extension\n");
+  assertStringIncludes(onDemand.args, "--tools\nread,bakery_input_read\n");
+  assertEquals(
+    onDemand.gatewayEnvironment,
+    `${LARGE_INPUT_URL} ${LARGE_INPUT_TOKEN}`,
+  );
+  assertStringIncludes(onDemand.extension, "bakery_input_read");
+  assertStringIncludes(onDemand.extension, "tools/call");
+
+  const wholeFixture = await largeInputFixture();
+  const whole = await freeformRun(body, {}, 5_000, undefined, {
+    largeInput: wholeFixture,
+  });
+  assertEquals(freeformResult(whole.outcome).status, "completed");
+  assertFalse(whole.prompt.includes("## Large inputs, read by range"));
+  assert(whole.contextListing.includes("dataset.txt"));
+  assertEquals(wholeFixture.ranges.map((range) => range.offset), [0]);
+  assertFalse(whole.args.includes("--extension"));
+  assertStringIncludes(whole.args, "--tools\nread\n");
+  assertEquals(whole.gatewayEnvironment, "");
+  assertEquals(whole.extension, "");
+});
+
+test("Pi freeform with no tools still offers the ranged read when the session can read inputs", async () => {
+  const fixture = await largeInputFixture();
+  const run = await freeformRun(
+    [turn("ok"), settled].join("\n"),
+    { allowedTools: [] },
+    5_000,
+    undefined,
+    { largeInput: fixture, toolGateway: fixture.toolGateway },
+  );
+  assertEquals(freeformResult(run.outcome).status, "completed");
+  assertStringIncludes(run.args, "--tools\nbakery_input_read\n");
+  assertFalse(run.args.includes("--no-tools"));
+});
+
+test("Pi freeform maps Glob and Grep to find and grep, and no tools to --no-tools", async () => {
+  const some = await freeformRun([turn("ok"), settled].join("\n"), {
+    allowedTools: ["Glob", "Grep"],
+  });
+  assertEquals(freeformResult(some.outcome).status, "completed");
+  assertStringIncludes(some.args, "--tools\nfind,grep\n");
+  const none = await freeformRun([turn("ok"), settled].join("\n"), {
+    allowedTools: [],
+  });
+  assertEquals(freeformResult(none.outcome).status, "completed");
+  assertStringIncludes(none.args, "--no-tools\n");
+  assertFalse(none.args.includes("--tools"));
+});
+
+test("Pi freeform stops a session that starts one turn too many", async () => {
+  const run = await freeformRun(
+    [turn("one"), turn("two"), turn("three"), turn("four"), "sleep 60"].join(
+      "\n",
+    ),
+    { maxTurns: 3 },
+    20_000,
+  );
+  assertEquals(freeformResult(run.outcome).status, "failed");
+  assertStringIncludes(run.published[0], "limit of 3 turns");
+  assertStringIncludes(run.published[0], "one");
+});
+
+test("Pi freeform stops a session over its cost limit, priced or by tokens", async () => {
+  const priced = await freeformRun(
+    [turn("costly", '{"cost":{"total":2}}'), "sleep 60"].join("\n"),
+    { maxCostUsd: 1 },
+    20_000,
+  );
+  assertEquals(freeformResult(priced.outcome).status, "failed");
+  assertStringIncludes(priced.published[0], "limit of 1 USD");
+  const unpriced = await freeformRun(
+    [turn("tokens", '{"totalTokens":1000000}'), "sleep 60"].join("\n"),
+    { maxCostUsd: 1 },
+    20_000,
+  );
+  assertEquals(freeformResult(unpriced.outcome).status, "failed");
+  assertStringIncludes(unpriced.published[0], "limit of 1 USD");
+});
+
+test("Pi freeform reports a session that runs out of time as timed out", async () => {
+  const run = await freeformRun([turn("slow start"), "sleep 60"].join("\n"), {
+    timeout: "1s",
+  });
+  assertEquals(freeformResult(run.outcome).status, "timed_out");
+  assertStringIncludes(run.published[0], "slow start");
+});
+
+test("Pi freeform ends at the step's own timeout, not at the worker's longer limit", async () => {
+  const started = Date.now();
+  const run = await freeformRun(
+    [turn("slow start"), "sleep 60"].join("\n"),
+    { timeout: "1s" },
+    30_000,
+  );
+  assertEquals(freeformResult(run.outcome).status, "timed_out");
+  assertStringIncludes(run.published[0], "slow start");
+  assert(
+    Date.now() - started < 15_000,
+    "the step's 1s timeout ended the run, not the worker's 30s limit",
+  );
+});
+
+test("Pi freeform materializes the step's pinned inputs before the session starts", async () => {
+  const brief = await pinnedBrief();
+  const run = await freeformRun(
+    [turn("done"), settled].join("\n"),
+    {},
+    5_000,
+    brief,
+  );
+  assertEquals(freeformResult(run.outcome).status, "completed");
+  assertStringIncludes(run.prompt, "brief.md");
+  assertStringIncludes(run.prompt, brief.digest);
+});
+
+test("Pi freeform refuses pinned inputs when no reader is wired", async () => {
+  const brief = await pinnedBrief();
+  const run = await freeformRun(
+    [turn("done"), settled].join("\n"),
+    {},
+    5_000,
+    { ...brief, readAttemptContext: undefined },
+  );
+  assertEquals(run.outcome.status, "failed");
+  assertEquals(run.prompt, "", "no prompt reached the CLI");
+});
+
+test("Pi freeform refuses a tool it does not offer and an unbounded timeout before any process starts", async () => {
+  for (
+    const [input, code] of [
+      [
+        { allowedTools: ["Read", "Bash"] },
+        "PI_HARNESS_FREEFORM_TOOL_REFUSED",
+      ],
+      [{ timeout: "forever" }, "PI_HARNESS_INPUT_INVALID"],
+    ] as const
+  ) {
+    const run = await freeformRun(settled, { ...input });
+    assertEquals(run.outcome.status, "failed");
+    if (run.outcome.status !== "failed") throw new Error("unreachable");
     assertEquals(
-      onDemand.gatewayEnvironment,
-      `${LARGE_INPUT_URL} ${LARGE_INPUT_TOKEN}`,
+      (outcomeResult(run.outcome).fault as Record<string, unknown>).code,
+      code,
     );
-    assertStringIncludes(onDemand.extension, "bakery_input_read");
-    assertStringIncludes(onDemand.extension, "tools/call");
-
-    const wholeFixture = await largeInputFixture();
-    const whole = await freeformRun(body, {}, 5_000, undefined, {
-      largeInput: wholeFixture,
-    });
-    assertEquals(freeformResult(whole.outcome).status, "completed");
-    assertFalse(whole.prompt.includes("## Large inputs, read by range"));
-    assert(whole.contextListing.includes("dataset.txt"));
-    assertEquals(wholeFixture.ranges.map((range) => range.offset), [0]);
-    assertFalse(whole.args.includes("--extension"));
-    assertStringIncludes(whole.args, "--tools\nread\n");
-    assertEquals(whole.gatewayEnvironment, "");
-    assertEquals(whole.extension, "");
-  },
+    assertEquals(run.args, "", "no process was started");
+  }
 });
 
-Deno.test({
-  name:
-    "Pi freeform with no tools still offers the ranged read when the session can read inputs",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const fixture = await largeInputFixture();
-    const run = await freeformRun(
-      [turn("ok"), settled].join("\n"),
-      { allowedTools: [] },
-      5_000,
-      undefined,
-      { largeInput: fixture, toolGateway: fixture.toolGateway },
-    );
-    assertEquals(freeformResult(run.outcome).status, "completed");
-    assertStringIncludes(run.args, "--tools\nbakery_input_read\n");
-    assertFalse(run.args.includes("--no-tools"));
-  },
+test("Pi freeform does not trust a run that settled without a message", async () => {
+  const run = await freeformRun(settled);
+  assertEquals(run.outcome.status, "failed");
+  assertEquals(run.published.length, 0);
 });
 
-Deno.test({
-  name:
-    "Pi freeform maps Glob and Grep to find and grep, and no tools to --no-tools",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const some = await freeformRun([turn("ok"), settled].join("\n"), {
-      allowedTools: ["Glob", "Grep"],
-    });
-    assertEquals(freeformResult(some.outcome).status, "completed");
-    assertStringIncludes(some.args, "--tools\nfind,grep\n");
-    const none = await freeformRun([turn("ok"), settled].join("\n"), {
-      allowedTools: [],
-    });
-    assertEquals(freeformResult(none.outcome).status, "completed");
-    assertStringIncludes(none.args, "--no-tools\n");
-    assertFalse(none.args.includes("--tools"));
-  },
+test("Pi gets a step's pinned inputs as files and an index in the prompt", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-context-");
+  const fake = await fakePi(scratch.dir);
+  const brief = await pinnedBrief();
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    { readAttemptContext: brief.readAttemptContext },
+  ).execute(
+    brief.withContext(await assignment(scratch.dir)),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed", JSON.stringify(outcome));
+  const prompt = await readFile(fake.promptPath, "utf8");
+  assertStringIncludes(prompt, "Do not change any file.");
+  assertStringIncludes(prompt, "brief.md");
+  assertStringIncludes(prompt, brief.digest);
 });
 
-Deno.test({
-  name: "Pi freeform stops a session that starts one turn too many",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(
-      [turn("one"), turn("two"), turn("three"), turn("four"), "sleep 60"].join(
-        "\n",
-      ),
-      { maxTurns: 3 },
-      20_000,
-    );
-    assertEquals(freeformResult(run.outcome).status, "failed");
-    assertStringIncludes(run.published[0], "limit of 3 turns");
-    assertStringIncludes(run.published[0], "one");
-  },
-});
-
-Deno.test({
-  name: "Pi freeform stops a session over its cost limit, priced or by tokens",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const priced = await freeformRun(
-      [turn("costly", '{"cost":{"total":2}}'), "sleep 60"].join("\n"),
-      { maxCostUsd: 1 },
-      20_000,
-    );
-    assertEquals(freeformResult(priced.outcome).status, "failed");
-    assertStringIncludes(priced.published[0], "limit of 1 USD");
-    const unpriced = await freeformRun(
-      [turn("tokens", '{"totalTokens":1000000}'), "sleep 60"].join("\n"),
-      { maxCostUsd: 1 },
-      20_000,
-    );
-    assertEquals(freeformResult(unpriced.outcome).status, "failed");
-    assertStringIncludes(unpriced.published[0], "limit of 1 USD");
-  },
-});
-
-Deno.test({
-  name: "Pi freeform reports a session that runs out of time as timed out",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun([turn("slow start"), "sleep 60"].join("\n"), {
-      timeout: "1s",
-    });
-    assertEquals(freeformResult(run.outcome).status, "timed_out");
-    assertStringIncludes(run.published[0], "slow start");
-  },
-});
-
-Deno.test({
-  name:
-    "Pi freeform ends at the step's own timeout, not at the worker's longer limit",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const started = Date.now();
-    const run = await freeformRun(
-      [turn("slow start"), "sleep 60"].join("\n"),
-      { timeout: "1s" },
-      30_000,
-    );
-    assertEquals(freeformResult(run.outcome).status, "timed_out");
-    assertStringIncludes(run.published[0], "slow start");
-    assert(
-      Date.now() - started < 15_000,
-      "the step's 1s timeout ended the run, not the worker's 30s limit",
-    );
-  },
-});
-
-Deno.test({
-  name:
-    "Pi freeform materializes the step's pinned inputs before the session starts",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const brief = await pinnedBrief();
-    const run = await freeformRun(
-      [turn("done"), settled].join("\n"),
-      {},
-      5_000,
-      brief,
-    );
-    assertEquals(freeformResult(run.outcome).status, "completed");
-    assertStringIncludes(run.prompt, "brief.md");
-    assertStringIncludes(run.prompt, brief.digest);
-  },
-});
-
-Deno.test({
-  name: "Pi freeform refuses pinned inputs when no reader is wired",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const brief = await pinnedBrief();
-    const run = await freeformRun(
-      [turn("done"), settled].join("\n"),
-      {},
-      5_000,
-      { ...brief, readAttemptContext: undefined },
-    );
-    assertEquals(run.outcome.status, "failed");
-    assertEquals(run.prompt, "", "no prompt reached the CLI");
-  },
-});
-
-Deno.test({
-  name:
-    "Pi freeform refuses a tool it does not offer and an unbounded timeout before any process starts",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    for (
-      const [input, code] of [
-        [
-          { allowedTools: ["Read", "Bash"] },
-          "PI_HARNESS_FREEFORM_TOOL_REFUSED",
-        ],
-        [{ timeout: "forever" }, "PI_HARNESS_INPUT_INVALID"],
-      ] as const
-    ) {
-      const run = await freeformRun(settled, { ...input });
-      assertEquals(run.outcome.status, "failed");
-      if (run.outcome.status !== "failed") throw new Error("unreachable");
-      assertEquals(
-        (outcomeResult(run.outcome).fault as Record<string, unknown>).code,
-        code,
-      );
-      assertEquals(run.args, "", "no process was started");
-    }
-  },
-});
-
-Deno.test({
-  name: "Pi freeform does not trust a run that settled without a message",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const run = await freeformRun(settled);
-    assertEquals(run.outcome.status, "failed");
-    assertEquals(run.published.length, 0);
-  },
-});
-
-Deno.test({
-  name: "Pi gets a step's pinned inputs as files and an index in the prompt",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-context-");
-    const fake = await fakePi(scratch.dir);
-    const brief = await pinnedBrief();
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      { readAttemptContext: brief.readAttemptContext },
-    ).execute(
-      brief.withContext(await assignment(scratch.dir)),
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "completed", JSON.stringify(outcome));
-    const prompt = await readFile(fake.promptPath, "utf8");
-    assertStringIncludes(prompt, "Do not change any file.");
-    assertStringIncludes(prompt, "brief.md");
-    assertStringIncludes(prompt, brief.digest);
-  },
-});
-
-Deno.test({
-  name: "Pi refuses a step with pinned inputs when no reader is wired",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-noreader-");
-    const fake = await fakePi(scratch.dir);
-    const brief = await pinnedBrief();
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-    ).execute(
-      brief.withContext(await assignment(scratch.dir)),
-      new AbortController().signal,
-    );
-    assertEquals(outcome.status, "failed");
-    await assertRejects(() => stat(fake.promptPath));
-  },
+test("Pi refuses a step with pinned inputs when no reader is wired", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-noreader-");
+  const fake = await fakePi(scratch.dir);
+  const brief = await pinnedBrief();
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(
+    brief.withContext(await assignment(scratch.dir)),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  await assertRejects(() => stat(fake.promptPath));
 });
 
 // #24: rpi.plan on the Pi harness, as a bounded session over a pinned artifact.
 
-Deno.test({
-  name:
-    "Pi rpi.plan plans from the pinned design and answers with its one artifact",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const brief = await pinnedBrief();
-    const design = crypto.randomUUID();
-    const run = await freeformRun(
-      [turn("1. Do the thing."), settled].join("\n"),
-      {},
-      5_000,
-      brief,
-      { assignment: { action: "rpi.plan", input: { designArtifact: design } } },
-    );
-    assertEquals(run.outcome.status, "completed");
-    if (run.outcome.status !== "completed") throw new Error("unreachable");
-    assertEquals(Object.keys(run.outcome.result as object), ["artifact"]);
-    assertEquals(run.published, ["1. Do the thing."]);
-    assertStringIncludes(run.prompt, design);
-  },
+test("Pi rpi.plan plans from the pinned design and answers with its one artifact", async () => {
+  const brief = await pinnedBrief();
+  const design = crypto.randomUUID();
+  const run = await freeformRun(
+    [turn("1. Do the thing."), settled].join("\n"),
+    {},
+    5_000,
+    brief,
+    { assignment: { action: "rpi.plan", input: { designArtifact: design } } },
+  );
+  assertEquals(run.outcome.status, "completed");
+  if (run.outcome.status !== "completed") throw new Error("unreachable");
+  assertEquals(Object.keys(run.outcome.result as object), ["artifact"]);
+  assertEquals(run.published, ["1. Do the thing."]);
+  assertStringIncludes(run.prompt, design);
 });
 
-Deno.test({
-  name:
-    "Pi rpi.plan with nothing pinned is refused and starts no process; rpi.design needs the design tool",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const unpinned = await freeformRun(
-      turn("an invented plan"),
-      {},
-      5_000,
-      undefined,
-      {
-        assignment: {
-          action: "rpi.plan",
-          input: { designArtifact: crypto.randomUUID() },
-        },
-      },
-    );
-    assertEquals(unpinned.outcome.status, "failed");
-    assertEquals(
-      (unpinned.outcome as unknown as { fault: { code: string } }).fault.code,
-      "RPI_INPUT_MISSING",
-    );
-    assertEquals(unpinned.args, "", "no process was started");
-    const research = await freeformRun(turn("invented"), {}, 5_000, undefined, {
+test("Pi rpi.plan with nothing pinned is refused and starts no process; rpi.design needs the design tool", async () => {
+  const unpinned = await freeformRun(
+    turn("an invented plan"),
+    {},
+    5_000,
+    undefined,
+    {
       assignment: {
-        action: "rpi.research",
-        input: {
-          taskId: crypto.randomUUID(),
-          repositoryId: crypto.randomUUID(),
-        },
+        action: "rpi.plan",
+        input: { designArtifact: crypto.randomUUID() },
       },
-    });
-    assertEquals(
-      (research.outcome as unknown as { fault: { code: string } }).fault.code,
-      "RPI_INPUT_MISSING",
-    );
-    assertEquals(research.args, "", "no process was started");
-    const brief = await pinnedBrief();
-    const design = await freeformRun(turn("a design"), {}, 5_000, brief, {
-      assignment: {
-        action: "rpi.design",
-        input: { researchArtifact: crypto.randomUUID() },
+    },
+  );
+  assertEquals(unpinned.outcome.status, "failed");
+  assertEquals(
+    (unpinned.outcome as unknown as { fault: { code: string } }).fault.code,
+    "RPI_INPUT_MISSING",
+  );
+  assertEquals(unpinned.args, "", "no process was started");
+  const research = await freeformRun(turn("invented"), {}, 5_000, undefined, {
+    assignment: {
+      action: "rpi.research",
+      input: {
+        taskId: crypto.randomUUID(),
+        repositoryId: crypto.randomUUID(),
       },
-    });
-    assertEquals(
-      (design.outcome as unknown as { fault: { code: string } }).fault.code,
-      "RPI_CAPABILITY_UNAVAILABLE",
-    );
-    assertEquals(design.published, []);
-  },
+    },
+  });
+  assertEquals(
+    (research.outcome as unknown as { fault: { code: string } }).fault.code,
+    "RPI_INPUT_MISSING",
+  );
+  assertEquals(research.args, "", "no process was started");
+  const brief = await pinnedBrief();
+  const design = await freeformRun(turn("a design"), {}, 5_000, brief, {
+    assignment: {
+      action: "rpi.design",
+      input: { researchArtifact: crypto.randomUUID() },
+    },
+  });
+  assertEquals(
+    (design.outcome as unknown as { fault: { code: string } }).fault.code,
+    "RPI_CAPABILITY_UNAVAILABLE",
+  );
+  assertEquals(design.published, []);
 });
 
-Deno.test({
-  name: "Pi accepts no output from a step that changed its pinned inputs",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const brief = await pinnedBrief();
-    const freeform = await freeformRun(
-      [ADD_FILE_BESIDE_INPUTS, turn("done"), settled].join("\n"),
-      {},
-      5_000,
-      brief,
-    );
-    assert(freeform.outcome.status === "failed");
-    assertEquals(
-      (outcomeResult(freeform.outcome).fault as Record<string, unknown>).code,
-      "PI_HARNESS_CONTEXT_CHANGED",
-    );
-    assertEquals(freeform.published.length, 0);
+test("Pi accepts no output from a step that changed its pinned inputs", async () => {
+  const brief = await pinnedBrief();
+  const freeform = await freeformRun(
+    [ADD_FILE_BESIDE_INPUTS, turn("done"), settled].join("\n"),
+    {},
+    5_000,
+    brief,
+  );
+  assert(freeform.outcome.status === "failed");
+  assertEquals(
+    (outcomeResult(freeform.outcome).fault as Record<string, unknown>).code,
+    "PI_HARNESS_CONTEXT_CHANGED",
+  );
+  assertEquals(freeform.published.length, 0);
 
-    const scratch = await prepareScratchRepository("bakery-pi-changed-");
-    const fake = await fakePi(scratch.dir);
-    const script = await readFile(fake.executable, "utf8");
-    await writeFile(
-      fake.executable,
-      script.replace(
-        "env > '",
-        () => `${ADD_FILE_BESIDE_INPUTS}\nenv > '`,
-      ),
-    );
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      { readAttemptContext: brief.readAttemptContext },
-    ).execute(
-      brief.withContext(await assignment(scratch.dir)),
-      new AbortController().signal,
-    );
-    assert(outcome.status === "failed", JSON.stringify(outcome));
-    assertEquals(
-      (outcomeResult(outcome).fault as Record<string, unknown>).code,
-      "PI_HARNESS_CONTEXT_CHANGED",
-    );
-  },
+  const scratch = await prepareScratchRepository("bakery-pi-changed-");
+  const fake = await fakePi(scratch.dir);
+  const script = await readFile(fake.executable, "utf8");
+  await writeFile(
+    fake.executable,
+    script.replace(
+      "env > '",
+      () => `${ADD_FILE_BESIDE_INPUTS}\nenv > '`,
+    ),
+  );
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    { readAttemptContext: brief.readAttemptContext },
+  ).execute(
+    brief.withContext(await assignment(scratch.dir)),
+    new AbortController().signal,
+  );
+  assert(outcome.status === "failed", JSON.stringify(outcome));
+  assertEquals(
+    (outcomeResult(outcome).fault as Record<string, unknown>).code,
+    "PI_HARNESS_CONTEXT_CHANGED",
+  );
 });
 
 function outputBinding(attemptId: string): WorkerOutputBinding {
@@ -1533,7 +1404,7 @@ function outputBinding(attemptId: string): WorkerOutputBinding {
 }
 
 async function redactingCapture(value: JobAssignment) {
-  const spoolDir = await Deno.makeTempDir({ prefix: "bakery-pi-output-" });
+  const spoolDir = await makeTempDir({ prefix: "bakery-pi-output-" });
   const spool = await EventSpool.open({
     path: `${spoolDir}/output-spool.json`,
     maxRecords: 1_000,
@@ -1570,39 +1441,34 @@ async function redactingCapture(value: JobAssignment) {
   return { capture, storedStdout, spoolDir };
 }
 
-Deno.test({
-  name:
-    "Pi stores its rpc stdout through the redacting output sink the web reads (#442)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-unit-");
-    const fake = await fakePi(scratch.dir, "secret");
-    const value = await assignment(scratch.dir);
-    const { capture, storedStdout, spoolDir } = await redactingCapture(value);
-    try {
-      const outcome = await executorFor(
-        scratch.dir,
-        fake.executable,
-        `${scratch.dir}/worker-state`,
-      ).execute(value, new AbortController().signal, capture);
-      assertEquals(outcome.status, "completed", JSON.stringify(outcome));
-      assertEquals(await capture.finish(), {
-        capture: "complete",
-        reason: "clean-end",
-      });
+test("Pi stores its rpc stdout through the redacting output sink the web reads (#442)", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir, "secret");
+  const value = await assignment(scratch.dir);
+  const { capture, storedStdout, spoolDir } = await redactingCapture(value);
+  try {
+    const outcome = await executorFor(
+      scratch.dir,
+      fake.executable,
+      `${scratch.dir}/worker-state`,
+    ).execute(value, new AbortController().signal, capture);
+    assertEquals(outcome.status, "completed", JSON.stringify(outcome));
+    assertEquals(await capture.finish(), {
+      capture: "complete",
+      reason: "clean-end",
+    });
 
-      const stdout = storedStdout();
-      assertStringIncludes(stdout, '"type":"message_end"');
-      assertStringIncludes(stdout, "[REDACTED]");
-      assertFalse(stdout.includes(PI_STDOUT_SECRET));
+    const stdout = storedStdout();
+    assertStringIncludes(stdout, '"type":"message_end"');
+    assertStringIncludes(stdout, "[REDACTED]");
+    assertFalse(stdout.includes(PI_STDOUT_SECRET));
 
-      const reading = readAgentStream(stdout);
-      assertEquals(reading.parts.map((part) => part.kind), ["said", "used"]);
-      const used = reading.parts[1];
-      assertEquals(used.kind === "used" && used.tool, "read");
-      assertEquals(used.kind === "used" && used.target, "notes.txt");
-    } finally {
-      await rm(spoolDir, { recursive: true });
-    }
-  },
+    const reading = readAgentStream(stdout);
+    assertEquals(reading.parts.map((part) => part.kind), ["said", "used"]);
+    const used = reading.parts[1];
+    assertEquals(used.kind === "used" && used.tool, "read");
+    assertEquals(used.kind === "used" && used.target, "notes.txt");
+  } finally {
+    await rm(spoolDir, { recursive: true });
+  }
 });

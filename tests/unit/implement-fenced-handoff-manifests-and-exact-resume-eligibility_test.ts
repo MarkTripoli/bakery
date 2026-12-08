@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import {
@@ -190,7 +191,7 @@ async function code(promise: Promise<unknown>): Promise<string> {
   return (error as StandardError).code;
 }
 
-Deno.test("a well-formed manifest parses, and an unknown field is refused", () => {
+test("a well-formed manifest parses, and an unknown field is refused", () => {
   assertEquals(HandoffManifestSchema.safeParse(manifest()).success, true);
   assertEquals(
     HandoffManifestSchema.safeParse({ ...manifest(), transcript: "x" }).success,
@@ -204,7 +205,7 @@ Deno.test("a well-formed manifest parses, and an unknown field is refused", () =
   );
 });
 
-Deno.test("the safe boundary is false past the journal or while an effect is unsettled", () => {
+test("the safe boundary is false past the journal or while an effect is unsettled", () => {
   const base = {
     checkpointSequence: "10",
     lastEventSeq: "12",
@@ -232,7 +233,7 @@ Deno.test("the safe boundary is false past the journal or while an effect is uns
   );
 });
 
-Deno.test("the server's safe boundary and effect list replace the source's claims", async () => {
+test("the server's safe boundary and effect list replace the source's claims", async () => {
   // The source claims a safe boundary and lists no effects; the ledger holds an
   // uncertain one, so neither claim survives.
   const { promise, inserted } = create(manifest(), {
@@ -256,7 +257,7 @@ Deno.test("the server's safe boundary and effect list replace the source's claim
   assert(inserted[0][7] !== inserted[0][8]);
 });
 
-Deno.test("a clean ledger and a checkpoint inside the journal store a true boundary", async () => {
+test("a clean ledger and a checkpoint inside the journal store a true boundary", async () => {
   const { promise, inserted } = create(
     manifest({
       checkpoint: { sequence: "10", digest: SHA, safeBoundary: false },
@@ -270,7 +271,7 @@ Deno.test("a clean ledger and a checkpoint inside the journal store a true bound
   assertEquals(inserted[0][5], "3");
 });
 
-Deno.test("an identifier that disagrees with the server's rows is refused", async () => {
+test("an identifier that disagrees with the server's rows is refused", async () => {
   const other = "12121212-1212-4212-8212-121212121212";
   const cases: Array<[string, Record<string, unknown>]> = [
     ["run step", { runStepId: other }],
@@ -295,14 +296,14 @@ Deno.test("an identifier that disagrees with the server's rows is refused", asyn
   );
 });
 
-Deno.test("an artifact reference with a digest the server does not hold is refused", async () => {
+test("an artifact reference with a digest the server does not hold is refused", async () => {
   assertEquals(
     await code(create(manifest(), { artifactSha: "c".repeat(64) }).promise),
     "UNPROCESSABLE",
   );
 });
 
-Deno.test("a manifest over the inline bound is refused as too large, never truncated", async () => {
+test("a manifest over the inline bound is refused as too large, never truncated", async () => {
   const big = manifest({
     decisions: Array.from({ length: 32 }, () => "x".repeat(1000)),
     goal: "g".repeat(4000),
@@ -326,7 +327,7 @@ Deno.test("a manifest over the inline bound is refused as too large, never trunc
   assertEquals(await code(create(padded).promise), "BODY_TOO_LARGE");
 });
 
-Deno.test("the same manifest replays; a different one for the same attempt conflicts", async () => {
+test("the same manifest replays; a different one for the same attempt conflicts", async () => {
   const first = create(manifest());
   const created = await first.promise;
   assertEquals(created.kind, "created");

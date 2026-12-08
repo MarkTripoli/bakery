@@ -9,7 +9,8 @@
  * assertAgentFileWrite against fixed rows, one failing layer at a time.
  */
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   compileWorkflowDocument,
@@ -92,7 +93,7 @@ const step = (extra: Step = {}): Step => ({
   ...extra,
 });
 
-Deno.test("contract: the files section and both area lists are described", () => {
+test("contract: the files section and both area lists are described", () => {
   assert((WorkflowStepFilesSchema.description ?? "").length > 40);
   for (const key of ["read", "write"] as const) {
     assert(
@@ -102,7 +103,7 @@ Deno.test("contract: the files section and both area lists are described", () =>
   }
 });
 
-Deno.test("contract: O44 and O45 are the defaults when the section is absent", () => {
+test("contract: O44 and O45 are the defaults when the section is absent", () => {
   assertEquals(resolveStepFiles(undefined), DEFAULT_STEP_FILES);
   assertEquals([...DEFAULT_STEP_FILES.read], [...WORKFLOW_FILE_READ_AREAS]);
   assertEquals([...DEFAULT_STEP_FILES.write], [...WORKFLOW_FILE_WRITE_AREAS]);
@@ -118,7 +119,7 @@ Deno.test("contract: O44 and O45 are the defaults when the section is absent", (
   assertEquals(readsOnlyInputs({ read: ["inputs"], write: ["outputs"] }), true);
 });
 
-Deno.test("contract: an unknown area or an extra key is refused, never dropped", () => {
+test("contract: an unknown area or an extra key is refused, never dropped", () => {
   assert(
     !WorkflowStepFilesSchema.safeParse({ read: ["users"], write: [] }).success,
   );
@@ -131,7 +132,7 @@ Deno.test("contract: an unknown area or an extra key is refused, never dropped",
   );
 });
 
-Deno.test("contract: sealed is a described boolean naming its expansion", () => {
+test("contract: sealed is a described boolean naming its expansion", () => {
   const description = WorkflowStepSealedSchema.description ?? "";
   assert(description.length > 80);
   assert(description.includes("[inputs]") && description.includes("[outputs]"));
@@ -142,7 +143,7 @@ Deno.test("contract: sealed is a described boolean naming its expansion", () => 
   );
 });
 
-Deno.test("compiler: sealed: true expands into the files section and nothing else", async () => {
+test("compiler: sealed: true expands into the files section and nothing else", async () => {
   const result = await compile([step({ sealed: true })]);
   assert(result.ok, JSON.stringify(result.ok ? [] : result.diagnostics));
   const node = result.document.steps[0];
@@ -159,7 +160,7 @@ Deno.test("compiler: sealed: true expands into the files section and nothing els
   assertEquals(stepFileScopes(planStep.files!), []);
 });
 
-Deno.test("compiler: sealed sugar and its explicit files section share a digest", async () => {
+test("compiler: sealed sugar and its explicit files section share a digest", async () => {
   const sugar = await compile([step({ sealed: true })]);
   const explicit = await compile([
     step({ files: { read: ["inputs"], write: ["outputs"] } }),
@@ -174,7 +175,7 @@ Deno.test("compiler: sealed sugar and its explicit files section share a digest"
   assertEquals(both.digest, explicit.digest);
 });
 
-Deno.test("compiler: sealed: false leaves the defaults and the digest alone", async () => {
+test("compiler: sealed: false leaves the defaults and the digest alone", async () => {
   const unsealed = await compile([step({ sealed: false })]);
   const plain = await compile([step()]);
   assert(unsealed.ok && plain.ok);
@@ -198,7 +199,7 @@ const checkInput = {
   check: { kind: "contains", config: { substring: "ok" } },
 };
 
-Deno.test("compiler: an evaluation step is sealed by default (O53)", async () => {
+test("compiler: an evaluation step is sealed by default (O53)", async () => {
   for (
     const uses of ["evaluation.check", "evaluation.sample", "evaluation.score"]
   ) {
@@ -232,7 +233,7 @@ Deno.test("compiler: an evaluation step is sealed by default (O53)", async () =>
   assertEquals(sugar.digest, evaluation.digest);
 });
 
-Deno.test("compiler: an evaluation step's own files section or sealed: false wins over the default", async () => {
+test("compiler: an evaluation step's own files section or sealed: false wins over the default", async () => {
   const opened = await compile([
     step({ uses: "evaluation.check", with: checkInput, sealed: false }),
   ]);
@@ -259,7 +260,7 @@ Deno.test("compiler: an evaluation step's own files section or sealed: false win
   assertEquals(plainNode.files, undefined);
 });
 
-Deno.test("compiler: sealed with a conflicting files section is refused by name", async () => {
+test("compiler: sealed with a conflicting files section is refused by name", async () => {
   for (
     const files of [
       { read: ["inputs", "shared"], write: ["outputs"] },
@@ -281,7 +282,7 @@ Deno.test("compiler: sealed with a conflicting files section is refused by name"
   assertEquals(typed.diagnostics.map((d) => d.code), ["action_sealed_invalid"]);
 });
 
-Deno.test("compiler: a files section is canonical in the node and carried into the plan", async () => {
+test("compiler: a files section is canonical in the node and carried into the plan", async () => {
   const result = await compile([
     step({ files: { read: ["shared", "inputs"], write: ["outputs"] } }),
   ]);
@@ -292,7 +293,7 @@ Deno.test("compiler: a files section is canonical in the node and carried into t
   assertEquals(result.plan.steps[0]?.files, node.files);
 });
 
-Deno.test("compiler: an omitted read takes its default, an omitted write only outputs and workspace; no section keeps the digest", async () => {
+test("compiler: an omitted read takes its default, an omitted write only outputs and workspace; no section keeps the digest", async () => {
   const narrowed = await compile([step({ files: { read: ["inputs"] } })]);
   assert(narrowed.ok);
   const node = narrowed.document.steps[0];
@@ -317,7 +318,7 @@ Deno.test("compiler: an omitted read takes its default, an omitted write only ou
   assert(plain.digest !== narrowed.digest);
 });
 
-Deno.test("compiler: each malformed files section is a named diagnostic", async () => {
+test("compiler: each malformed files section is a named diagnostic", async () => {
   const cases: Array<[unknown, string, string]> = [
     ["everything", "/steps/0/files", "action_files_invalid"],
     [
@@ -360,7 +361,7 @@ Deno.test("compiler: each malformed files section is a named diagnostic", async 
 
 // ------------------------------------------------- the claim and the scopes
 
-Deno.test("claim: a step with no section gets the undeclared reads; a plan step its own section", async () => {
+test("claim: a step with no section gets the undeclared reads; a plan step its own section", async () => {
   assertEquals(
     stepFilesFromSnapshot({ schemaVersion: 1 }, "aa"),
     UNDECLARED_STEP_FILES,
@@ -392,7 +393,7 @@ Deno.test("claim: a step with no section gets the undeclared reads; a plan step 
   );
 });
 
-Deno.test("claim: no declared section and no grant mints no write tool and no connections read (#448)", async () => {
+test("claim: no declared section and no grant mints no write tool and no connections read (#448)", async () => {
   const plain = await compile([step({})]);
   assert(plain.ok);
   for (
@@ -433,7 +434,7 @@ Deno.test("claim: no declared section and no grant mints no write tool and no co
   assert(declaredScopes.includes("files.write:run_folder"));
 });
 
-Deno.test("claim: a section that names only read mints no write tool and no tree write area", async () => {
+test("claim: a section that names only read mints no write tool and no tree write area", async () => {
   const result = await compile([step({ files: { read: ["project"] } })]);
   assert(result.ok);
   const files = stepFilesFromSnapshot(
@@ -449,7 +450,7 @@ Deno.test("claim: a section that names only read mints no write tool and no tree
   assert(!scopes.some((scope) => scope.startsWith("files.write:")));
 });
 
-Deno.test("claim: a declared section that reads connections gets no connections read", async () => {
+test("claim: a declared section that reads connections gets no connections read", async () => {
   const result = await compile([
     step({ files: { read: ["project", "connections"], write: ["outputs"] } }),
   ]);
@@ -464,7 +465,7 @@ Deno.test("claim: a declared section that reads connections gets no connections 
   assert(scopes.includes("files.read:project"));
 });
 
-Deno.test("scopes: the defaults mint the read and write tools and one scope per tree area", () => {
+test("scopes: the defaults mint the read and write tools and one scope per tree area", () => {
   const scopes = stepFileScopes(DEFAULT_STEP_FILES);
   assert(scopes.includes(FILES_READ_SCOPE));
   assert(scopes.includes(FILES_WRITE_SCOPE));
@@ -480,7 +481,7 @@ Deno.test("scopes: the defaults mint the read and write tools and one scope per 
   assertEquals([...scopes].sort(), [...scopes]);
 });
 
-Deno.test("scopes: an inputs-only step gets no storage tool at all", () => {
+test("scopes: an inputs-only step gets no storage tool at all", () => {
   assertEquals(stepFileScopes({ read: ["inputs"], write: ["outputs"] }), []);
   assertEquals(
     stepFileScopes({ read: ["inputs", "shared"], write: ["outputs"] }),
@@ -488,11 +489,11 @@ Deno.test("scopes: an inputs-only step gets no storage tool at all", () => {
   );
 });
 
-Deno.test("scopes: files.read is never a blanket read every session gets", () => {
+test("scopes: files.read is never a blanket read every session gets", () => {
   assert(!readScopesForSession().includes(FILES_READ_SCOPE));
 });
 
-Deno.test("session: the storage reads are offered under files.read only", () => {
+test("session: the storage reads are offered under files.read only", () => {
   for (
     const name of [
       "storageRoots.list",
@@ -515,7 +516,7 @@ Deno.test("session: the storage reads are offered under files.read only", () => 
   }
 });
 
-Deno.test("scopes: the declared areas read back into the tree areas they reach", () => {
+test("scopes: the declared areas read back into the tree areas they reach", () => {
   const read = declaredTreeAreas(["files.read:work_item"], "read");
   assertEquals(
     [...read].sort(),
@@ -537,7 +538,7 @@ const entry = (
   ownerId: string | null = null,
 ): ChainEntry => ({ systemKey, policy, ownerId });
 
-Deno.test("areas: each place in the tree classifies to the area the files section names", () => {
+test("areas: each place in the tree classifies to the area the files section names", () => {
   const projects = entry("projects");
   const project = entry("project:" + APP);
   const artifacts = entry("project:" + APP + ":artifacts");
@@ -588,7 +589,7 @@ Deno.test("areas: each place in the tree classifies to the area the files sectio
   }
 });
 
-Deno.test("areas: each read refusal is named", () => {
+test("areas: each read refusal is named", () => {
   const base = {
     declared: [AgentTreeArea.Shared],
     liveGrant: undefined,
@@ -624,7 +625,7 @@ Deno.test("areas: each read refusal is named", () => {
   );
 });
 
-Deno.test("areas: the roots an agent sees follow its files section, never personal, trash or system", () => {
+test("areas: the roots an agent sees follow its files section, never personal, trash or system", () => {
   const keys = [
     "projects",
     "shared",
@@ -799,13 +800,13 @@ const workItem = chainOf(
   ["item", "task:" + TASK, "record"],
 );
 
-Deno.test("read guard: the defaults open the project tree, /shared and /library", async () => {
+test("read guard: the defaults open the project tree, /shared and /library", async () => {
   for (const chain of [shared, library, workItem]) {
     await assertAgentFileRead(fakeTx(chain), readScope(chain));
   }
 });
 
-Deno.test("read guard: each closed area refuses by name while the other layers hold", async () => {
+test("read guard: each closed area refuses by name while the other layers hold", async () => {
   assertEquals(await readReason(trash), AgentFileRefusal.TrashArea);
   assertEquals(await readReason(system), AgentFileRefusal.SystemArea);
   // The starter's own folder is closed under the defaults, even to a grant an
@@ -825,7 +826,7 @@ Deno.test("read guard: each closed area refuses by name while the other layers h
   );
 });
 
-Deno.test("read guard: a inputs-only or narrowed step reaches nothing it did not declare", async () => {
+test("read guard: a inputs-only or narrowed step reaches nothing it did not declare", async () => {
   const inputsOnly = stepFileScopes({ read: ["inputs"], write: ["outputs"] });
   for (const chain of [shared, library, workItem]) {
     assertEquals(
@@ -844,7 +845,7 @@ Deno.test("read guard: a inputs-only or narrowed step reaches nothing it did not
   );
 });
 
-Deno.test("read guard: a live grant widens scope, never authority", async () => {
+test("read guard: a live grant widens scope, never authority", async () => {
   const inputsOnly = stepFileScopes({ read: ["inputs"], write: ["outputs"] });
   // An Admin's read grant on /shared opens it to an inputs-only step.
   await assertAgentFileRead(
@@ -868,7 +869,7 @@ Deno.test("read guard: a live grant widens scope, never authority", async () => 
   );
 });
 
-Deno.test("read guard: a row from another organization is not found", async () => {
+test("read guard: a row from another organization is not found", async () => {
   const foreign = shared.map((row, index) =>
     index === 1 ? { ...row, organization_id: OTHER_ORG } : row
   );
@@ -931,7 +932,7 @@ const runs = [
   })),
 ];
 
-Deno.test("write defaults: O45 areas of the own work item and project need no grant", async () => {
+test("write defaults: O45 areas of the own work item and project need no grant", async () => {
   for (const chain of [attachments, assets]) {
     const allowed = await assertAgentFileWrite(
       fakeTx(chain),
@@ -941,7 +942,7 @@ Deno.test("write defaults: O45 areas of the own work item and project need no gr
   }
 });
 
-Deno.test("write defaults: anywhere else still needs a grant, and narrowing removes the default", async () => {
+test("write defaults: anywhere else still needs a grant, and narrowing removes the default", async () => {
   // /shared is not an O45 area: no grant, no write.
   assertEquals(await writeReason(shared), AgentFileRefusal.GrantMissing);
   // The run folder is a record area: it takes declared outputs, not file writes.
@@ -963,13 +964,13 @@ Deno.test("write defaults: anywhere else still needs a grant, and narrowing remo
   assertEquals(granted.fileGrantId, ID(900));
 });
 
-Deno.test("write defaults: a default never widens beyond the person", async () => {
+test("write defaults: a default never widens beyond the person", async () => {
   // A personal folder never classifies as a default area, so it stays closed.
   assertEquals(await writeReason(ownFolder), AgentFileRefusal.GrantMissing);
   assertEquals(await writeReason(theirFolder), AgentFileRefusal.GrantMissing);
 });
 
-Deno.test("claim: a person's file grant never reopens storage for an inputs-only step", () => {
+test("claim: a person's file grant never reopens storage for an inputs-only step", () => {
   const granted = [
     FILES_READ_SCOPE,
     FILES_WRITE_SCOPE,

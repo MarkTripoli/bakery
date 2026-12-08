@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
@@ -21,6 +21,8 @@ import type {
   WorkerMaintenanceReport,
 } from "../../apps/worker/src/types.ts";
 import { rm, writeFile, chmod } from "node:fs/promises";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 type AgentKey = AgentProbeTarget["agentKey"];
 type Call = { agentKey: AgentKey; args: string; keepFirstLine: boolean };
@@ -89,7 +91,7 @@ function detector(
   };
 }
 
-Deno.test("each installed agent reports its version, its sign-in state and the run that found it", async () => {
+test("each installed agent reports its version, its sign-in state and the run that found it", async () => {
   const { detector: agents, calls } = detector(ALL_SIGNED_IN_ONE_OUT);
   await agents.detect("start");
   const components = agents.inventoryComponents();
@@ -157,7 +159,7 @@ Deno.test("each installed agent reports its version, its sign-in state and the r
   );
 });
 
-Deno.test("only the version probe keeps a line of output; a sign-in probe keeps none of it", async () => {
+test("only the version probe keeps a line of output; a sign-in probe keeps none of it", async () => {
   const { detector: agents, calls } = detector(ALL_SIGNED_IN_ONE_OUT);
   await agents.detect("start");
   for (const call of calls) {
@@ -166,7 +168,7 @@ Deno.test("only the version probe keeps a line of output; a sign-in probe keeps 
   assertFalse(JSON.stringify(agents.inventoryComponents()).includes("sk-ant"));
 });
 
-Deno.test("an agent whose program is not there is not reported and gets no sign-in probe", async () => {
+test("an agent whose program is not there is not reported and gets no sign-in probe", async () => {
   const { detector: agents, calls } = detector({
     "claude_code:--version": { kind: "missing" },
     "pi:--version": exited(0, "pi 0.31.2"),
@@ -182,7 +184,7 @@ Deno.test("an agent whose program is not there is not reported and gets no sign-
   );
 });
 
-Deno.test("a version that cannot be read reads unknown, and a sign-in answer that is not yes or no reads unknown", async () => {
+test("a version that cannot be read reads unknown, and a sign-in answer that is not yes or no reads unknown", async () => {
   const { detector: agents } = detector({
     "claude_code:--version": { kind: "timed_out" },
     "claude_code:auth,status": exited(2),
@@ -206,7 +208,7 @@ Deno.test("a version that cannot be read reads unknown, and a sign-in answer tha
   );
 });
 
-Deno.test("detection runs at start, then every fifteen minutes plus jitter, and again on refresh", async () => {
+test("detection runs at start, then every fifteen minutes plus jitter, and again on refresh", async () => {
   const clock = { value: 1_000 };
   const { detector: agents, calls } = detector(ALL_SIGNED_IN_ONE_OUT, {
     clock,
@@ -235,7 +237,7 @@ Deno.test("detection runs at start, then every fifteen minutes plus jitter, and 
   assertEquals(agents.detectWhenDue(), null);
 });
 
-Deno.test("a run already under way is not started twice", async () => {
+test("a run already under way is not started twice", async () => {
   const release = Promise.withResolvers<void>();
   let versionProbes = 0;
   const agents = new AgentDetector({
@@ -255,7 +257,7 @@ Deno.test("a run already under way is not started twice", async () => {
   assertEquals(versionProbes, 1);
 });
 
-Deno.test("first detection stays pending until the start run finishes, then the agents are there", async () => {
+test("first detection stays pending until the start run finishes, then the agents are there", async () => {
   const release = Promise.withResolvers<void>();
   const agents = new AgentDetector({
     targets: [target("pi")],
@@ -294,8 +296,8 @@ function refreshAssignment(): WorkerMaintenanceAssignment {
   } as WorkerMaintenanceAssignment;
 }
 
-Deno.test("a refresh_inventory request from the server detects the agents again before it is reported done", async () => {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-agent-refresh-" });
+test("a refresh_inventory request from the server detects the agents again before it is reported done", async () => {
+  const stateDir = await makeTempDir({ prefix: "bakery-agent-refresh-" });
   try {
     const { detector: agents } = detector(ALL_SIGNED_IN_ONE_OUT);
     await agents.detect("start");
@@ -330,73 +332,67 @@ async function program(directory: string, name: string, body: string) {
   return path;
 }
 
-Deno.test({
-  name:
-    "the real runner keeps an exit code and, only when asked, the first line",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: async () => {
-    const directory = await Deno.makeTempDir({ prefix: "bakery-agent-run-" });
-    try {
-      const probe = (executable: string): AgentProbeTarget => ({
-        agentKey: "pi",
-        executable,
-        cwd: directory,
-        environment: { HOME: directory },
-      });
-      const version = await program(
-        directory,
-        "version",
-        "echo 'fake 2.3.4'\necho second line",
-      );
-      const status = await program(
-        directory,
-        "status",
-        `echo '${SECRET_SHAPED}'\nexit 1`,
-      );
-      const slow = await program(directory, "slow", "exec sleep 30");
-      assertEquals(
-        await runAgentProgram(probe(version), ["--version"], true),
-        exited(0, "fake 2.3.4"),
-      );
-      assertEquals(
-        await runAgentProgram(probe(status), ["status"], false),
-        exited(1, null),
-      );
-      assertEquals(
-        await runAgentProgram(
-          probe(join(directory, "absent")),
-          ["--version"],
-          true,
-        ),
-        { kind: "missing" },
-      );
-      assertEquals(
-        await runAgentProgram(
-          probe(slow),
-          ["--version"],
-          true,
-          new AbortController().signal,
-          200,
-        ),
-        { kind: "timed_out" },
-      );
-      const stopping = new AbortController();
-      const stopped = runAgentProgram(
+test("the real runner keeps an exit code and, only when asked, the first line", async () => {
+  const directory = await makeTempDir({ prefix: "bakery-agent-run-" });
+  try {
+    const probe = (executable: string): AgentProbeTarget => ({
+      agentKey: "pi",
+      executable,
+      cwd: directory,
+      environment: { HOME: directory },
+    });
+    const version = await program(
+      directory,
+      "version",
+      "echo 'fake 2.3.4'\necho second line",
+    );
+    const status = await program(
+      directory,
+      "status",
+      `echo '${SECRET_SHAPED}'\nexit 1`,
+    );
+    const slow = await program(directory, "slow", "exec sleep 30");
+    assertEquals(
+      await runAgentProgram(probe(version), ["--version"], true),
+      exited(0, "fake 2.3.4"),
+    );
+    assertEquals(
+      await runAgentProgram(probe(status), ["status"], false),
+      exited(1, null),
+    );
+    assertEquals(
+      await runAgentProgram(
+        probe(join(directory, "absent")),
+        ["--version"],
+        true,
+      ),
+      { kind: "missing" },
+    );
+    assertEquals(
+      await runAgentProgram(
         probe(slow),
         ["--version"],
         true,
-        stopping.signal,
-      );
-      stopping.abort();
-      assertEquals(await stopped, { kind: "missing" });
-    } finally {
-      await rm(directory, { recursive: true });
-    }
-  },
+        new AbortController().signal,
+        200,
+      ),
+      { kind: "timed_out" },
+    );
+    const stopping = new AbortController();
+    const stopped = runAgentProgram(
+      probe(slow),
+      ["--version"],
+      true,
+      stopping.signal,
+    );
+    stopping.abort();
+    assertEquals(await stopped, { kind: "missing" });
+  } finally {
+    await rm(directory, { recursive: true });
+  }
 });
 
-Deno.test("each enabled agent is probed with its own program, from the home it signs in under", () => {
+test("each enabled agent is probed with its own program, from the home it signs in under", () => {
   const targets = agentProbeTargets(
     [
       {
@@ -429,7 +425,7 @@ Deno.test("each enabled agent is probed with its own program, from the home it s
   });
 });
 
-Deno.test("a Claude folder set apart from the default is the one its status probe reads", () => {
+test("a Claude folder set apart from the default is the one its status probe reads", () => {
   const [claude] = agentProbeTargets(
     [{ name: "claude", executable: "claude", repository: "/srv/w" }],
     { home: "/home/owner", claudeConfigDir: "/srv/claude-login" },
@@ -440,7 +436,7 @@ Deno.test("a Claude folder set apart from the default is the one its status prob
   });
 });
 
-Deno.test("without a home the probe runs from the agent workspace", () => {
+test("without a home the probe runs from the agent workspace", () => {
   const [pi] = agentProbeTargets(
     [{ name: "pi", executable: "pi", repository: "/srv/w" }],
     { home: undefined },
@@ -448,7 +444,7 @@ Deno.test("without a home the probe runs from the agent workspace", () => {
   assertEquals([pi?.cwd, pi?.environment.HOME], ["/srv/w", "/srv/w"]);
 });
 
-Deno.test("stopping detection ends a probe under way and starts no further run", async () => {
+test("stopping detection ends a probe under way and starts no further run", async () => {
   let seenSignal: AbortSignal | undefined;
   const started = Promise.withResolvers<void>();
   const agents = new AgentDetector({

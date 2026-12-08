@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   fileChanges,
   shortRevision,
@@ -15,14 +16,14 @@ const change = {
   diffOmitted: null,
 };
 
-Deno.test("only entries with the file change shape are listed", () => {
+test("only entries with the file change shape are listed", () => {
   assertEquals<unknown>(
     fileChanges([change, "SKILL.md", null, { ...change, change: "moved" }]),
     [change],
   );
 });
 
-Deno.test("a commit or digest is shortened and a branch is not", () => {
+test("a commit or digest is shortened and a branch is not", () => {
   assertEquals(shortRevision("a".repeat(40)), "aaaaaaa");
   assertEquals(shortRevision("sha256:" + "b".repeat(64)), "bbbbbbb");
   assertEquals(shortRevision("main"), "main");

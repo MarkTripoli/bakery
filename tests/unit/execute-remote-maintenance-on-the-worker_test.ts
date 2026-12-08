@@ -2,7 +2,8 @@
 // each operation durably before it changes anything, never runs a duplicate
 // twice, and after a crash lets the release actually installed on disk decide
 // the result. These tests use real directories, real renames and symlinks.
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import {
   mkdir,
@@ -173,7 +174,7 @@ function hang(): Promise<never> {
   return new Promise<never>(() => undefined);
 }
 
-Deno.test("an update stages, verifies, switches atomically and keeps the old release", () =>
+test("an update stages, verifies, switches atomically and keeps the old release", () =>
   withHarness(async (harness) => {
     const executor = await harness.executor();
     const work = assignment();
@@ -191,7 +192,7 @@ Deno.test("an update stages, verifies, switches atomically and keeps the old rel
     assertFalse(executor.claimsClosed());
   }));
 
-Deno.test("a duplicate assignment never re-executes; it resends the last report", () =>
+test("a duplicate assignment never re-executes; it resends the last report", () =>
   withHarness(async (harness) => {
     const executor = await harness.executor();
     const work = assignment();
@@ -212,7 +213,7 @@ Deno.test("a duplicate assignment never re-executes; it resends the last report"
     assertEquals(harness.sent.at(-1), harness.sent[1]);
   }));
 
-Deno.test("a crash before the switch recovers to failed switch_not_completed", () =>
+test("a crash before the switch recovers to failed switch_not_completed", () =>
   withHarness(async (harness) => {
     // The executor stages the release before it switches. The test lifts the
     // hook only once the executor is inside it, so a slow stage on a busy host
@@ -243,7 +244,7 @@ Deno.test("a crash before the switch recovers to failed switch_not_completed", (
     assertFalse(restarted.claimsClosed());
   }));
 
-Deno.test("a crash after the switch recovers to succeeded from the installed digest", () =>
+test("a crash after the switch recovers to succeeded from the installed digest", () =>
   withHarness(async (harness) => {
     const real = createReleaseDirectoryAdapter({
       componentKey: COMPONENT,
@@ -272,7 +273,7 @@ Deno.test("a crash after the switch recovers to succeeded from the installed dig
     assertFalse(restarted.claimsClosed());
   }));
 
-Deno.test("a failed health check never rolls back across an incompatible state migration", () =>
+test("a failed health check never rolls back across an incompatible state migration", () =>
   withHarness(async (harness) => {
     harness.healthy = false;
     harness.migrateStateTo = 2;
@@ -289,7 +290,7 @@ Deno.test("a failed health check never rolls back across an incompatible state m
     assert(executor.claimsClosed());
   }));
 
-Deno.test("a failed health check restores the compatible known-good release", () =>
+test("a failed health check restores the compatible known-good release", () =>
   withHarness(async (harness) => {
     let checks = 0;
     harness.adapter = {
@@ -307,7 +308,7 @@ Deno.test("a failed health check restores the compatible known-good release", ()
     assertFalse(executor.claimsClosed());
   }));
 
-Deno.test("a staged artifact with another digest is refused before any switch", () =>
+test("a staged artifact with another digest is refused before any switch", () =>
   withHarness(async (harness) => {
     const executor = await harness.executor();
     await executor.accept([assignment({ targetDigest: "d".repeat(64) })]);
@@ -318,7 +319,7 @@ Deno.test("a staged artifact with another digest is refused before any switch", 
     assertEquals(await installedDigest(harness.root), OLD.digest);
   }));
 
-Deno.test("an externally managed component is refused and never touched", () =>
+test("an externally managed component is refused and never touched", () =>
   withHarness(async (harness) => {
     const touched: string[] = [];
     const external: MaintenanceComponentAdapter = {
@@ -358,7 +359,7 @@ Deno.test("an externally managed component is refused and never touched", () =>
     assertEquals(touched, []);
   }));
 
-Deno.test("an assignment under a fence older than the host's latest is ignored", () =>
+test("an assignment under a fence older than the host's latest is ignored", () =>
   withHarness(async (harness) => {
     const executor = await harness.executor();
     await executor.accept([assignment({ verb: "verify", fence: "50" })]);
@@ -371,7 +372,7 @@ Deno.test("an assignment under a fence older than the host's latest is ignored",
     assertEquals(journal.hostFence, 50n);
   }));
 
-Deno.test("a 403 report stops the operation locally as superseded", () =>
+test("a 403 report stops the operation locally as superseded", () =>
   withHarness(async (harness) => {
     harness.reportFailure = () => ({ status: 403, retryable: false });
     const executor = await harness.executor();
@@ -384,7 +385,7 @@ Deno.test("a 403 report stops the operation locally as superseded", () =>
     assertFalse(executor.claimsClosed());
   }));
 
-Deno.test("transient report failures retry with the same journaled key", () =>
+test("transient report failures retry with the same journaled key", () =>
   withHarness(async (harness) => {
     let failures = 2;
     harness.reportFailure = () =>
@@ -397,7 +398,7 @@ Deno.test("transient report failures retry with the same journaled key", () =>
     assertEquals(inventory.components[0].installedDigest, OLD.digest);
   }));
 
-Deno.test("an applying report the server never acknowledges changes nothing on disk", () =>
+test("an applying report the server never acknowledges changes nothing on disk", () =>
   withHarness(async (harness) => {
     harness.reportFailure = () => ({ status: 503, retryable: true });
     const executor = await harness.executor();
@@ -415,7 +416,7 @@ Deno.test("an applying report the server never acknowledges changes nothing on d
     assert(executor.claimsClosed());
   }));
 
-Deno.test("an applying report acknowledged on a later heartbeat switches exactly once", () =>
+test("an applying report acknowledged on a later heartbeat switches exactly once", () =>
   withHarness(async (harness) => {
     harness.reportFailure = () => ({ status: 503, retryable: true });
     const executor = await harness.executor();
@@ -441,7 +442,7 @@ Deno.test("an applying report acknowledged on a later heartbeat switches exactly
     assertFalse(executor.claimsClosed());
   }));
 
-Deno.test("an operation canceled while its applying report was pending is never applied", () =>
+test("an operation canceled while its applying report was pending is never applied", () =>
   withHarness(async (harness) => {
     harness.reportFailure = () => ({ status: 503, retryable: true });
     const executor = await harness.executor();
@@ -455,7 +456,7 @@ Deno.test("an operation canceled while its applying report was pending is never 
     assertFalse(executor.claimsClosed());
   }));
 
-Deno.test("an unset release root configures no managed components", () => {
+test("an unset release root configures no managed components", () => {
   assertEquals(readMaintenanceRelease({}), undefined);
   assertEquals(workerMaintenanceAdapters({}), []);
   let refused = "";
@@ -467,7 +468,7 @@ Deno.test("an unset release root configures no managed components", () => {
   assertEquals(refused, "BAKERY_WORKER_RELEASE_SOURCE_DIR_REQUIRED");
 });
 
-Deno.test("a configured release root manages the worker's own release from the local source", async () => {
+test("a configured release root manages the worker's own release from the local source", async () => {
   const base = await mkdtemp(join(tmpdir(), "bakery-maintenance-config-"));
   try {
     const sourceDir = join(base, "source");
