@@ -56,9 +56,10 @@ async function backendResponse(
   return new Response(output.stdout.slice(bodyStart), { status, headers });
 }
 
-export function serveGitRepositories(
+function serveRepositories(
   root: string,
-  requiredAuthorization: string | null,
+  accepts: (authorization: string | null) => boolean,
+  refusal: ResponseInit,
 ): ServedGitRepositories {
   const authorizations: (string | null)[] = [];
   const server = Deno.serve(
@@ -66,9 +67,9 @@ export function serveGitRepositories(
     async (request) => {
       const authorization = request.headers.get("authorization");
       authorizations.push(authorization);
-      if (authorization !== requiredAuthorization) {
+      if (!accepts(authorization)) {
         await request.body?.cancel();
-        return new Response(null, { status: 404 });
+        return new Response(null, refusal);
       }
       return await backendResponse(root, request, new URL(request.url));
     },
@@ -78,4 +79,26 @@ export function serveGitRepositories(
     authorizations,
     close: () => server.shutdown(),
   };
+}
+
+export function serveChallengedGitRepositories(
+  root: string,
+  accepts: (authorization: string) => boolean,
+): ServedGitRepositories {
+  return serveRepositories(
+    root,
+    (authorization) => authorization !== null && accepts(authorization),
+    { status: 401, headers: { "www-authenticate": 'Basic realm="git"' } },
+  );
+}
+
+export function serveGitRepositories(
+  root: string,
+  requiredAuthorization: string | null,
+): ServedGitRepositories {
+  return serveRepositories(
+    root,
+    (authorization) => authorization === requiredAuthorization,
+    { status: 404 },
+  );
 }

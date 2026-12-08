@@ -5,6 +5,12 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import {
+  CANDIDATE_REF,
+  COMMIT_SHA,
+  isBranchName,
+  isBranchRef,
+} from "./git.mjs";
 import { isCheckDirectory } from "./plugin-typecheck.mjs";
 import { statArguments } from "./repository-ancestors.mjs";
 
@@ -58,7 +64,9 @@ const GIT_OPERATIONS = {
   "is-bare": (o) => o.length === 0,
   "is-shallow": (o) => o.length === 0,
   "verify-commit": (o) =>
-    o.length === 1 && (OBJECT_ID.test(o[0]) || o[0] === "FETCH_HEAD"),
+    o.length === 1 &&
+    (OBJECT_ID.test(o[0]) || o[0] === "FETCH_HEAD" ||
+      o[0] === CANDIDATE_REF),
   "hash-object": (o) => o.length === 1 && OBJECT_TYPES.has(o[0]),
   "init-bare": (o) => o.length === 0,
   "ls-tree": (o) => o.length <= 1,
@@ -68,6 +76,13 @@ const GIT_OPERATIONS = {
   "fetch-blobs": (o) =>
     o.length >= 3 && o.length <= MAX_FETCH_BLOBS + 2 && remote(o) &&
     o.slice(2).every((object) => OBJECT_ID.test(object)),
+  "bundle-heads": (o) => o.length === 0,
+  "fetch-bundle": (o) => o.length === 0,
+  "ls-remote-auth": (o) =>
+    o.length === 3 && remote(o) && isBranchRef(o[2]),
+  "fetch-auth": (o) => o.length === 3 && remote(o) && COMMIT_SHA.test(o[2]),
+  "push-auth": (o) =>
+    o.length === 4 && remote(o) && COMMIT_SHA.test(o[2]) && isBranchName(o[3]),
 };
 
 const DRAFT_UNIT_OPERATIONS = new Set([

@@ -2,14 +2,24 @@ import { isGitBranchName } from "../../apps/server/src/modules/integrations/gith
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import {
   bundlePrerequisites,
-  defaultGitCommandRunner,
-  type GitCommandRunner,
+  type GitLauncherRunner,
   pushRunBranch,
-  RUN_BRANCH_TOKEN_ENV,
 } from "../../apps/server/src/modules/delivery/run-branch-push.ts";
 import { runBranchName } from "../../apps/server/src/modules/delivery/push-run-branch-step.ts";
 import { gitText } from "../helpers/harness.ts";
 import { writeFile, stat, rm, readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+
+const gitLauncher = await import(
+  new URL("../../infra/server-exec/git.mjs", import.meta.url).href
+);
+const broker = await import(
+  new URL("../../infra/server-exec/broker.mjs", import.meta.url).href
+);
+
+const STAND_IN_URL = "https://remote.test/r.git";
+const STAND_IN_PIN = "remote.test:443:192.0.2.1";
+const AUTH_OPERATIONS = new Set(["ls-remote-auth", "fetch-auth", "push-auth"]);
 
 const TOKEN = "ghs_pushTokenThatMustNeverLeak0123456789";
 
@@ -57,9 +67,12 @@ async function openFixture(): Promise<Fixture> {
 async function bundleOf(
   fixture: Fixture,
   tips: readonly string[],
+  refs: readonly string[] = tips.map((_tip, index) =>
+    index === 0 ? "refs/bakery/candidate" : `refs/bakery/tip${index}`
+  ),
+  base: string = fixture.baseSha,
 ): Promise<Uint8Array> {
   const file = `${fixture.root}/bundle-${crypto.randomUUID()}`;
-  const refs = tips.map((_tip, index) => `refs/bakery/tip${index}`);
   for (const [index, sha] of tips.entries()) {
     await gitText(fixture.work, ["update-ref", refs[index]!, sha]);
   }
@@ -69,7 +82,7 @@ async function bundleOf(
     "-q",
     file,
     ...refs,
-    `^${fixture.baseSha}`,
+    `^${base}`,
   ]);
   for (const ref of refs) {
     await gitText(fixture.work, ["update-ref", "-d", ref]);
@@ -77,19 +90,68 @@ async function bundleOf(
   return await readFile(file);
 }
 
-function recording() {
-  const calls: { args: readonly string[]; env: Record<string, string> }[] = [];
+type LauncherCall = {
+  args: readonly string[];
+  stdin: string | undefined;
+  gitArgs: readonly string[];
+  env: Record<string, string>;
+};
+
+function recording(remoteUrl: string) {
+  const calls: LauncherCall[] = [];
   const dirs: string[] = [];
-  const runGit: GitCommandRunner = (args, options) => {
-    calls.push({ args, env: { ...options.env } });
-    return defaultGitCommandRunner(args, options);
+  const runLauncher: GitLauncherRunner = (args, stdin) => {
+    const swapped = args.map((arg) => arg === remoteUrl ? STAND_IN_URL : arg);
+    let plan = gitLauncher.gitPlan(swapped);
+    if (!("refused" in plan) && "token" in plan) {
+      plan = gitLauncher.withToken(plan, stdin ?? "");
+    }
+    if ("refused" in plan) {
+      calls.push({ args, stdin, gitArgs: [], env: {} });
+      return Promise.resolve({
+        code: plan.refused,
+        stdout: new Uint8Array(),
+        stderr: new Uint8Array(),
+      });
+    }
+    const deadline = plan.command === "/usr/bin/timeout";
+    if (deadline) {
+      assertEquals(plan.args.slice(0, 3), [
+        "--kill-after=5",
+        "120",
+        "/usr/bin/prlimit",
+      ]);
+    }
+    const command = deadline ? plan.args[2] : plan.command;
+    const gitArgs = (deadline ? plan.args.slice(3) : plan.args).map((
+      arg: string,
+    ) => arg === STAND_IN_URL ? remoteUrl : arg);
+    const env = {
+      ...plan.env,
+      GIT_ALLOW_PROTOCOL: plan.env.GIT_ALLOW_PROTOCOL === "" ? "" : "file",
+    };
+    calls.push({ args, stdin, gitArgs, env });
+    const run = spawnSync(command, gitArgs, { env });
+    return Promise.resolve({
+      code: run.status ?? 1,
+      stdout: new Uint8Array(run.stdout),
+      stderr: new Uint8Array(run.stderr),
+    });
+  };
+  const approveRemote = (url: string) => {
+    assertEquals(url, remoteUrl);
+    return Promise.resolve(STAND_IN_PIN);
   };
   const makeTempDir = async () => {
-    const dir = await Deno.makeTempDir({ prefix: "push-run-branch-work-" });
+    const dir = await Deno.makeTempDir({ prefix: "bakery-push-test-" });
     dirs.push(dir);
     return dir;
   };
-  return { calls, dirs, deps: { runGit, makeTempDir } };
+  return { calls, dirs, deps: { runLauncher, approveRemote, makeTempDir } };
+}
+
+function operations(record: ReturnType<typeof recording>): string[] {
+  return record.calls.map((call) => call.args[0]!);
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -118,7 +180,17 @@ async function assertCleanRun(
   assertFalse(JSON.stringify(result).includes(TOKEN));
   for (const call of record.calls) {
     assertFalse(call.args.some((arg) => arg.includes(TOKEN)), "token in argv");
-    assertEquals(call.env[RUN_BRANCH_TOKEN_ENV], TOKEN);
+    assertFalse(
+      call.gitArgs.some((arg) => arg.includes(TOKEN)),
+      "token in git",
+    );
+    const authenticated = AUTH_OPERATIONS.has(call.args[0]!);
+    assertEquals(call.stdin, authenticated ? TOKEN : undefined);
+    if (call.gitArgs.length === 0) continue;
+    assertEquals(
+      call.env[gitLauncher.PUSH_TOKEN_VARIABLE],
+      authenticated ? TOKEN : undefined,
+    );
     assertEquals(call.env.GIT_TERMINAL_PROMPT, "0");
     assertEquals(call.env.GIT_CONFIG_NOSYSTEM, "1");
   }
@@ -136,18 +208,27 @@ Deno.test("the run branch is pushed at the bundle's head, and a retry is a no-op
       remoteUrl: fixture.remoteUrl,
       token: TOKEN,
     };
-    const first = recording();
+    const first = recording(fixture.remoteUrl);
     const pushed = await pushRunBranch(request, first.deps);
     assertEquals(pushed, { kind: "pushed" });
     assertEquals(await remoteBranch(fixture, "bakery/run-1"), fixture.headSha);
     await assertCleanRun(first, pushed);
-    assert(first.calls.some((call) => call.args.includes("push")));
+    assertEquals(operations(first), [
+      "init-bare",
+      "bundle-heads",
+      "ls-remote-auth",
+      "verify-commit",
+      "fetch-auth",
+      "fetch-bundle",
+      "verify-commit",
+      "push-auth",
+    ]);
 
-    const again = recording();
+    const again = recording(fixture.remoteUrl);
     const retried = await pushRunBranch(request, again.deps);
     assertEquals(retried, { kind: "already_pushed" });
     await assertCleanRun(again, retried);
-    assertFalse(again.calls.some((call) => call.args.includes("push")));
+    assertFalse(operations(again).includes("push-auth"));
   } finally {
     await rm(fixture.root, { recursive: true });
   }
@@ -156,7 +237,7 @@ Deno.test("the run branch is pushed at the bundle's head, and a retry is a no-op
 Deno.test("a bundle with two tips is refused and nothing is pushed", async () => {
   const fixture = await openFixture();
   try {
-    const record = recording();
+    const record = recording(fixture.remoteUrl);
     const result = await pushRunBranch({
       bundleBytes: await bundleOf(fixture, [fixture.headSha, fixture.otherSha]),
       headSha: fixture.headSha,
@@ -169,7 +250,7 @@ Deno.test("a bundle with two tips is refused and nothing is pushed", async () =>
       code: "RUN_BUNDLE_TIPS_MISMATCH",
     });
     assertEquals(await remoteBranch(fixture, "bakery/two-tips"), null);
-    assertFalse(record.calls.some((call) => call.args.includes("push")));
+    assertFalse(operations(record).includes("push-auth"));
     await assertCleanRun(record, result);
   } finally {
     await rm(fixture.root, { recursive: true });
@@ -179,7 +260,7 @@ Deno.test("a bundle with two tips is refused and nothing is pushed", async () =>
 Deno.test("a bundle whose tip is not the named head is refused", async () => {
   const fixture = await openFixture();
   try {
-    const record = recording();
+    const record = recording(fixture.remoteUrl);
     const result = await pushRunBranch({
       bundleBytes: await bundleOf(fixture, [fixture.otherSha]),
       headSha: fixture.headSha,
@@ -198,6 +279,31 @@ Deno.test("a bundle whose tip is not the named head is refused", async () => {
   }
 });
 
+Deno.test("a bundle of saved failed work is refused before the remote is asked", async () => {
+  const fixture = await openFixture();
+  try {
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha], [
+        "refs/bakery/rescued/job-1",
+      ]),
+      headSha: fixture.headSha,
+      branch: "bakery/saved-work",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(result, {
+      kind: "refused",
+      code: "RUN_BUNDLE_TIPS_MISMATCH",
+    });
+    assertEquals(await remoteBranch(fixture, "bakery/saved-work"), null);
+    assertEquals(operations(record), ["init-bare", "bundle-heads"]);
+    await assertCleanRun(record, result);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
 Deno.test("a branch that already holds another commit is refused", async () => {
   const fixture = await openFixture();
   try {
@@ -207,7 +313,7 @@ Deno.test("a branch that already holds another commit is refused", async () => {
       fixture.remote,
       `${fixture.otherSha}:refs/heads/bakery/taken`,
     ]);
-    const record = recording();
+    const record = recording(fixture.remoteUrl);
     const result = await pushRunBranch({
       bundleBytes: await bundleOf(fixture, [fixture.headSha]),
       headSha: fixture.headSha,
@@ -228,7 +334,7 @@ Deno.test("a remote without the bundle's base is refused", async () => {
   const empty = `${fixture.root}/empty.git`;
   try {
     await gitText(fixture.root, ["init", "-q", "--bare", empty]);
-    const record = recording();
+    const record = recording(`file://${empty}`);
     const result = await pushRunBranch({
       bundleBytes: await bundleOf(fixture, [fixture.headSha]),
       headSha: fixture.headSha,
@@ -249,7 +355,7 @@ Deno.test("a remote without the bundle's base is refused", async () => {
 Deno.test("an unreachable remote is unavailable, not refused", async () => {
   const fixture = await openFixture();
   try {
-    const record = recording();
+    const record = recording(`file://${fixture.root}/missing.git`);
     const result = await pushRunBranch({
       bundleBytes: await bundleOf(fixture, [fixture.headSha]),
       headSha: fixture.headSha,
@@ -261,6 +367,209 @@ Deno.test("an unreachable remote is unavailable, not refused", async () => {
     await assertCleanRun(record, result);
   } finally {
     await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("the launcher and broker accept exactly the branch names the step accepts", () => {
+  const names = [
+    "bakery/run-1",
+    "feat/#12",
+    "release+1",
+    "x/-y",
+    "a,b;c",
+    "h\u00e9",
+    "a{b}",
+    "a".repeat(250),
+    "a".repeat(251),
+    "",
+    "@",
+    "-f",
+    "a b",
+    "a\tb",
+    "a\u007fb",
+    "a~b",
+    "a^b",
+    "a:b",
+    "a?b",
+    "a*b",
+    "a[b",
+    "a\\b",
+    "a..b",
+    "a@{b",
+    "a//b",
+    "/a",
+    "a/",
+    "a.",
+    ".a",
+    "a/.b",
+    "a.lock",
+    "a.lock/b",
+  ];
+  const sha = "a".repeat(40);
+  for (const name of names) {
+    const accepted = isGitBranchName(name);
+    const push = [
+      "push-auth",
+      "/tmp/bakery-push-a/repository.git",
+      STAND_IN_URL,
+      STAND_IN_PIN,
+      sha,
+      name,
+    ];
+    const listing = [
+      "ls-remote-auth",
+      "/r.git",
+      STAND_IN_URL,
+      STAND_IN_PIN,
+      `refs/heads/${name}`,
+    ];
+    for (const argv of [push, listing]) {
+      assertEquals(!("refused" in gitLauncher.gitPlan(argv)), accepted, name);
+      assertEquals(broker.argumentsAllowed("git", argv), accepted, name);
+    }
+  }
+});
+
+Deno.test("a launcher that refuses, is unreachable or is killed leaves the push unavailable", async () => {
+  const fixture = await openFixture();
+  try {
+    const bundleBytes = await bundleOf(fixture, [fixture.headSha]);
+    for (const operation of ["bundle-heads", "fetch-auth", "fetch-bundle"]) {
+      for (const code of [64, 70, 124, 137]) {
+        const record = recording(fixture.remoteUrl);
+        const result = await pushRunBranch({
+          bundleBytes,
+          headSha: fixture.headSha,
+          branch: "bakery/no-launcher",
+          remoteUrl: fixture.remoteUrl,
+          token: TOKEN,
+        }, {
+          ...record.deps,
+          runLauncher: (args, stdin) =>
+            args[0] === operation
+              ? Promise.resolve({
+                code,
+                stdout: new Uint8Array(),
+                stderr: new Uint8Array(),
+              })
+              : record.deps.runLauncher(args, stdin),
+        });
+        assertEquals(result, { kind: "unavailable" }, `${operation} ${code}`);
+      }
+    }
+    assertEquals(await remoteBranch(fixture, "bakery/no-launcher"), null);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("a later step's commit is pushed on top of the run's earlier bundle", async () => {
+  const fixture = await openFixture();
+  try {
+    await gitText(fixture.work, ["checkout", "-q", fixture.headSha]);
+    const repairedSha = await commit(fixture.work, "repaired.txt");
+    const earlier = await bundleOf(fixture, [fixture.headSha]);
+    const later = await bundleOf(
+      fixture,
+      [repairedSha],
+      undefined,
+      fixture.headSha,
+    );
+    assertEquals(bundlePrerequisites(later), [fixture.headSha]);
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: later,
+      headSha: repairedSha,
+      earlierBundles: [{ bytes: earlier, headSha: fixture.headSha }],
+      branch: "bakery/repaired",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(result, { kind: "pushed" });
+    assertEquals(await remoteBranch(fixture, "bakery/repaired"), repairedSha);
+    await assertCleanRun(record, result);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("a later step that rewrote the earlier head is still pushed", async () => {
+  const fixture = await openFixture();
+  try {
+    await gitText(fixture.work, ["checkout", "-q", fixture.headSha]);
+    const keptSha = await commit(fixture.work, "kept.txt");
+    const firstSha = await commit(fixture.work, "first.txt");
+    const earlier = await bundleOf(fixture, [firstSha]);
+    await gitText(fixture.work, ["commit", "-q", "--amend", "-m", "amended"]);
+    const amendedSha = await gitText(fixture.work, ["rev-parse", "HEAD"]);
+    const later = await bundleOf(fixture, [amendedSha], undefined, keptSha);
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: later,
+      headSha: amendedSha,
+      earlierBundles: [{ bytes: earlier, headSha: firstSha }],
+      branch: "bakery/amended",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(result, { kind: "pushed" });
+    assertEquals(await remoteBranch(fixture, "bakery/amended"), amendedSha);
+    await assertCleanRun(record, result);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("a base fetch that fails for any other reason is unavailable", async () => {
+  const fixture = await openFixture();
+  try {
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha]),
+      headSha: fixture.headSha,
+      branch: "bakery/dropped",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, {
+      ...record.deps,
+      runLauncher: (args, stdin) =>
+        args[0] === "fetch-auth"
+          ? Promise.resolve({
+            code: 128,
+            stdout: new Uint8Array(),
+            stderr: new TextEncoder().encode(
+              "fatal: unable to access: The requested URL returned error: 502",
+            ),
+          })
+          : record.deps.runLauncher(args, stdin),
+    });
+    assertEquals(result, { kind: "unavailable" });
+    assertEquals(await remoteBranch(fixture, "bakery/dropped"), null);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("the launcher pushes only from a run push folder", () => {
+  const plan = (directory: string) =>
+    gitLauncher.gitPlan([
+      "push-auth",
+      directory,
+      STAND_IN_URL,
+      STAND_IN_PIN,
+      "a".repeat(40),
+      "bakery/run-1",
+    ]);
+  assertFalse("refused" in plan("/tmp/bakery-push-x1/repository.git"));
+  for (
+    const directory of [
+      "/r.git",
+      "/srv/repositories/project.git",
+      "/tmp/bakery-push-x1/other.git",
+      "/tmp/bakery-push-/repository.git",
+    ]
+  ) {
+    assert("refused" in plan(directory), directory);
   }
 });
 
