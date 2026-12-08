@@ -9283,7 +9283,7 @@ const transportSchemas = {
           "type": "PanePreference[]",
           "required": false,
           "bounds": {
-            "maxItems": 4
+            "maxItems": 3
           },
           "description": "Side panels whose saved size or minimized state changes; panels not listed keep what is stored. Omit to leave all of them unchanged."
         },
@@ -33456,7 +33456,7 @@ const transportSchemas = {
           "maxItems": 16
         },
         "panes": {
-          "maxItems": 4
+          "maxItems": 3
         }
       },
       "nullableFields": [
