@@ -1,0 +1,10 @@
+.ui-story-ground {
+  background-color: var(--background);
+  background-image:
+    var(--grain),
+    var(--ambient);
+  color: var(--foreground);
+  display: grid;
+  gap: var(--panel-gap);
+  padding: var(--space-6);
+}

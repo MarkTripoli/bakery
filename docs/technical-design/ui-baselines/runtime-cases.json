@@ -1737,6 +1737,20 @@
       "context": "desktop-dark-fine"
     },
     {
+      "id": "ui.panel.contract.desktop-light-fine",
+      "catalogId": "ui.panel",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-panel--contract",
+      "context": "desktop-light-fine"
+    },
+    {
+      "id": "ui.panelHead.contract.desktop-light-fine",
+      "catalogId": "ui.panelHead",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-panelhead--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.paneSection.contract.desktop-light-fine",
       "catalogId": "ui.paneSection",
       "requiredCaseId": "contract",
