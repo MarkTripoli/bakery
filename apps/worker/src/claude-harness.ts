@@ -312,6 +312,7 @@ export type ClaudeStreamState = {
   contradictory: boolean;
   malformed: boolean;
   truncated: boolean;
+  oversizedLine?: boolean;
   /** The terminal `result` record, kept for structured-output readers. */
   resultRecord?: JsonObject;
   /**
@@ -599,10 +600,13 @@ export class ClaudeStreamParser {
   private extendLine(segment: string): void {
     this.line += segment;
     this.lineBytes += utf8ByteLength(segment);
-    if (this.lineBytes > MAX_STREAM_LINE_BYTES) {
-      this.state.malformed = true;
-      this.overflow = true;
-    }
+    if (this.lineBytes > MAX_STREAM_LINE_BYTES) this.rejectOversizedLine();
+  }
+
+  private rejectOversizedLine(): void {
+    this.state.oversizedLine = true;
+    this.state.malformed = true;
+    this.overflow = true;
   }
 
   finish(): void {
@@ -618,8 +622,7 @@ export class ClaudeStreamParser {
       this.lineBytes += utf8ByteLength(trailing);
     }
     if (this.lineBytes > MAX_STREAM_LINE_BYTES) {
-      this.state.malformed = true;
-      this.overflow = true;
+      this.rejectOversizedLine();
       return;
     }
     if (this.overflow) return;
@@ -807,6 +810,28 @@ export class ClaudeStreamParser {
     if (failure) this.state.terminal = "failure";
     else if (this.state.terminal !== "failure") this.state.terminal = "success";
   }
+}
+
+function claudeStreamFaultDetail(state: ClaudeStreamState): string {
+  const subtype = state.resultRecord?.subtype;
+  const ended = typeof subtype === "string" &&
+      /^[a-z_]{1,64}$/.test(subtype)
+    ? subtype
+    : "unknown";
+  const problems = [
+    state.oversizedLine === true &&
+    `a line over ${MAX_STREAM_LINE_BYTES} bytes`,
+    state.malformed && state.oversizedLine !== true && "an unreadable line",
+    !state.initialized && "no start record",
+    state.terminalRecords === 0 && "no result record",
+    state.contradictory && "records that contradict each other",
+    state.terminal === "failure" &&
+    `the agent ended with an error (${ended})`,
+  ].filter((problem) => problem !== false);
+  return [
+    "The Claude Code stream did not contain a valid, consistent successful terminal result",
+    ...problems,
+  ].join("; ") + ".";
 }
 
 // The result shape is validated by workerActionOutputSchema at the supervisor boundary.
@@ -1682,7 +1707,7 @@ async function executeClaudeHarness(
     ) {
       return claudeHarnessFault(
         "CLAUDE_HARNESS_EXIT_NONZERO",
-        "The Claude Code stream did not contain a valid, consistent successful terminal result.",
+        claudeStreamFaultDetail(parser.state),
         502,
         false,
         parser.state.apiRetryEvents,
@@ -2028,7 +2053,7 @@ async function runClaudeFreeform(
     ) {
       return claudeHarnessFault(
         "CLAUDE_HARNESS_EXIT_NONZERO",
-        "The Claude Code stream did not contain a valid, consistent successful terminal result.",
+        claudeStreamFaultDetail(parser.state),
         502,
         false,
         parser.state.apiRetryEvents,

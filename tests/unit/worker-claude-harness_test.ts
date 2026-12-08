@@ -224,6 +224,27 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertEquals(outcome.status, "completed");
 });
 
+test("a failed Claude result says how the agent ended", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-ended-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+printf '%s\\n' '{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"${SESSION_ID}"}'`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assert(
+    String((outcome.fault as Record<string, unknown>).detail).includes(
+      "the agent ended with an error (error_during_execution)",
+    ),
+  );
+});
+
 test("malformed Claude stream cannot fabricate completion", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-malformed-");
   const fake = await fakeClaude(
