@@ -31382,8 +31382,8 @@ export const clientManifest = {
           ]
         },
         "panes": {
-          "description": "Side panels whose saved size or minimized state changes; panels not listed keep what is stored. Omit to leave all of them unchanged. UserPreferencesUpdate.panes must contain at most 4 items.",
-          "maxItems": 4,
+          "description": "Side panels whose saved size or minimized state changes; panels not listed keep what is stored. Omit to leave all of them unchanged. UserPreferencesUpdate.panes must contain at most 3 items.",
+          "maxItems": 3,
           "type": "array",
           "items": {
             "type": "object",
@@ -39708,8 +39708,8 @@ export const clientManifest = {
           "description": "UserPreferences.timeZone may be null in this transport value."
         },
         "panes": {
-          "description": "Saved side panel sizes; empty when none has been changed, so each panel uses its default. UserPreferences.panes must contain at most 4 items.",
-          "maxItems": 4,
+          "description": "Saved side panel sizes; empty when none has been changed, so each panel uses its default. UserPreferences.panes must contain at most 3 items.",
+          "maxItems": 3,
           "type": "array",
           "items": {
             "type": "object",
