@@ -206,6 +206,24 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertFalse(args.includes("Bash"));
 });
 
+test("Claude completes after a tool result line larger than 64 KiB", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-long-line-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+printf '%s' '{"type":"user","session_id":"${SESSION_ID}","content":"'
+dd if=/dev/zero bs=200000 count=1 2>/dev/null | tr '\\0' x
+printf '%s\\n' '"}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+});
+
 test("malformed Claude stream cannot fabricate completion", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-malformed-");
   const fake = await fakeClaude(
@@ -366,7 +384,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     {
       name: "parser overflow",
       body: `printf '%s' '{"type":"assistant","message":"'
-dd if=/dev/zero bs=70000 count=1 2>/dev/null | tr '\\0' x
+dd if=/dev/zero bs=1048576 count=9 2>/dev/null | tr '\\0' x
 printf '%s\\n' '"}'`,
     },
   ];
