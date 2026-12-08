@@ -107,7 +107,7 @@ import {
 } from "./model-key.ts";
 
 const PI_ACTION = "harness.implement";
-const MAX_STREAM_LINE_BYTES = 64 * 1024;
+const MAX_STREAM_LINE_BYTES = 8 * 1024 * 1024;
 const MAX_STDERR_BYTES = 8 * 1024;
 const MAX_EVENTS = 512;
 const MAX_EVENT_BYTES = 16 * 1024;

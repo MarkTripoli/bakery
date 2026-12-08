@@ -121,7 +121,8 @@ async function fakePi(
     | "large"
     | "reference"
     | "secret"
-    | "no-change" = "complete",
+    | "no-change"
+    | "long-line" = "complete",
 ): Promise<
   { executable: string; argsPath: string; envPath: string; promptPath: string }
 > {
@@ -221,6 +222,10 @@ while IFS= read -r line; do
           exit 0
         fi
         printf '%s\\n' '{\"type\":\"turn_start\"}'
+        if [ '${mode}' = 'long-line' ]; then
+          long=$(printf '%0200000d' 0 | tr '0' a)
+          printf '{"type":"tool_execution_end","toolCallId":"call-0","toolName":"read","result":"%s","isError":false}\\n' "$long"
+        fi
         printf '%s\\n' '{\"type\":\"message_start\",\"message\":{\"role\":\"assistant\",\"content\":[]}}'
         printf '%s\\n' '{\"type\":\"message_update\",\"usage\":{\"input\":3,\"output\":5,\"totalTokens\":8},\"assistantMessageEvent\":{\"type\":\"text_start\",\"contentIndex\":0}}'
         printf '%s\\n' '{"type":"message_update","usage":{"input":3,"output":5,"totalTokens":8},"assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"hello   "}}'
@@ -533,6 +538,18 @@ test("Pi bounds completed event payloads below the worker result cap", async () 
     JSON.stringify(outcomeResult(outcome)),
   ).byteLength;
   assert(resultBytes < 32_000);
+});
+
+test("Pi completes after an event line larger than 64 KiB", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-long-line-");
+  const fake = await fakePi(scratch.dir, "long-line");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+
+  assertEquals(outcome.status, "completed");
 });
 
 test("Pi rejects assistant message accumulation past the state cap", async () => {
