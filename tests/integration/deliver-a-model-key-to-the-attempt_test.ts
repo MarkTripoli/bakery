@@ -908,6 +908,7 @@ Deno.test("machine sign-in is available only to its active linker", async () => 
     const fixture = asWorkerFixture(f);
     const worker = await registeredWorker(fixture, {
       name: "machine-owner-sign-in",
+      slots: 2,
       capabilities: HARNESS_CAPABILITIES,
     });
     await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
