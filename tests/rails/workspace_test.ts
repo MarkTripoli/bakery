@@ -15,12 +15,12 @@ import { createStackServices } from "../../scripts/run-stack.ts";
 import { dispatchEnvironment } from "../../apps/server/scripts/run-dispatch.ts";
 import { BOOTSTRAP_ENVIRONMENT_NAMES } from "../../apps/server/scripts/bootstrap-database.ts";
 import { authEnvironmentNames } from "../../apps/server/src/platform/auth-task-config.ts";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
 const read = async (path: string) => await Deno.readTextFile(`${root}${path}`);
 const runPnpmScript = async (command: string): Promise<void> => {
-  const result = await runCommand("pnpm", {
+  const result = await commandOutput("pnpm", {
     args: [command],
     cwd: root,
     stdout: "piped",
@@ -672,7 +672,7 @@ Deno.test("createsuperuser reads only its declared environment variables", async
       "@bakery/server",
       "createsuperuser",
     ];
-  const result = await runCommand("script", {
+  const result = await commandOutput("script", {
     args,
     cwd: root,
     env: {
@@ -695,7 +695,7 @@ Deno.test("createsuperuser reads only its declared environment variables", async
 });
 
 Deno.test("dispatch starts without auth imports or unrestricted environment access", async () => {
-  const result = await runCommand("pnpm", {
+  const result = await commandOutput("pnpm", {
     args: ["--filter", "@bakery/server", "dispatch"],
     cwd: root,
     env: {

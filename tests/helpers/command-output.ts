@@ -1,9 +1,8 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { constants } from "node:os";
 import process from "node:process";
-import { buffer } from "node:stream/consumers";
+import { runCommand } from "../../scripts/ci/run-command.ts";
 
-export async function runCommand(
+export async function commandOutput(
   command: string | URL,
   options: {
     readonly args?: readonly string[];
@@ -17,25 +16,21 @@ export async function runCommand(
 ): Promise<
   { code: number; success: boolean; stdout: Uint8Array; stderr: Uint8Array }
 > {
-  const child = spawn(
+  const { success, code, signal, stdout, stderr } = await runCommand(
     command instanceof URL ? command.pathname : command,
-    [...options.args ?? []],
+    options.args ?? [],
     {
       cwd: options.cwd,
-      env: options.clearEnv
-        ? { ...options.env }
-        : { ...process.env, ...options.env },
-      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...options.clearEnv ? {} : process.env as Record<string, string>,
+        ...options.env,
+      },
     },
   );
-  const [stdout, stderr, [code]] = await Promise.all([
-    buffer(child.stdout),
-    buffer(child.stderr),
-    once(child, "close"),
-  ]);
   return {
-    code: code ?? 1,
-    success: code === 0,
+    code: code ??
+      128 + constants.signals[signal as keyof typeof constants.signals],
+    success,
     stdout: new Uint8Array(stdout),
     stderr: new Uint8Array(stderr),
   };

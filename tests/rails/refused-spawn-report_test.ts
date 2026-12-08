@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { resolveOnPath } from "../../scripts/node-test/spawn-allow.mjs";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const repository = new URL("../../", import.meta.url).pathname;
 const decoder = new TextDecoder();
@@ -74,7 +74,7 @@ async function withFixture(
   try {
     const bin = join(base, "shadow-bin");
     await Deno.mkdir(bin);
-    const link = await runCommand("bash", {
+    const link = await commandOutput("bash", {
       args: ["-c", 'ln -s /usr/bin/git "$1"', "bash", join(bin, "git")],
     });
     assertEquals(link.code, 0, "a git beside the real one could not be made");
@@ -190,7 +190,7 @@ Deno.test("the lane runner hands the test process its startup PATH and its --all
   const marker = withLaneTools(
     `${dirname(node)}:/usr/bin:/bin:/bakery-lane-probe-marker`,
   );
-  const run = await runCommand("node", {
+  const run = await commandOutput("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",

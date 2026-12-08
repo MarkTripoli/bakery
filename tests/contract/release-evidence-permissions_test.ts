@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 Deno.test(
   "production GitHub client strips authorization across a real local redirect",
@@ -52,7 +52,7 @@ if (!response.ok || await response.text() !== "private archive") {
 `,
     );
     try {
-      const fetched = await runCommand("node", {
+      const fetched = await commandOutput("node", {
         args: ["--experimental-transform-types", "--no-warnings", script],
         clearEnv: true,
         env: {

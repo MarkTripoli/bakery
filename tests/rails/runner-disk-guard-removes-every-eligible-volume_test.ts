@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 // A runner host's disk filled because its disk guard left eligible Docker volumes
 // behind (#559): it removed dangling volumes before it pruned stopped containers,
@@ -111,7 +111,7 @@ async function onStubHost(
       );
     }
     const logFile = join(root, "guard.log");
-    const result = await runCommand("bash", {
+    const result = await commandOutput("bash", {
       args: ["-c", `source "$GUARD"; ${snippet}`],
       env: {
         PATH: `${join(root, "bin")}:/usr/bin:/bin`,
@@ -255,7 +255,7 @@ const OTHER_RUNNER_UID = "1002";
 async function bothUsersHaveADocker(root: string) {
   for (const uid of [THIS_RUNNER_UID, OTHER_RUNNER_UID]) {
     mkdirSync(join(root, "run", uid), { recursive: true });
-    const made = await runCommand("python3", {
+    const made = await commandOutput("python3", {
       args: [
         "-c",
         "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])",
@@ -347,7 +347,7 @@ Deno.test("the git guard only ever touches the ci-runner checkout", async () => 
     );
     const checkout = join(root, "_work/bakery/bakery");
     mkdirSync(join(checkout, ".git"), { recursive: true });
-    const out = await runCommand("bash", {
+    const out = await commandOutput("bash", {
       args: [join(repository, "scripts/runner-host/runner-git-guard.sh")],
       env: {
         PATH: `${join(root, "bin")}:/usr/bin:/bin`,
@@ -429,7 +429,7 @@ async function onStackHost(
       );
     }
     const logFile = join(root, "guard.log");
-    const result = await runCommand("bash", {
+    const result = await commandOutput("bash", {
       args: ["-c", `source "$GUARD"; remove_stale_stacks 24`],
       env: {
         PATH: `${join(root, "bin")}:/usr/bin:/bin`,

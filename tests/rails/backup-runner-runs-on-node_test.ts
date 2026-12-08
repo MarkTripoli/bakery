@@ -1,6 +1,6 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const runtime = await readFile(
   new URL("../../scripts/deploy/runtime.sh", import.meta.url),
@@ -86,7 +86,7 @@ async function versionGate(nodeMajor: string): Promise<number> {
       `#!/bin/sh\necho ${nodeMajor}\n`,
       { mode: 0o755 },
     );
-    const run = await runCommand("/bin/bash", {
+    const run = await commandOutput("/bin/bash", {
       args: ["-c", gate],
       env: { PATH: `${bin}:/usr/bin:/bin` },
       clearEnv: true,

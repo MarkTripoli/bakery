@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { assertEquals } from "@std/assert";
 import { entriesOf, removeTreeSync } from "../../scripts/ci/temp-tree.ts";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 // #242: test suites leaked `bakery-*` temp dirs into /tmp, which on the rig host
 // is RAM-backed (43,000 entries, an ENOSPC for the rig daemon). The unit lane
@@ -21,7 +21,7 @@ const SUBSET = [
 Deno.test("a unit lane run leaves nothing behind in the temp dir", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
-    const run = await runCommand("node", {
+    const run = await commandOutput("node", {
       args: [
         "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         "scripts/run-tests.ts",
@@ -113,7 +113,7 @@ Deno.test("the root tool sweeps only a lane root it made, and refuses anything e
 async function runUnitLane(files: string[], strict: boolean) {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
-    const run = await runCommand("node", {
+    const run = await commandOutput("node", {
       args: [
         "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         "scripts/run-tests.ts",
@@ -191,7 +191,7 @@ Deno.test("a swapped lane root is reported, as a link and never followed, and is
     const link = `${base}/bakery-lane-link`;
     // The rails lane's write grant is scoped to the temp dir, and Deno refuses a
     // symlink under a scoped grant, so the link is made by `ln`.
-    const made = await runCommand("ln", {
+    const made = await commandOutput("ln", {
       args: ["-s", outside, link],
       stdin: "null",
       stdout: "null",

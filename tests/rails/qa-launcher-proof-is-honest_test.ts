@@ -13,7 +13,7 @@ import {
   ARTIFACT_PROBE_MEMORY_MAX_BYTES,
   ARTIFACT_PROBE_TIMEOUT_MS,
 } from "@bakery/contracts/artifact-probe";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const script = await readFile(
   new URL("../../scripts/qa/437-launcher-proof.sh", import.meta.url),
@@ -83,7 +83,7 @@ has_exact "$1" PrivateNetwork yes && echo net-ok || echo net-no
 `,
   );
   const run = async (sample: string): Promise<string[]> => {
-    const out = await runCommand("/bin/sh", {
+    const out = await commandOutput("/bin/sh", {
       args: [probe, sample],
     });
     return new TextDecoder().decode(out.stdout).trim().split("\n");
@@ -144,7 +144,7 @@ printf '%s|%s\n' "$(worker_args_for spool 10 /run/user/1000/spool)" "$(worker_ar
 printf 'outside:%s\n' "$(worker_args_for spool 10 /run/user/1000/spool /run/user/1000/out)"
 `,
   );
-  const result = await runCommand("/bin/sh", { args: [driver] });
+  const result = await commandOutput("/bin/sh", { args: [driver] });
   assertEquals(
     new TextDecoder().decode(result.stdout).trim().split("\n"),
     [
@@ -167,7 +167,7 @@ Deno.test("the spool worker refuses on the mount, not on its own permissions", a
       .pathname;
   const repositoryRoot = new URL("../../", import.meta.url).pathname;
   const run = async (args: string[]) => {
-    const out = await runCommand("node", {
+    const out = await commandOutput("node", {
       args: [
         "--permission",
         `--allow-fs-read=${repositoryRoot}`,
@@ -361,7 +361,7 @@ reset_ledger
 printf 'remaining=%s\\n' "$(wc -l <"$unit_ledger" | tr -d ' ')"
 `,
   );
-  const result = await runCommand("/bin/sh", {
+  const result = await commandOutput("/bin/sh", {
     args: [driver],
     env: { PATH: `${dir}:/usr/bin:/bin` },
   });

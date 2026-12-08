@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 // #246: the security, integration and e2e lanes start with an empty HOME and no
 // path to the operator's Codex login. This runs the real lane runner over each
@@ -31,7 +31,7 @@ async function moduleCache(): Promise<string> {
 }
 
 async function runLane(lane: string, env: Record<string, string>) {
-  const run = await runCommand("node", {
+  const run = await commandOutput("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",
@@ -138,7 +138,7 @@ async function waitFor(
 Deno.test("a lane that writes into its HOME is told how many entries it wrote", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
   try {
-    const run = await runCommand("node", {
+    const run = await commandOutput("node", {
       args: [
         "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         "scripts/run-tests.ts",
@@ -212,7 +212,7 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
 }
 
 Deno.test("the runner refuses to run when it cannot make an isolated root", async () => {
-  const run = await runCommand("node", {
+  const run = await commandOutput("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",

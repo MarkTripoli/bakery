@@ -7,7 +7,7 @@ import {
 } from "@std/assert";
 import { SENTRY_WEB_ENVIRONMENT_NAMES } from "@bakery/config/sentry";
 import { SENTRY_WEB_BUILD_ENVIRONMENT_NAMES } from "@bakery/config/sentry-build";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const read = (path: string): Promise<string> =>
@@ -26,7 +26,7 @@ async function ignoreStatus(
   excludesFile: string,
   path: string,
 ): Promise<number> {
-  const { code } = await runCommand("git", {
+  const { code } = await commandOutput("git", {
     args: [
       "-C",
       root,
@@ -132,7 +132,7 @@ Deno.test("ignore rules keep every build-time read and drop the rest", async () 
   }
   // Not even the repository's own .gitignore may swallow the release marker,
   // or `railway up` (which honours .gitignore) would drop it.
-  const own = await runCommand("git", {
+  const own = await commandOutput("git", {
     args: [
       "-C",
       root,

@@ -3,7 +3,7 @@ import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 import { launchPlan, mounts, program } from "../helpers/worker-launch-plan.ts";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 Deno.test("run-worker.sh starts the worker able to see each installed agent", async () => {
   const base = await Deno.makeTempDir({ prefix: "bakery-worker-launch-" });
@@ -14,7 +14,7 @@ Deno.test("run-worker.sh starts the worker able to see each installed agent", as
       await mkdir(directory);
     }
     await program(join(versions, "claude-2.1.50"), "#!/bin/sh\nexit 0\n");
-    const link = await runCommand("/usr/bin/ln", {
+    const link = await commandOutput("/usr/bin/ln", {
       args: ["-s", join(versions, "claude-2.1.50"), join(agents, "claude")],
     });
     assertEquals(link.code, 0);

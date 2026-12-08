@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { assert, assertEquals } from "@std/assert";
 import { ARTIFACT_PROBE_UNIT_PROPERTIES } from "../../apps/server/src/modules/knowledge/probe.ts";
-import { runCommand } from "../helpers/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const LAUNCHER =
   new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url)
@@ -203,7 +203,7 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
 
 Deno.test("the launcher refuses a spool it cannot honestly grant", async () => {
   const run = async (arg: string) => {
-    const result = await runCommand(LAUNCHER, {
+    const result = await commandOutput(LAUNCHER, {
       args: [uuid, arg],
       stdout: "null",
       stderr: "null",
@@ -264,7 +264,7 @@ Deno.test("a host without a user bus reports the sandbox as unavailable", async 
       () => false,
     );
   if (bus) return;
-  const result = await runCommand(LAUNCHER, {
+  const result = await commandOutput(LAUNCHER, {
     args: [uuid],
     stdout: "null",
     stderr: "null",
