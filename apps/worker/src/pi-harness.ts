@@ -1638,6 +1638,13 @@ async function executePiHarness(
     );
     if (mismatch) return mismatch;
   }
+  restore.secrets = [
+    assignment.leaseToken,
+    ...(assignment.sessionCredential === undefined
+      ? []
+      : [assignment.sessionCredential]),
+    ...(options.redactionSecrets ?? []),
+  ];
   await recordHarnessRestoreTarget(
     restore,
     worktree,
@@ -1684,6 +1691,7 @@ async function executePiHarness(
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
+    restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...piChildEnvironment(config, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
@@ -1912,6 +1920,7 @@ async function executePiHarness(
       ...credentialSecrets,
       ...refreshedSecrets,
     ];
+    restore.secrets = patchSecrets;
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1929,6 +1938,8 @@ async function executePiHarness(
       gitFailurePrefix: "PI_HARNESS",
       requireChanges: repair === undefined,
       secrets: patchSecrets,
+      restoreTarget: restore,
+      restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
       faultTitle: "The Pi harness could not complete the bounded task",
     });
     if ("status" in publication) return publication;

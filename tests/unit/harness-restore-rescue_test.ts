@@ -6,10 +6,12 @@ import {
   harnessRestoreMarkerPath,
   recordHarnessRestoreTarget,
   recoverHarnessWorktree,
+  publishHarnessPatch,
   restoreHarnessWorktree,
   withHarnessRestore,
 } from "../../apps/worker/src/harness-common.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
+import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 
 test("failed harness work is recoverable from its rescue ref before restore", async () => {
   const repo = await prepareScratchRepository("harness-rescue-");
@@ -24,6 +26,7 @@ test("failed harness work is recoverable from its rescue ref before restore", as
       (target) => {
         target.worktree = repo.dir;
         target.baseSha = repo.baseSha;
+        target.secrets = [];
         return Promise.resolve(
           harnessFault("TEST_FAILED", "failed", 500, false),
         );
@@ -65,7 +68,7 @@ test("restore resets and cleans when rescuing work throws", async () => {
   assertEquals(steps, [["reset", "--hard", "base"], ["clean", "-fd"]]);
 });
 
-test("crash recovery rescues work using identity persisted in its marker", async () => {
+test("crash recovery restores work without persisting secrets or rescuing unscanned work", async () => {
   const repo = await prepareScratchRepository("harness-marker-rescue-");
   const stateDir = `${repo.dir}/state`;
   const jobId = "job-crash-rescue";
@@ -80,6 +83,7 @@ test("crash recovery rescues work using identity persisted in its marker", async
     );
     assertEquals(marker.jobId, jobId);
     assertEquals(marker.fence, fence);
+    assertEquals(Object.hasOwn(marker, "secrets"), false);
 
     await writeFile(repo.notesPath, "changed before worker crash\n");
     await writeFile(`${repo.dir}/crashed-work.txt`, "untracked before crash\n");
@@ -88,11 +92,105 @@ test("crash recovery rescues work using identity persisted in its marker", async
       await recoverHarnessWorktree({ repository: repo.dir, stateDir }),
       "restored",
     );
+    assertEquals(await gitText(repo.dir, ["for-each-ref", rescuedRef]), "");
     assertEquals(
-      await gitText(repo.dir, ["show", `${rescuedRef}:notes.txt`]),
-      "changed before worker crash",
+      await gitText(repo.dir, ["show", "HEAD:notes.txt"]),
+      "scratch repository baseline",
     );
     assertEquals(await gitText(repo.dir, ["status", "--porcelain"]), "");
+  } finally {
+    await rm(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test("rejected secret patches never get rescued when reset fails, and rescue scans secrets", async () => {
+  const repo = await prepareScratchRepository("harness-rescue-secret-");
+  const jobId = "job-secret-rescue";
+  const fence = "fence-secret-rescue";
+  const rescuedRef = `refs/bakery/rescued/${jobId}-${fence}`;
+  const secret = "top-secret-value-12345";
+  const stateDir = `${repo.dir}/state`;
+  try {
+    await mkdir(stateDir, { recursive: true });
+    const target = { jobId, fence, secrets: [secret] };
+    await recordHarnessRestoreTarget(target, repo.dir, repo.baseSha, stateDir);
+    await writeFile(repo.notesPath, `contains ${secret}\n`);
+    const publication = await publishHarnessPatch({
+      assignment: localAssignment(),
+      repository: repo.dir,
+      baseSha: repo.baseSha,
+      signal: new AbortController().signal,
+      publish: () => Promise.reject(new Error("secret patch must not publish")),
+      commitMessage: "secret change",
+      commitUserEmail: "writer@bakery.local",
+      commitUserName: "Writer",
+      artifactName: "writer.patch",
+      source: "test",
+      commitFailureCode: "TEST_COMMIT_FAILED",
+      digestMismatchCode: "TEST_DIGEST_MISMATCH",
+      secrets: [secret],
+      restoreTarget: target,
+      restoreStateDir: stateDir,
+      restoreStep: () => Promise.resolve(),
+    });
+    assertEquals("status" in publication, true);
+    assertEquals(target.rescueDisabled, true);
+    const marker = JSON.parse(
+      await readFile(harnessRestoreMarkerPath(stateDir, repo.dir), "utf8"),
+    );
+    assertEquals(marker.rescueDisabled, true);
+    assertEquals(Object.hasOwn(marker, "secrets"), false);
+    assertEquals(
+      await restoreHarnessWorktree(target, {
+        restoreStep: () => Promise.resolve(),
+      }),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["for-each-ref", rescuedRef]), "");
+
+    const scanTarget = {
+      jobId: `${jobId}-scan`,
+      fence,
+      worktree: repo.dir,
+      baseSha: repo.baseSha,
+      secrets: [secret],
+    };
+    assertEquals(
+      await restoreHarnessWorktree(scanTarget, {
+        restoreStep: () => Promise.resolve(),
+      }),
+      null,
+    );
+    assertEquals(
+      await gitText(repo.dir, [
+        "for-each-ref",
+        `refs/bakery/rescued/${jobId}-scan-${fence}`,
+      ]),
+      "",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test("restore does not create a rescue ref when the saved tree equals the base", async () => {
+  const repo = await prepareScratchRepository("harness-rescue-empty-tree-");
+  const jobId = "job-empty-tree";
+  const fence = "fence-empty-tree";
+  const rescuedRef = `refs/bakery/rescued/${jobId}-${fence}`;
+  try {
+    await gitText(repo.dir, ["commit", "--allow-empty", "-m", "empty advance"]);
+    const target = {
+      worktree: repo.dir,
+      baseSha: repo.baseSha,
+      jobId,
+      fence,
+      secrets: [],
+    };
+
+    assertEquals(await restoreHarnessWorktree(target), null);
+    assertEquals(await gitText(repo.dir, ["for-each-ref", rescuedRef]), "");
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
   } finally {
     await rm(repo.dir, { recursive: true, force: true });
   }
@@ -134,6 +232,7 @@ test("rescue reference survives the fault detail limit", async () => {
       (target) => {
         target.worktree = repo.dir;
         target.baseSha = repo.baseSha;
+        target.secrets = [];
         return Promise.resolve(
           harnessFault("TEST_FAILED", "x".repeat(2_500), 500, false),
         );

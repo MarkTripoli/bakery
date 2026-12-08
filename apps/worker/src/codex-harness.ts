@@ -335,6 +335,13 @@ async function executeCodexHarness(
     );
     if (mismatch) return mismatch;
   }
+  restore.secrets = [
+    assignment.leaseToken,
+    ...(assignment.sessionCredential === undefined
+      ? []
+      : [assignment.sessionCredential]),
+    ...(options.redactionSecrets ?? []),
+  ];
   await recordHarnessRestoreTarget(
     restore,
     worktree,
@@ -377,6 +384,7 @@ async function executeCodexHarness(
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
+    restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...codexChildEnvironment(dirs, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
@@ -492,6 +500,7 @@ async function executeCodexHarness(
       ...credentialSecrets,
       ...refreshedSecrets,
     ];
+    restore.secrets = patchSecrets;
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -508,6 +517,8 @@ async function executeCodexHarness(
       gitFailurePrefix: "CODEX_HARNESS",
       requireChanges: repair === undefined,
       secrets: patchSecrets,
+      restoreTarget: restore,
+      restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
       faultTitle: "The Codex harness could not complete the bounded task",
     });
     if ("status" in publication) return publication;

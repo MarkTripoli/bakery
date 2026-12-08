@@ -1471,6 +1471,13 @@ async function executeClaudeHarness(
     );
     if (mismatch) return mismatch;
   }
+  restore.secrets = [
+    assignment.leaseToken,
+    ...(assignment.sessionCredential === undefined
+      ? []
+      : [assignment.sessionCredential]),
+    ...(options.redactionSecrets ?? []),
+  ];
   await recordHarnessRestoreTarget(
     restore,
     worktree,
@@ -1515,6 +1522,7 @@ async function executeClaudeHarness(
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
+    restore.secrets = [...(restore.secrets ?? []), ...credentialSecrets];
     const childEnvironment = {
       ...claudeChildEnvironment(config, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
@@ -1711,6 +1719,7 @@ async function executeClaudeHarness(
       ...credentialSecrets,
       ...refreshedSecrets,
     ];
+    restore.secrets = patchSecrets;
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1727,6 +1736,8 @@ async function executeClaudeHarness(
       gitFailurePrefix: "CLAUDE_HARNESS",
       requireChanges: repair === undefined,
       secrets: patchSecrets,
+      restoreTarget: restore,
+      restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
       faultTitle: "The Claude Code harness could not complete the bounded task",
     });
     if ("status" in publication) {
