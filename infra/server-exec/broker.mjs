@@ -25,6 +25,10 @@ const OBJECT_TYPES = new Set(["blob", "tree", "commit", "tag"]);
 const RUNTIME_SECONDS = /^(?:[1-9]|1[0-9]|2[0-9]|30)$/;
 const SPOOL = /^--spool-dir=\/[^\0]*$/;
 const MAX_FETCH_BLOBS = 257;
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
+const BUNDLE_REF = /^refs\/[A-Za-z0-9._/-]+$/;
+const BRANCH_REF = /^refs\/heads\/[A-Za-z0-9._/-]+$/;
+const BRANCH = /^(?!-)[A-Za-z0-9._/-]+$/;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SOCKET_MASK = 0o177;
@@ -54,7 +58,9 @@ const GIT_OPERATIONS = {
   "is-bare": (o) => o.length === 0,
   "is-shallow": (o) => o.length === 0,
   "verify-commit": (o) =>
-    o.length === 1 && (OBJECT_ID.test(o[0]) || o[0] === "FETCH_HEAD"),
+    o.length === 1 &&
+    (OBJECT_ID.test(o[0]) || o[0] === "FETCH_HEAD" ||
+      o[0] === "refs/bakery/candidate"),
   "hash-object": (o) => o.length === 1 && OBJECT_TYPES.has(o[0]),
   "init-bare": (o) => o.length === 0,
   "ls-tree": (o) => o.length <= 1,
@@ -64,6 +70,13 @@ const GIT_OPERATIONS = {
   "fetch-blobs": (o) =>
     o.length >= 3 && o.length <= MAX_FETCH_BLOBS + 2 && remote(o) &&
     o.slice(2).every((object) => OBJECT_ID.test(object)),
+  "bundle-heads": (o) => o.length === 0,
+  "fetch-bundle": (o) => o.length === 1 && BUNDLE_REF.test(o[0]),
+  "ls-remote-auth": (o) =>
+    o.length === 3 && remote(o) && BRANCH_REF.test(o[2]),
+  "fetch-auth": (o) => o.length === 3 && remote(o) && COMMIT_SHA.test(o[2]),
+  "push-auth": (o) =>
+    o.length === 4 && remote(o) && COMMIT_SHA.test(o[2]) && BRANCH.test(o[3]),
 };
 
 const DRAFT_UNIT_OPERATIONS = new Set([
