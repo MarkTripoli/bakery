@@ -678,6 +678,18 @@ async function runMainFailureScenario(
         const termination = registration?.terminationEvidence?.[
           startedAttempt.attemptId
         ];
+        const pending = await readCancellation();
+        reportDetail({
+          attempt: pending?.attemptStatus,
+          job: pending?.jobStatus,
+          cleanup: pending?.result?.cancellation?.cleanupStatus,
+          cleanupCalls,
+          commands: commands.map((c) => `${c.commandType}=${c.status}`),
+          active: Object.keys(registration?.activeAssignments ?? {}).length,
+          termination: termination?.status,
+          cleanupComplete: termination?.cleanupComplete,
+          boundaries: await boundaryDirectoryCount(cgroupRoot),
+        });
         throw new Error(
           `NATIVE_OUTPUT_CANCELLATION_CLEANUP_TIMEOUT:${
             JSON.stringify({
