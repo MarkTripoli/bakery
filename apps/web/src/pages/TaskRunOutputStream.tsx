@@ -28,13 +28,16 @@ function machineLink(attempt: JobAttemptRead) {
   );
 }
 
-export function StreamOutput({ stream, onUsageChange, onReload, quiet }: {
-  readonly stream: OutputStream;
-  /** The thread above is the live region, so this panel announces nothing. */
-  readonly quiet?: boolean;
-  readonly onReload: () => void;
-  readonly onUsageChange: (usage: JobAttemptRead["outcome"]["usage"]) => void;
-}) {
+export function StreamOutput(
+  { stream, onUsageChange, onReload, quiet, quotaWords }: {
+    readonly quotaWords?: string;
+    readonly stream: OutputStream;
+    /** The thread above is the live region, so this panel announces nothing. */
+    readonly quiet?: boolean;
+    readonly onReload: () => void;
+    readonly onUsageChange: (usage: JobAttemptRead["outcome"]["usage"]) => void;
+  },
+) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const [attemptCursor, setAttemptCursor] = useState<string | undefined>();
@@ -264,7 +267,9 @@ export function StreamOutput({ stream, onUsageChange, onReload, quiet }: {
           </UI.Button>
         )
         : undefined,
-      description: t(`tasks.run.outcome.${outcome}.description`),
+      description: outcome === "quota" && attempt?.isCurrent && quotaWords
+        ? quotaWords
+        : t(`tasks.run.outcome.${outcome}.description`),
     },
     unknownLabel: t("tasks.run.unknown"),
     detail: attempt && !attempt.isCurrent
