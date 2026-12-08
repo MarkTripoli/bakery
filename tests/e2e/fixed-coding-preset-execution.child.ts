@@ -471,7 +471,7 @@ Deno.test({
       await stack.down();
       stack = undefined;
     } catch (error) {
-      const logs = await stack?.logs("server") ?? "";
+      const logs = await stack?.logs("server").catch(() => "") ?? "";
       console.error(
         logs.split("\n").filter((line) =>
           line.includes('"event":"http.problem","status":500')
