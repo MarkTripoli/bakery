@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 import { build } from "esbuild";
+import { argument } from "./release-signing.ts";
 import { launcherFor } from "./worker-launcher.ts";
 
 const run = promisify(execFile);
@@ -47,7 +48,7 @@ async function stagePayload(stage: string, root: string): Promise<void> {
     outbase: root,
     outdir: stage,
     outExtension: { ".js": ".ts" },
-    chunkNames: "apps/worker/chunks/[name]-[hash]",
+    chunkNames: "apps/worker/src/[name]-[hash]",
     bundle: true,
     splitting: true,
     platform: "node",
@@ -97,11 +98,13 @@ export async function buildWorkerPayload(
 
 export async function buildWorkerRelease(
   out: string,
+  release?: string,
   root = REPOSITORY_ROOT,
 ): Promise<void> {
   const launcher = launcherFor(
     await buildWorkerPayload(root),
     WORKER_LAUNCH_ENTRY,
+    { release },
   );
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, launcher, { mode: 0o755 });
@@ -109,11 +112,9 @@ export async function buildWorkerRelease(
 }
 
 if (import.meta.main) {
-  const at = process.argv.indexOf("--out");
-  const out = at === -1 ? undefined : process.argv[at + 1];
-  if (out === undefined) {
-    console.error("Usage: build-worker-release.ts --out <file>");
-    process.exit(64);
-  }
-  await buildWorkerRelease(out);
+  const args = process.argv.slice(2);
+  await buildWorkerRelease(
+    argument(args, "out"),
+    args.includes("--release") ? argument(args, "release") : undefined,
+  );
 }
