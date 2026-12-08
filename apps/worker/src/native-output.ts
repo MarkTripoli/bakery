@@ -243,12 +243,12 @@ class ChannelSanitizer {
           removed = Math.min(end + 1, this.raw.length) - index;
         } else removed = 1;
       } else if (character.text === "<") {
-        const suffix = this.raw.slice(index).map((item) => item.text).join("");
-        const tag = suffix.match(
-          /^<\/?(?:script|style|iframe|object|embed)\b[^>]*>/i,
-        );
+        const close = this.tagClose(index);
+        if (close === -1 && !final) break;
+        const tag = this.raw.slice(index, close + 1)
+          .map((item) => item.text).join("")
+          .match(/^<\/?(?:script|style|iframe|object|embed)\b[^>]*>/i);
         if (tag) removed = [...tag[0]].length;
-        else if (!suffix.includes(">") && !final) break;
       } else if (
         !(code === 9 || code === 10 || code === 13 ||
           (code >= 32 && !(code >= 127 && code <= 159)))
@@ -271,6 +271,13 @@ class ChannelSanitizer {
       throw new Error("NATIVE_OUTPUT_REDACTOR_CARRY_EXCEEDED");
     }
     if (final) this.redact(true);
+  }
+
+  private tagClose(from: number): number {
+    for (let at = from; at < this.raw.length; at++) {
+      if (this.raw[at].text === ">") return at;
+    }
+    return -1;
   }
 
   finish(): void {
@@ -326,27 +333,39 @@ export class NativeOutputCapture implements NativeOutputSink {
   write(channel: NativeOutputChannel, chunk: Uint8Array): Promise<void> {
     const copy = chunk.slice();
     return this.serialize(async () => {
-      if (!this.accepting || !(await this.ready())) return;
-      try {
-        const observation: Observation = {
-          channel,
-          text: "",
-          pending: 0,
-          bytes: copy.length + 1,
-        };
-        this.observations.push(observation);
-        if (
-          this.observations.reduce((sum, item) => sum + item.bytes, 0) >
-            2 * NATIVE_OUTPUT_LIMITS.redactorLookbehindBytes
-        ) {
-          throw new Error("NATIVE_OUTPUT_OBSERVATION_CARRY_EXCEEDED");
+      for (let at = 0; at < copy.length; at += OUTPUT_LIMITS.partBytes) {
+        if (!this.accepting || !(await this.ready())) return;
+        try {
+          await this.observe(
+            channel,
+            copy.subarray(at, at + OUTPUT_LIMITS.partBytes),
+          );
+        } catch (error) {
+          await this.interrupt(channel, error);
         }
-        this.sanitizers[channel].push(copy, observation);
-        await this.flushObservations();
-      } catch (error) {
-        await this.interrupt(channel, error);
       }
     });
+  }
+
+  private async observe(
+    channel: NativeOutputChannel,
+    slice: Uint8Array,
+  ): Promise<void> {
+    const observation: Observation = {
+      channel,
+      text: "",
+      pending: 0,
+      bytes: slice.length + 1,
+    };
+    this.observations.push(observation);
+    if (
+      this.observations.reduce((sum, item) => sum + item.bytes, 0) >
+        2 * NATIVE_OUTPUT_LIMITS.redactorLookbehindBytes
+    ) {
+      throw new Error("NATIVE_OUTPUT_OBSERVATION_CARRY_EXCEEDED");
+    }
+    this.sanitizers[channel].push(slice, observation);
+    await this.flushObservations();
   }
 
   sourceLost(

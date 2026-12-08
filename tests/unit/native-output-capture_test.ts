@@ -85,6 +85,38 @@ async function fixture(
   return { directory, spool, assignment, capture };
 }
 
+test("native capture keeps a line larger than its carry bound", async () => {
+  const { directory, spool, capture } = await fixture({
+    maxBytes: 4 * 1024 * 1024,
+  });
+  try {
+    const first = "a".repeat(64 * 1024 - 1) + "s";
+    const second = "plit-secret" + "b".repeat(64 * 1024);
+    await capture.write("stdout", encoder.encode(first));
+    await capture.write("stdout", encoder.encode(second));
+    await capture.write(
+      "stdout",
+      encoder.encode("<script>gone</script>kept\n"),
+    );
+    assertEquals(await capture.finish(), {
+      capture: "complete",
+      reason: "clean-end",
+    });
+    const persisted = spool.records()
+      .filter((record) => record.type === "job.output")
+      .flatMap((record) => (record.payload as OutputBatch).parts)
+      .map((part) => part.text)
+      .join("");
+    assertEquals(
+      persisted,
+      "a".repeat(64 * 1024 - 1) + "[REDACTED]" + "b".repeat(64 * 1024) +
+        "gonekept\n",
+    );
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
 test("native capture redacts split secrets and unsafe terminal controls before spool persistence", async () => {
   const { directory, spool, capture } = await fixture();
   try {
