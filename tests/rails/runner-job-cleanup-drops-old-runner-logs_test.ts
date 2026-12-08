@@ -1,4 +1,12 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import {
+  chmodSync,
+  mkdirSync,
+  writeFileSync,
+  mkdtempSync,
+  readdirSync,
+  utimesSync,
+} from "node:fs";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
@@ -9,7 +17,7 @@ const CLEANUP = join(repository, "scripts/runner-host/runner-job-cleanup.sh");
 const DAY_MS = 86_400_000;
 
 Deno.test("a runner job cleanup drops this runner's own logs after three days", async () => {
-  const root = Deno.makeTempDirSync({ prefix: "bakery-job-cleanup-" });
+  const root = mkdtempSync(join(tmpdir(), "bakery-job-cleanup-"));
   try {
     const bin = join(root, "bin");
     const diag = join(root, "runner/_diag/pages");
@@ -28,7 +36,7 @@ case "$1" in "${root}"/*) exec /usr/bin/find "$@" ;; esac
       const path = join(diag, name);
       writeFileSync(path, name);
       const written = new Date(Date.now() - ageDays * DAY_MS);
-      Deno.utimeSync(path, written, written);
+      utimesSync(path, written, written);
     };
     log("old.log", 5);
     log("stale.log", 3.5);
@@ -43,7 +51,7 @@ case "$1" in "${root}"/*) exec /usr/bin/find "$@" ;; esac
     });
 
     assertEquals(run.code, 0);
-    assertEquals([...Deno.readDirSync(diag)].map((entry) => entry.name), [
+    assertEquals(readdirSync(diag), [
       "recent.log",
     ]);
   } finally {

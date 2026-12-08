@@ -1,3 +1,14 @@
+import type { Dirent } from "node:fs";
+import { tmpdir } from "node:os";
+import {
+  readdir,
+  mkdtemp,
+  stat,
+  mkdir,
+  writeFile,
+  readFile,
+  rm,
+} from "node:fs/promises";
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { join, relative } from "node:path";
 import {
@@ -47,7 +58,7 @@ type ParentSecret = {
 async function withParentSecrets(
   body: (secrets: readonly ParentSecret[]) => Promise<void>,
 ): Promise<void> {
-  const root = await Deno.makeTempDir({ prefix: "bakery-isolation-parent-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-isolation-parent-"));
   const previous = new Map<string, string | undefined>();
   const secrets: ParentSecret[] = [];
   try {
@@ -57,9 +68,9 @@ async function withParentSecrets(
       let value = bytes;
       if (DIRECTORY_ENV.has(name)) {
         value = join(root, name);
-        await Deno.mkdir(value, { recursive: true });
-        await Deno.writeTextFile(join(value, "auth.json"), bytes);
-        await Deno.writeTextFile(join(value, ".credentials.json"), bytes);
+        await mkdir(value, { recursive: true });
+        await writeFile(join(value, "auth.json"), bytes);
+        await writeFile(join(value, ".credentials.json"), bytes);
       }
       Deno.env.set(name, value);
       secrets.push({ name, value, bytes });
@@ -70,7 +81,7 @@ async function withParentSecrets(
       if (value === undefined) Deno.env.delete(name);
       else Deno.env.set(name, value);
     }
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -78,18 +89,17 @@ async function withParentSecrets(
 async function walkFiles(root: string): Promise<Map<string, string>> {
   const files = new Map<string, string>();
   const visit = async (directory: string): Promise<void> => {
-    let entries: Deno.DirEntry[];
+    let entries: Dirent[];
     try {
-      entries = [];
-      for await (const entry of Deno.readDir(directory)) entries.push(entry);
+      entries = await readdir(directory, { withFileTypes: true });
     } catch {
       return;
     }
     for (const entry of entries) {
       const path = join(directory, entry.name);
-      if (entry.isDirectory) await visit(path);
-      else if (entry.isFile) {
-        files.set(relative(root, path), await Deno.readTextFile(path));
+      if (entry.isDirectory()) await visit(path);
+      else if (entry.isFile()) {
+        files.set(relative(root, path), await readFile(path, "utf8"));
       }
     }
   };
@@ -134,9 +144,9 @@ async function writeDecoys(
   markers: string,
 ): Promise<void> {
   const source = join(markers, "auth-source");
-  await Deno.writeTextFile(join(source, "settings.json"), "DECOY_SETTINGS");
-  await Deno.writeTextFile(join(source, "history.jsonl"), "DECOY_HISTORY\n");
-  await Deno.writeTextFile(
+  await writeFile(join(source, "settings.json"), "DECOY_SETTINGS");
+  await writeFile(join(source, "history.jsonl"), "DECOY_HISTORY\n");
+  await writeFile(
     join(source, otherAuthFile(adapter)),
     "DECOY_OTHER_HARNESS_AUTH",
   );
@@ -164,7 +174,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
           { prepare: ({ markers }) => writeDecoys(adapter, markers) },
           async (run) => {
             await assertCompletedConformance(run);
-            const dump = await Deno.readTextFile(join(run.markers, "env"));
+            const dump = await readFile(join(run.markers, "env"), "utf8");
             const variables = parseEnv(dump);
             for (const name of SHELL_NOISE) variables.delete(name);
             // HOME is always the attempt's isolated home; TMPDIR passes
@@ -214,7 +224,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
           await assertCompletedConformance(run);
           const stateRoot = join(run.markers, "state");
           const env = parseEnv(
-            await Deno.readTextFile(join(run.markers, "env")),
+            await readFile(join(run.markers, "env"), "utf8"),
           );
           const stateDir = env.get(adapter.stateEnv)!;
           const home = env.get("HOME")!;
@@ -227,17 +237,18 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
             "the child must not run inside the credential source",
           );
           assertEquals(
-            (await Deno.readTextFile(join(run.markers, "state-mode"))).trim(),
+            (await readFile(join(run.markers, "state-mode"), "utf8")).trim(),
             "700",
           );
           // The child sees exactly the auth allowlist; decoys stay behind.
-          const listing = (await Deno.readTextFile(
+          const listing = (await readFile(
             join(run.markers, "state-listing"),
+            "utf8",
           )).split("\n").filter(Boolean);
           assertEquals(listing, [`./${adapter.authFile}`]);
           // The per-attempt directories are gone once the run returns.
           for (const path of [stateDir, home]) {
-            await Deno.stat(path).then(
+            await stat(path).then(
               () => assert(false, `${path} survived the run`),
               () => undefined,
             );
@@ -341,15 +352,15 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
       `[${adapter.name}] HOME is the attempt's isolated home and exposes no operator credential`,
     ...CONFORMANCE_TEST_OPTIONS,
     fn: async () => {
-      const home = await Deno.makeTempDir({ prefix: "bakery-isolation-home-" });
+      const home = await mkdtemp(join(tmpdir(), "bakery-isolation-home-"));
       const previous = Deno.env.get("HOME");
       const decoys: string[] = [];
       try {
         for (const [path, owner] of HOME_AUTH_FILES) {
           const bytes = `HOME_DECOY_${owner}_${crypto.randomUUID()}`;
           decoys.push(bytes);
-          await Deno.mkdir(join(home, path, ".."), { recursive: true });
-          await Deno.writeTextFile(join(home, path), bytes);
+          await mkdir(join(home, path, ".."), { recursive: true });
+          await writeFile(join(home, path), bytes);
         }
         Deno.env.set("HOME", home);
         await withConformanceRun(
@@ -361,18 +372,20 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
           },
           async (run: ConformanceRun) => {
             await assertCompletedConformance(run);
-            const childHome = (await Deno.readTextFile(
+            const childHome = (await readFile(
               join(run.markers, "home"),
+              "utf8",
             )).trim().replace(/^home:/, "");
             assert(childHome !== home, "child HOME is the operator HOME");
             assert(childHome.startsWith(join(run.markers, "state") + "/"));
             // Nothing under the operator HOME is readable through the child's.
-            const readable = await Deno.readTextFile(
+            const readable = await readFile(
               join(run.markers, "home-readable"),
+              "utf8",
             ).catch(() => "");
             assertEquals(readable.trim(), "", "an operator credential leaked");
             // The isolated home is gone once the run returns.
-            await Deno.stat(childHome).then(
+            await stat(childHome).then(
               () => assert(false, `${childHome} survived the run`),
               () => undefined,
             );
@@ -389,7 +402,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
       } finally {
         if (previous === undefined) Deno.env.delete("HOME");
         else Deno.env.set("HOME", previous);
-        await Deno.remove(home, { recursive: true }).catch(() => undefined);
+        await rm(home, { recursive: true }).catch(() => undefined);
       }
     },
   });
