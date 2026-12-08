@@ -105,7 +105,7 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
       unrelatedReadPath,
       unrelatedWritePath,
     ];
-    const probe = await new Deno.Command("node", {
+    const probe = await new Deno.Command(process.execPath, {
       args: probeArgs,
       cwd: serverRoot,
       clearEnv: true,
@@ -136,12 +136,16 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
     const writes = absentArgs.filter((argument) =>
       argument.startsWith("--allow-fs-write=")
     );
-    assertEquals(reads.length, 2, reads.join(" "));
+    assertEquals(reads.length, 3, reads.join(" "));
     assertEquals(reads[0], `--allow-fs-read=${root}`);
     const runFolder = reads[1].slice("--allow-fs-read=".length);
     assertMatch(
       runFolder,
       /\/bakery-repository-checks-\d+\/run-\d+\.[A-Za-z0-9]+$/,
+    );
+    assertMatch(
+      reads[2],
+      /\/bakery-repository-checks-\d+\/run-\d+\.broker\.[A-Za-z0-9]+\/exec\.sock$/,
     );
     assertEquals(writes, [`--allow-fs-write=${runFolder}`]);
     assertEquals(absentCapture.main, `${captureServer}/src/main.ts`);
