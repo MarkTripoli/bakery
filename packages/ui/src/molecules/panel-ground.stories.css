@@ -14,4 +14,5 @@
   flex-wrap: wrap;
   gap: var(--panel-gap);
   min-block-size: calc(var(--space-12) * 5);
+  min-inline-size: 0;
 }
