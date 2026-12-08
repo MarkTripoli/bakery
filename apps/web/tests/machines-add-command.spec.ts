@@ -296,7 +296,7 @@ test.describe("add a machine with one command", () => {
     await expect(
       page.getByText("There is no worker release this command can install"),
     )
-      .toContainText("this command cannot set up a new computer");
+      .toContainText("it cannot set up a new computer");
     await expect(page.getByText("the newest published release")).toHaveCount(0);
     const command = await page.locator("[data-ui-component=codeBlock]")
       .boundingBox();
