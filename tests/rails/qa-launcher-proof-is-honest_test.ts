@@ -13,6 +13,7 @@ import {
   ARTIFACT_PROBE_MEMORY_MAX_BYTES,
   ARTIFACT_PROBE_TIMEOUT_MS,
 } from "@bakery/contracts/artifact-probe";
+import { runCommand } from "../helpers/run-command.ts";
 
 const script = await readFile(
   new URL("../../scripts/qa/437-launcher-proof.sh", import.meta.url),
@@ -82,9 +83,9 @@ has_exact "$1" PrivateNetwork yes && echo net-ok || echo net-no
 `,
   );
   const run = async (sample: string): Promise<string[]> => {
-    const out = await new Deno.Command("/bin/sh", {
+    const out = await runCommand("/bin/sh", {
       args: [probe, sample],
-    }).output();
+    });
     return new TextDecoder().decode(out.stdout).trim().split("\n");
   };
   // The 261 shape.
@@ -143,7 +144,7 @@ printf '%s|%s\n' "$(worker_args_for spool 10 /run/user/1000/spool)" "$(worker_ar
 printf 'outside:%s\n' "$(worker_args_for spool 10 /run/user/1000/spool /run/user/1000/out)"
 `,
   );
-  const result = await new Deno.Command("/bin/sh", { args: [driver] }).output();
+  const result = await runCommand("/bin/sh", { args: [driver] });
   assertEquals(
     new TextDecoder().decode(result.stdout).trim().split("\n"),
     [
@@ -166,7 +167,7 @@ Deno.test("the spool worker refuses on the mount, not on its own permissions", a
       .pathname;
   const repositoryRoot = new URL("../../", import.meta.url).pathname;
   const run = async (args: string[]) => {
-    const out = await new Deno.Command("node", {
+    const out = await runCommand("node", {
       args: [
         "--permission",
         `--allow-fs-read=${repositoryRoot}`,
@@ -176,7 +177,7 @@ Deno.test("the spool worker refuses on the mount, not on its own permissions", a
         "spool",
         dir,
       ],
-    }).output();
+    });
     return new TextDecoder().decode(out.stdout);
   };
   const permitted = await run([`--allow-fs-write=${dir}`]);
@@ -360,10 +361,10 @@ reset_ledger
 printf 'remaining=%s\\n' "$(wc -l <"$unit_ledger" | tr -d ' ')"
 `,
   );
-  const result = await new Deno.Command("/bin/sh", {
+  const result = await runCommand("/bin/sh", {
     args: [driver],
     env: { PATH: `${dir}:/usr/bin:/bin` },
-  }).output();
+  });
   const out = new TextDecoder().decode(result.stdout);
   const recorded = await readFile(calls, "utf8");
   assertEquals(result.code, 0, out);

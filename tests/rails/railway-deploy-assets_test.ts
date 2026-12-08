@@ -7,6 +7,7 @@ import {
 } from "@std/assert";
 import { SENTRY_WEB_ENVIRONMENT_NAMES } from "@bakery/config/sentry";
 import { SENTRY_WEB_BUILD_ENVIRONMENT_NAMES } from "@bakery/config/sentry-build";
+import { runCommand } from "../helpers/run-command.ts";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const read = (path: string): Promise<string> =>
@@ -25,7 +26,7 @@ async function ignoreStatus(
   excludesFile: string,
   path: string,
 ): Promise<number> {
-  const { code } = await new Deno.Command("git", {
+  const { code } = await runCommand("git", {
     args: [
       "-C",
       root,
@@ -38,7 +39,7 @@ async function ignoreStatus(
     ],
     stdout: "null",
     stderr: "null",
-  }).output();
+  });
   return code;
 }
 
@@ -131,7 +132,7 @@ Deno.test("ignore rules keep every build-time read and drop the rest", async () 
   }
   // Not even the repository's own .gitignore may swallow the release marker,
   // or `railway up` (which honours .gitignore) would drop it.
-  const own = await new Deno.Command("git", {
+  const own = await runCommand("git", {
     args: [
       "-C",
       root,
@@ -142,7 +143,7 @@ Deno.test("ignore rules keep every build-time read and drop the rest", async () 
     ],
     stdout: "null",
     stderr: "null",
-  }).output();
+  });
   assertEquals(own.code, 1, ".bakery-release-sha must not be gitignored");
 });
 

@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
+import { runCommand } from "../helpers/run-command.ts";
 
 const repository = new URL("../../", import.meta.url).pathname.replace(
   /\/$/,
@@ -22,7 +23,7 @@ async function composeArgs(
     );
     const sysctl = join(scratch, "restrict");
     if (restriction !== null) await writeFile(sysctl, restriction);
-    const output = await new Deno.Command("/bin/bash", {
+    const output = await runCommand("/bin/bash", {
       args: [join(repository, "scripts/deploy/compose.sh"), "-p", "demo", "up"],
       env: {
         PATH: `${bin}:/usr/bin:/bin`,
@@ -32,7 +33,7 @@ async function composeArgs(
       clearEnv: true,
       stdout: "piped",
       stderr: "piped",
-    }).output();
+    });
     const stderr = new TextDecoder().decode(output.stderr);
     if (env.EXPECT_REFUSAL) {
       assertEquals(output.code, 64, stderr);
@@ -55,7 +56,7 @@ async function composeArgs(
 
 const id = async (flag: string) =>
   new TextDecoder().decode(
-    (await new Deno.Command("id", { args: [flag] }).output()).stdout,
+    (await runCommand("id", { args: [flag] })).stdout,
   ).trim();
 
 Deno.test("the server runs as the invoking host user unless the uid is set", async () => {

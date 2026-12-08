@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { assert, assertEquals } from "@std/assert";
 import { join, posix } from "node:path";
 import { CODEX_TEST_AUTH_DIR_ENV } from "../helpers/codex-harness.ts";
+import { runCommand } from "../helpers/run-command.ts";
 
 // #207: nothing in the tests may reach the operator's own Codex login except
 // through the one door in tests/helpers/codex-harness.ts, which requires an
@@ -746,11 +747,11 @@ Deno.test("the account home is the one the account database gives this uid (#257
   const uid = Deno.uid();
   assert(uid !== null, "no uid on this platform");
   const entry = new TextDecoder().decode(
-    (await new Deno.Command("getent", {
+    (await runCommand("getent", {
       args: ["passwd", String(uid)],
       stdout: "piped",
       stderr: "null",
-    }).output()).stdout,
+    })).stdout,
   ).trim();
   const expected = entry.split(":")[5];
   assert(
