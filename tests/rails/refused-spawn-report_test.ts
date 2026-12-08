@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { resolveOnPath } from "../../scripts/node-test/spawn-allow.mjs";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const repository = new URL("../../", import.meta.url).pathname;
 const decoder = new TextDecoder();
@@ -73,9 +74,9 @@ async function withFixture(
   try {
     const bin = join(base, "shadow-bin");
     await Deno.mkdir(bin);
-    const link = await new Deno.Command("bash", {
+    const link = await commandOutput("bash", {
       args: ["-c", 'ln -s /usr/bin/git "$1"', "bash", join(bin, "git")],
-    }).output();
+    });
     assertEquals(link.code, 0, "a git beside the real one could not be made");
     const fixture = join(base, "fixture.ts");
     await Deno.writeTextFile(fixture, FIXTURE);
@@ -189,7 +190,7 @@ Deno.test("the lane runner hands the test process its startup PATH and its --all
   const marker = withLaneTools(
     `${dirname(node)}:/usr/bin:/bin:/bakery-lane-probe-marker`,
   );
-  const run = await new Deno.Command("node", {
+  const run = await commandOutput("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "scripts/run-tests.ts",
@@ -202,10 +203,7 @@ Deno.test("the lane runner hands the test process its startup PATH and its --all
       BAKERY_TEST_EXPECT_PATH: marker,
     },
     cwd: repository,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   const text = decoder.decode(run.stdout) + decoder.decode(run.stderr);
   assertEquals(run.code, 0, `the lane failed:\n${text.slice(-1500)}`);
   assertStringIncludes(text, "tests 1 | pass 1 | fail 0 | skipped 0");

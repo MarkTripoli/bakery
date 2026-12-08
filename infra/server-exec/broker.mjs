@@ -5,6 +5,8 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { isCheckDirectory } from "./plugin-typecheck.mjs";
+import { statArguments } from "./repository-ancestors.mjs";
 
 export const FRAME_STDOUT = 1;
 export const FRAME_STDERR = 2;
@@ -34,6 +36,8 @@ export const LAUNCHERS = Object.freeze({
   "draft-systemd": join(here, "draft-systemd.mjs"),
   "artifact-probe": join(here, "artifact-probe.mjs"),
   "draft-worker": join(here, "..", "draft-worker", "launch.sh"),
+  "repository-ancestors": join(here, "repository-ancestors.mjs"),
+  "plugin-typecheck": join(here, "plugin-typecheck.mjs"),
 });
 
 function launcherCommand(launcher, args) {
@@ -94,6 +98,12 @@ export function argumentsAllowed(launcher, args) {
     if (operation === "manager-version") return operands.length === 0;
     return DRAFT_UNIT_OPERATIONS.has(operation) && operands.length === 1 &&
       UUID.test(operands[0]);
+  }
+  if (launcher === "repository-ancestors") {
+    return statArguments(args) !== null;
+  }
+  if (launcher === "plugin-typecheck") {
+    return args.length === 1 && isCheckDirectory(args[0]);
   }
   if (launcher === "draft-worker") {
     return args.length === 1 && UUID.test(args[0]);

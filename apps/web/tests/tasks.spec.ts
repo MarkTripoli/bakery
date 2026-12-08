@@ -2074,6 +2074,49 @@ test("a blocked run says why, stays blocked and offers no controls", async ({ pa
     .toHaveCount(0);
 });
 
+test("a built-in preset run names its steps plainly, repair round included", async ({ page }) => {
+  const keys = [
+    "flow.brief",
+    "flow.implement",
+    "flow.check",
+    "flow.review",
+    "repair@1.repair_implement",
+    "repair@1.repair_check",
+    "repair@1.repair_review",
+  ];
+  await mockSession(page, {
+    runStatus: "running",
+    steps: keys.map((stepKey, index) =>
+      stepOf(
+        stepKey,
+        index === keys.length - 1 ? "running" : "completed",
+        {
+          id: `00000000-0000-4000-8000-00000000020${index}`,
+          ...(index === keys.length - 1 ? { finishedAt: null } : {}),
+          ...(stepKey.startsWith("repair@")
+            ? { passes: [{ loop: "repeat", pass: 1, max: 3 }] }
+            : {}),
+        },
+      )
+    ),
+  });
+  await page.goto(`/tasks/${id}`);
+  const names = [
+    "Write task brief",
+    "Implement",
+    "Check",
+    "Review",
+    "Fix findings · round 1",
+    "Check again · round 1",
+    "Review again · round 1",
+  ];
+  await expect(timeline(page).getByRole("listitem").locator("strong"))
+    .toHaveText([...names].reverse());
+  await expect(
+    page.getByRole("combobox", { name: "Step" }).locator("option"),
+  ).toHaveText(names);
+});
+
 test("a running run shows step progress without a terminal row", async ({ page }) => {
   await mockSession(page, {
     runStatus: "running",

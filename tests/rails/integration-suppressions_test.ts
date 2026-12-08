@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import {
   findSuppressionViolations,
@@ -155,13 +155,13 @@ Deno.test("no source file in the tree suppresses a boundary rule", async () => {
 async function* codeFiles(directory: string): AsyncGenerator<string> {
   let entries;
   try {
-    entries = await Array.fromAsync(Deno.readDir(directory));
+    entries = await readdir(directory, { withFileTypes: true });
   } catch {
     return;
   }
   for (const entry of entries) {
     const path = `${directory}${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (entry.name === "node_modules" || entry.name === "dist") continue;
       yield* codeFiles(`${path}/`);
     } else if (/\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(entry.name)) {

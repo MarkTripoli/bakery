@@ -57,7 +57,10 @@ import {
   withApplicationDatabaseDrain,
 } from "./platform/data-migrate.ts";
 
-function readAuthTaskConfig(databaseConfig: DatabaseConfig) {
+function readAuthTaskConfig(
+  databaseConfig: DatabaseConfig,
+  taskName: string,
+) {
   const config = readRuntimeConfig(
     readAuthTaskEnvironment(
       readEnvironmentSnapshot(authEnvironmentNames),
@@ -70,7 +73,7 @@ function readAuthTaskConfig(databaseConfig: DatabaseConfig) {
   ];
   if (!config.auth || problems.length > 0) {
     console.error(
-      `bakery-server createsuperuser: AUTH_CONFIGURATION_INVALID:${
+      `bakery-server ${taskName}: AUTH_CONFIGURATION_INVALID:${
         problems.join(",")
       }`,
     );
@@ -138,7 +141,7 @@ const databaseConfig = readDatabaseConfig(
 );
 const authConfig =
   task === "createsuperuser" || task === "register-oauth-client"
-    ? readAuthTaskConfig(databaseConfig)
+    ? readAuthTaskConfig(databaseConfig, task)
     : undefined;
 
 if (task === "probe-runner") {

@@ -9,8 +9,18 @@ import {
   programOf,
   type SpawnFacts,
 } from "../helpers/spawn-capability-report.ts";
-import { mkdir, writeFile, symlink, realpath, chmod } from "node:fs/promises";
+import {
+  mkdir,
+  writeFile,
+  symlink,
+  realpath,
+  chmod,
+  mkdtemp,
+  rm,
+} from "node:fs/promises";
 import process from "node:process";
+import { tmpdir } from "node:os";
+import { after } from "node:test";
 
 // #229: a refused spawn used to say only `Requires run access to "git"`. These
 // pin what it says now: the PATH the lane started with against the PATH now,
@@ -31,6 +41,16 @@ const baseFacts: SpawnFacts = {
   pathMutations: [],
   droppedPathMutations: 0,
 };
+
+const roots: string[] = [];
+const tempRoot = async (): Promise<string> => {
+  const root = await mkdtemp(join(tmpdir(), "spawn-report-"));
+  roots.push(root);
+  return root;
+};
+after(() =>
+  Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })))
+);
 
 Deno.test("a PATH that changed since the lane started is named, with where git resolved in each", () => {
   const text = describeSpawnCapability({
@@ -128,7 +148,7 @@ Deno.test("programOf reads the program a refusal names, and nothing else", () =>
 });
 
 Deno.test("candidatesAlong lists where a program is found, in PATH order, with where each really points", async () => {
-  const root = await Deno.makeTempDir({ prefix: "spawn-report-" });
+  const root = await tempRoot();
   const first = join(root, "first");
   const second = join(root, "second");
   const third = join(root, "third");
@@ -156,7 +176,7 @@ Deno.test("candidatesAlong lists where a program is found, in PATH order, with w
 });
 
 Deno.test("gatherSpawnFacts reads the process and the PATHs it is given", async () => {
-  const root = await Deno.makeTempDir({ prefix: "spawn-report-" });
+  const root = await tempRoot();
   await writeFile(join(root, "zzprog"), "#!/bin/sh\n");
   const error = new Deno.errors.NotCapable(
     'Requires run access to "zzprog", run again with the --allow-run flag\nstack',
@@ -279,7 +299,7 @@ Deno.test("a refusal for an absolute path that exists, and for a bare name, is s
 });
 
 Deno.test("by default a path is on disk when it can be read, a symlink included", async () => {
-  const root = await Deno.makeTempDir({ prefix: "spawn-report-" });
+  const root = await tempRoot();
   const file = join(root, "program");
   await writeFile(file, "#!/bin/sh\n");
   await symlink(file, join(root, "link"));
@@ -322,7 +342,7 @@ Deno.test("C1 controls and the line separators are replaced like any other contr
 });
 
 Deno.test("when it cannot be told whether a path is on disk the refusal is reported", async () => {
-  const root = await Deno.makeTempDir({ prefix: "spawn-report-" });
+  const root = await tempRoot();
   const locked = join(root, "locked");
   await mkdir(locked);
   await writeFile(join(locked, "program"), "#!/bin/sh\n");

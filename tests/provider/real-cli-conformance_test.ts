@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { mkdtemp, rm } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
@@ -114,9 +116,9 @@ async function withRealRun(
   const scratch = await prepareScratchRepository(
     `bakery-real-${adapter}-`,
   );
-  const stateDir = await Deno.makeTempDir({
-    prefix: `bakery-real-state-${adapter}-`,
-  });
+  const stateDir = await mkdtemp(
+    join(tmpdir(), `bakery-real-state-${adapter}-`),
+  );
   const assignment = await conformanceAssignment(scratch.dir);
   const fixture = await nativeCaptureFixture(assignment, []);
   const publishCount = { count: 0 };
@@ -137,11 +139,9 @@ async function withRealRun(
       assignmentSessionId: assignment.agentSessionId as string,
     });
   } finally {
-    await Deno.remove(fixture.directory, { recursive: true }).catch(() =>
-      undefined
-    );
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
-    await Deno.remove(scratch.dir, { recursive: true }).catch(() => undefined);
+    await rm(fixture.directory, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(scratch.dir, { recursive: true }).catch(() => undefined);
   }
 }
 

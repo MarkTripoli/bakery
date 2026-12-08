@@ -107,7 +107,7 @@ for (
           el.getBoundingClientRect().height /
           parseFloat(getComputedStyle(el).lineHeight)
         );
-      expect(lines).toBe(viewport.width === 390 ? 3 : 1);
+      expect(lines).toBe(viewport.width === 390 ? 2 : 1);
     }
     expect((await analyzeAxe(page)).violations).toEqual([]);
     expect(

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { assert, assertEquals } from "@std/assert";
 import { join, posix } from "node:path";
 import { CODEX_TEST_AUTH_DIR_ENV } from "../helpers/codex-harness.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 // #207: nothing in the tests may reach the operator's own Codex login except
 // through the one door in tests/helpers/codex-harness.ts, which requires an
@@ -262,6 +263,8 @@ const RUNS_WORKER_MAIN = /\bworker\/src\/main\.ts\b/;
 
 const LAUNCHERS = [
   "Deno\\.Command",
+  "commandOutput",
+  "runCommand",
   "spawn",
   "spawnSync",
   "exec",
@@ -558,6 +561,14 @@ Deno.test("the patterns see every way QA found to reach the login, and nothing h
       'spawn("codex", ["exec", "--json"])',
     ],
     [
+      "running the CLI through the test command helper",
+      'await commandOutput("codex", { args: ["exec", "--json"] })',
+    ],
+    [
+      "running the CLI through the script command helper",
+      'await runCommand("codex", ["exec", "--json"])',
+    ],
+    [
       "running the CLI through its path helper with node:child_process",
       "execFileSync(codexExecutablePath(), [])",
     ],
@@ -746,11 +757,9 @@ Deno.test("the account home is the one the account database gives this uid (#257
   const uid = Deno.uid();
   assert(uid !== null, "no uid on this platform");
   const entry = new TextDecoder().decode(
-    (await new Deno.Command("getent", {
+    (await commandOutput("getent", {
       args: ["passwd", String(uid)],
-      stdout: "piped",
-      stderr: "null",
-    }).output()).stdout,
+    })).stdout,
   ).trim();
   const expected = entry.split(":")[5];
   assert(

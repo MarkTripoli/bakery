@@ -1,9 +1,10 @@
 import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
-import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
+import { isNotFound, type SpawnedChild } from "@bakery/config/process";
 import {
   fixedLauncherCommand,
   gitLauncherArgs,
+  repositoryAncestorsCommand,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
 import { createHash } from "node:crypto";
@@ -176,8 +177,7 @@ async function proveRepositoryAncestors(
   signal.throwIfAborted();
   let child: SpawnedChild;
   try {
-    child = new Command("/usr/bin/stat", {
-      args: ["--format=%f:%u", "--", ...ancestors],
+    child = repositoryAncestorsCommand(path, ancestors, {
       cwd: "/",
       clearEnv: true,
       stdin: "null",

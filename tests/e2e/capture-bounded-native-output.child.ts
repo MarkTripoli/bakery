@@ -36,6 +36,11 @@ import {
 } from "../helpers/repository-inspection.ts";
 
 const secret = "native-synthetic-secret";
+const sandboxEvalArgs = (source: string) => [
+  "--input-type=module",
+  "--eval",
+  source,
+];
 const reportPath = Deno.env.get("BAKERY_NATIVE_OUTPUT_REPORT")?.trim();
 if (!reportPath) throw new Error("BAKERY_NATIVE_OUTPUT_REPORT_REQUIRED");
 
@@ -498,20 +503,10 @@ async function runMainFailureScenario(
   });
   const actionScript = mode === "cancellation"
     ? [
-      'await Deno.stdout.write(new TextEncoder().encode("cancel-started\\n"));',
+      'process.stdout.write("cancel-started\\n");',
       "setInterval(() => undefined, 1_000);",
-      "await new Promise(() => undefined);",
     ].join("\n")
-    : [
-      "const encoder = new TextEncoder();",
-      'const output = encoder.encode("total-drain-native-output\\n");',
-      "let offset = 0;",
-      "while (offset < output.length) {",
-      "  const written = await Deno.stdout.write(output.subarray(offset));",
-      '  if (written === 0) throw new Error("NATIVE_OUTPUT_WRITE_STALLED");',
-      "  offset += written;",
-      "}",
-    ].join("\n");
+    : 'process.stdout.write("total-drain-native-output\\n");';
   const nativeExecutor = createNativeExecutor({
     cgroupRoot,
     stateDir,
@@ -519,7 +514,7 @@ async function runMainFailureScenario(
     actions: [{
       action: "harness.implement",
       executable: Deno.execPath(),
-      args: ["eval", actionScript],
+      args: sandboxEvalArgs(actionScript),
     }],
   });
   const executor: WorkerExecutor = mode === "total-drain"
@@ -677,6 +672,18 @@ async function runMainFailureScenario(
         const termination = registration?.terminationEvidence?.[
           startedAttempt.attemptId
         ];
+        const pending = await readCancellation();
+        reportDetail({
+          attempt: pending?.attemptStatus,
+          job: pending?.jobStatus,
+          cleanup: pending?.result?.cancellation?.cleanupStatus,
+          cleanupCalls,
+          commands: commands.map((c) => `${c.commandType}=${c.status}`),
+          active: Object.keys(registration?.activeAssignments ?? {}).length,
+          termination: termination?.status,
+          cleanupComplete: termination?.cleanupComplete,
+          boundaries: await boundaryDirectoryCount(cgroupRoot),
+        });
         throw new Error(
           `NATIVE_OUTPUT_CANCELLATION_CLEANUP_TIMEOUT:${
             JSON.stringify({
@@ -817,13 +824,11 @@ async function startReplacementRuntime(
   });
   const actionScript = label === "original"
     ? [
-      "const stdout = Deno.stdout;",
-      'await stdout.write(new TextEncoder().encode("safe-before carry-"));',
-      "await stdout.write(new Uint8Array([255]));",
+      'process.stdout.write("safe-before carry-");',
+      "process.stdout.write(new Uint8Array([255]));",
       "setInterval(() => undefined, 1_000);",
-      "await new Promise(() => undefined);",
     ].join("\n")
-    : 'await Deno.stdout.write(new TextEncoder().encode("after replacement\\n"));';
+    : 'process.stdout.write("after replacement\\n");';
   const executor = createNativeExecutor({
     cgroupRoot,
     stateDir,
@@ -831,7 +836,7 @@ async function startReplacementRuntime(
     actions: [{
       action: "harness.implement",
       executable: Deno.execPath(),
-      args: ["eval", actionScript],
+      args: sandboxEvalArgs(actionScript),
     }],
   });
   const client = new WorkerApiClient({

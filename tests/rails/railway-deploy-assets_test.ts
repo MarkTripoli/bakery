@@ -7,6 +7,7 @@ import {
 } from "@std/assert";
 import { SENTRY_WEB_ENVIRONMENT_NAMES } from "@bakery/config/sentry";
 import { SENTRY_WEB_BUILD_ENVIRONMENT_NAMES } from "@bakery/config/sentry-build";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const read = (path: string): Promise<string> =>
@@ -25,7 +26,7 @@ async function ignoreStatus(
   excludesFile: string,
   path: string,
 ): Promise<number> {
-  const { code } = await new Deno.Command("git", {
+  const { code } = await commandOutput("git", {
     args: [
       "-C",
       root,
@@ -36,9 +37,7 @@ async function ignoreStatus(
       "-q",
       path,
     ],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   return code;
 }
 
@@ -131,7 +130,7 @@ Deno.test("ignore rules keep every build-time read and drop the rest", async () 
   }
   // Not even the repository's own .gitignore may swallow the release marker,
   // or `railway up` (which honours .gitignore) would drop it.
-  const own = await new Deno.Command("git", {
+  const own = await commandOutput("git", {
     args: [
       "-C",
       root,
@@ -140,9 +139,7 @@ Deno.test("ignore rules keep every build-time read and drop the rest", async () 
       "-q",
       ".bakery-release-sha",
     ],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   assertEquals(own.code, 1, ".bakery-release-sha must not be gitignored");
 });
 
@@ -338,8 +335,9 @@ Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, an
   );
   assertMatch(
     runMain,
-    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" "\$boundary" "\$\{boundary_arguments\[@\]\}" -- \\\n\s+"\$node_binary" --permission --allow-child-process/,
+    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" "\$boundary" "\$\{boundary_arguments\[@\]\}" -- \\\n\s+"\$node_binary" --permission \\\n/,
   );
+  assert(!runMain.includes("--allow-child-process"));
   assert(
     !runMain.includes("  BAKERY_RUN_MAIN_INIT\n"),
     "the init variable must stay off the environment allowlist",

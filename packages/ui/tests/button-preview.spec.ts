@@ -28,7 +28,7 @@ test("shared button previews are static while native disabled controls retain se
       tag: "SPAN",
       role: null,
       tabIndex: null,
-      height: 36,
+      height: 34,
       padding: "14px",
       lineHeight: "16px",
       weight: "500",
@@ -82,12 +82,12 @@ for (
     const previews = page.locator('[data-density="standard"]');
     await expect(previews).toHaveCount(2);
     for (const preview of await previews.all()) {
-      await expect(preview).toHaveCSS("line-height", "20px");
-      await expect(preview).toHaveCSS("font-size", "14px");
+      await expect(preview).toHaveCSS("line-height", "18px");
+      await expect(preview).toHaveCSS("font-size", "12.5px");
       await expect(preview).toHaveCSS("padding-inline-start", "14px");
       await expect(preview).toHaveCSS(
         "min-height",
-        context.startsWith("phone") ? "44px" : "36px",
+        context.startsWith("phone") ? "44px" : "34px",
       );
       expect(
         await preview.evaluate((el) => ({
@@ -156,11 +156,11 @@ for (
         tag: "SPAN",
         role: null,
         tabIndex: null,
-        height: 38,
-        minHeight: "36px",
+        height: 36,
+        minHeight: "34px",
         padding: "8px 14px",
-        fontSize: "14px",
-        lineHeight: "20px",
+        fontSize: "12.5px",
+        lineHeight: "18px",
         radius: "6px",
       });
       await preview.click();
