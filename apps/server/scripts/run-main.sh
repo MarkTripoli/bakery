@@ -157,9 +157,6 @@ node_binary="$(PATH="$PATH" command -v node)" || exit 70
 node_binary="$(readlink -f -- "$node_binary")" || exit 70
 boundary="$repo_root/infra/exec-boundary/launch.sh"
 broker="$repo_root/infra/server-exec/broker.mjs"
-api_execs=(
-  /usr/bin/stat
-)
 host_reads=(
   /etc/resolv.conf
   /etc/hosts
@@ -190,9 +187,6 @@ sanitized_environment[0]="PATH=${node_binary%/*}:/usr/bin:/bin"
 sanitized_environment+=("BAKERY_SERVER_EXEC_BROKER=$broker_socket")
 
 boundary_arguments=(--proc --cwd "$(pwd -P)" --exec "$node_binary")
-for path in "${api_execs[@]}"; do
-  boundary_arguments+=(--exec "$path")
-done
 for permission in "${read_permissions[@]}"; do
   boundary_arguments+=(--ro "${permission#--allow-fs-read=}")
 done
@@ -211,6 +205,6 @@ done
 
 exec env -i "${sanitized_environment[@]}" \
   "${init_wrapper[@]}" "$boundary" "${boundary_arguments[@]}" -- \
-  "$node_binary" --permission --allow-child-process \
+  "$node_binary" --permission \
   --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   "${read_permissions[@]}" "--allow-fs-read=$broker_socket" "${write_permissions[@]}" src/main.ts

@@ -1,4 +1,6 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { readFile, rm, writeFile, mkdtemp } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { commandOutput } from "../helpers/command-output.ts";
 
@@ -79,7 +81,7 @@ async function versionGate(nodeMajor: string): Promise<number> {
     line.includes("backup runner needs node 24 or newer")
   );
   if (!gate) throw new Error("runtime.sh has no Node version gate");
-  const bin = await Deno.makeTempDir({ prefix: "bakery-node-gate-" });
+  const bin = await mkdtemp(join(tmpdir(), "bakery-node-gate-"));
   try {
     await writeFile(
       `${bin}/node`,

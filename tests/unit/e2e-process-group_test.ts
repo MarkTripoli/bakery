@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   runningGroupMembers,
+  stopAfter,
   terminateProcessGroup,
 } from "../e2e/helpers/process-group.ts";
 
@@ -56,12 +57,19 @@ test("owned teardown fails closed when its process group survives escalation", a
           return Promise.resolve();
         },
         alive: () => Promise.resolve(true),
+        members: () => Promise.resolve("42 1 42 Z vite"),
         exited: Promise.resolve({ code: 0 }),
       }, () => Promise.resolve()),
     Error,
-    "OWNED_PROCESS_GROUP_NOT_CLEANED",
+    "OWNED_PROCESS_GROUP_NOT_CLEANED\n42 1 42 Z vite",
   );
   assertEquals(signals, ["TERM", "KILL"]);
+});
+
+test("a failing cleanup does not replace the test's own error", async () => {
+  const stop = () => Promise.reject(new Error("CLEANUP_FAILED"));
+  assertEquals(await stopAfter(true, stop), undefined);
+  await assertRejects(() => stopAfter(false, stop), Error, "CLEANUP_FAILED");
 });
 
 test("owned teardown still awaits the launcher exit after its group drains", async () => {

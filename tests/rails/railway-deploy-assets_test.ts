@@ -335,8 +335,9 @@ Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, an
   );
   assertMatch(
     runMain,
-    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" "\$boundary" "\$\{boundary_arguments\[@\]\}" -- \\\n\s+"\$node_binary" --permission --allow-child-process/,
+    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" "\$boundary" "\$\{boundary_arguments\[@\]\}" -- \\\n\s+"\$node_binary" --permission \\\n/,
   );
+  assert(!runMain.includes("--allow-child-process"));
   assert(
     !runMain.includes("  BAKERY_RUN_MAIN_INIT\n"),
     "the init variable must stay off the environment allowlist",

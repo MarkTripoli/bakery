@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { nativeOutputChildFailureMessage } from "./helpers/native-output-child-diagnostics.ts";
+import { nodeTestArgs } from "../helpers/node-child.ts";
 
 const CHILD_TIMEOUT_MS = 180_000;
 const CHILD_KILL_GRACE_MS = 5_000;
@@ -57,9 +58,7 @@ Deno.test("real worker main captures bounded native output through API and Postg
           `--setenv=DOCKER_HOST=${dockerHost}`,
           `--setenv=BAKERY_NATIVE_OUTPUT_REPORT=${reportPath}`,
           Deno.execPath(),
-          "test",
-          "--allow-all",
-          childPath,
+          ...nodeTestArgs(childPath),
         ],
         stdout: "piped",
         stderr: "piped",
