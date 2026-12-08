@@ -81,6 +81,7 @@ export function TaskArtifactPane(
     | Readonly<{
       artifact: ArtifactResponse;
       version: ArtifactVersionListResponse["items"][number] | undefined;
+      title: string | undefined;
     }>
     | null
   >(null);
@@ -457,7 +458,9 @@ export function TaskArtifactPane(
         openHref={openHref}
         onOpen={(event) =>
           openInViewer(event, () => {
-            if (artifact) setOpened({ artifact, version: selected });
+            if (artifact) {
+              setOpened({ artifact, version: selected, title: paneTitle });
+            }
           })}
         preview={preview ?? (unread ? <OfflineRead /> : undefined)}
         state={unread ? "ready" : state}
@@ -479,7 +482,7 @@ export function TaskArtifactPane(
           onClose={() => setOpened(null)}
           pinned={opened?.version}
           taskId={taskId}
-          titleOf={() => paneTitle}
+          titleOf={() => opened?.title}
           viewing={opened?.artifact ?? null}
         />
       )}
