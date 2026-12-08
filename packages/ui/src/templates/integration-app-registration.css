@@ -1,13 +1,26 @@
 .ui-integration-app-registration {
+  container: ui-app-registration / inline-size;
+  inline-size: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  max-inline-size: 760px; /* one settings column width: SettingsContent's measure */
+  max-inline-size: 760px;
   min-inline-size: 0;
   color: var(--ink-primary);
 }
 .ui-integration-app-registration__heading {
+  container: ui-app-registration-heading / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+@container ui-app-registration-heading (max-width: 200px) {
+  .ui-integration-app-registration__heading .ui-heading {
+    font: var(--type-heading-subsection);
+  }
+}
+@container ui-app-registration (max-width: 200px) {
+  .ui-integration-app-registration > * {
+    hyphens: auto;
+  }
 }

@@ -38,14 +38,17 @@ for (
       await expect(search.locator("svg")).toHaveCSS("width", "18px");
       await expect(search.locator("svg")).toHaveCSS("height", "18px");
       await expect(root.locator(".ui-worker-catalog__search-preview .ui-text"))
-        .toHaveCSS("font-size", phone ? "16px" : "14px");
+        .toHaveCSS("font-size", phone ? "16px" : "13px");
       for (
         const capacity of await root.locator(
           ".ui-worker-catalog__facts > .ui-text",
         ).all()
       ) {
-        await expect(capacity).toHaveCSS("font-size", phone ? "13px" : "14px");
-        await expect(capacity).toHaveCSS("line-height", "20px");
+        await expect(capacity).toHaveCSS("font-size", phone ? "12px" : "13px");
+        await expect(capacity).toHaveCSS(
+          "line-height",
+          phone ? "16px" : "19px",
+        );
       }
       if (phone) {
         await expect(root.locator(".ui-worker-catalog__view").first())
@@ -53,7 +56,7 @@ for (
         await expect(
           root.locator(".ui-worker-catalog__summary .ui-text").last(),
         )
-          .toHaveCSS("font-size", "13px");
+          .toHaveCSS("font-size", "12px");
         const ink = item.context.includes("dark")
           ? "rgb(242, 244, 248)"
           : "rgb(0, 0, 0)";

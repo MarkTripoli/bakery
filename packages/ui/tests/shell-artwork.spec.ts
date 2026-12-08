@@ -87,7 +87,7 @@ test("plain heading and rail identity are shared opt-in variants", async ({ page
   );
   await expect(page.locator('[data-variant="page"]')).toHaveCSS(
     "letter-spacing",
-    "-0.48px",
+    "-0.44px",
   );
   await openRuntimeFixture(
     page,
