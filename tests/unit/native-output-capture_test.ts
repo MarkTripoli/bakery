@@ -117,6 +117,28 @@ test("native capture keeps a line larger than its carry bound", async () => {
   }
 });
 
+test("native capture does not wait for a tag that cannot be blocked", async () => {
+  const { directory, spool, capture } = await fixture({
+    maxBytes: 4 * 1024 * 1024,
+  });
+  try {
+    const text = "if a < b and <scripted\n" + "c".repeat(70 * 1024);
+    await capture.write("stdout", encoder.encode(text));
+    assertEquals(await capture.finish(), {
+      capture: "complete",
+      reason: "clean-end",
+    });
+    const persisted = spool.records()
+      .filter((record) => record.type === "job.output")
+      .flatMap((record) => (record.payload as OutputBatch).parts)
+      .map((part) => part.text)
+      .join("");
+    assertEquals(persisted, text);
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
 test("native capture redacts split secrets and unsafe terminal controls before spool persistence", async () => {
   const { directory, spool, capture } = await fixture();
   try {

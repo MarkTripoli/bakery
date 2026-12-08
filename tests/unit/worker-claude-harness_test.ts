@@ -224,6 +224,40 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertEquals(outcome.status, "completed");
 });
 
+for (
+  const [name, tail, expected] of [
+    [
+      "an error subtype Bakery does not know is not repeated",
+      `printf '%s\\n' '{"type":"result","subtype":"sk_private_value","is_error":true,"session_id":"SESSION"}'`,
+      "the agent ended with an error (unknown)",
+    ],
+    [
+      "a line past the bound is named",
+      `head -c 9000000 /dev/zero | tr '\\0' a; printf '\\n'`,
+      "a line over 8388608 bytes",
+    ],
+  ]
+) {
+  test(name, async () => {
+    const scratch = await prepareScratchRepository("bakery-claude-fault-");
+    const fake = await fakeClaude(
+      scratch.dir,
+      `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+${tail.replace("SESSION", SESSION_ID)}`,
+    );
+    const outcome = await executorFor(scratch.dir, fake).execute(
+      await assignment(scratch.dir),
+      new AbortController().signal,
+    );
+    assertEquals(outcome.status, "failed");
+    if (outcome.status !== "failed") throw new Error("unreachable");
+    const detail = String((outcome.fault as Record<string, unknown>).detail);
+    assert(detail.includes(expected), detail);
+    assertEquals(detail.includes("sk_private_value"), false);
+  });
+}
+
 test("a failed Claude result says how the agent ended", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-ended-");
   const fake = await fakeClaude(

@@ -812,13 +812,21 @@ export class ClaudeStreamParser {
   }
 }
 
-function claudeStreamFaultDetail(state: ClaudeStreamState): string {
+const CLAUDE_ERROR_SUBTYPES: ReadonlySet<unknown> = new Set([
+  "error_during_execution",
+  "error_max_budget_usd",
+  "error_max_structured_output_retries",
+  "error_max_turns",
+]);
+
+function claudeStreamFaultDetail(
+  state: ClaudeStreamState,
+  runProblems: readonly (string | false)[],
+): string {
   const subtype = state.resultRecord?.subtype;
-  const ended = typeof subtype === "string" &&
-      /^[a-z_]{1,64}$/.test(subtype)
-    ? subtype
-    : "unknown";
+  const ended = CLAUDE_ERROR_SUBTYPES.has(subtype) ? subtype : "unknown";
   const problems = [
+    ...runProblems,
     state.oversizedLine === true &&
     `a line over ${MAX_STREAM_LINE_BYTES} bytes`,
     state.malformed && state.oversizedLine !== true && "an unreadable line",
@@ -1707,7 +1715,13 @@ async function executeClaudeHarness(
     ) {
       return claudeHarnessFault(
         "CLAUDE_HARNESS_EXIT_NONZERO",
-        claudeStreamFaultDetail(parser.state),
+        claudeStreamFaultDetail(parser.state, [
+          !parser.state.claudeCodeVersion && "no Claude Code version",
+          (!sessionId || !UUID_PATTERN.test(sessionId)) &&
+          "no valid session id",
+          resumeSession !== undefined && sessionId !== resumeSession &&
+          "a session other than the resumed one",
+        ]),
         502,
         false,
         parser.state.apiRetryEvents,
@@ -2053,7 +2067,9 @@ async function runClaudeFreeform(
     ) {
       return claudeHarnessFault(
         "CLAUDE_HARNESS_EXIT_NONZERO",
-        claudeStreamFaultDetail(parser.state),
+        claudeStreamFaultDetail(parser.state, [
+          run.code !== 0 && `claude exited with code ${run.code}`,
+        ]),
         502,
         false,
         parser.state.apiRetryEvents,

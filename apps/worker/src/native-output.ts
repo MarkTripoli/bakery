@@ -153,6 +153,11 @@ type Observation = {
   bytes: number;
 };
 type ObservedCharacter = { text: string; owner: Observation };
+const BLOCKED_TAGS = ["script", "style", "iframe", "object", "embed"];
+const BLOCKED_TAG = new RegExp(
+  `^</?(?:${BLOCKED_TAGS.join("|")})\\b[^>]*>`,
+  "i",
+);
 
 // Normalize first, then redact the normalized stream. Attribution survives both
 // transforms: a delayed character still belongs to the read that supplied it.
@@ -242,12 +247,12 @@ class ChannelSanitizer {
           if (end >= this.raw.length && !final) break;
           removed = Math.min(end + 1, this.raw.length) - index;
         } else removed = 1;
-      } else if (character.text === "<") {
+      } else if (character.text === "<" && this.mayOpenBlockedTag(index)) {
         const close = this.tagClose(index);
         if (close === -1 && !final) break;
         const tag = this.raw.slice(index, close + 1)
           .map((item) => item.text).join("")
-          .match(/^<\/?(?:script|style|iframe|object|embed)\b[^>]*>/i);
+          .match(BLOCKED_TAG);
         if (tag) removed = [...tag[0]].length;
       } else if (
         !(code === 9 || code === 10 || code === 13 ||
@@ -271,6 +276,16 @@ class ChannelSanitizer {
       throw new Error("NATIVE_OUTPUT_REDACTOR_CARRY_EXCEEDED");
     }
     if (final) this.redact(true);
+  }
+
+  private mayOpenBlockedTag(from: number): boolean {
+    const head = this.raw.slice(from + 1, from + 9)
+      .map((item) => item.text).join("").toLowerCase().replace(/^\//, "");
+    return BLOCKED_TAGS.some((tag) =>
+      head.length <= tag.length
+        ? tag.startsWith(head)
+        : head.startsWith(tag) && !/\w/.test(head[tag.length])
+    );
   }
 
   private tagClose(from: number): number {
