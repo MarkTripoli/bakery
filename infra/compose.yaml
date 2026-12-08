@@ -153,6 +153,8 @@ services:
             --event-key="$$BAKERY_INNGEST_EVENT_KEY" \
             --signing-key="$$BAKERY_INNGEST_SIGNING_KEY" \
             --sdk-url="http://server:8000/api/inngest"
+    sysctls:
+      net.ipv4.ip_local_reserved_ports: "50051-50053"
     environment:
       BAKERY_LOCAL_INNGEST_PASSWORD: ${BAKERY_LOCAL_INNGEST_PASSWORD:-bakery-local-inngest}
       BAKERY_LOCAL_REDIS_PASSWORD: ${BAKERY_LOCAL_REDIS_PASSWORD:-bakery-local-redis}

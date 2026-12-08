@@ -34,11 +34,6 @@ const ENTRY_POINTS = [
   { file: "scripts/deploy/runtime.sh", base: "apps/server/" },
   {
     file:
-      "tests/e2e/implement-oauth-protected-mcp-server-and-transport-parity_test.ts",
-    base: "",
-  },
-  {
-    file:
       "tests/integration/implement-applications-repositories-and-immutable-onboarding-profiles_test.ts",
     base: "apps/server/",
   },
@@ -135,6 +130,15 @@ Deno.test("the browser lane starts its server on node, so it holds no read list 
   );
   assert(config.includes('"node --import ./scripts/node-test/register.mjs '));
   assert(!config.includes("--allow-read"));
+});
+
+Deno.test("the e2e client registration reads the whole image, so it holds no read list to keep current", async () => {
+  const helper = await readFile(
+    new URL("tests/e2e/helpers/register-oauth-client.ts", ROOT),
+    "utf8",
+  );
+  assert(helper.includes('"--allow-fs-read=/workspace",'));
+  assert(!helper.includes("migrations"));
 });
 
 Deno.test("no migrate entry point grants a migrations directory that does not exist", async () => {

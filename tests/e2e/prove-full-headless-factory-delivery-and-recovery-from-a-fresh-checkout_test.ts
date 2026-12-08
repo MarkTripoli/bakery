@@ -10,6 +10,8 @@ import {
   assertFullAcceptanceCases,
   parseFullAcceptanceCases,
 } from "../helpers/full-acceptance/cases.ts";
+import { nodeTestArgs } from "../helpers/node-child.ts";
+import { relay } from "./helpers/relay.ts";
 
 const CHILD_TIMEOUT_MS = 2_400_000;
 const CHILD_KILL_GRACE_MS = 5_000;
@@ -18,21 +20,9 @@ const SCRIPTED_COORDINATOR_DIR =
 const SECRETS_KEY_FILE = "/workspace/tests/fixtures/secret-identity-key.bin";
 const SECRETS_KEY_ID = "ticket-e2e-key-v1";
 
-/** Streams a child pipe to this process's stdout and keeps a copy. */
-async function relay(stream: ReadableStream<Uint8Array>): Promise<string> {
-  const decoder = new TextDecoder();
-  let text = "";
-  for await (const chunk of stream) {
-    await Deno.stdout.write(chunk);
-    text += decoder.decode(chunk, { stream: true });
-  }
-  return text + decoder.decode();
-}
-
 Deno.test(
   "a fresh checkout delivers through REST, MCP, a worker, a question, a signed GitHub event and forced restarts, exactly once (#50)",
   async () => {
-    const temporaryDirectory = Deno.env.get("TMPDIR")?.trim() || "/tmp";
     const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();
     const childPath = new URL(
       "./prove-full-headless-factory-delivery-and-recovery-from-a-fresh-checkout.child.ts",
@@ -55,14 +45,7 @@ Deno.test(
         `--setenv=BAKERY_SECRETS_KEY_FILE=${SECRETS_KEY_FILE}`,
         `--setenv=BAKERY_SECRETS_KEY_ID=${SECRETS_KEY_ID}`,
         Deno.execPath(),
-        "test",
-        "--allow-read",
-        "--allow-env",
-        `--allow-write=${temporaryDirectory},tests/fixtures/scripted-coordinator`,
-        "--allow-run",
-        "--allow-net",
-        "--allow-sys",
-        childPath,
+        ...nodeTestArgs(childPath),
       ],
       stdout: "piped",
       stderr: "inherit",

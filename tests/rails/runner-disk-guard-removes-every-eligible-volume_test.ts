@@ -1,4 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import {
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  mkdtempSync,
+  readdirSync,
+} from "node:fs";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
@@ -78,7 +85,7 @@ async function onStubHost(
     prepare?: (root: string) => Promise<void>;
   } = {},
 ) {
-  const root = Deno.makeTempDirSync({ prefix: "bakery-disk-guard-" });
+  const root = mkdtempSync(join(tmpdir(), "bakery-disk-guard-"));
   try {
     mkdirSync(join(root, "bin"));
     mkdirSync(join(root, "state/containers"), { recursive: true });
@@ -129,8 +136,7 @@ async function onStubHost(
       throw new Error(decoder.decode(result.stderr));
     }
     const list = (directory: string) =>
-      [...Deno.readDirSync(join(root, "state", directory))]
-        .map((entry) => entry.name)
+      readdirSync(join(root, "state", directory))
         .filter((name) => !name.endsWith(".refuse"))
         .sort();
     const read = (file: string) => {
@@ -335,7 +341,7 @@ Deno.test("the git guard only ever touches the ci-runner checkout", async () => 
     "no glob over other runner directories",
   );
 
-  const root = Deno.makeTempDirSync({ prefix: "bakery-git-guard-" });
+  const root = mkdtempSync(join(tmpdir(), "bakery-git-guard-"));
   try {
     mkdirSync(join(root, "bin"));
     writeFileSync(
@@ -393,7 +399,7 @@ esac
 async function onStackHost(
   stacks: { project: string; containerAgesHours: number[] }[],
 ) {
-  const root = Deno.makeTempDirSync({ prefix: "bakery-stack-guard-" });
+  const root = mkdtempSync(join(tmpdir(), "bakery-stack-guard-"));
   try {
     for (
       const dir of [
@@ -436,8 +442,7 @@ async function onStackHost(
     });
     if (!result.success) throw new Error(decoder.decode(result.stderr));
     const list = (directory: string) =>
-      [...Deno.readDirSync(join(root, "state", directory))]
-        .map((entry) => entry.name)
+      readdirSync(join(root, "state", directory))
         .sort();
     let log = "";
     try {
