@@ -355,7 +355,7 @@ function operation(name, directory, operands) {
         "--no-tags",
         "--",
         `${directory}/${BUNDLE_FILE}`,
-        `${CANDIDATE_REF}:${CANDIDATE_REF}`,
+        `+${CANDIDATE_REF}:${CANDIDATE_REF}`,
       ], "file");
     case "ls-remote-auth": {
       requireCount(operands, (n) => n === 3);

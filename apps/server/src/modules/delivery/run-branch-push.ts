@@ -200,7 +200,7 @@ export async function pushRunBranch(
     ];
     const load = (bundle: RunBundle) =>
       writeFile(`${repository}/${BUNDLE_FILE}`, bundle.bytes, { mode: 0o600 });
-    const missing = new Set<string>();
+    const needs = new Map<RunBundle, readonly string[]>();
     for (const bundle of bundles) {
       await load(bundle);
       const listed = await git.operation({ kind: "bundle-heads" });
@@ -213,9 +213,8 @@ export async function pushRunBranch(
       ) {
         return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
       }
-      for (const sha of prerequisites) missing.add(sha);
+      needs.set(bundle, prerequisites);
     }
-    for (const bundle of bundles) missing.delete(bundle.headSha);
 
     const remote = {
       url: request.remoteUrl,
@@ -230,23 +229,28 @@ export async function pushRunBranch(
     );
     if (before !== null) return before;
 
-    for (const base of missing) {
-      const fetched = await git.operation({
-        kind: "fetch-auth",
-        url: remote.url,
-        pin: remote.pin,
-        sha: base,
-      }, remote.token);
-      if (fetched.code !== 0) {
-        return REMOTE_LACKS_OBJECT.test(
-            new TextDecoder().decode(fetched.stderr),
-          )
-          ? { kind: "refused", code: "RUN_BUNDLE_BASE_MISSING" }
-          : { kind: "unavailable" };
+    for (const [bundle, prerequisites] of needs) {
+      for (const base of prerequisites) {
+        const held = await git.local([
+          "rev-parse",
+          "--verify",
+          `${base}^{commit}`,
+        ]);
+        if (held.code === 0) continue;
+        const fetched = await git.operation({
+          kind: "fetch-auth",
+          url: remote.url,
+          pin: remote.pin,
+          sha: base,
+        }, remote.token);
+        if (fetched.code !== 0) {
+          return REMOTE_LACKS_OBJECT.test(
+              new TextDecoder().decode(fetched.stderr),
+            )
+            ? { kind: "refused", code: "RUN_BUNDLE_BASE_MISSING" }
+            : { kind: "unavailable" };
+        }
       }
-    }
-
-    for (const bundle of bundles) {
       await load(bundle);
       const unbundled = await git.operation({ kind: "fetch-bundle" });
       if (unbundled.code !== 0) {

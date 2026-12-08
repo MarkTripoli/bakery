@@ -416,7 +416,7 @@ test("the bundle operations read only run.bundle inside the git directory", () =
   assert(fetched.args.includes("protocol.allow=never"));
   assertEquals(fetched.args.slice(-2), [
     "/r.git/run.bundle",
-    "refs/bakery/candidate:refs/bakery/candidate",
+    "+refs/bakery/candidate:refs/bakery/candidate",
   ]);
   assertEquals(fetched.env, gitLauncher.environment("file"));
   const verified = gitLauncher.gitPlan([

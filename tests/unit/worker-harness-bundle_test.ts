@@ -108,25 +108,57 @@ test("a published run carries a git bundle whose only tip is the head and that u
 
 test("a secret held only by an earlier commit of the run stops the publication", async () => {
   const secret = "ghs_secretThatMustNeverBePublished0123456789";
-  for (const place of ["file", "message"]) {
+  for (const place of ["file", "message", "author", "name", "root"]) {
     const repo = await prepareScratchRepository("harness-bundle-");
     try {
+      const leak = place === "name" ? secret : "leak.txt";
+      if (place === "root") {
+        await gitText(repo.dir, ["checkout", "-q", "--orphan", "other"]);
+      }
       await writeFile(
-        `${repo.dir}/leak.txt`,
-        place === "file" ? secret : "nothing here",
+        `${repo.dir}/${leak}`,
+        place === "file" || place === "root" ? secret : "nothing here",
       );
       await gitText(repo.dir, ["add", "-A"]);
       await gitText(repo.dir, [
         "-c",
         "user.email=agent@bakery.local",
         "-c",
-        "user.name=Agent",
+        `user.name=${place === "author" ? secret : "Agent"}`,
         "commit",
         "-q",
         "-m",
         place === "message" ? secret : "add a file",
       ]);
-      await rm(`${repo.dir}/leak.txt`);
+      await rm(`${repo.dir}/${leak}`);
+      if (place === "root") {
+        await gitText(repo.dir, [
+          "-c",
+          "user.email=agent@bakery.local",
+          "-c",
+          "user.name=Agent",
+          "commit",
+          "-q",
+          "-a",
+          "-m",
+          "drop the file",
+        ]);
+        await gitText(repo.dir, ["checkout", "-q", "main"]);
+        await gitText(repo.dir, [
+          "-c",
+          "user.email=agent@bakery.local",
+          "-c",
+          "user.name=Agent",
+          "merge",
+          "-q",
+          "--allow-unrelated-histories",
+          "-X",
+          "ours",
+          "-m",
+          "merge",
+          "other",
+        ]);
+      }
       await writeFile(`${repo.dir}/feature.txt`, "new work");
       const { result, published } = await publishFrom(
         repo.dir,

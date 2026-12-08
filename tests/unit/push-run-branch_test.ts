@@ -217,6 +217,7 @@ Deno.test("the run branch is pushed at the bundle's head, and a retry is a no-op
       "init-bare",
       "bundle-heads",
       "ls-remote-auth",
+      "verify-commit",
       "fetch-auth",
       "fetch-bundle",
       "verify-commit",
@@ -486,6 +487,33 @@ Deno.test("a later step's commit is pushed on top of the run's earlier bundle", 
     }, record.deps);
     assertEquals(result, { kind: "pushed" });
     assertEquals(await remoteBranch(fixture, "bakery/repaired"), repairedSha);
+    await assertCleanRun(record, result);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("a later step that rewrote the earlier head is still pushed", async () => {
+  const fixture = await openFixture();
+  try {
+    await gitText(fixture.work, ["checkout", "-q", fixture.headSha]);
+    const keptSha = await commit(fixture.work, "kept.txt");
+    const firstSha = await commit(fixture.work, "first.txt");
+    const earlier = await bundleOf(fixture, [firstSha]);
+    await gitText(fixture.work, ["commit", "-q", "--amend", "-m", "amended"]);
+    const amendedSha = await gitText(fixture.work, ["rev-parse", "HEAD"]);
+    const later = await bundleOf(fixture, [amendedSha], undefined, keptSha);
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: later,
+      headSha: amendedSha,
+      earlierBundles: [{ bytes: earlier, headSha: firstSha }],
+      branch: "bakery/amended",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(result, { kind: "pushed" });
+    assertEquals(await remoteBranch(fixture, "bakery/amended"), amendedSha);
     await assertCleanRun(record, result);
   } finally {
     await rm(fixture.root, { recursive: true });
