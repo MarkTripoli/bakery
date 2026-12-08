@@ -76,11 +76,29 @@ export const paperPhoneDestinations: readonly UI.ApplicationRailItem[] = [
 ];
 
 export const paperRecentSessions = {
-  label: "Recent sessions",
+  label: "Recent tasks",
   items: [
-    { id: "s1", label: "Repository onboarding", href: "/sessions/s1" },
-    { id: "s2", label: "Activity filters", href: "/sessions/s2" },
-    { id: "s3", label: "iOS notifications", href: "/sessions/s3" },
+    {
+      id: "s1",
+      label: "Repository onboarding",
+      href: "/tasks/s1",
+      status: "waiting",
+      statusLabel: "Needs your answer",
+    },
+    {
+      id: "s2",
+      label: "Activity filters",
+      href: "/tasks/s2",
+      status: "running",
+      statusLabel: "Working",
+    },
+    {
+      id: "s3",
+      label: "iOS notifications",
+      href: "/tasks/s3",
+      status: "done",
+      statusLabel: "Done",
+    },
   ],
 } as const;
 
@@ -99,8 +117,9 @@ export function PaperSidebar(
     <UI.SidebarNav
       footer={
         <UI.UserMenu
+          heading="alex@example.com"
           items={[
-            { id: "organizations", label: "Switch organization" },
+            { id: "profile", label: "Your profile" },
             { id: "sign-out", label: "Sign out" },
           ]}
           label="Account"
@@ -117,7 +136,6 @@ export function PaperSidebar(
         </UI.IconButton>
       )}
       newTask={{ hint: "C", label: "New task", onSelect: () => undefined }}
-      search={{ hint: "Ctrl+K", label: "Search", onSelect: () => undefined }}
       navigation={
         <UI.ApplicationRail
           currentPath="/"
@@ -136,9 +154,9 @@ export function PaperSidebar(
       variant={variant}
       workspace={
         <UI.WorkspaceSwitcher
-          items={[
-            { id: "alex", label: "Alex’s workspace", selected: true },
-            { id: "example", label: "Example team" },
+          options={[
+            { id: "alex", name: "Alex’s workspace", selected: true },
+            { id: "example", name: "Example team" },
           ]}
           label="Switch workspace"
           product="Bakery"

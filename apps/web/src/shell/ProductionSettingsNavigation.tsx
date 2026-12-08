@@ -90,6 +90,16 @@ export const productionOrganizationRoutes = [
     href: "/settings/audit",
   },
   {
+    id: "settings-organization-general",
+    label: <I18nText id="shell.navigation.organizationSettings" />,
+    href: "/organization/settings",
+  },
+  {
+    id: "settings-organization-storage",
+    label: <I18nText id="shell.navigation.organizationStorage" />,
+    href: "/organization/storage",
+  },
+  {
     id: "settings-organization-sso",
     label: <I18nText id="shell.navigation.sso" />,
     href: "/settings/organization/sso",

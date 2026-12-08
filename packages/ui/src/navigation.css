@@ -158,19 +158,19 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar {
-  background: var(--bg-panel);
-  border-inline-end: var(--border-default) solid var(--border-hairline);
+  backdrop-filter: var(--frost);
+  background: var(--sidebar);
+  border-inline-end: var(--border-default) solid var(--sidebar-border);
   box-sizing: border-box;
-  color: var(--ink-primary);
+  color: var(--sidebar-foreground);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  inline-size: var(--layout-sidebar);
+  inline-size: calc(var(--layout-sidebar) + var(--space-10));
   max-inline-size: 100%;
   min-block-size: 100%;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  padding: calc(var(--space-3) + var(--space-0-5)) var(--space-2-5);
+  padding: var(--space-2-5) var(--space-2-5) var(--space-2);
 }
 
 .bakery-sidebar--compact {
@@ -181,6 +181,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar--drawer {
+  backdrop-filter: none;
   background: transparent;
   border-inline-end: var(--border-none);
   inline-size: auto;
@@ -203,47 +204,100 @@ a.bakery-application-rail__link:hover {
   min-inline-size: 0;
 }
 
-.bakery-sidebar__actions {
-  container: bakery-actions / inline-size;
-  display: grid;
-  gap: var(--space-1);
-  grid-template-columns: minmax(0, 1fr);
+.bakery-sidebar .bakery-application-rail__link,
+.bakery-sidebar__action {
+  font: var(--step-weight-medium) var(--step-nav) / var(--step-nav-leading)
+    var(--font-ui);
+  gap: var(--space-3);
+  min-block-size: var(--nav-h);
+  padding-inline: var(--space-2-5);
+}
+
+.bakery-sidebar .bakery-application-rail__link,
+.bakery-sidebar .bakery-application-rail__link:not([aria-current="page"]) {
+  border-radius: var(--radius-md);
+  color: var(--sidebar-foreground);
+}
+
+.bakery-sidebar .bakery-application-rail__link[aria-current="page"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
+
+.bakery-sidebar
+  a.bakery-application-rail__link:hover:not([aria-current="page"]),
+.bakery-sidebar__recent-link:hover {
+  background: var(--raised);
+}
+
+.bakery-sidebar .bakery-application-rail__list {
+  gap: var(--nav-gap);
+}
+
+.bakery-sidebar .bakery-application-rail__link .ui-icon,
+.bakery-sidebar__action .ui-icon {
+  block-size: calc(var(--step-nav) + var(--space-0-5));
+  flex: none;
+  inline-size: calc(var(--step-nav) + var(--space-0-5));
+}
+
+.bakery-sidebar
+  .bakery-application-rail__link:not([aria-current="page"])
+  .ui-icon {
+  color: var(--subtle);
+}
+
+.bakery-sidebar .bakery-application-rail__badge {
+  align-items: center;
+  color: var(--subtle);
+  display: inline-flex;
+  font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
+  gap: var(--space-1-5);
+}
+
+.bakery-sidebar .bakery-application-rail__badge::before,
+.bakery-sidebar--compact .bakery-application-rail__link[data-badged]::after {
+  background: var(--orange);
+  block-size: var(--space-1-5);
+  border-radius: var(--radius-circle);
+  content: "";
+  inline-size: var(--space-1-5);
+}
+
+.bakery-sidebar--compact .bakery-application-rail__link[data-badged] {
+  position: relative;
+}
+
+.bakery-sidebar--compact .bakery-application-rail__link[data-badged]::after {
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  position: absolute;
 }
 
 .bakery-sidebar__action {
   align-items: center;
-  background: transparent;
-  border: var(--border-none);
-  border-radius: var(--radius-sm);
+  background: var(--raised);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-md);
   box-sizing: border-box;
-  color: var(--ink-muted);
+  color: var(--sidebar-foreground);
   cursor: pointer;
   display: flex;
-  font: var(--text-list);
-  gap: var(--space-2);
+  flex: none;
   inline-size: 100%;
-  min-block-size: calc(var(--space-6) + var(--space-1-5));
-  padding-inline: var(--space-2-5);
+  margin-block-start: var(--space-3);
+  min-block-size: max(var(--size-control), var(--nav-h));
   text-align: start;
 }
 
-.bakery-sidebar__action:hover {
-  background: var(--bg-hover);
-  color: var(--ink-primary);
-}
-
-.bakery-sidebar__action--primary {
-  background: var(--bg-subtle);
-  color: var(--ink-strong);
-}
-
-.bakery-sidebar__action--primary:hover {
-  background: var(--bg-hover-strong);
-  color: var(--ink-strong);
+.bakery-sidebar__action:hover,
+.bakery-sidebar__action[aria-current="page"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
 }
 
 .bakery-sidebar__action:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
+  outline: var(--focus-width) solid var(--ring);
   outline-offset: var(--focus-offset);
 }
 
@@ -256,10 +310,12 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar__action-hint {
-  color: var(--ink-muted);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--faint);
   flex: none;
-  font: var(--text-small);
-  font-family: var(--font-mono);
+  font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
+  padding-inline: var(--space-1-5);
 }
 
 .bakery-sidebar--compact .bakery-sidebar__action {
@@ -268,22 +324,36 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar--compact .bakery-sidebar__action-label,
-.bakery-sidebar--compact .bakery-sidebar__action-hint {
+.bakery-sidebar--compact .bakery-sidebar__action-hint,
+.bakery-sidebar--drawer .bakery-sidebar__action-hint {
   display: none;
 }
 
-@container bakery-actions (max-width: 150px) {
-  .bakery-sidebar__action {
-    gap: var(--space-1);
-    padding-inline: var(--space-1);
-  }
-  .bakery-sidebar__action-hint {
-    display: none;
-  }
+.bakery-sidebar__scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  margin-block-start: var(--space-3);
+  min-block-size: var(--space-0);
+}
+
+.bakery-app-shell:not(.bakery-app-shell--sheet) .bakery-sidebar__scroll {
+  overflow-y: auto;
+}
+
+.bakery-sidebar__bottom {
+  border-block-start: var(--border-default) solid var(--line);
+  display: grid;
+  flex: none;
+  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
 }
 
 .bakery-sidebar__footer .ui-inline {
   flex-wrap: nowrap;
+  gap: var(--space-1);
 }
 
 .bakery-sidebar--compact .bakery-sidebar__footer .ui-stack {
@@ -292,6 +362,11 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__footer .bakery-user-menu {
   flex: 1 1 auto;
+}
+
+.bakery-sidebar__footer .ui-icon-button {
+  color: var(--subtle);
+  flex: none;
 }
 
 .bakery-sidebar--labelled .bakery-sidebar__workspace,
@@ -319,26 +394,21 @@ a.bakery-application-rail__link:hover {
   }
 }
 
-.bakery-sidebar__spacer {
-  flex: 1 1 auto;
-}
-
 .bakery-sidebar__recent {
   display: grid;
-  gap: var(--space-1);
   grid-template-columns: minmax(0, 1fr);
 }
 
 .bakery-sidebar__section-label {
-  color: var(--ink-secondary);
-  font: var(--text-small);
+  color: var(--faint);
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
   margin: var(--space-0);
-  padding: var(--space-6) var(--space-2) var(--space-2);
+  padding: var(--space-5) var(--space-2-5) var(--space-1-5);
 }
 
 .bakery-sidebar__recent-list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--nav-gap);
   grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: var(--space-0);
@@ -347,23 +417,46 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__recent-link {
   align-items: center;
+  border-radius: var(--radius-md);
   box-sizing: border-box;
-  border-radius: var(--radius-sm);
-  color: var(--ink-primary);
+  color: var(--sidebar-foreground);
   display: flex;
-  font: var(--text-small);
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
   gap: var(--space-3);
-  min-block-size: var(--target-min);
-  padding: var(--space-2);
+  min-block-size: max(var(--space-8), var(--target-min));
+  padding-inline: var(--space-2-5);
   text-decoration: none;
 }
 
-.bakery-sidebar__recent-link:hover {
-  background: var(--bg-subtle);
+.bakery-sidebar--drawer .bakery-sidebar__recent-link {
+  min-block-size: var(--target-coarse);
 }
 
-.bakery-sidebar__recent-link .ui-icon {
+.bakery-sidebar__recent-link--all {
+  color: var(--subtle);
+  padding-inline-start: calc(var(--space-8) + var(--space-1-5));
+}
+
+.bakery-sidebar__recent-status {
+  color: var(--faint);
+  display: inline-flex;
   flex: none;
+}
+
+.bakery-sidebar__recent-status[data-status="waiting"] {
+  color: var(--status-amber);
+}
+
+.bakery-sidebar__recent-status[data-status="running"] {
+  color: var(--sidebar-foreground);
+}
+
+.bakery-sidebar__recent-status[data-status="done"] {
+  color: var(--status-green);
+}
+
+.bakery-sidebar__recent-status[data-status="failed"] {
+  color: var(--status-red);
 }
 
 .bakery-sidebar__recent-title {
@@ -380,7 +473,6 @@ a.bakery-application-rail__link:hover {
   padding: var(--space-1) var(--space-2);
 }
 
-/* Workspace switcher and account footer share one trigger anatomy. */
 .bakery-workspace-switcher .ui-popover,
 .bakery-user-menu .ui-popover {
   display: block;
@@ -392,8 +484,6 @@ a.bakery-application-rail__link:hover {
   text-align: start;
 }
 
-/* The name is one truncated line, so these may be narrower than it: a grid or
-   flex parent must not size them to the whole name (200% zoom, a narrow drawer). */
 .bakery-workspace-switcher,
 .bakery-user-menu,
 .bakery-workspace-switcher .ui-popover,
@@ -404,30 +494,28 @@ a.bakery-application-rail__link:hover {
 .bakery-workspace-switcher__trigger,
 .bakery-user-menu__trigger {
   align-items: center;
+  border-radius: var(--corner-md);
   box-sizing: border-box;
   display: flex;
-  flex-wrap: nowrap; /* one row: avatar, the name (truncated), chevron */
-  gap: var(--space-2);
+  flex-wrap: nowrap;
+  gap: var(--space-2-5);
   inline-size: 100%;
-  min-block-size: var(--target-min);
-  padding: var(--space-2);
+  min-block-size: max(var(--space-10), var(--target-min));
+  padding-inline: var(--space-2);
 }
-/* The icon and chevron keep their size; only the name gives way. */
-.bakery-workspace-switcher__trigger > .ui-icon,
-.bakery-user-menu__trigger > .ui-icon {
+
+.bakery-user-menu__trigger {
+  gap: var(--space-3);
+}
+
+.bakery-workspace-switcher__trigger > .ui-icon {
+  color: var(--subtle);
   flex: none;
 }
 
 .bakery-workspace-switcher__badge {
-  align-items: center;
-  background: var(--ink-primary);
-  block-size: calc(var(--space-5) + var(--space-0-5));
-  border-radius: var(--radius-sm);
-  color: var(--bg-workspace);
   display: flex;
   flex: none;
-  inline-size: calc(var(--space-5) + var(--space-0-5));
-  justify-content: center;
 }
 
 .bakery-workspace-switcher__text {
@@ -438,9 +526,9 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-workspace-switcher__name {
-  color: var(--ink-primary);
-  font: var(--text-list);
-  font-weight: var(--weight-semibold);
+  color: var(--sidebar-foreground);
+  font: var(--step-weight-semibold) var(--step-body) / var(--step-ui-leading)
+    var(--font-ui);
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -448,27 +536,69 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-workspace-switcher__product {
-  color: var(--ink-muted);
-  font: var(--text-small);
+  color: var(--faint);
+  font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
   white-space: nowrap;
 }
 
-.bakery-workspace-switcher__trigger:hover {
-  background: var(--bg-hover);
+.bakery-workspace-switcher__trigger:hover,
+.bakery-user-menu__trigger:hover {
+  background: var(--raised);
 }
 
-/* 5J-0 footer avatar: neutral initials disc, not the selection tint. */
-.bakery-user-menu .ui-avatar {
-  background: var(--border-hairline);
-  block-size: calc(var(--space-6) + var(--space-1)); /* 28px disc */
-  color: var(--ink-primary);
+.bakery-menu-heading {
+  color: var(--faint);
+  font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
+  margin: var(--space-0);
+  padding: var(--space-1-5) var(--space-2);
+}
+
+.bakery-workspace-switcher__option {
+  align-items: center;
+  display: flex;
+  gap: var(--space-3);
+  inline-size: 100%;
+  text-align: start;
+}
+
+.bakery-workspace-switcher__initial {
+  align-items: center;
+  background: var(--raised);
+  block-size: calc(var(--space-6) + var(--space-1));
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--radius-md);
+  display: inline-flex;
   flex: none;
+  font: var(--step-weight-semibold) var(--step-meta) / var(--step-meta-leading)
+    var(--font-ui);
   inline-size: calc(var(--space-6) + var(--space-1));
+  justify-content: center;
+}
+
+.bakery-workspace-switcher__option-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.bakery-workspace-switcher__option-note {
+  color: var(--faint);
+  font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
+}
+
+.bakery-user-menu .ui-avatar {
+  background: var(--raised);
+  block-size: calc(var(--space-6) + var(--space-0-5));
+  color: var(--sidebar-foreground);
+  flex: none;
+  inline-size: calc(var(--space-6) + var(--space-0-5));
 }
 
 .bakery-user-menu__name {
   flex: 1 1 auto;
-  font: var(--text-small);
+  font: var(--step-weight-medium) var(--step-body) / var(--step-body-leading)
+    var(--font-ui);
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -478,6 +608,7 @@ a.bakery-application-rail__link:hover {
 .bakery-workspace-switcher--compact .bakery-workspace-switcher__trigger,
 .bakery-user-menu--compact .bakery-user-menu__trigger {
   justify-content: center;
+  padding-inline: var(--space-0);
 }
 
 .bakery-sidebar--drawer .ui-popover__content {
@@ -825,6 +956,72 @@ a.bakery-application-rail__link:hover {
   display: flex;
   flex-wrap: wrap;
   min-block-size: inherit;
+}
+
+.bakery-app-shell:not([data-appearance]) {
+  background: var(--background);
+  color: var(--foreground);
+  isolation: isolate;
+}
+
+.bakery-app-shell:not([data-appearance])::before {
+  background-image:
+    var(--grain),
+    var(--ambient);
+  content: "";
+  inset: var(--space-0);
+  pointer-events: none;
+  position: fixed;
+  z-index: var(--layer-behind);
+}
+
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
+  .bakery-app-shell__column {
+  background-color: var(--card);
+  background-image: radial-gradient(
+    120% 16rem at 50% -4rem,
+    var(--glow) 0%,
+    transparent 72%
+  );
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-xl);
+  margin-block: var(--space-2-5);
+  margin-inline-end: var(--space-2-5);
+}
+
+.bakery-app-shell--rail[data-inspector]:not([data-appearance])
+  .bakery-app-shell__column {
+  border-end-end-radius: var(--radius-none);
+  border-inline-end: var(--border-none);
+  border-start-end-radius: var(--radius-none);
+  margin-inline-end: var(--space-0);
+}
+
+.bakery-app-shell--rail:not([data-appearance]) .bakery-app-shell__inspector {
+  background-color: var(--card);
+  border: var(--border-default) solid var(--border);
+  border-end-end-radius: var(--corner-xl);
+  border-start-end-radius: var(--corner-xl);
+  inset-block-start: var(--space-2-5);
+  margin-block: var(--space-2-5);
+  margin-inline-end: var(--space-2-5);
+  max-block-size: calc(100dvb - var(--space-8));
+}
+
+.bakery-app-shell:not([data-appearance]) .bakery-app-shell__header {
+  border-block-end-color: var(--line);
+  min-block-size: var(--crumb-h);
+}
+
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
+  .bakery-app-shell__header {
+  padding-inline: calc(var(--space-8) + var(--space-1));
+}
+
+.bakery-app-shell:not([data-appearance]) .bakery-top-bar .ui-breadcrumbs,
+.bakery-app-shell:not([data-appearance]) .bakery-top-bar__title {
+  font: var(--step-weight-medium) var(--step-title) / var(--step-title-leading)
+    var(--font-ui);
 }
 
 .bakery-app-shell[data-appearance="installation"],
@@ -1260,7 +1457,9 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell__drawer .ui-sheet--side {
-  inline-size: calc(var(--layout-application-rail) + var(--space-16));
+  inline-size: calc(
+    var(--layout-application-rail) + var(--space-16) + var(--space-4)
+  );
   inset-inline-end: auto;
   inset-inline-start: 0;
   max-inline-size: 100%;
@@ -1888,6 +2087,49 @@ a.bakery-application-rail__link:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-5); /* auth.css:8 .stack 20px */
+}
+.ui-settings-section--card > .ui-heading--section {
+  color: var(--subtle);
+  font: var(--step-weight-medium) var(--step-ui) / var(--step-ui-leading)
+    var(--font-ui);
+  letter-spacing: var(--tracking-normal);
+  margin-block-end: var(--space-2);
+  padding-inline: var(--space-1);
+}
+.ui-settings-section__note {
+  color: var(--faint);
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
+}
+.ui-settings-section__card {
+  background: var(--card);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-xl);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ui-settings-section__card > .ui-settings-index-row {
+  border-block-end-color: var(--line);
+}
+.ui-settings-content[data-variant="landing"] {
+  gap: var(--space-8);
+  inline-size: 100%;
+  margin-inline: auto;
+  max-inline-size: calc(var(--layout-form) - var(--space-5));
+  padding-block: var(--space-6) var(--space-10);
+}
+.ui-settings-content[data-variant="landing"]
+  > .ui-auth-heading
+  .ui-heading--page {
+  font: var(--step-weight-semibold) var(--step-display) / var(
+    --step-display-leading
+  ) var(--font-ui);
+}
+.ui-settings-content[data-variant="landing"]
+  > .ui-auth-heading
+  .ui-auth-heading__description {
+  color: var(--subtle);
+  font: var(--step-body) / var(--step-body-leading) var(--font-ui);
 }
 .ui-settings-section dd code {
   overflow-wrap: anywhere;

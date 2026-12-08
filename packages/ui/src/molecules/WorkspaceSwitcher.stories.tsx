@@ -10,28 +10,30 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-const items = [
-  { id: "alex", label: "Alex’s workspace", selected: true },
-  { id: "example", label: "Example team" },
+const options = [
+  { id: "alex", name: "Alex’s workspace", note: "Admin", selected: true },
+  { id: "example", name: "Example team", note: "Developer" },
 ];
 
 export const Contract: StoryObj = {
   render: () => (
     <div className="gallery-stack-example">
       <WorkspaceSwitcher
-        items={items}
         label="Switch workspace"
+        options={options}
+        product="Bakery"
         workspace="Alex’s workspace"
       />
       <WorkspaceSwitcher
-        items={items}
         label="Switch workspace, compact"
+        options={options}
         variant="compact"
         workspace="Alex’s workspace"
       />
       <WorkspaceSwitcher
-        items={items}
         label="Switch workspace, open"
+        more={{ id: "all", label: "All organizations" }}
+        options={options}
         state="open"
         workspace="Example team"
       />

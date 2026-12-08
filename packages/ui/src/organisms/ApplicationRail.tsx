@@ -102,6 +102,7 @@ export function ApplicationRail({
         <a
           aria-current={selected ? "page" : undefined}
           className="bakery-application-rail__link"
+          data-badged={item.badge ? "" : undefined}
           data-icon-only={iconOnly}
           href={item.href}
           onClick={(event) => onNavigate?.(event, item)}
@@ -111,7 +112,7 @@ export function ApplicationRail({
           <span className="bakery-application-rail__label">{item.label}</span>
           {item.badge
             ? (
-              <span className="bakery-application-rail__hint">
+              <span className="bakery-application-rail__hint bakery-application-rail__badge">
                 {item.badge}
               </span>
             )

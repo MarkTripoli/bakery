@@ -1,12 +1,10 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { type MarkAllReadSurface, useMarkAllRead } from "./useMarkAllRead.ts";
+import { useMarkAllRead } from "./useMarkAllRead.ts";
 
-export function MarkAllReadToast(
-  { surface }: { readonly surface: MarkAllReadSurface },
-) {
+export function MarkAllReadToast() {
   const { translate } = useI18n();
-  const { dismissToast, toast, undo } = useMarkAllRead(surface);
+  const { dismissToast, toast, undo } = useMarkAllRead();
   if (toast === null) return null;
   return (
     <UI.Toast

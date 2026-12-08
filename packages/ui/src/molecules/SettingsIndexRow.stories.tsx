@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { SettingsIndexRow } from "@bakery/ui";
+import { IconGlyph, SettingsIndexRow } from "@bakery/ui";
 
 const meta = {
   title: "Bakery/Molecules/SettingsIndexRow",
@@ -27,6 +27,14 @@ export const Contract: StoryObj = {
         description="Theme, language and time zone"
         href="#appearance"
         title="Appearance"
+      />
+      <SettingsIndexRow
+        description="The computers that run the agents."
+        href="#machines"
+        icon={<IconGlyph name="server" />}
+        summary="2 of 3 online"
+        title="Machines"
+        tone="ok"
       />
     </nav>
   ),

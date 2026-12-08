@@ -8,12 +8,6 @@ export type ShellShortcutHandlers = {
   readonly onToggleTheme: () => void;
 };
 
-export function searchShortcutHint(): string {
-  return /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? "")
-    ? "\u2318K"
-    : "Ctrl+K";
-}
-
 export function useShellShortcuts(
   { enabled, onNewTask, onSearch, onToggleTheme }: ShellShortcutHandlers,
 ) {
