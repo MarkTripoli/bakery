@@ -303,6 +303,7 @@ for (
             height: Math.round(element.getBoundingClientRect().height),
             border: computed.borderTopWidth + " " + computed.borderTopColor,
             radius: computed.borderTopLeftRadius,
+            textStart: computed.paddingLeft,
           };
         });
       const select = await style(dialog.getByRole("combobox"));
@@ -324,6 +325,29 @@ for (
         });
       expect(await caption(dialog.getByRole("combobox"))).toEqual(
         await caption(dialog.getByLabel("Short name")),
+      );
+      const arrowOffCentre = () =>
+        dialog.getByRole("combobox").evaluate((control) => {
+          const centre = (element: Element) => {
+            const box = element.getBoundingClientRect();
+            return box.top + box.height / 2;
+          };
+          return Math.abs(
+            centre(control.closest("label")!.querySelector("svg")!) -
+              centre(control),
+          );
+        });
+      expect(await arrowOffCentre()).toBeLessThan(1);
+      await dialog.evaluate((element) =>
+        (element as HTMLElement).style.setProperty(
+          "--target-min",
+          "var(--target-coarse)",
+        )
+      );
+      expect((await style(dialog.getByRole("combobox"))).height).toBe(44);
+      expect(await arrowOffCentre()).toBeLessThan(1);
+      await dialog.evaluate((element) =>
+        (element as HTMLElement).style.removeProperty("--target-min")
       );
     });
 

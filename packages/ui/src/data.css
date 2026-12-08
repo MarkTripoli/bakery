@@ -1484,20 +1484,16 @@
   display: none;
 }
 .ui-combobox--field > .ui-icon {
+  block-size: max(var(--size-field), var(--target-min));
   display: block;
-  inset-block-end: var(--space-2);
+  inset-block-end: var(--space-0);
   inset-inline-end: var(--space-3);
   pointer-events: none;
   position: absolute;
 }
-@media (pointer: coarse) {
-  .ui-combobox--field > .ui-icon {
-    inset-block-end: var(--space-3);
-  }
-}
 @media (max-width: 743px) {
   .ui-combobox--field > .ui-icon {
-    inset-block-end: var(--space-3);
+    block-size: var(--target-coarse);
   }
 }
 .ui-appearance-preview__row .ui-status-badge {
@@ -2250,7 +2246,7 @@
   inline-size: 100%;
   min-block-size: max(var(--size-field), var(--target-min));
   padding-block: var(--space-1-5);
-  padding-inline: var(--space-3) var(--space-8);
+  padding-inline: var(--space-2-5) var(--space-8);
   text-overflow: ellipsis;
 }
 @media (max-width: 743px) {
