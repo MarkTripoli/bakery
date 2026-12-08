@@ -20,6 +20,7 @@
  */
 
 import { StandardError } from "@bakery/contracts/http";
+import { SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS } from "@bakery/persistence";
 import { assertActiveLease } from "./events.ts";
 import type { AttemptRow, WorkerIdentity } from "./shared.ts";
 
@@ -155,8 +156,7 @@ export function issueSessionOperationCredential(input: {
   const expiresAt = new Date(
     Math.min(
       input.leaseExpiresAt.getTime(),
-      now.getTime() +
-        24 * 60 * 60 * 1000,
+      now.getTime() + SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS * 1000,
     ),
   );
   if (expiresAt.getTime() <= now.getTime()) {

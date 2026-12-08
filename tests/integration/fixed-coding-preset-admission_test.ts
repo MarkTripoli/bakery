@@ -446,23 +446,35 @@ Deno.test("multi-byte descriptions at the character limit are admitted with inpu
           where organization_id = $1 and id = $2`,
         [fixture.organizationId, task.id],
       );
-      assertEquals(stored.rows[0].inputs, {
+      const { instructions, ...frozen } = stored.rows[0].inputs as {
+        instructions: string;
+      };
+      assertEquals(frozen as unknown, {
         repositoryId: repository.repositoryId,
         brief: {
           title: row.rows[0].title,
           description: row.rows[0].description,
           taskType: row.rows[0].task_type,
         },
-        instructions: renderImplementInstructions({
-          title: row.rows[0].title,
-          description: row.rows[0].description,
-        }),
       });
+      const whole = renderImplementInstructions({
+        title: row.rows[0].title,
+        description: row.rows[0].description,
+      });
+      if (label === "emoji") {
+        assertEquals(instructions, whole);
+      } else {
+        assert(instructions.length > 4_000);
+        assert(instructions.endsWith("\n[truncated]"));
+        assert(
+          whole.startsWith(instructions.slice(0, -"\n[truncated]".length)),
+        );
+      }
       assertEquals(row.rows[0].description, description);
     }
   }));
 
-Deno.test("an emoji-heavy brief materializes an implement job with well-formed, bounded, marked instructions", () =>
+Deno.test("an emoji-heavy brief materializes an implement job with the whole well-formed instructions", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "emojiinst");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -486,10 +498,11 @@ Deno.test("an emoji-heavy brief materializes an implement job with well-formed, 
     assertEquals(job.rows.length, 1);
     const instructions = job.rows[0].instructions;
     assert(instructions !== null, "the job row stores instructions");
-    assert(instructions.startsWith("Task: Multibyte emoji\n\n"));
     assertEquals(instructions.isWellFormed(), true);
-    assert(instructions.length <= 4_000, `length ${instructions.length}`);
-    assert(instructions.endsWith("\n[truncated]"));
+    assertEquals(
+      instructions,
+      `Task: Multibyte emoji\n\n${"\u{1F600}".repeat(10_000)}`,
+    );
   }));
 
 Deno.test("inputs with a preset are unprocessable and malformed preset selectors are malformed", () =>

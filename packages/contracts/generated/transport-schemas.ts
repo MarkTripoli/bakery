@@ -10060,9 +10060,9 @@ const transportSchemas = {
           "type": "string",
           "required": false,
           "bounds": {
-            "maxLength": 4000
+            "maxLength": 32000
           },
-          "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present."
+          "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. Text over this length, or too large in bytes for the 100,000-byte job input beside the repository profile and rules, is cut and ends with [truncated]."
         },
         {
           "name": "phase",

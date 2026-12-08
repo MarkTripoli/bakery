@@ -33,8 +33,9 @@ import {
   verifyPinnedRepositoryRules,
 } from "@bakery/contracts/repository-rules";
 import {
+  boundImplementInstructions,
   DELIVERY_REFERENCES,
-  IMPLEMENT_INSTRUCTIONS_MAX_LENGTH,
+  fitImplementInstructions,
   renderImplementInstructions,
 } from "@bakery/contracts/workflow-presets";
 import {
@@ -661,18 +662,11 @@ function withBriefRepository(
   return { ...input, repositoryId: profile.data.repositoryId };
 }
 
-/**
- * The worker cannot read the plan artifact bytes, so a harness implement step
- * would otherwise run with no task text. Resolve the frozen run inputs (server
- * built, never client supplied) into bounded `instructions` unless the step
- * already carries its own: the frozen rendered `instructions` first, else the
- * brief rendered by the same `renderImplementInstructions` the presets use, so
- * every path hands the harness one format.
- */
 function withBriefInstructions(
   action: string,
   input: unknown,
   inputs: unknown,
+  carriesFrozen: (frozen: string) => boolean = () => true,
 ): unknown {
   if (
     action !== "harness.implement" || input === null ||
@@ -683,7 +677,7 @@ function withBriefInstructions(
   const frozen = (inputs as JsonRecord).instructions;
   if (
     typeof frozen === "string" && frozen.trim().length > 0 &&
-    frozen.length <= IMPLEMENT_INSTRUCTIONS_MAX_LENGTH && frozen.isWellFormed()
+    carriesFrozen(frozen) && frozen.isWellFormed()
   ) return { ...input, instructions: frozen };
   const brief = (inputs as JsonRecord).brief;
   if (brief === null || typeof brief !== "object" || Array.isArray(brief)) {
@@ -704,7 +698,72 @@ function withBriefInstructions(
   };
 }
 
-/** The materializer and every revalidation resolve the same frozen authority. */
+type InstructionsRendering = (
+  action: string,
+  input: unknown,
+  inputs: unknown,
+  snapshot: JsonRecord,
+) => unknown;
+
+const STEP_NOTE_HEADROOM_BYTES = 12_288;
+const EARLIER_INSTRUCTIONS_MAX_LENGTH = 4_000;
+
+const fittedInstructions: InstructionsRendering = (
+  action,
+  input,
+  inputs,
+  snapshot,
+) => {
+  const resolved = withBriefInstructions(action, input, inputs) as JsonRecord;
+  if (
+    action !== "harness.implement" ||
+    typeof resolved?.instructions !== "string"
+  ) return resolved;
+  const profile = RepositoryExecutionContextSchema.safeParse(
+    snapshot.repositoryProfile,
+  );
+  const surroundings = canonical({
+    ...resolved,
+    instructions: "",
+    ...(profile.success ? { repositoryProfile: profile.data } : {}),
+  });
+  const roomBytes = EXECUTION_JOB_INPUT_BYTES_MAX - STEP_NOTE_HEADROOM_BYTES -
+    new TextEncoder().encode(surroundings).length + '""'.length;
+  return {
+    ...resolved,
+    instructions: fitImplementInstructions(resolved.instructions, roomBytes),
+  };
+};
+
+const earlierInstructions: InstructionsRendering = (action, input, inputs) => {
+  const resolved = withBriefInstructions(
+    action,
+    input,
+    inputs,
+    (frozen) => frozen.length <= EARLIER_INSTRUCTIONS_MAX_LENGTH,
+  );
+  if (resolved === input) return input;
+  const { instructions } = resolved as { instructions: string };
+  return {
+    ...resolved as JsonRecord,
+    instructions: boundImplementInstructions(
+      instructions,
+      EARLIER_INSTRUCTIONS_MAX_LENGTH,
+    ),
+  };
+};
+
+function storedInputMatches(
+  row: Parameters<typeof actionAndInputFromSnapshot>[0],
+  input: unknown,
+  addedRootKeys: readonly string[],
+): boolean {
+  const stored = canonical(input, addedRootKeys);
+  return [fittedInstructions, earlierInstructions].some((rendering) =>
+    stored === canonical(actionAndInputFromSnapshot(row, rendering).input)
+  );
+}
+
 export function actionAndInputFromSnapshot(row: {
   runSnapshot: unknown;
   stepKey: string;
@@ -712,7 +771,7 @@ export function actionAndInputFromSnapshot(row: {
   repositoryId: string | null;
   /** The dispatch recorded with a compiled-plan run's step row; null for a flat run's. */
   stepDispatch?: unknown;
-}): {
+}, rendering: InstructionsRendering = fittedInstructions): {
   action: string;
   input: unknown;
   agent: FrozenStepAgent | null;
@@ -726,7 +785,7 @@ export function actionAndInputFromSnapshot(row: {
     return actionAndInputFromPlanDispatch({
       snapshot: row.runSnapshot,
       dispatch: planDispatchFromRow(row.stepDispatch),
-    });
+    }, rendering);
   }
   const snapshot = row.runSnapshot !== null &&
       typeof row.runSnapshot === "object" &&
@@ -803,7 +862,7 @@ export function actionAndInputFromSnapshot(row: {
   }
   return {
     action,
-    input: withBriefInstructions(
+    input: rendering(
       action,
       resolveSnapshotValue(rawInput, {
         inputs,
@@ -812,6 +871,7 @@ export function actionAndInputFromSnapshot(row: {
         snapshot,
       }),
       inputs,
+      snapshot,
     ),
     agent,
     requiredCapabilities,
@@ -954,14 +1014,6 @@ export function planDispatchFromRow(value: unknown): PlanDispatch {
   };
 }
 
-/**
- * What a compiled plan's dispatch asks the worker to run, in the shape
- * `actionAndInputFromSnapshot` gives a flat step: the action, its input (the
- * interpreter already resolved every reference from the recorded state), the
- * capabilities it requires and the frozen agent. The dispatch is recomputed
- * from the frozen document and the stored rows by the caller, so nothing here
- * is read from a mutable place.
- */
 export function actionAndInputFromPlanDispatch(options: {
   snapshot: unknown;
   dispatch: Readonly<{
@@ -970,7 +1022,7 @@ export function actionAndInputFromPlanDispatch(options: {
     requires: readonly string[];
     agentVersionId?: string;
   }>;
-}): {
+}, rendering: InstructionsRendering = fittedInstructions): {
   action: string;
   input: unknown;
   agent: FrozenStepAgent | null;
@@ -983,10 +1035,11 @@ export function actionAndInputFromPlanDispatch(options: {
   const record = snapshot as JsonRecord;
   return {
     action: dispatch.action,
-    input: withBriefInstructions(
+    input: rendering(
       dispatch.action,
       withBriefRepository(dispatch.action, dispatch.input, record),
       record.inputs ?? {},
+      record,
     ),
     agent: planAgentFromSnapshot(record, dispatch.agentVersionId),
     requiredCapabilities: executionActionCapabilities(
@@ -996,7 +1049,6 @@ export function actionAndInputFromPlanDispatch(options: {
   };
 }
 
-/** Exclude only the injected server context, never any caller-owned field. */
 export function executionJobInputMatchesSnapshot(
   row: Parameters<typeof actionAndInputFromSnapshot>[0],
   action: string,
@@ -1008,7 +1060,7 @@ export function executionJobInputMatchesSnapshot(
       authorized.input !== null && typeof authorized.input === "object" &&
       !Array.isArray(authorized.input) &&
       !Object.hasOwn(authorized.input, "repositoryProfile") &&
-      canonical(input, ["repositoryProfile"]) === canonical(authorized.input);
+      storedInputMatches(row, input, ["repositoryProfile"]);
   } catch {
     return false;
   }
@@ -1741,20 +1793,20 @@ export async function admitRepositoryExecutionJob(
   let frozenAgent: FrozenStepAgent | null;
   let requiredCapabilities: readonly string[];
   try {
-    const authorized = actionAndInputFromSnapshot({
+    const step = {
       runSnapshot: row.snapshot,
       stepKey: row.step_key,
       stepDispatch: row.step_dispatch,
       stepOutputs: row.step_outputs,
       repositoryId: row.task_repository_id,
-    });
+    };
+    const authorized = actionAndInputFromSnapshot(step);
     if (
       authorized.action !== row.action ||
       authorized.input === null || typeof authorized.input !== "object" ||
       Array.isArray(authorized.input) ||
       Object.hasOwn(authorized.input, "repositoryProfile") ||
-      canonical(input, ADMISSION_ADDED_ROOT_KEYS) !==
-        canonical(authorized.input) ||
+      !storedInputMatches(step, input, ADMISSION_ADDED_ROOT_KEYS) ||
       !await stepNotesMatchDeliveries(
         transaction,
         organizationId,
