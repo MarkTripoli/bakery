@@ -27,6 +27,7 @@ const scope = {
   repositoryId: id(3),
 };
 const hash = (value: unknown) => sha256Hex(canonicalJson(value));
+const skillVersionId = "00000000-0000-8000-8000-000000000014";
 const baseline = {
   schemaVersion: 1 as const,
   workflow: { kind: "fixed" as const },
@@ -440,6 +441,67 @@ test("frozen job admission resolves task identity, snapshot inputs and upstream 
     { capabilities: ["git", "shell", "browser", "mcp.host_local"] },
   );
   row.step_outputs.source.revision = "b".repeat(40);
+  await assertRejects(
+    () => admitRepositoryExecutionJob(transaction, scope.organizationId, id(6)),
+    StandardError,
+  );
+});
+
+test("frozen job admission accepts the earlier 4000-character brief rendering and no other text", async () => {
+  const { row, transaction } = await frozenJob();
+  const description = "x".repeat(20_000);
+  const earlier = `Task: Long\n\n${description}`.slice(0, 3_988) +
+    "\n[truncated]";
+  const agentVersionId = id(13);
+  const skill = { versionId: skillVersionId, digest: "a".repeat(64) };
+  const config = {
+    harness: "pi",
+    billing: {
+      provider: "immutable-provider",
+      billingAccountId: "immutable-account",
+      model: "immutable-model",
+      billingRoute: "api",
+      maxTokens: 2048,
+      maxUsdReservation: 1,
+      pricingMetadataSnapshot: "immutable-pricing-v1",
+    },
+    skillBindings: { primary: skill.versionId },
+  };
+  Object.assign(row, {
+    action: "harness.implement",
+    requirements: { capabilities: ["git", "shell", "web", "model"] },
+    agent_version_id: agentVersionId,
+    agent_config: config,
+    skill_refs: [skill],
+  });
+  Object.assign(row.snapshot, {
+    stepAgents: {
+      check: {
+        agentVersionId,
+        revision: 1,
+        digest: await hash(config),
+        config,
+        skillRefs: [skill],
+      },
+    },
+  });
+  Object.assign(row.snapshot.inputs, {
+    brief: { title: "Long", description },
+  });
+  Object.assign(row.snapshot.workflow.normalizedSpec.steps[0]!, {
+    uses: "harness.implement",
+    agentVersionId,
+    with: { repositoryId: scope.repositoryId },
+  });
+  Object.assign(row, {
+    input: {
+      repositoryId: scope.repositoryId,
+      instructions: earlier,
+      repositoryProfile: row.snapshot.repositoryProfile,
+    },
+  });
+  await admitRepositoryExecutionJob(transaction, scope.organizationId, id(6));
+  Object.assign(row.input, { instructions: earlier.replace("x", "y") });
   await assertRejects(
     () => admitRepositoryExecutionJob(transaction, scope.organizationId, id(6)),
     StandardError,

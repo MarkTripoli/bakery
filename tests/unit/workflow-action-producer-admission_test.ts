@@ -14,6 +14,8 @@ import {
 } from "../../packages/persistence/src/action-admission.ts";
 import {
   actionAndInputFromSnapshot,
+  executionJobInputFitsTransport,
+  executionJobInputMatchesSnapshot,
 } from "../../packages/persistence/src/repository-admission.ts";
 import { workflowRequiresRepository } from "../../apps/server/src/modules/work/run-steps.ts";
 
@@ -299,8 +301,8 @@ test("harness.implement input carries the frozen brief as bounded instructions",
     "Task: Add greeting\n\nWrite hello.txt",
   );
   assertActionInput("harness.implement", resolved);
-  const long = resolve({ title: "t", description: "x".repeat(9_000) });
-  assertEquals((long.instructions as string).length, 4_000);
+  const long = resolve({ title: "t", description: "x".repeat(40_000) });
+  assertEquals((long.instructions as string).length, 32_000);
   assertActionInput("harness.implement", long);
   assertEquals(
     Object.hasOwn(resolve({ title: " ", description: "" }), "instructions"),
@@ -319,7 +321,7 @@ test("brief instructions are cut on a code point, stay within the bound and carr
       inputs: {
         brief: {
           title: "Multibyte emoji",
-          description: "\u{1F600}".repeat(10_000),
+          description: "\u{1F600}".repeat(20_000),
         },
       },
       workflow: {
@@ -343,8 +345,92 @@ test("brief instructions are cut on a code point, stay within the bound and carr
   }).input as Record<string, unknown>;
   const text = bounded.instructions as string;
   assertEquals(text.isWellFormed(), true);
-  assertEquals(text.length <= 4_000, true);
+  assertEquals(text.length <= 32_000, true);
   assertEquals(text.startsWith("Task: Multibyte emoji\n\n"), true);
   assertEquals(text.endsWith("\n[truncated]"), true);
   assertActionInput("harness.implement", bounded);
+});
+
+const implementStep = (
+  inputs: Record<string, unknown>,
+  withInput: Record<string, unknown> = {},
+) => ({
+  runSnapshot: {
+    inputs,
+    workflow: {
+      normalizedSpec: {
+        steps: [{
+          id: "implement",
+          uses: "harness.implement",
+          with: {
+            repositoryId: "$task.repositoryId",
+            planArtifact: "$step.brief.artifact.versionId",
+            ...withInput,
+          },
+        }],
+      },
+    },
+  },
+  stepKey: "implement",
+  stepOutputs: { brief: { artifact: { versionId: crypto.randomUUID() } } },
+  repositoryId: crypto.randomUUID(),
+});
+
+for (
+  const [label, character] of [
+    ["control characters", "\u0001"],
+    ["multi-byte emoji", "\u{1F600}"],
+  ] as const
+) {
+  test(`hand-written instructions of ${label} are cut to what the job input holds`, () => {
+    const written = character.repeat(32_000 / character.length);
+    const step = implementStep({}, { instructions: written });
+    const input = actionAndInputFromSnapshot(step).input as Record<
+      string,
+      unknown
+    >;
+    const text = input.instructions as string;
+    assertEquals(executionJobInputFitsTransport(input), true);
+    assertEquals(text.isWellFormed(), true);
+    assertEquals(
+      text === written || text.endsWith("\n[truncated]"),
+      true,
+    );
+    assertEquals(
+      written.startsWith(text.replace("\n[truncated]", "")),
+      true,
+    );
+    assertEquals(
+      executionJobInputMatchesSnapshot(step, "harness.implement", input),
+      true,
+    );
+  });
+}
+
+test("a job stored with the earlier 4000-character brief rendering still matches its snapshot", () => {
+  const step = implementStep({
+    brief: { title: "Long", description: "x".repeat(20_000) },
+  });
+  const current = actionAndInputFromSnapshot(step).input as Record<
+    string,
+    unknown
+  >;
+  const earlier = {
+    ...current,
+    instructions: `Task: Long\n\n${"x".repeat(20_000)}`.slice(0, 3_988) +
+      "\n[truncated]",
+  };
+  for (const input of [current, earlier]) {
+    assertEquals(
+      executionJobInputMatchesSnapshot(step, "harness.implement", input),
+      true,
+    );
+  }
+  assertEquals(
+    executionJobInputMatchesSnapshot(step, "harness.implement", {
+      ...earlier,
+      instructions: earlier.instructions.replace("x", "y"),
+    }),
+    false,
+  );
 });

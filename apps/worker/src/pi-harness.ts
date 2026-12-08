@@ -95,7 +95,10 @@ import {
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
-import { WORKER_RESULT_MAX_BYTES } from "./types.ts";
+import {
+  HARNESS_DEFAULT_TIME_LIMIT_MS,
+  WORKER_RESULT_MAX_BYTES,
+} from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import {
@@ -141,7 +144,6 @@ export const PI_HARNESS_CAPABILITIES: readonly string[] = Object.freeze([
   "steer",
   "follow_up",
 ]);
-export const PI_HARNESS_DEFAULT_TIME_LIMIT_MS = 120_000;
 
 export type PiHarnessControlAction = "steer_message" | "follow_up_message";
 export type PiHarnessControlDisposition =
@@ -1854,7 +1856,7 @@ async function executePiHarness(
       () => {
         void rpc?.close("timeout");
       },
-      options.timeLimitMs ?? PI_HARNESS_DEFAULT_TIME_LIMIT_MS,
+      options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
     ) as unknown as number;
     try {
       const stateResponse = await rpc.send(
