@@ -260,9 +260,35 @@ const NAMES_CODEX_HARNESS =
 /** Running the worker's own main(), which reads HOME for itself. */
 const RUNS_WORKER_MAIN = /\bworker\/src\/main\.ts\b/;
 
-/** Running the Codex CLI directly: a command whose program is codex, or a shell line that starts it. */
-const RUNS_CODEX_CLI =
-  /Deno\.Command\(\s*(?:codexExecutablePath\s*\(\s*\)|harnessExecutablePath\s*\(\s*["'`]codex["'`]\s*\)|["'`](?:[^"'`]*\/)?codex["'`])|\bcodex\s+(?:exec|login|resume|mcp|app)\b/;
+const LAUNCHERS = [
+  "Deno\\.Command",
+  "spawn",
+  "spawnSync",
+  "exec",
+  "execSync",
+  "execFile",
+  "execFileSync",
+  "promisify\\(\\s*(?:exec|execFile)\\s*\\)",
+];
+
+const PROMISIFIED_ALIAS = /\b(\w+)\s*=\s*promisify\(\s*(?:exec|execFile)\s*\)/g;
+
+const CODEX_PROGRAM =
+  /(?:codexExecutablePath\s*\(\s*\)|harnessExecutablePath\s*\(\s*["'`]codex["'`]\s*\)|["'`](?:[^"'`]*\/)?codex(?=["'`\s]))/;
+
+const CODEX_SHELL_LINE = /\bcodex\s+(?:exec|login|resume|mcp|app)\b/;
+
+function runsCodexCli(text: string): boolean {
+  const aliases = [...text.matchAll(PROMISIFIED_ALIAS)].map((match) =>
+    match[1]!
+  );
+  const launch = new RegExp(
+    `\\b(?:${
+      [...LAUNCHERS, ...aliases].join("|")
+    })\\(\\s*${CODEX_PROGRAM.source}`,
+  );
+  return launch.test(text) || CODEX_SHELL_LINE.test(text);
+}
 
 /** Reading HOME, or the whole process environment, which hands a child the operator's. */
 const READS_ENVIRONMENT =
@@ -301,7 +327,7 @@ export function operatorLoginReasons(
   if (!door && NAMES_CODEX_HARNESS.test(text) && RUNS_WORKER_MAIN.test(text)) {
     found.add("environment");
   }
-  if (!door && RUNS_CODEX_CLI.test(text)) found.add("cli");
+  if (!door && runsCodexCli(text)) found.add("cli");
   return [...found];
 }
 
@@ -414,6 +440,10 @@ const MAY_NAME_VARIABLES: Record<string, string> = {
 const MAY_READ_ENVIRONMENT: Record<string, string> = {
   "tests/unit/worker-codex-harness_test.ts":
     "points HOME at a temporary 'operator home' for the test and restores it; the real HOME is never used",
+  "tests/unit/stdio-mcp-launch-policy_test.ts":
+    "saves, sets and restores only the named variables the case passes it; it never reads HOME or copies the environment",
+  "tests/unit/worker-config_test.ts":
+    "saves, sets and restores only the named variables the case passes it; it never reads HOME or copies the environment",
   "tests/helpers/deterministic-checks/runner-cases.ts":
     "runs the worker's main() with the harness enabled, but sets BAKERY_CODEX_AUTH_SOURCE_DIR to syntheticAuthSource(), so main() never falls back to $HOME/.codex",
   "tests/e2e/implement-independent-review-and-bounded-repair-loops.child.ts":
@@ -524,6 +554,29 @@ Deno.test("the patterns see every way QA found to reach the login, and nothing h
       'new Deno.Command(harnessExecutablePath("codex"), { args: [] })',
     ],
     [
+      "running the CLI through node:child_process",
+      'spawn("codex", ["exec", "--json"])',
+    ],
+    [
+      "running the CLI through its path helper with node:child_process",
+      "execFileSync(codexExecutablePath(), [])",
+    ],
+    [
+      "running the CLI through a promisified launcher",
+      'await promisify(execFile)("codex", ["--full-auto"])',
+    ],
+    [
+      "running the CLI path helper through a promisified launcher",
+      'await promisify(execFile)(codexExecutablePath(), ["--full-auto"])',
+    ],
+    [
+      "running the CLI under a promisified name",
+      'const run = promisify(execFile);\nawait run("codex", ["--full-auto"])',
+    ],
+    ["running the CLI through execSync", 'execSync("codex")'],
+    ["running the CLI through exec", "exec(codexExecutablePath(), done)"],
+    ["a shell string given to exec", 'execSync("codex --full-auto")'],
+    [
       "running the CLI from a shell line",
       'new Deno.Command("sh", { args: ["-c", "codex exec --json prompt"] })',
     ],
@@ -563,6 +616,9 @@ Deno.test("the patterns see every way QA found to reach the login, and nothing h
       'join(scratch, ".git")',
       "const note = `home is ${dir}`;",
       'new Deno.Command("git", { args: ["status"] })',
+      'spawnSync("git", ["status"])',
+      'const run = promisify(execFile);\nawait run("git", ["status"])',
+      'execSync("git status")',
       'new Deno.Command(Deno.execPath(), { args: ["run", "scripts/run-tests.ts"] })',
       'const title = "the harness runs a fake binary";',
       'const worker = await import("../../apps/worker/src/client.ts");',
@@ -813,7 +869,7 @@ Deno.test("each real-Codex test file gates on the credential check and uses only
       `${file}: not using the dedicated credential directory`,
     );
     assert(
-      /ignore:\s*codexAvailability\s*!==\s*true/.test(source),
+      /(?:ignore|skip):\s*codexAvailability\s*!==\s*true/.test(source),
       `${file}: the cases are not skipped when the gate says no`,
     );
   }

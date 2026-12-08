@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   attachmentDisposition,
   folderOrderRank,
@@ -13,7 +14,7 @@ import {
 
 const me = "00000000-0000-4000-8000-000000000001";
 
-Deno.test("the top of the tree: own folder instead of /users, connections and system only when due", () => {
+test("the top of the tree: own folder instead of /users, connections and system only when due", () => {
   assertEquals(
     visibleRootKeys({ principalId: me, isAdmin: false, hasConnections: false }),
     ["projects", "shared", "user:" + me, "library", "trash"],
@@ -42,17 +43,17 @@ Deno.test("the top of the tree: own folder instead of /users, connections and sy
   }
 });
 
-Deno.test("folders sort before files", () => {
+test("folders sort before files", () => {
   assertEquals(folderOrderRank("folder") < folderOrderRank("file"), true);
 });
 
-Deno.test("a work item's runs folder sorts after its documents", () => {
+test("a work item's runs folder sorts after its documents", () => {
   const runs = folderOrderRank("folder", "task:1b2c:runs");
   assertEquals(folderOrderRank("file") < runs, true);
   assertEquals(folderOrderRank("folder", "task:1b2c:attachments") < runs, true);
 });
 
-Deno.test("a download names the file and never breaks the header", () => {
+test("a download names the file and never breaks the header", () => {
   assertEquals(
     attachmentDisposition("plan.md"),
     "attachment; filename=\"plan.md\"; filename*=UTF-8''plan.md",
@@ -67,7 +68,7 @@ Deno.test("a download names the file and never breaks the header", () => {
   new Headers({ "Content-Disposition": odd });
 });
 
-Deno.test("revision is a positive integer or absent", () => {
+test("revision is a positive integer or absent", () => {
   assertEquals(parseRevision(undefined), null);
   assertEquals(parseRevision(""), null);
   assertEquals(parseRevision("3"), 3);
@@ -76,7 +77,7 @@ Deno.test("revision is a positive integer or absent", () => {
   }
 });
 
-Deno.test("a version made by a step names the step, run, work item and the session and attempt it recorded", () => {
+test("a version made by a step names the step, run, work item and the session and attempt it recorded", () => {
   const base = {
     id: "v",
     revision: 1,
@@ -138,7 +139,7 @@ Deno.test("a version made by a step names the step, run, work item and the sessi
   assertEquals(byPerson.actingForPrincipalId, null);
 });
 
-Deno.test("a version an agent wrote with a person's access reads as the agent's, naming that person and its step", () => {
+test("a version an agent wrote with a person's access reads as the agent's, naming that person and its step", () => {
   const byAgent = versionMaker({
     id: "v",
     revision: 3,
@@ -181,7 +182,7 @@ Deno.test("a version an agent wrote with a person's access reads as the agent's,
   });
 });
 
-Deno.test("every storage list ordering is one the cursor accepts", async () => {
+test("every storage list ordering is one the cursor accepts", async () => {
   const id = "00000000-0000-4000-8000-0000000000aa";
   const cases = [
     [

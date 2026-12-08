@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   BootstrapError,
   describeChanges,
@@ -39,7 +40,7 @@ function refusal(run: () => unknown): string {
   return "accepted";
 }
 
-Deno.test("the unit runs the worker by absolute path as a dedicated account, from an owner-only settings file", () => {
+test("the unit runs the worker by absolute path as a dedicated account, from an owner-only settings file", () => {
   assertEquals(
     renderSystemdUnit(spec()),
     [
@@ -75,7 +76,7 @@ Deno.test("the unit runs the worker by absolute path as a dedicated account, fro
   assertEquals(environmentFilePath(ROOT), "/var/lib/bakery-worker/worker.env");
 });
 
-Deno.test("the unit keeps every hardening and lifecycle line of the production unit it mirrors", async () => {
+test("the unit keeps every hardening and lifecycle line of the production unit it mirrors", async () => {
   const production = await readFile(
     new URL(
       "../../infra/production/systemd/bakery-worker.service",
@@ -103,7 +104,7 @@ Deno.test("the unit keeps every hardening and lifecycle line of the production u
   }
 });
 
-Deno.test("a path, account or setting that could break out of the definition is refused before anything is rendered", () => {
+test("a path, account or setting that could break out of the definition is refused before anything is rendered", () => {
   const roots = [
     "relative/root",
     "/opt/bakery worker",
@@ -187,7 +188,7 @@ Deno.test("a path, account or setting that could break out of the definition is 
   }
 });
 
-Deno.test("the settings file is sorted, one per line, and a value that needs quoting is quoted so the service reads it back exactly", () => {
+test("the settings file is sorted, one per line, and a value that needs quoting is quoted so the service reads it back exactly", () => {
   assertEquals(
     environmentFileText(spec()),
     [
@@ -221,7 +222,7 @@ Deno.test("the settings file is sorted, one per line, and a value that needs quo
   );
 });
 
-Deno.test("the LaunchAgent runs in the user's session, restarts only after a failure, and escapes what it is given", () => {
+test("the LaunchAgent runs in the user's session, restarts only after a failure, and escapes what it is given", () => {
   const plist = renderLaunchAgent(
     spec({
       root: "/Users/operator/bakery-worker",
@@ -254,7 +255,7 @@ Deno.test("the LaunchAgent runs in the user's session, restarts only after a fai
   assert(plist.trimEnd().endsWith("</plist>"));
 });
 
-Deno.test("the Linux plan names every change in order and who makes it: the administrator only for the account, the unit and the service", () => {
+test("the Linux plan names every change in order and who makes it: the administrator only for the account, the unit and the service", () => {
   const plan = planLinuxService(spec());
   assertEquals(plan.map((change) => change.actor), [
     "administrator",
@@ -313,7 +314,7 @@ Deno.test("the Linux plan names every change in order and who makes it: the admi
   }
 });
 
-Deno.test("the macOS plan needs no administrator: the user's own agent, loaded into the user's session", () => {
+test("the macOS plan needs no administrator: the user's own agent, loaded into the user's session", () => {
   const plan = planMacService(
     spec({ root: "/Users/operator/bakery-worker", account: "operator" }),
     "/Users/operator",
@@ -349,7 +350,7 @@ Deno.test("the macOS plan needs no administrator: the user's own agent, loaded i
   );
 });
 
-Deno.test("the changes are shown as numbered text, with the actor and the exact command or file", () => {
+test("the changes are shown as numbered text, with the actor and the exact command or file", () => {
   assertEquals(
     describeChanges(planLinuxService(spec())),
     [
@@ -372,7 +373,7 @@ Deno.test("the changes are shown as numbered text, with the actor and the exact 
   );
 });
 
-Deno.test("the service module renders text and plans changes only: no file system, no process, no sudo", async () => {
+test("the service module renders text and plans changes only: no file system, no process, no sudo", async () => {
   const source = await readFile(
     new URL("../../packages/worker-bootstrap/src/service.ts", import.meta.url),
     "utf8",
@@ -389,7 +390,7 @@ Deno.test("the service module renders text and plans changes only: no file syste
   assertFalse(/sudo/.test(code.replace(/"sudo"/g, "")));
 });
 
-Deno.test("the service account is a dedicated one: root, system accounts and systemd's own are refused wherever the spec is used", () => {
+test("the service account is a dedicated one: root, system accounts and systemd's own are refused wherever the spec is used", () => {
   for (
     const account of [
       "root",
@@ -420,7 +421,7 @@ Deno.test("the service account is a dedicated one: root, system accounts and sys
   }
 });
 
-Deno.test("the Linux account is dedicated by its name; the Mac's is the person's own and only root and system accounts are refused", () => {
+test("the Linux account is dedicated by its name; the Mac's is the person's own and only root and system accounts are refused", () => {
   for (
     const account of [
       "adm",

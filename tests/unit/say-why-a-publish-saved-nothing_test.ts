@@ -1,10 +1,11 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { publishRefusal } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
 import { publishRefusal as shownRefusal } from "../../apps/web/src/pages/task-timeline.ts";
 import { PUBLISH_REFUSAL_CODES } from "../../packages/contracts/src/publish-refusals.ts";
 import { approverStanding } from "../../apps/server/src/modules/work/task-targets.ts";
 
-Deno.test("a publish that saved nothing says why, with its own code for each reason (#442)", () => {
+test("a publish that saved nothing says why, with its own code for each reason (#442)", () => {
   assertEquals(publishRefusal("not_approved_by_person", null), {
     code: "PUBLISH_NOT_APPROVED_BY_PERSON",
     message:
@@ -27,7 +28,7 @@ Deno.test("a publish that saved nothing says why, with its own code for each rea
   });
 });
 
-Deno.test("an approver with no name is called the approver in every line that names one (#442)", () => {
+test("an approver with no name is called the approver in every line that names one (#442)", () => {
   assertEquals(
     publishRefusal("approver_inactive", null).message,
     "Nothing was published: the approver no longer has access. Start a new run, and have someone who can save documents approve it.",
@@ -42,7 +43,7 @@ Deno.test("an approver with no name is called the approver in every line that na
   );
 });
 
-Deno.test("an approver who was deactivated or removed no longer stands as an approver (#442)", () => {
+test("an approver who was deactivated or removed no longer stands as an approver (#442)", () => {
   assertEquals(approverStanding({ enabled: true, status: "active" }), "active");
   assertEquals(
     approverStanding({ enabled: true, status: "inactive" }),
@@ -55,7 +56,7 @@ Deno.test("an approver who was deactivated or removed no longer stands as an app
   );
 });
 
-Deno.test("every reason a publish saved nothing has a contract code the task page shows (#442)", () => {
+test("every reason a publish saved nothing has a contract code the task page shows (#442)", () => {
   const reasons = [
     "not_approved_by_person",
     "approver_inactive",

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import {
   canonicalJson,
@@ -57,7 +58,7 @@ function forbiddenByte(byte: number): boolean {
     (byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d);
 }
 
-Deno.test("task brief rendering is byte-stable and round-trips", () => {
+test("task brief rendering is byte-stable and round-trips", () => {
   const first = renderTaskBrief(
     input("<script>", HOSTILE_DESCRIPTION),
     binding,
@@ -83,7 +84,7 @@ Deno.test("task brief rendering is byte-stable and round-trips", () => {
   assertEquals(keys, [...keys].sort());
 });
 
-Deno.test("task brief bytes hold no tag opener, DEL or C0 control byte", () => {
+test("task brief bytes hold no tag opener, DEL or C0 control byte", () => {
   const rendered = renderTaskBrief(
     input("<!doctype html><form>", HOSTILE_DESCRIPTION),
     binding,
@@ -107,7 +108,7 @@ Deno.test("task brief bytes hold no tag opener, DEL or C0 control byte", () => {
   for (const escape of ["\\t", "\\n", "\\r"]) assert(text.includes(escape));
 });
 
-Deno.test("tag-like briefs pass the server media sniffer as safe JSON", () => {
+test("tag-like briefs pass the server media sniffer as safe JSON", () => {
   for (
     const tag of [
       "<form>",
@@ -161,7 +162,7 @@ async function assignment(): Promise<JobAssignment> {
   } as unknown as JobAssignment;
 }
 
-Deno.test("executeTaskBrief publishes once with a fenced key and returns the artifact", async () => {
+test("executeTaskBrief publishes once with a fenced key and returns the artifact", async () => {
   const value = await assignment();
   const requests: Parameters<PublishArtifact>[0][] = [];
   const outcome = await executeTaskBrief(
@@ -189,7 +190,7 @@ Deno.test("executeTaskBrief publishes once with a fenced key and returns the art
   );
 });
 
-Deno.test("executeTaskBrief rejects a returned digest that differs from the bytes", async () => {
+test("executeTaskBrief rejects a returned digest that differs from the bytes", async () => {
   const outcome = await executeTaskBrief(
     await assignment(),
     new AbortController().signal,
@@ -208,7 +209,7 @@ Deno.test("executeTaskBrief rejects a returned digest that differs from the byte
   );
 });
 
-Deno.test("executeTaskBrief yields canceled with proven termination before publishing", async () => {
+test("executeTaskBrief yields canceled with proven termination before publishing", async () => {
   const controller = new AbortController();
   controller.abort();
   let published = false;
@@ -229,7 +230,7 @@ Deno.test("executeTaskBrief yields canceled with proven termination before publi
   assertEquals(cancellation.terminationStatus, "confirmed");
 });
 
-Deno.test("executeTaskBrief faults on an invalid input instead of publishing", async () => {
+test("executeTaskBrief faults on an invalid input instead of publishing", async () => {
   const value = await assignment();
   (value.input as Record<string, unknown>).brief = { title: "" };
   const outcome = await executeTaskBrief(
@@ -244,7 +245,7 @@ Deno.test("executeTaskBrief faults on an invalid input instead of publishing", a
   );
 });
 
-Deno.test("executeTaskBrief propagates a publish failure to the supervisor", async () => {
+test("executeTaskBrief propagates a publish failure to the supervisor", async () => {
   await assertRejects(
     async () =>
       await executeTaskBrief(
@@ -257,7 +258,7 @@ Deno.test("executeTaskBrief propagates a publish failure to the supervisor", asy
   );
 });
 
-Deno.test("publish failures map to canceled, a retryable fault, or propagate", () => {
+test("publish failures map to canceled, a retryable fault, or propagate", () => {
   const live = new AbortController().signal;
   const aborted = AbortSignal.abort();
   assertEquals(
@@ -292,12 +293,12 @@ Deno.test("publish failures map to canceled, a retryable fault, or propagate", (
   }
 });
 
-Deno.test("brief artifact names are unique per job and fence", () => {
+test("brief artifact names are unique per job and fence", () => {
   assertEquals(taskBriefArtifactName("j", "3"), "task-brief-j-3.json");
   assert(taskBriefArtifactName("j", "1") !== taskBriefArtifactName("j", "3"));
 });
 
-Deno.test("task brief renders the approved plan and stays byte-stable", () => {
+test("task brief renders the approved plan and stays byte-stable", () => {
   const withPlan = {
     brief: {
       title: "t",
@@ -328,7 +329,7 @@ const repositoryFreeInput = {
   brief: { title: "Brief", description: "Write a post.", taskType: "feature" },
 };
 
-Deno.test("a brief without a repository is a valid task.brief input and renders without repository fields (#442)", () => {
+test("a brief without a repository is a valid task.brief input and renders without repository fields (#442)", () => {
   assert(
     registeredWorkerActionInputSchema("task.brief").safeParse(
       repositoryFreeInput,
@@ -345,7 +346,7 @@ Deno.test("a brief without a repository is a valid task.brief input and renders 
   });
 });
 
-Deno.test("a repository-free brief reaches the worker and is published once (#442)", async () => {
+test("a repository-free brief reaches the worker and is published once (#442)", async () => {
   const value = {
     jobId: crypto.randomUUID(),
     attemptId: crypto.randomUUID(),
@@ -376,7 +377,7 @@ Deno.test("a repository-free brief reaches the worker and is published once (#44
   );
 });
 
-Deno.test("a brief that names a repository without its profile, or a profile without a repository, is refused (#442)", async () => {
+test("a brief that names a repository without its profile, or a profile without a repository, is refused (#442)", async () => {
   const bound = await assignment();
   delete (bound.input as Record<string, unknown>).repositoryProfile;
   const unbound = await assignment();

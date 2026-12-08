@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   createDraftIsolation,
   DraftIsolationError,
@@ -18,7 +19,7 @@ const outOfRange = (options: {
     DraftIsolationError,
   );
 
-Deno.test("a backstop above the launcher's range is a named config error (#271)", () => {
+test("a backstop above the launcher's range is a named config error (#271)", () => {
   // Both budgets plus a second of slack: 20 s + 20 s + 1 s = 41 s.
   const error = outOfRange({
     startupDeadlineMs: 20_000,
@@ -28,7 +29,7 @@ Deno.test("a backstop above the launcher's range is a named config error (#271)"
   assertEquals(error.message, "SYSTEMD_BACKSTOP_OUT_OF_RANGE");
 });
 
-Deno.test("the largest backstop the launcher accepts is allowed (#271)", () => {
+test("the largest backstop the launcher accepts is allowed (#271)", () => {
   // ceil((14 + 15) / 1) + 1 = 30 exactly, which systemd accepts.
   const isolation = createDraftIsolation({
     startupDeadlineMs: 14_000,
@@ -37,7 +38,7 @@ Deno.test("the largest backstop the launcher accepts is allowed (#271)", () => {
   assertEquals(typeof isolation.initialize, "function");
 });
 
-Deno.test("one second past the range is refused (#271)", () => {
+test("one second past the range is refused (#271)", () => {
   // ceil((14 + 16) / 1) + 1 = 31.
   const error = outOfRange({
     startupDeadlineMs: 14_000,
@@ -46,7 +47,7 @@ Deno.test("one second past the range is refused (#271)", () => {
   assertEquals(error.message, "SYSTEMD_BACKSTOP_OUT_OF_RANGE");
 });
 
-Deno.test("the defaults stay inside the range (#271)", () => {
+test("the defaults stay inside the range (#271)", () => {
   // The built-in budgets make a small backstop; what matters is that the check
   // does not fire for them, so an ordinary isolation still builds.
   const isolation = createDraftIsolation({});

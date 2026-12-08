@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type ActionContext,
   type ActionDefinition,
@@ -86,14 +87,14 @@ const sessionOnlyRefusal = async (
   return reached ? null : "not-reached";
 };
 
-Deno.test("a session-only action dispatched with an MCP principal is refused (#287)", async () => {
+test("a session-only action dispatched with an MCP principal is refused (#287)", async () => {
   assertEquals(
     await sessionOnlyRefusal(context({ transport: "mcp" })),
     "SESSION_REQUIRED",
   );
 });
 
-Deno.test("the rule asks for a session, so anything without one is refused (#287)", async () => {
+test("the rule asks for a session, so anything without one is refused (#287)", async () => {
   // A browser session is the only thing that satisfies a session-only action;
   // every other arrival shape lacks a session id and is refused before any work.
   for (
@@ -118,7 +119,7 @@ Deno.test("the rule asks for a session, so anything without one is refused (#287
   }
 });
 
-Deno.test("a real browser session is allowed through, and reaches its work (#287)", async () => {
+test("a real browser session is allowed through, and reaches its work (#287)", async () => {
   const runner = new PostgresAuthorityRunner(untouchedDatabase());
   const error = await runner.run(
     action(true),
@@ -134,7 +135,7 @@ Deno.test("a real browser session is allowed through, and reaches its work (#287
   );
 });
 
-Deno.test("a bearer token is still refused for a session-only action (#287)", async () => {
+test("a bearer token is still refused for a session-only action (#287)", async () => {
   assertEquals(
     await sessionOnlyRefusal(context({
       transport: "http",
@@ -148,7 +149,7 @@ Deno.test("a bearer token is still refused for a session-only action (#287)", as
   );
 });
 
-Deno.test("an action that is not session-only is not refused on either transport (#287)", async () => {
+test("an action that is not session-only is not refused on either transport (#287)", async () => {
   const runner = new PostgresAuthorityRunner(untouchedDatabase());
   for (const transport of ["http", "mcp"] as const) {
     const error = await runner.run(

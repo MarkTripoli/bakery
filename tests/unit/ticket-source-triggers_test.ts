@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   defaultTicketSourcePolicy,
@@ -15,7 +16,7 @@ const withStatuses: TicketSourcePolicy = {
   readiness: { requireAcceptanceCriteria: true, statuses: ["open"] },
 };
 
-Deno.test("a source may name statuses only on a provider that declares the status trigger (#407)", () => {
+test("a source may name statuses only on a provider that declares the status trigger (#407)", () => {
   assertEquals(ticketTriggersOf("github"), ["label", "status"]);
   assertEquals(ticketTriggersOf("linear"), ["label", "status"]);
   assertEquals(ticketTriggersOf("unknown-tracker"), ["label"]);
@@ -33,7 +34,7 @@ Deno.test("a source may name statuses only on a provider that declares the statu
   );
 });
 
-Deno.test("a tracker without code takes a done blocker, a code host needs a merged change (#407)", () => {
+test("a tracker without code takes a done blocker, a code host needs a merged change (#407)", () => {
   assertEquals(ticketBlockerRuleOf("github"), "merged_change");
   assertEquals(ticketBlockerRuleOf("linear"), "done_status");
   assertEquals(ticketBlockerRuleOf("slack"), "merged_change");

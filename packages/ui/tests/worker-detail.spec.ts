@@ -26,7 +26,7 @@ async function expectCompactArtworkHeight(preview: Locator, zoom: number) {
     ).size;
   });
   expect(lines).toBeGreaterThan(0);
-  expect((await preview.boundingBox())?.height).toBe((18 + 20 * lines) * zoom);
+  expect((await preview.boundingBox())?.height).toBe((18 + 18 * lines) * zoom);
   return lines;
 }
 
@@ -165,8 +165,8 @@ for (const item of cases) {
       if (compact) {
         for (
           const [property, value] of Object.entries({
-            "min-height": "36px",
-            "line-height": "20px",
+            "min-height": "34px",
+            "line-height": "18px",
             "padding-top": "8px",
             "padding-bottom": "8px",
             "padding-left": "14px",
@@ -224,7 +224,7 @@ for (const item of cases) {
   });
 }
 
-for (const forcedHeight of [36, 58]) {
+for (const forcedHeight of [34, 54]) {
   test(`compact artwork physical lines reject forced ${forcedHeight}px height`, async ({ page }) => {
     const item = cases.find((candidate) =>
       candidate.id === "wr.detail.worstcase.rtl"

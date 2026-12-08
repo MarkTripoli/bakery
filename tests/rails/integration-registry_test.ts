@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { ProviderIdentity } from "../../apps/server/src/modules/integrations/registry.ts";
 import {
   deployedGateIds,
@@ -36,12 +37,12 @@ import { computeManifestDigest } from "../../apps/server/src/modules/catalog/int
  * 4. all three ids for one provider resolve to each other.
  */
 
-Deno.test("basis 1: the shipped registry is internally consistent", () => {
+test("basis 1: the shipped registry is internally consistent", () => {
   assertEquals(providerIdentityDefects(), []);
   assertEquals(deployedIntegrationsDefects(), []);
 });
 
-Deno.test("basis 2: every registered identity has a definition or a provider package", () => {
+test("basis 2: every registered identity has a definition or a provider package", () => {
   // An identity with neither is routed to and then found missing, which reads to a
   // caller as a provider that does not exist.
   //
@@ -64,7 +65,7 @@ Deno.test("basis 2: every registered identity has a definition or a provider pac
   }
 });
 
-Deno.test("basis 3: every deployed definition has a registry identity", () => {
+test("basis 3: every deployed definition has a registry identity", () => {
   // The other direction: a definition with no identity has no slug and no UUID, so a
   // connection cannot name it.
   //
@@ -95,7 +96,7 @@ Deno.test("basis 3: every deployed definition has a registry identity", () => {
   }
 });
 
-Deno.test("basis 4: all three ids for one provider resolve to each other", () => {
+test("basis 4: all three ids for one provider resolve to each other", () => {
   for (const identity of PROVIDER_IDENTITIES) {
     assertEquals(identityForSlug(identity.slug), identity);
     assertEquals(identityForGateId(identity.gateId), identity);
@@ -111,7 +112,7 @@ Deno.test("basis 4: all three ids for one provider resolve to each other", () =>
   );
 });
 
-Deno.test("the connection writer reads the registry rather than repeating it", () => {
+test("the connection writer reads the registry rather than repeating it", () => {
   // These were literals in integrations/postgres.ts. Asserting the values agree is
   // the observable half; the import is what makes it a derivation.
   assertEquals(GITHUB_PROVIDER_IDENTITY.slug, "github");
@@ -121,7 +122,7 @@ Deno.test("the connection writer reads the registry rather than repeating it", (
   );
 });
 
-Deno.test("a lookup by an unknown slug or gate id is undefined, not a throw", () => {
+test("a lookup by an unknown slug or gate id is undefined, not a throw", () => {
   // A slug arriving from a request is expected hostile input: the caller decides
   // whether that is a 404 or a refusal, and an exception would make it a 500.
   assertEquals(identityForSlug("nope"), undefined);
@@ -135,7 +136,7 @@ Deno.test("a lookup by an unknown slug or gate id is undefined, not a throw", ()
   assertEquals(identityForSlug("__proto__"), undefined);
 });
 
-Deno.test("a duplicated slug, gate id or UUID is a defect", () => {
+test("a duplicated slug, gate id or UUID is a defect", () => {
   const one = {
     gateId: "bakery.one" as const,
     slug: "one",
@@ -159,7 +160,7 @@ Deno.test("a duplicated slug, gate id or UUID is a defect", () => {
   }
 });
 
-Deno.test("a gate id that disagrees with its slug is a defect", () => {
+test("a gate id that disagrees with its slug is a defect", () => {
   // The route table trusts the id; connections trust the slug. A mismatch means a
   // delivery is routed to one provider and looked up under another name.
   assert(
@@ -171,7 +172,7 @@ Deno.test("a gate id that disagrees with its slug is a defect", () => {
   );
 });
 
-Deno.test("a malformed slug or UUID is a defect", () => {
+test("a malformed slug or UUID is a defect", () => {
   assert(
     providerIdentityDefects([{
       gateId: "bakery.Bad",
@@ -188,7 +189,7 @@ Deno.test("a malformed slug or UUID is a defect", () => {
   );
 });
 
-Deno.test("the deployed list is ordered by the registry, not by the literal", () => {
+test("the deployed list is ordered by the registry, not by the literal", () => {
   // Both tiers, in registry order: the deployed set has one ordering rule and it is
   // the one the registry states, not the order either list happens to be written in.
   assertEquals(
@@ -202,7 +203,7 @@ Deno.test("the deployed list is ordered by the registry, not by the literal", ()
   assertEquals(deployedProviderSlugs(), ["github", "linear", "slack"]);
 });
 
-Deno.test("a deployed manifest refuses mutation all the way down", () => {
+test("a deployed manifest refuses mutation all the way down", () => {
   // `Object.freeze` is shallow, so freezing the list alone left `manifest.id`
   // writable at runtime while the type said `readonly`. A provider's manifest
   // decides what the provider is; nothing downstream may rewrite it.
@@ -235,7 +236,7 @@ Deno.test("a deployed manifest refuses mutation all the way down", () => {
   }
 });
 
-Deno.test("the registry and the deployed list are frozen", () => {
+test("the registry and the deployed list are frozen", () => {
   // A caller must not be able to add a provider at runtime: "which providers does
   // this build have" has to be answerable by reading a file.
   assert(Object.isFrozen(PROVIDER_IDENTITIES));
@@ -243,7 +244,7 @@ Deno.test("the registry and the deployed list are frozen", () => {
   assert(Object.isFrozen(deployedIntegrations));
 });
 
-Deno.test("basis 5: every deployed definition still converts to JSON Schema", () => {
+test("basis 5: every deployed definition still converts to JSON Schema", () => {
   // `computeManifestDigest` converts each handler's input and output, and
   // `activateDeployedIntegrations` runs it while `createApp` starts. Freezing a
   // zod schema before its first conversion makes `z.toJSONSchema` throw the opaque

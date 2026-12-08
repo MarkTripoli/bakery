@@ -6,6 +6,7 @@ import {
 } from "../../../apps/server/src/platform/database.ts";
 import type { Client } from "../../e2e/helpers/durable-core/artifact-client.ts";
 import type { DurableCoreStack } from "../durable-core/stack.ts";
+import { until } from "../durable-core/preset-stack.ts";
 import {
   openRepositoryInspectionHarness,
   readInspectionAssignment,
@@ -178,15 +179,21 @@ export async function publishCheckWorkflow(
     { body: { slug, name: slug, description: "Runs the proof checks." } },
   );
   const definition = {
-    kind: "fixed",
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: slug,
+    inputs: { repositoryId: { type: "uuid", required: true } },
     steps: [{
-      id: "check",
-      uses: "quality.check",
-      with: {
-        repositoryId: "$task.repositoryId",
-        revision: headSha,
-        checks: PROOF_COMMANDS.map(({ id }) => id),
-      },
+      id: "flow",
+      steps: [{
+        id: "check",
+        uses: "quality.check",
+        with: {
+          repositoryId: "$input.repositoryId",
+          revision: headSha,
+          checks: PROOF_COMMANDS.map(({ id }) => id),
+        },
+      }],
     }],
   };
   const draft = await callJson<{ id: string }>(
@@ -262,17 +269,24 @@ export async function startCheckRun(
         workflowId,
         executionMode: "repository",
         repositoryProfileId: repository.profileId,
+        inputs: { repositoryId: repository.repositoryId },
       },
     },
   );
-  const steps = await stack.psql<{ id: string; step_key: string }>(
-    `select id, step_key from bakery.run_steps
-      where organization_id = $1 and run_id = $2`,
-    [producer.organizationId, run.id],
+  const stepId = await until(
+    "the engine appended the check step",
+    150_000,
+    async () => {
+      const steps = await stack.psql<{ id: string }>(
+        `select id from bakery.run_steps
+          where organization_id = $1 and run_id = $2
+            and step_key = 'flow.check'`,
+        [producer.organizationId, run.id],
+      );
+      return steps[0]?.id;
+    },
   );
-  const step = steps.find(({ step_key }) => step_key === "check");
-  assert(step, "the check step was not created");
-  return { taskId: task.id, runId: run.id, stepId: step.id };
+  return { taskId: task.id, runId: run.id, stepId };
 }
 
 export type { PgDatabase };

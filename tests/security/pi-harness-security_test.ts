@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { SYNTHETIC_PI_AUTH } from "../helpers/harness-auth.ts";
 import { nativeCaptureFixture } from "../helpers/harness-conformance.ts";
 import {
@@ -17,10 +17,7 @@ import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts"
 import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { makeTempDir } from "../helpers/temp.ts";
 import { execFileSync } from "node:child_process";
-const RUN_PERMISSIONS = {
-  sanitizeResources: false,
-  sanitizeOps: false,
-} as const;
+import { test } from "node:test";
 const SESSION_ID = "00000000-0000-4000-8000-000000000012";
 const SECRET = "pi-secret-must-not-be-an-environment-value";
 const AUTH_BYTES = JSON.stringify({ anthropic: { key: SECRET } });
@@ -200,189 +197,165 @@ async function waitForFileText(path: string, text: string): Promise<void> {
   throw new Error(`TEST_FILE_TEXT_TIMEOUT:${text}`);
 }
 
-Deno.test({
-  name:
-    "Pi re-homes auth/session state, clears stale attempts, and never exports auth bytes",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-security-");
-    const source = `${scratch.dir}/operator-pi-agent`;
-    await mkdir(source, { recursive: true, mode: 0o700 });
-    await writeFile(`${source}/auth.json`, AUTH_BYTES);
-    const fake = await fakePi(scratch.dir, {});
-    const stateDir = `${scratch.dir}/worker-state`;
-    await mkdir(`${stateDir}/pi-harness/stale`, { recursive: true });
-    await writeFile(`${stateDir}/pi-harness/stale/old-secret`, SECRET);
-    const value = await assignment(scratch.dir);
+test("Pi re-homes auth/session state, clears stale attempts, and never exports auth bytes", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-security-");
+  const source = `${scratch.dir}/operator-pi-agent`;
+  await mkdir(source, { recursive: true, mode: 0o700 });
+  await writeFile(`${source}/auth.json`, AUTH_BYTES);
+  const fake = await fakePi(scratch.dir, {});
+  const stateDir = `${scratch.dir}/worker-state`;
+  await mkdir(`${stateDir}/pi-harness/stale`, { recursive: true });
+  await writeFile(`${stateDir}/pi-harness/stale/old-secret`, SECRET);
+  const value = await assignment(scratch.dir);
 
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      stateDir,
-      source,
-    ).execute(value, new AbortController().signal);
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    stateDir,
+    source,
+  ).execute(value, new AbortController().signal);
 
-    assertEquals(outcome.status, "completed");
-    assertEquals(await readFile(fake.authPath, "utf8"), AUTH_BYTES);
-    const childEnv = await readFile(fake.envPath, "utf8");
-    assert(!childEnv.includes(SECRET));
-    assert(childEnv.includes("PI_CODING_AGENT_DIR="));
-    // The child never inherits the operator HOME (#418).
-    assert(
-      childEnv.includes(
-        `HOME=${stateDir}/pi-harness/${value.attemptId}/home\n`,
-      ),
-    );
-    await assertRejects(() => stat(`${stateDir}/pi-harness/stale`));
-    await assertRejects(() =>
-      stat(`${stateDir}/pi-harness/${value.attemptId}`)
-    );
-  },
+  assertEquals(outcome.status, "completed");
+  assertEquals(await readFile(fake.authPath, "utf8"), AUTH_BYTES);
+  const childEnv = await readFile(fake.envPath, "utf8");
+  assert(!childEnv.includes(SECRET));
+  assert(childEnv.includes("PI_CODING_AGENT_DIR="));
+  // The child never inherits the operator HOME (#418).
+  assert(
+    childEnv.includes(
+      `HOME=${stateDir}/pi-harness/${value.attemptId}/home\n`,
+    ),
+  );
+  await assertRejects(() => stat(`${stateDir}/pi-harness/stale`));
+  await assertRejects(() => stat(`${stateDir}/pi-harness/${value.attemptId}`));
 });
 
-Deno.test({
-  name: "Pi with a missing auth source directory fails closed before spawn",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-auth-nodir-");
-    const fake = await fakePi(scratch.dir, {});
-    const before = execFileSync("git", ["rev-parse", "HEAD"], {
+test("Pi with a missing auth source directory fails closed before spawn", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-auth-nodir-");
+  const fake = await fakePi(scratch.dir, {});
+  const before = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: scratch.dir,
+    encoding: "utf8",
+  });
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    `${scratch.dir}/does-not-exist`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  const fault = outcomeResult(outcome).fault as Record<string, unknown>;
+  assertEquals(fault.code, "PI_HARNESS_CREDENTIAL_UNAVAILABLE");
+  assertEquals(fault.status, 503);
+  assertEquals(fault.retryable, false);
+  // The child never launched: it would have written its env dump.
+  await assertRejects(() => stat(fake.envPath));
+  assertEquals(
+    execFileSync("git", ["rev-parse", "HEAD"], {
       cwd: scratch.dir,
       encoding: "utf8",
-    });
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      `${scratch.dir}/does-not-exist`,
-    ).execute(await assignment(scratch.dir), new AbortController().signal);
-
-    assertEquals(outcome.status, "failed");
-    if (outcome.status !== "failed") throw new Error("unreachable");
-    const fault = outcomeResult(outcome).fault as Record<string, unknown>;
-    assertEquals(fault.code, "PI_HARNESS_CREDENTIAL_UNAVAILABLE");
-    assertEquals(fault.status, 503);
-    assertEquals(fault.retryable, false);
-    // The child never launched: it would have written its env dump.
-    await assertRejects(() => stat(fake.envPath));
-    assertEquals(
-      execFileSync("git", ["rev-parse", "HEAD"], {
-        cwd: scratch.dir,
-        encoding: "utf8",
-      }),
-      before,
-    );
-  },
+    }),
+    before,
+  );
 });
 
-Deno.test({
-  name: "Pi rejects a configured auth source that lacks auth.json",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-auth-missing-");
-    const source = `${scratch.dir}/operator-pi-agent`;
-    await mkdir(source, { recursive: true, mode: 0o700 });
-    const fake = await fakePi(scratch.dir, {});
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      source,
-    ).execute(await assignment(scratch.dir), new AbortController().signal);
+test("Pi rejects a configured auth source that lacks auth.json", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-auth-missing-");
+  const source = `${scratch.dir}/operator-pi-agent`;
+  await mkdir(source, { recursive: true, mode: 0o700 });
+  const fake = await fakePi(scratch.dir, {});
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    source,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
 
-    assertEquals(outcome.status, "failed");
-    if (outcome.status !== "failed") throw new Error("unreachable");
-    assertEquals(
-      (outcomeResult(outcome).fault as Record<string, unknown>).code,
-      "PI_HARNESS_CREDENTIAL_UNAVAILABLE",
-    );
-    assertEquals(
-      (outcomeResult(outcome).fault as Record<string, unknown>).retryable,
-      false,
-    );
-  },
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcomeResult(outcome).fault as Record<string, unknown>).code,
+    "PI_HARNESS_CREDENTIAL_UNAVAILABLE",
+  );
+  assertEquals(
+    (outcomeResult(outcome).fault as Record<string, unknown>).retryable,
+    false,
+  );
 });
 
-Deno.test({
-  name:
-    "Pi timeout uses bounded teardown and the shared process-group kill fallback",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-timeout-");
-    const source = `${scratch.dir}/operator-pi-agent`;
-    await mkdir(source, { recursive: true, mode: 0o700 });
-    await writeFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
-    const fake = await fakePi(scratch.dir, { hang: true });
-    const outcome = await executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      source,
-      1_000,
-    ).execute(await assignment(scratch.dir), new AbortController().signal);
+test("Pi timeout uses bounded teardown and the shared process-group kill fallback", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-timeout-");
+  const source = `${scratch.dir}/operator-pi-agent`;
+  await mkdir(source, { recursive: true, mode: 0o700 });
+  await writeFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
+  const fake = await fakePi(scratch.dir, { hang: true });
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    source,
+    1_000,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
 
-    assertEquals(outcome.status, "failed");
-    if (outcome.status !== "failed") throw new Error("unreachable");
-    assertEquals(
-      (outcomeResult(outcome).fault as Record<string, unknown>).code,
-      "PI_HARNESS_TIMEOUT",
-    );
-    assertEquals(
-      (outcomeResult(outcome).fault as Record<string, unknown>).retryable,
-      true,
-    );
-    const commands = await readFile(fake.commandPath, "utf8");
-    const clearQueue = commands.indexOf('"type":"clear_queue"');
-    const abort = commands.indexOf('"type":"abort"');
-    assert(clearQueue >= 0 && abort > clearQueue);
-    assertEquals(await harnessProcessesAlive(fake.executable), []);
-  },
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcomeResult(outcome).fault as Record<string, unknown>).code,
+    "PI_HARNESS_TIMEOUT",
+  );
+  assertEquals(
+    (outcomeResult(outcome).fault as Record<string, unknown>).retryable,
+    true,
+  );
+  const commands = await readFile(fake.commandPath, "utf8");
+  const clearQueue = commands.indexOf('"type":"clear_queue"');
+  const abort = commands.indexOf('"type":"abort"');
+  assert(clearQueue >= 0 && abort > clearQueue);
+  assertEquals(await harnessProcessesAlive(fake.executable), []);
 });
 
-Deno.test({
-  name: "Pi rejects controls once cancellation teardown begins",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const scratch = await prepareScratchRepository("bakery-pi-cancel-race-");
-    const source = `${scratch.dir}/operator-pi-agent`;
-    await mkdir(source, { recursive: true, mode: 0o700 });
-    await writeFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
-    const fake = await fakePi(scratch.dir, { hang: true });
-    let control: PiHarnessControl | undefined;
-    const executor = executorFor(
-      scratch.dir,
-      fake.executable,
-      `${scratch.dir}/worker-state`,
-      source,
-      5_000,
-      (value) => {
-        control = value;
-      },
-    );
-    const controller = new AbortController();
-    const execution = executor.execute(
-      await assignment(scratch.dir),
-      controller.signal,
-    );
-    await waitForFileText(fake.commandPath, '"type":"prompt"');
-    controller.abort();
-    assert(control !== undefined);
-    assertEquals(
-      await control!.send("steer_message", "after-cancel", "must not queue"),
-      "rejected",
-    );
-    const outcome = await execution;
-    assertEquals(outcome.status, "canceled");
-    const commands = await readFile(fake.commandPath, "utf8");
-    const clearQueue = commands.indexOf('"type":"clear_queue"');
-    const abort = commands.indexOf('"type":"abort"');
-    assert(clearQueue >= 0 && abort > clearQueue);
-    assert(!commands.includes('"id":"after-cancel"'));
-    assertEquals(await harnessProcessesAlive(fake.executable), []);
-  },
+test("Pi rejects controls once cancellation teardown begins", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-cancel-race-");
+  const source = `${scratch.dir}/operator-pi-agent`;
+  await mkdir(source, { recursive: true, mode: 0o700 });
+  await writeFile(`${source}/auth.json`, SYNTHETIC_PI_AUTH);
+  const fake = await fakePi(scratch.dir, { hang: true });
+  let control: PiHarnessControl | undefined;
+  const executor = executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    source,
+    5_000,
+    (value) => {
+      control = value;
+    },
+  );
+  const controller = new AbortController();
+  const execution = executor.execute(
+    await assignment(scratch.dir),
+    controller.signal,
+  );
+  await waitForFileText(fake.commandPath, '"type":"prompt"');
+  controller.abort();
+  assert(control !== undefined);
+  assertEquals(
+    await control!.send("steer_message", "after-cancel", "must not queue"),
+    "rejected",
+  );
+  const outcome = await execution;
+  assertEquals(outcome.status, "canceled");
+  const commands = await readFile(fake.commandPath, "utf8");
+  const clearQueue = commands.indexOf('"type":"clear_queue"');
+  const abort = commands.indexOf('"type":"abort"');
+  assert(clearQueue >= 0 && abort > clearQueue);
+  assert(!commands.includes('"id":"after-cancel"'));
+  assertEquals(await harnessProcessesAlive(fake.executable), []);
 });
 
-Deno.test("Pi rejects traversal attempt identifiers before spawning a child", async () => {
+test("Pi rejects traversal attempt identifiers before spawning a child", async () => {
   const scratch = await prepareScratchRepository("bakery-pi-attempt-");
   const source = `${scratch.dir}/operator-pi-agent`;
   await mkdir(source, { recursive: true, mode: 0o700 });
@@ -413,98 +386,93 @@ Deno.test("Pi rejects traversal attempt identifiers before spawning a child", as
   }
 });
 
-Deno.test({
-  name:
-    "Pi OAuth token in output is stored as [REDACTED] and in a patch fails closed (#430)",
-  ...RUN_PERMISSIONS,
-  fn: async () => {
-    const access = `pi-SYNTHETIC-access-${crypto.randomUUID()}`;
-    const refresh = `pi-SYNTHETIC-refresh-${crypto.randomUUID()}`;
-    const source = await makeTempDir({ prefix: "bakery-pi-oauth-src-" });
-    try {
-      await writeFile(
-        `${source}/auth.json`,
-        JSON.stringify({ anthropic: { type: "oauth", access, refresh } }),
+test("Pi OAuth token in output is stored as [REDACTED] and in a patch fails closed (#430)", async () => {
+  const access = `pi-SYNTHETIC-access-${crypto.randomUUID()}`;
+  const refresh = `pi-SYNTHETIC-refresh-${crypto.randomUUID()}`;
+  const source = await makeTempDir({ prefix: "bakery-pi-oauth-src-" });
+  try {
+    await writeFile(
+      `${source}/auth.json`,
+      JSON.stringify({ anthropic: { type: "oauth", access, refresh } }),
+    );
+    // Output: the child echoes both tokens; the capture stores [REDACTED].
+    {
+      const scratch = await prepareScratchRepository("bakery-pi-oauth-out-");
+      const fake = await fakePi(scratch.dir, {
+        echo: `${access} ${refresh}`,
+      });
+      const publications = { count: 0 };
+      const executor = createPiHarnessExecutor({
+        publishFor: () => async (request) => {
+          publications.count++;
+          return {
+            artifactId: crypto.randomUUID(),
+            versionId: crypto.randomUUID(),
+            sha256: await sha256Hex(request.bytes),
+          };
+        },
+        repositoryFor: () => scratch.dir,
+        piExecutable: fake.executable,
+        piAgentSourceDir: source,
+        stateDir: `${scratch.dir}/worker-state`,
+        timeLimitMs: 5_000,
+        capabilities: [],
+      });
+      const value = await assignment(scratch.dir);
+      const credentialSecrets = await executor.credentialRedactionSecrets!(
+        value,
       );
-      // Output: the child echoes both tokens; the capture stores [REDACTED].
-      {
-        const scratch = await prepareScratchRepository("bakery-pi-oauth-out-");
-        const fake = await fakePi(scratch.dir, {
-          echo: `${access} ${refresh}`,
-        });
-        const publications = { count: 0 };
-        const executor = createPiHarnessExecutor({
-          publishFor: () => async (request) => {
-            publications.count++;
-            return {
-              artifactId: crypto.randomUUID(),
-              versionId: crypto.randomUUID(),
-              sha256: await sha256Hex(request.bytes),
-            };
-          },
-          repositoryFor: () => scratch.dir,
-          piExecutable: fake.executable,
-          piAgentSourceDir: source,
-          stateDir: `${scratch.dir}/worker-state`,
-          timeLimitMs: 5_000,
-          capabilities: [],
-        });
-        const value = await assignment(scratch.dir);
-        const credentialSecrets = await executor.credentialRedactionSecrets!(
+      assertEquals([...credentialSecrets].sort(), [access, refresh].sort());
+      const fixture = await nativeCaptureFixture(
+        value,
+        [],
+        credentialSecrets,
+      );
+      try {
+        await executor.execute(
           value,
+          new AbortController().signal,
+          fixture.capture,
         );
-        assertEquals([...credentialSecrets].sort(), [access, refresh].sort());
-        const fixture = await nativeCaptureFixture(
-          value,
-          [],
-          credentialSecrets,
-        );
-        try {
-          await executor.execute(
-            value,
-            new AbortController().signal,
-            fixture.capture,
-          );
-          await fixture.capture.finish();
-          const stored = JSON.stringify(fixture.spool.records());
-          assert(!stored.includes(access) && !stored.includes(refresh));
-          assert(stored.includes("[REDACTED]"));
-        } finally {
-          await rm(fixture.directory, { recursive: true });
-        }
+        await fixture.capture.finish();
+        const stored = JSON.stringify(fixture.spool.records());
+        assert(!stored.includes(access) && !stored.includes(refresh));
+        assert(stored.includes("[REDACTED]"));
+      } finally {
+        await rm(fixture.directory, { recursive: true });
       }
-      // Patch: a token written into the patch is never published.
-      {
-        const scratch = await prepareScratchRepository(
-          "bakery-pi-oauth-patch-",
-        );
-        const fake = await fakePi(scratch.dir, { writeToPatch: access });
-        const publications = { count: 0 };
-        const outcome = await createPiHarnessExecutor({
-          publishFor: () => async (request) => {
-            publications.count++;
-            return {
-              artifactId: crypto.randomUUID(),
-              versionId: crypto.randomUUID(),
-              sha256: await sha256Hex(request.bytes),
-            };
-          },
-          repositoryFor: () => scratch.dir,
-          piExecutable: fake.executable,
-          piAgentSourceDir: source,
-          stateDir: `${scratch.dir}/worker-state`,
-          timeLimitMs: 5_000,
-          capabilities: [],
-        }).execute(await assignment(scratch.dir), new AbortController().signal);
-        assertEquals(outcome.status, "failed");
-        assertEquals(
-          (outcomeResult(outcome).fault as Record<string, unknown>).code,
-          "PI_HARNESS_PATCH_SECRET_DETECTED",
-        );
-        assertEquals(publications.count, 0);
-      }
-    } finally {
-      await rm(source, { recursive: true });
     }
-  },
+    // Patch: a token written into the patch is never published.
+    {
+      const scratch = await prepareScratchRepository(
+        "bakery-pi-oauth-patch-",
+      );
+      const fake = await fakePi(scratch.dir, { writeToPatch: access });
+      const publications = { count: 0 };
+      const outcome = await createPiHarnessExecutor({
+        publishFor: () => async (request) => {
+          publications.count++;
+          return {
+            artifactId: crypto.randomUUID(),
+            versionId: crypto.randomUUID(),
+            sha256: await sha256Hex(request.bytes),
+          };
+        },
+        repositoryFor: () => scratch.dir,
+        piExecutable: fake.executable,
+        piAgentSourceDir: source,
+        stateDir: `${scratch.dir}/worker-state`,
+        timeLimitMs: 5_000,
+        capabilities: [],
+      }).execute(await assignment(scratch.dir), new AbortController().signal);
+      assertEquals(outcome.status, "failed");
+      assertEquals(
+        (outcomeResult(outcome).fault as Record<string, unknown>).code,
+        "PI_HARNESS_PATCH_SECRET_DETECTED",
+      );
+      assertEquals(publications.count, 0);
+    }
+  } finally {
+    await rm(source, { recursive: true });
+  }
 });

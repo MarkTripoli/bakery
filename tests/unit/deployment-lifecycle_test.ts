@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   canMove,
   DEPLOYMENT_STATUSES,
@@ -9,7 +10,7 @@ import {
   SERVING_STATUSES,
 } from "../../apps/server/src/modules/delivery/deployment-states.ts";
 
-Deno.test("a deployment moves along the adapter lifecycle and nowhere else (#43)", () => {
+test("a deployment moves along the adapter lifecycle and nowhere else (#43)", () => {
   const allowed: Record<string, string[]> = {
     queued: ["deploying", "failed", "unknown"],
     deploying: ["verifying", "failed", "unknown"],
@@ -37,7 +38,7 @@ Deno.test("a deployment moves along the adapter lifecycle and nowhere else (#43)
   assertFalse(canMove("rolled_back", "rolling_back"));
 });
 
-Deno.test("an unknown outcome is settled by what a read says, and a person cannot move it (#43)", () => {
+test("an unknown outcome is settled by what a read says, and a person cannot move it (#43)", () => {
   // Every real outcome is reachable from unknown; another unknown is not.
   for (const settled of DEPLOYMENT_STATUSES) {
     assertEquals(
@@ -53,7 +54,7 @@ Deno.test("an unknown outcome is settled by what a read says, and a person canno
   assertFalse(ROLLBACK_SOURCE_STATUSES.includes("unknown"));
 });
 
-Deno.test("what is in flight, what serves and what can be rolled back are distinct (#43)", () => {
+test("what is in flight, what serves and what can be rolled back are distinct (#43)", () => {
   assertEquals(
     [...IN_FLIGHT_STATUSES].sort(),
     ["deploying", "queued", "rolling_back", "unknown", "verifying"],

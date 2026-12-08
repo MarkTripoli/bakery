@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import { BackupImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
@@ -91,7 +92,7 @@ async function refusal(
   return "not-refused";
 }
 
-Deno.test("the backup actions that change state are session-only", () => {
+test("the backup actions that change state are session-only", () => {
   for (const name of SESSION_ONLY_ACTIONS) {
     assertEquals(registry().get(name).policy.sessionOnly, true, name);
   }
@@ -101,7 +102,7 @@ Deno.test("the backup actions that change state are session-only", () => {
   }
 });
 
-Deno.test("an MCP caller is refused every such action, before any work", async () => {
+test("an MCP caller is refused every such action, before any work", async () => {
   for (const name of SESSION_ONLY_ACTIONS) {
     assertEquals(
       await refusal(name, context({ transport: "mcp" })),
@@ -111,7 +112,7 @@ Deno.test("an MCP caller is refused every such action, before any work", async (
   }
 });
 
-Deno.test("an access token is refused every such action, before any work", async () => {
+test("an access token is refused every such action, before any work", async () => {
   const accessToken = {
     id: "00000000-0000-4000-8000-0000000000dd",
     organizationId: ORGANIZATION_ID,
@@ -132,7 +133,7 @@ Deno.test("an access token is refused every such action, before any work", async
   }
 });
 
-Deno.test("a call with no session at all is refused every such action", async () => {
+test("a call with no session at all is refused every such action", async () => {
   for (const name of SESSION_ONLY_ACTIONS) {
     assertEquals(
       await refusal(name, context({ transport: "http" })),
@@ -143,7 +144,7 @@ Deno.test("a call with no session at all is refused every such action", async ()
   }
 });
 
-Deno.test("a real browser session passes the session rule and reaches the database", async () => {
+test("a real browser session passes the session rule and reaches the database", async () => {
   // It gets as far as the database this test refuses to provide, which is the
   // proof it was not stopped by the session rule (so the refusals above are
   // about the missing session and not a blanket refusal).
@@ -162,7 +163,7 @@ Deno.test("a real browser session passes the session rule and reaches the databa
   }
 });
 
-Deno.test("neither action is offered as an MCP tool", () => {
+test("neither action is offered as an MCP tool", () => {
   const entries = new Map(catalogActions.map((entry) => [entry.action, entry]));
   for (const name of [...SESSION_ONLY_ACTIONS, ...READ_ACTIONS]) {
     assertEquals(entries.get(name)?.mcp ?? null, null, name);

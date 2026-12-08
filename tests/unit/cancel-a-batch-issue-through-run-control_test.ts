@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { createBatchCancelPort } from "../../apps/server/src/modules/work/batch-cancel-port.ts";
 
@@ -38,7 +39,7 @@ const input = {
   startedBy: STARTER,
 };
 
-Deno.test("a request with no run has nothing to cancel, and the starter is not even resolved", async () => {
+test("a request with no run has nothing to cancel, and the starter is not even resolved", async () => {
   const calls: unknown[] = [];
   const h = harness((context) => {
     calls.push(context);
@@ -49,7 +50,7 @@ Deno.test("a request with no run has nothing to cancel, and the starter is not e
   assertEquals(h.resolved, []);
 });
 
-Deno.test("a run is cancelled once through run control, as the starter, with a key tied to the request", async () => {
+test("a run is cancelled once through run control, as the starter, with a key tied to the request", async () => {
   const seen: { context: Record<string, unknown>; input: unknown }[] = [];
   const h = harness((context, body) => {
     seen.push({
@@ -82,7 +83,7 @@ Deno.test("a run is cancelled once through run control, as the starter, with a k
   assertEquals(context.requestId, `batch-cancel:${REQUEST}`);
 });
 
-Deno.test("a run that has already ended is the answer a cancel wants; any other failure is a failure", async () => {
+test("a run that has already ended is the answer a cancel wants; any other failure is a failure", async () => {
   const ended = harness(() =>
     Promise.reject(new StandardError({ code: "ALREADY_TERMINAL" }))
   );

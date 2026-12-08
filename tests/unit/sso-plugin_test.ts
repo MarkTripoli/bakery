@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { buildBetterAuthOptions } from "../../apps/server/src/modules/auth/adapters/better-auth.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
@@ -24,7 +25,7 @@ function authConfig() {
 
 const SSO_PLUGIN_IDS = ["sso", "bakery-sso-guard", "bakery-sso-enforcement"];
 
-Deno.test("the SSO plugins mount and GitHub sign-in stays configured", () => {
+test("the SSO plugins mount and GitHub sign-in stays configured", () => {
   const options = buildBetterAuthOptions({
     pgDatabase: database,
     config: authConfig(),
@@ -36,14 +37,14 @@ Deno.test("the SSO plugins mount and GitHub sign-in stays configured", () => {
   });
 });
 
-Deno.test("the SSO audit operations are the five the integration suite exercises", () => {
+test("the SSO audit operations are the five the integration suite exercises", () => {
   assertEquals(
     Object.values(SSO_AUDIT_OPERATIONS).sort(),
     [...AUDIT_MATRIX_PLUGIN_OPERATIONS].sort(),
   );
 });
 
-Deno.test("redactSecrets drops credential fields at any depth and leaves the rest", () => {
+test("redactSecrets drops credential fields at any depth and leaves the rest", () => {
   const payload = {
     providerId: "p",
     oidcConfig: { clientId: "c", clientSecret: "s" },

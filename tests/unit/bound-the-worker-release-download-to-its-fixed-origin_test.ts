@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   BootstrapError,
   boundedDownload,
@@ -80,7 +81,7 @@ async function refusal(run: () => unknown): Promise<string> {
   return "accepted";
 }
 
-Deno.test("a download is one plain GET to the fixed origin, with no credentials and no encoding, and nothing is requested until it is read", async () => {
+test("a download is one plain GET to the fixed origin, with no credentials and no encoding, and nothing is requested until it is read", async () => {
   const fake = network(() => file());
   const open = boundedDownload(options(fake));
   assertEquals(fake.calls.length, 0);
@@ -98,7 +99,7 @@ Deno.test("a download is one plain GET to the fixed origin, with no credentials 
   assertFalse("authorization" in (init.headers as Record<string, string>));
 });
 
-Deno.test("only an https origin and a plain absolute file path are accepted", async () => {
+test("only an https origin and a plain absolute file path are accepted", async () => {
   const fake = network(() => file());
   for (
     const origin of [
@@ -151,7 +152,7 @@ Deno.test("only an https origin and a plain absolute file path are accepted", as
   assertEquals(fake.calls.length, 0);
 });
 
-Deno.test("redirects are followed only on the origin, only a few, and never to a login, a query or another place", async () => {
+test("redirects are followed only on the origin, only a few, and never to a login, a query or another place", async () => {
   const same = network((_, index) =>
     index < 2 ? redirect(`${PATH}.${index + 1}`) : file()
   );
@@ -213,7 +214,7 @@ Deno.test("redirects are followed only on the origin, only a few, and never to a
   }
 });
 
-Deno.test("anything but a whole 200 is an interrupted download, and a network error says nothing of its cause", async () => {
+test("anything but a whole 200 is an interrupted download, and a network error says nothing of its cause", async () => {
   for (const status of [204, 206, 400, 404, 500, 503]) {
     const fake = network(() =>
       new Response(status === 204 ? null : "x", { status })
@@ -238,7 +239,7 @@ Deno.test("anything but a whole 200 is an interrupted download, and a network er
   }
 });
 
-Deno.test("a compressed or re-encoded file is refused before a byte of it is read", async () => {
+test("a compressed or re-encoded file is refused before a byte of it is read", async () => {
   for (const encoding of ["gzip", "br", "deflate", "compress", "gzip, br"]) {
     let cancelled = false;
     const body = new ReadableStream<Uint8Array>({
@@ -267,7 +268,7 @@ Deno.test("a compressed or re-encoded file is refused before a byte of it is rea
   assertEquals(await drain(boundedDownload(options(plain))()), BODY);
 });
 
-Deno.test("a declared length that is not the signed size is refused, and none of the file is handed on", async () => {
+test("a declared length that is not the signed size is refused, and none of the file is handed on", async () => {
   for (
     const length of [
       "0",
@@ -303,7 +304,7 @@ Deno.test("a declared length that is not the signed size is refused, and none of
   }
 });
 
-Deno.test("a length that Number() would read as the signed size, but is not plain digits, is still refused", async () => {
+test("a length that Number() would read as the signed size, but is not plain digits, is still refused", async () => {
   const sixteen = new Uint8Array(16).fill(7);
   // "0x10" and "1.6e1" all read as 16 to Number(); only plain digits are a length.
   for (
@@ -325,7 +326,7 @@ Deno.test("a length that Number() would read as the signed size, but is not plai
   );
 });
 
-Deno.test("a stream that runs past the signed size is cut off at that size, not buffered", async () => {
+test("a stream that runs past the signed size is cut off at that size, not buffered", async () => {
   let delivered = 0;
   let cancelled = false;
   const endless = new ReadableStream<Uint8Array>({
@@ -352,7 +353,7 @@ Deno.test("a stream that runs past the signed size is cut off at that size, not 
   assert(cancelled, "the body was cancelled");
 });
 
-Deno.test("a stalled stream and a broken one are interrupted, and a reader that stops early cancels the body", async () => {
+test("a stalled stream and a broken one are interrupted, and a reader that stops early cancels the body", async () => {
   const stalled = network(() =>
     new Response(
       new ReadableStream<Uint8Array>({
@@ -432,7 +433,7 @@ Deno.test("a stalled stream and a broken one are interrupted, and a reader that 
   assert(cancelled, "the body is released when the reader stops");
 });
 
-Deno.test("the whole download has a deadline, even when bytes keep arriving", async () => {
+test("the whole download has a deadline, even when bytes keep arriving", async () => {
   const trickle = network(() =>
     new Response(
       new ReadableStream<Uint8Array>({
@@ -460,7 +461,7 @@ Deno.test("the whole download has a deadline, even when bytes keep arriving", as
   );
 });
 
-Deno.test("the bounded download is what the installer takes as its download", () => {
+test("the bounded download is what the installer takes as its download", () => {
   // A type-level fit: `download` of InstallOptions is exactly what this returns.
   const fake = network(() => file());
   const download: InstallOptions["download"] = boundedDownload(options(fake));

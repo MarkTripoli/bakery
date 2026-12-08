@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type {
   ExecutionOutcome,
   WorkerExecutor,
@@ -33,7 +34,7 @@ function faultCode(outcome: ExecutionOutcome): unknown {
     : undefined;
 }
 
-Deno.test("each assignment runs on the harness its agent config names", async () => {
+test("each assignment runs on the harness its agent config names", async () => {
   const ran: string[] = [];
   const claude = fakeExecutor("claude", ran);
   const codex = fakeExecutor("codex", ran);
@@ -56,7 +57,7 @@ Deno.test("each assignment runs on the harness its agent config names", async ()
   assertEquals(dispatcher.supportedActions, ["claude.action", "codex.action"]);
 });
 
-Deno.test("a job that names no harness runs on the default harness", async () => {
+test("a job that names no harness runs on the default harness", async () => {
   const ran: string[] = [];
   const claude = fakeExecutor("claude", ran);
   const dispatcher = createHarnessDispatchExecutor(
@@ -69,7 +70,7 @@ Deno.test("a job that names no harness runs on the default harness", async () =>
   assertEquals(ran, ["claude:job-null", "claude:job-empty"]);
 });
 
-Deno.test("an unknown or not-enabled harness fails the attempt and never falls back", async () => {
+test("an unknown or not-enabled harness fails the attempt and never falls back", async () => {
   const ran: string[] = [];
   const claude = fakeExecutor("claude", ran);
   const dispatcher = createHarnessDispatchExecutor(
@@ -98,7 +99,7 @@ Deno.test("an unknown or not-enabled harness fails the attempt and never falls b
   );
 });
 
-Deno.test("a shared inner executor initializes once for every harness", async () => {
+test("a shared inner executor initializes once for every harness", async () => {
   let initialized = 0;
   const shared = initializeOnce({
     initialize() {

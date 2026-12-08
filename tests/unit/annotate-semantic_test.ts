@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   buildQuestions,
   chunk,
@@ -27,7 +28,7 @@ function row(
   };
 }
 
-Deno.test("noteFor explains regex/model disagreement at the 0.7 boundary", () => {
+test("noteFor explains regex/model disagreement at the 0.7 boundary", () => {
   assertEquals(
     noteFor(row({ regexValid: false, wellFormedProbability: 0.7 })),
     "regex rejected but reads as conventional — check spacing/casing",
@@ -38,7 +39,7 @@ Deno.test("noteFor explains regex/model disagreement at the 0.7 boundary", () =>
   );
 });
 
-Deno.test("noteFor states the length overflow deterministically before any model note", () => {
+test("noteFor states the length overflow deterministically before any model note", () => {
   const subject = `feat(auth): ${"x".repeat(61)}`;
   assertEquals(subject.length, 73);
   assertEquals(
@@ -57,7 +58,7 @@ Deno.test("noteFor states the length overflow deterministically before any model
   );
 });
 
-Deno.test("titleRow applies the squash-aware predicate and length note", () => {
+test("titleRow applies the squash-aware predicate and length note", () => {
   const title = `feat: ${"x".repeat(60)}`;
   assertEquals(title.length, 66);
   const tooLong = titleRow(title, 207);
@@ -89,7 +90,7 @@ Deno.test("titleRow applies the squash-aware predicate and length note", () => {
   );
 });
 
-Deno.test("noteFor flags a confident vague valid subject at 0.6", () => {
+test("noteFor flags a confident vague valid subject at 0.6", () => {
   assertEquals(
     noteFor(
       row({
@@ -110,7 +111,7 @@ Deno.test("noteFor flags a confident vague valid subject at 0.6", () => {
   );
 });
 
-Deno.test("buildQuestions creates two path-specific questions per subject", () => {
+test("buildQuestions creates two path-specific questions per subject", () => {
   const questions = buildQuestions([
     { text: "feat: add the first behavior" },
     { text: "chore: update dependencies" },
@@ -130,7 +131,7 @@ Deno.test("buildQuestions creates two path-specific questions per subject", () =
   );
 });
 
-Deno.test("renderTable hardens hostile subject cells", () => {
+test("renderTable hardens hostile subject cells", () => {
   const subject = "feat: add | path\\\r\r# Forged\nnext";
   const rendered = renderTable([row({ subject })]);
   const dataRows = rendered.split("\n").filter((line) =>
@@ -143,7 +144,7 @@ Deno.test("renderTable hardens hostile subject cells", () => {
   assert(dataRows[0].includes("| feat: add \\| path\\\\ # Forged next |"));
 });
 
-Deno.test("askSystemOne rejects every malformed response shape as malformed response", async () => {
+test("askSystemOne rejects every malformed response shape as malformed response", async () => {
   const usage = { input_tokens: 10, output_tokens: 2 };
   const questions = {
     q: { type: "noul" as const, instructions: "Is `subject` urgent?" },
@@ -238,7 +239,7 @@ Deno.test("askSystemOne rejects every malformed response shape as malformed resp
   assertEquals(parsed.usage, usage);
 });
 
-Deno.test("askSystemOne retries one rate-limit response and parses the answer", async () => {
+test("askSystemOne retries one rate-limit response and parses the answer", async () => {
   let calls = 0;
   const response = await askSystemOne(
     {
@@ -274,7 +275,7 @@ Deno.test("askSystemOne retries one rate-limit response and parses the answer", 
   assertEquals(response.answers.urgent, { type: "noul", noul: 0.91 });
 });
 
-Deno.test("askSystemOne retries a transient 503 once but not a second time", async () => {
+test("askSystemOne retries a transient 503 once but not a second time", async () => {
   const ok = () =>
     Promise.resolve(
       new Response(
@@ -310,7 +311,7 @@ Deno.test("askSystemOne retries a transient 503 once but not a second time", asy
   assertEquals(persistent.message, "http 503");
 });
 
-Deno.test("renderTable reports token usage when the run supplies it", () => {
+test("renderTable reports token usage when the run supplies it", () => {
   const withUsage = renderTable([row()], {
     inputTokens: 1200,
     outputTokens: 80,
@@ -324,7 +325,7 @@ Deno.test("renderTable reports token usage when the run supplies it", () => {
   assertEquals(renderTable([row()]).includes("TypeSafe usage"), false);
 });
 
-Deno.test("askSystemOne redacts API keys from HTTP and transport errors", async () => {
+test("askSystemOne redacts API keys from HTTP and transport errors", async () => {
   const apiKey = "SYNTHETIC_CANARY_KEY";
   const httpError = await assertRejects(
     () =>
@@ -358,7 +359,7 @@ Deno.test("askSystemOne redacts API keys from HTTP and transport errors", async 
   assert(!transportError.message.includes(apiKey));
 });
 
-Deno.test("chunk splits subjects into full batches plus a remainder", () => {
+test("chunk splits subjects into full batches plus a remainder", () => {
   const items = Array.from({ length: 45 }, (_, index) => index);
   const batches = chunk(items, SUBJECTS_PER_REQUEST);
   assertEquals(batches.map((batch) => batch.length), [20, 20, 5]);

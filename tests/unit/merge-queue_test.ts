@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { PgDatabase } from "@bakery/persistence";
 import type { Inngest } from "inngest";
 import type { GitHubAppClient } from "../../apps/server/src/modules/integrations/github-app.ts";
@@ -30,26 +31,26 @@ function attempt(state: MergeAttempt["state"]): MergeAttempt {
   };
 }
 
-Deno.test("a merged attempt merges the entry", () => {
+test("a merged attempt merges the entry", () => {
   assertEquals(entryOutcome({ kind: "attempt", attempt: attempt("merged") }), {
     status: "merged",
   });
 });
 
-Deno.test("a merge GitHub refused blocks the entry and says so", () => {
+test("a merge GitHub refused blocks the entry and says so", () => {
   assertEquals(entryOutcome({ kind: "attempt", attempt: attempt("refused") }), {
     status: "blocked",
     reason: "github_refused",
   });
 });
 
-Deno.test("an unknown outcome leaves the entry merging, never merged or blocked", () => {
+test("an unknown outcome leaves the entry merging, never merged or blocked", () => {
   assertEquals(entryOutcome({ kind: "attempt", attempt: attempt("unknown") }), {
     status: "merging",
   });
 });
 
-Deno.test("a refusal before anything was sent blocks with its own reason", () => {
+test("a refusal before anything was sent blocks with its own reason", () => {
   for (
     const reason of [
       "not_open",
@@ -90,7 +91,7 @@ function register(): Captured {
   return captured!;
 }
 
-Deno.test("the consumer listens for queued merges, one run per entry", () => {
+test("the consumer listens for queued merges, one run per entry", () => {
   const { config } = register();
   assertEquals(config.id, "bakery-merge-queue");
   assertEquals(config.triggers, [{ event: "bakery/merge.queued.v1" }]);
@@ -101,7 +102,7 @@ Deno.test("the consumer listens for queued merges, one run per entry", () => {
   assertEquals(typeof config.onFailure, "function");
 });
 
-Deno.test("an event without an organization or entry is ignored, not worked", async () => {
+test("an event without an organization or entry is ignored, not worked", async () => {
   const { handler } = register();
   const step = {
     run: () => {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   admitsWrite,
   changeRefusal,
@@ -26,7 +27,7 @@ const folder = (
   systemKey: extra.systemKey ?? null,
 });
 
-Deno.test("writes land only in working, own personal and own scratch folders", () => {
+test("writes land only in working, own personal and own scratch folders", () => {
   assertEquals(writeRefusal(folder("working"), me), undefined);
   assertEquals(
     writeRefusal(folder("personal", { ownerId: me }), me),
@@ -52,7 +53,7 @@ Deno.test("writes land only in working, own personal and own scratch folders", (
   );
 });
 
-Deno.test("rm and mv are refused in record areas and on folders Bakery made", () => {
+test("rm and mv are refused in record areas and on folders Bakery made", () => {
   assertEquals(changeRefusal(folder("record")), "record_area");
   assertEquals(changeRefusal(folder("library")), "library_area");
   assertEquals(changeRefusal(folder("system")), "system_area");
@@ -64,21 +65,21 @@ Deno.test("rm and mv are refused in record areas and on folders Bakery made", ()
   assertEquals(changeRefusal(folder("scratch", { ownerId: me })), undefined);
 });
 
-Deno.test("a personal entry is visible to its owner only", () => {
+test("a personal entry is visible to its owner only", () => {
   assert(isVisibleTo(folder("personal", { ownerId: me }), me));
   assert(!isVisibleTo(folder("personal", { ownerId: other }), me));
   assert(!isVisibleTo(folder("scratch", { ownerId: other }), me));
   assert(isVisibleTo(folder("working"), me));
 });
 
-Deno.test("working areas keep the newest N versions; scratch keeps the latest", () => {
+test("working areas keep the newest N versions; scratch keeps the latest", () => {
   const revisions = [1, 2, 3, 4, 5];
   assertEquals(revisionsToPrune("working", revisions, 3), [1, 2]);
   assertEquals(revisionsToPrune("working", revisions, 20), []);
   assertEquals(revisionsToPrune("scratch", revisions, 20), [1, 2, 3, 4]);
 });
 
-Deno.test("trash and scratch expire after their retention, not before", () => {
+test("trash and scratch expire after their retention, not before", () => {
   const day = 24 * 60 * 60 * 1000;
   const now = new Date("2026-11-19T00:00:00Z");
   const at = (days: number) => new Date(now.getTime() - days * day);
@@ -88,7 +89,7 @@ Deno.test("trash and scratch expire after their retention, not before", () => {
   assert(scratchExpired(at(31), now, { scratchRetentionDays: 31 }));
 });
 
-Deno.test("quota warns at 75% and pauses new writes at 90%", () => {
+test("quota warns at 75% and pauses new writes at 90%", () => {
   assertEquals(quotaState(74, 100), "ok");
   assertEquals(quotaState(75, 100), "warning");
   assertEquals(quotaState(90, 100), "paused");
@@ -98,7 +99,7 @@ Deno.test("quota warns at 75% and pauses new writes at 90%", () => {
   assert(admitsWrite(95, 0, 100));
 });
 
-Deno.test("defaults are the O42 values and limits outside bounds are refused", () => {
+test("defaults are the O42 values and limits outside bounds are refused", () => {
   assertEquals(DEFAULT_STORAGE_LIMITS.workingVersionsKept, 20);
   assertEquals(DEFAULT_STORAGE_LIMITS.trashRetentionDays, 30);
   assertEquals(DEFAULT_STORAGE_LIMITS.scratchRetentionDays, 30);
@@ -114,7 +115,7 @@ Deno.test("defaults are the O42 values and limits outside bounds are refused", (
   );
 });
 
-Deno.test("a file counts against the nearest project or personal folder", () => {
+test("a file counts against the nearest project or personal folder", () => {
   const project = "11111111-1111-4111-8111-111111111111";
   assertEquals(
     scopeKeyFromAncestors([null, "project:" + project + ":assets", "projects"]),

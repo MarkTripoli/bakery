@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { hostMeetsJobRequirements } from "../../packages/persistence/src/job-platform.ts";
 
 // #52 AC2: the claim rule. A job's required platform must equal the host's
@@ -7,7 +8,7 @@ import { hostMeetsJobRequirements } from "../../packages/persistence/src/job-pla
 const linux = { os: "linux", capabilities: ["git", "model", "xcode"] };
 const mac = { os: "macos", capabilities: ["git", "model"] };
 
-Deno.test("a Linux host cannot take a macOS-only job even with every capability", () => {
+test("a Linux host cannot take a macOS-only job even with every capability", () => {
   assertEquals(
     hostMeetsJobRequirements(
       { capabilities: ["git"], platform: "macos" },
@@ -17,14 +18,14 @@ Deno.test("a Linux host cannot take a macOS-only job even with every capability"
   );
 });
 
-Deno.test("a host on the required platform with the capabilities takes the job", () => {
+test("a host on the required platform with the capabilities takes the job", () => {
   assertEquals(
     hostMeetsJobRequirements({ capabilities: ["git"], platform: "macos" }, mac),
     true,
   );
 });
 
-Deno.test("a job with no platform runs on any host that has its capabilities", () => {
+test("a job with no platform runs on any host that has its capabilities", () => {
   assertEquals(
     hostMeetsJobRequirements({ capabilities: ["git"] }, linux),
     true,
@@ -32,7 +33,7 @@ Deno.test("a job with no platform runs on any host that has its capabilities", (
   assertEquals(hostMeetsJobRequirements({ capabilities: ["git"] }, mac), true);
 });
 
-Deno.test("the right platform does not excuse a missing capability", () => {
+test("the right platform does not excuse a missing capability", () => {
   assertEquals(
     hostMeetsJobRequirements(
       { capabilities: ["xcode"], platform: "macos" },
@@ -42,7 +43,7 @@ Deno.test("the right platform does not excuse a missing capability", () => {
   );
 });
 
-Deno.test("platform match is exact, not a prefix or case fold", () => {
+test("platform match is exact, not a prefix or case fold", () => {
   for (const os of ["MacOS", "mac", "macos ", "darwin"]) {
     assertEquals(
       hostMeetsJobRequirements({ capabilities: [], platform: "macos" }, {

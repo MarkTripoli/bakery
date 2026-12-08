@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   BUILT_IN_ARTIFACT_KINDS,
   DOCUMENT_PHASES_METADATA,
@@ -27,7 +28,7 @@ const verdict = (text: string) =>
 const TWO_SCENES =
   "# Storyboard\n\n## Scene 1: A loaf rises in a warm oven\nNarration: Bread starts here. 4 s\n\n## Scene 2: Hands slice the crust\nNarration: And ends here. 3 s\n";
 
-Deno.test("a storyboard lists one item per numbered scene heading with its title (#442)", () => {
+test("a storyboard lists one item per numbered scene heading with its title (#442)", () => {
   assertEquals(documentScenes(TWO_SCENES), [
     { number: 1, total: 2, title: "A loaf rises in a warm oven" },
     { number: 2, total: 2, title: "Hands slice the crust" },
@@ -40,7 +41,7 @@ Deno.test("a storyboard lists one item per numbered scene heading with its title
   );
 });
 
-Deno.test("a storyboard without scene headings, with gaps or over the cap is refused at publish (#442)", () => {
+test("a storyboard without scene headings, with gaps or over the cap is refused at publish (#442)", () => {
   assert(!verdict(TWO_SCENES));
   assert(verdict("Scene one: a loaf. Scene two: a knife."));
   assert(verdict("## Scene 1: One\n\n## Scene 3: Three\n"));
@@ -51,7 +52,7 @@ Deno.test("a storyboard without scene headings, with gaps or over the cap is ref
   assert(verdict(tooMany));
 });
 
-Deno.test("the scene loop runs over the storyboard's scene list, not over its files (#442)", () => {
+test("the scene loop runs over the storyboard's scene list, not over its files (#442)", () => {
   const scenes = (VIDEO_FACTORY_DEFINITION.steps as readonly {
     id: string;
     forEach?: { items: string };

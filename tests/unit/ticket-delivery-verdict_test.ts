@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   NO_PULL_REQUEST_GRACE_SECONDS,
   type TicketDeliveryEvidence,
@@ -17,7 +18,7 @@ function evidence(
   };
 }
 
-Deno.test("merged: finished work with a merged pull request is delivered", () => {
+test("merged: finished work with a merged pull request is delivered", () => {
   assertEquals(
     ticketDeliveryVerdict(
       "merged",
@@ -27,7 +28,7 @@ Deno.test("merged: finished work with a merged pull request is delivered", () =>
   );
 });
 
-Deno.test("merged: an open pull request is not delivery", () => {
+test("merged: an open pull request is not delivery", () => {
   assertEquals(
     ticketDeliveryVerdict(
       "merged",
@@ -37,7 +38,7 @@ Deno.test("merged: an open pull request is not delivery", () => {
   );
 });
 
-Deno.test("merged: a pull request closed unmerged is named, never delivery", () => {
+test("merged: a pull request closed unmerged is named, never delivery", () => {
   assertEquals(
     ticketDeliveryVerdict(
       "merged",
@@ -47,7 +48,7 @@ Deno.test("merged: a pull request closed unmerged is named, never delivery", () 
   );
 });
 
-Deno.test("merged: finished work that registered no pull request is delivered, there was nothing to merge", () => {
+test("merged: finished work that registered no pull request is delivered, there was nothing to merge", () => {
   assertEquals(ticketDeliveryVerdict("merged", evidence()), {
     delivered: true,
   });
@@ -58,7 +59,7 @@ Deno.test("merged: finished work that registered no pull request is delivered, t
   );
 });
 
-Deno.test("merged: any pull request that is not merged still holds the work", () => {
+test("merged: any pull request that is not merged still holds the work", () => {
   for (
     const pullRequests of [[{ status: "open" as const }], [{
       status: "closed" as const,
@@ -75,7 +76,7 @@ Deno.test("merged: any pull request that is not merged still holds the work", ()
   }
 });
 
-Deno.test("deployed_healthy: no pull request is still not delivery until a release is healthy", () => {
+test("deployed_healthy: no pull request is still not delivery until a release is healthy", () => {
   assertEquals(ticketDeliveryVerdict("deployed_healthy", evidence()), {
     delivered: false,
     waitingFor: "merge",
@@ -83,7 +84,7 @@ Deno.test("deployed_healthy: no pull request is still not delivery until a relea
   });
 });
 
-Deno.test("merged: a replacement merged after one closed unmerged is delivered", () => {
+test("merged: a replacement merged after one closed unmerged is delivered", () => {
   assertEquals(
     ticketDeliveryVerdict(
       "merged",
@@ -93,7 +94,7 @@ Deno.test("merged: a replacement merged after one closed unmerged is delivered",
   );
 });
 
-Deno.test("merged: one merged and one still open is not delivered yet", () => {
+test("merged: one merged and one still open is not delivered yet", () => {
   assertEquals(
     ticketDeliveryVerdict(
       "merged",
@@ -103,7 +104,7 @@ Deno.test("merged: one merged and one still open is not delivered yet", () => {
   );
 });
 
-Deno.test("deployed_healthy: a merge without healthy release evidence is not delivery", () => {
+test("deployed_healthy: a merge without healthy release evidence is not delivery", () => {
   const merged = [{ status: "merged" as const }];
   for (const deployment of [null, { healthy: false }]) {
     assertEquals(
@@ -116,7 +117,7 @@ Deno.test("deployed_healthy: a merge without healthy release evidence is not del
   }
 });
 
-Deno.test("deployed_healthy: a closed issue or an unmerged pull request never counts", () => {
+test("deployed_healthy: a closed issue or an unmerged pull request never counts", () => {
   assertEquals(
     ticketDeliveryVerdict(
       "deployed_healthy",
@@ -129,7 +130,7 @@ Deno.test("deployed_healthy: a closed issue or an unmerged pull request never co
   );
 });
 
-Deno.test("deployed_healthy: a merge and healthy release evidence is delivered", () => {
+test("deployed_healthy: a merge and healthy release evidence is delivered", () => {
   assertEquals(
     ticketDeliveryVerdict(
       "deployed_healthy",
@@ -142,7 +143,7 @@ Deno.test("deployed_healthy: a merge and healthy release evidence is delivered",
   );
 });
 
-Deno.test("task: finished work is delivered with no pull request, a running one is not", () => {
+test("task: finished work is delivered with no pull request, a running one is not", () => {
   assertEquals(ticketDeliveryVerdict("task", evidence()), { delivered: true });
   // Pull requests, open or closed, do not hold back a task policy.
   assertEquals(
@@ -158,7 +159,7 @@ Deno.test("task: finished work is delivered with no pull request, a running one 
   );
 });
 
-Deno.test("work that has not finished is never delivered, whatever else is true", () => {
+test("work that has not finished is never delivered, whatever else is true", () => {
   for (const policy of ["task", "merged", "deployed_healthy"] as const) {
     assertEquals(
       ticketDeliveryVerdict(
@@ -174,7 +175,7 @@ Deno.test("work that has not finished is never delivered, whatever else is true"
   }
 });
 
-Deno.test("merged: a run that ended moments ago with no pull request is held, then delivered", () => {
+test("merged: a run that ended moments ago with no pull request is held, then delivered", () => {
   assertEquals(
     ticketDeliveryVerdict("merged", evidence({ finishedSecondsAgo: 5 })),
     { delivered: false, waitingFor: "pull_request", closedUnmerged: false },
@@ -196,7 +197,7 @@ Deno.test("merged: a run that ended moments ago with no pull request is held, th
   );
 });
 
-Deno.test("task: the hold never applies, finished is delivered", () => {
+test("task: the hold never applies, finished is delivered", () => {
   assertEquals(
     ticketDeliveryVerdict("task", evidence({ finishedSecondsAgo: 5 })),
     { delivered: true },

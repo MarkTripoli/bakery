@@ -1,5 +1,5 @@
 {
-  "revision": "8859dc689f7af1d636f54b718f97dddcbca1937a7b8b8bd64b51d7e5099c0006",
+  "revision": "d8d94a532e98c61fbfcc6406ad51963bbb0b93cf1d97d82063fb0224b12cd01a",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -26815,7 +26815,9 @@
         "--space-12"
       ],
       "variants": [
-        "default"
+        "default",
+        "folder",
+        "file"
       ],
       "states": [
         "default"
@@ -26845,7 +26847,9 @@
           "id": "contract",
           "description": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
           "variants": [
-            "default"
+            "default",
+            "folder",
+            "file"
           ],
           "states": [
             "default"

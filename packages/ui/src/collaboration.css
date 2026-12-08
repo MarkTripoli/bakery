@@ -35,6 +35,23 @@
   overflow-wrap: anywhere;
 }
 
+.ui-question-card {
+  box-sizing: border-box;
+  container: ui-question-card / inline-size;
+  inline-size: 100%;
+}
+
+@container ui-question-card (max-width: 200px) {
+  .ui-question-card > * {
+    hyphens: auto;
+  }
+}
+
+.ui-question-card header > *,
+.ui-question-card .ui-button {
+  overflow-wrap: break-word;
+}
+
 .ui-conversation-message time,
 .ui-artifact-comment time,
 .ui-question-card header span,
@@ -1488,16 +1505,12 @@
   padding: var(--space-0);
 }
 .ui-question-card--pane header {
-  align-items: center;
-  display: grid;
   gap: var(--space-4) var(--space-2);
-  grid-template-columns: 1fr auto;
 }
 .ui-question-card--pane .ui-question-card__eyebrow {
   color: var(--ink-secondary);
+  flex: 1 1 auto;
   font: var(--text-small-medium);
-  grid-column: 1;
-  grid-row: 1;
 }
 .ui-question-card--pane header > .ui-question-card__status {
   align-items: center;
@@ -1507,8 +1520,6 @@
   display: inline-flex;
   font: var(--text-small);
   gap: var(--space-1-5);
-  grid-column: 2;
-  grid-row: 1;
   padding-inline: var(--space-2);
 }
 .ui-question-card--pane header > .ui-question-card__status::before {
@@ -1531,10 +1542,10 @@
   color: var(--ink-secondary);
 }
 .ui-question-card--pane h3 {
+  flex-basis: 100%;
   font: var(--text-title);
-  grid-column: 1 / -1;
-  grid-row: 2;
   margin: var(--space-0);
+  order: 1;
 }
 .ui-question-card--pane .ui-question-card__body {
   display: flex;
@@ -2963,9 +2974,9 @@ button.ui-activity-line__row:hover {
   }
 }
 
-/* Access offer (design-ux #73 revision 3): one block under "Will be notified"
-   that asks whether to give a mentioned person access. */
 .ui-access-offer {
+  container: ui-access-offer / inline-size;
+  inline-size: 100%;
   align-items: flex-start;
   background: var(--bg-amber-soft);
   border-radius: var(--radius-md);
@@ -2975,6 +2986,11 @@ button.ui-activity-line__row:hover {
   gap: var(--space-2);
   min-inline-size: 0;
   padding: var(--space-3);
+}
+@container ui-access-offer (max-width: 200px) {
+  .ui-access-offer > * {
+    hyphens: auto;
+  }
 }
 .ui-access-offer__question {
   color: var(--ink-primary);

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   OrganizationRole,
   PrincipalType,
@@ -37,7 +38,7 @@ function failure(run: () => void): string {
   return (error as StandardError).code;
 }
 
-Deno.test("a custom role grants exactly its permissions on top of a guest membership", () => {
+test("a custom role grants exactly its permissions on top of a guest membership", () => {
   const actor = holder(["principal:read"]);
   authorize(actor, "principal:read");
   assertEquals(
@@ -51,7 +52,7 @@ Deno.test("a custom role grants exactly its permissions on top of a guest member
   assertEquals(effectivePermissions(actor), ["principal:read"]);
 });
 
-Deno.test("a plain guest still answers every denial as not found", () => {
+test("a plain guest still answers every denial as not found", () => {
   const guest: OrganizationActor = { ...holder([]), customRole: undefined };
   assertEquals(
     failure(() => authorize(guest, "principal:manage")),
@@ -59,7 +60,7 @@ Deno.test("a plain guest still answers every denial as not found", () => {
   );
 });
 
-Deno.test("token scopes still narrow a custom role", () => {
+test("token scopes still narrow a custom role", () => {
   const actor = holder(["principal:read", "artifact:write"], {
     tokenScopes: ["bakery:read"],
   });
@@ -71,7 +72,7 @@ Deno.test("token scopes still narrow a custom role", () => {
   assertEquals(effectivePermissions(actor), ["principal:read"]);
 });
 
-Deno.test("a custom role never reaches a human without a membership", () => {
+test("a custom role never reaches a human without a membership", () => {
   const actor = holder(["principal:read"], { role: undefined });
   assertEquals(
     failure(() => authorize(actor, "principal:read")),
@@ -79,7 +80,7 @@ Deno.test("a custom role never reaches a human without a membership", () => {
   );
 });
 
-Deno.test("the catalog declares the custom-role permissions and rejects unknown keys", () => {
+test("the catalog declares the custom-role permissions and rejects unknown keys", () => {
   assert(isCatalogPermissionKey("organizationRole:manage"));
   assert(isCatalogPermissionKey("organizationRole:read"));
   assert(!isCatalogPermissionKey("organizationRole:destroy"));
@@ -90,7 +91,7 @@ Deno.test("the catalog declares the custom-role permissions and rejects unknown 
   );
 });
 
-Deno.test("a guest's custom role never grants an administrator key", () => {
+test("a guest's custom role never grants an administrator key", () => {
   const actor = holder(["principal:read", "automation:manage"]);
   authorize(actor, "principal:read");
   assertEquals(

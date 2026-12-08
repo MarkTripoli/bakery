@@ -1,4 +1,5 @@
-import { assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertFalse } from "../helpers/assert.ts";
 import { renderContextDocument } from "../../apps/worker/src/context-document.ts";
 
 const base = {
@@ -11,12 +12,12 @@ const base = {
   outputDir: "/attempt/out",
 };
 
-Deno.test("a step with no facts renders no remembered-facts section", () => {
+test("a step with no facts renders no remembered-facts section", () => {
   const rendered = renderContextDocument(base);
   assertFalse(rendered.includes("Remembered facts"));
 });
 
-Deno.test("each fact renders its wording and the date it was recorded", () => {
+test("each fact renders its wording and the date it was recorded", () => {
   const rendered = renderContextDocument({
     ...base,
     facts: [{ wording: "Tests run with pnpm.", recordedAt: "2026-11-20" }],
@@ -26,7 +27,7 @@ Deno.test("each fact renders its wording and the date it was recorded", () => {
   assertEquals(rendered.includes("recorded 2026-11-20"), true);
 });
 
-Deno.test("facts left out to fit the bound are counted, not silently dropped", () => {
+test("facts left out to fit the bound are counted, not silently dropped", () => {
   const rendered = renderContextDocument({
     ...base,
     facts: [{ wording: "Only fact.", recordedAt: "2026-11-20" }],
@@ -40,7 +41,7 @@ Deno.test("facts left out to fit the bound are counted, not silently dropped", (
   );
 });
 
-Deno.test("one omitted fact reads as a single fact, not three", () => {
+test("one omitted fact reads as a single fact, not three", () => {
   const rendered = renderContextDocument({ ...base, factsOmitted: 1 });
   assertEquals(
     rendered.includes(

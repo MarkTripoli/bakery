@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { TelemetryTrace } from "@bakery/config/telemetry";
 import {
   emitAttemptEvent,
@@ -48,7 +49,7 @@ const retry = {
   attempt_number: "2",
 };
 
-Deno.test("an attempt's event is recorded inside its own span with no link", async () => {
+test("an attempt's event is recorded inside its own span with no link", async () => {
   const { seen, telemetry } = capture();
   await emitAttemptEvent(
     database(first),
@@ -70,7 +71,7 @@ Deno.test("an attempt's event is recorded inside its own span with no link", asy
   }]);
 });
 
-Deno.test("a retried attempt links to the first attempt's span and counts the tries before it", async () => {
+test("a retried attempt links to the first attempt's span and counts the tries before it", async () => {
   const { seen, telemetry } = capture();
   await emitAttemptEvent(
     database(retry),
@@ -92,7 +93,7 @@ Deno.test("a retried attempt links to the first attempt's span and counts the tr
   );
 });
 
-Deno.test("an attempt claimed before its span was kept still records its event, with no trace", async () => {
+test("an attempt claimed before its span was kept still records its event, with no trace", async () => {
   const { seen, telemetry } = capture();
   await emitAttemptEvent(
     database({ ...first, traceparent: null }),
@@ -109,7 +110,7 @@ Deno.test("an attempt claimed before its span was kept still records its event, 
   }]);
 });
 
-Deno.test("a failed or missing read costs the trace, never the event", async () => {
+test("a failed or missing read costs the trace, never the event", async () => {
   for (const db of [database(undefined), database(first, true), undefined]) {
     const { seen, telemetry } = capture();
     await emitAttemptEvent(db, telemetry, ORG, ATTEMPT, "usage.settled", {
@@ -120,7 +121,7 @@ Deno.test("a failed or missing read costs the trace, never the event", async () 
   }
 });
 
-Deno.test("with no telemetry nothing is read and nothing throws", async () => {
+test("with no telemetry nothing is read and nothing throws", async () => {
   let reads = 0;
   const counting = {
     query: () => {
@@ -139,7 +140,7 @@ Deno.test("with no telemetry nothing is read and nothing throws", async () => {
   assertEquals(reads, 0);
 });
 
-Deno.test("the server telemetry keeps the trace and the link on the record, and drops secrets", async () => {
+test("the server telemetry keeps the trace and the link on the record, and drops secrets", async () => {
   const sent: unknown[] = [];
   const telemetry = createServerTelemetry({
     send: (batch) => {

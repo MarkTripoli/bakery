@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   type ActionAuthorityRunner,
@@ -48,14 +54,14 @@ const claim = (
   ...overrides,
 });
 
-Deno.test("dispatch carries the person, not the worker host", () => {
+test("dispatch carries the person, not the worker host", () => {
   const principal = sessionDispatchPrincipal(claim());
   assertEquals(principal.principalId, "00000000-0000-4000-8000-0000000000c3");
   assertEquals(principal.principalType, "human");
   assertEquals(principal.displayName, "Ada Admin");
 });
 
-Deno.test("a person the guard cannot name is refused, not dispatched nameless", () => {
+test("a person the guard cannot name is refused, not dispatched nameless", () => {
   // requireSubject refuses an empty name, so dispatching one would fail every
   // call for everyone, admins included, as AUTH_FORBIDDEN.
   for (const actsForPrincipalDisplayName of [undefined, "", "  "]) {
@@ -67,7 +73,7 @@ Deno.test("a person the guard cannot name is refused, not dispatched nameless", 
   }
 });
 
-Deno.test("the dispatched request carries the claim's organization, whatever the worker sent", () => {
+test("the dispatched request carries the claim's organization, whatever the worker sent", () => {
   const sent = new Request("http://localhost/v1/runs/x", {
     method: "POST",
     headers: {
@@ -83,7 +89,7 @@ Deno.test("the dispatched request carries the claim's organization, whatever the
   }
 });
 
-Deno.test("the context the route dispatches carries the person", () => {
+test("the context the route dispatches carries the person", () => {
   // Asserted on the context builder the route actually calls, not on a helper
   // beside it. An earlier version of this test built its own context and would
   // have passed with the principal dropped from the route entirely.
@@ -102,7 +108,7 @@ Deno.test("the context the route dispatches carries the person", () => {
   assertEquals(context.sessionScopes, ["runs.read"]);
 });
 
-Deno.test("a session holding the scope is still refused when the person lacks the permission", async () => {
+test("a session holding the scope is still refused when the person lacks the permission", async () => {
   // The person this run is for is a plain member; the action needs an admin.
   const registry = new ActionRegistry(
     {
@@ -179,7 +185,7 @@ Deno.test("a session holding the scope is still refused when the person lacks th
 
 const ADMIN_ID = "00000000-0000-4000-8000-0000000000ad";
 
-Deno.test("the dispatched context keeps only an id-shaped request and trace id", () => {
+test("the dispatched context keeps only an id-shaped request and trace id", () => {
   const request = new Request("http://test/v1/tasks", {
     headers: {
       "x-request-id": "ProbeSessionReq1130",

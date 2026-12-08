@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   boundSeatMemory,
   judgeSeatPromotion,
@@ -112,7 +113,7 @@ function refusalOf(result: ReturnType<typeof judgeSeatPromotion>): string {
   return result.kind === "refused" ? result.code : "accepted";
 }
 
-Deno.test("a route's seats are named by route path and seat id, nested routes included", () => {
+test("a route's seats are named by route path and seat id, nested routes included", () => {
   assertEquals([...routeSeatIds(teamDocument())].sort(), [
     "later.inner.writer",
     "team.dev",
@@ -121,7 +122,7 @@ Deno.test("a route's seats are named by route path and seat id, nested routes in
   ]);
 });
 
-Deno.test("a step is a seat visit only when its key lands on a route seat", () => {
+test("a step is a seat visit only when its key lands on a route seat", () => {
   assertEquals(seatOfStepKey(snapshot(), "team.dev@3"), "team.dev");
   assertEquals(seatOfStepKey(snapshot(), "team.qa"), "team.qa");
   assertEquals(
@@ -134,7 +135,7 @@ Deno.test("a step is a seat visit only when its key lands on a route seat", () =
   assertEquals(seatOfStepKey(snapshot(), "Not A Key!"), null);
 });
 
-Deno.test("a sourced, current text artifact of this work item becomes the seat's memory", () => {
+test("a sourced, current text artifact of this work item becomes the seat's memory", () => {
   const result = judge();
   assertEquals(result, {
     kind: "accepted",
@@ -142,13 +143,13 @@ Deno.test("a sourced, current text artifact of this work item becomes the seat's
   });
 });
 
-Deno.test("a promotion with no seat, or a seat the workflow does not have, is refused", () => {
+test("a promotion with no seat, or a seat the workflow does not have, is refused", () => {
   assertEquals(refusalOf(judge({ seat: undefined })), "MEMORY_SEAT_REQUIRED");
   assertEquals(refusalOf(judge({ seat: "team.ops" })), "MEMORY_SEAT_UNKNOWN");
   assertEquals(refusalOf(judge({ seat: "intake" })), "MEMORY_SEAT_UNKNOWN");
 });
 
-Deno.test("unsourced evidence is refused by name", () => {
+test("unsourced evidence is refused by name", () => {
   assertEquals(
     refusalOf(judge({ source: undefined })),
     "MEMORY_SOURCE_UNKNOWN",
@@ -179,7 +180,7 @@ Deno.test("unsourced evidence is refused by name", () => {
   );
 });
 
-Deno.test("evidence that is not accepted, not text, blank or too long is refused", () => {
+test("evidence that is not accepted, not text, blank or too long is refused", () => {
   assertEquals(
     refusalOf(judge({ source: source({ publicationStatus: "staged" }) })),
     "MEMORY_SOURCE_NOT_CURRENT",
@@ -250,7 +251,7 @@ function row(n: number, wording = `memory ${n}`): SeatMemoryRow {
   };
 }
 
-Deno.test("a visit's seat memory keeps newest-first order inside the count cap", () => {
+test("a visit's seat memory keeps newest-first order inside the count cap", () => {
   const rows = Array.from(
     { length: SEAT_MEMORY_CONTEXT_MAX + 3 },
     (_, index) => row(index + 1),
@@ -264,7 +265,7 @@ Deno.test("a visit's seat memory keeps newest-first order inside the count cap",
   assertEquals(bounded.omitted, 3);
 });
 
-Deno.test("the byte budget stops at the first entry that does not fit, so no older one is given", () => {
+test("the byte budget stops at the first entry that does not fit, so no older one is given", () => {
   const bounded = boundSeatMemory("team.dev", [
     row(1, "a".repeat(4096)),
     row(2, "b".repeat(4000)),
@@ -283,7 +284,7 @@ Deno.test("the byte budget stops at the first entry that does not fit, so no old
   assert(used <= SEAT_MEMORY_CONTEXT_BYTE_BUDGET);
 });
 
-Deno.test("memory.promote is run by the engine, not sent to a worker", () => {
+test("memory.promote is run by the engine, not sent to a worker", () => {
   assert(
     (workflowRuntimeImplementedActions as readonly string[]).includes(
       "memory.promote",
@@ -312,7 +313,7 @@ const ENTRY_ROW = {
 
 const AVAILABLE = { state: "available", name: "plan.md", revision: 3 } as const;
 
-Deno.test("a listed entry names its source version and numbers the run that made it", () => {
+test("a listed entry names its source version and numbers the run that made it", () => {
   const entry = toSeatMemoryEntry(ENTRY_ROW, AVAILABLE);
   assertEquals(entry.revision, 2);
   assertEquals(entry.body, "Name the release in the first line.");
@@ -330,7 +331,7 @@ Deno.test("a listed entry names its source version and numbers the run that made
   assert(!("runNumber" in entry) && !("sourceTaskId" in entry));
 });
 
-Deno.test("an entry whose run is gone has no run line, and a missing step record leaves stepId null", () => {
+test("an entry whose run is gone has no run line, and a missing step record leaves stepId null", () => {
   assertEquals(
     toSeatMemoryEntry(
       { ...ENTRY_ROW, runNumber: null, sourceRunId: null },
@@ -345,7 +346,7 @@ Deno.test("an entry whose run is gone has no run line, and a missing step record
   );
 });
 
-Deno.test("a purged source keeps its name and run but never its text", () => {
+test("a purged source keeps its name and run but never its text", () => {
   const entry = toSeatMemoryEntry(ENTRY_ROW, {
     state: "deleted",
     name: "plan.md",
@@ -361,7 +362,7 @@ Deno.test("a purged source keeps its name and run but never its text", () => {
   assertEquals(entry.run?.number, 12);
 });
 
-Deno.test("a source the reader may not read, or one nothing is known of, shows no text, name, task or run", () => {
+test("a source the reader may not read, or one nothing is known of, shows no text, name, task or run", () => {
   for (const state of ["no_access", "unknown"] as const) {
     const entry = toSeatMemoryEntry(ENTRY_ROW, {
       state,
@@ -411,7 +412,7 @@ const STEP_ROW = {
   handoff_manifest: null,
 };
 
-Deno.test("a run step reads how much seat memory it was given, or null when it got none", () => {
+test("a run step reads how much seat memory it was given, or null when it got none", () => {
   assertEquals(
     toRunStep({
       ...STEP_ROW,

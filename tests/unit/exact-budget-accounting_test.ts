@@ -1,24 +1,25 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   formatMicroUsd,
   parseMicroUsd,
 } from "../../apps/server/src/modules/work/budget.ts";
 import { readBudgetRuntimeConfig } from "../../packages/config/src/env.ts";
 
-Deno.test("budget arithmetic preserves six-decimal microUSD values", () => {
+test("budget arithmetic preserves six-decimal microUSD values", () => {
   assertEquals(parseMicroUsd("1.000001"), 1_000_001n);
   assertEquals(parseMicroUsd(0.000001), 1n);
   assertEquals(formatMicroUsd(99_999_999_999_999n), "99999999.999999");
   assertEquals(formatMicroUsd(1_000_001n), "1.000001");
 });
 
-Deno.test("budget arithmetic rejects non-canonical or over-precise amounts", () => {
+test("budget arithmetic rejects non-canonical or over-precise amounts", () => {
   for (const value of ["-1", "1e-6", "01", "1.0000001"]) {
     assertThrows(() => parseMicroUsd(value));
   }
 });
 
-Deno.test("budget policy parsing fails closed on partial configuration", () => {
+test("budget policy parsing fails closed on partial configuration", () => {
   assertEquals(readBudgetRuntimeConfig({}), undefined);
   assertEquals(
     readBudgetRuntimeConfig({

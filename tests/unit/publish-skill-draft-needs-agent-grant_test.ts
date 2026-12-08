@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { DEFINITION_PUBLISH_REQUIRES_GRANT } from "../../apps/server/src/modules/auth/application/definition-publish-grants.ts";
 import { publishSkillDraft } from "../../apps/server/src/modules/catalog/routes.ts";
@@ -44,7 +45,7 @@ function context(grantRows: number, actor: "agent" | "person") {
   };
 }
 
-Deno.test("an agent without a grant cannot publish a skill's draft", async () => {
+test("an agent without a grant cannot publish a skill's draft", async () => {
   const { context: ctx, queries } = context(0, "agent");
   const error: StandardError = await assertRejects(
     () => publishSkillDraft(ctx),
@@ -64,7 +65,7 @@ Deno.test("an agent without a grant cannot publish a skill's draft", async () =>
   ]);
 });
 
-Deno.test("an agent with a grant on the skill gets past the check", async () => {
+test("an agent with a grant on the skill gets past the check", async () => {
   const { context: ctx, queries } = context(1, "agent");
   await assertRejects(
     () => publishSkillDraft(ctx),
@@ -80,7 +81,7 @@ Deno.test("an agent with a grant on the skill gets past the check", async () => 
   ]);
 });
 
-Deno.test("a person publishes a skill's draft without any grant lookup", async () => {
+test("a person publishes a skill's draft without any grant lookup", async () => {
   const { context: ctx, queries } = context(0, "person");
   await assertRejects(
     () => publishSkillDraft(ctx),

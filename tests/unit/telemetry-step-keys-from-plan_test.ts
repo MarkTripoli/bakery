@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   expandStepKeys,
@@ -94,7 +95,7 @@ async function plan() {
   return result.plan;
 }
 
-Deno.test("every key a compiled plan can allocate is accepted when its qualified ids are declared", async () => {
+test("every key a compiled plan can allocate is accepted when its qualified ids are declared", async () => {
   const compiled = await plan();
   const stepIds = compiled.steps.map((step) => step.qualifiedId);
   const keys = expandStepKeys(compiled);
@@ -116,7 +117,7 @@ Deno.test("every key a compiled plan can allocate is accepted when its qualified
   }
 });
 
-Deno.test("a key from the plan is refused by a redactor for a different run, and by one with no ids", async () => {
+test("a key from the plan is refused by a redactor for a different run, and by one with no ids", async () => {
   const compiled = await plan();
   const keys = expandStepKeys(compiled);
   const other = createTelemetryRedactor({
@@ -131,7 +132,7 @@ Deno.test("a key from the plan is refused by a redactor for a different run, and
   }
 });
 
-Deno.test("a plan's keys with one character changed are refused", async () => {
+test("a plan's keys with one character changed are refused", async () => {
   const compiled = await plan();
   const redactor = createTelemetryRedactor({
     stepIds: compiled.steps.map((step) => step.qualifiedId),
@@ -147,7 +148,7 @@ Deno.test("a plan's keys with one character changed are refused", async () => {
   }
 });
 
-Deno.test("a consumer narrows the redactor to one run's plan without touching the base", async () => {
+test("a consumer narrows the redactor to one run's plan without touching the base", async () => {
   const compiled = await plan();
   const base = createTelemetryRedactor({ stepIds: ["shared"] });
   const run = base.withStepIds(compiled.steps.map((step) => step.qualifiedId));
@@ -231,7 +232,7 @@ async function compiledPlan(shape: string, width = 64) {
   return result.plan;
 }
 
-Deno.test("the segment limit is what the compiler's depth limit allows, derived and not guessed", () => {
+test("the segment limit is what the compiler's depth limit allows, derived and not guessed", () => {
   const wrappers = WORKFLOW_COMPILER_LIMITS.nodeDepth - 1;
   // Each wrapper is at most a parallel group, which adds two segments, and the
   // leaf adds one.
@@ -254,7 +255,7 @@ Deno.test("the segment limit is what the compiler's depth limit allows, derived 
   );
 });
 
-Deno.test("nested parallel groups from 1 to the compiler's depth limit can all be declared and traced", async () => {
+test("nested parallel groups from 1 to the compiler's depth limit can all be declared and traced", async () => {
   const limit = WORKFLOW_COMPILER_LIMITS.nodeDepth - 1;
   for (let groups = 1; groups <= limit; groups += 1) {
     const compiled = await compiledPlan("P".repeat(groups));
@@ -278,7 +279,7 @@ Deno.test("nested parallel groups from 1 to the compiler's depth limit can all b
   assert(!tooDeep.ok, "the compiler's depth limit is what bounds the segments");
 });
 
-Deno.test("no mix of node kinds at any legal depth, with 64-character ids, produces an id or key the redactor cannot handle", async () => {
+test("no mix of node kinds at any legal depth, with 64-character ids, produces an id or key the redactor cannot handle", async () => {
   const kinds = "SBRP";
   const shapes: string[] = [];
   const grow = (prefix: string, depth: number) => {
@@ -340,7 +341,7 @@ Deno.test("no mix of node kinds at any legal depth, with 64-character ids, produ
   assert(longestKey > 900, `the longest key found was only ${longestKey}`);
 });
 
-Deno.test("an id one segment past the maximum, or a key one character past the maximum length, is still refused", () => {
+test("an id one segment past the maximum, or a key one character past the maximum length, is still refused", () => {
   const segment = (index: number) => `s${"b".repeat(5)}${index}`;
   const tooMany = Array.from(
     { length: MAX_STEP_KEY_SEGMENTS + 1 },

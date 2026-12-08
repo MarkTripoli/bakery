@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   applyControlAction,
   createControlState,
@@ -55,6 +55,8 @@ import {
   waitForCondition,
 } from "../helpers/worker-execution/recovery-support.ts";
 import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 type PublicationFailureFixture = {
   directory: string;
@@ -70,7 +72,7 @@ async function createPublicationFailureFixture(options: {
   executionStarted?: boolean;
   executionSettled?: boolean;
 }): Promise<PublicationFailureFixture> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue393-publication-failure-",
   });
   const assignment = localAssignment();
@@ -144,7 +146,7 @@ async function createPublicationFailureFixture(options: {
   return { directory, assignment, store, spool, state, active };
 }
 
-Deno.test("cleanup replay validates original observation provenance", async () => {
+test("cleanup replay validates original observation provenance", async () => {
   const attemptId = crypto.randomUUID();
   const oldSessionId = crypto.randomUUID();
   const currentSessionId = crypto.randomUUID();
@@ -187,7 +189,7 @@ Deno.test("cleanup replay validates original observation provenance", async () =
   assertEquals(response.value.attemptId, attemptId);
 });
 
-Deno.test("control actions transition deterministically and duplicate commands replay", () => {
+test("control actions transition deterministically and duplicate commands replay", () => {
   const state = createControlState();
   assertEquals(
     applyControlAction(state, "pause-1", "pause", { active: true }),
@@ -231,7 +233,7 @@ Deno.test("control actions transition deterministically and duplicate commands r
   assertEquals(state.admissionPaused, false);
 });
 
-Deno.test("terminal cancel command preserves unknown termination outcome", () => {
+test("terminal cancel command preserves unknown termination outcome", () => {
   const state = createControlState();
   assertEquals(
     applyControlAction(state, "terminal-cancel-1", "cancel", {
@@ -246,8 +248,8 @@ Deno.test("terminal cancel command preserves unknown termination outcome", () =>
   );
 });
 
-Deno.test("pause and unknown termination evidence survive registration restart", async () => {
-  const directory = await Deno.makeTempDir({
+test("pause and unknown termination evidence survive registration restart", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-persisted-state-",
   });
   try {
@@ -282,8 +284,8 @@ Deno.test("pause and unknown termination evidence survive registration restart",
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("public supervisor run preserves unknown termination quarantine", async () => {
-  const directory = await Deno.makeTempDir({
+test("public supervisor run preserves unknown termination quarantine", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-heartbeat-quarantine-",
   });
   try {
@@ -351,8 +353,8 @@ Deno.test("public supervisor run preserves unknown termination quarantine", asyn
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("CANCEL_REQUESTED retires one attempt without stopping the worker", async () => {
-  const directory = await Deno.makeTempDir({
+test("CANCEL_REQUESTED retires one attempt without stopping the worker", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-cancel-requested-flush-",
   });
   try {
@@ -459,102 +461,99 @@ Deno.test("CANCEL_REQUESTED retires one attempt without stopping the worker", as
   }
 });
 
-Deno.test(
-  "non-retryable result publication reports a fault and classifies retirement",
-  async () => {
-    for (
-      const scenario of [
-        {
-          name: "unknown",
-          executionSettled: false,
-        },
-        {
-          name: "settled",
-          executionSettled: true,
-        },
-      ]
-    ) {
-      const fixture = await createPublicationFailureFixture({
-        executionSettled: scenario.executionSettled,
-        client: new WorkerApiClient({
-          baseUrl: "http://127.0.0.1:8788",
-          credential: "credential",
-          fetcher: () =>
-            Promise.resolve(
-              protocolResponse(
-                { code: "RESULT_POST_REJECTED", retryable: false },
-                { status: 422 },
-              ),
+test("non-retryable result publication reports a fault and classifies retirement", async () => {
+  for (
+    const scenario of [
+      {
+        name: "unknown",
+        executionSettled: false,
+      },
+      {
+        name: "settled",
+        executionSettled: true,
+      },
+    ]
+  ) {
+    const fixture = await createPublicationFailureFixture({
+      executionSettled: scenario.executionSettled,
+      client: new WorkerApiClient({
+        baseUrl: "http://127.0.0.1:8788",
+        credential: "credential",
+        fetcher: () =>
+          Promise.resolve(
+            protocolResponse(
+              { code: "RESULT_POST_REJECTED", retryable: false },
+              { status: 422 },
             ),
-        }),
-      });
-      try {
-        const faults: unknown[] = [];
-        let fatalReason: string | undefined;
-        assertEquals(
-          await flushOnce(
-            fixture.state,
-            undefined,
-            (reason) => fatalReason = reason,
-            (error) => faults.push(error),
           ),
-          true,
-          scenario.name,
-        );
-        assertEquals(fatalReason, undefined, scenario.name);
-        assertEquals(faults.length, 1, scenario.name);
+      }),
+    });
+    try {
+      const faults: unknown[] = [];
+      let fatalReason: string | undefined;
+      assertEquals(
+        await flushOnce(
+          fixture.state,
+          undefined,
+          (reason) => fatalReason = reason,
+          (error) => faults.push(error),
+        ),
+        true,
+        scenario.name,
+      );
+      assertEquals(fatalReason, undefined, scenario.name);
+      assertEquals(faults.length, 1, scenario.name);
+      assertEquals(
+        faults[0] instanceof WorkerRequestError,
+        true,
+        scenario.name,
+      );
+      if (faults[0] instanceof WorkerRequestError) {
+        assertEquals(faults[0].code, "RESULT_POST_REJECTED", scenario.name);
+      }
+      assertEquals(fixture.spool.attemptIds(), [], scenario.name);
+      const registration = await fixture.store.load();
+      if (scenario.executionSettled) {
         assertEquals(
-          faults[0] instanceof WorkerRequestError,
-          true,
+          registration?.activeAssignments?.[fixture.assignment.attemptId],
+          undefined,
           scenario.name,
         );
-        if (faults[0] instanceof WorkerRequestError) {
-          assertEquals(faults[0].code, "RESULT_POST_REJECTED", scenario.name);
-        }
-        assertEquals(fixture.spool.attemptIds(), [], scenario.name);
-        const registration = await fixture.store.load();
-        if (scenario.executionSettled) {
-          assertEquals(
-            registration?.activeAssignments?.[fixture.assignment.attemptId],
-            undefined,
-            scenario.name,
-          );
-          assertEquals(
-            registration?.releaseMarkers?.[fixture.assignment.attemptId],
-            undefined,
-            scenario.name,
-          );
-          assertEquals(
-            fixture.state.active.has(fixture.assignment.attemptId),
-            false,
-            scenario.name,
-          );
-        } else {
-          assertEquals(
-            registration?.releaseMarkers?.[fixture.assignment.attemptId],
-            undefined,
-            scenario.name,
-          );
-          assertEquals(
-            registration?.terminationEvidence?.[fixture.assignment.attemptId]
-              ?.status,
-            "unknown",
-            scenario.name,
-          );
-          assertEquals(
-            fixture.state.active.has(fixture.assignment.attemptId),
-            true,
-            scenario.name,
-          );
-        }
-      } finally {
-        await rm(fixture.directory, { recursive: true }).catch(
-          () => undefined,
+        assertEquals(
+          registration?.releaseMarkers?.[fixture.assignment.attemptId],
+          undefined,
+          scenario.name,
+        );
+        assertEquals(
+          fixture.state.active.has(fixture.assignment.attemptId),
+          false,
+          scenario.name,
+        );
+      } else {
+        assertEquals(
+          registration?.releaseMarkers?.[fixture.assignment.attemptId],
+          undefined,
+          scenario.name,
+        );
+        assertEquals(
+          registration?.terminationEvidence?.[fixture.assignment.attemptId]
+            ?.status,
+          "unknown",
+          scenario.name,
+        );
+        assertEquals(
+          fixture.state.active.has(fixture.assignment.attemptId),
+          true,
+          scenario.name,
         );
       }
+    } finally {
+      await rm(fixture.directory, { recursive: true }).catch(
+        () => undefined,
+      );
     }
-  },
-);
+  }
+});
 
 const AMBIGUOUS_PUBLICATION_SCENARIOS: ReadonlyArray<{
   name: string;
@@ -606,329 +605,314 @@ function ackResponseText(init?: RequestInit): string {
   return JSON.stringify(ackPayload(init));
 }
 
-Deno.test(
-  "ambiguous result publication keeps the journal and fails fatal",
-  async () => {
-    for (const scenario of AMBIGUOUS_PUBLICATION_SCENARIOS) {
-      const fixture = await createPublicationFailureFixture({
-        executionSettled: true,
-        client: new WorkerApiClient({
-          baseUrl: "http://127.0.0.1:8788",
-          credential: "credential",
-          fetcher: (_input, init) => Promise.resolve(scenario.fetcher(init)),
-        }),
-      });
-      try {
-        const faults: unknown[] = [];
-        let fatalReason: string | undefined;
-        fixture.state.sleep = () => {
-          fixture.state.stopping = true;
-          return Promise.resolve();
-        };
-        await runFlushLoop(
-          fixture.state,
-          (signal) =>
-            flushOnce(
-              fixture.state,
-              signal,
-              (reason) => fatalReason = reason,
-              (error) => faults.push(error),
-            ),
-          (reason) => fatalReason = reason,
-          (error) => faults.push(error),
-        );
-        assertEquals(fatalReason, scenario.code, scenario.name);
-        assertEquals(
-          fixture.spool.attemptIds(),
-          [fixture.assignment.attemptId],
-          scenario.name,
-        );
-        const registration = await fixture.store.load();
-        assertEquals(
-          registration?.releaseMarkers?.[fixture.assignment.attemptId],
-          undefined,
-          scenario.name,
-        );
-        assertEquals(
-          registration?.terminationEvidence?.[fixture.assignment.attemptId],
-          undefined,
-          scenario.name,
-        );
-        assert(
-          registration?.activeAssignments?.[fixture.assignment.attemptId],
-          scenario.name,
-        );
-      } finally {
-        await rm(fixture.directory, { recursive: true }).catch(
-          () => undefined,
-        );
-      }
-    }
-  },
-);
-
-Deno.test(
-  "standalone replay rejects with the original request error",
-  async () => {
+test("ambiguous result publication keeps the journal and fails fatal", async () => {
+  for (const scenario of AMBIGUOUS_PUBLICATION_SCENARIOS) {
     const fixture = await createPublicationFailureFixture({
       executionSettled: true,
       client: new WorkerApiClient({
         baseUrl: "http://127.0.0.1:8788",
         credential: "credential",
-        fetcher: (_input, init) =>
-          Promise.resolve(
-            protocolResponse(JSON.parse(ackResponseText(init)), {
-              status: 201,
-            }),
-          ),
+        fetcher: (_input, init) => Promise.resolve(scenario.fetcher(init)),
       }),
     });
     try {
-      const supervisor = new WorkerSupervisor({
-        config: fixture.state.config,
-        client: fixture.state.client,
-        registrationStore: fixture.store,
-        spool: fixture.spool,
-        sleep: () => Promise.resolve(),
-      });
-      const error = await assertRejects(
-        () => supervisor.replayStandalone(),
-        WorkerRequestError,
-      );
-      assertEquals(error.code, "WORKER_RESPONSE_STATUS_INVALID");
-      assertEquals(error.name, "WorkerRequestError");
-    } finally {
-      await rm(fixture.directory, { recursive: true }).catch(
-        () => undefined,
-      );
-    }
-  },
-);
-
-Deno.test(
-  "local journal sync failure reports a fault without losing the terminal state",
-  async () => {
-    const fixture = await createPublicationFailureFixture({
-      executionSettled: true,
-      client: new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        credential: "credential",
-        fetcher: (_input, init) => Promise.resolve(ackResponse(init)),
-      }),
-    });
-    try {
-      const originalUpdate = fixture.store.updateActiveAssignment.bind(
-        fixture.store,
-      );
-      let updateCount = 0;
-      fixture.store.updateActiveAssignment = async (attemptId, patch) => {
-        updateCount++;
-        if (updateCount === 2) throw new Error("JOURNAL_SYNC_FAILED");
-        return await originalUpdate(attemptId, patch);
-      };
       const faults: unknown[] = [];
       let fatalReason: string | undefined;
-      assertEquals(
-        await flushOnce(
-          fixture.state,
-          undefined,
-          (reason) => fatalReason = reason,
-          (error) => faults.push(error),
-        ),
-        true,
-      );
-      assertEquals(updateCount, 2);
-      assertEquals(fatalReason, undefined);
-      assertEquals(faults.length, 1);
-      assertEquals(
-        faults[0] instanceof Error ? faults[0].message : faults[0],
-        "JOURNAL_SYNC_FAILED",
-      );
-      assertEquals(fixture.spool.attemptIds(), []);
-      const registration = await fixture.store.load();
-      assertEquals(
-        registration?.activeAssignments?.[fixture.assignment.attemptId]
-          ?.terminalAcked,
-        true,
-      );
-      assertEquals(
-        registration?.activeAssignments?.[fixture.assignment.attemptId]
-          ?.ackedLocalSeq,
-        "0",
-      );
-      assertEquals(
-        fixture.state.active.has(fixture.assignment.attemptId),
-        true,
-      );
-    } finally {
-      await rm(fixture.directory, { recursive: true }).catch(
-        () => undefined,
-      );
-    }
-  },
-);
-
-Deno.test(
-  "release failure after result ACK is fatal and keeps the release marker",
-  async () => {
-    const fixture = await createPublicationFailureFixture({
-      executionSettled: true,
-      client: new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        credential: "credential",
-        fetcher: (_input, init) => Promise.resolve(ackResponse(init)),
-      }),
-    });
-    try {
-      fixture.store.completeRelease = () =>
-        Promise.reject(new Error("INJECTED_RELEASE_FAILURE"));
-      let fatalReason: string | undefined;
-      await assertRejects(
-        () =>
+      fixture.state.sleep = () => {
+        fixture.state.stopping = true;
+        return Promise.resolve();
+      };
+      await runFlushLoop(
+        fixture.state,
+        (signal) =>
           flushOnce(
             fixture.state,
-            undefined,
+            signal,
             (reason) => fatalReason = reason,
-            () => undefined,
+            (error) => faults.push(error),
           ),
+        (reason) => fatalReason = reason,
+        (error) => faults.push(error),
       );
-      assertEquals(fatalReason, "INJECTED_RELEASE_FAILURE");
-      assertEquals(fixture.spool.attemptIds(), []);
+      assertEquals(fatalReason, scenario.code, scenario.name);
+      assertEquals(
+        fixture.spool.attemptIds(),
+        [fixture.assignment.attemptId],
+        scenario.name,
+      );
       const registration = await fixture.store.load();
       assertEquals(
-        registration?.releaseMarkers?.[fixture.assignment.attemptId]?.reason,
-        "RESULT_ACKED",
+        registration?.releaseMarkers?.[fixture.assignment.attemptId],
+        undefined,
+        scenario.name,
+      );
+      assertEquals(
+        registration?.terminationEvidence?.[fixture.assignment.attemptId],
+        undefined,
+        scenario.name,
+      );
+      assert(
+        registration?.activeAssignments?.[fixture.assignment.attemptId],
+        scenario.name,
       );
     } finally {
       await rm(fixture.directory, { recursive: true }).catch(
         () => undefined,
       );
     }
-  },
-);
+  }
+});
 
-Deno.test(
-  "assignment publication fault does not swallow release failure",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue393-assignment-release-failure-",
+test("standalone replay rejects with the original request error", async () => {
+  const fixture = await createPublicationFailureFixture({
+    executionSettled: true,
+    client: new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      credential: "credential",
+      fetcher: (_input, init) =>
+        Promise.resolve(
+          protocolResponse(JSON.parse(ackResponseText(init)), {
+            status: 201,
+          }),
+        ),
+    }),
+  });
+  try {
+    const supervisor = new WorkerSupervisor({
+      config: fixture.state.config,
+      client: fixture.state.client,
+      registrationStore: fixture.store,
+      spool: fixture.spool,
+      sleep: () => Promise.resolve(),
     });
-    try {
-      const assignment = localAssignment();
-      const store = new RegistrationStore(`${directory}/registration.json`);
-      await store.saveRegistered("credential", {
-        workerHostId: assignment.workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: assignment.workerSessionId!,
-        workerSessionGeneration: String(assignment.workerSessionGeneration),
-      });
-      await store.saveActiveAssignment({
-        assignment,
-        nextLocalSeq: "1",
-        ackedLocalSeq: "0",
-      });
-      const spool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 20,
-        maxBytes: 20_000,
-      });
-      const state = createSupervisorState({
-        config: supervisorConfig(directory),
-        client: new WorkerApiClient({
-          baseUrl: "http://127.0.0.1:8788",
-          credential: "credential",
-          fetcher: () => Promise.reject(new Error("UNEXPECTED_REQUEST")),
-        }),
-        registrationStore: store,
-        spool,
-        executor: {
-          execute: () =>
-            Promise.resolve({
-              status: "failed" as const,
-              fault: { code: "EXPECTED_FAILURE" },
-            }),
-        },
-        sleep: () => Promise.resolve(),
-      });
-      state.registration = await store.load();
-      state.processSessionId = assignment.workerSessionId!;
-      state.processSessionGeneration = String(
-        assignment.workerSessionGeneration,
-      );
-      state.processSessionAcquired = true;
-      state.freshHeartbeatReady = true;
-      const active: ActiveAssignment = {
-        assignment,
-        controller: new AbortController(),
-        renewalController: new AbortController(),
-        leaseSeconds: 45,
-        leaseDeadline: performance.now() + 60_000,
-        renewalLoopStarted: true,
-        terminalAcked: false,
-        executionStarted: true,
-        executionSettled: false,
-        restored: true,
-      };
-      state.active.set(assignment.attemptId, active);
-      state.publicationAuthorities.set(assignment.attemptId, {
-        attemptId: assignment.attemptId,
-        leaseToken: assignment.leaseToken,
-        workerSessionId: assignment.workerSessionId!,
-        workerSessionGeneration: String(assignment.workerSessionGeneration),
-        attemptFence: assignment.fence,
-        lifecycle: "active",
-        leaseDeadline: performance.now() + 60_000,
-      });
-      state.registrationStore.updateActiveAssignment = () =>
-        Promise.reject(
-          new WorkerRequestError(
-            "JOURNAL_SYNC_REJECTED",
-            422,
-            false,
-            undefined,
-            { serverProblem: true },
-          ),
-        );
-      state.registrationStore.saveReleaseMarker = () =>
-        Promise.reject(new Error("RELEASE_MARKER_FAILED"));
-      const faults: unknown[] = [];
-      let fatalReason: string | undefined;
-      await executeAssignment(
-        state,
-        assignment,
-        active.controller.signal,
-        {
-          failFatal: (reason) => fatalReason = reason,
-          reportSupervisorFault: (error) => faults.push(error),
-          startLeaseRenewal: () => {},
-        },
-        () => Promise.resolve(),
-      );
-      assertEquals(fatalReason, "RELEASE_MARKER_FAILED");
-      assertEquals(faults.length, 2);
-      assertEquals(spool.records().length, 1);
-      const registration = await store.load();
-      assertEquals(
-        registration?.terminationEvidence?.[assignment.attemptId]?.status,
-        "unknown",
-      );
-      assertEquals(
-        registration?.activeAssignments?.[assignment.attemptId]?.assignment
-          .attemptId,
-        assignment.attemptId,
-      );
-    } finally {
-      await rm(directory, { recursive: true }).catch(
-        () => undefined,
-      );
-    }
-  },
-);
+    const error = await assertRejects(
+      () => supervisor.replayStandalone(),
+      WorkerRequestError,
+    );
+    assertEquals(error.code, "WORKER_RESPONSE_STATUS_INVALID");
+    assertEquals(error.name, "WorkerRequestError");
+  } finally {
+    await rm(fixture.directory, { recursive: true }).catch(
+      () => undefined,
+    );
+  }
+});
 
-Deno.test("fresh heartbeat preserves a running restored assignment", async () => {
-  const directory = await Deno.makeTempDir({
+test("local journal sync failure reports a fault without losing the terminal state", async () => {
+  const fixture = await createPublicationFailureFixture({
+    executionSettled: true,
+    client: new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      credential: "credential",
+      fetcher: (_input, init) => Promise.resolve(ackResponse(init)),
+    }),
+  });
+  try {
+    const originalUpdate = fixture.store.updateActiveAssignment.bind(
+      fixture.store,
+    );
+    let updateCount = 0;
+    fixture.store.updateActiveAssignment = async (attemptId, patch) => {
+      updateCount++;
+      if (updateCount === 2) throw new Error("JOURNAL_SYNC_FAILED");
+      return await originalUpdate(attemptId, patch);
+    };
+    const faults: unknown[] = [];
+    let fatalReason: string | undefined;
+    assertEquals(
+      await flushOnce(
+        fixture.state,
+        undefined,
+        (reason) => fatalReason = reason,
+        (error) => faults.push(error),
+      ),
+      true,
+    );
+    assertEquals(updateCount, 2);
+    assertEquals(fatalReason, undefined);
+    assertEquals(faults.length, 1);
+    assertEquals(
+      faults[0] instanceof Error ? faults[0].message : faults[0],
+      "JOURNAL_SYNC_FAILED",
+    );
+    assertEquals(fixture.spool.attemptIds(), []);
+    const registration = await fixture.store.load();
+    assertEquals(
+      registration?.activeAssignments?.[fixture.assignment.attemptId]
+        ?.terminalAcked,
+      true,
+    );
+    assertEquals(
+      registration?.activeAssignments?.[fixture.assignment.attemptId]
+        ?.ackedLocalSeq,
+      "0",
+    );
+    assertEquals(
+      fixture.state.active.has(fixture.assignment.attemptId),
+      true,
+    );
+  } finally {
+    await rm(fixture.directory, { recursive: true }).catch(
+      () => undefined,
+    );
+  }
+});
+
+test("release failure after result ACK is fatal and keeps the release marker", async () => {
+  const fixture = await createPublicationFailureFixture({
+    executionSettled: true,
+    client: new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      credential: "credential",
+      fetcher: (_input, init) => Promise.resolve(ackResponse(init)),
+    }),
+  });
+  try {
+    fixture.store.completeRelease = () =>
+      Promise.reject(new Error("INJECTED_RELEASE_FAILURE"));
+    let fatalReason: string | undefined;
+    await assertRejects(
+      () =>
+        flushOnce(
+          fixture.state,
+          undefined,
+          (reason) => fatalReason = reason,
+          () => undefined,
+        ),
+    );
+    assertEquals(fatalReason, "INJECTED_RELEASE_FAILURE");
+    assertEquals(fixture.spool.attemptIds(), []);
+    const registration = await fixture.store.load();
+    assertEquals(
+      registration?.releaseMarkers?.[fixture.assignment.attemptId]?.reason,
+      "RESULT_ACKED",
+    );
+  } finally {
+    await rm(fixture.directory, { recursive: true }).catch(
+      () => undefined,
+    );
+  }
+});
+
+test("assignment publication fault does not swallow release failure", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue393-assignment-release-failure-",
+  });
+  try {
+    const assignment = localAssignment();
+    const store = new RegistrationStore(`${directory}/registration.json`);
+    await store.saveRegistered("credential", {
+      workerHostId: assignment.workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: String(assignment.workerSessionGeneration),
+    });
+    await store.saveActiveAssignment({
+      assignment,
+      nextLocalSeq: "1",
+      ackedLocalSeq: "0",
+    });
+    const spool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 20,
+      maxBytes: 20_000,
+    });
+    const state = createSupervisorState({
+      config: supervisorConfig(directory),
+      client: new WorkerApiClient({
+        baseUrl: "http://127.0.0.1:8788",
+        credential: "credential",
+        fetcher: () => Promise.reject(new Error("UNEXPECTED_REQUEST")),
+      }),
+      registrationStore: store,
+      spool,
+      executor: {
+        execute: () =>
+          Promise.resolve({
+            status: "failed" as const,
+            fault: { code: "EXPECTED_FAILURE" },
+          }),
+      },
+      sleep: () => Promise.resolve(),
+    });
+    state.registration = await store.load();
+    state.processSessionId = assignment.workerSessionId!;
+    state.processSessionGeneration = String(
+      assignment.workerSessionGeneration,
+    );
+    state.processSessionAcquired = true;
+    state.freshHeartbeatReady = true;
+    const active: ActiveAssignment = {
+      assignment,
+      controller: new AbortController(),
+      renewalController: new AbortController(),
+      leaseSeconds: 45,
+      leaseDeadline: performance.now() + 60_000,
+      renewalLoopStarted: true,
+      terminalAcked: false,
+      executionStarted: true,
+      executionSettled: false,
+      restored: true,
+    };
+    state.active.set(assignment.attemptId, active);
+    state.publicationAuthorities.set(assignment.attemptId, {
+      attemptId: assignment.attemptId,
+      leaseToken: assignment.leaseToken,
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: String(assignment.workerSessionGeneration),
+      attemptFence: assignment.fence,
+      lifecycle: "active",
+      leaseDeadline: performance.now() + 60_000,
+    });
+    state.registrationStore.updateActiveAssignment = () =>
+      Promise.reject(
+        new WorkerRequestError(
+          "JOURNAL_SYNC_REJECTED",
+          422,
+          false,
+          undefined,
+          { serverProblem: true },
+        ),
+      );
+    state.registrationStore.saveReleaseMarker = () =>
+      Promise.reject(new Error("RELEASE_MARKER_FAILED"));
+    const faults: unknown[] = [];
+    let fatalReason: string | undefined;
+    await executeAssignment(
+      state,
+      assignment,
+      active.controller.signal,
+      {
+        failFatal: (reason) => fatalReason = reason,
+        reportSupervisorFault: (error) => faults.push(error),
+        startLeaseRenewal: () => {},
+      },
+      () => Promise.resolve(),
+    );
+    assertEquals(fatalReason, "RELEASE_MARKER_FAILED");
+    assertEquals(faults.length, 2);
+    assertEquals(spool.records().length, 1);
+    const registration = await store.load();
+    assertEquals(
+      registration?.terminationEvidence?.[assignment.attemptId]?.status,
+      "unknown",
+    );
+    assertEquals(
+      registration?.activeAssignments?.[assignment.attemptId]?.assignment
+        .attemptId,
+      assignment.attemptId,
+    );
+  } finally {
+    await rm(directory, { recursive: true }).catch(
+      () => undefined,
+    );
+  }
+});
+
+test("fresh heartbeat preserves a running restored assignment", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-fresh-heartbeat-occupancy-",
   });
   try {
@@ -1020,366 +1004,360 @@ Deno.test("fresh heartbeat preserves a running restored assignment", async () =>
   }
 });
 
-Deno.test(
-  "shutdown cancels abandonment before a replacement can observe its timer",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue42-abandonment-shutdown-",
+test("shutdown cancels abandonment before a replacement can observe its timer", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue42-abandonment-shutdown-",
+  });
+  try {
+    const assignment = nonmodelAssignment();
+    const store = new RegistrationStore(`${directory}/registration.json`);
+    await store.saveRegistered("credential", {
+      workerHostId: assignment.workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: "1",
     });
-    try {
-      const assignment = nonmodelAssignment();
-      const store = new RegistrationStore(`${directory}/registration.json`);
-      await store.saveRegistered("credential", {
+    const spool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 100,
+      maxBytes: 100_000,
+    });
+    const started = Promise.withResolvers<void>();
+    const executorSettled = Promise.withResolvers<ExecutionOutcome>();
+    let claimIssued = false;
+    let executorStarted = false;
+    const interrupt = {
+      id: crypto.randomUUID(),
+      attemptId: assignment.attemptId,
+      messageId: crypto.randomUUID(),
+      commandType: "steer" as const,
+      payload: {
+        controlAction: "interrupt" as const,
+        controlScope: "attempt" as const,
         workerHostId: assignment.workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
         workerSessionId: assignment.workerSessionId!,
         workerSessionGeneration: "1",
-      });
-      const spool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 100,
-        maxBytes: 100_000,
-      });
-      const started = Promise.withResolvers<void>();
-      const executorSettled = Promise.withResolvers<ExecutionOutcome>();
-      let claimIssued = false;
-      let executorStarted = false;
-      const interrupt = {
-        id: crypto.randomUUID(),
-        attemptId: assignment.attemptId,
-        messageId: crypto.randomUUID(),
-        commandType: "steer" as const,
-        payload: {
-          controlAction: "interrupt" as const,
-          controlScope: "attempt" as const,
-          workerHostId: assignment.workerHostId,
-          workerSessionId: assignment.workerSessionId!,
-          workerSessionGeneration: "1",
-          fence: String(assignment.fence),
-        },
-        status: "pending" as const,
-        createdAt: new Date().toISOString(),
-      };
-      const client = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: async (input, init) => {
-          const request = new Request(input, init);
-          const path = new URL(request.url).pathname;
-          const body = JSON.parse(await request.text()) as {
-            workerHostId?: string;
-            workerSessionId?: string;
-            workerSessionGeneration?: string;
-          };
-          if (path.endsWith("/heartbeat")) {
-            if (claimIssued && executorStarted) {
-              interrupt.payload.workerSessionId = String(body.workerSessionId);
-            }
-            return heartbeatResponse(
-              String(body.workerHostId),
-              claimIssued && executorStarted ? [interrupt] : [],
-              [],
-              String(body.workerSessionId),
-              String(body.workerSessionGeneration),
-              [assignment.attemptId],
-            );
+        fence: String(assignment.fence),
+      },
+      status: "pending" as const,
+      createdAt: new Date().toISOString(),
+    };
+    const client = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        const body = JSON.parse(await request.text()) as {
+          workerHostId?: string;
+          workerSessionId?: string;
+          workerSessionGeneration?: string;
+        };
+        if (path.endsWith("/heartbeat")) {
+          if (claimIssued && executorStarted) {
+            interrupt.payload.workerSessionId = String(body.workerSessionId);
           }
-          if (path.endsWith("/claims")) {
-            claimIssued = true;
-            return protocolResponse(assignment);
-          }
-          if (path.endsWith("/events")) return ackResponse(init);
-          throw new Error(`UNEXPECTED_WORKER_REQUEST:${path}`);
-        },
-      });
-      client.setCredential("credential");
-      const supervisor = new WorkerSupervisor({
-        config: {
-          ...supervisorConfig(directory),
-          terminationGraceMs: 1_000,
-        },
-        client,
-        registrationStore: store,
-        spool,
-        executor: {
-          execute: () => {
-            executorStarted = true;
-            started.resolve();
-            return executorSettled.promise;
-          },
-        },
-        sleep: recoverySleep,
-      });
-      const supervisorInternals = supervisor as unknown as {
-        state: SupervisorState;
-      };
-      const state = supervisorInternals.state;
-      const run = supervisor.run();
-      await started.promise;
-      await waitForCondition(
-        () => state.abandonmentTimers.size === 1,
-        "ABANDONMENT_TIMER_NOT_SCHEDULED",
-      );
-      supervisor.requestStop("TEST_STOP_BEFORE_ABANDONMENT");
-      executorSettled.resolve({ status: "canceled", cancellation: null });
-      await run;
-      assertEquals(state.abandonmentTimers.size, 0);
-      assertEquals(state.abandonmentTasks.size, 0);
-      const stopped = await store.load();
-      assertEquals(stopped?.releaseMarkers?.[assignment.attemptId], undefined);
-
-      const replacementRef: { current?: WorkerSupervisor } = {};
-      const replacementClient = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: async (input, init) => {
-          const request = new Request(input, init);
-          const path = new URL(request.url).pathname;
-          const body = JSON.parse(await request.text()) as {
-            workerHostId?: string;
-            workerSessionId?: string;
-            workerSessionGeneration?: string;
-          };
-          if (path.endsWith("/heartbeat")) {
-            queueMicrotask(() => {
-              const activeReplacement = replacementRef.current;
-              if (!activeReplacement) {
-                throw new Error("REPLACEMENT_SUPERVISOR_NOT_INITIALIZED");
-              }
-              activeReplacement.requestStop("REPLACEMENT_STOP");
-            });
-            return heartbeatResponse(
-              String(body.workerHostId),
-              [],
-              [],
-              String(body.workerSessionId),
-              String(body.workerSessionGeneration),
-              [assignment.attemptId],
-            );
-          }
-          throw new Error(`UNEXPECTED_REPLACEMENT_REQUEST:${path}`);
-        },
-      });
-      replacementClient.setCredential("credential");
-      replacementRef.current = new WorkerSupervisor({
-        config: supervisorConfig(directory),
-        client: replacementClient,
-        registrationStore: store,
-        spool,
-      });
-      const replacement = replacementRef.current;
-      if (!replacement) {
-        throw new Error("REPLACEMENT_SUPERVISOR_NOT_INITIALIZED");
-      }
-      await replacement.run();
-      await new Promise<void>((resolve) => setTimeout(resolve, 1_100));
-      const afterReplacement = await store.load();
-      assertEquals(
-        afterReplacement?.releaseMarkers?.[assignment.attemptId],
-        undefined,
-      );
-      assertEquals(
-        afterReplacement?.terminationEvidence?.[assignment.attemptId],
-        stopped?.terminationEvidence?.[assignment.attemptId],
-      );
-    } finally {
-      await rm(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-);
-Deno.test(
-  "shutdown awaits an in-flight abandonment before replacement starts",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue42-abandonment-task-shutdown-",
-    });
-    const releaseStarted = Promise.withResolvers<void>();
-    const releasePending = Promise.withResolvers<void>();
-    let supervisor: WorkerSupervisor | undefined;
-    let replacement: WorkerSupervisor | undefined;
-    let run: Promise<void> | undefined;
-    let replacementRun: Promise<void> | undefined;
-    try {
-      const assignment = nonmodelAssignment();
-      const store = new RegistrationStore(`${directory}/registration.json`);
-      await store.saveRegistered("credential", {
-        workerHostId: assignment.workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: assignment.workerSessionId!,
-        workerSessionGeneration: "1",
-      });
-      const originalSaveReleaseMarker = store.saveReleaseMarker.bind(store);
-      let replacementStarted = false;
-      let lateAbandonmentReleaseWrites = 0;
-      store.saveReleaseMarker = async (attemptId, reason) => {
-        if (reason === "TERMINATION_UNKNOWN") {
-          if (replacementStarted) lateAbandonmentReleaseWrites++;
-          releaseStarted.resolve();
-          await releasePending.promise;
+          return heartbeatResponse(
+            String(body.workerHostId),
+            claimIssued && executorStarted ? [interrupt] : [],
+            [],
+            String(body.workerSessionId),
+            String(body.workerSessionGeneration),
+            [assignment.attemptId],
+          );
         }
-        return await originalSaveReleaseMarker(attemptId, reason);
-      };
-      const spool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 100,
-        maxBytes: 100_000,
-      });
-      const executorStarted = Promise.withResolvers<void>();
-      const executorSettled = Promise.withResolvers<ExecutionOutcome>();
-      let claimIssued = false;
-      let executorIsRunning = false;
-      const interrupt = {
-        id: crypto.randomUUID(),
-        attemptId: assignment.attemptId,
-        messageId: crypto.randomUUID(),
-        commandType: "steer" as const,
-        payload: {
-          controlAction: "interrupt" as const,
-          controlScope: "attempt" as const,
-          workerHostId: assignment.workerHostId,
-          workerSessionId: assignment.workerSessionId!,
-          workerSessionGeneration: "1",
-          fence: String(assignment.fence),
+        if (path.endsWith("/claims")) {
+          claimIssued = true;
+          return protocolResponse(assignment);
+        }
+        if (path.endsWith("/events")) return ackResponse(init);
+        throw new Error(`UNEXPECTED_WORKER_REQUEST:${path}`);
+      },
+    });
+    client.setCredential("credential");
+    const supervisor = new WorkerSupervisor({
+      config: {
+        ...supervisorConfig(directory),
+        terminationGraceMs: 1_000,
+      },
+      client,
+      registrationStore: store,
+      spool,
+      executor: {
+        execute: () => {
+          executorStarted = true;
+          started.resolve();
+          return executorSettled.promise;
         },
-        status: "pending" as const,
-        createdAt: new Date().toISOString(),
-      };
-      const client = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: async (input, init) => {
-          const request = new Request(input, init);
-          const path = new URL(request.url).pathname;
-          const body = JSON.parse(await request.text()) as {
-            workerHostId?: string;
-            workerSessionId?: string;
-            workerSessionGeneration?: string;
-          };
-          if (path.endsWith("/heartbeat")) {
-            if (claimIssued && executorIsRunning) {
-              interrupt.payload.workerSessionId = String(body.workerSessionId);
+      },
+      sleep: recoverySleep,
+    });
+    const supervisorInternals = supervisor as unknown as {
+      state: SupervisorState;
+    };
+    const state = supervisorInternals.state;
+    const run = supervisor.run();
+    await started.promise;
+    await waitForCondition(
+      () => state.abandonmentTimers.size === 1,
+      "ABANDONMENT_TIMER_NOT_SCHEDULED",
+    );
+    supervisor.requestStop("TEST_STOP_BEFORE_ABANDONMENT");
+    executorSettled.resolve({ status: "canceled", cancellation: null });
+    await run;
+    assertEquals(state.abandonmentTimers.size, 0);
+    assertEquals(state.abandonmentTasks.size, 0);
+    const stopped = await store.load();
+    assertEquals(stopped?.releaseMarkers?.[assignment.attemptId], undefined);
+
+    const replacementRef: { current?: WorkerSupervisor } = {};
+    const replacementClient = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        const body = JSON.parse(await request.text()) as {
+          workerHostId?: string;
+          workerSessionId?: string;
+          workerSessionGeneration?: string;
+        };
+        if (path.endsWith("/heartbeat")) {
+          queueMicrotask(() => {
+            const activeReplacement = replacementRef.current;
+            if (!activeReplacement) {
+              throw new Error("REPLACEMENT_SUPERVISOR_NOT_INITIALIZED");
             }
-            return heartbeatResponse(
-              String(body.workerHostId),
-              claimIssued && executorIsRunning ? [interrupt] : [],
-              [],
-              String(body.workerSessionId),
-              String(body.workerSessionGeneration),
-              [assignment.attemptId],
-            );
-          }
-          if (path.endsWith("/claims")) {
-            claimIssued = true;
-            return protocolResponse(assignment);
-          }
-          if (path.endsWith("/events")) return ackResponse(init);
-          throw new Error(`UNEXPECTED_WORKER_REQUEST:${path}`);
-        },
-      });
-      client.setCredential("credential");
-      supervisor = new WorkerSupervisor({
-        config: {
-          ...supervisorConfig(directory),
-          terminationGraceMs: 0,
-        },
-        client,
-        registrationStore: store,
-        spool,
-        executor: {
-          supportedActions: [assignment.action],
-          execute: () => {
-            executorIsRunning = true;
-            executorStarted.resolve();
-            return executorSettled.promise;
-          },
-        },
-        sleep: recoverySleep,
-      });
-      run = supervisor.run();
-      await executorStarted.promise;
-      await releaseStarted.promise;
-      supervisor.requestStop("TEST_STOP_DURING_ABANDONMENT");
-      const settledBeforeRelease = await Promise.race([
-        run.then(() => true, () => true),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 25)),
-      ]);
-      assertEquals(settledBeforeRelease, false);
-      releasePending.resolve();
-      const settledBeforeExecutor = await Promise.race([
-        run.then(() => true, () => true),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 25)),
-      ]);
-      assertEquals(settledBeforeExecutor, false);
-      executorSettled.resolve({ status: "canceled", cancellation: null });
-      await run;
-
-      const replacementClient = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: async (input, init) => {
-          const request = new Request(input, init);
-          const path = new URL(request.url).pathname;
-          const body = JSON.parse(await request.text()) as {
-            workerHostId?: string;
-            workerSessionId?: string;
-            workerSessionGeneration?: string;
-          };
-          if (path.endsWith("/heartbeat")) {
-            queueMicrotask(() => {
-              const activeReplacement = replacement;
-              if (!activeReplacement) {
-                throw new Error("REPLACEMENT_SUPERVISOR_NOT_INITIALIZED");
-              }
-              activeReplacement.requestStop("REPLACEMENT_STOP");
-            });
-            return heartbeatResponse(
-              String(body.workerHostId),
-              [],
-              [],
-              String(body.workerSessionId),
-              String(body.workerSessionGeneration),
-              [],
-            );
-          }
-          throw new Error(`UNEXPECTED_REPLACEMENT_REQUEST:${path}`);
-        },
-      });
-      replacementClient.setCredential("credential");
-      const activeReplacement = new WorkerSupervisor({
-        config: supervisorConfig(directory),
-        client: replacementClient,
-        registrationStore: store,
-        spool,
-      });
-      replacement = activeReplacement;
-      replacementStarted = true;
-      replacementRun = activeReplacement.run();
-      await replacementRun;
-      const afterReplacement = await store.load();
-      await new Promise<void>((resolve) => setTimeout(resolve, 25));
-      const afterGrace = await store.load();
-      assertEquals(lateAbandonmentReleaseWrites, 0);
-      assertEquals(
-        afterGrace?.releaseMarkers,
-        afterReplacement?.releaseMarkers,
-      );
-      assertEquals(
-        afterGrace?.terminationEvidence,
-        afterReplacement?.terminationEvidence,
-      );
-    } finally {
-      releasePending.resolve();
-      supervisor?.requestStop("TEST_CLEANUP");
-      replacement?.requestStop("TEST_CLEANUP");
-      await run?.catch(() => undefined);
-      await replacementRun?.catch(() => undefined);
-      await rm(directory, { recursive: true }).catch(() => undefined);
+            activeReplacement.requestStop("REPLACEMENT_STOP");
+          });
+          return heartbeatResponse(
+            String(body.workerHostId),
+            [],
+            [],
+            String(body.workerSessionId),
+            String(body.workerSessionGeneration),
+            [assignment.attemptId],
+          );
+        }
+        throw new Error(`UNEXPECTED_REPLACEMENT_REQUEST:${path}`);
+      },
+    });
+    replacementClient.setCredential("credential");
+    replacementRef.current = new WorkerSupervisor({
+      config: supervisorConfig(directory),
+      client: replacementClient,
+      registrationStore: store,
+      spool,
+    });
+    const replacement = replacementRef.current;
+    if (!replacement) {
+      throw new Error("REPLACEMENT_SUPERVISOR_NOT_INITIALIZED");
     }
-  },
-);
+    await replacement.run();
+    await new Promise<void>((resolve) => setTimeout(resolve, 1_100));
+    const afterReplacement = await store.load();
+    assertEquals(
+      afterReplacement?.releaseMarkers?.[assignment.attemptId],
+      undefined,
+    );
+    assertEquals(
+      afterReplacement?.terminationEvidence?.[assignment.attemptId],
+      stopped?.terminationEvidence?.[assignment.attemptId],
+    );
+  } finally {
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});
+test("shutdown awaits an in-flight abandonment before replacement starts", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue42-abandonment-task-shutdown-",
+  });
+  const releaseStarted = Promise.withResolvers<void>();
+  const releasePending = Promise.withResolvers<void>();
+  let supervisor: WorkerSupervisor | undefined;
+  let replacement: WorkerSupervisor | undefined;
+  let run: Promise<void> | undefined;
+  let replacementRun: Promise<void> | undefined;
+  try {
+    const assignment = nonmodelAssignment();
+    const store = new RegistrationStore(`${directory}/registration.json`);
+    await store.saveRegistered("credential", {
+      workerHostId: assignment.workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: "1",
+    });
+    const originalSaveReleaseMarker = store.saveReleaseMarker.bind(store);
+    let replacementStarted = false;
+    let lateAbandonmentReleaseWrites = 0;
+    store.saveReleaseMarker = async (attemptId, reason) => {
+      if (reason === "TERMINATION_UNKNOWN") {
+        if (replacementStarted) lateAbandonmentReleaseWrites++;
+        releaseStarted.resolve();
+        await releasePending.promise;
+      }
+      return await originalSaveReleaseMarker(attemptId, reason);
+    };
+    const spool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 100,
+      maxBytes: 100_000,
+    });
+    const executorStarted = Promise.withResolvers<void>();
+    const executorSettled = Promise.withResolvers<ExecutionOutcome>();
+    let claimIssued = false;
+    let executorIsRunning = false;
+    const interrupt = {
+      id: crypto.randomUUID(),
+      attemptId: assignment.attemptId,
+      messageId: crypto.randomUUID(),
+      commandType: "steer" as const,
+      payload: {
+        controlAction: "interrupt" as const,
+        controlScope: "attempt" as const,
+        workerHostId: assignment.workerHostId,
+        workerSessionId: assignment.workerSessionId!,
+        workerSessionGeneration: "1",
+        fence: String(assignment.fence),
+      },
+      status: "pending" as const,
+      createdAt: new Date().toISOString(),
+    };
+    const client = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        const body = JSON.parse(await request.text()) as {
+          workerHostId?: string;
+          workerSessionId?: string;
+          workerSessionGeneration?: string;
+        };
+        if (path.endsWith("/heartbeat")) {
+          if (claimIssued && executorIsRunning) {
+            interrupt.payload.workerSessionId = String(body.workerSessionId);
+          }
+          return heartbeatResponse(
+            String(body.workerHostId),
+            claimIssued && executorIsRunning ? [interrupt] : [],
+            [],
+            String(body.workerSessionId),
+            String(body.workerSessionGeneration),
+            [assignment.attemptId],
+          );
+        }
+        if (path.endsWith("/claims")) {
+          claimIssued = true;
+          return protocolResponse(assignment);
+        }
+        if (path.endsWith("/events")) return ackResponse(init);
+        throw new Error(`UNEXPECTED_WORKER_REQUEST:${path}`);
+      },
+    });
+    client.setCredential("credential");
+    supervisor = new WorkerSupervisor({
+      config: {
+        ...supervisorConfig(directory),
+        terminationGraceMs: 0,
+      },
+      client,
+      registrationStore: store,
+      spool,
+      executor: {
+        supportedActions: [assignment.action],
+        execute: () => {
+          executorIsRunning = true;
+          executorStarted.resolve();
+          return executorSettled.promise;
+        },
+      },
+      sleep: recoverySleep,
+    });
+    run = supervisor.run();
+    await executorStarted.promise;
+    await releaseStarted.promise;
+    supervisor.requestStop("TEST_STOP_DURING_ABANDONMENT");
+    const settledBeforeRelease = await Promise.race([
+      run.then(() => true, () => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 25)),
+    ]);
+    assertEquals(settledBeforeRelease, false);
+    releasePending.resolve();
+    const settledBeforeExecutor = await Promise.race([
+      run.then(() => true, () => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 25)),
+    ]);
+    assertEquals(settledBeforeExecutor, false);
+    executorSettled.resolve({ status: "canceled", cancellation: null });
+    await run;
 
-Deno.test("heartbeat routes every control action and resumes pause without draining", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-controls-" });
+    const replacementClient = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        const body = JSON.parse(await request.text()) as {
+          workerHostId?: string;
+          workerSessionId?: string;
+          workerSessionGeneration?: string;
+        };
+        if (path.endsWith("/heartbeat")) {
+          queueMicrotask(() => {
+            const activeReplacement = replacement;
+            if (!activeReplacement) {
+              throw new Error("REPLACEMENT_SUPERVISOR_NOT_INITIALIZED");
+            }
+            activeReplacement.requestStop("REPLACEMENT_STOP");
+          });
+          return heartbeatResponse(
+            String(body.workerHostId),
+            [],
+            [],
+            String(body.workerSessionId),
+            String(body.workerSessionGeneration),
+            [],
+          );
+        }
+        throw new Error(`UNEXPECTED_REPLACEMENT_REQUEST:${path}`);
+      },
+    });
+    replacementClient.setCredential("credential");
+    const activeReplacement = new WorkerSupervisor({
+      config: supervisorConfig(directory),
+      client: replacementClient,
+      registrationStore: store,
+      spool,
+    });
+    replacement = activeReplacement;
+    replacementStarted = true;
+    replacementRun = activeReplacement.run();
+    await replacementRun;
+    const afterReplacement = await store.load();
+    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+    const afterGrace = await store.load();
+    assertEquals(lateAbandonmentReleaseWrites, 0);
+    assertEquals(
+      afterGrace?.releaseMarkers,
+      afterReplacement?.releaseMarkers,
+    );
+    assertEquals(
+      afterGrace?.terminationEvidence,
+      afterReplacement?.terminationEvidence,
+    );
+  } finally {
+    releasePending.resolve();
+    supervisor?.requestStop("TEST_CLEANUP");
+    replacement?.requestStop("TEST_CLEANUP");
+    await run?.catch(() => undefined);
+    await replacementRun?.catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});
+
+test("heartbeat routes every control action and resumes pause without draining", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-controls-" });
   let activeForCleanup: ActiveAssignment | undefined;
   let stateForCleanup: SupervisorState | undefined;
   let attemptIdForCleanup: string | undefined;
@@ -1586,7 +1564,7 @@ Deno.test("heartbeat routes every control action and resumes pause without drain
   }
 });
 
-Deno.test("termination evidence never infers exit from cancellation", async () => {
+test("termination evidence never infers exit from cancellation", async () => {
   assertEquals(terminationEvidence({}), "unknown");
   assertEquals(terminationEvidence({ processExited: false }), "pending");
   assertEquals(
@@ -1613,7 +1591,7 @@ Deno.test("termination evidence never infers exit from cancellation", async () =
   }
 });
 
-Deno.test("confirmed exit upgrades unknown evidence without downgrade", () => {
+test("confirmed exit upgrades unknown evidence without downgrade", () => {
   const upgraded = mergeTerminationEvidence(
     {
       status: "unknown",
@@ -1637,7 +1615,7 @@ Deno.test("confirmed exit upgrades unknown evidence without downgrade", () => {
     "pending",
   );
 });
-Deno.test("unknown evidence dominates pending until exit is confirmed", () => {
+test("unknown evidence dominates pending until exit is confirmed", () => {
   assertEquals(
     mergeTerminationEvidence(
       {
@@ -1653,8 +1631,8 @@ Deno.test("unknown evidence dominates pending until exit is confirmed", () => {
   );
 });
 
-Deno.test("termination evidence capacity pauses without evicting unresolved attempts", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-evidence-cap-" });
+test("termination evidence capacity pauses without evicting unresolved attempts", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-evidence-cap-" });
   try {
     const store = new RegistrationStore(`${directory}/registration.json`);
     await store.saveRegistered("credential", {
@@ -1695,8 +1673,8 @@ Deno.test("termination evidence capacity pauses without evicting unresolved atte
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("termination cleanup retries stop at the per-heartbeat bound", async () => {
-  const directory = await Deno.makeTempDir({
+test("termination cleanup retries stop at the per-heartbeat bound", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-cleanup-bound-",
   });
   try {
@@ -1763,7 +1741,7 @@ Deno.test("termination cleanup retries stop at the per-heartbeat bound", async (
   }
 });
 
-Deno.test("lease renewal maps every non-active status to canonical loss reasons", () => {
+test("lease renewal maps every non-active status to canonical loss reasons", () => {
   const assignment = localAssignment();
   const active: ActiveAssignment = {
     assignment,
@@ -1807,8 +1785,8 @@ Deno.test("lease renewal maps every non-active status to canonical loss reasons"
   });
 });
 
-Deno.test("aborted executor keeps cancellation termination evidence nonterminal", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-abort-" });
+test("aborted executor keeps cancellation termination evidence nonterminal", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-abort-" });
   try {
     const assignment = localAssignment();
     const store = new RegistrationStore(`${directory}/registration.json`);
@@ -1886,100 +1864,97 @@ Deno.test("aborted executor keeps cancellation termination evidence nonterminal"
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test(
-  "native boundary failure drains without releasing active assignment",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue42-native-boundary-failure-",
+test("native boundary failure drains without releasing active assignment", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue42-native-boundary-failure-",
+  });
+  try {
+    const assignment = localAssignment();
+    const store = new RegistrationStore(`${directory}/registration.json`);
+    await store.saveRegistered("credential", {
+      workerHostId: assignment.workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: String(assignment.workerSessionGeneration),
     });
-    try {
-      const assignment = localAssignment();
-      const store = new RegistrationStore(`${directory}/registration.json`);
-      await store.saveRegistered("credential", {
-        workerHostId: assignment.workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: assignment.workerSessionId!,
-        workerSessionGeneration: String(assignment.workerSessionGeneration),
-      });
-      await store.saveActiveAssignment({
-        assignment,
-        nextLocalSeq: "3",
-        ackedLocalSeq: "2",
-      });
-      const spool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 100,
-        maxBytes: 100_000,
-      });
-      await spool.restoreJournalState(assignment.attemptId, "3", "2");
-      const state = createSupervisorState({
-        config: supervisorConfig(directory),
-        client: new WorkerApiClient({
-          baseUrl: "http://127.0.0.1:8788",
-          fetcher: () => Promise.reject(new Error("UNEXPECTED_REQUEST")),
-        }),
-        registrationStore: store,
-        spool,
-        executor: {
-          execute: () =>
-            Promise.reject(
-              new NativeExecutorError("NATIVE_CGROUP_CLEANUP_FAILED", true),
-            ),
+    await store.saveActiveAssignment({
+      assignment,
+      nextLocalSeq: "3",
+      ackedLocalSeq: "2",
+    });
+    const spool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 100,
+      maxBytes: 100_000,
+    });
+    await spool.restoreJournalState(assignment.attemptId, "3", "2");
+    const state = createSupervisorState({
+      config: supervisorConfig(directory),
+      client: new WorkerApiClient({
+        baseUrl: "http://127.0.0.1:8788",
+        fetcher: () => Promise.reject(new Error("UNEXPECTED_REQUEST")),
+      }),
+      registrationStore: store,
+      spool,
+      executor: {
+        execute: () =>
+          Promise.reject(
+            new NativeExecutorError("NATIVE_CGROUP_CLEANUP_FAILED", true),
+          ),
+      },
+      sleep: () => Promise.resolve(),
+    });
+    state.registration = await store.load();
+    const active: ActiveAssignment = {
+      assignment,
+      controller: new AbortController(),
+      renewalController: new AbortController(),
+      leaseSeconds: 45,
+      leaseDeadline: performance.now() + 60_000,
+      renewalKey: undefined,
+      renewalLoopStarted: false,
+      terminalAcked: false,
+      executionStarted: true,
+      restored: false,
+    };
+    state.active.set(assignment.attemptId, active);
+    let fatalReason: string | undefined;
+    let releases = 0;
+    await executeAssignment(
+      state,
+      assignment,
+      active.controller.signal,
+      {
+        failFatal: (reason) => {
+          fatalReason = reason;
+          state.draining = true;
         },
-        sleep: () => Promise.resolve(),
-      });
-      state.registration = await store.load();
-      const active: ActiveAssignment = {
-        assignment,
-        controller: new AbortController(),
-        renewalController: new AbortController(),
-        leaseSeconds: 45,
-        leaseDeadline: performance.now() + 60_000,
-        renewalKey: undefined,
-        renewalLoopStarted: false,
-        terminalAcked: false,
-        executionStarted: true,
-        restored: false,
-      };
-      state.active.set(assignment.attemptId, active);
-      let fatalReason: string | undefined;
-      let releases = 0;
-      await executeAssignment(
-        state,
-        assignment,
-        active.controller.signal,
-        {
-          failFatal: (reason) => {
-            fatalReason = reason;
-            state.draining = true;
-          },
-          startLeaseRenewal: () => {},
-        },
-        () => {
-          releases++;
-          return Promise.resolve();
-        },
-      );
-      assertEquals(fatalReason, "NATIVE_CGROUP_CLEANUP_FAILED");
-      assertEquals(releases, 0);
-      assertEquals(state.active.has(assignment.attemptId), true);
-      assertEquals(state.draining, true);
-      assertEquals(active.executionSettled, true);
-      assertEquals(state.terminationEvidence.has(assignment.attemptId), false);
-      assertEquals(
-        spool.records().some((record) => record.kind === "result"),
-        false,
-      );
-    } finally {
-      await rm(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-);
+        startLeaseRenewal: () => {},
+      },
+      () => {
+        releases++;
+        return Promise.resolve();
+      },
+    );
+    assertEquals(fatalReason, "NATIVE_CGROUP_CLEANUP_FAILED");
+    assertEquals(releases, 0);
+    assertEquals(state.active.has(assignment.attemptId), true);
+    assertEquals(state.draining, true);
+    assertEquals(active.executionSettled, true);
+    assertEquals(state.terminationEvidence.has(assignment.attemptId), false);
+    assertEquals(
+      spool.records().some((record) => record.kind === "result"),
+      false,
+    );
+  } finally {
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});
 
-Deno.test("cancel during started event acknowledgement skips executor", async () => {
-  const directory = await Deno.makeTempDir({
+test("cancel during started event acknowledgement skips executor", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-started-cancel-",
   });
   try {
@@ -2065,8 +2040,8 @@ Deno.test("cancel during started event acknowledgement skips executor", async ()
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("ignored abort keeps an unknown attempt quarantined until settlement", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-quarantine-" });
+test("ignored abort keeps an unknown attempt quarantined until settlement", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-quarantine-" });
   try {
     const assignment = localAssignment();
     const store = new RegistrationStore(`${directory}/registration.json`);
@@ -2169,8 +2144,8 @@ Deno.test("ignored abort keeps an unknown attempt quarantined until settlement",
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("cleanup finalization cannot be re-quarantined by a concurrent heartbeat", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue46-cleanup-race-" });
+test("cleanup finalization cannot be re-quarantined by a concurrent heartbeat", async () => {
+  const directory = await makeTempDir({ prefix: "issue46-cleanup-race-" });
   const cleanupCleared = Promise.withResolvers<void>();
   const finishCleanup = Promise.withResolvers<void>();
   const heartbeatQueued = Promise.withResolvers<void>();
@@ -2364,8 +2339,8 @@ Deno.test("cleanup finalization cannot be re-quarantined by a concurrent heartbe
   }
 });
 
-Deno.test("ALREADY_TERMINAL before command delivery remains quarantined", async () => {
-  const directory = await Deno.makeTempDir({
+test("ALREADY_TERMINAL before command delivery remains quarantined", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-terminal-race-",
   });
   try {
@@ -2422,8 +2397,8 @@ Deno.test("ALREADY_TERMINAL before command delivery remains quarantined", async 
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("publication expiry enters the same termination quarantine", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-publication-" });
+test("publication expiry enters the same termination quarantine", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-publication-" });
   try {
     const assignment = localAssignment();
     const store = new RegistrationStore(`${directory}/registration.json`);
@@ -2496,8 +2471,8 @@ Deno.test("publication expiry enters the same termination quarantine", async () 
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("worker-scoped resume targets the host after its attempt is terminal", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-resume-" });
+test("worker-scoped resume targets the host after its attempt is terminal", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-resume-" });
   try {
     const assignment = localAssignment();
     const store = new RegistrationStore(`${directory}/registration.json`);
@@ -2576,8 +2551,8 @@ Deno.test("worker-scoped resume targets the host after its attempt is terminal",
   }
 });
 
-Deno.test("paused restored assignments renew without starting execution", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-renewal-" });
+test("paused restored assignments renew without starting execution", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-renewal-" });
   let activeForCleanup: ActiveAssignment | undefined;
   let renewalLoop: Promise<void> | undefined;
   try {
@@ -2685,8 +2660,8 @@ Deno.test("paused restored assignments renew without starting execution", async 
   }
 });
 
-Deno.test("lease renewal sleep stays inside the remaining lease margin", async () => {
-  const directory = await Deno.makeTempDir({
+test("lease renewal sleep stays inside the remaining lease margin", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-renewal-margin-",
   });
   try {
@@ -2740,93 +2715,90 @@ Deno.test("lease renewal sleep stays inside the remaining lease margin", async (
   }
 });
 
-Deno.test(
-  "lease renewal releases after a retryable failure inside final margin",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue42-renewal-final-margin-",
+test("lease renewal releases after a retryable failure inside final margin", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue42-renewal-final-margin-",
+  });
+  try {
+    const assignment = localAssignment();
+    const store = new RegistrationStore(`${directory}/registration.json`);
+    const spool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 20,
+      maxBytes: 20_000,
     });
-    try {
-      const assignment = localAssignment();
-      const store = new RegistrationStore(`${directory}/registration.json`);
-      const spool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 20,
-        maxBytes: 20_000,
-      });
-      await store.saveRegistered("credential", {
-        workerHostId: assignment.workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: assignment.workerSessionId!,
-        workerSessionGeneration: assignment.workerSessionGeneration!,
-      });
-      await store.saveActiveAssignment({
-        assignment,
-        nextLocalSeq: "1",
-        ackedLocalSeq: "0",
-      });
-      let renewalCalls = 0;
-      let releaseReason: string | undefined;
-      const sleepDelays: number[] = [];
-      const client = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        credential: "credential",
-        fetcher: () => {
-          renewalCalls += 1;
-          return Promise.reject(
-            new WorkerRequestError("RETRYABLE_RENEWAL", 503, true),
-          );
-        },
-      });
-      const active: ActiveAssignment = {
-        assignment,
-        controller: new AbortController(),
-        renewalController: new AbortController(),
-        leaseSeconds: 45,
-        leaseDeadline: performance.now() + 120,
-        renewalKey: undefined,
-        renewalLoopStarted: true,
-        terminalAcked: false,
-        executionStarted: false,
-        restored: true,
-      };
-      const state = createSupervisorState({
-        config: supervisorConfig(directory),
-        client,
-        registrationStore: store,
-        spool,
-        sleep: (delay) => {
-          sleepDelays.push(delay);
-          if (sleepDelays.length === 1) {
-            active.leaseDeadline = performance.now() + 50;
-          }
-          return Promise.resolve();
-        },
-      });
-      state.active.set(assignment.attemptId, active);
-      await runLeaseRenewalLoop(state, active, {
-        releaseAttempt: (_attemptId, reason) => {
-          releaseReason = reason;
-          state.active.delete(assignment.attemptId);
-          return Promise.resolve();
-        },
-        failFatal: (reason) => {
-          throw new Error(reason);
-        },
-      });
+    await store.saveRegistered("credential", {
+      workerHostId: assignment.workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: assignment.workerSessionGeneration!,
+    });
+    await store.saveActiveAssignment({
+      assignment,
+      nextLocalSeq: "1",
+      ackedLocalSeq: "0",
+    });
+    let renewalCalls = 0;
+    let releaseReason: string | undefined;
+    const sleepDelays: number[] = [];
+    const client = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      credential: "credential",
+      fetcher: () => {
+        renewalCalls += 1;
+        return Promise.reject(
+          new WorkerRequestError("RETRYABLE_RENEWAL", 503, true),
+        );
+      },
+    });
+    const active: ActiveAssignment = {
+      assignment,
+      controller: new AbortController(),
+      renewalController: new AbortController(),
+      leaseSeconds: 45,
+      leaseDeadline: performance.now() + 120,
+      renewalKey: undefined,
+      renewalLoopStarted: true,
+      terminalAcked: false,
+      executionStarted: false,
+      restored: true,
+    };
+    const state = createSupervisorState({
+      config: supervisorConfig(directory),
+      client,
+      registrationStore: store,
+      spool,
+      sleep: (delay) => {
+        sleepDelays.push(delay);
+        if (sleepDelays.length === 1) {
+          active.leaseDeadline = performance.now() + 50;
+        }
+        return Promise.resolve();
+      },
+    });
+    state.active.set(assignment.attemptId, active);
+    await runLeaseRenewalLoop(state, active, {
+      releaseAttempt: (_attemptId, reason) => {
+        releaseReason = reason;
+        state.active.delete(assignment.attemptId);
+        return Promise.resolve();
+      },
+      failFatal: (reason) => {
+        throw new Error(reason);
+      },
+    });
 
-      assertEquals(renewalCalls, 1);
-      assertEquals(sleepDelays.length, 1);
-      assertEquals(releaseReason, "LEASE_EXPIRED");
-    } finally {
-      await rm(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-);
-Deno.test("revoked renewal cannot restore authority after async persistence", async () => {
-  const directory = await Deno.makeTempDir({
+    assertEquals(renewalCalls, 1);
+    assertEquals(sleepDelays.length, 1);
+    assertEquals(releaseReason, "LEASE_EXPIRED");
+  } finally {
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});
+test("revoked renewal cannot restore authority after async persistence", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-renewal-revoked-",
   });
   let activeForCleanup: ActiveAssignment | undefined;
@@ -2971,8 +2943,8 @@ Deno.test("revoked renewal cannot restore authority after async persistence", as
   }
 });
 
-Deno.test("heartbeat reconciliation preserves completed and failed results awaiting ACK", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-lost-ack-" });
+test("heartbeat reconciliation preserves completed and failed results awaiting ACK", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-lost-ack-" });
   try {
     const assignments = [localAssignment(), localAssignment()];
     const store = new RegistrationStore(`${directory}/registration.json`);
@@ -3056,8 +3028,8 @@ Deno.test("heartbeat reconciliation preserves completed and failed results await
   }
 });
 
-Deno.test("heartbeat reconciliation quarantines an unsettled canceled result", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-canceled-" });
+test("heartbeat reconciliation quarantines an unsettled canceled result", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-canceled-" });
   try {
     const assignment = localAssignment();
     const store = new RegistrationStore(`${directory}/registration.json`);
@@ -3141,8 +3113,8 @@ Deno.test("heartbeat reconciliation quarantines an unsettled canceled result", a
   }
 });
 
-Deno.test("held replay-safe journals drain without head-blocking publication", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-held-journal-" });
+test("held replay-safe journals drain without head-blocking publication", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-held-journal-" });
   try {
     const first = localAssignment();
     const second = localAssignment();
@@ -3244,8 +3216,8 @@ Deno.test("held replay-safe journals drain without head-blocking publication", a
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("held released journal retention is bounded", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-held-cap-" });
+test("held released journal retention is bounded", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-held-cap-" });
   try {
     const store = new RegistrationStore(`${directory}/registration.json`);
     await store.saveRegistered("credential", {
@@ -3299,8 +3271,8 @@ Deno.test("held released journal retention is bounded", async () => {
   }
 });
 
-Deno.test("admission changes after claim release the newly leased attempt", async () => {
-  const directory = await Deno.makeTempDir({
+test("admission changes after claim release the newly leased attempt", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-claim-admission-",
   });
   try {
@@ -3388,8 +3360,8 @@ function cleanupEvidence(
   };
 }
 
-Deno.test("termination cleanup cursor services more than eight entries fairly", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-cleanup-fair-" });
+test("termination cleanup cursor services more than eight entries fairly", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-cleanup-fair-" });
   try {
     const store = new RegistrationStore(`${directory}/registration.json`);
     await store.saveRegistered("credential", {
@@ -3442,8 +3414,8 @@ Deno.test("termination cleanup cursor services more than eight entries fairly", 
   }
 });
 
-Deno.test("retryable cleanup 503 is replayed before evidence retirement", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-cleanup-503-" });
+test("retryable cleanup 503 is replayed before evidence retirement", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-cleanup-503-" });
   try {
     const store = new RegistrationStore(`${directory}/registration.json`);
     await store.saveRegistered("credential", {
@@ -3501,8 +3473,8 @@ Deno.test("retryable cleanup 503 is replayed before evidence retirement", async 
     await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test("permanent cleanup conflicts retire evidence after three failures", async () => {
-  const directory = await Deno.makeTempDir({
+test("permanent cleanup conflicts retire evidence after three failures", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-cleanup-permanent-",
   });
   try {
@@ -3550,8 +3522,8 @@ Deno.test("permanent cleanup conflicts retire evidence after three failures", as
   }
 });
 
-Deno.test("interrupt revokes publication before an abort-ignoring executor settles", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue42-late-success-" });
+test("interrupt revokes publication before an abort-ignoring executor settles", async () => {
+  const directory = await makeTempDir({ prefix: "issue42-late-success-" });
   try {
     const assignment = localAssignment();
     const store = new RegistrationStore(`${directory}/registration.json`);
@@ -3655,8 +3627,8 @@ Deno.test("interrupt revokes publication before an abort-ignoring executor settl
   }
 });
 
-Deno.test("capacity pause clearing preserves operator pause provenance", async () => {
-  const directory = await Deno.makeTempDir({
+test("capacity pause clearing preserves operator pause provenance", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-capacity-provenance-",
   });
   try {
@@ -3689,8 +3661,8 @@ Deno.test("capacity pause clearing preserves operator pause provenance", async (
   }
 });
 
-Deno.test("startup reconciliation restores legacy operator pause", async () => {
-  const directory = await Deno.makeTempDir({
+test("startup reconciliation restores legacy operator pause", async () => {
+  const directory = await makeTempDir({
     prefix: "issue42-legacy-pause-",
   });
   try {
@@ -3717,82 +3689,79 @@ Deno.test("startup reconciliation restores legacy operator pause", async () => {
   }
 });
 
-Deno.test(
-  "capacity pause provenance remains without silent evidence expiry",
-  async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue42-capacity-restart-",
+test("capacity pause provenance remains without silent evidence expiry", async () => {
+  const directory = await makeTempDir({
+    prefix: "issue42-capacity-restart-",
+  });
+  try {
+    const assignment = localAssignment();
+    const store = new RegistrationStore(`${directory}/registration.json`);
+    await store.saveRegistered("credential", {
+      workerHostId: assignment.workerHostId,
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: assignment.workerSessionId!,
+      workerSessionGeneration: "1",
     });
-    try {
-      const assignment = localAssignment();
-      const store = new RegistrationStore(`${directory}/registration.json`);
-      await store.saveRegistered("credential", {
-        workerHostId: assignment.workerHostId,
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: assignment.workerSessionId!,
-        workerSessionGeneration: "1",
-      });
-      await store.setCapacityPaused(true);
-      await store.saveTerminationEvidence(assignment.attemptId, {
-        status: "unknown",
-        observedAt: new Date(Date.now() - 16 * 60_000).toISOString(),
-      });
-      let heartbeatCount = 0;
-      let claimCount = 0;
-      const client = new WorkerApiClient({
-        baseUrl: "http://127.0.0.1:8788",
-        fetcher: async (input, init) => {
-          const request = new Request(input, init);
-          const path = new URL(request.url).pathname;
-          if (path.endsWith("/heartbeat")) {
-            heartbeatCount++;
-            const body = JSON.parse(await request.text()) as {
-              workerHostId: string;
-              workerSessionId: string;
-              workerSessionGeneration: string;
-            };
-            queueMicrotask(() =>
-              supervisor.requestStop("CAPACITY_REMAINS_PAUSED")
-            );
-            return heartbeatResponse(
-              body.workerHostId,
-              [],
-              [],
-              body.workerSessionId,
-              body.workerSessionGeneration,
-            );
-          }
-          if (path.endsWith("/claims")) {
-            claimCount++;
-            setTimeout(() => supervisor.requestStop("CAPACITY_RESUMED"), 0);
-            return protocolEmptyResponse({ status: 204 });
-          }
-          throw new Error(`UNEXPECTED_REQUEST:${path}`);
-        },
-      });
-      client.setCredential("credential");
-      const supervisor = new WorkerSupervisor({
-        config: supervisorConfig(directory),
-        client,
-        registrationStore: store,
-        spool: await EventSpool.open({
-          path: `${directory}/spool.json`,
-          maxRecords: 20,
-          maxBytes: 20_000,
-        }),
-        executor: createDeterministicExecutor(),
-        sleep: recoverySleep,
-      });
-      await supervisor.run();
-      const saved = await store.load();
-      assertEquals(heartbeatCount >= 1, true);
-      assertEquals(claimCount, 0);
-      assertEquals(saved?.capacityPaused, true);
-      assertEquals(saved?.admissionPaused, true);
-    } finally {
-      await rm(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-);
+    await store.setCapacityPaused(true);
+    await store.saveTerminationEvidence(assignment.attemptId, {
+      status: "unknown",
+      observedAt: new Date(Date.now() - 16 * 60_000).toISOString(),
+    });
+    let heartbeatCount = 0;
+    let claimCount = 0;
+    const client = new WorkerApiClient({
+      baseUrl: "http://127.0.0.1:8788",
+      fetcher: async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        if (path.endsWith("/heartbeat")) {
+          heartbeatCount++;
+          const body = JSON.parse(await request.text()) as {
+            workerHostId: string;
+            workerSessionId: string;
+            workerSessionGeneration: string;
+          };
+          queueMicrotask(() =>
+            supervisor.requestStop("CAPACITY_REMAINS_PAUSED")
+          );
+          return heartbeatResponse(
+            body.workerHostId,
+            [],
+            [],
+            body.workerSessionId,
+            body.workerSessionGeneration,
+          );
+        }
+        if (path.endsWith("/claims")) {
+          claimCount++;
+          setTimeout(() => supervisor.requestStop("CAPACITY_RESUMED"), 0);
+          return protocolEmptyResponse({ status: 204 });
+        }
+        throw new Error(`UNEXPECTED_REQUEST:${path}`);
+      },
+    });
+    client.setCredential("credential");
+    const supervisor = new WorkerSupervisor({
+      config: supervisorConfig(directory),
+      client,
+      registrationStore: store,
+      spool: await EventSpool.open({
+        path: `${directory}/spool.json`,
+        maxRecords: 20,
+        maxBytes: 20_000,
+      }),
+      executor: createDeterministicExecutor(),
+      sleep: recoverySleep,
+    });
+    await supervisor.run();
+    const saved = await store.load();
+    assertEquals(heartbeatCount >= 1, true);
+    assertEquals(claimCount, 0);
+    assertEquals(saved?.capacityPaused, true);
+    assertEquals(saved?.admissionPaused, true);
+  } finally {
+    await rm(directory, { recursive: true }).catch(() => undefined);
+  }
+});

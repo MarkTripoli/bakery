@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   TICKET_REASON_CODES,
   TICKET_REQUEST_DISPOSITIONS,
@@ -66,7 +67,7 @@ for (const disposition of ["waiting", "admitted", "active"]) {
   };
 }
 
-Deno.test("issue 69: progress is defined for every disposition and run status", () => {
+test("issue 69: progress is defined for every disposition and run status", () => {
   for (const disposition of TICKET_REQUEST_DISPOSITIONS) {
     for (const status of RUN_STATUSES) {
       assertEquals(
@@ -83,7 +84,7 @@ Deno.test("issue 69: progress is defined for every disposition and run status", 
   );
 });
 
-Deno.test("issue 32: a completed run reads as active until the completion policy is met", () => {
+test("issue 32: a completed run reads as active until the completion policy is met", () => {
   assertEquals(ticketRequestProgress("active", "completed", false), "active");
   assertEquals(ticketRequestProgress("active", "completed", true), "completed");
   // A run that failed or was stopped never waits on delivery.
@@ -96,7 +97,7 @@ Deno.test("issue 32: a completed run reads as active until the completion policy
   );
 });
 
-Deno.test("issue 61: a suspended request reports the end of its run", () => {
+test("issue 61: a suspended request reports the end of its run", () => {
   // Stop work cancels a paused run: the page must read canceled, not wait
   // for the recheck to move the disposition.
   assertEquals(
@@ -117,7 +118,7 @@ Deno.test("issue 61: a suspended request reports the end of its run", () => {
   assertEquals(ticketRequestProgress("suspended", null, true), "suspended");
 });
 
-Deno.test("issue 69: a stored disposition reason maps to its closed code, anything else to null", () => {
+test("issue 69: a stored disposition reason maps to its closed code, anything else to null", () => {
   for (const code of TICKET_DISPOSITION_REASON_CODES) {
     assertEquals(dispositionReasonCode(code), code);
   }
@@ -158,7 +159,7 @@ Deno.test("issue 69: a stored disposition reason maps to its closed code, anythi
   assertEquals(schema.safeParse(view("ok")).success, false);
 });
 
-Deno.test("issue 69: a paused request names its cause from the suspension reason", () => {
+test("issue 69: a paused request names its cause from the suspension reason", () => {
   const at = new Date();
   const cases: [string, string | null][] = [
     ["acceptance_changed", "edited_after_setup"],

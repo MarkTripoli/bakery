@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createMetricsRegistry,
   MAX_LABEL_VALUES,
@@ -38,7 +39,7 @@ const specs: MetricSpecs = {
   uptime_seconds: { kind: "gauge", help: "Process uptime." },
 };
 
-Deno.test("a counter adds up per label combination and the snapshot lists what was touched", () => {
+test("a counter adds up per label combination and the snapshot lists what was touched", () => {
   const registry = createMetricsRegistry(specs);
   registry.inc("jobs_total", { outcome: "done" });
   registry.inc("jobs_total", { outcome: "done" }, 2);
@@ -60,7 +61,7 @@ Deno.test("a counter adds up per label combination and the snapshot lists what w
   assertEquals(registry.overflow(), 0);
 });
 
-Deno.test("a gauge keeps the last value written and a metric without labels has one series", () => {
+test("a gauge keeps the last value written and a metric without labels has one series", () => {
   const registry = createMetricsRegistry(specs);
   registry.set("queue_depth", { queue: "outbox" }, 40);
   registry.set("queue_depth", { queue: "outbox" }, 7);
@@ -72,7 +73,7 @@ Deno.test("a gauge keeps the last value written and a metric without labels has 
   assertEquals(byName, { queue_depth: 7, uptime_seconds: 13.5 });
 });
 
-Deno.test("a label value outside the declared list lands in one other bucket and is counted", () => {
+test("a label value outside the declared list lands in one other bucket and is counted", () => {
   const registry = createMetricsRegistry(specs);
   for (
     const value of [
@@ -103,7 +104,7 @@ Deno.test("a label value outside the declared list lands in one other bucket and
   );
 });
 
-Deno.test("a missing label is the other bucket and an unknown label name is ignored but counted", () => {
+test("a missing label is the other bucket and an unknown label name is ignored but counted", () => {
   const registry = createMetricsRegistry(specs);
   registry.inc("lease_renewals_total", { result: "renewed" });
   registry.inc("lease_renewals_total", {
@@ -119,7 +120,7 @@ Deno.test("a missing label is the other bucket and an unknown label name is igno
   assertEquals(registry.overflow(), 2);
 });
 
-Deno.test("an unknown metric creates nothing and never throws", () => {
+test("an unknown metric creates nothing and never throws", () => {
   const registry = createMetricsRegistry(specs);
   registry.inc("nope", { a: "b" });
   registry.set("also_nope", {}, 1);
@@ -130,7 +131,7 @@ Deno.test("an unknown metric creates nothing and never throws", () => {
   assertEquals(registry.overflow(), 5);
 });
 
-Deno.test("the number of series can never exceed what the definition allows, whatever is thrown at it", () => {
+test("the number of series can never exceed what the definition allows, whatever is thrown at it", () => {
   const registry = createMetricsRegistry(specs);
   const names = ["jobs_total", "lease_renewals_total", "queue_depth", "x"];
   let seed = 12345;
@@ -148,7 +149,7 @@ Deno.test("the number of series can never exceed what the definition allows, wha
   assert(registry.snapshot().length <= 4 + 9 + 3 + 1);
 });
 
-Deno.test("a counter ignores a step that is negative or not a number, and saturates instead of overflowing", () => {
+test("a counter ignores a step that is negative or not a number, and saturates instead of overflowing", () => {
   const registry = createMetricsRegistry(specs);
   for (const by of [-1, Number.NaN, Number.POSITIVE_INFINITY, "2", null, {}]) {
     registry.inc("jobs_total", { outcome: "done" }, by as number);
@@ -160,7 +161,7 @@ Deno.test("a counter ignores a step that is negative or not a number, and satura
   assertEquals(registry.snapshot()[0].value, Number.MAX_SAFE_INTEGER);
 });
 
-Deno.test("a gauge ignores a value that is not a finite number in range", () => {
+test("a gauge ignores a value that is not a finite number in range", () => {
   const registry = createMetricsRegistry(specs);
   registry.set("queue_depth", { queue: "spool" }, 5);
   for (
@@ -181,7 +182,7 @@ Deno.test("a gauge ignores a value that is not a finite number in range", () => 
   assertEquals(registry.overflow(), 8);
 });
 
-Deno.test("inc on a gauge and set on a counter are refused", () => {
+test("inc on a gauge and set on a counter are refused", () => {
   const registry = createMetricsRegistry(specs);
   registry.inc("queue_depth", { queue: "outbox" });
   registry.set("jobs_total", { outcome: "done" }, 5);
@@ -189,7 +190,7 @@ Deno.test("inc on a gauge and set on a counter are refused", () => {
   assertEquals(registry.overflow(), 2);
 });
 
-Deno.test("hostile labels never throw and never become a label value", () => {
+test("hostile labels never throw and never become a label value", () => {
   const registry = createMetricsRegistry(specs);
   const boom = () => {
     throw new Error("trap boom");
@@ -226,7 +227,7 @@ Deno.test("hostile labels never throw and never become a label value", () => {
   assertEquals(samples[0].value, hostile.length);
 });
 
-Deno.test("a snapshot is sorted, bounded and a copy", () => {
+test("a snapshot is sorted, bounded and a copy", () => {
   const registry = createMetricsRegistry(specs);
   registry.set("uptime_seconds", {}, 1);
   registry.inc("jobs_total", { outcome: "failed" });
@@ -249,7 +250,7 @@ Deno.test("a snapshot is sorted, bounded and a copy", () => {
   assert(registry.snapshot().length <= MAX_TOTAL_SERIES);
 });
 
-Deno.test("a definition that would allow unbounded or unsafe series is refused when the registry is made", () => {
+test("a definition that would allow unbounded or unsafe series is refused when the registry is made", () => {
   const ok = { kind: "counter", help: "h" } as const;
   const many = (count: number) =>
     Array.from({ length: count }, (_, i) => `v${i}`);
@@ -331,7 +332,7 @@ Deno.test("a definition that would allow unbounded or unsafe series is refused w
   }
 });
 
-Deno.test("too many metrics, and too many series across them, are refused", () => {
+test("too many metrics, and too many series across them, are refused", () => {
   const tooMany = Object.fromEntries(
     Array.from(
       { length: MAX_METRICS + 1 },
@@ -372,7 +373,7 @@ Deno.test("too many metrics, and too many series across them, are refused", () =
   );
 });
 
-Deno.test("the definition is copied, so changing it afterwards cannot widen the labels", () => {
+test("the definition is copied, so changing it afterwards cannot widen the labels", () => {
   const values = ["done"];
   const definition = {
     jobs_total: { kind: "counter", help: "h", labels: { outcome: values } },
@@ -384,7 +385,7 @@ Deno.test("the definition is copied, so changing it afterwards cannot widen the 
   assertEquals(registry.snapshot()[0].labels, { outcome: OTHER_LABEL_VALUE });
 });
 
-Deno.test("the version changes exactly when a snapshot would, so equal versions mean equal snapshots", () => {
+test("the version changes exactly when a snapshot would, so equal versions mean equal snapshots", () => {
   const registry = createMetricsRegistry(specs);
   const start = registry.version();
   const versions: number[] = [start];
@@ -439,7 +440,7 @@ Deno.test("the version changes exactly when a snapshot would, so equal versions 
   );
 });
 
-Deno.test("a gauge set to the value it already has does not change the version, and a different one does", () => {
+test("a gauge set to the value it already has does not change the version, and a different one does", () => {
   const registry = createMetricsRegistry({
     depth: { kind: "gauge", help: "Depth." },
   });
@@ -455,7 +456,7 @@ Deno.test("a gauge set to the value it already has does not change the version, 
   assertEquals(registry.version(), refused, "a refused value changes nothing");
 });
 
-Deno.test("a counter pinned at its ceiling stops changing the version", () => {
+test("a counter pinned at its ceiling stops changing the version", () => {
   const registry = createMetricsRegistry({
     big: { kind: "counter", help: "Big." },
   });
@@ -465,7 +466,7 @@ Deno.test("a counter pinned at its ceiling stops changing the version", () => {
   assertEquals(registry.version(), pinned, "at the ceiling nothing changes");
 });
 
-Deno.test("a series created at zero changes the version, because the snapshot now has an entry it did not have", () => {
+test("a series created at zero changes the version, because the snapshot now has an entry it did not have", () => {
   const registry = createMetricsRegistry({
     jobs_total: {
       kind: "counter",

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   CURRENT_INTERPRETER_REVISION,
   INTERPRETER_REVISIONS,
@@ -17,7 +18,7 @@ import {
 const inputOf = (step: Dispatch): JsonValue =>
   step.kind === "action" ? step.input : null;
 
-Deno.test("revision 5 collects parallel forEach results in item order rather than completion order", async () => {
+test("revision 5 collects parallel forEach results in item order rather than completion order", async () => {
   const document = await compiled([
     noop("prepare"),
     {
@@ -62,7 +63,7 @@ Deno.test("revision 5 collects parallel forEach results in item order rather tha
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 5 stops fresh forEach iterations after a parallel failure", async () => {
+test("revision 5 stops fresh forEach iterations after a parallel failure", async () => {
   const document = await compiled([
     noop("prepare"),
     {
@@ -115,7 +116,7 @@ Deno.test("revision 5 stops fresh forEach iterations after a parallel failure", 
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("parallel forEach iterations cannot share a writable workspace", async () => {
+test("parallel forEach iterations cannot share a writable workspace", async () => {
   const unsafe = await compileWorkflowDocument(workflow([
     noop("prepare"),
     {

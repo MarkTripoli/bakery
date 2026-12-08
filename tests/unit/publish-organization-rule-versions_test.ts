@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { repositoryRuleVersionDigest } from "../../apps/server/src/modules/repository-rules/postgres.ts";
 import { OrganizationRepositoryRulesSchema } from "../../packages/contracts/src/repository-rules.ts";
 import {
@@ -6,7 +7,7 @@ import {
   commitsEntry,
 } from "../helpers/repository-rule-entries.ts";
 
-Deno.test("rule version digest matches the pinned vectors", async () => {
+test("rule version digest matches the pinned vectors", async () => {
   // sha256('{"entries":[],"revision":0}'), computed outside the code under test.
   assertEquals(
     await repositoryRuleVersionDigest(0, []),
@@ -21,7 +22,7 @@ Deno.test("rule version digest matches the pinned vectors", async () => {
   );
 });
 
-Deno.test("rule version digest ignores key order and tracks every change", async () => {
+test("rule version digest ignores key order and tracks every change", async () => {
   const entry = commitsEntry();
   const reordered = Object.fromEntries(Object.entries(entry).reverse());
   assertEquals(
@@ -48,7 +49,7 @@ Deno.test("rule version digest ignores key order and tracks every change", async
   );
 });
 
-Deno.test("prototype-style keys and control text never reach the digest", () => {
+test("prototype-style keys and control text never reach the digest", () => {
   const parse = (entry: unknown) =>
     OrganizationRepositoryRulesSchema.safeParse({
       revision: 1,

@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { dirname, join } from "node:path";
 import { Hono } from "hono";
 import { createExecutionRoutes } from "../../apps/server/src/modules/execution/routes.ts";
@@ -31,6 +31,8 @@ import {
 } from "node:fs/promises";
 import { readdirSync } from "node:fs";
 import { isNotFound } from "@bakery/config/process";
+import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -56,7 +58,7 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(canonical(value));
 }
 
-Deno.test("WorkerApiClient sends exact attempt identity and bounds verified binary skill bytes", async () => {
+test("WorkerApiClient sends exact attempt identity and bounds verified binary skill bytes", async () => {
   const content = new TextEncoder().encode("# worker skill\n");
   const fileDigest = await sha256(content);
   const file = {
@@ -180,7 +182,7 @@ Deno.test("WorkerApiClient sends exact attempt identity and bounds verified bina
   assertEquals(fileBodyPulls, 1);
 });
 
-Deno.test("WorkerApiClient rejects untrusted identity and oversized streams before accepting bytes", async () => {
+test("WorkerApiClient rejects untrusted identity and oversized streams before accepting bytes", async () => {
   const file = {
     path: "SKILL.md",
     mediaType: "text/markdown",
@@ -270,7 +272,7 @@ Deno.test("WorkerApiClient rejects untrusted identity and oversized streams befo
   assertEquals(pulled, true);
 });
 
-Deno.test("canonical skill routes pass headerless developer reads to the catalog handler", async () => {
+test("canonical skill routes pass headerless developer reads to the catalog handler", async () => {
   const app = new Hono();
   app.route(
     "/",
@@ -370,8 +372,8 @@ async function committedTree(cache: SkillCache): Promise<string> {
   );
 }
 
-Deno.test("SkillMaterializer cold and warm paths preserve authority order, zero warm file reads, and private inode copies", async () => {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-skill-cache-" });
+test("SkillMaterializer cold and warm paths preserve authority order, zero warm file reads, and private inode copies", async () => {
+  const stateDir = await makeTempDir({ prefix: "bakery-skill-cache-" });
   try {
     const fixture = await createFakeSkillFixture();
     const cache = new SkillCache(stateDir);
@@ -441,11 +443,11 @@ Deno.test("SkillMaterializer cold and warm paths preserve authority order, zero 
   }
 });
 
-Deno.test("SkillMaterializer cancels mid-copy and denies lost final authority without leaking pins or attempt roots", async () => {
-  const canceledState = await Deno.makeTempDir({
+test("SkillMaterializer cancels mid-copy and denies lost final authority without leaking pins or attempt roots", async () => {
+  const canceledState = await makeTempDir({
     prefix: "bakery-skill-cancel-",
   });
-  const revokedState = await Deno.makeTempDir({
+  const revokedState = await makeTempDir({
     prefix: "bakery-skill-revoked-",
   });
   try {
@@ -529,8 +531,8 @@ for (
     "mode",
   ] as const
 ) {
-  Deno.test(`warm cache rejects ${corruption} corruption before any object-file read`, async () => {
-    const stateDir = await Deno.makeTempDir({
+  test(`warm cache rejects ${corruption} corruption before any object-file read`, async () => {
+    const stateDir = await makeTempDir({
       prefix: `bakery-skill-${corruption}-`,
     });
     try {
@@ -583,8 +585,8 @@ for (
   });
 }
 
-Deno.test("recovery removes only exact stale owners and preserves active or unknown foreign supervisor state", async () => {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-skill-recover-" });
+test("recovery removes only exact stale owners and preserves active or unknown foreign supervisor state", async () => {
+  const stateDir = await makeTempDir({ prefix: "bakery-skill-recover-" });
   try {
     const fixture = await createFakeSkillFixture();
     const cache = new SkillCache(stateDir);
@@ -632,11 +634,11 @@ Deno.test("recovery removes only exact stale owners and preserves active or unkn
   }
 });
 
-Deno.test("cancellation boundaries forbid commit publication and durable pin creation", async () => {
-  const beforeCommitState = await Deno.makeTempDir({
+test("cancellation boundaries forbid commit publication and durable pin creation", async () => {
+  const beforeCommitState = await makeTempDir({
     prefix: "bakery-skill-before-commit-",
   });
-  const beforePinState = await Deno.makeTempDir({
+  const beforePinState = await makeTempDir({
     prefix: "bakery-skill-before-pin-",
   });
   try {

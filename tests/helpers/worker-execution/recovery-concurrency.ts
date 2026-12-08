@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import * as issue39 from "./recovery-case-imports.ts";
 
 const { assertEquals, WorkerApiClient, heartbeatResponse } = issue39;
 
 // Cases are imported from the issue entrypoint.
-Deno.test("concurrent worker responses keep replay metadata request-scoped", async () => {
+test("concurrent worker responses keep replay metadata request-scoped", async () => {
   const workerHostId = crypto.randomUUID();
   const workerSessionId = crypto.randomUUID();
   const body = {

@@ -54,7 +54,7 @@ function bounded(value: string, limit: number): string {
 export function mutationSite(stack: string | undefined): string {
   if (stack === undefined) return "(unknown)";
   for (const frame of stack.split("\n").slice(1)) {
-    const match = /(file:\/\/[^\s)]+):(\d+):(\d+)/.exec(frame);
+    const match = /(file:\/\/[^\s)]+|\/[^\s():]+):(\d+):(\d+)/.exec(frame);
     if (match === null) continue;
     const url = match[1];
     if (
@@ -63,7 +63,9 @@ export function mutationSite(stack: string | undefined): string {
     ) {
       continue;
     }
-    const path = decodeURIComponent(url.slice("file://".length));
+    const path = url.startsWith("file://")
+      ? decodeURIComponent(url.slice("file://".length))
+      : url;
     return bounded(`${path}:${match[2]}`, MAX_SITE);
   }
   return "(unknown)";

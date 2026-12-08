@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   DECISION_LEDGER_KINDS,
   decisionKindRequiresReason,
@@ -21,14 +27,14 @@ import { createWorkflowActionRuntime } from "../../apps/server/src/modules/workf
 const decided = "00000000-0000-4000-8000-0000000000d1";
 const subject = "00000000-0000-4000-8000-0000000000s1";
 
-Deno.test("only an approval lets a human.approval step continue", () => {
+test("only an approval lets a human.approval step continue", () => {
   assert(humanApprovalContinues("approve"));
   // The other two end the run with their own named outcome; neither proceeds.
   assertEquals(humanApprovalContinues("request_changes"), false);
   assertEquals(humanApprovalContinues("reject"), false);
 });
 
-Deno.test("a human.approval step needs a prompt and may name its audience", () => {
+test("a human.approval step needs a prompt and may name its audience", () => {
   const minimal = HumanApprovalInputSchema.safeParse({ prompt: "Ship it?" });
   assert(minimal.success);
   // No audience means the workflow owner, which is the design's default.
@@ -44,7 +50,7 @@ Deno.test("a human.approval step needs a prompt and may name its audience", () =
   assertEquals(withAudience.data.allowRequestChanges, false);
 });
 
-Deno.test("a human.approval step with no prompt, or an empty audience, is refused", () => {
+test("a human.approval step with no prompt, or an empty audience, is refused", () => {
   assertEquals(
     HumanApprovalInputSchema.safeParse({ prompt: "" }).success,
     false,
@@ -66,11 +72,11 @@ Deno.test("a human.approval step with no prompt, or an empty audience, is refuse
   );
 });
 
-Deno.test("the approval ceiling is one seven-day constant, not a restatement", () => {
+test("the approval ceiling is one seven-day constant, not a restatement", () => {
   assertEquals(HUMAN_APPROVAL_WAIT_LIMIT_MS, 7 * 24 * 60 * 60 * 1000);
 });
 
-Deno.test("workflow.stop names its outcome and defaults it when unnamed", () => {
+test("workflow.stop names its outcome and defaults it when unnamed", () => {
   const named = WorkflowStopInputSchema.safeParse({
     outcome: "nothing_to_do",
     reason: "the ticket was already fixed upstream",
@@ -106,7 +112,7 @@ Deno.test("workflow.stop names its outcome and defaults it when unnamed", () => 
   );
 });
 
-Deno.test("the production stop handler applies the default, not just the helper", () => {
+test("the production stop handler applies the default, not just the helper", () => {
   // The whole point of the optional outcome is that a caller can omit it and
   // still get `DEFAULT_STOP_OUTCOME`. This runs the handler the server actually
   // calls, so the default branch is proven reachable in production instead of
@@ -130,7 +136,7 @@ Deno.test("the production stop handler applies the default, not just the helper"
   assertThrows(() => handle({ outcome: "" }));
 });
 
-Deno.test("only accept_with_reason and stop must give a reason", () => {
+test("only accept_with_reason and stop must give a reason", () => {
   for (const kind of DECISION_LEDGER_KINDS) {
     const required = decisionKindRequiresReason(kind);
     if (kind === "accept_with_reason" || kind === "stop") {
@@ -141,7 +147,7 @@ Deno.test("only accept_with_reason and stop must give a reason", () => {
   }
 });
 
-Deno.test("a ledger entry records what, about what, by whom", () => {
+test("a ledger entry records what, about what, by whom", () => {
   const entry = validateDecisionLedgerEntry({
     kind: "approval",
     subjectKind: "approval",
@@ -153,7 +159,7 @@ Deno.test("a ledger entry records what, about what, by whom", () => {
   assertEquals(entry.subjectId, subject);
 });
 
-Deno.test("an override or a stop without a reason is refused", () => {
+test("an override or a stop without a reason is refused", () => {
   for (const kind of ["accept_with_reason", "stop"] as const) {
     assertThrows(
       () =>
@@ -194,7 +200,7 @@ Deno.test("an override or a stop without a reason is refused", () => {
   }
 });
 
-Deno.test("a ledger entry refuses text it cannot store", () => {
+test("a ledger entry refuses text it cannot store", () => {
   assertEquals(isStorableDecisionText("plain note"), true);
   assertEquals(isStorableDecisionText("nul\u0000inside"), false);
   assertEquals(isStorableDecisionText("lone\ud800surrogate"), false);
@@ -211,7 +217,7 @@ Deno.test("a ledger entry refuses text it cannot store", () => {
   );
 });
 
-Deno.test("a ledger entry is strict about its shape", () => {
+test("a ledger entry is strict about its shape", () => {
   // subjectKind is bounded free text because the subjects grow with the
   // extension points; subjectId must be a real identifier.
   assertEquals(

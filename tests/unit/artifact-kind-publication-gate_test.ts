@@ -6,7 +6,8 @@
  * door: which kind an artifact is held to, that a refusal writes nothing, and
  * that the binding cannot drift under a document that already exists.
  */
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { ArtifactKindDefinitionSchema } from "../../packages/contracts/src/artifact-kinds.ts";
 import {
@@ -40,7 +41,7 @@ function binding(
 
 const encoder = new TextEncoder();
 
-Deno.test("a document that satisfies its kind returns no findings and is published", () => {
+test("a document that satisfies its kind returns no findings and is published", () => {
   const findings = gateArtifactPublication(
     binding({
       definition: brief({
@@ -66,7 +67,7 @@ Deno.test("a document that satisfies its kind returns no findings and is publish
   assertEquals(findings, []);
 });
 
-Deno.test("a require rule refuses, and names the kind, revision and rule that refused", () => {
+test("a require rule refuses, and names the kind, revision and rule that refused", () => {
   const error = assertThrows(
     () =>
       gateArtifactPublication(
@@ -108,7 +109,7 @@ Deno.test("a require rule refuses, and names the kind, revision and rule that re
   assertEquals(body.params.unavailable, "false");
 });
 
-Deno.test("a warn rule reports its finding and still publishes", () => {
+test("a warn rule reports its finding and still publishes", () => {
   const findings = gateArtifactPublication(
     binding({
       definition: brief({
@@ -130,7 +131,7 @@ Deno.test("a warn rule reports its finding and still publishes", () => {
   assertEquals(findings[0].ruleType, "maxBytes");
 });
 
-Deno.test("a text rule over a binary document refuses as unavailable, not as a failure", () => {
+test("a text rule over a binary document refuses as unavailable, not as a failure", () => {
   // The distinction the `unavailable` flag exists for: the rule could not read
   // the document at all, which is not the same answer as "it read it and refused".
   const error = assertThrows(
@@ -158,7 +159,7 @@ Deno.test("a text rule over a binary document refuses as unavailable, not as a f
   assertEquals(body.params.unavailable, "true");
 });
 
-Deno.test("a missing required fact refuses even when every rule passes", () => {
+test("a missing required fact refuses even when every rule passes", () => {
   // Facts answer a different question from rules, so a satisfied rule list must
   // not carry a version with an incomplete fact set into publication.
   const error = assertThrows(

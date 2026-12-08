@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { createNormalizedCommandMetadata } from "../../packages/contracts/src/http.ts";
 import { availableLocalesFor } from "../../packages/config/src/env.ts";
 import { requestLocale } from "../../apps/server/src/platform/locale.ts";
@@ -22,7 +23,7 @@ function request(language?: string): Request {
   );
 }
 
-Deno.test("locale resolution falls back preference, organization default, Accept-Language, English", () => {
+test("locale resolution falls back preference, organization default, Accept-Language, English", () => {
   assertEquals(
     requestLocale(request("ar-XB"), { preferredLocale: "en-XA" }, "ar-XB"),
     "en-XA",
@@ -33,13 +34,13 @@ Deno.test("locale resolution falls back preference, organization default, Accept
   assertEquals(requestLocale(request(), { preferredLocale: null }, "xx"), "en");
 });
 
-Deno.test("available locales are English only in production", () => {
+test("available locales are English only in production", () => {
   assertEquals(availableLocalesFor("production"), ["en"]);
   assertEquals(availableLocalesFor("test"), ["en", "en-XA", "ar-XB"]);
   assertEquals(availableLocalesFor("development"), ["en", "en-XA", "ar-XB"]);
 });
 
-Deno.test("locale tags and time zones normalize against what the server offers", () => {
+test("locale tags and time zones normalize against what the server offers", () => {
   assertEquals(normalizeLocaleTag("EN-xa", ["en", "en-XA"]), "en-XA");
   assertEquals(normalizeLocaleTag("fr", ["en", "en-XA"]), undefined);
   assertEquals(normalizeTimeZone("europe/berlin"), "Europe/Berlin");
@@ -51,7 +52,7 @@ Deno.test("locale tags and time zones normalize against what the server offers",
   assert(!isThemePreference("sepia"));
 });
 
-Deno.test("profile update trims, clears blanks and omits untouched fields", () => {
+test("profile update trims, clears blanks and omits untouched fields", () => {
   assertEquals(
     prepareProfileUpdate({
       name: "  Ada Lovelace ",
@@ -70,7 +71,7 @@ Deno.test("profile update trims, clears blanks and omits untouched fields", () =
   assertEquals(prepareProfileUpdate({ image: null }), { image: null });
 });
 
-Deno.test("profile update rejects empty updates, blank names and overlong text", () => {
+test("profile update rejects empty updates, blank names and overlong text", () => {
   assertThrows(() => prepareProfileUpdate({}));
   assertThrows(() => prepareProfileUpdate({ name: "   " }));
   assertThrows(() => prepareProfileUpdate({ name: "x".repeat(201) }));
@@ -82,7 +83,7 @@ Deno.test("profile update rejects empty updates, blank names and overlong text",
   );
 });
 
-Deno.test("profile image must be a bounded absolute HTTPS URL without credentials", () => {
+test("profile image must be a bounded absolute HTTPS URL without credentials", () => {
   assert(isAcceptableProfileImage("https://cdn.example.test/a.png?x=1"));
   assert(!isAcceptableProfileImage("http://cdn.example.test/a.png"));
   assert(!isAcceptableProfileImage("data:image/png;base64,AAAA"));
@@ -93,7 +94,7 @@ Deno.test("profile image must be a bounded absolute HTTPS URL without credential
   assertThrows(() => prepareProfileUpdate({ image: "javascript:alert(1)" }));
 });
 
-Deno.test("identity carries the effective time zone and defaults it to null", () => {
+test("identity carries the effective time zone and defaults it to null", () => {
   const principal = {
     principalId: principalId(crypto.randomUUID()),
     principalType: "human" as const,
@@ -108,7 +109,7 @@ Deno.test("identity carries the effective time zone and defaults it to null", ()
   assertEquals(getIdentity(principal, "ar-XB", null).direction, "rtl");
 });
 
-Deno.test("explicit idempotency requires a key and only some PATCH actions need If-Match", () => {
+test("explicit idempotency requires a key and only some PATCH actions need If-Match", () => {
   const base = {
     name: "userPreferences.update" as const,
     method: "PATCH" as never,

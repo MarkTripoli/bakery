@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type CandidateEvidence,
   type EvidenceRefusal,
@@ -74,11 +75,11 @@ const refused = (result: EvidenceRefusal) => {
   return `${result.code}:${result.reason}`;
 };
 
-Deno.test("the exact reviewed candidate is admitted", () => {
+test("the exact reviewed candidate is admitted", () => {
   assertEquals(evidenceRefusal(input, evidence()), null);
 });
 
-Deno.test("an entry that names no check run is refused, never admitted on no evidence", () => {
+test("an entry that names no check run is refused, never admitted on no evidence", () => {
   // The two halves of #40 must agree: #481's checksPassed([]) refuses exactly
   // this, so the queue cannot admit a candidate carrying zero check evidence.
   assertEquals(
@@ -93,7 +94,7 @@ Deno.test("an entry that names no check run is refused, never admitted on no evi
   );
 });
 
-Deno.test("a head or base that moved refuses admission", () => {
+test("a head or base that moved refuses admission", () => {
   assertEquals(
     refused(evidenceRefusal(
       input,
@@ -114,7 +115,7 @@ Deno.test("a head or base that moved refuses admission", () => {
   );
 });
 
-Deno.test("a pull request that is no longer open, or gone, refuses admission", () => {
+test("a pull request that is no longer open, or gone, refuses admission", () => {
   assertEquals(
     refused(evidenceRefusal(
       input,
@@ -130,7 +131,7 @@ Deno.test("a pull request that is no longer open, or gone, refuses admission", (
   );
 });
 
-Deno.test("review evidence from another candidate or policy is stale", () => {
+test("review evidence from another candidate or policy is stale", () => {
   for (
     const review of [
       { headSha: OTHER_HEAD },
@@ -149,14 +150,14 @@ Deno.test("review evidence from another candidate or policy is stale", () => {
   );
 });
 
-Deno.test("a blocking review finding keeps the candidate out of the queue", () => {
+test("a blocking review finding keeps the candidate out of the queue", () => {
   assertEquals(
     refused(evidenceRefusal(input, evidence({ review: { blocking: 1 } }))),
     "STATE_CONFLICT:review_findings_blocking",
   );
 });
 
-Deno.test("a blocking review a person accepted anyway no longer keeps the candidate out", () => {
+test("a blocking review a person accepted anyway no longer keeps the candidate out", () => {
   assertEquals(
     evidenceRefusal(
       input,
@@ -166,7 +167,7 @@ Deno.test("a blocking review a person accepted anyway no longer keeps the candid
   );
 });
 
-Deno.test("a named check run that is missing, foreign or stale refuses admission", () => {
+test("a named check run that is missing, foreign or stale refuses admission", () => {
   // Only one of the two named runs came back: one is missing or belongs to
   // another run.
   assertEquals(
@@ -220,7 +221,7 @@ Deno.test("a named check run that is missing, foreign or stale refuses admission
   }
 });
 
-Deno.test("a check that did not pass keeps the candidate out", () => {
+test("a check that did not pass keeps the candidate out", () => {
   for (const result of ["failed", "pending", "unavailable", "canceled"]) {
     assertEquals(
       refused(evidenceRefusal(
@@ -249,7 +250,7 @@ Deno.test("a check that did not pass keeps the candidate out", () => {
   }
 });
 
-Deno.test("a queued entry is the same candidate by pull request, head and base alone", () => {
+test("a queued entry is the same candidate by pull request, head and base alone", () => {
   const queued = {
     pullRequestId: input.pullRequestId,
     expectedHeadSha: input.expectedHeadSha,

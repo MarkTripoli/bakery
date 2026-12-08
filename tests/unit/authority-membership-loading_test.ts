@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { OrganizationRole } from "../../packages/contracts/src/contracts.ts";
 import { membershipFromRow } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
 import type { MembershipRow } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
@@ -11,7 +12,7 @@ import {
 const readPermission = catalogPermissionKeys[0];
 assert(typeof readPermission === "string", "catalogPermissionKeys non-empty");
 
-Deno.test("undefined custom-role columns produce no customRole", () => {
+test("undefined custom-role columns produce no customRole", () => {
   // A pre-custom-role mock returns `undefined` for missing columns; the row is
   // cast defensively since `MembershipRow` declares the post-refactor shape.
   const authority = membershipFromRow({
@@ -22,7 +23,7 @@ Deno.test("undefined custom-role columns produce no customRole", () => {
   assertEquals(authority.role, OrganizationRole.Guest);
 });
 
-Deno.test("null custom-role columns produce no customRole", () => {
+test("null custom-role columns produce no customRole", () => {
   const row: MembershipRow = {
     role: OrganizationRole.Guest,
     status: "active",
@@ -35,7 +36,7 @@ Deno.test("null custom-role columns produce no customRole", () => {
   assertEquals(authority.role, OrganizationRole.Guest);
 });
 
-Deno.test("a real custom role row builds a present customRole", () => {
+test("a real custom role row builds a present customRole", () => {
   const row: MembershipRow = {
     role: OrganizationRole.Guest,
     status: "active",
@@ -52,7 +53,7 @@ Deno.test("a real custom role row builds a present customRole", () => {
   assertEquals(authority.role, OrganizationRole.Guest);
 });
 
-Deno.test(
+test(
   "a custom role with an unknown key filters it from permissions",
   () => {
     const realKey = readPermission;
@@ -73,7 +74,7 @@ Deno.test(
   },
 );
 
-Deno.test("a row with customRoleId but no customRoleKey yields no customRole", () => {
+test("a row with customRoleId but no customRoleKey yields no customRole", () => {
   const row: MembershipRow = {
     role: OrganizationRole.Guest,
     status: "active",
@@ -85,7 +86,7 @@ Deno.test("a row with customRoleId but no customRoleKey yields no customRole", (
   assertEquals(authority.customRole, undefined);
 });
 
-Deno.test("an active membership with null role remains role-less", () => {
+test("an active membership with null role remains role-less", () => {
   const row: MembershipRow = {
     role: null,
     status: "active",

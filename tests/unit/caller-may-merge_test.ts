@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { callerMayMerge } from "../../apps/server/src/modules/delivery/postgres.ts";
 
@@ -33,11 +34,11 @@ function member(role: string) {
   };
 }
 
-Deno.test("a caller with no authority may not merge", () => {
+test("a caller with no authority may not merge", () => {
   assertEquals(callerMayMerge(contextOf(undefined)), false);
 });
 
-Deno.test("a caller whose authority names no organization may not merge", () => {
+test("a caller whose authority names no organization may not merge", () => {
   assertEquals(
     callerMayMerge(contextOf({
       subject: { principalId: crypto.randomUUID() },
@@ -46,12 +47,12 @@ Deno.test("a caller whose authority names no organization may not merge", () => 
   );
 });
 
-Deno.test("a role without pullRequest:merge may not merge", () => {
+test("a role without pullRequest:merge may not merge", () => {
   for (const role of ["viewer", "guest"]) {
     assertEquals(callerMayMerge(contextOf(member(role))), false, role);
   }
 });
 
-Deno.test("a role with pullRequest:merge may merge", () => {
+test("a role with pullRequest:merge may merge", () => {
   assertEquals(callerMayMerge(contextOf(member("admin"))), true);
 });

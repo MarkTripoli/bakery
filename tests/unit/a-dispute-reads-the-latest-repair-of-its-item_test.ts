@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
@@ -13,7 +14,7 @@ const transactionReading = (rows: readonly unknown[]) =>
     query: () => Promise.resolve({ rows }),
   }) as unknown as PgTransactionClient;
 
-Deno.test("only the latest repair of the reviewed item answers for a dispute (#429)", async () => {
+test("only the latest repair of the reviewed item answers for a dispute (#429)", async () => {
   const { result } = await compileWorkflowDocumentDetailed(
     deliverTemplateDefinition("deliver-oneshot"),
     { catalog: defaultWorkflowCompilerCatalog() },

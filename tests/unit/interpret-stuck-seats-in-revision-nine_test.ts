@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   CURRENT_INTERPRETER_REVISION,
   INTERPRETER_REVISIONS,
@@ -64,12 +65,12 @@ const routeOf = (step: Dispatch) =>
 const seatsOf = (trace: readonly string[]) =>
   trace.map((key) => key.split(".")[1]);
 
-Deno.test("revision 9 is the current interpreter", () => {
+test("revision 9 is the current interpreter", () => {
   assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assert(INTERPRETER_REVISIONS["9"] === nextStepWithStuckSeats);
 });
 
-Deno.test("a seat that stops without handing on gets one more turn and is told why", async () => {
+test("a seat that stops without handing on gets one more turn and is told why", async () => {
   const run = drive(
     await compiled([team(), noop("after")]),
     scripted([stopped("missing"), handed("reviewer"), handed("done")]),
@@ -93,7 +94,7 @@ Deno.test("a seat that stops without handing on gets one more turn and is told w
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("a seat that stops twice is stuck and the escalation seat decides how the run ends", async () => {
+test("a seat that stops twice is stuck and the escalation seat decides how the run ends", async () => {
   const run = drive(
     await compiled([team()]),
     scripted([stopped(), stopped(), handed("done")]),
@@ -123,7 +124,7 @@ const inputOf = (step: Dispatch) => {
   return HumanApprovalInputSchema.parse(step.input);
 };
 
-Deno.test("a person escalation seat is told which seat got stuck and sees its last visit", async () => {
+test("a person escalation seat is told which seat got stuck and sees its last visit", async () => {
   const run = drive(
     await compiled([team({
       seats: [
@@ -161,7 +162,7 @@ Deno.test("a person escalation seat is told which seat got stuck and sees its la
   assertEquals(read?.fromStepKey, run.dispatched[3]!.key);
 });
 
-Deno.test("a person seat in a team gets no stuck rule on its own turn", async () => {
+test("a person seat in a team gets no stuck rule on its own turn", async () => {
   const run = drive(
     await compiled([team({
       entry: "lead",
@@ -183,7 +184,7 @@ Deno.test("a person seat in a team gets no stuck rule on its own turn", async ()
   );
 });
 
-Deno.test("a deciding seat that stops twice fails the run", async () => {
+test("a deciding seat that stops twice fails the run", async () => {
   const run = drive(
     await compiled([team(), noop("after")]),
     scripted([stopped(), stopped(), stopped(), stopped()]),
@@ -196,7 +197,7 @@ Deno.test("a deciding seat that stops twice fails the run", async () => {
   assertEquals(run.next.kind, "halted");
 });
 
-Deno.test("an escalation seat stuck on its own turn fails the run", async () => {
+test("an escalation seat stuck on its own turn fails the run", async () => {
   const run = drive(
     await compiled([team({
       entry: "lead",
@@ -211,7 +212,7 @@ Deno.test("an escalation seat stuck on its own turn fails the run", async () => 
   assertEquals(run.next.kind, "halted");
 });
 
-Deno.test("an extra turn does not use up one of the team's handoffs", async () => {
+test("an extra turn does not use up one of the team's handoffs", async () => {
   const run = drive(
     await compiled([team({ maxHops: 2 })]),
     scripted([stopped(), handed("reviewer"), handed("writer"), handed("done")]),
@@ -223,7 +224,7 @@ Deno.test("an extra turn does not use up one of the team's handoffs", async () =
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("a failed turn with no stuck cause still fails the run at once", async () => {
+test("a failed turn with no stuck cause still fails the run at once", async () => {
   const run = drive(
     await compiled([team()]),
     scripted([{ status: "failed" }]),
@@ -234,7 +235,7 @@ Deno.test("a failed turn with no stuck cause still fails the run at once", async
   assertEquals(run.next.kind, "halted");
 });
 
-Deno.test("revision 8 fails the run on the first stopped turn, as it did before", async () => {
+test("revision 8 fails the run on the first stopped turn, as it did before", async () => {
   const run = drive(
     await compiled([team()]),
     scripted([stopped()]),

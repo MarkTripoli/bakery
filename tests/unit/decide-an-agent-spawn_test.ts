@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   decideSpawn,
   type SpawnFacts,
@@ -22,11 +23,11 @@ const ok: SpawnFacts = {
   limits: { maxDepth: 3, maxChildren: 5, maxSteers: 20 },
 };
 
-Deno.test("a spawn within every bound proceeds", () => {
+test("a spawn within every bound proceeds", () => {
   assertEquals(decideSpawn(ok), null);
 });
 
-Deno.test("permission refuses first, whatever else is breached", () => {
+test("permission refuses first, whatever else is breached", () => {
   assertEquals(
     decideSpawn({
       ...ok,
@@ -39,7 +40,7 @@ Deno.test("permission refuses first, whatever else is breached", () => {
   );
 });
 
-Deno.test("depth: the deepest allowed child is accepted, one more is refused", () => {
+test("depth: the deepest allowed child is accepted, one more is refused", () => {
   // A child sits one below its parent; the bound is the deepest it may be.
   assertEquals(decideSpawn({ ...ok, parentDepth: 2 }), null);
   assertEquals(
@@ -48,7 +49,7 @@ Deno.test("depth: the deepest allowed child is accepted, one more is refused", (
   );
 });
 
-Deno.test("depth is checked before count and budget", () => {
+test("depth is checked before count and budget", () => {
   assertEquals(
     decideSpawn({
       ...ok,
@@ -60,7 +61,7 @@ Deno.test("depth is checked before count and budget", () => {
   );
 });
 
-Deno.test("count: the last slot is accepted, the next is refused", () => {
+test("count: the last slot is accepted, the next is refused", () => {
   assertEquals(decideSpawn({ ...ok, liveChildren: 4 }), null);
   assertEquals(
     decideSpawn({ ...ok, liveChildren: 5 }),
@@ -68,14 +69,14 @@ Deno.test("count: the last slot is accepted, the next is refused", () => {
   );
 });
 
-Deno.test("count is checked before budget", () => {
+test("count is checked before budget", () => {
   assertEquals(
     decideSpawn({ ...ok, liveChildren: 5, requestedBudgetMicro: null }),
     SpawnRefusal.CountExceeded,
   );
 });
 
-Deno.test("budget: it must be named, and exactly the headroom fits", () => {
+test("budget: it must be named, and exactly the headroom fits", () => {
   assertEquals(
     decideSpawn({ ...ok, requestedBudgetMicro: null }),
     SpawnRefusal.BudgetRequired,
@@ -92,7 +93,7 @@ Deno.test("budget: it must be named, and exactly the headroom fits", () => {
   );
 });
 
-Deno.test("USD decimals convert to micro-USD exactly", () => {
+test("USD decimals convert to micro-USD exactly", () => {
   assertEquals(toMicroUsd("0"), 0n);
   assertEquals(toMicroUsd("1"), 1_000_000n);
   assertEquals(toMicroUsd("0.000001"), 1n);
@@ -101,7 +102,7 @@ Deno.test("USD decimals convert to micro-USD exactly", () => {
   assertEquals(toMicroUsd("0.5"), 500_000n);
 });
 
-Deno.test("the spawn bounds read from configuration, with defaults", () => {
+test("the spawn bounds read from configuration, with defaults", () => {
   assertEquals(readAgentSpawnConfig({}), DEFAULT_AGENT_SPAWN);
   assertEquals(
     readAgentSpawnConfig({

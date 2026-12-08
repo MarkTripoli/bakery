@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { briefLists } from "../../apps/server/src/modules/work/brief-sections.ts";
 import { presetBriefInputs } from "../../apps/server/src/modules/work/workflow-presets.ts";
 import { renderTaskBrief } from "../../apps/worker/src/task-brief.ts";
@@ -41,12 +42,12 @@ const LISTS = {
   outOfScope: ["Offline editing"],
 };
 
-Deno.test("the lists under a task description's headings become brief fields (#429)", () => {
+test("the lists under a task description's headings become brief fields (#429)", () => {
   assertEquals(briefLists(DESCRIPTION), LISTS);
   assertEquals(briefLists(DESCRIPTION.replaceAll("\n", "\r\n")), LISTS);
 });
 
-Deno.test("a brief list that is empty or can't be carried whole is left out (#429)", () => {
+test("a brief list that is empty or can't be carried whole is left out (#429)", () => {
   const section = (items: string[]) =>
     ["## Acceptance criteria", ...items, "## Out of scope", "- Billing"].join(
       "\n",
@@ -63,7 +64,7 @@ Deno.test("a brief list that is empty or can't be carried whole is left out (#42
   );
 });
 
-Deno.test("the frozen brief carries the lists to the published document (#429)", () => {
+test("the frozen brief carries the lists to the published document (#429)", () => {
   const { brief } = presetBriefInputs({
     title: "Keep drafts",
     description: DESCRIPTION,

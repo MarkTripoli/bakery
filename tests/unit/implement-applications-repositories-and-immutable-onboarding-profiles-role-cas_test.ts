@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type {
   ActionContext,
   NormalizedCommandMetadata,
@@ -72,7 +73,7 @@ function roleUpdate(expectedVersion: number): RoleUpdateInput {
   return { expectedVersion, alias: "next" };
 }
 
-Deno.test("role update rejects a body version that conflicts with If-Match before DB access", async () => {
+test("role update rejects a body version that conflicts with If-Match before DB access", async () => {
   const handlers = createProjectsHandlers("test-secret");
   const { transaction, calls } = fakeTransaction();
 
@@ -89,7 +90,7 @@ Deno.test("role update rejects a body version that conflicts with If-Match befor
   assertEquals(calls, []);
 });
 
-Deno.test("role update preserves PRECONDITION_REQUIRED when command metadata is absent", async () => {
+test("role update preserves PRECONDITION_REQUIRED when command metadata is absent", async () => {
   const handlers = createProjectsHandlers("test-secret");
   const { transaction, calls } = fakeTransaction();
 

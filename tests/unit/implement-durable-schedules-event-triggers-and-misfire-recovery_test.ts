@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   canonicalTimeZone,
   CronError,
@@ -28,7 +29,7 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 const at = (zone: string, expression: string, after: string) =>
   iso(nextOccurrence(parseCron(expression), zone, new Date(after)));
 
-Deno.test("an expression is five fields; lists, ranges, steps and names are read; anything else is refused", () => {
+test("an expression is five fields; lists, ranges, steps and names are read; anything else is refused", () => {
   const every = parseCron("*/15 9-17 * * mon-fri");
   assertEquals(every.minutes, [0, 15, 30, 45]);
   assertEquals(every.hours, [9, 10, 11, 12, 13, 14, 15, 16, 17]);
@@ -97,7 +98,7 @@ Deno.test("an expression is five fields; lists, ranges, steps and names are read
   assertEquals(parseCron(withinLimit).minutes.length, 31);
 });
 
-Deno.test("a timezone is an IANA name the runtime knows, not an offset; the letter case of a name is not checked", () => {
+test("a timezone is an IANA name the runtime knows, not an offset; the letter case of a name is not checked", () => {
   for (
     const good of [
       "UTC",
@@ -158,7 +159,7 @@ Deno.test("a timezone is an IANA name the runtime knows, not an offset; the lett
   );
 });
 
-Deno.test("an ordinary schedule gives the next instant strictly after, in UTC and in a zone with an offset", () => {
+test("an ordinary schedule gives the next instant strictly after, in UTC and in a zone with an offset", () => {
   assertEquals(
     at("UTC", "30 9 * * *", "2026-11-14T00:00:00Z"),
     "2026-11-14T09:30:00.000Z",
@@ -198,7 +199,7 @@ Deno.test("an ordinary schedule gives the next instant strictly after, in UTC an
   );
 });
 
-Deno.test("spring forward: a local time that does not exist is advanced to the instant the clocks change, once", () => {
+test("spring forward: a local time that does not exist is advanced to the instant the clocks change, once", () => {
   // Berlin 2026-03-29: 02:00 to 03:00 at 01:00 UTC; 02:30 does not exist.
   assertEquals(
     at("Europe/Berlin", "30 2 * * *", "2026-03-28T12:00:00Z"),
@@ -244,7 +245,7 @@ Deno.test("spring forward: a local time that does not exist is advanced to the i
   );
 });
 
-Deno.test("fall back: a local time that happens twice is one occurrence, at its first instant", () => {
+test("fall back: a local time that happens twice is one occurrence, at its first instant", () => {
   // Berlin 2026-10-25: 03:00 CEST to 02:00 CET at 01:00 UTC; 02:30 happens at 00:30 UTC and 01:30 UTC.
   assertEquals(
     at("Europe/Berlin", "30 2 * * *", "2026-10-24T12:00:00Z"),
@@ -293,7 +294,7 @@ Deno.test("fall back: a local time that happens twice is one occurrence, at its 
   );
 });
 
-Deno.test("days: day-of-month and day-of-week are alternatives when both are restricted, and restrict together when one is open", () => {
+test("days: day-of-month and day-of-week are alternatives when both are restricted, and restrict together when one is open", () => {
   // The 13th or a Friday (both restricted: either).
   const either = occurrencesBetween(
     parseCron("0 12 13 * fri"),
@@ -337,7 +338,7 @@ Deno.test("days: day-of-month and day-of-week are alternatives when both are res
   );
 });
 
-Deno.test("occurrencesBetween is bounded: at most limit, oldest first, and it says when there were more", () => {
+test("occurrencesBetween is bounded: at most limit, oldest first, and it says when there were more", () => {
   const schedule = parseCron("*/10 * * * *");
   const first = occurrencesBetween(
     schedule,
@@ -391,7 +392,7 @@ Deno.test("occurrencesBetween is bounded: at most limit, oldest first, and it sa
   );
 });
 
-Deno.test("every occurrence is strictly increasing and a whole minute, across a year of DST in several zones", () => {
+test("every occurrence is strictly increasing and a whole minute, across a year of DST in several zones", () => {
   for (
     const zone of [
       "UTC",
@@ -424,7 +425,7 @@ Deno.test("every occurrence is strictly increasing and a whole minute, across a 
   }
 });
 
-Deno.test("the asked-about instants and the limit are validated, not trusted", () => {
+test("the asked-about instants and the limit are validated, not trusted", () => {
   const schedule = parseCron("*/10 * * * *");
   const window = (after: Date, until: Date, limit: number) =>
     occurrencesBetween(schedule, "UTC", after, until, limit);
@@ -482,7 +483,7 @@ Deno.test("the asked-about instants and the limit are validated, not trusted", (
   assertEquals(window(later, ok, 5), { occurrences: [], truncated: false });
 });
 
-Deno.test("a parsed schedule cannot be changed by its caller, and only spaces and tabs surround or separate fields", () => {
+test("a parsed schedule cannot be changed by its caller, and only spaces and tabs surround or separate fields", () => {
   const schedule = parseCron("*/20 9 * * 1");
   for (
     const field of [
@@ -515,7 +516,7 @@ Deno.test("a parsed schedule cannot be changed by its caller, and only spaces an
   assertEquals(parseCron(" \t* * * * *\t ").minutes.length, 60);
 });
 
-Deno.test("a per-minute catch-up over a clock-change day is bounded: each day is worked out once, not once per occurrence", () => {
+test("a per-minute catch-up over a clock-change day is bounded: each day is worked out once, not once per occurrence", () => {
   const everyMinute = parseCron("* * * * *");
   const timed = (
     zone: string,
@@ -572,7 +573,7 @@ Deno.test("a per-minute catch-up over a clock-change day is bounded: each day is
   }
 });
 
-Deno.test("a window is at most nine years, and an unknown zone is refused before any work", () => {
+test("a window is at most nine years, and an unknown zone is refused before any work", () => {
   const schedule = parseCron("0 0 1 1 *");
   const start = new Date("2026-01-01T00:00:00Z");
   assertEquals(
@@ -649,7 +650,7 @@ Deno.test("a window is at most nine years, and an unknown zone is refused before
   );
 });
 
-Deno.test("where a skipped hour ends at local midnight the change instant is one occurrence, not two (Greenland)", () => {
+test("where a skipped hour ends at local midnight the change instant is one occurrence, not two (Greenland)", () => {
   // Godthab, 2025-03-30: the clocks jump at 01:00Z from 22:59 to 00:00, so 23:00 to 23:59 does not exist and is advanced to 01:00Z, which is also the next day's 00:00.
   const hourly = occurrencesBetween(
     parseCron("0 * * * *"),
@@ -701,7 +702,7 @@ Deno.test("where a skipped hour ends at local midnight the change instant is one
   ]);
 });
 
-Deno.test("occurrences are strictly increasing and equal to asking one at a time, over every clock change of two years in zones of every kind", () => {
+test("occurrences are strictly increasing and equal to asking one at a time, over every clock change of two years in zones of every kind", () => {
   const zones = [
     "America/Godthab", // skipped hour ends at local midnight
     "America/Nuuk",
@@ -765,7 +766,7 @@ const triggerReason = (value: unknown): string => {
   return "accepted";
 };
 
-Deno.test("a trigger is exactly a schedule or an event: data, with nothing else accepted", () => {
+test("a trigger is exactly a schedule or an event: data, with nothing else accepted", () => {
   assertEquals(
     parseTrigger({
       type: "schedule",
@@ -1042,7 +1043,7 @@ Deno.test("a trigger is exactly a schedule or an event: data, with nothing else 
   assertEquals(JSON.stringify(original), snapshot);
 });
 
-Deno.test("the due occurrences from the cursor to now are counted once each, however many, and only within the catch-up window", () => {
+test("the due occurrences from the cursor to now are counted once each, however many, and only within the catch-up window", () => {
   const due = (expression: string, zone: string, cursor: string, now: string) =>
     dueOccurrences(
       parseCron(expression),
@@ -1110,7 +1111,7 @@ Deno.test("the due occurrences from the cursor to now are counted once each, how
   assertEquals(greenland.count, 8);
 });
 
-Deno.test("one firing stands in for the due occurrences: coalesce queues the latest and counts the rest, skip records them all and runs none", () => {
+test("one firing stands in for the due occurrences: coalesce queues the latest and counts the rest, skip records them all and runs none", () => {
   const latest = new Date("2026-11-14T10:30:00Z");
   // On time: an ordinary queued firing under either policy.
   for (const policy of ["coalesce", "skip"] as const) {
@@ -1147,7 +1148,7 @@ Deno.test("one firing stands in for the due occurrences: coalesce queues the lat
 
 // --- overlap: what an occurrence becomes when the automation is busy
 
-Deno.test("an occurrence that comes due while the automation is busy is skipped or queued behind it, never more than one waiting", () => {
+test("an occurrence that comes due while the automation is busy is skipped or queued behind it, never more than one waiting", () => {
   const planned = {
     scheduledAt: new Date("2026-11-14T10:05:00Z"),
     status: "queued" as const,

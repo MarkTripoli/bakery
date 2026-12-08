@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { SkillCache } from "../../apps/worker/src/skill-cache.ts";
@@ -42,7 +43,7 @@ function successor(
   };
 }
 
-Deno.test("recovery retains active and unconfirmed termination owners and removes only confirmed stale roots", async () => {
+test("recovery retains active and unconfirmed termination owners and removes only confirmed stale roots", async () => {
   const stateDir = await makeTempDir({
     prefix: "bakery-279-recovery-owners-",
   });

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   DESKTOP_WEB_VIEW_ORIGINS,
   readRuntimeConfig,
@@ -11,7 +12,7 @@ const base = {
   BETTER_AUTH_SECRET: "x".repeat(40),
 };
 
-Deno.test("unset allows the three desktop web view origins and nothing else", () => {
+test("unset allows the three desktop web view origins and nothing else", () => {
   const config = readRuntimeConfig(base, "server");
   assertEquals(config.auth?.desktopOrigins, [
     "tauri://localhost",
@@ -22,7 +23,7 @@ Deno.test("unset allows the three desktop web view origins and nothing else", ()
   assertEquals(config.invalidConfig.includes("BAKERY_DESKTOP_ORIGINS"), false);
 });
 
-Deno.test("an empty value turns desktop origins off", () => {
+test("an empty value turns desktop origins off", () => {
   for (const value of ["", "   "]) {
     const config = readRuntimeConfig(
       { ...base, BAKERY_DESKTOP_ORIGINS: value },
@@ -36,7 +37,7 @@ Deno.test("an empty value turns desktop origins off", () => {
   }
 });
 
-Deno.test("a list can narrow the origins, in any order and without duplicates", () => {
+test("a list can narrow the origins, in any order and without duplicates", () => {
   const config = readRuntimeConfig(
     {
       ...base,
@@ -52,7 +53,7 @@ Deno.test("a list can narrow the origins, in any order and without duplicates", 
   assertEquals(config.invalidConfig.includes("BAKERY_DESKTOP_ORIGINS"), false);
 });
 
-Deno.test("any other origin is invalid, so an operator can never widen the list", () => {
+test("any other origin is invalid, so an operator can never widen the list", () => {
   for (
     const value of [
       "*",
@@ -82,18 +83,18 @@ Deno.test("any other origin is invalid, so an operator can never widen the list"
   }
 });
 
-Deno.test("the desktop origins are separate from the cookie trusted origins", () => {
+test("the desktop origins are separate from the cookie trusted origins", () => {
   const config = readRuntimeConfig(base, "server");
   for (const origin of DESKTOP_WEB_VIEW_ORIGINS) {
     assertEquals(config.auth?.trustedOrigins.includes(origin), false, origin);
   }
 });
 
-Deno.test("only the server reads desktop origins", () => {
+test("only the server reads desktop origins", () => {
   assertEquals(readRuntimeConfig(base, "worker").auth, undefined);
 });
 
-Deno.test("an origin that only begins with or contains an allowed one is invalid, never accepted", () => {
+test("an origin that only begins with or contains an allowed one is invalid, never accepted", () => {
   for (
     const value of [
       "tauri://localhost.evil.example",

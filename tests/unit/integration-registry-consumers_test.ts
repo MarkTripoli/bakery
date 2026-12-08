@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   activateDeployedIntegrations,
 } from "../../apps/server/src/modules/catalog/integration-gate.ts";
@@ -26,7 +27,7 @@ import {
  * proves the lookup itself behaves.
  */
 
-Deno.test("the activated registry resolves a provider by slug", () => {
+test("the activated registry resolves a provider by slug", () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const bySlug = registry.getBySlug(GITHUB_PROVIDER_IDENTITY.slug);
   assert(bySlug, "the deployed github slug must resolve");
@@ -40,7 +41,7 @@ Deno.test("the activated registry resolves a provider by slug", () => {
   assertEquals(bySlug.providerId, GITHUB_PROVIDER_IDENTITY.gateId);
 });
 
-Deno.test("getBySlug keeps the registry's lookup convention: undefined, never a throw", () => {
+test("getBySlug keeps the registry's lookup convention: undefined, never a throw", () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   // A slug from a request is expected hostile input; the caller chooses 404
   // versus refusal. This mirrors `identityForSlug` rather than inventing a second
@@ -55,7 +56,7 @@ Deno.test("getBySlug keeps the registry's lookup convention: undefined, never a 
   assertEquals(registry.getBySlug("toString"), undefined);
 });
 
-Deno.test("every deployed slug resolves, and only deployed slugs resolve", () => {
+test("every deployed slug resolves, and only deployed slugs resolve", () => {
   // Enumerated from the identity registry rather than from the active list: the
   // active list is the thing under test, and an assertion that walks it can only
   // confirm what it already contains. A provider added to `PROVIDER_IDENTITIES`
@@ -84,7 +85,7 @@ Deno.test("every deployed slug resolves, and only deployed slugs resolve", () =>
   );
 });
 
-Deno.test("the discard-rail's negative control is a real uncalled export", () => {
+test("the discard-rail's negative control is a real uncalled export", () => {
   // `deployedIntegrationsDefects` is exported, correct, and has ZERO production
   // callers - measured, not supposed. That makes it the genuine "exported but
   // uncalled" instance on which the rail separates its two states, rather than a

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   CURRENT_INTERPRETER_REVISION,
   INTERPRETER_REVISIONS,
@@ -55,12 +56,12 @@ const inputOf = (step: Dispatch): JsonValue =>
 const seatsOf = (trace: readonly string[]) =>
   trace.map((key) => key.split(".")[1]);
 
-Deno.test("revision 7 is kept beside the current interpreter", () => {
+test("revision 7 is kept beside the current interpreter", () => {
   assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assert(revisionSeven === nextStepWithRoutePingPong);
 });
 
-Deno.test("revision 7 lets two seats pass the work three times, then has the escalation seat decide", async () => {
+test("revision 7 lets two seats pass the work three times, then has the escalation seat decide", async () => {
   const document = await compiled([team(), noop("after")]);
   const run = drive(
     document,
@@ -89,7 +90,7 @@ Deno.test("revision 7 lets two seats pass the work three times, then has the esc
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 7 counts each pair of seats on its own", async () => {
+test("revision 7 counts each pair of seats on its own", async () => {
   const document = await compiled([team()]);
   const run = drive(
     document,
@@ -108,7 +109,7 @@ Deno.test("revision 7 counts each pair of seats on its own", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 7 uses the route's own maxPingPong", async () => {
+test("revision 7 uses the route's own maxPingPong", async () => {
   const document = await compiled([team({ maxPingPong: 1 })]);
   const run = drive(
     document,
@@ -120,7 +121,7 @@ Deno.test("revision 7 uses the route's own maxPingPong", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 7 counts an escalation between the same two seats", async () => {
+test("revision 7 counts an escalation between the same two seats", async () => {
   const document = await compiled([team({ maxPingPong: 1 })]);
   const run = drive(
     document,
@@ -131,7 +132,7 @@ Deno.test("revision 7 counts an escalation between the same two seats", async ()
   assertEquals(seatsOf(run.trace), ["writer", "lead"]);
 });
 
-Deno.test("revision 6 keeps passing the work between two seats up to the handoff limit", async () => {
+test("revision 6 keeps passing the work between two seats up to the handoff limit", async () => {
   const document = await compiled([team({ maxPingPong: 1 })]);
   const run = drive(
     document,

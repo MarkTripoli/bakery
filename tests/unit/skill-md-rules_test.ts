@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   checkSkillMd,
   joinAllowedTools,
@@ -16,7 +17,7 @@ const withFields = (fields: string, body = "# Notes\n") =>
 const found = (text: string, options = {}) =>
   checkSkillMd(text, options).map(({ code, severity }) => ({ code, severity }));
 
-Deno.test("a title becomes a valid name, and a name that cannot be made valid gets none", () => {
+test("a title becomes a valid name, and a name that cannot be made valid gets none", () => {
   assertEquals(validSkillName("House Style"), "house-style");
   assertEquals(validSkillName("  Café  --  Menu! "), "cafe-menu");
   assertEquals(validSkillName("***"), null);
@@ -24,7 +25,7 @@ Deno.test("a title becomes a valid name, and a name that cannot be made valid ge
   assertEquals(validSkillName("a".repeat(64)), "a".repeat(64));
 });
 
-Deno.test("a name with spaces or capitals is an error that carries the fixed name", () => {
+test("a name with spaces or capitals is an error that carries the fixed name", () => {
   const [problem] = checkSkillMd(
     withFields("name: House Style\ndescription: x"),
   );
@@ -34,14 +35,14 @@ Deno.test("a name with spaces or capitals is an error that carries the fixed nam
   assertEquals(problem.params, { suggestion: "house-style" });
 });
 
-Deno.test("the same name is only a warning for an imported skill", () => {
+test("the same name is only a warning for an imported skill", () => {
   assertEquals(
     found(withFields("name: House Style\ndescription: x"), { imported: true }),
     [{ code: "name_invalid", severity: "warning" }],
   );
 });
 
-Deno.test("a doubled, leading or trailing hyphen is not a valid name", () => {
+test("a doubled, leading or trailing hyphen is not a valid name", () => {
   for (const name of ["a--b", "-a", "a-"]) {
     assertEquals(found(withFields("name: " + name + "\ndescription: x")), [
       { code: "name_invalid", severity: "error" },
@@ -49,7 +50,7 @@ Deno.test("a doubled, leading or trailing hyphen is not a valid name", () => {
   }
 });
 
-Deno.test("a name over 64 characters and a description over 1,024 each say their count", () => {
+test("a name over 64 characters and a description over 1,024 each say their count", () => {
   const [name] = checkSkillMd(
     withFields("name: " + "a".repeat(65) + "\ndescription: x"),
   );
@@ -70,7 +71,7 @@ Deno.test("a name over 64 characters and a description over 1,024 each say their
   );
 });
 
-Deno.test("an unknown field is a warning, a Claude Code field is a different warning", () => {
+test("an unknown field is a warning, a Claude Code field is a different warning", () => {
   assertEquals(
     found(withFields("name: a\ndescription: x\ncolour: red\nmodel: opus")),
     [
@@ -80,7 +81,7 @@ Deno.test("an unknown field is a warning, a Claude Code field is a different war
   );
 });
 
-Deno.test("a standard field with the wrong type is an error, and an allowed-tools list a warning", () => {
+test("a standard field with the wrong type is an error, and an allowed-tools list a warning", () => {
   assertEquals(
     found(withFields("name: a\ndescription: x\nlicense: [1]\nmetadata: x")),
     [
@@ -101,7 +102,7 @@ Deno.test("a standard field with the wrong type is an error, and an allowed-tool
   );
 });
 
-Deno.test("a name that mentions claude or anthropic, or differs from its folder, only warns", () => {
+test("a name that mentions claude or anthropic, or differs from its folder, only warns", () => {
   assertEquals(found(withFields("name: claude-notes\ndescription: x")), [
     { code: "name_reserved", severity: "warning" },
   ]);
@@ -117,7 +118,7 @@ Deno.test("a name that mentions claude or anthropic, or differs from its folder,
   );
 });
 
-Deno.test("a file over 500 lines warns, and 500 lines do not", () => {
+test("a file over 500 lines warns, and 500 lines do not", () => {
   const long = (lines: number) =>
     withFields("name: a\ndescription: x", "line\n".repeat(lines - 5));
   assertEquals(found(long(501)), [{
@@ -127,7 +128,7 @@ Deno.test("a file over 500 lines warns, and 500 lines do not", () => {
   assertEquals(found(long(500)), []);
 });
 
-Deno.test("the template is valid but for the description, and lists each section still to write", () => {
+test("the template is valid but for the description, and lists each section still to write", () => {
   const text = skillMdTemplate("House style");
   assert(text.startsWith("---\nname: house-style\ndescription:\n---\n"));
   assert(text.includes("# House style\n"));
@@ -150,7 +151,7 @@ Deno.test("the template is valid but for the description, and lists each section
   );
 });
 
-Deno.test("writing a section stops it being listed as left to write", () => {
+test("writing a section stops it being listed as left to write", () => {
   const text = skillMdTemplate("a").replace(
     "Say what this skill helps an agent do, in one or two sentences.",
     "Writes release notes.",
@@ -161,7 +162,7 @@ Deno.test("writing a section stops it being listed as left to write", () => {
   assertEquals(sections, ["Inputs", "Steps", "Done when", "When to ask"]);
 });
 
-Deno.test("the fields read from, and write back into, the front matter", () => {
+test("the fields read from, and write back into, the front matter", () => {
   const text = skillMdTemplate("House style");
   assertEquals(readSkillMdFields(text), {
     state: "ready",
@@ -190,7 +191,7 @@ Deno.test("the fields read from, and write back into, the front matter", () => {
   );
 });
 
-Deno.test("a folded description is replaced whole", () => {
+test("a folded description is replaced whole", () => {
   const text =
     "---\nname: a\ndescription: >\n  first\n  second\nlicense: MIT\n---\n\nbody\n";
   assertEquals(readSkillMdFields(text).description, "first second\n");
@@ -200,7 +201,7 @@ Deno.test("a folded description is replaced whole", () => {
   );
 });
 
-Deno.test("typing a field into a file with no front matter adds the block", () => {
+test("typing a field into a file with no front matter adds the block", () => {
   assertEquals(readSkillMdFields("# Notes\n").state, "none");
   assertEquals(
     writeSkillMdField("# Notes\n", "name", "notes"),
@@ -213,7 +214,7 @@ Deno.test("typing a field into a file with no front matter adds the block", () =
   );
 });
 
-Deno.test("every code the check can report is in the rule code set", () => {
+test("every code the check can report is in the rule code set", () => {
   const texts = [
     "# none\n",
     "---\nname: a\n",
@@ -237,7 +238,7 @@ Deno.test("every code the check can report is in the rule code set", () => {
   for (const code of codes) assert(SKILL_MD_RULE_CODES.has(code), code);
 });
 
-Deno.test("the front matter span names its last line and its fields", () => {
+test("the front matter span names its last line and its fields", () => {
   assertEquals(skillMdFrontMatterSpan(withFields("name: a\ndescription: b")), {
     endLine: 4,
     fields: ["name", "description"],
@@ -251,7 +252,7 @@ Deno.test("the front matter span names its last line and its fields", () => {
   );
 });
 
-Deno.test("only body lines that still read as the template are listed", () => {
+test("only body lines that still read as the template are listed", () => {
   const template = skillMdTemplate("House style");
   const lines = skillMdTemplateLines(template);
   assert(lines.length > 0);

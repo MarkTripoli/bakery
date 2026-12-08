@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type BootstrapTransaction,
   executeCreateSuperuser,
@@ -124,7 +125,7 @@ function fixture(initial: Partial<BootstrapState> = {}) {
   };
 }
 
-Deno.test("bootstrap creates provider user before canonical lock and records authenticated self-grant", async () => {
+test("bootstrap creates provider user before canonical lock and records authenticated self-grant", async () => {
   const f = fixture();
   assertEquals(await executeCreateSuperuser(f.dependencies, input), {
     status: "completed",
@@ -143,7 +144,7 @@ Deno.test("bootstrap creates provider user before canonical lock and records aut
   assertEquals(f.state.installation.repairVersion, 1);
 });
 
-Deno.test("bootstrap repairs an authenticated unmarked legacy identity without creating a second user", async () => {
+test("bootstrap repairs an authenticated unmarked legacy identity without creating a second user", async () => {
   const f = fixture();
   await executeCreateSuperuser(f.dependencies, input);
   f.state.installation = {
@@ -160,7 +161,7 @@ Deno.test("bootstrap repairs an authenticated unmarked legacy identity without c
   assertEquals(f.state.users.length, 1);
 });
 
-Deno.test("marked bootstrap rerun uses recorded identity after installation growth", async () => {
+test("marked bootstrap rerun uses recorded identity after installation growth", async () => {
   const f = fixture();
   await executeCreateSuperuser(f.dependencies, input);
   f.events.length = 0;
@@ -177,7 +178,7 @@ Deno.test("marked bootstrap rerun uses recorded identity after installation grow
   assertEquals(f.events, ["verify", "lock", "verify"]);
 });
 
-Deno.test("unmarked ambiguous legacy state fails before mutation", async () => {
+test("unmarked ambiguous legacy state fails before mutation", async () => {
   const f = fixture({
     users: [
       { id: "one", email: input.email, name: "Owner" },
@@ -193,7 +194,7 @@ Deno.test("unmarked ambiguous legacy state fails before mutation", async () => {
   assertEquals(f.state.installation.principalId, null);
 });
 
-Deno.test("bootstrap revalidates password after waiting for settings serialization", async () => {
+test("bootstrap revalidates password after waiting for settings serialization", async () => {
   const f = fixture({
     users: [{ id: "provider-user", email: input.email, name: "Owner" }],
   });
@@ -208,7 +209,7 @@ Deno.test("bootstrap revalidates password after waiting for settings serializati
   assertEquals(f.state.installation.principalId, null);
 });
 
-Deno.test("disabled, revoked and inconsistent marked bootstrap identities never reactivate", async () => {
+test("disabled, revoked and inconsistent marked bootstrap identities never reactivate", async () => {
   const f = fixture();
   await executeCreateSuperuser(f.dependencies, input);
   const original = structuredClone(f.state);
@@ -242,7 +243,7 @@ Deno.test("disabled, revoked and inconsistent marked bootstrap identities never 
   }
 });
 
-Deno.test("bootstrap owner transaction failure preserves provider user for authenticated recovery", async () => {
+test("bootstrap owner transaction failure preserves provider user for authenticated recovery", async () => {
   const f = fixture();
   const record = f.transaction.ensureInstallationAdministrator;
   f.transaction.ensureInstallationAdministrator = async (id) => {

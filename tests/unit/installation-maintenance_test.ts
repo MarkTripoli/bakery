@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import {
   problemResponse,
@@ -22,7 +23,7 @@ import {
 const now = new Date("2026-11-20T12:00:00.000Z");
 const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
 
-Deno.test("the switch is active only while its state is not off and its lease is in the future", () => {
+test("the switch is active only while its state is not off and its lease is in the future", () => {
   const lease = (state: string, offsetMs: number) => ({
     state,
     leaseExpiresAt: at(offsetMs),
@@ -40,7 +41,7 @@ Deno.test("the switch is active only while its state is not off and its lease is
   assert(!maintenanceIsActive(lease("paused", 60_000), now));
 });
 
-Deno.test("a lapsed lease reads as off with no action from anyone", () => {
+test("a lapsed lease reads as off with no action from anyone", () => {
   const draining = { state: "draining", leaseExpiresAt: at(10_000) };
   assertEquals(effectiveMaintenanceState(draining, now), "draining");
   assertEquals(effectiveMaintenanceState(draining, at(9_999)), "draining");
@@ -57,7 +58,7 @@ Deno.test("a lapsed lease reads as off with no action from anyone", () => {
   assertEquals(effectiveMaintenanceState(null, now), MaintenanceState.Off);
 });
 
-Deno.test("the retry hint is the usual interval, shorter when the lease ends sooner, never under one", () => {
+test("the retry hint is the usual interval, shorter when the lease ends sooner, never under one", () => {
   const row = (offsetMs: number) => ({
     state: "quiesced",
     leaseExpiresAt: at(offsetMs),
@@ -72,7 +73,7 @@ Deno.test("the retry hint is the usual interval, shorter when the lease ends soo
   assertEquals(maintenanceRetryAfter(row(0), now), 1);
 });
 
-Deno.test("drained needs nothing live and the settle window to have passed", () => {
+test("drained needs nothing live and the settle window to have passed", () => {
   const settle = DRAIN_SETTLE_SECONDS * 1000;
   const idle = {
     liveAttempts: 0,
@@ -142,7 +143,7 @@ function transactionWith(row: Row | null) {
   };
 }
 
-Deno.test("the guard lets work through while the switch is off, absent or lapsed", async () => {
+test("the guard lets work through while the switch is off, absent or lapsed", async () => {
   for (
     const row of [
       null,
@@ -159,7 +160,7 @@ Deno.test("the guard lets work through while the switch is off, absent or lapsed
   }
 });
 
-Deno.test("the guard refuses while draining or quiesced with a retryable 503", async () => {
+test("the guard refuses while draining or quiesced with a retryable 503", async () => {
   for (const state of ["draining", "quiesced"]) {
     const { transaction } = transactionWith({
       state,
@@ -184,7 +185,7 @@ Deno.test("the guard refuses while draining or quiesced with a retryable 503", a
   }
 });
 
-Deno.test("the problem response carries Retry-After for the quiesced code and for no other", async () => {
+test("the problem response carries Retry-After for the quiesced code and for no other", async () => {
   const app = new Hono();
   app.get("/quiesced", (context) =>
     problemResponse(
@@ -240,7 +241,7 @@ const restoring = (row: Row | null, held: boolean) => {
   return { transaction, queries };
 };
 
-Deno.test("a restore hold refuses with a non-retryable 503, in one read, and reads only", async () => {
+test("a restore hold refuses with a non-retryable 503, in one read, and reads only", async () => {
   for (const row of [null, { state: "off", leaseExpiresAt: at(60_000), now }]) {
     const { transaction, queries } = restoring(row, true);
     const error = await assertRejects(() =>
@@ -255,7 +256,7 @@ Deno.test("a restore hold refuses with a non-retryable 503, in one read, and rea
   }
 });
 
-Deno.test("a restore hold wins over a backup hold, and a released restore changes nothing", async () => {
+test("a restore hold wins over a backup hold, and a released restore changes nothing", async () => {
   const both = restoring(
     { state: "quiesced", leaseExpiresAt: at(20_000), now },
     true,
@@ -283,7 +284,7 @@ Deno.test("a restore hold wins over a backup hold, and a released restore change
   assertEquals(quiesced.code, "INSTALLATION_QUIESCED");
 });
 
-Deno.test("the non-throwing check treats a restore hold as held", async () => {
+test("the non-throwing check treats a restore hold as held", async () => {
   assertEquals(
     await isQuiesced(
       restoring({ state: "off", leaseExpiresAt: at(60_000), now }, true)

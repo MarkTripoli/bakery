@@ -4,7 +4,8 @@
  * these are the rules the integration, security and e2e files exercise through
  * the real app.
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   assertMayAuthorSkill,
   SKILL_VISIBLE_TO,
@@ -32,7 +33,7 @@ function membership(role: string | null, status = "active") {
   };
 }
 
-Deno.test("the shared skill read predicate passes shared scopes and only the caller's own personal skills", () => {
+test("the shared skill read predicate passes shared scopes and only the caller's own personal skills", () => {
   assertEquals(
     SKILL_VISIBLE_TO("$3"),
     "(scope <> 'personal' or owner_principal_id = $3::uuid)",
@@ -41,7 +42,7 @@ Deno.test("the shared skill read predicate passes shared scopes and only the cal
   assert(SKILL_VISIBLE_TO("$8").endsWith("= $8::uuid)"));
 });
 
-Deno.test("the library mirror and its search hide personal skills from everyone but their owner", () => {
+test("the library mirror and its search hide personal skills from everyone but their owner", () => {
   const skills = LIBRARY_SOURCES.find((source) => source.kind === "skill");
   assert(skills !== undefined);
   assertEquals(
@@ -56,7 +57,7 @@ Deno.test("the library mirror and its search hide personal skills from everyone 
   }
 });
 
-Deno.test("another member, even an Admin, cannot author a personal skill and learns nothing", async () => {
+test("another member, even an Admin, cannot author a personal skill and learns nothing", async () => {
   const admin = membership("admin");
   const error = await assertRejects(() =>
     assertMayAuthorSkill(admin.transaction, organizationId, other, {
@@ -73,7 +74,7 @@ Deno.test("another member, even an Admin, cannot author a personal skill and lea
   });
 });
 
-Deno.test("a Bakery skill is read-only with a reason the page can name, and an organization skill needs an Admin", async () => {
+test("a Bakery skill is read-only with a reason the page can name, and an organization skill needs an Admin", async () => {
   const admin = membership("admin");
   const global = await assertRejects(() =>
     assertMayAuthorSkill(admin.transaction, organizationId, owner, {

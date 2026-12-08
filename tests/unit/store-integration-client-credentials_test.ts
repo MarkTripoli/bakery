@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { PrincipalType } from "../../packages/contracts/src/contracts.ts";
@@ -85,7 +86,7 @@ const storedRow = {
 
 const valid = { clientId: "linear-client", clientSecret: "lin_oauth_secret" };
 
-Deno.test("an unregistered provider reads as not configured, with the callback to give it", async () => {
+test("an unregistered provider reads as not configured, with the callback to give it", async () => {
   const { transaction } = stand(null);
   const result = await getClientCredentials(context(transaction), dependencies);
   assertEquals(result, {
@@ -99,7 +100,7 @@ Deno.test("an unregistered provider reads as not configured, with the callback t
   });
 });
 
-Deno.test("a registered provider shows its client ID and when the secret was saved, never the secret", async () => {
+test("a registered provider shows its client ID and when the secret was saved, never the secret", async () => {
   const { transaction } = stand(storedRow);
   const result = await getClientCredentials(context(transaction), dependencies);
   assertEquals(result.configured, true);
@@ -121,7 +122,7 @@ Deno.test("a registered provider shows its client ID and when the secret was sav
   assertEquals(JSON.stringify(result).includes("secret_id"), false);
 });
 
-Deno.test("only a provider whose manifest asks for client credentials is served, and the answer is the same for all others", async () => {
+test("only a provider whose manifest asks for client credentials is served, and the answer is the same for all others", async () => {
   for (const provider of ["github", "jira", "nope", "", "LINEAR", "linear/x"]) {
     for (
       const call of [
@@ -147,7 +148,7 @@ Deno.test("only a provider whose manifest asks for client credentials is served,
   }
 });
 
-Deno.test("only an installation administrator may read or write", async () => {
+test("only an installation administrator may read or write", async () => {
   for (
     const options of [
       { administrator: false },
@@ -174,7 +175,7 @@ Deno.test("only an installation administrator may read or write", async () => {
   }
 });
 
-Deno.test("a client ID or secret that is empty, padded, oversized or has a control character is refused before anything is read", async () => {
+test("a client ID or secret that is empty, padded, oversized or has a control character is refused before anything is read", async () => {
   const bad: [string, Partial<typeof valid>, string][] = [
     ["empty id", { clientId: "" }, "clientId"],
     ["padded id", { clientId: " id" }, "clientId"],
@@ -209,7 +210,7 @@ Deno.test("a client ID or secret that is empty, padded, oversized or has a contr
   }
 });
 
-Deno.test("the boundary lengths are accepted: 200 for an ID and 4096 for a secret reach the version check", async () => {
+test("the boundary lengths are accepted: 200 for an ID and 4096 for a secret reach the version check", async () => {
   for (
     const [name, input] of [
       ["200 character id", { ...valid, clientId: "x".repeat(200) }],
@@ -228,7 +229,7 @@ Deno.test("the boundary lengths are accepted: 200 for an ID and 4096 for a secre
   }
 });
 
-Deno.test("a replacement must carry the version it read, and nothing is written when it does not", async () => {
+test("a replacement must carry the version it read, and nothing is written when it does not", async () => {
   // Registered, no If-Match.
   {
     const { transaction, recorded } = stand(storedRow);
@@ -271,7 +272,7 @@ Deno.test("a replacement must carry the version it read, and nothing is written 
   }
 });
 
-Deno.test("the row is locked before the version is judged", async () => {
+test("the row is locked before the version is judged", async () => {
   const { transaction, recorded } = stand(storedRow);
   await assertRejects(
     () =>

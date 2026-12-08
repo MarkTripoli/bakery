@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   HARNESS_BUNDLE_MEDIA_TYPE,
   harnessBundleFits,
@@ -8,6 +8,8 @@ import { MAX_ARTIFACT_BYTES } from "../../packages/contracts/src/catalog-literal
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import { writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { test } from "node:test";
 
 type Published = {
   mediaType: string;
@@ -52,9 +54,9 @@ async function publishFrom(repository: string, baseSha: string) {
   return { result, published };
 }
 
-Deno.test("a published run carries a git bundle whose only tip is the head and that unbundles onto the base", async () => {
+test("a published run carries a git bundle whose only tip is the head and that unbundles onto the base", async () => {
   const repo = await prepareScratchRepository("harness-bundle-");
-  const clone = await Deno.makeTempDir({ prefix: "harness-bundle-clone-" });
+  const clone = await makeTempDir({ prefix: "harness-bundle-clone-" });
   try {
     await writeFile(`${repo.dir}/feature.txt`, "new work");
     const { result, published } = await publishFrom(repo.dir, repo.baseSha);
@@ -97,7 +99,7 @@ Deno.test("a published run carries a git bundle whose only tip is the head and t
   }
 });
 
-Deno.test("a run that changed nothing publishes no bundle", async () => {
+test("a run that changed nothing publishes no bundle", async () => {
   const repo = await prepareScratchRepository("harness-bundle-");
   try {
     const { result, published } = await publishFrom(repo.dir, repo.baseSha);
@@ -109,7 +111,7 @@ Deno.test("a run that changed nothing publishes no bundle", async () => {
   }
 });
 
-Deno.test("a bundle over the artifact cap is skipped, not failed", () => {
+test("a bundle over the artifact cap is skipped, not failed", () => {
   assert(harnessBundleFits(MAX_ARTIFACT_BYTES));
   assertFalse(harnessBundleFits(MAX_ARTIFACT_BYTES + 1));
   assertFalse(harnessBundleFits(11, 10));

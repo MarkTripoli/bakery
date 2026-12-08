@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   activeElapsedMs,
   APPROVAL_EXPIRED_OUTCOME,
@@ -16,7 +17,7 @@ import {
  * case as carefully as the positive one.
  */
 
-Deno.test("the workflow owner is the default approver", () => {
+test("the workflow owner is the default approver", () => {
   const resolution = resolveApprover({
     audience: undefined,
     ownerPrincipalId: "owner-1",
@@ -27,7 +28,7 @@ Deno.test("the workflow owner is the default approver", () => {
   });
 });
 
-Deno.test("an explicit audience outranks the owner", () => {
+test("an explicit audience outranks the owner", () => {
   // An author who named who may decide meant those people, so the owner does not
   // override them.
   const resolution = resolveApprover({
@@ -40,7 +41,7 @@ Deno.test("an explicit audience outranks the owner", () => {
   });
 });
 
-Deno.test("no owner and no audience is refused by name, never widened to admin", () => {
+test("no owner and no audience is refused by name, never widened to admin", () => {
   const resolution = resolveApprover({
     audience: undefined,
     ownerPrincipalId: null,
@@ -50,7 +51,7 @@ Deno.test("no owner and no audience is refused by name, never widened to admin",
   assertEquals(NO_RESOLVABLE_APPROVER, "no-resolvable-approver");
 });
 
-Deno.test("an empty audience falls back to the owner rather than refusing", () => {
+test("an empty audience falls back to the owner rather than refusing", () => {
   // An empty list is the shape a client sends for "nobody named specifically",
   // so it must behave like an absent one instead of silently refusing.
   const resolution = resolveApprover({
@@ -63,7 +64,7 @@ Deno.test("an empty audience falls back to the owner rather than refusing", () =
   });
 });
 
-Deno.test("an owner who is not an active member here is refused, not accepted", () => {
+test("an owner who is not an active member here is refused, not accepted", () => {
   // The owner id came from the run, not from a membership check. Accepting it
   // because it was supplied would address the approval to someone who cannot
   // answer, and the wait would expire instead of the step refusing.
@@ -88,7 +89,7 @@ Deno.test("an owner who is not an active member here is refused, not accepted", 
   });
 });
 
-Deno.test("an audience entry that is not an active member is dropped, and can leave nobody", () => {
+test("an audience entry that is not an active member is dropped, and can leave nobody", () => {
   // A removed member is still a row, so the id resolves to a principal while
   // the person cannot act. Every inactive entry must be filtered, or the
   // approval names a quorum that can never convene.
@@ -111,7 +112,7 @@ Deno.test("an audience entry that is not an active member is dropped, and can le
   assertEquals(nobody.refusal, NO_RESOLVABLE_APPROVER);
 });
 
-Deno.test("reject and request changes end with different names", () => {
+test("reject and request changes end with different names", () => {
   assertEquals(outcomeForDecision("reject"), REJECTED_OUTCOME);
   assertEquals(
     outcomeForDecision("request_changes"),
@@ -123,11 +124,11 @@ Deno.test("reject and request changes end with different names", () => {
   );
 });
 
-Deno.test("approving continues the run, so it produces no terminal outcome", () => {
+test("approving continues the run, so it produces no terminal outcome", () => {
   assertEquals(outcomeForDecision("approve"), null);
 });
 
-Deno.test("a wait is excluded from the active clock while wall time includes it", () => {
+test("a wait is excluded from the active clock while wall time includes it", () => {
   const now = new Date("2026-01-08T00:00:00.000Z");
   const waitStart = new Date("2026-01-01T00:00:00.000Z");
   // The wait spans the whole measured period, so every millisecond of wall time
@@ -146,7 +147,7 @@ Deno.test("a wait is excluded from the active clock while wall time includes it"
   assertEquals(wallElapsedMs, 7 * 24 * 60 * 60 * 1000);
 });
 
-Deno.test("an open wait is excluded as it happens, not only once closed", () => {
+test("an open wait is excluded as it happens, not only once closed", () => {
   // A run waiting right now must not accrue budget or budget time. If only
   // closed waits counted, every in-flight wait would be charged until it ended.
   const now = new Date("2026-01-01T02:00:00.000Z");
@@ -158,7 +159,7 @@ Deno.test("an open wait is excluded as it happens, not only once closed", () => 
   assertEquals(active, 30 * 60 * 1000);
 });
 
-Deno.test("waits are additive and never produce negative active time", () => {
+test("waits are additive and never produce negative active time", () => {
   const now = new Date("2026-01-01T03:00:00.000Z");
   const active = activeElapsedMs({
     wallElapsedMs: 60 * 60 * 1000,
@@ -189,7 +190,7 @@ Deno.test("waits are additive and never produce negative active time", () => {
   assertEquals(clamped, 0);
 });
 
-Deno.test("a wait from outside the measured span is clipped, not charged to it", () => {
+test("a wait from outside the measured span is clipped, not charged to it", () => {
   // The run is measured over the hour after 02:00, but the wait began at 00:00
   // and is still open. Counting the wait whole would subtract two hours from a
   // one-hour span and drive the result to zero, hiding real work.
@@ -217,7 +218,7 @@ Deno.test("a wait from outside the measured span is clipped, not charged to it",
   assertEquals(partial, 50 * 60 * 1000);
 });
 
-Deno.test("overlapping waits are subtracted once, not twice", () => {
+test("overlapping waits are subtracted once, not twice", () => {
   // Two open approvals on the same run can overlap. Summing the intervals would
   // subtract the overlap twice and make the run look shorter than the time it
   // actually worked.
@@ -260,7 +261,7 @@ Deno.test("overlapping waits are subtracted once, not twice", () => {
   assertEquals(partial, 15 * 60 * 1000);
 });
 
-Deno.test("a wait expires into its own named outcome, not a failure", () => {
+test("a wait expires into its own named outcome, not a failure", () => {
   const limitMs = 7 * 24 * 60 * 60 * 1000;
   const startedAt = new Date("2026-01-01T00:00:00.000Z");
 

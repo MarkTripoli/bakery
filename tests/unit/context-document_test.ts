@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type ContextDocument,
   MAX_INDEXED_HEADINGS,
@@ -24,7 +25,7 @@ const base: ContextDocument = {
   outputDir: "/attempt/outputs",
 };
 
-Deno.test("the index names every pinned input with its digest", () => {
+test("the index names every pinned input with its digest", () => {
   const markdown = renderContextDocument(base);
   assert(markdown.includes("## Inputs"));
   assert(markdown.includes("`inputs/brief.md`"));
@@ -34,13 +35,13 @@ Deno.test("the index names every pinned input with its digest", () => {
   assert(markdown.includes("`/attempt/outputs`"));
 });
 
-Deno.test("the index tells the step not to refetch a newer copy", () => {
+test("the index tells the step not to refetch a newer copy", () => {
   assert(
     renderContextDocument(base).includes("Do not fetch an artifact again"),
   );
 });
 
-Deno.test("an empty declaration says so instead of leaving a blank section", () => {
+test("an empty declaration says so instead of leaving a blank section", () => {
   const markdown = renderContextDocument({
     ...base,
     outputs: [],
@@ -51,7 +52,7 @@ Deno.test("an empty declaration says so instead of leaving a blank section", () 
   assert(!markdown.includes("| Slot |"));
 });
 
-Deno.test("a path that leaves the context directory is refused", () => {
+test("a path that leaves the context directory is refused", () => {
   for (const path of ["../secret", "/etc/passwd", "inputs/../x", "a//b"]) {
     assertEquals(
       validateContextDocument({
@@ -64,7 +65,7 @@ Deno.test("a path that leaves the context directory is refused", () => {
   }
 });
 
-Deno.test("an empty slot is refused instead of rendering a nameless row", () => {
+test("an empty slot is refused instead of rendering a nameless row", () => {
   // The gap this closes was reachable and shipped: every check looked at the
   // path, and `slots.has("")` is simply false, so an input with no slot
   // validated clean and the index rendered a row whose name was blank. A
@@ -82,7 +83,7 @@ Deno.test("an empty slot is refused instead of rendering a nameless row", () => 
   }
 });
 
-Deno.test("a repeated slot or path is refused rather than silently merged", () => {
+test("a repeated slot or path is refused rather than silently merged", () => {
   const two = (slot: string, path: string) => ({
     ...base,
     inputs: [base.inputs[0], { ...base.inputs[0], slot, path }],
@@ -95,18 +96,18 @@ Deno.test("a repeated slot or path is refused rather than silently merged", () =
   });
 });
 
-Deno.test("a document without a goal is refused", () => {
+test("a document without a goal is refused", () => {
   assertEquals(
     validateContextDocument({ ...base, goal: "   " }),
     { reason: "context_goal_missing" },
   );
 });
 
-Deno.test("a safe document validates", () => {
+test("a safe document validates", () => {
   assertEquals(validateContextDocument(base), null);
 });
 
-Deno.test("the index names each input's kind and its headings", () => {
+test("the index names each input's kind and its headings", () => {
   const markdown = renderContextDocument({
     ...base,
     inputs: [
@@ -129,7 +130,7 @@ Deno.test("the index names each input's kind and its headings", () => {
   assert(markdown.includes("1 more heading is in the files and not listed"));
 });
 
-Deno.test("headings across many inputs stop at one limit for the index", () => {
+test("headings across many inputs stop at one limit for the index", () => {
   const headings = Array.from({ length: 20 }, (_, index) => `## ${index}`);
   const markdown = renderContextDocument({
     ...base,
@@ -148,6 +149,6 @@ Deno.test("headings across many inputs stop at one limit for the index", () => {
   assert(markdown.includes("40 more headings are in the files"));
 });
 
-Deno.test("an index with no outline has no headings section", () => {
+test("an index with no outline has no headings section", () => {
   assert(!renderContextDocument(base).includes("## Headings"));
 });

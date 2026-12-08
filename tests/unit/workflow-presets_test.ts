@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   contractSchemas,
   findMissingDescriptions,
@@ -95,7 +96,7 @@ function snapshot(inputs: unknown, spec: unknown = FIXED_CODING_PRESET.spec) {
   };
 }
 
-Deno.test("the fixed coding preset digest pins its canonical specification", async () => {
+test("the fixed coding preset digest pins its canonical specification", async () => {
   assertEquals(
     FIXED_CODING_PRESET.digest,
     await sha256Hex(canonicalJson(FIXED_CODING_PRESET.spec)),
@@ -120,7 +121,7 @@ Deno.test("the fixed coding preset digest pins its canonical specification", asy
   );
 });
 
-Deno.test("the preset is a compiled plan whose actions run in authored order", async () => {
+test("the preset is a compiled plan whose actions run in authored order", async () => {
   const steps = await presetActionSteps(FIXED_CODING_PRESET.spec);
   assertEquals(steps.map((step) => [step.key, step.action]), [
     ["flow.brief", "task.brief"],
@@ -141,7 +142,7 @@ Deno.test("the preset is a compiled plan whose actions run in authored order", a
   assert(thrown instanceof WorkflowNotExecutableError, String(thrown));
 });
 
-Deno.test("preset references resolve to inputs accepted by the registered action schemas", () => {
+test("preset references resolve to inputs accepted by the registered action schemas", () => {
   const brief = presetBriefInputs({
     title: "Add retry",
     description: "Retry the upload.",
@@ -181,7 +182,7 @@ Deno.test("preset references resolve to inputs accepted by the registered action
   );
 });
 
-Deno.test("task.brief input rejects unknown fields and out-of-range briefs", () => {
+test("task.brief input rejects unknown fields and out-of-range briefs", () => {
   const valid = {
     brief: { title: "t", description: "", taskType: "bug" },
     repositoryId,
@@ -219,13 +220,13 @@ Deno.test("task.brief input rejects unknown fields and out-of-range briefs", () 
   );
 });
 
-Deno.test("task.brief publishes an artifact without needing a harness session", () => {
+test("task.brief publishes an artifact without needing a harness session", () => {
   assertEquals(workerActionOutputCarriesSession("task.brief"), false);
   assertEquals(workerActionOutputCarriesSession("harness.implement"), true);
   assertEquals(workerActionOutputCarriesSession("quality.check"), false);
 });
 
-Deno.test("RunCreate requires exactly one of workflowVersionId and presetId, and presets are a closed enum", () => {
+test("RunCreate requires exactly one of workflowVersionId and presetId, and presets are a closed enum", () => {
   const base = { executionMode: "repository", repositoryProfileId: runId };
   const schema = contractSchemas.RunCreate;
   assert(schema.safeParse({ ...base, presetId: "fixed-coding" }).success);
@@ -251,7 +252,7 @@ Deno.test("RunCreate requires exactly one of workflowVersionId and presetId, and
   );
 });
 
-Deno.test("preset schemas are described and the availability reasons are closed", () => {
+test("preset schemas are described and the availability reasons are closed", () => {
   for (
     const name of [
       "WorkflowPreset",
@@ -349,7 +350,7 @@ const approvedPlan = {
   ],
 };
 
-Deno.test("the fixed coding preset is revision 3 and its implement step takes instructions", () => {
+test("the fixed coding preset is revision 3 and its implement step takes instructions", () => {
   assertEquals(FIXED_CODING_PRESET.revision, 3);
   const implement = FIXED_CODING_DEFINITION.steps.find((step) =>
     step.id === "flow"
@@ -365,7 +366,7 @@ Deno.test("the fixed coding preset is revision 3 and its implement step takes in
   );
 });
 
-Deno.test("implement instructions render title and description with no plan", () => {
+test("implement instructions render title and description with no plan", () => {
   assertEquals(
     renderImplementInstructions({ title: "T", description: "D" }),
     "Task: T\n\nD",
@@ -376,7 +377,7 @@ Deno.test("implement instructions render title and description with no plan", ()
   );
 });
 
-Deno.test("implement instructions render the approved plan deterministically", () => {
+test("implement instructions render the approved plan deterministically", () => {
   const first = renderImplementInstructions({
     title: "T",
     description: "D",
@@ -403,7 +404,7 @@ Deno.test("implement instructions render the approved plan deterministically", (
   );
 });
 
-Deno.test("implement instructions are bounded and never split a surrogate pair", () => {
+test("implement instructions are bounded and never split a surrogate pair", () => {
   for (const pad of ["x", "\u{1F600}"]) {
     for (let extra = 0; extra < 3; extra++) {
       const out = renderImplementInstructions({
@@ -421,7 +422,7 @@ Deno.test("implement instructions are bounded and never split a surrogate pair",
   }
 });
 
-Deno.test("brief plan stays inside the run-inputs cap with a huge multi-byte description", () => {
+test("brief plan stays inside the run-inputs cap with a huge multi-byte description", () => {
   const plan = {
     planRevisionId: "00000000-0000-4000-8000-000000000001",
     revision: 3,
@@ -449,7 +450,7 @@ Deno.test("brief plan stays inside the run-inputs cap with a huge multi-byte des
   assertEquals(boundBriefPlan(plan, 0), plan);
 });
 
-Deno.test("a preset's list read names the repeat its repair steps sit in, and no other step", async () => {
+test("a preset's list read names the repeat its repair steps sit in, and no other step", async () => {
   const reviewed = presetOutput(
     FIXED_CODING_REVIEWED_PRESET,
     await presetActionSteps(FIXED_CODING_REVIEWED_PRESET.spec),
@@ -487,7 +488,7 @@ Deno.test("a preset's list read names the repeat its repair steps sit in, and no
   }
 });
 
-Deno.test("the repeat fields are bounded like a repeat's own limit", () => {
+test("the repeat fields are bounded like a repeat's own limit", () => {
   const base = {
     id: "repair.repair_implement",
     uses: "harness.repair",
@@ -502,7 +503,7 @@ Deno.test("the repeat fields are bounded like a repeat's own limit", () => {
   assert(!accepts({ repeatId: "repair", repeatMax: 1.5 }));
 });
 
-Deno.test("an action site reports its nearest enclosing repeat, and only a readable one", () => {
+test("an action site reports its nearest enclosing repeat, and only a readable one", () => {
   const document = {
     apiVersion: "bakery.dev/v1",
     kind: "workflow",
@@ -588,7 +589,7 @@ Deno.test("an action site reports its nearest enclosing repeat, and only a reada
   );
 });
 
-Deno.test("only a preset that publishes once, after an approval, accepts a target file", async () => {
+test("only a preset that publishes once, after an approval, accepts a target file", async () => {
   const accepting: string[] = [];
   for (const preset of WORKFLOW_PRESETS) {
     const accepts = await presetAcceptsTarget(preset.spec);

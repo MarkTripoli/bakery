@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import transport from "../../docs/technical-design/transport-schemas.json" with {
   type: "json",
 };
@@ -15,7 +16,7 @@ type Shaped = {
 const field = (schema: string, name: string) =>
   (contractSchemas as unknown as Record<string, Shaped>)[schema].shape[name];
 
-Deno.test("bounds spelled minimum and maximum are enforced like min and max", () => {
+test("bounds spelled minimum and maximum are enforced like min and max", () => {
   const size = field("BlobUploadStart", "sizeBytes");
   assertEquals(size.safeParse(0).success, true);
   assertEquals(size.safeParse(-1).success, false);
@@ -44,7 +45,7 @@ Deno.test("bounds spelled minimum and maximum are enforced like min and max", ()
   );
 });
 
-Deno.test("a bound key the generator does not know is refused loudly", () => {
+test("a bound key the generator does not know is refused loudly", () => {
   const error = assertThrows(
     () => assertKnownBounds({ maximumm: 3 }, "Example.count"),
     Error,
@@ -56,7 +57,7 @@ Deno.test("a bound key the generator does not know is refused loudly", () => {
   );
 });
 
-Deno.test("bounds declared beside a schema's fields are applied to those fields", () => {
+test("bounds declared beside a schema's fields are applied to those fields", () => {
   const entry = (contractSchemas as unknown as Record<string, Shaped>)
     .SkillFileManifestEntry.shape;
   assertEquals(entry.path.safeParse("a".repeat(501)).success, false);
@@ -80,14 +81,14 @@ Deno.test("bounds declared beside a schema's fields are applied to those fields"
   );
 });
 
-Deno.test("an upload declared over 5 GiB reaches the handler, which answers 413 BODY_TOO_LARGE", () => {
+test("an upload declared over 5 GiB reaches the handler, which answers 413 BODY_TOO_LARGE", () => {
   assertEquals(
     field("BlobUploadStart", "sizeBytes").safeParse(5_368_709_121).success,
     true,
   );
 });
 
-Deno.test("a misspelled, unusable or misplaced bound stops generation", () => {
+test("a misspelled, unusable or misplaced bound stops generation", () => {
   type Field = { name: string; bounds: Record<string, unknown> };
   type Source = {
     inputs: Record<string, { fields: Field[] }>;
@@ -125,7 +126,7 @@ Deno.test("a misspelled, unusable or misplaced bound stops generation", () => {
   );
 });
 
-Deno.test("unions, pages, the page envelope, plain strings and integers refuse bounds they cannot use", () => {
+test("unions, pages, the page envelope, plain strings and integers refuse bounds they cannot use", () => {
   type Loose = Record<string, Record<string, Record<string, unknown>>> & {
     pageEnvelope: Record<string, unknown>;
   };
@@ -177,7 +178,7 @@ Deno.test("unions, pages, the page envelope, plain strings and integers refuse b
   );
 });
 
-Deno.test("a decimal amount's range is left to its handler, and named in its description", () => {
+test("a decimal amount's range is left to its handler, and named in its description", () => {
   const budget = (contractSchemas as unknown as Record<string, Shaped>)
     .RunCreate.shape.budgetLimitUsd as unknown as {
       safeParse(value: unknown): { success: boolean };
@@ -201,7 +202,7 @@ Deno.test("a decimal amount's range is left to its handler, and named in its des
   );
 });
 
-Deno.test("bounds on a definition kind that never reads them stop generation", () => {
+test("bounds on a definition kind that never reads them stop generation", () => {
   type Loose = Record<string, Record<string, Record<string, unknown>>>;
   const generate = (section: string, name: string) => () => {
     const source = structuredClone(transport) as unknown as Loose;

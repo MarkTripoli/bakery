@@ -1,11 +1,17 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { stat, readdir, rm } from "node:fs/promises";
 import { rmSync } from "node:fs";
+import {
+  makeTempDir,
+  makeTempFile,
+  makeTempFileSync,
+} from "../helpers/temp.ts";
+import { test } from "node:test";
 
-Deno.test("a temp file is one file in the named directory and removing it leaves the directory empty", async () => {
-  const dir = await Deno.makeTempDir();
+test("a temp file is one file in the named directory and removing it leaves the directory empty", async () => {
+  const dir = await makeTempDir();
   try {
-    const path = await Deno.makeTempFile({ dir, suffix: ".zip" });
+    const path = await makeTempFile({ dir, suffix: ".zip" });
     assert(path.startsWith(`${dir}/`));
     assert(path.endsWith(".zip"));
     assertEquals(path.slice(dir.length + 1).includes("/"), false);
@@ -21,10 +27,10 @@ Deno.test("a temp file is one file in the named directory and removing it leaves
   }
 });
 
-Deno.test("a synchronous temp file honours its prefix and directory the same way", async () => {
-  const dir = await Deno.makeTempDir();
+test("a synchronous temp file honours its prefix and directory the same way", async () => {
+  const dir = await makeTempDir();
   try {
-    const path = Deno.makeTempFileSync({ dir, prefix: "probe-" });
+    const path = makeTempFileSync({ dir, prefix: "probe-" });
     assert(path.startsWith(`${dir}/probe-`));
     assert((await stat(path)).isFile());
     rmSync(path);

@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import process from "node:process";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { abortOnShutdownSignals } from "../../apps/server/src/modules/execution/coordination.ts";
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  Deno.test(`${signal} stops the execution coordinator through the Node process`, () => {
+  test(`${signal} stops the execution coordinator through the Node process`, () => {
     const before = process.listenerCount(signal);
     const controller = new AbortController();
     const release = abortOnShutdownSignals(controller);

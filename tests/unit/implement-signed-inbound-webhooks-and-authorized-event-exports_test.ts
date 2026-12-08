@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   isFresh,
   parseSignatureBytes,
@@ -64,12 +65,12 @@ async function verify(
   });
 }
 
-Deno.test("a correctly signed, fresh delivery is accepted", async () => {
+test("a correctly signed, fresh delivery is accepted", async () => {
   const verdict = await verify(await signed());
   assertEquals(verdict, { ok: true, deliveryId: "delivery-1" });
 });
 
-Deno.test("a stale timestamp is refused even though the signature is genuine", async () => {
+test("a stale timestamp is refused even though the signature is genuine", async () => {
   // Signed correctly, delivered after the window has closed. This is the exact
   // case GitHub's body-only form cannot refuse.
   const headers = await signed({
@@ -79,7 +80,7 @@ Deno.test("a stale timestamp is refused even though the signature is genuine", a
   assertEquals(verdict, { ok: false, reason: "stale_timestamp" });
 });
 
-Deno.test("a future timestamp is refused, not deferred", async () => {
+test("a future timestamp is refused, not deferred", async () => {
   // A receiver that accepted this would be holding a signature that becomes
   // valid later, which is a replay window a sender can open on purpose.
   const headers = await signed({
@@ -89,7 +90,7 @@ Deno.test("a future timestamp is refused, not deferred", async () => {
   assertEquals(verdict, { ok: false, reason: "stale_timestamp" });
 });
 
-Deno.test("a signature lifted onto another delivery ID is refused", async () => {
+test("a signature lifted onto another delivery ID is refused", async () => {
   // Same body, same timestamp, same secret: only the delivery differs. Covering
   // the delivery in the message is what makes this fail.
   const headers = await signed({ deliveryId: "delivery-1" });
@@ -97,7 +98,7 @@ Deno.test("a signature lifted onto another delivery ID is refused", async () => 
   assertEquals(verdict, { ok: false, reason: "bad_signature" });
 });
 
-Deno.test("a changed body under a genuine signature is refused", async () => {
+test("a changed body under a genuine signature is refused", async () => {
   const headers = await signed();
   const verdict = await verify(headers, {
     body: new TextEncoder().encode('{"event":"issue.closed"}'),
@@ -105,14 +106,14 @@ Deno.test("a changed body under a genuine signature is refused", async () => {
   assertEquals(verdict, { ok: false, reason: "bad_signature" });
 });
 
-Deno.test("the wrong secret is refused", async () => {
+test("the wrong secret is refused", async () => {
   const headers = await signed({
     key: new TextEncoder().encode("a-different-secret-of-decent-length"),
   });
   assertEquals(await verify(headers), { ok: false, reason: "bad_signature" });
 });
 
-Deno.test("an empty secret never verifies", async () => {
+test("an empty secret never verifies", async () => {
   // Web Crypto cannot import a zero-length HMAC key. Treating that failure as a
   // match would let an unconfigured secret authenticate every delivery.
   const empty = new Uint8Array(0) as Uint8Array<ArrayBuffer>;
@@ -133,7 +134,7 @@ Deno.test("an empty secret never verifies", async () => {
   assertEquals(verdict, { ok: false, reason: "bad_signature" });
 });
 
-Deno.test("malformed headers are refused before the secret is used", async () => {
+test("malformed headers are refused before the secret is used", async () => {
   const good = await signed();
 
   assertEquals(
@@ -177,7 +178,7 @@ Deno.test("malformed headers are refused before the secret is used", async () =>
   );
 });
 
-Deno.test("the signer refuses what the verifier would refuse", async () => {
+test("the signer refuses what the verifier would refuse", async () => {
   // The asymmetry this closes is silent in production: a delivery ID the
   // verifier rejects would sign happily, and the receiver would report a wrong
   // secret rather than a malformed ID.
@@ -203,7 +204,7 @@ Deno.test("the signer refuses what the verifier would refuse", async () => {
   })).startsWith("sha256="));
 });
 
-Deno.test("the signer refuses a timestamp or secret it cannot honestly sign", async () => {
+test("the signer refuses a timestamp or secret it cannot honestly sign", async () => {
   await assertRejects(
     () => signWebhookDelivery({ timestamp: -1, deliveryId: "d", raw, secret }),
     TypeError,
@@ -244,7 +245,7 @@ Deno.test("the signer refuses a timestamp or secret it cannot honestly sign", as
   );
 });
 
-Deno.test("the signature is stable across calls, so a sender can retry", async () => {
+test("the signature is stable across calls, so a sender can retry", async () => {
   // Deterministic HMAC: the same delivery signed twice must produce the same
   // value, or a retry would look like a forgery to a receiver that compares.
   const first = await signed();
@@ -252,7 +253,7 @@ Deno.test("the signature is stable across calls, so a sender can retry", async (
   assertEquals(first.signature, second.signature);
 });
 
-Deno.test("the signing message covers all three parts unambiguously", () => {
+test("the signing message covers all three parts unambiguously", () => {
   const message = signingMessage("1700000000", "delivery-1", raw);
   const decoded = new TextDecoder().decode(message);
   assertEquals(decoded, '1700000000.delivery-1.{"event":"issue.opened"}');
@@ -266,14 +267,14 @@ Deno.test("the signing message covers all three parts unambiguously", () => {
   );
 });
 
-Deno.test("the default tolerance is the documented 300 seconds", () => {
+test("the default tolerance is the documented 300 seconds", () => {
   // Pinned literally, and exercised without passing a tolerance, because a
   // mutant that changed the default to 3000 survived every other test here: they
   // all either pass 300 explicitly or sign at `now`, where any tolerance agrees.
   assertEquals(SIGNATURE_TOLERANCE_SECONDS, 300);
 });
 
-Deno.test("the default tolerance is what verification actually applies", async () => {
+test("the default tolerance is what verification actually applies", async () => {
   // Exactly at the boundary in both directions, through `verifyWebhookSignature`
   // with no tolerance argument: a default that had drifted would accept or
   // refuse these.
@@ -299,7 +300,7 @@ Deno.test("the default tolerance is what verification actually applies", async (
   });
 });
 
-Deno.test("freshness is symmetric and inclusive at the boundary", () => {
+test("freshness is symmetric and inclusive at the boundary", () => {
   assert(isFresh(now, now, 300));
   assert(isFresh(now - 300, now, 300));
   assert(isFresh(now + 300, now, 300));
@@ -307,7 +308,7 @@ Deno.test("freshness is symmetric and inclusive at the boundary", () => {
   assert(!isFresh(now + 301, now, 300));
 });
 
-Deno.test("parseSignatureBytes accepts only the exact documented form", () => {
+test("parseSignatureBytes accepts only the exact documented form", () => {
   const bytes = parseSignatureBytes(`sha256=${"deadbeef".repeat(8)}`);
   assertEquals(bytes?.byteLength, 32);
   // Hex decoding is checked at the first four bytes, so a lossy or reversed

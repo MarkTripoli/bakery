@@ -1,4 +1,5 @@
-import { assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertThrows } from "../helpers/assert.ts";
 import {
   ActionKind,
   ActionRegistry,
@@ -11,7 +12,7 @@ import { createCatalogActionRegistry } from "../../apps/server/src/modules/catal
 
 const commandRunner = { run: () => Promise.reject(new Error("not run")) };
 
-Deno.test("a registry that runs a command with a key refuses a catalog entry that does not tell clients to send one (#74)", () => {
+test("a registry that runs a command with a key refuses a catalog entry that does not tell clients to send one (#74)", () => {
   const registry = new ActionRegistry(undefined, commandRunner as never);
   registry.register({
     name: "skillDrafts.get",
@@ -29,7 +30,7 @@ Deno.test("a registry that runs a command with a key refuses a catalog entry tha
   );
 });
 
-Deno.test("the catalog registry the server builds assembles with its command runner (#74)", () => {
+test("the catalog registry the server builds assembles with its command runner (#74)", () => {
   createCatalogActionRegistry({} as never, {
     commandRunner: commandRunner as never,
   });

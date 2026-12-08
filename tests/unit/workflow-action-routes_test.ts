@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   WORKFLOW_ACTION_METADATA,
   WORKFLOW_ACTION_NAMES,
@@ -29,7 +30,7 @@ function encodedCursor(record: Record<string, unknown>): string {
     .replace(/=+$/u, "");
 }
 
-Deno.test("workflow action routes register the authenticated list and detail endpoints", async () => {
+test("workflow action routes register the authenticated list and detail endpoints", async () => {
   const app = authenticatedRoutes();
   const listResponse = await app.request("/v1/workflow-actions");
   const list = await listResponse.json();
@@ -62,7 +63,7 @@ Deno.test("workflow action routes register the authenticated list and detail end
   });
 });
 
-Deno.test("workflow action list paginates the canonical order without gaps or duplicates", async () => {
+test("workflow action list paginates the canonical order without gaps or duplicates", async () => {
   const app = authenticatedRoutes();
   const actionIds: string[] = [];
   const cursors = new Set<string>();
@@ -91,7 +92,7 @@ Deno.test("workflow action list paginates the canonical order without gaps or du
   assertEquals(cursors.size, Math.ceil(WORKFLOW_ACTION_NAMES.length / 4) - 1);
 });
 
-Deno.test("workflow action list enforces limit boundaries", async () => {
+test("workflow action list enforces limit boundaries", async () => {
   const app = authenticatedRoutes();
   for (
     const [limit, expectedLength, hasNext] of [
@@ -138,7 +139,7 @@ Deno.test("workflow action list enforces limit boundaries", async () => {
   }
 });
 
-Deno.test("workflow action list rejects malformed, unknown, and incompatible cursors", async () => {
+test("workflow action list rejects malformed, unknown, and incompatible cursors", async () => {
   const app = authenticatedRoutes();
   const first = await (
     await app.request("/v1/workflow-actions?limit=1")
@@ -173,7 +174,7 @@ Deno.test("workflow action list rejects malformed, unknown, and incompatible cur
   assertEquals((await duplicate.json()).code, "MALFORMED_REQUEST");
 });
 
-Deno.test("workflow action detail fails closed for unknown actions and versions", async () => {
+test("workflow action detail fails closed for unknown actions and versions", async () => {
   const app = authenticatedRoutes();
   for (
     const path of [
@@ -189,7 +190,7 @@ Deno.test("workflow action detail fails closed for unknown actions and versions"
   }
 });
 
-Deno.test("workflow action routes reject unauthenticated requests before metadata handlers", async () => {
+test("workflow action routes reject unauthenticated requests before metadata handlers", async () => {
   let rejected = 0;
   const app = createWorkflowActionRoutes({
     publicBaseUrl,

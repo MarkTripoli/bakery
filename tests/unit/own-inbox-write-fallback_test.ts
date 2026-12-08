@@ -1,4 +1,9 @@
-import { assertEquals, assertStrictEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertStrictEquals,
+  assertThrows,
+} from "../helpers/assert.ts";
 import type { ActionDefinition } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { authorizeOwnInboxWrite } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
@@ -26,7 +31,7 @@ function viewer(tokenScopes?: string[]): OrganizationActor {
   } as unknown as OrganizationActor;
 }
 
-Deno.test("a permission miss falls back to the own-inbox rule", () => {
+test("a permission miss falls back to the own-inbox rule", () => {
   const actor = viewer();
   for (const code of ["AUTH_FORBIDDEN", "RESOURCE_NOT_FOUND"] as const) {
     assertStrictEquals(
@@ -36,7 +41,7 @@ Deno.test("a permission miss falls back to the own-inbox rule", () => {
   }
 });
 
-Deno.test("a non-permission error is passed on, never swallowed", () => {
+test("a non-permission error is passed on, never swallowed", () => {
   const fault = new Error("AUTHORITY_STORE_UNAVAILABLE");
   const thrown = assertThrows(() =>
     authorizeOwnInboxWrite(action, viewer(), fault)
@@ -44,7 +49,7 @@ Deno.test("a non-permission error is passed on, never swallowed", () => {
   assertStrictEquals(thrown, fault);
 });
 
-Deno.test("a scope miss stays INSUFFICIENT_SCOPE", () => {
+test("a scope miss stays INSUFFICIENT_SCOPE", () => {
   const scopeMiss = new StandardError({ code: "INSUFFICIENT_SCOPE" });
   const thrown = assertThrows(() =>
     authorizeOwnInboxWrite(action, viewer(["bakery:read"]), scopeMiss)

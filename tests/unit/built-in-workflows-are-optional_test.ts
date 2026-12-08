@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import {
@@ -22,7 +23,7 @@ const choiceKeys = (value: object) =>
     CHOICE_WORDS.some((word) => key.toLowerCase().includes(word))
   );
 
-Deno.test("no built-in workflow is marked default, required, selected or recommended: a person picks one or none", () => {
+test("no built-in workflow is marked default, required, selected or recommended: a person picks one or none", () => {
   assert(WORKFLOW_PRESETS.length > 0);
   for (const preset of WORKFLOW_PRESETS) {
     assertEquals(choiceKeys(preset), [], preset.id);
@@ -35,7 +36,7 @@ Deno.test("no built-in workflow is marked default, required, selected or recomme
   }
 });
 
-Deno.test("the list answers an empty page when every built-in is removed", async () => {
+test("the list answers an empty page when every built-in is removed", async () => {
   const handlers = createWorkflowPresetHandlers({ presets: [] });
   const context = {
     transaction: {},
@@ -47,7 +48,7 @@ Deno.test("the list answers an empty page when every built-in is removed", async
   });
 });
 
-Deno.test("without a repository, a built-in that needs one is listed with no verdict and no database read (#442)", async () => {
+test("without a repository, a built-in that needs one is listed with no verdict and no database read (#442)", async () => {
   const needingOne = WORKFLOW_PRESETS.filter(presetNeedsRepository);
   assertEquals(
     WORKFLOW_PRESETS.filter((preset) => !presetNeedsRepository(preset)).map((
@@ -73,7 +74,7 @@ Deno.test("without a repository, a built-in that needs one is listed with no ver
   assertEquals(Reflect.get(Object(page), "nextCursor"), null);
 });
 
-Deno.test("the check catches a marker field when one is added, and ignores the budget key", () => {
+test("the check catches a marker field when one is added, and ignores the budget key", () => {
   assertEquals(
     choiceKeys({
       id: "x",

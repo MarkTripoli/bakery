@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { publishesAfterApproval } from "../../apps/server/src/modules/work/task-targets.ts";
 import { CONTENT_FACTORY_DEFINITION } from "../../packages/contracts/src/content-factory-template.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -32,7 +33,7 @@ async function offers(...steps: readonly (Step | undefined)[]) {
   return publishesAfterApproval(result.document);
 }
 
-Deno.test("a target takes the result an approval that always runs came after (#446)", async () => {
+test("a target takes the result an approval that always runs came after (#446)", async () => {
   assertEquals(
     await offers(brief, draft, review, revise, approve, publish),
     true,
@@ -54,7 +55,7 @@ Deno.test("a target takes the result an approval that always runs came after (#4
   );
 });
 
-Deno.test("a result written after the approval is not offered to a target (#446)", async () => {
+test("a result written after the approval is not offered to a target (#446)", async () => {
   assertEquals(
     await offers(
       brief,
@@ -69,7 +70,7 @@ Deno.test("a result written after the approval is not offered to a target (#446)
   );
 });
 
-Deno.test("an approval that can be skipped covers nothing for a target (#446)", async () => {
+test("an approval that can be skipped covers nothing for a target (#446)", async () => {
   assertEquals(
     await offers(
       brief,
@@ -122,7 +123,7 @@ const ask = (id: string, needs: readonly string[]): Step => ({
   needs,
 });
 
-Deno.test("an approval that needs a step that may not run covers nothing for a target (#446)", async () => {
+test("an approval that needs a step that may not run covers nothing for a target (#446)", async () => {
   const start = write("brief", []);
   assertEquals(
     await offers(

@@ -3,7 +3,7 @@ import {
   assertEquals,
   assertFalse,
   assertStringIncludes,
-} from "@std/assert";
+} from "../assert.ts";
 import { join } from "node:path";
 import { workerActionOutputSchema } from "../../../packages/contracts/src/contracts.ts";
 import {
@@ -39,6 +39,9 @@ import {
   reviewAssignment,
   reviewProfile,
 } from "./worker-fixtures.ts";
+import { test } from "node:test";
+import { makeTempDir } from "../temp.ts";
+import { rm, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 
 /**
  * Cases for which worker advertises which of the new actions (`harness.repair`,
@@ -46,10 +49,8 @@ import {
  * real adapters in deterministic lanes (issue #94).
  */
 
-const SANITIZERS = { sanitizeResources: false, sanitizeOps: false } as const;
-
 function wiringTest(name: string, fn: () => Promise<void>): void {
-  Deno.test({ name: `wiring: ${name}`, ...SANITIZERS, fn });
+  test(`wiring: ${name}`, fn);
 }
 
 type Wiring = "none" | "codex" | "pi" | "claude";
@@ -62,7 +63,7 @@ async function advertisedFor(
   wiring: Wiring,
 ): Promise<{ actions: readonly string[]; checkIds: readonly string[] }> {
   const scratch = await prepareScratchRepository("bakery-wiring-main-");
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-wiring-state-" });
+  const stateDir = await makeTempDir({ prefix: "bakery-wiring-state-" });
   const base = { ...supervisorConfig(stateDir), drainTimeoutMs: 500 };
   const harness = (name: string, executable: string) => ({
     name,
@@ -105,14 +106,14 @@ async function advertisedFor(
     };
   } finally {
     await drain?.catch(() => undefined);
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
-    await Deno.remove(scratch.dir, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(scratch.dir, { recursive: true }).catch(() => undefined);
   }
 }
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.lstat(path);
+    await lstat(path);
     return true;
   } catch {
     return false;
@@ -228,7 +229,7 @@ export function registerWorkerWiringCases(): void {
   async function scriptedRig() {
     const repository = await candidateRepository();
     const dir = join(repository.aux, "scripted");
-    await Deno.mkdir(dir);
+    await mkdir(dir);
     const profile = await reviewProfile({ baseSha: repository.baseSha });
     const recorder = recordingPublisher();
     const scripted = createScriptedHarnessExecutor({
@@ -251,10 +252,10 @@ export function registerWorkerWiringCases(): void {
     const started = join(rig.dir, `${assignment.jobId}.started`);
     await waitFor(() => exists(started), "the scripted job to start");
     assertEquals(
-      (await Deno.readTextFile(started)).trim(),
+      (await readFile(started, "utf8")).trim(),
       assignment.attemptId,
     );
-    await Deno.writeTextFile(join(rig.dir, `${assignment.jobId}.release`), "");
+    await writeFile(join(rig.dir, `${assignment.jobId}.release`), "");
     return await running;
   }
 
@@ -361,7 +362,7 @@ export function registerWorkerWiringCases(): void {
         assertEquals(report.policyDigest, rig.profile.policyDigest);
 
         const flagged = reviewAssignment(rig.repository, rig.profile);
-        await Deno.writeTextFile(
+        await writeFile(
           join(rig.dir, `${flagged.jobId}.review.json`),
           JSON.stringify({
             findings: [
@@ -428,19 +429,16 @@ export function registerWorkerWiringCases(): void {
           ]
         ) {
           const assignment = reviewAssignment(rig.repository, rig.profile);
-          await Deno.writeTextFile(
+          await writeFile(
             join(rig.dir, `${assignment.jobId}.review.json`),
             verdict,
           );
-          await Deno.writeTextFile(
-            join(rig.dir, `${assignment.jobId}.release`),
-            "",
-          );
+          await writeFile(join(rig.dir, `${assignment.jobId}.release`), "");
           await invalid(assignment, "SCRIPTED_HARNESS_REVIEW_INVALID");
         }
         // Too many blockers for one report is refused, never trimmed away.
         const tooMany = reviewAssignment(rig.repository, rig.profile);
-        await Deno.writeTextFile(
+        await writeFile(
           join(rig.dir, `${tooMany.jobId}.review.json`),
           JSON.stringify({
             findings: Array.from(
@@ -456,7 +454,7 @@ export function registerWorkerWiringCases(): void {
             ),
           }),
         );
-        await Deno.writeTextFile(join(rig.dir, `${tooMany.jobId}.release`), "");
+        await writeFile(join(rig.dir, `${tooMany.jobId}.release`), "");
         await invalid(tooMany, "SCRIPTED_HARNESS_REVIEW_INVALID");
 
         await invalid(

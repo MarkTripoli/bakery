@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createOperationalMetricSampler,
   OPERATIONAL_METRIC_SPECS,
@@ -77,7 +78,7 @@ const database = (row: unknown = snapshotRow()) => ({
   query: () => Promise.resolve(row as never),
 });
 
-Deno.test("every producer names a metric the real registry accepts", () => {
+test("every producer names a metric the real registry accepts", () => {
   // The registry is closed: an unlisted label value folds into `other` and an
   // unnamed metric is refused. Recording through the real facade is what proves
   // these names and label values are inside the catalogue rather than wishful.
@@ -109,7 +110,7 @@ Deno.test("every producer names a metric the real registry accepts", () => {
   }
 });
 
-Deno.test("a sample records the ledger's numbers as it found them", async () => {
+test("a sample records the ledger's numbers as it found them", async () => {
   const { calls, telemetry } = fakeTelemetry();
   const sampler = createOperationalMetricSampler({
     database: database(),
@@ -160,7 +161,7 @@ Deno.test("a sample records the ledger's numbers as it found them", async () => 
   );
 });
 
-Deno.test("a sample flushes, because a metric that never leaves is not a metric", async () => {
+test("a sample flushes, because a metric that never leaves is not a metric", async () => {
   // The facade's metrics sat unflushed before this existed: recording into the
   // registry and emitting a record are different acts, and only the second one
   // is observable to an operator.
@@ -170,7 +171,7 @@ Deno.test("a sample flushes, because a metric that never leaves is not a metric"
   assertEquals(calls.at(-1)?.kind, "flush");
 });
 
-Deno.test("cumulative retries become a counter delta, and never a negative one", async () => {
+test("cumulative retries become a counter delta, and never a negative one", async () => {
   // A counter that goes backwards is a lie an operator will act on, so a
   // restored backup or a deleted row must not emit a negative increment.
   const { calls, telemetry } = fakeTelemetry();
@@ -201,7 +202,7 @@ Deno.test("cumulative retries become a counter delta, and never a negative one",
   assertEquals(after.map((call) => call.by), [5, 3]);
 });
 
-Deno.test("a status the catalogue does not name is still recorded", async () => {
+test("a status the catalogue does not name is still recorded", async () => {
   // The registry folds an unknown value into `other` rather than dropping the
   // number, so a new status is visible before anyone catalogues it.
   const { calls, telemetry } = fakeTelemetry();
@@ -217,7 +218,7 @@ Deno.test("a status the catalogue does not name is still recorded", async () => 
   assert(queued !== undefined, "an uncatalogued status was dropped entirely");
 });
 
-Deno.test("a failing query costs a sample, not the server", async () => {
+test("a failing query costs a sample, not the server", async () => {
   // This runs on a timer inside the server. A database blip must produce a gap
   // in the metrics, never a rejection that reaches the event loop unhandled.
   //
@@ -244,7 +245,7 @@ Deno.test("a failing query costs a sample, not the server", async () => {
   ]);
 });
 
-Deno.test("an empty database samples zero rather than nothing", async () => {
+test("an empty database samples zero rather than nothing", async () => {
   const { calls, telemetry } = fakeTelemetry();
   await createOperationalMetricSampler({
     database: database({
@@ -266,7 +267,7 @@ Deno.test("an empty database samples zero rather than nothing", async () => {
   assertEquals(age.value, 0);
 });
 
-Deno.test("sampling starts on the interval and stops when stopped", () => {
+test("sampling starts on the interval and stops when stopped", () => {
   // "Exists" and "runs" are indistinguishable from outside; this is the property
   // that separates them, and the defect that started #23 was a component that was
   // built and never called.
@@ -300,7 +301,7 @@ function sameLabels(
   return keys.every((key) => left[key] === right[key]);
 }
 
-Deno.test("export failures are published per destination, as deltas", async () => {
+test("export failures are published per destination, as deltas", async () => {
   // The sink counts per destination, but a metric write from inside its own call
   // tree is refused as reentrant, so this is the only place the numbers can be
   // published. Per destination matters: a full disk and a rejecting collector
@@ -335,7 +336,7 @@ Deno.test("export failures are published per destination, as deltas", async () =
   assertEquals(new Map(failures()), new Map([["log", 2], ["otlp", 3]]));
 });
 
-Deno.test("a sink rebuilt under the sampler never emits a negative count", async () => {
+test("a sink rebuilt under the sampler never emits a negative count", async () => {
   // A rebuilt sink starts its counters again at zero. Recording the raw value
   // would subtract 5 from a counter, and a counter that goes backwards is a
   // number an operator acts on wrongly.
@@ -357,7 +358,7 @@ Deno.test("a sink rebuilt under the sampler never emits a negative count", async
   assert(values.every((value) => value >= 0), `negative delta: ${values}`);
 });
 
-Deno.test("a live lease counts only attempts that still hold one", () => {
+test("a live lease counts only attempts that still hold one", () => {
   // QA ran the aggregate on a fresh Postgres and got 3 live leases where 1 was
   // held: every attempt with a future lease_expires_at was counted, including
   // completed and failed ones, whose expiry is a leftover timestamp. The status
@@ -381,7 +382,7 @@ Deno.test("a live lease counts only attempts that still hold one", () => {
   assert(expired, "the expired lease count does not require a leased attempt");
 });
 
-Deno.test("a failed sample is counted and reported, never swallowed", async () => {
+test("a failed sample is counted and reported, never swallowed", async () => {
   const telemetry = createServerTelemetry();
   const failures: string[] = [];
   const sampler = createOperationalMetricSampler({
@@ -408,7 +409,7 @@ Deno.test("a failed sample is counted and reported, never swallowed", async () =
   );
 });
 
-Deno.test("shutdown stops sampling before it closes telemetry", async () => {
+test("shutdown stops sampling before it closes telemetry", async () => {
   // QA found the inline ordering untested: a mutant that swapped it survived.
   const order: string[] = [];
   await stopSamplingThenCloseTelemetry({
@@ -421,7 +422,7 @@ Deno.test("shutdown stops sampling before it closes telemetry", async () => {
   assertEquals(order, ["stop", "close"]);
 });
 
-Deno.test("the production wiring samples on its interval and stops when told", async () => {
+test("the production wiring samples on its interval and stops when told", async () => {
   // The mutant QA killed by hand: delete the start call in main.ts and every
   // unit test still passes. This reads the wiring main.ts calls, so removing it
   // from the entry point or breaking the interval both show up here.
@@ -460,7 +461,7 @@ Deno.test("the production wiring samples on its interval and stops when told", a
   assertEquals(cleared, true, "stop() did not clear the interval");
 });
 
-Deno.test("the server entry point starts sampling and stops it on shutdown", async () => {
+test("the server entry point starts sampling and stops it on shutdown", async () => {
   // QA's mutant, exactly: remove the start call from main.ts and every other
   // test still passes, because they all call the wiring themselves. The wiring
   // existing and the server using it are different facts, and the defect this

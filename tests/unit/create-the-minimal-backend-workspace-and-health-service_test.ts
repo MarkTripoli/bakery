@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   dependencyHealthSchema,
@@ -29,7 +30,7 @@ import {
   openPgDatabase,
 } from "../../apps/server/src/platform/database.ts";
 
-Deno.test("production readiness names missing config without exposing values", async () => {
+test("production readiness names missing config without exposing values", async () => {
   const config = readRuntimeConfig({ BAKERY_ENV: "production" });
   const response = await readiness({
     service: "bakery-server",
@@ -46,7 +47,7 @@ Deno.test("production readiness names missing config without exposing values", a
   assert(!JSON.stringify(response).includes("postgres://"));
 });
 
-Deno.test("production requires the Inngest URL", () => {
+test("production requires the Inngest URL", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "production",
     BAKERY_APP_DATABASE_URL: "postgres://bakery-app.example.test/bakery",
@@ -56,7 +57,7 @@ Deno.test("production requires the Inngest URL", () => {
   assertEquals(config.missingConfig, ["INNGEST_URL"]);
 });
 
-Deno.test("server startup rejects invalid configuration by name", () => {
+test("server startup rejects invalid configuration by name", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "production",
     BAKERY_APP_DATABASE_URL: "postgres://bakery-app.example.test/bakery",
@@ -73,7 +74,7 @@ Deno.test("server startup rejects invalid configuration by name", () => {
   );
 });
 
-Deno.test("production server configuration includes the Inngest event key", () => {
+test("production server configuration includes the Inngest event key", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "production",
     BAKERY_APP_DATABASE_URL: "postgres://bakery-app.example.test/bakery",
@@ -97,7 +98,7 @@ Deno.test("production server configuration includes the Inngest event key", () =
   );
 });
 
-Deno.test("Inngest signing is required exactly when the runtime URL enables it", () => {
+test("Inngest signing is required exactly when the runtime URL enables it", () => {
   const base = {
     BAKERY_ENV: "test",
     BAKERY_APP_DATABASE_URL: "postgres://bakery-app.example.test/bakery",
@@ -156,7 +157,7 @@ Deno.test("Inngest signing is required exactly when the runtime URL enables it",
   );
 });
 
-Deno.test("Inngest event configuration keeps credentials on HTTPS or local development", () => {
+test("Inngest event configuration keeps credentials on HTTPS or local development", () => {
   const base = {
     BAKERY_ENV: "development",
     INNGEST_EVENT_KEY: "local-event-key",
@@ -219,7 +220,7 @@ Deno.test("Inngest event configuration keeps credentials on HTTPS or local devel
   }
 });
 
-Deno.test("Inngest event client rejects remote HTTP before sending its event key", () => {
+test("Inngest event client rejects remote HTTP before sending its event key", () => {
   assertThrows(
     () =>
       createInngestEventClient({
@@ -254,7 +255,7 @@ const rejectedPrivateUrls = [
   "http://[::1]:8288",
 ];
 
-Deno.test("private host suffix lets production Inngest use plain HTTP only on matching hosts", () => {
+test("private host suffix lets production Inngest use plain HTTP only on matching hosts", () => {
   const production = {
     BAKERY_ENV: "production",
     INNGEST_EVENT_KEY: "production-event-key",
@@ -312,7 +313,7 @@ Deno.test("private host suffix lets production Inngest use plain HTTP only on ma
   );
 });
 
-Deno.test("private host suffix applies in every environment and stays off by default", () => {
+test("private host suffix applies in every environment and stays off by default", () => {
   for (const environment of ["development", "test", "production"]) {
     const url = "http://inngest.railway.internal:8288";
     assertEquals(
@@ -357,7 +358,7 @@ Deno.test("private host suffix applies in every environment and stays off by def
   );
 });
 
-Deno.test("invalid private host suffix values are rejected as configuration errors", () => {
+test("invalid private host suffix values are rejected as configuration errors", () => {
   const runtime = {
     BAKERY_ENV: "production",
     BAKERY_APP_DATABASE_URL: "postgres://bakery-app.example.test/bakery",
@@ -434,7 +435,7 @@ Deno.test("invalid private host suffix values are rejected as configuration erro
   }
 });
 
-Deno.test("createsuperuser carries the private host suffix to its Inngest check", () => {
+test("createsuperuser carries the private host suffix to its Inngest check", () => {
   const environment = readAuthTaskEnvironment(
     {
       BAKERY_ENV: "production",
@@ -451,7 +452,7 @@ Deno.test("createsuperuser carries the private host suffix to its Inngest check"
   assertEquals(readRuntimeConfig(environment, "server").invalidConfig, []);
 });
 
-Deno.test("createsuperuser preserves the local Compose Inngest marker", () => {
+test("createsuperuser preserves the local Compose Inngest marker", () => {
   const environment = readAuthTaskEnvironment(
     {
       BAKERY_ENV: "development",
@@ -466,7 +467,7 @@ Deno.test("createsuperuser preserves the local Compose Inngest marker", () => {
   assertEquals(readRuntimeConfig(environment, "server").invalidConfig, []);
 });
 
-Deno.test("production readiness fails closed without injected dependency checks", async () => {
+test("production readiness fails closed without injected dependency checks", async () => {
   const response = await readiness({
     service: "bakery-server",
     version: "test",
@@ -485,7 +486,7 @@ Deno.test("production readiness fails closed without injected dependency checks"
   }]);
 });
 
-Deno.test("production config validates URL schemes without retaining values", () => {
+test("production config validates URL schemes without retaining values", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "production",
     BAKERY_APP_DATABASE_URL: "https://user:secret@example.test/db",
@@ -498,7 +499,7 @@ Deno.test("production config validates URL schemes without retaining values", ()
   assert(!JSON.stringify(config).includes("user:secret"));
 });
 
-Deno.test("runtime config preserves the public problem base URL", () => {
+test("runtime config preserves the public problem base URL", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "test",
     BAKERY_PUBLIC_BASE_URL: "https://bakery.example.test",
@@ -506,7 +507,7 @@ Deno.test("runtime config preserves the public problem base URL", () => {
   assertEquals(config.publicBaseUrl, "https://bakery.example.test");
 });
 
-Deno.test("runtime config rejects malformed public problem base URLs", () => {
+test("runtime config rejects malformed public problem base URLs", () => {
   for (
     const publicBaseUrl of [
       "not a URL",
@@ -530,7 +531,7 @@ Deno.test("runtime config rejects malformed public problem base URLs", () => {
   }
 });
 
-Deno.test("default server auth origin follows the configured listener port", () => {
+test("default server auth origin follows the configured listener port", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "development",
     BAKERY_SERVER_PORT: "8123",
@@ -542,7 +543,7 @@ Deno.test("default server auth origin follows the configured listener port", () 
   assertEquals(config.auth?.trustedOrigins, ["http://localhost:8123"]);
 });
 
-Deno.test("server auth config normalizes exact origins and paired GitHub credentials", () => {
+test("server auth config normalizes exact origins and paired GitHub credentials", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "production",
     BAKERY_APP_DATABASE_URL: "postgres://bakery-app.example.test/bakery",
@@ -576,7 +577,7 @@ Deno.test("server auth config normalizes exact origins and paired GitHub credent
   });
 });
 
-Deno.test("server auth config permits plain HTTP only on loopback outside production", () => {
+test("server auth config permits plain HTTP only on loopback outside production", () => {
   const loopback = readRuntimeConfig({
     BAKERY_ENV: "test",
     BAKERY_APP_DATABASE_URL: "postgres://bakery-app.example.test/bakery",
@@ -595,7 +596,7 @@ Deno.test("server auth config permits plain HTTP only on loopback outside produc
   assertEquals(remote.invalidConfig, ["BAKERY_PUBLIC_BASE_URL"]);
 });
 
-Deno.test("the Better Auth pool is bounded without connecting", async () => {
+test("the Better Auth pool is bounded without connecting", async () => {
   const pool = openPgDatabase("postgres://bakery.example.test/bakery");
   try {
     const options = (pool as unknown as {
@@ -615,7 +616,7 @@ Deno.test("the Better Auth pool is bounded without connecting", async () => {
   }
 });
 
-Deno.test("production config rejects authority-less PostgreSQL URLs", () => {
+test("production config rejects authority-less PostgreSQL URLs", () => {
   for (
     const databaseUrl of [
       "postgres:",
@@ -637,7 +638,7 @@ Deno.test("production config rejects authority-less PostgreSQL URLs", () => {
   }
 });
 
-Deno.test("database roles select the intended centralized URL", () => {
+test("database roles select the intended centralized URL", () => {
   const env = {
     DATABASE_URL: "postgres://owner.example.test/bakery",
     BAKERY_APP_DATABASE_URL: "postgres://app.example.test/bakery",
@@ -661,7 +662,7 @@ Deno.test("database roles select the intended centralized URL", () => {
   );
 });
 
-Deno.test("database test config fails closed locally and keeps CI defaults", () => {
+test("database test config fails closed locally and keeps CI defaults", () => {
   assertThrows(
     () => readTestDatabaseConfig({}),
     Error,
@@ -719,7 +720,7 @@ Deno.test("database test config fails closed locally and keeps CI defaults", () 
   );
 });
 
-Deno.test("dependency checks are bounded and report a safe reason", async () => {
+test("dependency checks are bounded and report a safe reason", async () => {
   let signal: AbortSignal | undefined;
   const response = await readiness({
     service: "bakery-worker",
@@ -740,7 +741,7 @@ Deno.test("dependency checks are bounded and report a safe reason", async () => 
   assert(signal?.aborted);
 });
 
-Deno.test("completed dependency checks clear their timeout", async () => {
+test("completed dependency checks clear their timeout", async () => {
   let scheduled = 0;
   let cleared = 0;
   const handle = 1 as unknown as ReturnType<typeof setTimeout>;
@@ -799,7 +800,7 @@ function assertSchemaDescriptions(
   }
 }
 
-Deno.test("health contract recursively describes every authored schema", () => {
+test("health contract recursively describes every authored schema", () => {
   for (
     const [name, schema] of Object.entries({
       healthStateSchema,
@@ -811,7 +812,7 @@ Deno.test("health contract recursively describes every authored schema", () => {
   }
 });
 
-Deno.test("schema checker visits described custom catchalls", () => {
+test("schema checker visits described custom catchalls", () => {
   const catchall = z.string().describe(
     "Fallback value schema used to verify recursive catchall traversal.",
   );
@@ -821,7 +822,7 @@ Deno.test("schema checker visits described custom catchalls", () => {
   assertSchemaDescriptions(schema, "custom");
 });
 
-Deno.test("schema checker rejects undescribed lazy and explicit never children", () => {
+test("schema checker rejects undescribed lazy and explicit never children", () => {
   const lazyInner = z.string().describe(
     "Lazily resolved value used to verify recursive child metadata enforcement.",
   );
@@ -860,7 +861,7 @@ Deno.test("schema checker rejects undescribed lazy and explicit never children",
   assert(rejected);
 });
 
-Deno.test("schema checker rejects a missing child description", () => {
+test("schema checker rejects a missing child description", () => {
   const child = z.string().describe(
     "String field fixture whose metadata is removed to prove child checks fail.",
   );
@@ -879,7 +880,7 @@ Deno.test("schema checker rejects a missing child description", () => {
   assert(rejected);
 });
 
-Deno.test("bounded shutdown invokes the timeout hook", async () => {
+test("bounded shutdown invokes the timeout hook", async () => {
   let timedOut = false;
   await boundedShutdown(
     () => new Promise<void>(() => {}),
@@ -889,7 +890,7 @@ Deno.test("bounded shutdown invokes the timeout hook", async () => {
   assert(timedOut);
 });
 
-Deno.test("health answers without credentials and carries a comparable compatibility level", async () => {
+test("health answers without credentials and carries a comparable compatibility level", async () => {
   const app = createHealthApp({
     service: "bakery-server",
     version: "0.0.0-dev",
@@ -906,7 +907,7 @@ Deno.test("health answers without credentials and carries a comparable compatibi
   assert(HEALTH_API_COMPATIBILITY >= 1);
 });
 
-Deno.test("a health answer from a server that predates the level still parses", () => {
+test("a health answer from a server that predates the level still parses", () => {
   const body = healthResponseSchema.parse({
     service: "bakery-server",
     state: "ok",
@@ -916,7 +917,7 @@ Deno.test("a health answer from a server that predates the level still parses", 
   assertEquals(body.compatibility, undefined);
 });
 
-Deno.test("a local server with default settings listens at the fixed local address", () => {
+test("a local server with default settings listens at the fixed local address", () => {
   const config = readRuntimeConfig({
     BAKERY_APP_DATABASE_URL: "postgres://bakery@127.0.0.1:5432/bakery",
     BETTER_AUTH_SECRET: "x".repeat(32),

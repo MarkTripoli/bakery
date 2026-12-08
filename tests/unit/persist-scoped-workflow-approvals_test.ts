@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { FIXED_CODING_PRESET } from "../../packages/contracts/src/workflow-presets.ts";
 import {
   effectiveApprovalPolicy,
@@ -9,7 +10,7 @@ import {
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
 
-Deno.test("the fixed coding preset declares ordered stages and keeps its digest", async () => {
+test("the fixed coding preset declares ordered stages and keeps its digest", async () => {
   assertEquals(FIXED_CODING_PRESET.stages.map((stage) => stage.id), [
     "discuss",
     "plan",
@@ -27,7 +28,7 @@ Deno.test("the fixed coding preset declares ordered stages and keeps its digest"
   );
 });
 
-Deno.test("a missing stored policy reads as the automatic legacy policy", () => {
+test("a missing stored policy reads as the automatic legacy policy", () => {
   assertEquals(effectiveApprovalPolicy(null), { plan: "automatic" });
   assertEquals(parseApprovalPolicy({ plan: "human_approval" }), {
     plan: "human_approval",
@@ -36,7 +37,7 @@ Deno.test("a missing stored policy reads as the automatic legacy policy", () => 
   assertThrows(() => parseApprovalPolicy({ plan: "automatic", extra: true }));
 });
 
-Deno.test("the fixed coding preset is revision 3 and its digest covers instructions", async () => {
+test("the fixed coding preset is revision 3 and its digest covers instructions", async () => {
   assertEquals(FIXED_CODING_PRESET.revision, 3);
   const flow = FIXED_CODING_PRESET.spec.steps.find((step) =>
     step.id === "flow"

@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../assert.ts";
 import { join } from "node:path";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
@@ -37,6 +37,8 @@ import {
   reviewAssignment,
   reviewProfile,
 } from "./worker-fixtures.ts";
+import { test } from "node:test";
+import { mkdir, writeFile } from "node:fs/promises";
 
 /**
  * Cases for the report the worker builds from a reviewer model's answer (issue
@@ -47,10 +49,8 @@ import {
  * through the server's own `parseReviewReport` and `verifyReviewReport`.
  */
 
-const SANITIZERS = { sanitizeResources: false, sanitizeOps: false } as const;
-
 function reportTest(name: string, fn: () => void | Promise<void>): void {
-  Deno.test({ name: `report: ${name}`, ...SANITIZERS, fn });
+  test(`report: ${name}`, fn);
 }
 
 type Pins = {
@@ -768,7 +768,7 @@ Finding id: \`${ownFingerprint}\``)),
     const repository = await candidateRepository();
     try {
       const dir = join(repository.aux, "scripted");
-      await Deno.mkdir(dir);
+      await mkdir(dir);
       const profile = await reviewProfile({ baseSha: repository.baseSha });
       const scripted = createScriptedHarnessExecutor({
         dir,
@@ -776,11 +776,11 @@ Finding id: \`${ownFingerprint}\``)),
         publishFor: recordingPublisher().publishFor,
       });
       const assignment = reviewAssignment(repository, profile);
-      await Deno.writeTextFile(
+      await writeFile(
         join(dir, `${assignment.jobId}.review.json`),
         JSON.stringify(verdict),
       );
-      await Deno.writeTextFile(join(dir, `${assignment.jobId}.release`), "");
+      await writeFile(join(dir, `${assignment.jobId}.release`), "");
       return {
         outcome: await scripted.execute(
           assignment,

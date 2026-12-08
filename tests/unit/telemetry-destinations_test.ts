@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import type { TelemetryRecord } from "@bakery/config/telemetry";
 import type { ExportSink } from "@bakery/config/telemetry-export";
 import {
@@ -98,7 +99,7 @@ function destination(
   };
 }
 
-Deno.test("a registry refuses two adapters for one kind and lists them in order", () => {
+test("a registry refuses two adapters for one kind and lists them in order", () => {
   const a = fakeProvider("a", () => {});
   const b = fakeProvider("b", () => {});
   assertThrows(() => createProviderRegistry([a, a]), Error, "DUPLICATE_KIND");
@@ -108,7 +109,7 @@ Deno.test("a registry refuses two adapters for one kind and lists them in order"
   assertEquals(registry.get("c"), undefined);
 });
 
-Deno.test("every record the server emits maps to the kinds it carries, and an unmapped one to none", () => {
+test("every record the server emits maps to the kinds it carries, and an unmapped one to none", () => {
   // usage.settled carries token counts, which is the usage span under an
   // attempt; no record holds an amount in money or a duration yet, so cost and
   // durations are still not sent.
@@ -118,7 +119,7 @@ Deno.test("every record the server emits maps to the kinds it carries, and an un
   assertEquals(measurementsOf(unknown), []);
 });
 
-Deno.test("the public address rule refuses http, credentials, local names and private networks", async () => {
+test("the public address rule refuses http, credentials, local names and private networks", async () => {
   const policy = createPublicHttpsPolicy((host) =>
     Promise.resolve(
       host === "internal.example.test" ? ["10.0.0.5"] : ["93.184.216.34"],
@@ -141,7 +142,7 @@ Deno.test("the public address rule refuses http, credentials, local names and pr
   assertEquals((await policy("https://collector.example.test/otlp")).ok, true);
 });
 
-Deno.test("a measurement a kind offers is one the server really emits", () => {
+test("a measurement a kind offers is one the server really emits", () => {
   const emitted = new Set([usage, completed, sample].flatMap((record) => [
     ...measurementsOf(record),
   ]));
@@ -167,7 +168,7 @@ Deno.test("a measurement a kind offers is one the server really emits", () => {
   );
 });
 
-Deno.test("an IPv4 address in any IPv6 spelling, and the other special ranges, are refused", async () => {
+test("an IPv4 address in any IPv6 spelling, and the other special ranges, are refused", async () => {
   const policy = createPublicHttpsPolicy(() =>
     Promise.resolve(["93.184.216.34"])
   );
@@ -217,7 +218,7 @@ Deno.test("an IPv4 address in any IPv6 spelling, and the other special ranges, a
   }
 });
 
-Deno.test("a header value with a line break or control character is refused on save", async () => {
+test("a header value with a line break or control character is refused on save", async () => {
   for (
     const bad of [
       "Bearer a\r\nx-evil: 1",
@@ -247,7 +248,7 @@ Deno.test("a header value with a line break or control character is refused on s
   );
 });
 
-Deno.test("the OpenTelemetry adapter validates its address and header", async () => {
+test("the OpenTelemetry adapter validates its address and header", async () => {
   assertEquals(Object.keys(await otlpProvider.validate({})), ["address"]);
   assertEquals(
     Object.keys(
@@ -274,7 +275,7 @@ Deno.test("the OpenTelemetry adapter validates its address and header", async ()
   assertEquals(secrets.map((f) => f.name), ["headerValue"]);
 });
 
-Deno.test("the OpenTelemetry probe reports the destination's real answer and never follows a redirect", async () => {
+test("the OpenTelemetry probe reports the destination's real answer and never follows a redirect", async () => {
   const seen: { url: string; redirect?: string; header?: string }[] = [];
   const answer = (status: number, body = "") =>
     ((
@@ -340,7 +341,7 @@ Deno.test("the OpenTelemetry probe reports the destination's real answer and nev
   );
 });
 
-Deno.test("a destination that never answers fills only its own bounded queue while another keeps receiving", async () => {
+test("a destination that never answers fills only its own bounded queue while another keeps receiving", async () => {
   const delivered: TelemetryRecord[] = [];
   const stuckBatches: number[] = [];
   const registry = createProviderRegistry([
@@ -401,7 +402,7 @@ Deno.test("a destination that never answers fills only its own bounded queue whi
   await fanout.close(0);
 });
 
-Deno.test("a destination receives only the kinds it was told to, and an off one receives nothing", async () => {
+test("a destination receives only the kinds it was told to, and an off one receives nothing", async () => {
   const got: Record<string, string[]> = { results: [], health: [], off: [] };
   const registry = createProviderRegistry(
     ["results", "health", "off"].map((kind) =>
@@ -435,7 +436,7 @@ Deno.test("a destination receives only the kinds it was told to, and an off one 
   await fanout.close(0);
 });
 
-Deno.test("a new adapter added to the registry receives the same signals with no change to the emitter", async () => {
+test("a new adapter added to the registry receives the same signals with no change to the emitter", async () => {
   const seen: string[][] = [[], []];
   const registry = createProviderRegistry([
     fakeProvider("one", (batch) => {
@@ -461,7 +462,7 @@ Deno.test("a new adapter added to the registry receives the same signals with no
   await fanout.close(0);
 });
 
-Deno.test("a destination's state follows what it answers, and a change is announced once", async () => {
+test("a destination's state follows what it answers, and a change is announced once", async () => {
   let refuse = true;
   const registry = createProviderRegistry([
     fakeProvider("flaky", () => {

@@ -1,4 +1,9 @@
-import { assertEquals, assertFalse, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertFalse,
+  assertNotEquals,
+} from "../helpers/assert.ts";
 import {
   sanitizeSentryError,
   sanitizeSentrySpan,
@@ -7,7 +12,7 @@ import {
 type ErrorEvent = Parameters<typeof sanitizeSentryError>[0];
 type StreamedSpanJSON = Parameters<typeof sanitizeSentrySpan>[0];
 
-Deno.test("error telemetry excludes content and credentials while preserving source locations and trace linkage", () => {
+test("error telemetry excludes content and credentials while preserving source locations and trace linkage", () => {
   const secret = "SENSITIVE_SENTINEL_123";
   const event: ErrorEvent = {
     type: undefined,
@@ -72,7 +77,7 @@ Deno.test("error telemetry excludes content and credentials while preserving sou
   );
 });
 
-Deno.test("streamed spans retain timing and linkage without sensitive names or attributes", () => {
+test("streamed spans retain timing and linkage without sensitive names or attributes", () => {
   const secret = "SENSITIVE_SENTINEL_123";
   const span: StreamedSpanJSON = {
     trace_id: "a".repeat(32),
@@ -109,7 +114,7 @@ Deno.test("streamed spans retain timing and linkage without sensitive names or a
   assertEquals(sanitized.attributes["sentry.segment.id"], span.span_id);
 });
 
-Deno.test("navigation names survive only when supplied by static application routes", () => {
+test("navigation names survive only when supplied by static application routes", () => {
   const span: StreamedSpanJSON = {
     trace_id: "a".repeat(32),
     span_id: "b".repeat(16),
@@ -127,7 +132,7 @@ Deno.test("navigation names survive only when supplied by static application rou
   );
 });
 
-Deno.test("only shaped attribution tags survive, and never other tag content", () => {
+test("only shaped attribution tags survive, and never other tag content", () => {
   const secret = "SENSITIVE_SENTINEL_123";
   const sanitized = sanitizeSentryError({
     type: undefined,
@@ -157,7 +162,7 @@ Deno.test("only shaped attribution tags survive, and never other tag content", (
   );
 });
 
-Deno.test("the grouping identity of a handled failure survives the filter, so one operation is one issue", () => {
+test("the grouping identity of a handled failure survives the filter, so one operation is one issue", () => {
   const sanitized = sanitizeSentryError({
     type: undefined,
     tags: { "bakery.source": "query", "bakery.operation": "tasks.list" },
@@ -175,7 +180,7 @@ Deno.test("the grouping identity of a handled failure survives the filter, so on
   );
 });
 
-Deno.test("a fingerprint outside the client's allowed shape is dropped rather than grouped on", () => {
+test("a fingerprint outside the client's allowed shape is dropped rather than grouped on", () => {
   const secret = "SENSITIVE_SENTINEL_123";
   for (
     const fingerprint of [
