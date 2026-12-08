@@ -53,6 +53,7 @@ import {
   stat,
   readdir,
   rm,
+  symlink,
 } from "node:fs/promises";
 import { isNotFound } from "@bakery/config/process";
 import { test } from "node:test";
@@ -274,9 +275,11 @@ function executorFor(
     readonly capabilities?: readonly string[];
     readonly registerControl?: (control: PiHarnessControl | undefined) => void;
     readonly readAttemptContext?: ReadAttemptContext;
+    readonly model?: string;
   } = {},
 ) {
   return createPiHarnessExecutor({
+    model: options.model,
     publishFor: () => async (request) => ({
       artifactId: crypto.randomUUID(),
       versionId: crypto.randomUUID(),
@@ -293,6 +296,199 @@ function executorFor(
     readAttemptContext: options.readAttemptContext,
   });
 }
+
+const longToken = (name: string) => `${name}-${"t".repeat(1_500)}`;
+const savedLogin = (name: string) => ({
+  type: "oauth",
+  access: longToken(`${name}-access`),
+  refresh: longToken(`${name}-refresh`),
+});
+const MANY_LOGINS = {
+  anthropic: savedLogin("anthropic"),
+  openai: savedLogin("openai"),
+};
+const LOCAL_KEY = "synthetic-local-provider-key";
+const LOCAL_HEADER_TOKEN = "synthetic-local-header-token";
+const ELSEWHERE_KEY = "synthetic-elsewhere-provider-key";
+const LOCAL_PROVIDER = {
+  baseUrl: "http://model.example.invalid/v1",
+  api: "openai-completions",
+  apiKey: LOCAL_KEY,
+  headers: { Authorization: `Bearer ${LOCAL_HEADER_TOKEN}` },
+};
+const TWO_PROVIDERS = {
+  providers: {
+    local: LOCAL_PROVIDER,
+    elsewhere: { apiKey: ELSEWHERE_KEY },
+  },
+};
+
+async function piRunFrom(
+  files: { readonly auth?: unknown; readonly models?: unknown },
+  model: string,
+) {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const source = await makeTempDir({ prefix: "bakery-pi-source-" });
+  if (files.auth !== undefined) {
+    await writeFile(`${source}/auth.json`, JSON.stringify(files.auth));
+  }
+  if (files.models !== undefined) {
+    await writeFile(`${source}/models.json`, JSON.stringify(files.models));
+  }
+  const outside = await makeTempDir({ prefix: "bakery-pi-seen-" });
+  const executable = `${outside}/recording-pi`;
+  await writeFile(
+    executable,
+    `#!/bin/sh
+[ -z "\${PI_CODING_AGENT_DIR:-}" ] || cp -Rp "\$PI_CODING_AGENT_DIR/." '${outside}/folder'
+exec '${fake.executable}' "$@"
+`,
+  );
+  await chmod(executable, 0o755);
+  const executor = executorFor(
+    scratch.dir,
+    executable,
+    `${scratch.dir}/worker-state`,
+    { piAgentSourceDir: source, model },
+  );
+  const value = await assignment(scratch.dir);
+  const secrets = await executor.credentialRedactionSecrets!(value);
+  const outcome = await executor.execute(value, new AbortController().signal);
+  const folder: Record<string, unknown> = {};
+  const names = await readdir(`${outside}/folder`).catch(() => []);
+  for (const name of names) {
+    const path = `${outside}/folder/${name}`;
+    assertEquals((await stat(path)).mode & 0o777, 0o600);
+    folder[name] = JSON.parse(await readFile(path, "utf8"));
+  }
+  return { outcome, folder, secrets: [...secrets].sort() };
+}
+
+for (
+  const { name, files, model, folder, secrets } of [
+    {
+      name: "every file when it all fits, whatever the model is called",
+      files: {
+        auth: { openai: { key: ELSEWHERE_KEY } },
+        models: { providers: { local: LOCAL_PROVIDER } },
+      },
+      model: "openai/gpt-oss",
+      folder: {
+        "auth.json": { openai: { key: ELSEWHERE_KEY } },
+        "models.json": { providers: { local: LOCAL_PROVIDER } },
+      },
+      secrets: [ELSEWHERE_KEY, LOCAL_KEY, LOCAL_HEADER_TOKEN],
+    },
+    {
+      name: "a models file provider beside many saved logins",
+      files: { auth: MANY_LOGINS, models: TWO_PROVIDERS },
+      model: "local/coder",
+      folder: { "models.json": { providers: { local: LOCAL_PROVIDER } } },
+      secrets: [LOCAL_KEY, LOCAL_HEADER_TOKEN],
+    },
+    {
+      name: "one saved login among many",
+      files: { auth: MANY_LOGINS, models: TWO_PROVIDERS },
+      model: "openai/coder",
+      folder: { "auth.json": { openai: MANY_LOGINS.openai } },
+      secrets: [MANY_LOGINS.openai.access, MANY_LOGINS.openai.refresh],
+    },
+    {
+      name: "a provider named in both files",
+      files: {
+        auth: { ...MANY_LOGINS, local: savedLogin("local") },
+        models: TWO_PROVIDERS,
+      },
+      model: "local/org/coder",
+      folder: {
+        "auth.json": { local: savedLogin("local") },
+        "models.json": { providers: { local: LOCAL_PROVIDER } },
+      },
+      secrets: [
+        savedLogin("local").access,
+        savedLogin("local").refresh,
+        LOCAL_KEY,
+        LOCAL_HEADER_TOKEN,
+      ],
+    },
+    {
+      name: "the whole file on a machine with no saved logins",
+      files: { models: TWO_PROVIDERS },
+      model: "local/coder",
+      folder: { "models.json": TWO_PROVIDERS },
+      secrets: [LOCAL_KEY, LOCAL_HEADER_TOKEN, ELSEWHERE_KEY],
+    },
+    {
+      name: "everything for a provider neither file names",
+      files: {
+        auth: { anthropic: savedLogin("anthropic") },
+        models: TWO_PROVIDERS,
+      },
+      model: "openrouter/coder",
+      folder: {
+        "auth.json": { anthropic: savedLogin("anthropic") },
+        "models.json": TWO_PROVIDERS,
+      },
+      secrets: [
+        savedLogin("anthropic").access,
+        savedLogin("anthropic").refresh,
+        LOCAL_KEY,
+        LOCAL_HEADER_TOKEN,
+        ELSEWHERE_KEY,
+      ],
+    },
+  ]
+) {
+  test(`Pi copies and redacts ${name}`, async () => {
+    const run = await piRunFrom(files, model);
+
+    assertEquals(run.outcome.status, "completed", JSON.stringify(run.outcome));
+    assertEquals(run.folder, folder);
+    assertEquals(run.secrets, [...secrets].sort());
+  });
+}
+
+test("Pi does not start on other logins when its provider's keys cannot be redacted", async () => {
+  const run = await piRunFrom(
+    {
+      auth: { anthropic: savedLogin("anthropic") },
+      models: { providers: { local: { apiKey: "k".repeat(5_000) } } },
+    },
+    "local/coder",
+  );
+
+  assertEquals(run.outcome.status, "failed", JSON.stringify(run.outcome));
+  assertEquals(run.folder, {});
+});
+
+test("Pi refuses a symlinked login file whatever provider is configured", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-unit-");
+  const fake = await fakePi(scratch.dir);
+  const source = syntheticAuthSource(
+    "models.json",
+    JSON.stringify(TWO_PROVIDERS),
+  );
+  await symlink(
+    `${syntheticAuthSource("auth.json")}/auth.json`,
+    `${source}/auth.json`,
+  );
+  const executor = executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    { piAgentSourceDir: source, model: "local/coder" },
+  );
+  const outcome = await executor.execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+
+  assertEquals(outcome.status, "failed", JSON.stringify(outcome));
+  assertFalse(
+    await readFile(fake.argsPath, "utf8").then(() => true, () => false),
+  );
+});
 
 test("Pi RPC normalizes LF-byte events, waits for agent_settled, and records telemetry only", async () => {
   const scratch = await prepareScratchRepository("bakery-pi-unit-");

@@ -47,7 +47,6 @@ const LEASE_LOSS_REASONS: Record<string, true> = {
   LEASE_EXPIRED: true,
   LEASE_FENCED: true,
   LEASE_RENEWAL_EXPIRED: true,
-  LEASE_RENEWAL_REPLAYED: true,
   LEASE_REVOKED: true,
   LEASE_STATE_MISMATCH: true,
   LEASE_TOKEN_MISMATCH: true,
@@ -129,6 +128,15 @@ async function releaseAttemptForFlush(
   } catch (error) {
     throw flushAttemptError(attemptId, error);
   }
+}
+
+const ERROR_CODE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+const ERROR_CODE_MAX_LENGTH = 128;
+
+function errorCode(message: string): string | undefined {
+  return message.length <= ERROR_CODE_MAX_LENGTH && ERROR_CODE.test(message)
+    ? message
+    : undefined;
 }
 
 function boundedSupervisorFault(error: unknown): string {
@@ -942,6 +950,16 @@ export async function executeAssignment(
         return;
       }
       if (executorInvoked) executorTerminationConfirmed = true;
+      const code = error instanceof Error
+        ? errorCode(error.message)
+        : undefined;
+      if (!signal.aborted && code !== undefined) {
+        console.warn(JSON.stringify({
+          component: "worker-supervisor",
+          event: "executor_failed",
+          code,
+        }));
+      }
       outcome = signal.aborted
         ? {
           status: "canceled",
@@ -956,7 +974,9 @@ export async function executeAssignment(
           status: "failed",
           fault: errorFault(
             "WORKER_EXECUTION_FAILED",
-            "The worker executor failed.",
+            code === undefined
+              ? "The worker executor failed."
+              : `The worker executor failed: ${code}.`,
           ),
         };
     } finally {

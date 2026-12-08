@@ -220,7 +220,9 @@ export function reconcileLeaseResponse(input: {
     };
   }
   const serverTime = requireServerTime(leaseState);
-  if (response.replayed) {
+  const answeredBeforeNewerReply = input.authoritativeServerTimeMs !== null &&
+    Date.parse(serverTime) < input.authoritativeServerTimeMs;
+  if (response.replayed || answeredBeforeNewerReply) {
     active.leaseDeadline = leaseDeadlineFromAuthoritativeServerTime(
       leaseState.leaseExpiresAt,
       input.authoritativeServerTimeMs,
@@ -231,14 +233,6 @@ export function reconcileLeaseResponse(input: {
       return { status: "release", reason: "LEASE_RENEWAL_EXPIRED" };
     }
   } else {
-    const serverTimeMs = Date.parse(serverTime);
-    if (
-      Number.isFinite(serverTimeMs) &&
-      input.authoritativeServerTimeMs !== null &&
-      serverTimeMs < input.authoritativeServerTimeMs
-    ) {
-      return { status: "release", reason: "LEASE_RENEWAL_REPLAYED" };
-    }
     active.leaseDeadline = leaseDeadline(
       serverTime,
       leaseState.leaseExpiresAt,
