@@ -350,6 +350,9 @@ Deno.test({
       stateDir = undefined;
       tokenPath = undefined;
       console.log(JSON.stringify(evidence));
+    } catch (error) {
+      console.error(String(error).replaceAll(marker, "[REDACTED]"));
+      throw error;
     } finally {
       if (worker) {
         await stopOwnedSystemdUnit(worker).catch(() => undefined);
