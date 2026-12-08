@@ -9,6 +9,7 @@ import {
 } from "../../apps/server/src/modules/auth/application/profile.ts";
 import {
   isThemePreference,
+  mergePanes,
   normalizeLocaleTag,
   normalizeTimeZone,
 } from "../../apps/server/src/modules/auth/application/preferences.ts";
@@ -156,5 +157,24 @@ test("explicit idempotency requires a key and only some PATCH actions need If-Ma
       withKey({ "idempotency-key": "k1" }),
       {},
     )
+  );
+});
+
+Deno.test("saved panels merge by pane id and drop anything unreadable", () => {
+  const rail = { pane: "rail" as const, width: 30, minimized: false };
+  const nav = { pane: "nav" as const, width: 12, minimized: true };
+  assertEquals(mergePanes(undefined), []);
+  assertEquals(mergePanes([rail], [nav]), [nav, rail]);
+  assertEquals(mergePanes([rail], [{ ...rail, minimized: true }]), [
+    { ...rail, minimized: true },
+  ]);
+  assertEquals(
+    mergePanes([
+      { ...rail, pane: "drawer" },
+      { ...rail, width: "30" },
+      null,
+      nav,
+    ]),
+    [nav],
   );
 });

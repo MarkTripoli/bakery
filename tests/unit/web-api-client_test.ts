@@ -726,6 +726,7 @@ test("preference update scopes to the organization and carries the CAS version i
     theme: "dark" as const,
     locale: null,
     timeZone: "Europe/Paris",
+    panes: [],
     effectiveLocale: "en",
     direction: "ltr" as const,
     availableLocales: ["en"],
