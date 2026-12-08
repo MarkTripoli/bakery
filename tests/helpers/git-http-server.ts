@@ -56,9 +56,10 @@ async function backendResponse(
   return new Response(output.stdout.slice(bodyStart), { status, headers });
 }
 
-export function serveChallengedGitRepositories(
+function serveRepositories(
   root: string,
-  accepts: (authorization: string) => boolean,
+  accepts: (authorization: string | null) => boolean,
+  refusal: ResponseInit,
 ): ServedGitRepositories {
   const authorizations: (string | null)[] = [];
   const server = Deno.serve(
@@ -66,12 +67,9 @@ export function serveChallengedGitRepositories(
     async (request) => {
       const authorization = request.headers.get("authorization");
       authorizations.push(authorization);
-      if (authorization === null || !accepts(authorization)) {
+      if (!accepts(authorization)) {
         await request.body?.cancel();
-        return new Response(null, {
-          status: 401,
-          headers: { "www-authenticate": 'Basic realm="git"' },
-        });
+        return new Response(null, refusal);
       }
       return await backendResponse(root, request, new URL(request.url));
     },
@@ -83,26 +81,24 @@ export function serveChallengedGitRepositories(
   };
 }
 
+export function serveChallengedGitRepositories(
+  root: string,
+  accepts: (authorization: string) => boolean,
+): ServedGitRepositories {
+  return serveRepositories(
+    root,
+    (authorization) => authorization !== null && accepts(authorization),
+    { status: 401, headers: { "www-authenticate": 'Basic realm="git"' } },
+  );
+}
+
 export function serveGitRepositories(
   root: string,
   requiredAuthorization: string | null,
 ): ServedGitRepositories {
-  const authorizations: (string | null)[] = [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
-    async (request) => {
-      const authorization = request.headers.get("authorization");
-      authorizations.push(authorization);
-      if (authorization !== requiredAuthorization) {
-        await request.body?.cancel();
-        return new Response(null, { status: 404 });
-      }
-      return await backendResponse(root, request, new URL(request.url));
-    },
+  return serveRepositories(
+    root,
+    (authorization) => authorization === requiredAuthorization,
+    { status: 404 },
   );
-  return {
-    origin: `http://127.0.0.1:${server.addr.port}`,
-    authorizations,
-    close: () => server.shutdown(),
-  };
 }

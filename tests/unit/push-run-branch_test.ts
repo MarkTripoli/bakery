@@ -64,9 +64,11 @@ async function openFixture(): Promise<Fixture> {
 async function bundleOf(
   fixture: Fixture,
   tips: readonly string[],
+  refs: readonly string[] = tips.map((_tip, index) =>
+    index === 0 ? "refs/bakery/candidate" : `refs/bakery/tip${index}`
+  ),
 ): Promise<Uint8Array> {
   const file = `${fixture.root}/bundle-${crypto.randomUUID()}`;
-  const refs = tips.map((_tip, index) => `refs/bakery/tip${index}`);
   for (const [index, sha] of tips.entries()) {
     await gitText(fixture.work, ["update-ref", refs[index]!, sha]);
   }
@@ -261,6 +263,31 @@ Deno.test("a bundle whose tip is not the named head is refused", async () => {
       code: "RUN_BUNDLE_TIPS_MISMATCH",
     });
     assertEquals(await remoteBranch(fixture, "bakery/wrong-tip"), null);
+    await assertCleanRun(record, result);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+Deno.test("a bundle of saved failed work is refused before the remote is asked", async () => {
+  const fixture = await openFixture();
+  try {
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha], [
+        "refs/bakery/rescued/job-1",
+      ]),
+      headSha: fixture.headSha,
+      branch: "bakery/saved-work",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(result, {
+      kind: "refused",
+      code: "RUN_BUNDLE_TIPS_MISMATCH",
+    });
+    assertEquals(await remoteBranch(fixture, "bakery/saved-work"), null);
+    assertEquals(operations(record), ["init-bare", "bundle-heads"]);
     await assertCleanRun(record, result);
   } finally {
     await rm(fixture.root, { recursive: true });

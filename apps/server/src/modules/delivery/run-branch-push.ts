@@ -181,7 +181,7 @@ export async function pushRunBranch(
     const heads = parseHeads(listed.stdout);
     if (
       heads.length !== 1 || heads[0]!.sha !== request.headSha ||
-      !heads[0]!.ref.startsWith("refs/")
+      heads[0]!.ref !== CANDIDATE_REF
     ) {
       return { kind: "refused", code: "RUN_BUNDLE_TIPS_MISMATCH" };
     }
