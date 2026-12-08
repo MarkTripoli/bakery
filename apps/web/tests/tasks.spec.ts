@@ -3381,6 +3381,68 @@ function storedEntry(
   };
 }
 
+test("a task artifact opens in the viewer, pages by arrow key and gives focus back", async ({ page }) => {
+  const entries = [
+    storedEntry(
+      8,
+      "patch",
+      "codex-patch-0b1c2d3e-0000-4000-8000-000000000001-1.diff",
+      32,
+    ),
+    storedEntry(9, "other", "notes.bin", 32),
+  ];
+  await mockArtifacts(page, entries);
+  await mockBytes(page, entries);
+  await page.goto(`/tasks/${id}`);
+  const opener = page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first();
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
+    .toBeVisible();
+  await expect(dialog).toContainText(
+    "Bakery can't show this kind of file here.",
+  );
+  const downloading = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download" }).first().click();
+  expect((await downloading).suggestedFilename()).toMatch(/^codex-patch-/);
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("heading", { name: "notes.bin" }))
+    .toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
+    .toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+});
+
+async function mockBytes(
+  page: Page,
+  entries: ReturnType<typeof storedEntry>[],
+) {
+  for (const entry of entries) {
+    const version = entry.versions[0];
+    const body = "0".repeat(version.sizeBytes);
+    version.sha256 = createHash("sha256").update(body).digest("hex");
+    await page.route(
+      `**/v1/artifact-versions/${version.id}/content`,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "application/octet-stream",
+            "content-length": String(body.length),
+            "content-disposition": 'attachment; filename="file"',
+            etag: `"${version.sha256}"`,
+          },
+          body,
+        }),
+    );
+  }
+}
+
 async function holdVersions(
   page: Page,
   entry: ReturnType<typeof storedEntry>,

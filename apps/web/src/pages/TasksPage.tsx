@@ -58,6 +58,8 @@ import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
+import { FileViewer } from "./file-viewer/FileViewer.tsx";
+import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
   currentVersionOf,
@@ -1023,7 +1025,11 @@ function Inbox(
 }
 
 function TaskOutputLink(
-  { taskId, artifact }: { taskId: string; artifact: ArtifactResponse },
+  { taskId, artifact, onView }: {
+    taskId: string;
+    artifact: ArtifactResponse;
+    onView: () => void;
+  },
 ) {
   const { translate: t } = useI18n();
   const scope = useProtectedScope();
@@ -1044,6 +1050,7 @@ function TaskOutputLink(
           version: String(current.version.revision),
         })
         : kind}
+      onClick={(event) => openInViewer(event, onView)}
     />
   );
 }
@@ -1088,6 +1095,7 @@ function TaskArtifacts(
     version: Parameters<typeof runArtifactCard>[1],
   ) => runArtifactCard(artifact, version, madeBy, stepNames);
   const online = useOnline();
+  const [viewing, setViewing] = useState<number | null>(null);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
     artifactsListQueryOptions(api, scope, {
@@ -1162,13 +1170,14 @@ function TaskArtifacts(
                 onLoadMore={attached.loadMore}
               />
             )}
-            {outputs.map((artifact) =>
+            {outputs.map((artifact, index) =>
               presentation === "run"
                 ? (
                   <TaskRunArtifactCard
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
+                    onView={() => setViewing(index)}
                     titleOf={titleOf}
                   />
                 )
@@ -1177,8 +1186,19 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
+                    onView={() => setViewing(index)}
                   />
                 )
+            )}
+            {outputs.length > 0 && (
+              <FileViewer
+                artifacts={outputs}
+                index={Math.min(viewing ?? 0, outputs.length - 1)}
+                onClose={() => setViewing(null)}
+                onIndexChange={setViewing}
+                open={viewing !== null}
+                taskId={taskId}
+              />
             )}
           </>
         )}

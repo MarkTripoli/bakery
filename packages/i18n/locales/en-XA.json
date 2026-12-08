@@ -9813,5 +9813,16 @@
   "tasks.timeline.step.checkAgain": "⟦Çĥëçķ àĝàïñ ŧ⟧",
   "tasks.timeline.step.reviewAgain": "⟦Ŕëṽïëŵ àĝàïñ ŧë⟧",
   "tasks.run.placement.noPermittedAccount": "⟦Ñô ɱàçĥïñë ĥàš àñ àççôûñŧ ŧĥàŧ çàñ ŕûñ ŧĥïš. Šïĝñ ïñ ôñ {machines} > ÿôûŕ ɱàçĥïñë > Àççôûñŧš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "tasks.run.placement.noMachineOnline": "⟦Ñô ɱàçĥïñë ïš ôñļïñë. Šŧàŕŧ ôñë ôŕ àðð ôñë ûñðëŕ {machines}. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "tasks.run.placement.noMachineOnline": "⟦Ñô ɱàçĥïñë ïš ôñļïñë. Šŧàŕŧ ôñë ôŕ àðð ôñë ûñðëŕ {machines}. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.fileViewer.close": "⟦Çļôšë⟧",
+  "tasks.fileViewer.download": "⟦Ðôŵñļôàð…⟧",
+  "tasks.fileViewer.error": "⟦Ŧĥïš ƒïļë ðïðñ'ŧ ļôàð. ŧëšŧŧ⟧",
+  "tasks.fileViewer.loading": "⟦Ļôàðïñĝ ƒïļë… ŧë⟧",
+  "tasks.fileViewer.position": "⟦{index} ôƒ {count} ŧëšŧ⟧",
+  "tasks.fileViewer.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
+  "tasks.fileViewer.unsupported": "⟦Ɓàķëŕÿ çàñ'ŧ šĥôŵ ŧĥïš ķïñð ôƒ ƒïļë ĥëŕë. ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.fileViewer.unsupportedHint": "⟦Ðôŵñļôàð ïŧ ŧô ôþëñ ïŧ ôñ ÿôûŕ çôɱþûŧëŕ. ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.fileViewer.changes": "⟦Çĥàñĝëš…⟧",
+  "tasks.fileViewer.previous": "⟦Þŕëṽïôûš ƒïļë ŧë⟧",
+  "tasks.fileViewer.next": "⟦Ñëẋŧ ƒïļë ŧ⟧"
 }

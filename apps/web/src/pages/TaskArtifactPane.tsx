@@ -36,6 +36,8 @@ import {
 } from "./task-timeline.ts";
 import { useTaskStepNames } from "./use-task-step-names.ts";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import { FileViewer } from "./file-viewer/FileViewer.tsx";
+import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 
 /** Preview window: bounded text, far below the 64 KiB extraction cap. */
 const PREVIEW_BYTES = 8_192;
@@ -71,6 +73,7 @@ export function TaskArtifactPane(
   const [picked, setPicked] = useState<
     { artifactId: string; versionId: string } | null
   >(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const scoped = scope.organizationId !== null;
   // Same read and key as the run section: a run that is not this task's must
   // suppress every child read here too, not only in the timeline.
@@ -375,85 +378,98 @@ export function TaskArtifactPane(
     />
   );
   return (
-    <UI.ArtifactPane
-      details={artifact && selected
-        ? (
-          <UI.Stack gap="compact">
-            <FingerprintRow
-              copyFailedText={t("tasks.artifact.idCopyFailed")}
-              display={artifact.id.slice(0, 8)}
-              fingerprint={artifact.id}
-              label={t("tasks.artifact.id")}
-              noHelp
-              testId="artifact-id-row"
-            />
-            <FingerprintRow
-              fingerprint={selected.sha256}
-              testId="artifact-fingerprint-row"
-            />
-            <UI.DetailRow label={t("tasks.artifact.size")}>
-              {t("artifact.retrieval.sizeValue", {
-                size: formatFileSize(
-                  selected.sizeBytes,
-                  locale,
-                  translateForSize,
-                ),
-              })}
-            </UI.DetailRow>
-            <UI.DetailRow label={t("tasks.artifact.madeBy")}>
-              {madeBy}
-            </UI.DetailRow>
-          </UI.Stack>
-        )
-        : undefined}
-      descriptor={artifact && selected
-        ? {
-          artifactId: artifact.id,
-          version: String(selected.revision),
-          digest: selected.sha256,
-          size: formatFileSize(selected.sizeBytes, locale, translateForSize),
-          mediaType: selected.mediaType,
-          provenance: selected.runStepId ?? t("tasks.artifact.unknown"),
-          labels: {
-            artifactId: t("tasks.artifact.id"),
-            version: t("tasks.artifact.version"),
-            digest: t("tasks.artifact.digest"),
-            size: t("tasks.artifact.size"),
-            mediaType: t("tasks.artifact.mediaType"),
-            provenance: t("tasks.artifact.provenance"),
-            link: t("tasks.artifact.open"),
-          },
-        }
-        : undefined}
-      label={t("tasks.artifactPane.label")}
-      labels={labels}
-      meta={selected
-        ? t("tasks.artifactPane.meta", {
-          version: selected.revision,
-          mediaType: selected.mediaType,
-        })
-        : undefined}
-      onVersionChange={(versionId) => {
-        const owner = draftEntries?.find((entry) =>
-          entry.version.id === versionId
-        );
-        const chosen = owner ? candidates[owner.index] : artifact;
-        if (chosen) setPicked({ artifactId: chosen.id, versionId });
-      }}
-      openHref={openHref}
-      preview={preview ?? (unread ? <OfflineRead /> : undefined)}
-      state={unread ? "ready" : state}
-      title={paneTitle}
-      version={selected?.id ?? ""}
-      versions={draftEntries !== undefined
-        ? [...draftEntries].reverse().map((entry) => ({
-          value: entry.version.id,
-          label: entry.label,
-        }))
-        : list.map((item) => ({
-          value: item.id,
-          label: t("tasks.artifactPane.version", { version: item.revision }),
-        }))}
-    />
+    <>
+      <UI.ArtifactPane
+        details={artifact && selected
+          ? (
+            <UI.Stack gap="compact">
+              <FingerprintRow
+                copyFailedText={t("tasks.artifact.idCopyFailed")}
+                display={artifact.id.slice(0, 8)}
+                fingerprint={artifact.id}
+                label={t("tasks.artifact.id")}
+                noHelp
+                testId="artifact-id-row"
+              />
+              <FingerprintRow
+                fingerprint={selected.sha256}
+                testId="artifact-fingerprint-row"
+              />
+              <UI.DetailRow label={t("tasks.artifact.size")}>
+                {t("artifact.retrieval.sizeValue", {
+                  size: formatFileSize(
+                    selected.sizeBytes,
+                    locale,
+                    translateForSize,
+                  ),
+                })}
+              </UI.DetailRow>
+              <UI.DetailRow label={t("tasks.artifact.madeBy")}>
+                {madeBy}
+              </UI.DetailRow>
+            </UI.Stack>
+          )
+          : undefined}
+        descriptor={artifact && selected
+          ? {
+            artifactId: artifact.id,
+            version: String(selected.revision),
+            digest: selected.sha256,
+            size: formatFileSize(selected.sizeBytes, locale, translateForSize),
+            mediaType: selected.mediaType,
+            provenance: selected.runStepId ?? t("tasks.artifact.unknown"),
+            labels: {
+              artifactId: t("tasks.artifact.id"),
+              version: t("tasks.artifact.version"),
+              digest: t("tasks.artifact.digest"),
+              size: t("tasks.artifact.size"),
+              mediaType: t("tasks.artifact.mediaType"),
+              provenance: t("tasks.artifact.provenance"),
+              link: t("tasks.artifact.open"),
+            },
+          }
+          : undefined}
+        label={t("tasks.artifactPane.label")}
+        labels={labels}
+        meta={selected
+          ? t("tasks.artifactPane.meta", {
+            version: selected.revision,
+            mediaType: selected.mediaType,
+          })
+          : undefined}
+        onVersionChange={(versionId) => {
+          const owner = draftEntries?.find((entry) =>
+            entry.version.id === versionId
+          );
+          const chosen = owner ? candidates[owner.index] : artifact;
+          if (chosen) setPicked({ artifactId: chosen.id, versionId });
+        }}
+        openHref={openHref}
+        onOpen={(event) => openInViewer(event, () => setViewerOpen(true))}
+        preview={preview ?? (unread ? <OfflineRead /> : undefined)}
+        state={unread ? "ready" : state}
+        title={paneTitle}
+        version={selected?.id ?? ""}
+        versions={draftEntries !== undefined
+          ? [...draftEntries].reverse().map((entry) => ({
+            value: entry.version.id,
+            label: entry.label,
+          }))
+          : list.map((item) => ({
+            value: item.id,
+            label: t("tasks.artifactPane.version", { version: item.revision }),
+          }))}
+      />
+      {artifact && (
+        <FileViewer
+          artifacts={[artifact]}
+          index={0}
+          onClose={() => setViewerOpen(false)}
+          onIndexChange={() => undefined}
+          open={viewerOpen}
+          taskId={taskId}
+        />
+      )}
+    </>
   );
 }

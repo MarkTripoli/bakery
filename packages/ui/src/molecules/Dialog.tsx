@@ -5,17 +5,23 @@ import { containDialogFocus, useNativeDialogOpen } from "./dialog-focus.ts";
 import "../feedback.css";
 
 export type DialogProps =
-  & Omit<SemanticNativeProps<DialogHTMLAttributes<HTMLDialogElement>>, "open">
+  & Omit<
+    SemanticNativeProps<DialogHTMLAttributes<HTMLDialogElement>>,
+    "open" | "title"
+  >
   & {
     children: ReactNode;
     defaultOpen?: boolean;
     dismissDisabled?: boolean;
     dismissLabel?: string;
+    footer?: ReactNode;
+    headerActions?: ReactNode;
+    meta?: ReactNode;
     onOpenChange?: (open: boolean) => void;
     open?: boolean;
     state?: "closed" | "open" | "submitting" | "error";
     title: ReactNode;
-    variant?: "form" | "information";
+    variant?: "form" | "information" | "viewer";
   };
 
 /** Native modal dialog with browser-managed focus containment. */
@@ -25,6 +31,9 @@ export function Dialog(
     defaultOpen = false,
     dismissDisabled = false,
     dismissLabel = "Close dialog",
+    footer,
+    headerActions,
+    meta,
     onClose,
     onCancel,
     onOpenChange,
@@ -50,6 +59,7 @@ export function Dialog(
   };
 
   const reopenIfStillOpen = useNativeDialogOpen(dialogRef, isOpen);
+  const heading = <h2 className="ui-dialog__title" id={titleId}>{title}</h2>;
 
   return (
     <dialog
@@ -83,7 +93,15 @@ export function Dialog(
       ref={dialogRef}
     >
       <div className="ui-dialog__header">
-        <h2 className="ui-dialog__title" id={titleId}>{title}</h2>
+        {meta
+          ? (
+            <div className="ui-dialog__heading">
+              {heading}
+              <p className="ui-dialog__meta">{meta}</p>
+            </div>
+          )
+          : heading}
+        {headerActions}
         <button
           aria-label={dismissLabel}
           className="ui-feedback-dismiss"
@@ -95,6 +113,7 @@ export function Dialog(
         </button>
       </div>
       <div className="ui-dialog__content">{children}</div>
+      {footer ? <div className="ui-dialog__footer">{footer}</div> : null}
     </dialog>
   );
 }

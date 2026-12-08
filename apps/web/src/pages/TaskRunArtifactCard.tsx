@@ -13,13 +13,15 @@ import {
 import { FingerprintRow } from "./FingerprintRow.tsx";
 import { formatFileSize } from "./file-size.ts";
 import { type RunArtifactCard as CardWords } from "./task-timeline.ts";
+import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 
 const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 
 export function TaskRunArtifactCard(
-  { artifact, taskId, titleOf }: {
+  { artifact, taskId, titleOf, onView }: {
     artifact: ArtifactResponse;
     taskId: string;
+    onView: () => void;
     titleOf?: (
       artifact: ArtifactResponse,
       version:
@@ -99,6 +101,7 @@ export function TaskRunArtifactCard(
     <UI.Link
       variant="button"
       href={`/tasks/${taskId}/artifacts/${artifact.id}`}
+      onClick={(event) => openInViewer(event, onView)}
     >
       {t("tasks.run.artifact.open")}
     </UI.Link>
