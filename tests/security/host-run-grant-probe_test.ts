@@ -8,11 +8,7 @@ import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts"
 import {
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
 } from "../../apps/server/src/platform/server-exec.ts";
-import {
-  EXEC_BOUNDARY,
-  RUN_MAIN,
-  runMainBoundary,
-} from "../helpers/run-main-boundary.ts";
+import { EXEC_BOUNDARY } from "../helpers/run-main-boundary.ts";
 import { nodeBinary, startBroker } from "../helpers/exec-broker.ts";
 import { initializeUnderNode } from "../helpers/draft-isolation-under-node.ts";
 import { chmod, readFile, rm, writeFile } from "node:fs/promises";
@@ -51,6 +47,7 @@ console.log(JSON.stringify({
   bash: attempt("/usr/bin/bash", ["-c", "exit 7"]),
   deno: attempt(deno, ["eval", "Deno.exit(7)"]),
   python: attempt("/usr/bin/python3", ["-c", "exit(7)"]),
+  stat: attempt("/usr/bin/stat", ["/"]),
   unlisted: attempt("/usr/bin/id", []),
   git: attempt("/usr/bin/git", ["-c", "alias.x=!exit 7", "x"]),
   systemdRun: attempt("/usr/bin/systemd-run", ["--user", "/bin/true"]),
@@ -67,8 +64,6 @@ console.log(JSON.stringify({
 `;
 
 Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlisted binaries are refused, and only the broker reaches a launcher", async () => {
-  const script = await readFile(RUN_MAIN, "utf8");
-  const { apiExecs } = runMainBoundary(script);
   const broker = await startBroker();
   const scratch = await makeTempDir({ prefix: "bakery-run-grant-" });
   try {
@@ -78,7 +73,8 @@ Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlis
     const launcher = (name: string) => `${root}/infra/server-exec/${name}.mjs`;
     const child = spawn(EXEC_BOUNDARY, [
       "--proc",
-      ...[node, ...apiExecs].flatMap((path) => ["--exec", path]),
+      "--exec",
+      node,
       "--ro",
       root,
       "--rw",
@@ -110,6 +106,7 @@ Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlis
       bash: "denied",
       deno: "denied",
       python: "denied",
+      stat: "denied",
       unlisted: "denied",
       git: "denied",
       systemdRun: "denied",

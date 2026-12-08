@@ -1,4 +1,5 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { mkdir, rm, writeFile, mkdtemp } from "node:fs/promises";
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { commandOutput } from "../helpers/command-output.ts";
@@ -12,7 +13,7 @@ async function composeArgs(
   restriction: string | null,
   env: Record<string, string> = {},
 ): Promise<{ args: string[]; uid: string; gid: string }> {
-  const scratch = await Deno.makeTempDir({ prefix: "bakery-compose-" });
+  const scratch = await mkdtemp(join(tmpdir(), "bakery-compose-"));
   try {
     const bin = join(scratch, "bin");
     await mkdir(bin);

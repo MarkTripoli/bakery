@@ -1,4 +1,5 @@
-import { mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { mkdir, rm, mkdtemp } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { nodeDirectory } from "../helpers/node-directory.ts";
@@ -6,7 +7,7 @@ import { launchPlan, mounts, program } from "../helpers/worker-launch-plan.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 
 Deno.test("run-worker.sh starts the worker able to see each installed agent", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bakery-worker-launch-" });
+  const base = await mkdtemp(join(tmpdir(), "bakery-worker-launch-"));
   try {
     const agents = join(base, "agents");
     const versions = join(base, "versions");

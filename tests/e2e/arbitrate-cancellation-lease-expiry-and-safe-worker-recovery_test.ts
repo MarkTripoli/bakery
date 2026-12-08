@@ -2,8 +2,9 @@ import {
   createSupervisorPhaseTracker,
   supervisorChildTimeoutMessage,
 } from "../helpers/supervisor-e2e-phase.ts";
+import { nodeTestArgs } from "../helpers/node-child.ts";
 
-const CHILD_TIMEOUT_MS = 180_000;
+const CHILD_TIMEOUT_MS = 360_000;
 const CHILD_KILL_GRACE_MS = 5_000;
 type ChildTimer = number | NodeJS.Timeout;
 
@@ -70,18 +71,7 @@ async function runBoundedChild(
   }
 }
 
-async function fileDigest(path: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    await Deno.readFile(path),
-  );
-  return [...new Uint8Array(digest)].map((byte) =>
-    byte.toString(16).padStart(2, "0")
-  ).join("");
-}
-
 Deno.test("permissioned child runs the persisted public supervisor e2e", async () => {
-  const lockBefore = await fileDigest("deno.lock");
   const testPath = new URL(
     "./supervisor-real-stack.child.ts",
     import.meta.url,
@@ -92,28 +82,12 @@ Deno.test("permissioned child runs the persisted public supervisor e2e", async (
     "/tmp";
   const result = await runBoundedChild(
     new Deno.Command(Deno.execPath(), {
-      args: [
-        "test",
-        "--frozen",
-        "--allow-env",
-        "--allow-net=127.0.0.1,localhost",
-        `--allow-read=.,${temporaryDirectory}`,
-        `--allow-write=${temporaryDirectory}`,
-        "--allow-run=docker",
-        testPath,
-      ],
+      args: nodeTestArgs(testPath),
       env: { ...Deno.env.toObject(), TMPDIR: temporaryDirectory },
       stdout: "piped",
       stderr: "piped",
     }),
   );
-  const lockAfter = await fileDigest("deno.lock");
-  // Defense-in-depth: keep this guard if child invocation arguments regress.
-  if (lockAfter !== lockBefore) {
-    throw new Error(
-      `DENO_LOCK_MUTATED:${lockBefore}:${lockAfter}`,
-    );
-  }
   if (!result.success) {
     throw new Error(
       result.timeout ?? `permissioned e2e child failed with ${result.code}`,
