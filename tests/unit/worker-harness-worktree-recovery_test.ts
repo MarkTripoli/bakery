@@ -302,6 +302,7 @@ async function fakeExecutor(
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
 ${body}
 while [ ! -e '${releaseFile}' ]; do sleep 0.05; done
+printf 'completed\\n' >> "$PWD/notes.txt"
 exit 0
 `,
   );
