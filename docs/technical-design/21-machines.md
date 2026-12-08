@@ -698,6 +698,7 @@ account folder, and reading a sibling fails.
   owns the schedule or started the run, never as the workflow's author.
 - Claim matches a job to a machine only where a permitted, enabled, signed-in
   placement exists. A job never falls back to another person's account.
+- The machine's own sign-in belongs to the person who linked the machine.
 
 ### What the server stores
 
