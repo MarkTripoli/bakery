@@ -75,6 +75,10 @@ export type MockUserPreferences = {
   updatedAt: string | null;
 };
 
+export const OPEN_NAVIGATION: MockUserPreferences["panes"] = [
+  { pane: "nav", width: 15, minimized: false },
+];
+
 /**
  * Mocks `GET`/`PATCH /v1/user-preferences` against one in-memory record, so
  * a saved choice is served back on the next read. `onPatch` sees each

@@ -73,14 +73,15 @@ export function usePaneSize(
   }, [loaded, pane, savedMinimized, savedWidth]);
 
   const change = useCallback((next: UI.PaneSize) => {
+    const delay = next.minimized === size.minimized ? SAVE_AFTER_MS : 0;
     setSize(next);
     cachePane(pane, next);
     if (pending.current !== null) clearTimeout(pending.current);
     pending.current = setTimeout(() => {
       pending.current = null;
       void save({ panes: [{ pane, ...next }] });
-    }, SAVE_AFTER_MS);
-  }, [pane, save]);
+    }, delay);
+  }, [pane, save, size.minimized]);
 
   return [size, change];
 }

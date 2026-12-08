@@ -7,6 +7,7 @@ import {
   revealShellNavigation,
 } from "./helpers/shell-navigation.ts";
 import {
+  OPEN_NAVIGATION,
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
   mockUserPreferences,
@@ -833,6 +834,7 @@ test.describe("settings routes and navigation", () => {
 
   test("organization settings is reached from the workspace switcher", async ({ page }) => {
     await mockAuthenticatedSession(page);
+    await mockUserPreferences(page, { panes: OPEN_NAVIGATION });
     await page.setViewportSize({ width: 1280, height: 960 });
     await page.goto("/tasks");
     await revealShellNavigation(page);
@@ -851,6 +853,7 @@ test("a long rail label stays whole beside its hint in the right-to-left test lo
   await mockUserPreferences(page, {
     effectiveLocale: "ar-XB",
     direction: "rtl",
+    panes: OPEN_NAVIGATION,
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/settings/sessions");
@@ -875,6 +878,7 @@ test("the account and organization triggers stay one row when a name is long, an
   const LONG_PERSON =
     "Fixture Administrator With A Remarkably Long Display Name Indeed";
   await mockAuthenticatedSession(page);
+  await mockUserPreferences(page, { panes: OPEN_NAVIGATION });
   await page.route("**/v1/me", (route) =>
     route.fulfill({
       status: 200,

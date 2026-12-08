@@ -54,19 +54,15 @@ test("L switches the theme outside text fields", async ({ page }) => {
   await expect(html).toHaveAttribute("data-theme", "light");
 });
 
-test("the collapsed sidebar is remembered after a reload", async ({ page }) => {
+test("the sidebar starts as a rail and a reload keeps the person's choice", async ({ page }) => {
   await openWork(page);
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await expect(page.getByRole("button", { name: "Expand sidebar" }))
-    .toBeVisible();
-  await page.reload();
-  await page.locator("main#bakery-main").waitFor();
-  await expect(page.getByRole("button", { name: "Expand sidebar" }))
-    .toBeVisible();
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await page.reload();
   await page.locator("main#bakery-main").waitFor();
-  await expect(page.getByRole("button", { name: "Collapse sidebar" }))
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.reload();
+  await page.locator("main#bakery-main").waitFor();
+  await expect(page.getByRole("button", { name: "Expand sidebar" }))
     .toBeVisible();
 });
 
@@ -118,7 +114,6 @@ test("command rows are 34 px tall", async ({ page }) => {
 
 test("the collapsed rail is 56 px wide and every icon names itself", async ({ page }) => {
   await openWork(page);
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
   const rail = page.locator(".bakery-sidebar--compact");
   await expect(rail).toBeVisible();
   await expect.poll(async () => Math.round((await rail.boundingBox())!.width))
@@ -192,7 +187,6 @@ test("the bell is centred on the header row", async ({ page }) => {
 
 test("the collapsed theme toggle shares the icon column", async ({ page }) => {
   await openWork(page);
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect.poll(async () =>
     Math.round(
       (await page.locator(".bakery-sidebar--compact").boundingBox())!.width,
