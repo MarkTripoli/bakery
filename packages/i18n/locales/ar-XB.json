@@ -9806,5 +9806,10 @@
   "issues.searching.query": "⟪Looking for issues that match your search.⟫",
   "issues.partial.query": "⟪None of the issues loaded so far match your search. Load more to look further.⟫",
   "batches.empty.description": "⟪Batches that are started in this organization are listed here.⟫",
-  "issues.noMatch.clearSearch": "⟪Clear search⟫"
+  "issues.noMatch.clearSearch": "⟪Clear search⟫",
+  "tasks.timeline.step.check": "⟪Check⟫",
+  "tasks.timeline.step.review": "⟪Review⟫",
+  "tasks.timeline.step.fixFindings": "⟪Fix findings⟫",
+  "tasks.timeline.step.checkAgain": "⟪Check again⟫",
+  "tasks.timeline.step.reviewAgain": "⟪Review again⟫"
 }

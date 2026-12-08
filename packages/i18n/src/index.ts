@@ -15,6 +15,8 @@ export { messageKeys } from "./keys.ts";
 export {
   capitalized,
   loopedStep,
+  loopedStepTitle,
+  presetStepMessage,
   signOffOf,
   stepName,
   timelineStepName,

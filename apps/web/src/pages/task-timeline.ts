@@ -8,6 +8,8 @@ import {
   signOffOf,
   stepName,
   type Translator,
+  loopedStepTitle,
+  presetStepMessage,
   unplacedStepTitle,
 } from "@bakery/i18n";
 import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
@@ -100,7 +102,7 @@ export function stepTitle(
 ): string {
   const looped = loopedStep(step.stepKey);
   if (looped === null) return unplacedStepTitle(t, step.stepKey);
-  const title = unplacedStepTitle(t, looped.leaf);
+  const title = loopedStepTitle(t, step.stepKey, looped.leaf);
   if (step.passes !== undefined && step.passes.length > 0) {
     const phases = step.passes.filter((pass) => pass.phase !== undefined);
     const reviewRound = step.review?.phaseRound?.round;
@@ -154,7 +156,8 @@ export function stepTitleAmong(
 }
 
 export function stepPhrase(t: Translator, step: PlacedStep): string {
-  return loopedStep(step.stepKey) === null &&
+  return presetStepMessage(step.stepKey) === undefined &&
+      loopedStep(step.stepKey) === null &&
       signOffOf(step.stepKey) === undefined
     ? stepName(step.stepKey)
     : stepTitle(t, step);
