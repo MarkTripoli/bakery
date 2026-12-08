@@ -662,11 +662,8 @@
 }
 
 .ui-dialog--viewer {
-  block-size: 86dvb;
-  max-inline-size: min(
-    calc(var(--layout-content) + var(--layout-menu)),
-    calc(100dvi - var(--space-8))
-  );
+  block-size: calc(100dvb - var(--layout-header));
+  max-inline-size: calc(var(--layout-content) + var(--layout-menu));
 }
 
 .ui-dialog--viewer[open] {
@@ -692,12 +689,12 @@
 @media (max-width: 743px) {
   .ui-dialog--viewer {
     block-size: 100dvb;
-    border: 0;
-    border-radius: 0;
-    inline-size: 100dvi;
+    border: var(--border-none);
+    border-radius: var(--radius-none);
+    inline-size: 100%;
     margin: var(--space-0);
-    max-block-size: 100dvb;
-    max-inline-size: 100dvi;
+    max-block-size: 100%;
+    max-inline-size: 100%;
   }
 
   .ui-dialog--viewer .ui-dialog__footer {
