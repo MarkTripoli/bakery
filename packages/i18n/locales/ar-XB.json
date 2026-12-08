@@ -9813,5 +9813,19 @@
   "tasks.timeline.step.checkAgain": "⟪Check again⟫",
   "tasks.timeline.step.reviewAgain": "⟪Review again⟫",
   "tasks.run.placement.noPermittedAccount": "⟪No machine has an account that can run this. Sign in on {machines} > your machine > Accounts.⟫",
-  "tasks.run.placement.noMachineOnline": "⟪No machine is online. Start one or add one under {machines}.⟫"
+  "tasks.run.placement.noMachineOnline": "⟪No machine is online. Start one or add one under {machines}.⟫",
+  "tasks.fileViewer.close": "⟪Close⟫",
+  "tasks.fileViewer.download": "⟪Download⟫",
+  "tasks.fileViewer.error": "⟪This file didn't load.⟫",
+  "tasks.fileViewer.loading": "⟪Loading file…⟫",
+  "tasks.fileViewer.position": "⟪{index} of {count}⟫",
+  "tasks.fileViewer.tryAgain": "⟪Try again⟫",
+  "tasks.fileViewer.unsupported": "⟪Bakery can't show this kind of file here.⟫",
+  "tasks.fileViewer.unsupportedHint": "⟪Download it to open it on your computer.⟫",
+  "tasks.fileViewer.changes": "⟪Changes⟫",
+  "tasks.fileViewer.previous": "⟪Previous file⟫",
+  "tasks.fileViewer.next": "⟪Next file⟫",
+  "tasks.fileViewer.unpublished": "⟪Nothing has been saved for this file yet.⟫",
+  "tasks.fileViewer.tooLarge": "⟪This file is over 8 MiB, too large to download here.⟫",
+  "tasks.fileViewer.openPage": "⟪Open the file page⟫"
 }
