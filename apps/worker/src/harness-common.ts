@@ -840,7 +840,7 @@ async function rescueHarnessWorktree(
       secretNeedleVariants(target.secrets ?? []),
       "HARNESS_RESCUE",
     ).catch(() => "secret" as const);
-    if (scan !== "clean") return null;
+    if (scan === "secret") return null;
     const rescuedRef = `refs/bakery/rescued/${target.jobId}-${target.fence}`;
     const updated = await runHarnessGit(target.worktree, [
       "update-ref",
