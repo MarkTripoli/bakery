@@ -13,7 +13,7 @@ export function isThemePreference(value: unknown): value is ThemePreference {
     (themePreferences as readonly string[]).includes(value);
 }
 
-export const paneIds = ["nav", "rail", "bench", "panels"] as const;
+export const paneIds = ["nav", "rail", "panels"] as const;
 export type PaneId = (typeof paneIds)[number];
 export type PanePreference = {
   pane: PaneId;

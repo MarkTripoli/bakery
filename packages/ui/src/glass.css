@@ -141,13 +141,22 @@
   overscroll-behavior: contain;
   padding: var(--space-2) var(--space-4) var(--space-4);
 }
+.ui-side-panel[data-state="stacked"] {
+  inline-size: 100%;
+}
 .ui-side-panel__handle {
-  border-radius: var(--radius-pill);
   cursor: col-resize;
-  inline-size: var(--space-1);
+  display: flex;
+  inline-size: var(--space-2-5);
   inset-block: var(--space-2);
+  justify-content: center;
   position: absolute;
   touch-action: none;
+}
+.ui-side-panel__handle::after {
+  border-radius: var(--radius-pill);
+  content: "";
+  inline-size: var(--space-0-5);
 }
 .ui-side-panel[data-variant="start"] > .ui-side-panel__handle {
   inset-inline-end: var(--space-0);
@@ -155,8 +164,8 @@
 .ui-side-panel[data-variant="end"] > .ui-side-panel__handle {
   inset-inline-start: var(--space-0);
 }
-.ui-side-panel__handle:hover,
-.ui-side-panel__handle:focus-visible,
-.ui-side-panel__handle:active {
+.ui-side-panel__handle:hover::after,
+.ui-side-panel__handle:focus-visible::after,
+.ui-side-panel__handle:active::after {
   background-color: var(--brand-line);
 }

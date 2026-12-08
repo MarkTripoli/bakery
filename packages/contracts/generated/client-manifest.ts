@@ -31393,10 +31393,9 @@ export const clientManifest = {
                 "enum": [
                   "nav",
                   "rail",
-                  "bench",
                   "panels"
                 ],
-                "description": "Which resizable side panel this is: the navigation, the page rail, the bench or the canvas panels."
+                "description": "Which resizable side panel this is: the navigation, the page rail or the canvas panels."
               },
               "width": {
                 "type": "number",
@@ -39723,7 +39722,7 @@ export const clientManifest = {
                   "bench",
                   "panels"
                 ],
-                "description": "Which resizable side panel this is: the navigation, the page rail, the bench or the canvas panels."
+                "description": "Which resizable side panel this is: the navigation, the page rail or the canvas panels."
               },
               "width": {
                 "type": "number",

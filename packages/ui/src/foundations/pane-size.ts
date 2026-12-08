@@ -1,8 +1,25 @@
 export const paneLimits = {
-  nav: { initial: 15, min: 12, max: 20, startsMinimized: true },
-  rail: { initial: 29.9375, min: 22, max: 38, startsMinimized: false },
-  bench: { initial: 23.125, min: 18, max: 32, startsMinimized: false },
-  panels: { initial: 23, min: 18, max: 32, startsMinimized: false },
+  nav: {
+    initial: 15,
+    min: 12,
+    max: 20,
+    startsMinimized: true,
+    besideFrom: "(min-width: 1024px)",
+  },
+  rail: {
+    initial: 29.9375,
+    min: 22,
+    max: 38,
+    startsMinimized: false,
+    besideFrom: "(min-width: 1500px)",
+  },
+  panels: {
+    initial: 23,
+    min: 18,
+    max: 32,
+    startsMinimized: false,
+    besideFrom: "(min-width: 1280px)",
+  },
 } as const;
 
 export type PaneName = keyof typeof paneLimits;

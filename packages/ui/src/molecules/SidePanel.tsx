@@ -4,6 +4,7 @@ import type {
   PointerEvent,
   ReactNode,
 } from "react";
+import { useSyncExternalStore } from "react";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import { IconButton } from "../atoms/IconButton.tsx";
 import {
@@ -48,6 +49,18 @@ function remInPixels(element: Element): number {
   return root * (scale || 1);
 }
 
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const list = globalThis.matchMedia(query);
+      list.addEventListener("change", changed);
+      return () => list.removeEventListener("change", changed);
+    },
+    () => globalThis.matchMedia(query).matches,
+    () => true,
+  );
+}
+
 export function SidePanel(
   {
     children,
@@ -61,7 +74,9 @@ export function SidePanel(
     ...props
   }: SidePanelProps,
 ) {
-  const { minimized, width } = size;
+  const beside = useMediaQuery(paneLimits[pane].besideFrom);
+  const { width } = size;
+  const minimized = beside && size.minimized;
   const action = minimized ? labels.show : labels.minimize;
   const marked = minimized && needsYou !== undefined;
   const chevron = (side === "start") === minimized
@@ -102,7 +117,7 @@ export function SidePanel(
     onSizeChange(next);
   };
 
-  const toggle = (
+  const toggle = beside && (
     <span className="ui-side-panel__toggle">
       <IconButton
         aria-expanded={!minimized}
@@ -122,12 +137,12 @@ export function SidePanel(
       {...props}
       aria-label={labels.panel}
       className="ui-side-panel"
-      data-state={minimized ? "minimized" : "open"}
+      data-state={!beside ? "stacked" : minimized ? "minimized" : "open"}
       data-ui-component="sidePanel"
       data-variant={side}
-      style={minimized
-        ? undefined
-        : { inlineSize: `calc(var(--ui-scale) * ${width}rem)` }}
+      style={beside && !minimized
+        ? { inlineSize: `calc(var(--ui-scale) * ${width}rem)` }
+        : undefined}
     >
       <div className="ui-side-panel__bar">
         {side === "start" ? toggle : null}
@@ -137,18 +152,22 @@ export function SidePanel(
         {side === "end" ? toggle : null}
       </div>
       <div className="ui-side-panel__body" hidden={minimized}>{children}</div>
-      <div
-        aria-label={labels.resize}
-        aria-orientation="vertical"
-        aria-valuemax={paneLimits[pane].max}
-        aria-valuemin={paneLimits[pane].min}
-        aria-valuenow={width}
-        className="ui-side-panel__handle"
-        onKeyDown={press}
-        onPointerDown={drag}
-        role="separator"
-        tabIndex={0}
-      />
+      {beside
+        ? (
+          <div
+            aria-label={labels.resize}
+            aria-orientation="vertical"
+            aria-valuemax={paneLimits[pane].max}
+            aria-valuemin={paneLimits[pane].min}
+            aria-valuenow={width}
+            className="ui-side-panel__handle"
+            onKeyDown={press}
+            onPointerDown={drag}
+            role="separator"
+            tabIndex={0}
+          />
+        )
+        : null}
     </aside>
   );
 }
