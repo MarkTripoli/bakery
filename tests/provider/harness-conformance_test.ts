@@ -1,3 +1,4 @@
+import { stat, writeFile, readFile, rm } from "node:fs/promises";
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { join } from "node:path";
 import {
@@ -31,7 +32,7 @@ const HANG_LIMIT_MS = 1_500;
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch {
     return false;
@@ -263,7 +264,7 @@ function selection(adapter: ConformanceAdapter, test: ResumeCase) {
 }
 
 async function argvOf(run: ConformanceRun): Promise<string[]> {
-  return (await Deno.readTextFile(join(run.markers, "argv"))).split("\n")
+  return (await readFile(join(run.markers, "argv"), "utf8")).split("\n")
     .filter(Boolean);
 }
 
@@ -574,8 +575,8 @@ for (
             prepare: async ({ markers }) => {
               const source = join(markers, "auth-source");
               if (remove === "directory") {
-                await Deno.remove(source, { recursive: true });
-              } else await Deno.remove(join(source, adapter.authFile));
+                await rm(source, { recursive: true });
+              } else await rm(join(source, adapter.authFile));
             },
           },
           async (run) => {
@@ -622,8 +623,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
         "isolation-probe",
         {
           assignmentFor: retention,
-          prepare: ({ markers }) =>
-            Deno.writeTextFile(join(markers, "version"), "v1\n"),
+          prepare: ({ markers }) => writeFile(join(markers, "version"), "v1\n"),
         },
         async (run) => {
           const first = run.outcome;
@@ -636,7 +636,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
             (run.assignment.currentCheckpoints as unknown[])[0]) as Json;
           if (adapter.resumeFlag === undefined) return;
           const secondRun = async (version: string) => {
-            await Deno.writeTextFile(join(run.markers, "version"), version);
+            await writeFile(join(run.markers, "version"), version);
             await gitText(run.repository, ["reset", "--hard", run.baseSha]);
             const outcome = await run.executor.execute(
               {
