@@ -7,7 +7,10 @@ export const NATIVE_RUNTIME_TOOL_EXECUTABLES = [
   "/usr/bin/true",
 ] as const;
 
+export const NATIVE_NETWORK_TOOL = "/usr/bin/ip";
+
 export const NATIVE_RUNTIME_REQUIRED_EXECUTABLES: readonly string[] = [
   NATIVE_RUNTIME_DEPENDENCY_TOOL,
   ...NATIVE_RUNTIME_TOOL_EXECUTABLES,
+  NATIVE_NETWORK_TOOL,
 ];

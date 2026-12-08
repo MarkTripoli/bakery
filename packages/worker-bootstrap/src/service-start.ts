@@ -42,8 +42,9 @@ function toolRemedy(path: string): string {
   if (path === "/usr/bin/node") {
     return "Install Node.js 24 or newer system-wide so that /usr/bin/node exists; one installed for a single user, as nvm and mise do, is not enough.";
   }
-  return path === "/usr/bin/git"
-    ? "Install the git package."
+  if (path === "/usr/bin/git") return "Install the git package.";
+  return path === "/usr/bin/ip"
+    ? "Install the iproute2 package."
     : "Install the package that provides it.";
 }
 

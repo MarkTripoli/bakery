@@ -302,7 +302,7 @@ missing, unless the machine has systemd 254 or newer, has Bubblewrap at
 `/usr/bin/bwrap`, and lets the `bakery-worker` account create user namespaces
 with both `bwrap` and `unshare`. The account must also be able to run the
 programs every run uses: `/usr/bin/ldd`, `/bin/sh`, `/usr/bin/git`,
-`/usr/bin/node` and `/usr/bin/true`. A Node.js installed for one user, as nvm
+`/usr/bin/node`, `/usr/bin/true` and `/usr/bin/ip`. A Node.js installed for one user, as nvm
 and mise do, does not provide `/usr/bin/node`. Where AppArmor restricts unprivileged user
 namespaces (`kernel.apparmor_restrict_unprivileged_userns` is 1), those two
 programs need a profile that allows `userns`.
