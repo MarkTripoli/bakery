@@ -203,10 +203,7 @@ async function proveIntake(page, baseUrl, organizationId) {
   const inbox = watchPageLoad(page);
   await page.goto(`${baseUrl}/tasks`);
   const railSearch = page.getByRole("searchbox", { name: "Search tasks" });
-  const searchFilter = page.getByRole("button", {
-    name: "Search filter",
-    exact: true,
-  });
+  const searchFilter = page.getByRole("button", { name: /^Search(: .*)?$/ });
   await railSearch.or(searchFilter).first().waitFor({ timeout: 30_000 }).catch(
     async () => {
       throw new Error(
@@ -218,9 +215,7 @@ async function proveIntake(page, baseUrl, organizationId) {
   let search = railSearch;
   if (await searchFilter.isVisible()) {
     await searchFilter.click();
-    search = page.getByRole("searchbox", {
-      name: "Search titles and descriptions",
-    });
+    search = page.getByLabel("Search titles and descriptions");
   }
   await search.fill(title);
   await page.getByRole("link", { name: title, exact: true }).click();
