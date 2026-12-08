@@ -1724,11 +1724,8 @@ a.bakery-application-rail__link:hover {
   }
 }
 
-/* V-0 `consent` request column (auth.css:8 `.field`, `.consent-scopes`): the
-   organization select is a plain 44px field with a 14/500 label and the scope
-   rows are top-aligned 12px-padded items with a 16/600 title, not the
-   bordered card the shared combobox and the Your-access rows draw. */
 .ui-auth-entry--context .ui-auth-entry__content .ui-combobox {
+  --target-min: var(--target-coarse);
   background: transparent;
   border: var(--border-none);
   border-radius: var(--radius-none);
@@ -2300,6 +2297,7 @@ a.bakery-application-rail__link:hover {
   gap: var(--space-2);
 }
 .ui-settings-content[data-variant="preferences"] .ui-combobox {
+  --target-min: var(--target-coarse);
   background: transparent;
   border: var(--border-none);
   border-radius: var(--radius-none);
@@ -2328,13 +2326,6 @@ a.bakery-application-rail__link:hover {
   min-block-size: var(--target-coarse);
   padding: var(--space-0) var(--space-3);
   padding-inline-end: var(--space-8);
-}
-.ui-settings-content[data-variant="preferences"] .ui-combobox > .ui-icon {
-  display: block;
-  inset-block-end: var(--space-3);
-  inset-inline-end: var(--space-3);
-  pointer-events: none;
-  position: absolute;
 }
 .ui-settings-content[data-variant="preferences"]
   form > .ui-stack
