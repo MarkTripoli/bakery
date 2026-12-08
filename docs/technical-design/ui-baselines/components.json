@@ -1,5 +1,5 @@
 {
-  "revision": "bf1e1995a2d4966087fd0185702f92ad312644d5d7c873d3496a8ebd71d752ba",
+  "revision": "8859dc689f7af1d636f54b718f97dddcbca1937a7b8b8bd64b51d7e5099c0006",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -23272,7 +23272,7 @@
       },
       "paper": [],
       "a11y": {
-        "accessibleName": "required",
+        "accessibleName": "aria-label",
         "keyboard": [
           "Enter/Space activates (native button)"
         ],

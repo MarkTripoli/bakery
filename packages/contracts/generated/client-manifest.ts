@@ -39709,6 +39709,7 @@ export const clientManifest = {
           "description": "UserPreferences.timeZone may be null in this transport value."
         },
         "panes": {
+          "description": "Saved side panel sizes; empty when none has been changed, so each panel uses its default. UserPreferences.panes must contain at most 4 items.",
           "maxItems": 4,
           "type": "array",
           "items": {
@@ -39740,8 +39741,7 @@ export const clientManifest = {
             ],
             "additionalProperties": false,
             "description": "Saved side panel sizes; empty when none has been changed, so each panel uses its default. Each array item follows this format."
-          },
-          "description": "Saved side panel sizes; empty when none has been changed, so each panel uses its default. UserPreferences.panes must contain at most 4 items."
+          }
         },
         "effectiveLocale": {
           "type": "string",
@@ -39810,7 +39810,6 @@ export const clientManifest = {
         "theme",
         "locale",
         "timeZone",
-        "panes",
         "effectiveLocale",
         "direction",
         "availableLocales",

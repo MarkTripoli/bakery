@@ -33467,6 +33467,9 @@ const transportSchemas = {
         "createdAt",
         "updatedAt"
       ],
+      "optionalFields": [
+        "panes"
+      ],
       "rules": [
         "Owner-authorized response only. Never contains credentials or raw provider payloads. Not a public catalog/list projection."
       ],
