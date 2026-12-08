@@ -616,6 +616,25 @@ test("a reason said above a failed step is not repeated on its row (#1020)", () 
   assertEquals(rowReason("tasks.run.outcome.quota.description"), undefined);
 });
 
+test("a quota failure carries its reset time, formatted for the viewer", () => {
+  const spoken = (key: string, values?: Record<string, unknown>) =>
+    values === undefined ? key : `${key}:${values.time}`;
+  const words = (detail: string) =>
+    knownFailureWords(
+      spoken as unknown as typeof t,
+      { error: { code: "quota_exceeded", detail } },
+      true,
+      (iso) => `at ${iso}`,
+    );
+  assertEquals(
+    [words("Limit reached. resets_at=1798545600"), words("Limit reached.")],
+    [
+      "tasks.run.outcome.quota.descriptionResets:at 2026-12-29T12:00:00.000Z",
+      "tasks.run.outcome.quota.description",
+    ],
+  );
+});
+
 test("a run without content says only what no step row does (#1020)", () => {
   const ended = (failed: ReturnType<typeof step>) =>
     endedRunLine(
