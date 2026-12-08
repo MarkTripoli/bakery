@@ -252,7 +252,11 @@ export function FileViewer({
         )}
         icon={<UI.IconGlyph name="file" />}
         layout="centered"
-        title={t("tasks.fileViewer.unsupported")}
+        title={t(
+          tooLarge && fileView.kind !== "other"
+            ? "tasks.fileViewer.tooLargeTitle"
+            : "tasks.fileViewer.unsupported",
+        )}
       />
     );
   };

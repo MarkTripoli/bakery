@@ -98,12 +98,24 @@ function viewOfName(name: string): FileView {
 
 export function fileViewOf(mediaType: string, name: string): FileView {
   const type = mediaType.split(";", 1)[0]!.trim().toLowerCase();
-  return viewOfMediaType(type) ?? viewOfName(name);
+  const byName = viewOfName(name);
+  if (
+    type === "video/mp2t" ||
+    (type === "text/plain" &&
+      (byName.kind === "markdown" || byName.kind === "json"))
+  ) return byName;
+  return viewOfMediaType(type) ?? byName;
 }
+
+const unspaced = (json: string) =>
+  json.replace(/("[^"\\]*(?:\\.[^"\\]*)*")|\s+/g, "$1");
 
 export function formattedJson(text: string): string | null {
   try {
-    return JSON.stringify(JSON.parse(text), null, 2);
+    const value: unknown = JSON.parse(text);
+    return unspaced(JSON.stringify(value)) === unspaced(text)
+      ? JSON.stringify(value, null, 2)
+      : null;
   } catch {
     return null;
   }

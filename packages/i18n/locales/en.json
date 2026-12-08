@@ -2144,6 +2144,7 @@
   "tasks.fileViewer.unpublished": "Nothing has been saved for this file yet.",
   "tasks.fileViewer.tooLarge": "This file is over 8 MB, too large to download here.",
   "tasks.fileViewer.openPage": "Open the file page",
+  "tasks.fileViewer.tooLargeTitle": "This file is too large to show here.",
   "tasks.fileViewer.tryAgain": "Try again",
   "tasks.fileViewer.unsupported": "Bakery can't show this kind of file here.",
   "tasks.fileViewer.unsupportedHint": "Download it to open it on your computer.",

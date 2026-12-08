@@ -9842,5 +9842,6 @@
   "tasks.fileViewer.truncated": "⟦Šĥôŵïñĝ ŧĥë ƒïŕšŧ 1 ṀƁ. Ðôŵñļôàð ŧĥë ƒïļë ŧô šëë àļļ ôƒ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.fileViewer.truncatedTooLarge": "⟦Šĥôŵïñĝ ŧĥë ƒïŕšŧ 1 ṀƁ. ŧëšŧ ç⟧",
   "tasks.fileViewer.actualSize": "⟦Àçŧûàļ šïžë ŧ⟧",
-  "tasks.fileViewer.dimensions": "⟦{width} × {height} ŧëšŧ⟧"
+  "tasks.fileViewer.dimensions": "⟦{width} × {height} ŧëšŧ⟧",
+  "tasks.fileViewer.tooLargeTitle": "⟦Ŧĥïš ƒïļë ïš ŧôô ļàŕĝë ŧô šĥôŵ ĥëŕë. ŧëšŧ çôþÿŧ⟧"
 }

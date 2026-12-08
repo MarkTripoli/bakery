@@ -9842,5 +9842,6 @@
   "tasks.fileViewer.truncated": "⟪Showing the first 1 MB. Download the file to see all of it.⟫",
   "tasks.fileViewer.truncatedTooLarge": "⟪Showing the first 1 MB.⟫",
   "tasks.fileViewer.actualSize": "⟪Actual size⟫",
-  "tasks.fileViewer.dimensions": "⟪{width} × {height}⟫"
+  "tasks.fileViewer.dimensions": "⟪{width} × {height}⟫",
+  "tasks.fileViewer.tooLargeTitle": "⟪This file is too large to show here.⟫"
 }

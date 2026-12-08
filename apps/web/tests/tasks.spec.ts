@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import {
   mockAuthenticatedSession,
@@ -3678,22 +3679,76 @@ test("the viewer shows SVG and HTML as text and never renders them", async ({ pa
   expect(await page.evaluate(() => "ran" in window)).toBe(false);
 });
 
+function blankPng(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const frame = Buffer.alloc(body.length + 8);
+    frame.writeUInt32BE(data.length, 0);
+    body.copy(frame, 4);
+    frame.writeUInt32BE(crc32(body), body.length + 4);
+    return frame;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.alloc((width + 1) * height))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 test("the viewer fits an image, toggles its full size and names its dimensions", async ({ page }) => {
   await mockFiles(page, [{
-    name: "dot.png",
+    name: "wide.png",
     mediaType: "image/png",
-    body: Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-      "base64",
-    ),
+    body: blankPng(3000, 1800),
   }]);
   const dialog = await openFirstFile(page);
-  await expect(dialog).toContainText("1 × 1");
+  await expect(dialog).toContainText("3000 × 1800");
   await windowStill(page, "viewer-image");
+  const shown = () =>
+    dialog.locator("img").evaluate((image) =>
+      image.getBoundingClientRect().width
+    );
+  expect(await shown()).toBeLessThan(1440);
   const zoom = dialog.getByRole("button", { name: "Actual size" });
   await expect(zoom).toHaveAttribute("aria-pressed", "false");
   await zoom.click();
   await expect(zoom).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(shown).toBe(3000);
+});
+
+test("the viewer says a huge picture is too large, not an unknown kind", async ({ page }) => {
+  await mockArtifacts(page, [
+    storedEntry(1, "other", "huge.png", 9 * 1024 * 1024, 1, "image/png"),
+  ]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog).toContainText("This file is too large to show here.");
+  await expect(dialog).not.toContainText("this kind of file");
+});
+
+test("the viewer picks the view by name where the media type misleads", async ({ page }) => {
+  await mockFiles(page, [
+    { name: "main.ts", mediaType: "video/mp2t", body: "const one = 1;\n" },
+    { name: "notes.md", mediaType: "text/plain", body: "# Findings\n" },
+    {
+      name: "big-numbers.json",
+      mediaType: "application/json",
+      body: '{"id":12345678901234567890}',
+    },
+  ]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog.locator(".cm-content")).toContainText("const one = 1;");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("heading", { name: "Findings" }))
+    .toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".cm-content"))
+    .toContainText("12345678901234567890");
+  await expect(dialog.getByText("Formatted", { exact: true })).toHaveCount(0);
 });
 
 test("the viewer plays PDF and video from blob URLs and revokes them", async ({ page }) => {
