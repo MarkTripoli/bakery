@@ -1927,6 +1927,7 @@ async function executePiHarness(
       commitFailureRetryable: false,
       digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "PI_HARNESS",
+      requireChanges: repair === undefined,
       secrets: patchSecrets,
       faultTitle: "The Pi harness could not complete the bounded task",
     });

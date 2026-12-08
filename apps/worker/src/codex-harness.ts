@@ -506,6 +506,7 @@ async function executeCodexHarness(
       commitFailureCode: "CODEX_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CODEX_HARNESS",
+      requireChanges: repair === undefined,
       secrets: patchSecrets,
       faultTitle: "The Codex harness could not complete the bounded task",
     });

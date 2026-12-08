@@ -1725,6 +1725,7 @@ async function executeClaudeHarness(
       commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CLAUDE_HARNESS",
+      requireChanges: repair === undefined,
       secrets: patchSecrets,
       faultTitle: "The Claude Code harness could not complete the bounded task",
     });

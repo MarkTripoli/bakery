@@ -33,7 +33,7 @@ import { workerActionOutputSchema } from "../../packages/contracts/src/contracts
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
-import { prepareScratchRepository } from "../helpers/harness.ts";
+import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
 import {
@@ -120,7 +120,8 @@ async function fakePi(
     | "overflow"
     | "large"
     | "reference"
-    | "secret" = "complete",
+    | "secret"
+    | "no-change" = "complete",
 ): Promise<
   { executable: string; argsPath: string; envPath: string; promptPath: string }
 > {
@@ -172,6 +173,9 @@ while IFS= read -r line; do
       printf '%s\\n' '{"id":"'"$id"'","type":"response","command":"get_state","success":true,"data":{"sessionId":"${SESSION_ID}","sessionFile":"session.jsonl","model":{"provider":"fake-provider","id":"fake-model"}}}'
       ;;
     *'"type":"prompt"'*)
+      if [ '${mode}' != 'no-change' ] && [ '${mode}' != 'parse' ] && [ '${mode}' != 'overflow' ]; then
+        printf 'changed\\n' >> "$PWD/notes.txt"
+      fi
       if [ '${mode}' = 'control' ]; then
         case "$line" in
           *'"streamingBehavior":"steer"'*)
@@ -237,6 +241,22 @@ done
   await chmod(executable, 0o755);
   return { executable, argsPath, envPath, promptPath };
 }
+
+test("Pi rejects a successful run that makes no repository changes", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-no-changes-");
+  const fake = await fakePi(scratch.dir, "no-change");
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  assertEquals(
+    (outcome.fault as Record<string, unknown>).code,
+    "PI_HARNESS_NO_CHANGES",
+  );
+});
 
 function executorFor(
   worktree: string,
@@ -572,6 +592,11 @@ test("Pi resumes a retained session and refuses a tampered checkpoint", async ()
     input: resumeInput,
     currentCheckpoints: [checkpoint],
   } as JobAssignment;
+  await gitText(worktree.dir, [
+    "reset",
+    "--hard",
+    String(checkpoint.worktreeRevision),
+  ]);
   const resumed = await executor.execute(
     resumedAssignment,
     new AbortController().signal,
@@ -594,6 +619,11 @@ test("Pi resumes a retained session and refuses a tampered checkpoint", async ()
     retainedSession,
     `{"type":"session","id":"${SESSION_ID}"}\ntampered\n`,
   );
+  await gitText(worktree.dir, [
+    "reset",
+    "--hard",
+    String(checkpoint.worktreeRevision),
+  ]);
   const tamperedAssignment = {
     ...resumedAssignment,
     attemptId: crypto.randomUUID(),
