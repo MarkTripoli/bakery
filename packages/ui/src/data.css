@@ -1518,7 +1518,14 @@
   min-inline-size: 0;
 }
 .ui-access-card {
-  hyphens: auto;
+  box-sizing: border-box;
+  container: ui-access-card / inline-size;
+  inline-size: 100%;
+}
+@container ui-access-card (max-width: 200px) {
+  .ui-access-card > * {
+    hyphens: auto;
+  }
 }
 .ui-access-card__title,
 .ui-access-card__description,

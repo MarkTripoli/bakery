@@ -36,7 +36,15 @@
 }
 
 .ui-question-card {
-  hyphens: auto;
+  box-sizing: border-box;
+  container: ui-question-card / inline-size;
+  inline-size: 100%;
+}
+
+@container ui-question-card (max-width: 200px) {
+  .ui-question-card > * {
+    hyphens: auto;
+  }
 }
 
 .ui-question-card header > *,
@@ -2967,7 +2975,8 @@ button.ui-activity-line__row:hover {
 }
 
 .ui-access-offer {
-  hyphens: auto;
+  container: ui-access-offer / inline-size;
+  inline-size: 100%;
   align-items: flex-start;
   background: var(--bg-amber-soft);
   border-radius: var(--radius-md);
@@ -2977,6 +2986,11 @@ button.ui-activity-line__row:hover {
   gap: var(--space-2);
   min-inline-size: 0;
   padding: var(--space-3);
+}
+@container ui-access-offer (max-width: 200px) {
+  .ui-access-offer > * {
+    hyphens: auto;
+  }
 }
 .ui-access-offer__question {
   color: var(--ink-primary);

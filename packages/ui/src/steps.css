@@ -5,7 +5,6 @@
   color: var(--ink-primary);
   container: ui-step-list / inline-size;
   font: var(--text-body);
-  hyphens: auto;
   inline-size: 100%;
   list-style: none;
   margin: var(--space-0);
@@ -169,6 +168,10 @@
 }
 
 @container ui-step-list (max-width: 200px) {
+  .ui-step-list > * {
+    hyphens: auto;
+  }
+
   .ui-step-item {
     grid-template-columns: minmax(0, 1fr);
   }
