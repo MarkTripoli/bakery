@@ -1,0 +1,155 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PNPM_VERSION: 12.23.0
+  WORKER_PROTOCOL: "2"
+  WORKER_STATE_FORMAT: "1"
+  MANIFEST_VALID_DAYS: "90"
+
+jobs:
+  build:
+    name: release / build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.release.outputs.release }}
+      sha256: ${{ steps.files.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Require the tagged commit on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "The tagged commit $GITHUB_SHA is not on main." >&2
+            exit 1
+          fi
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+      - name: Read the release from the tag
+        id: release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          release="${TAG#v}"
+          if ! [[ "$release" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[0-9A-Za-z.-]{1,32})?$ ]]; then
+            echo "Tag $TAG is not v<exact release>." >&2
+            exit 1
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+      - name: Bake the release origin and trust root into the bootstrap
+        env:
+          RELEASE: ${{ steps.release.outputs.release }}
+          RELEASE_MANIFEST_PUBLIC_KEY: ${{ vars.RELEASE_MANIFEST_PUBLIC_KEY }}
+        run: >-
+          node --experimental-transform-types --no-warnings
+          packages/worker-bootstrap/scripts/write-release-config.ts
+          --release "$RELEASE"
+          --repository "$GITHUB_REPOSITORY"
+          --protocol "$WORKER_PROTOCOL"
+          --state-format "$WORKER_STATE_FORMAT"
+      - name: Build the bootstrap
+        env:
+          RELEASE: ${{ steps.release.outputs.release }}
+        run: >-
+          pnpm exec esbuild packages/worker-bootstrap/src/bin.ts
+          --bundle --platform=node --format=esm --target=node22 --legal-comments=none
+          '--banner:js=#!/usr/bin/env node'
+          --outfile="dist/bakery-worker-bootstrap-$RELEASE.mjs"
+      - name: Build the worker for linux
+        env:
+          RELEASE: ${{ steps.release.outputs.release }}
+        run: |
+          node --experimental-transform-types --no-warnings \
+            packages/worker-bootstrap/scripts/build-worker-release.ts \
+            --release "$RELEASE" \
+            --out "dist/bakery-worker-$RELEASE-linux-x64"
+          cp "dist/bakery-worker-$RELEASE-linux-x64" "dist/bakery-worker-$RELEASE-linux-arm64"
+      - name: Digest the built files
+        id: files
+        working-directory: dist
+        run: echo "sha256=$(sha256sum -- * | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: dist
+          key: release-${{ github.run_id }}-${{ steps.files.outputs.sha256 }}
+
+  release:
+    name: release / sign and publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions }
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: dist
+          key: release-${{ github.run_id }}-${{ needs.build.outputs.sha256 }}
+          fail-on-cache-miss: true
+      - name: Check the files are the ones the build job made
+        working-directory: dist
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+        run: |
+          actual=$(sha256sum -- * | sha256sum | cut -d ' ' -f 1)
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "The restored files differ from the built files." >&2
+            exit 1
+          fi
+      - name: Sign the release manifest
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
+          RELEASE: ${{ needs.build.outputs.release }}
+          RELEASE_MANIFEST_PUBLIC_KEY: ${{ vars.RELEASE_MANIFEST_PUBLIC_KEY }}
+          RELEASE_MANIFEST_SIGNING_KEY: ${{ secrets.RELEASE_MANIFEST_SIGNING_KEY }}
+        run: >-
+          node --experimental-transform-types --no-warnings
+          packages/worker-bootstrap/scripts/sign-release-manifest.ts
+          --release "$RELEASE"
+          --target linux-x64
+          --artifact "dist/bakery-worker-$RELEASE-linux-x64"
+          --target linux-arm64
+          --artifact "dist/bakery-worker-$RELEASE-linux-arm64"
+          --protocol-min "$WORKER_PROTOCOL"
+          --protocol-max "$WORKER_PROTOCOL"
+          --state-format "$WORKER_STATE_FORMAT"
+          --valid-days "$MANIFEST_VALID_DAYS"
+          --out dist/manifest.json
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/*
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          channel=()
+          if [[ "$TAG" == *-* ]]; then channel+=(--prerelease); fi
+          gh release create "$TAG" dist/* "${channel[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes "Signed worker release $TAG. Verify provenance with: gh attestation verify <file> --repo $GITHUB_REPOSITORY"

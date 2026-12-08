@@ -137,13 +137,6 @@ export function environmentFileText(spec: ServiceSpec): string {
   ).join("\n") + "\n";
 }
 
-/**
- * The Linux unit: a dedicated unprivileged account, the settings from an
- * owner-only file, no new privileges, a private umask, and the process tree
- * (supervisor and workers) kept in the service's own control group so a stop
- * or a crash cleans up everything. It mirrors `infra/production`'s unit for the
- * installed native worker.
- */
 export function renderSystemdUnit(spec: ServiceSpec): string {
   checked(spec, true);
   return [
@@ -160,6 +153,7 @@ export function renderSystemdUnit(spec: ServiceSpec): string {
     `WorkingDirectory=${spec.root}`,
     "Restart=on-failure",
     "RestartSec=3",
+    "RestartPreventExitStatus=65 69 73 78",
     "TimeoutStopSec=45",
     "KillMode=mixed",
     "Delegate=memory pids",
@@ -241,15 +235,10 @@ export type SystemChange = Readonly<{
   file?: Readonly<{ path: string; mode: string; owner: string }>;
 }>;
 
-/**
- * Every change installing the Linux service would make, in order, and who makes
- * it. The narrow privilege step is the account, the unit and the service; the
- * root and the settings belong to the service account, so the verified worker
- * and its secrets are never owned by the administrator or world-readable. The
- * setup code is typed or read by the service account (pairing), never by
- * a command line here.
- */
-export function planLinuxService(spec: ServiceSpec): readonly SystemChange[] {
+export function planLinuxService(
+  spec: ServiceSpec,
+  release = "<release>",
+): readonly SystemChange[] {
   checked(spec, true);
   return [
     {
@@ -286,12 +275,15 @@ export function planLinuxService(spec: ServiceSpec): readonly SystemChange[] {
     {
       actor: "service-account",
       description:
-        `Pair the worker installed in the root with your organization, as ${spec.account} (never as root). The setup command stops with a message if no worker is installed there yet.`,
+        `Install the release in the root and pair it with your organization, as ${spec.account} (never as root), with the bootstrap file from the release page.`,
       command: [
-        "bakery-worker",
+        "node",
+        `bakery-worker-bootstrap-${release}.mjs`,
         "setup",
         "--server",
         "<your Bakery address>",
+        "--release",
+        release,
         "--root",
         spec.root,
       ],

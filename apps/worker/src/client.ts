@@ -473,7 +473,7 @@ function requireOutputBinding(
 const MAX_RESPONSE_BYTES = 1_048_576;
 const MAX_CONTEXT_RESPONSE_BYTES = 48 * 1_048_576;
 const MAX_SKILL_FILE_BYTES = 10 * 1024 * 1024;
-const WORKER_PROTOCOL_VERSION = 2;
+export const WORKER_PROTOCOL_VERSION = 2;
 const TERMINAL_EVENT_TYPES: Record<string, true> = {
   "job.succeeded": true,
   "job.failed": true,

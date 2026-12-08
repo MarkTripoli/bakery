@@ -17,7 +17,10 @@ import {
 } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import process from "node:process";
-import { GIT_EXECUTABLE } from "./git-executable.ts";
+import {
+  NATIVE_RUNTIME_DEPENDENCY_TOOL,
+  NATIVE_RUNTIME_TOOL_EXECUTABLES,
+} from "../../../packages/contracts/src/native-runtime-tools.ts";
 import type {
   JobAssignment,
   JsonValue,
@@ -431,13 +434,6 @@ function nativeEvalArgs(body: string): string[] {
 }
 
 const NATIVE_SANDBOX_EXECUTABLE = "/usr/bin/bwrap";
-const NATIVE_RUNTIME_DEPENDENCY_TOOL = "/usr/bin/ldd";
-const NATIVE_RUNTIME_TOOL_EXECUTABLES = [
-  "/bin/sh",
-  GIT_EXECUTABLE,
-  "/usr/bin/node",
-  "/usr/bin/true",
-] as const;
 const NATIVE_SANDBOX_LINKS = ["/bin", "/lib", "/lib64"] as const;
 const NATIVE_SANDBOX_BASE_ARGS = [
   "--unshare-user",

@@ -365,14 +365,14 @@ The existing native bootstrap remains the cgroup owner and watcher. It consumes 
 This primitive does not define a new network or provider policy. Existing egress policy remains in force; Codex traffic and authenticated provider boundaries remain owned by their respective runtime work.
 
 ```text
-Proposed CLI UX (binary and commands still to build):
-  bakery-worker pair --server https://bakery.example
+Proposed CLI UX (run with the release bootstrap file):
+  node bakery-worker-bootstrap-<release>.mjs pair --server https://bakery.example
     Organization: selected by the enrollment token
     Enrollment token: [hidden interactive input]
     Paired: worker identity + capability check results
-  bakery-worker status
+  node bakery-worker-bootstrap-<release>.mjs status
     Connection, last acknowledgment, active attempts, toolchain problems
-  bakery-worker drain
+  node bakery-worker-bootstrap-<release>.mjs drain
     Stop claims, preserve checkpoints, finish bounded shutdown
 ```
 

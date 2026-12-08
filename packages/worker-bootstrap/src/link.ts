@@ -1,4 +1,6 @@
+import { join } from "node:path";
 import { BootstrapError } from "./errors.ts";
+import { LINUX_SERVICE } from "./service.ts";
 import {
   forgetLink,
   hasUnsafeCharacter,
@@ -474,7 +476,11 @@ async function linkWithCode(
     }
   }
   io.write(
-    "The service started, but Bakery has not seen this machine yet. Check it with: bakery-worker status\n",
+    `The service started, but Bakery has not seen this machine yet. ${
+      os === "linux"
+        ? `Check it with: systemctl status ${LINUX_SERVICE}`
+        : `Its log is in ${join(command.root, "worker.log")}`
+    }\n`,
   );
   return 1;
 }

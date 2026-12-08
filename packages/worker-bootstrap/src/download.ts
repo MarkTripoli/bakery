@@ -40,6 +40,14 @@ const DEFAULT_REDIRECTS = 3;
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_IDLE_MS = 30_000;
 const PATH = /^\/[A-Za-z0-9._/-]{1,300}$/;
+export const GITHUB_ORIGIN = "https://github.com";
+const GITHUB_ASSET_HOSTS: readonly string[] = [
+  "release-assets.githubusercontent.com",
+  "objects.githubusercontent.com",
+];
+const GITHUB_RELEASE_PATH =
+  /^\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/releases\/download\/v[0-9A-Za-z.-]{1,64}\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const MAX_ASSET_URL_CHARS = 4096;
 
 function releaseOrigin(input: string): string {
   let url: URL;
@@ -59,11 +67,47 @@ function releaseOrigin(input: string): string {
   return url.origin;
 }
 
-function releasePath(path: string): string {
-  if (!PATH.test(path) || path.includes("..") || path.includes("//")) {
+function isReleasePath(origin: string, path: string): boolean {
+  return PATH.test(path) && !path.includes("..") && !path.includes("//") &&
+    (origin !== GITHUB_ORIGIN || GITHUB_RELEASE_PATH.test(path));
+}
+
+function releasePath(origin: string, path: string): string {
+  if (!isReleasePath(origin, path)) {
     throw new BootstrapError("DOWNLOAD_PATH_INVALID");
   }
   return path;
+}
+
+function isGitHubAsset(origin: string, next: URL): boolean {
+  return origin === GITHUB_ORIGIN && next.protocol === "https:" &&
+    GITHUB_ASSET_HOSTS.includes(next.hostname) && next.port === "" &&
+    next.username === "" && next.password === "" && next.hash === "" &&
+    PATH.test(next.pathname) && !next.pathname.includes("..") &&
+    next.href.length <= MAX_ASSET_URL_CHARS;
+}
+
+function redirectTarget(
+  origin: string,
+  location: string | null,
+  from: string,
+): string {
+  if (location === null || location === "" || location.includes("..")) {
+    throw new BootstrapError("DOWNLOAD_REDIRECT_REFUSED");
+  }
+  let next: URL;
+  try {
+    next = new URL(location, from);
+  } catch {
+    throw new BootstrapError("DOWNLOAD_REDIRECT_REFUSED");
+  }
+  if (isGitHubAsset(origin, next)) return next.href;
+  if (
+    next.origin !== origin || next.username !== "" || next.password !== "" ||
+    next.search !== "" || next.hash !== "" ||
+    !isReleasePath(origin, next.pathname)
+  ) throw new BootstrapError("DOWNLOAD_REDIRECT_REFUSED");
+  return `${origin}${next.pathname}`;
 }
 
 async function readWithin(
@@ -86,17 +130,11 @@ async function readWithin(
   }
 }
 
-/**
- * Prepares a download of one file from the fixed origin. Nothing is requested
- * until the returned function is called and its iterable is read; the request
- * carries no credentials, asks for no encoding, and follows no redirect off the
- * origin.
- */
 export function boundedDownload(
   options: DownloadOptions,
 ): () => AsyncIterable<Uint8Array> {
   const origin = releaseOrigin(options.origin);
-  const path = releasePath(options.path);
+  const path = releasePath(origin, options.path);
   if (
     !Number.isInteger(options.expectedBytes) || options.expectedBytes < 0
   ) throw new BootstrapError("ARTIFACT_SIZE_MISMATCH");
@@ -130,21 +168,7 @@ export function boundedDownload(
         }
         if (answer.status >= 300 && answer.status < 400) {
           await answer.body?.cancel().catch(() => undefined);
-          const location = answer.headers.get("location");
-          let next: URL;
-          try {
-            next = new URL(location ?? "", url);
-          } catch {
-            throw new BootstrapError("DOWNLOAD_REDIRECT_REFUSED");
-          }
-          if (
-            location === null || location === "" || location.includes("..") ||
-            next.origin !== origin ||
-            next.username !== "" ||
-            next.password !== "" || next.search !== "" || next.hash !== "" ||
-            !PATH.test(next.pathname) || next.pathname.includes("..")
-          ) throw new BootstrapError("DOWNLOAD_REDIRECT_REFUSED");
-          url = `${origin}${next.pathname}`;
+          url = redirectTarget(origin, answer.headers.get("location"), url);
           continue;
         }
         response = answer;
