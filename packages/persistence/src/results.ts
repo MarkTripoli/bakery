@@ -3,7 +3,10 @@ import type { PgTransactionClient } from "./postgres.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { appendAttemptEvent } from "./event-journal.ts";
 import type { AttemptRow, RequestMetadata } from "./types.ts";
-import { IDEMPOTENCY_REPLAY_TTL_SECONDS } from "./constants.ts";
+import {
+  IDEMPOTENCY_REPLAY_TTL_SECONDS,
+  SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS,
+} from "./constants.ts";
 import { endSessionsOfEndedSteps } from "./agent-sessions.ts";
 
 type FinishedAttempt = Pick<AttemptRow, "organizationId" | "id" | "jobId">;
@@ -186,9 +189,29 @@ export function createResultsRepository(
         ],
       );
       const row = renewed.rows[0];
-      return row
-        ? { leaseExpiresAt: row.lease_expires_at, serverTime: row.server_time }
-        : undefined;
+      if (!row) return undefined;
+      await transaction.query(
+        `update bakery.session_operation_credentials
+         set expires_at = least(
+           $2::timestamptz,
+           created_at + ($6::integer * interval '1 second')
+         )
+         where organization_id = $1 and attempt_id = $3
+           and fence = $4 and lease_token_hash = $5
+           and revoked_at is null and expires_at > clock_timestamp()`,
+        [
+          options.organizationId,
+          row.lease_expires_at,
+          options.attemptId,
+          options.fence,
+          options.leaseTokenHash,
+          SESSION_CREDENTIAL_MAX_LIFETIME_SECONDS,
+        ],
+      );
+      return {
+        leaseExpiresAt: row.lease_expires_at,
+        serverTime: row.server_time,
+      };
     },
     async saveRenewalReplay(options) {
       await transaction.query(

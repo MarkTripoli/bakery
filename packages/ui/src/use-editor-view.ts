@@ -10,6 +10,7 @@ export type EditorViewOptions = {
   readonly ariaLabel: string;
   readonly initialText: string;
   readonly readOnly: boolean;
+  readonly wrap?: boolean;
   readonly placeholder?: string;
   readonly extensions?: readonly Extension[];
   readonly markedLines?: readonly number[];
@@ -21,6 +22,8 @@ export function useEditorView(options: EditorViewOptions) {
   const view = useRef<EditorView | null>(null);
   const access = useRef(new Compartment());
   const marks = useRef(new Compartment());
+  const wrapping = useRef(new Compartment());
+  const wrap = options.wrap ?? true;
   const marked = (options.markedLines ?? []).join(",");
   const mount = useRef(options);
   mount.current = options;
@@ -39,7 +42,9 @@ export function useEditorView(options: EditorViewOptions) {
       state: EditorState.create({
         doc: initialText,
         extensions: [
-          EditorView.lineWrapping,
+          wrapping.current.of(
+            mount.current.wrap === false ? [] : EditorView.lineWrapping,
+          ),
           EditorView.contentAttributes.of({
             "aria-label": ariaLabel,
             "aria-multiline": "true",
@@ -65,6 +70,14 @@ export function useEditorView(options: EditorViewOptions) {
       effects: access.current.reconfigure(accessExtension(options.readOnly)),
     });
   }, [options.readOnly]);
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: wrapping.current.reconfigure(
+        wrap ? EditorView.lineWrapping : [],
+      ),
+    });
+  }, [wrap]);
 
   useEffect(() => {
     view.current?.dispatch({

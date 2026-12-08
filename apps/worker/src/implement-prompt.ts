@@ -1,6 +1,5 @@
 import { DocumentPhaseSchema } from "../../../packages/contracts/src/artifact-kinds.ts";
-
-const INSTRUCTIONS_MAX = 4_000;
+import { boundImplementInstructions } from "../../../packages/contracts/src/implement-instructions.ts";
 
 function phaseScope(value: unknown): string | undefined {
   const phase = DocumentPhaseSchema.safeParse(value);
@@ -37,8 +36,9 @@ export function implementPrompt(
 ): string {
   const scoped = implementGoal(planArtifact, input);
   const instructions = input?.instructions;
-  return typeof instructions === "string" && instructions.length > 0 &&
-      instructions.length <= INSTRUCTIONS_MAX
-    ? `${scoped}\n\nTask instructions:\n${instructions}`
+  return typeof instructions === "string" && instructions.length > 0
+    ? `${scoped}\n\nTask instructions:\n${
+      boundImplementInstructions(instructions)
+    }`
     : scoped;
 }

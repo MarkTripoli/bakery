@@ -71,6 +71,29 @@ test("the codex harness time limit accepts the exact bounds and rejects non-inte
   }
 });
 
+test("every coding harness defaults to 30 minutes and its variable overrides it", () => {
+  const env = Object.fromEntries(
+    ["CLAUDE", "CODEX", "PI"].flatMap((prefix) => [
+      [`BAKERY_${prefix}_HARNESS`, "1"],
+      [`BAKERY_${prefix}_HARNESS_REPOSITORY`, "/tmp/bakery-repo"],
+    ]),
+  );
+  assertEquals(
+    readWorkerConfig({ ...base, ...env }).codingHarnesses?.map((harness) =>
+      harness.timeLimitMs
+    ),
+    [1_800_000, 1_800_000, 1_800_000],
+  );
+  assertEquals(
+    readWorkerConfig({
+      ...base,
+      ...env,
+      BAKERY_PI_HARNESS_TIME_LIMIT_MS: "5000",
+    }).codingHarnesses?.map((harness) => harness.timeLimitMs),
+    [1_800_000, 1_800_000, 5_000],
+  );
+});
+
 test("Codex permissions include helper files beside PATH and configured symlink executables", () => {
   const root = mkdtempSync(join(tmpdir(), "worker-codex-paths-"));
   try {
