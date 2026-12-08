@@ -105,9 +105,8 @@ test.describe("protected artifact retrieval", () => {
       await expect(detailsToggle).toHaveAttribute("aria-expanded", "true");
       await expect(page.getByTestId("artifact-retrieval-details"))
         .toBeVisible();
-      await expect(
-        page.getByText(new RegExp(organizationId.replaceAll("-", "[-]"))),
-      ).toBeVisible();
+      await expect(page.getByTestId("artifact-retrieval-metadata"))
+        .toContainText(artifactId);
       await expect(page.getByTestId("artifact-retrieval-provenance"))
         .toContainText(
           sha256,
