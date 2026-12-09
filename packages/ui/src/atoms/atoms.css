@@ -531,6 +531,24 @@
   inline-size: 100%;
 }
 
+.ui-preview-frame {
+  background: var(--card);
+  block-size: 100%;
+  display: block;
+  inline-size: 100%;
+  min-block-size: 60dvh;
+  overflow: hidden;
+}
+.ui-preview-frame__page {
+  background: var(--card);
+  block-size: 100%;
+  border: var(--border-none);
+  display: block;
+  inline-size: 100%;
+  margin-inline: auto;
+  transform-origin: top center;
+}
+
 /* A row whose buttons keep full touch targets wherever it is placed. */
 .ui-inline[data-touch-targets="coarse"] {
   --target-min: var(--target-coarse);

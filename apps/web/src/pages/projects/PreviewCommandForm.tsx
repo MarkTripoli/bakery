@@ -1,9 +1,11 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type {
   RepositoryPreviewCommandResponse,
   RepositoryResponse,
 } from "../../api/client.ts";
+import { focusAfterPaint } from "../../app/focus.ts";
+import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   commandProblem,
@@ -24,6 +26,7 @@ export type PreviewCommandFormProps = Readonly<{
   onSaved: () => void;
   onCancel: () => void;
   onReload: () => Promise<RepositoryPreviewCommandResponse | undefined>;
+  focusPort?: boolean;
 }>;
 
 export function PreviewCommandForm(
@@ -34,9 +37,11 @@ export function PreviewCommandForm(
     onSaved,
     onCancel,
     onReload,
+    focusPort = false,
   }: PreviewCommandFormProps,
 ) {
   const { translate } = useI18n();
+  const phone = useShellViewport() === "phone";
   const id = useId();
   const commandId = `${id}-command`;
   const portId = `${id}-port`;
@@ -44,6 +49,9 @@ export function PreviewCommandForm(
   const [current, setCurrent] = useState(saved);
   const [draft, setDraft] = useState<PreviewCommandDraft>(() => draftOf(saved));
   const [submitted, setSubmitted] = useState(false);
+  useEffect(() => {
+    if (focusPort) focusAfterPaint(() => document.getElementById(portId));
+  }, [focusPort, portId]);
 
   const problem = writes.refusal ??
     commandProblem(draft.command, current.defaultCommand);
@@ -149,7 +157,7 @@ export function PreviewCommandForm(
           summary={translate(
             "projects.repository.preview.form.advanced" as never,
           )}
-          defaultOpen={draft.port !== ""}
+          defaultOpen={focusPort || (draft.port !== "" && !phone)}
         >
           <UI.Field
             label={translate(
