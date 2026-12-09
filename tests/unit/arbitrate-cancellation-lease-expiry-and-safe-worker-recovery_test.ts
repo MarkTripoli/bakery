@@ -567,13 +567,34 @@ const AMBIGUOUS_PUBLICATION_SCENARIOS: ReadonlyArray<{
       protocolResponse(JSON.parse(ackResponseText(init)), { status: 201 }),
   },
   {
+    name: "413 with bad content-length",
+    code: "WORKER_RESPONSE_LENGTH_INVALID",
+    fetcher: () =>
+      protocolResponse({ code: "TOO_BIG" }, {
+        status: 413,
+        headers: { "cache-control": "no-store", "content-length": "abc" },
+      }),
+  },
+];
+
+const SERVER_FAILURE_PUBLICATION_SCENARIOS: ReadonlyArray<{
+  name: string;
+  fetcher: () => Response;
+}> = [
+  {
     name: "proxy 503 without protocol header",
-    code: "WORKER_PROTOCOL_UNSUPPORTED",
     fetcher: () => Response.json({ code: "UPSTREAM" }, { status: 503 }),
   },
   {
+    name: "500 INTERNAL marked not retryable",
+    fetcher: () =>
+      protocolResponse({ code: "INTERNAL", retryable: false }, {
+        status: 500,
+        headers: { "cache-control": "no-store" },
+      }),
+  },
+  {
     name: "502 with erroring body stream",
-    code: "WORKER_RESPONSE_BODY_INVALID",
     fetcher: () =>
       new Response(
         new ReadableStream({
@@ -590,16 +611,57 @@ const AMBIGUOUS_PUBLICATION_SCENARIOS: ReadonlyArray<{
         },
       ),
   },
-  {
-    name: "413 with bad content-length",
-    code: "WORKER_RESPONSE_LENGTH_INVALID",
-    fetcher: () =>
-      protocolResponse({ code: "TOO_BIG" }, {
-        status: 413,
-        headers: { "cache-control": "no-store", "content-length": "abc" },
-      }),
-  },
 ];
+
+test("result publication outlasts server failures and keeps the journal until accepted", async () => {
+  for (const scenario of SERVER_FAILURE_PUBLICATION_SCENARIOS) {
+    let posts = 0;
+    const fixture = await createPublicationFailureFixture({
+      executionSettled: true,
+      client: new WorkerApiClient({
+        baseUrl: "http://127.0.0.1:8788",
+        credential: "credential",
+        logger: () => undefined,
+        fetcher: (_input, init) => {
+          posts += 1;
+          return Promise.resolve(
+            posts <= 2 ? scenario.fetcher() : ackResponse(init),
+          );
+        },
+      }),
+    });
+    try {
+      let fatalReason: string | undefined;
+      let sleeps = 0;
+      let sleepsWithJournal = 0;
+      fixture.state.sleep = () => {
+        sleeps += 1;
+        const held = fixture.spool.attemptIds().length > 0;
+        if (held) sleepsWithJournal += 1;
+        if (!held || sleeps > 10) fixture.state.stopping = true;
+        return Promise.resolve();
+      };
+      await runFlushLoop(
+        fixture.state,
+        (signal) =>
+          flushOnce(
+            fixture.state,
+            signal,
+            (reason) => fatalReason = reason,
+          ),
+        (reason) => fatalReason = reason,
+      );
+      assertEquals(fatalReason, undefined, scenario.name);
+      assertEquals(posts, 3, scenario.name);
+      assertEquals(sleepsWithJournal, 2, scenario.name);
+      assertEquals(fixture.spool.attemptIds(), [], scenario.name);
+    } finally {
+      await rm(fixture.directory, { recursive: true }).catch(
+        () => undefined,
+      );
+    }
+  }
+});
 
 function ackResponseText(init?: RequestInit): string {
   return JSON.stringify(ackPayload(init));

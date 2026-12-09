@@ -389,6 +389,7 @@ test("an attempt outlives four minutes without a reachable server", async (t) =>
     t.mock.method(performance, "now", () => clock);
     const recoversAt = clock + 240_000;
     let renewedAt: number | undefined;
+    let deadlineAfterRenewal: number | undefined;
     const delays: number[] = [];
     const ref: { current?: Awaited<ReturnType<typeof renewalFixture>> } = {};
     const fixture = await renewalFixture(directory, {
@@ -396,12 +397,16 @@ test("an attempt outlives four minutes without a reachable server", async (t) =>
       heartbeatIntervalMs: 15_000,
       onSleep: (delay) => {
         delays.push(delay);
-        clock += delay;
+        if (renewedAt === undefined) {
+          clock += delay;
+          return;
+        }
+        deadlineAfterRenewal = ref.current?.active.leaseDeadline;
+        ref.current?.active.renewalController.abort();
       },
       fetcher: () => {
         if (clock < recoversAt) return internalResponse();
         renewedAt = clock;
-        queueMicrotask(() => ref.current?.active.renewalController.abort());
         const serverTime = new Date();
         return protocolResponse({
           attemptId: fixture.assignment.attemptId,
@@ -415,6 +420,7 @@ test("an attempt outlives four minutes without a reachable server", async (t) =>
       },
     });
     ref.current = fixture;
+    const initialDeadline = fixture.active.leaseDeadline;
     const released: string[] = [];
     await runLeaseRenewalLoop(fixture.state, fixture.active, {
       releaseAttempt: (_attemptId, reason) => {
@@ -427,6 +433,8 @@ test("an attempt outlives four minutes without a reachable server", async (t) =>
     assertEquals(released, []);
     assert(renewedAt !== undefined);
     assert(renewedAt - recoversAt <= 15_000);
+    assert(deadlineAfterRenewal !== undefined);
+    assert(deadlineAfterRenewal > initialDeadline);
     assert(Math.max(...delays) <= 15_000);
   });
 });

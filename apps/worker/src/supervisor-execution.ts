@@ -28,6 +28,7 @@ import {
   errorFault,
   isAlreadyTerminal,
   isLeaseLoss,
+  isTransientControlPlaneFailure,
   leaseValid,
   nowIso,
   outcomeResult,
@@ -88,11 +89,6 @@ class FlushAttemptError extends Error {
   }
 }
 
-/**
- * A protocol-valid 4xx problem is a definitive refusal. A local
- * response-validation failure, header-less proxy response or unreadable body
- * is ambiguous, so the journal is kept and the worker fails fatal for replay.
- */
 function isServerPublicationRejection(
   error: unknown,
 ): error is WorkerRequestError {
@@ -669,7 +665,7 @@ async function confirmTerminationCleanup(
     return "confirmed";
   } catch (error) {
     if (error instanceof WorkerRequestError) {
-      const permanent = !error.retryable;
+      const permanent = !isTransientControlPlaneFailure(error);
       logTerminationEvent(
         permanent
           ? "termination_cleanup_permanent_conflict"
@@ -1291,20 +1287,15 @@ export async function runFlushLoop(
       await flushOnce(state.lifecycleController.signal);
     } catch (error) {
       if (state.stopping) return;
-      const requestError = error instanceof FlushAttemptError &&
-          error.original instanceof WorkerRequestError
-        ? error.original
-        : error instanceof WorkerRequestError
-        ? error
-        : undefined;
-      if (requestError?.retryable) {
+      const cause = unwrapFlushAttemptError(error);
+      if (isTransientControlPlaneFailure(cause)) {
         await state.sleep(
           Math.min(250, state.config.claimBackoffBaseMs),
           state.lifecycleController.signal,
         );
         continue;
       }
-      if (requestError && isServerPublicationRejection(requestError)) {
+      if (isServerPublicationRejection(cause)) {
         const attemptId = error instanceof FlushAttemptError
           ? error.attemptId
           : undefined;
@@ -1312,12 +1303,12 @@ export async function runFlushLoop(
           await retireFailedPublication(
             state,
             attemptId,
-            requestError,
+            cause,
             failFatal,
             reportFault,
           );
         } else {
-          reportFault?.(requestError);
+          reportFault?.(cause);
         }
         continue;
       }

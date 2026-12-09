@@ -394,14 +394,6 @@ export function isLeaseLoss(error: unknown): error is WorkerRequestError {
     LEASE_LOSS_CODES[error.code] === true;
 }
 
-/**
- * Transient control-plane failure: a retryable error, or any 5xx (including a
- * 500 INTERNAL from a server that is recovering from a database outage, which
- * the contracts table marks non-retryable). Heartbeat, claim and lease renewal
- * all carry idempotency keys and the server rolls a failed transaction back, so
- * retrying a 5xx cannot apply anything twice. 4xx failures (LEASE_FENCED, auth,
- * malformed, protocol) are never transient.
- */
 export function isTransientControlPlaneFailure(
   error: unknown,
 ): error is WorkerRequestError {

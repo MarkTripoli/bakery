@@ -2,7 +2,9 @@ import type {
   PgDatabase,
   PgTransactionClient,
 } from "../../../platform/database.ts";
+import { WORKER_OFFLINE_AFTER_SECONDS } from "@bakery/persistence";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
+import { machineHeardSql } from "@bakery/persistence/machine-readiness";
 import { sha256Hex } from "../../../platform/canonical-json.ts";
 import {
   type CursorBinding,
@@ -62,13 +64,10 @@ type PreviewRow = {
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 const iso = (column: string) => `to_char(${column} at time zone 'UTC', ${ISO})`;
 
-/**
- * What a preview is NOW, decided on every read from the preview row and the
- * attempt that registered it, so a dead preview is never shown as running and
- * nothing depends on a sweep having run. A person's stop wins, then the time
- * limit, then the run being cancelled, a newer attempt, the machine's lease,
- * and the attempt having ended.
- */
+const MACHINE_LOST = `a.lease_expires_at <= now() or not ${
+  machineHeardSql("h")
+}`;
+
 export const STATE = `
   case
     when p.status in ('stopped', 'expired') then p.status
@@ -76,7 +75,7 @@ export const STATE = `
     when a.status = 'canceled' or j.cancel_requested_at is not null
       or a.fence <> j.current_fence
       or a.status in ('lost', 'completed', 'failed', 'quarantined')
-      or a.lease_expires_at <= now() then 'stopped'
+      or ${MACHINE_LOST} then 'stopped'
     else p.status
   end`;
 
@@ -88,7 +87,7 @@ const STOP_REASON = `
       then 'run_cancelled'
     when a.fence <> j.current_fence then 'replaced'
     when a.status in ('completed', 'failed') then 'run_ended'
-    when a.status in ('lost', 'quarantined') or a.lease_expires_at <= now()
+    when a.status in ('lost', 'quarantined') or ${MACHINE_LOST}
       then 'machine_lost'
     else null
   end`;
@@ -101,8 +100,12 @@ const STOPPED_AT = `
       then coalesce(j.cancel_requested_at, a.ended_at, p.updated_at)
     when a.fence <> j.current_fence then p.updated_at
     when a.status in ('completed', 'failed') then coalesce(a.ended_at, p.updated_at)
-    when a.status in ('lost', 'quarantined') or a.lease_expires_at <= now()
-      then coalesce(a.ended_at, a.lease_expires_at)
+    when a.status in ('lost', 'quarantined') or ${MACHINE_LOST}
+      then coalesce(a.ended_at, least(
+        a.lease_expires_at,
+        h.last_heartbeat_at
+          + make_interval(secs => ${WORKER_OFFLINE_AFTER_SECONDS})
+      ))
     else null
   end`;
 
@@ -124,6 +127,8 @@ export const PREVIEW_FROM = `
     on a.organization_id = p.organization_id and a.id = p.attempt_id
   join bakery.jobs j
     on j.organization_id = a.organization_id and j.id = a.job_id
+  join bakery.worker_hosts h
+    on h.organization_id = a.organization_id and h.id = a.worker_host_id
   left join bakery.principals who on who.id = p.stopped_by`;
 
 function toPreview(row: PreviewRow): PreviewView {
@@ -374,6 +379,24 @@ export type StopOutcome =
   | { kind: "stopped" | "already"; preview: PreviewView }
   | { kind: "missing" };
 
+async function mayComeBack(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  previewId: string,
+): Promise<boolean> {
+  const result = await transaction.query(
+    `select 1 ${PREVIEW_FROM}
+      where p.organization_id = $1 and p.id = $2
+        and p.status in ('starting', 'ready') and p.expires_at > now()
+        and j.cancel_requested_at is null and a.fence = j.current_fence
+        and a.status not in
+          ('canceled', 'lost', 'completed', 'failed', 'quarantined')
+        and a.lease_expires_at > now()`,
+    [organizationId, previewId],
+  );
+  return result.rows.length > 0;
+}
+
 /**
  * Stops a live preview for everyone: the preview, every grant and every open
  * session end in one transaction. Stopping a preview that is already not live
@@ -394,9 +417,10 @@ export async function stopPreview(
   if (!locked.rows[0]) return { kind: "missing" };
   const before = await readPreview(transaction, organizationId, previewId);
   if (!before) return { kind: "missing" };
-  if (before.status === "stopped" || before.status === "expired") {
-    return { kind: "already", preview: before };
-  }
+  const over = before.status === "expired" ||
+    before.status === "stopped" &&
+      !(await mayComeBack(transaction, organizationId, previewId));
+  if (over) return { kind: "already", preview: before };
   await transaction.query(
     `update bakery.previews
         set status = 'stopped', stop_reason = 'person', stopped_by = $3,
@@ -614,6 +638,8 @@ export async function readRunningSession(
          on a.organization_id = p.organization_id and a.id = p.attempt_id
        join bakery.jobs j
          on j.organization_id = a.organization_id and j.id = a.job_id
+       join bakery.worker_hosts h
+         on h.organization_id = a.organization_id and h.id = a.worker_host_id
       where s.session_hash = $1
         and p.route_key = $2
         and s.revoked_at is null and s.expires_at > now()
