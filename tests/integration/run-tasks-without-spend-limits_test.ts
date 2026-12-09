@@ -168,8 +168,12 @@ Deno.test("an admin reads the spend setting, turns it on and off, and a stale ve
         headers: version === undefined ? {} : { "if-match": `"${version}"` },
       });
     assertEquals(await read(), { enforceLimits: false, version: 0 });
+    const staleFirst = await save(true, 3);
+    assertEquals(staleFirst.status, 412, await staleFirst.clone().text());
+    await staleFirst.body?.cancel();
+    assertEquals(await read(), { enforceLimits: false, version: 0 });
     assertEquals(
-      await expectJson(await save(true), 200),
+      await expectJson(await save(true, 0), 200),
       { enforceLimits: true, version: 1 },
     );
     assertEquals(await read(), { enforceLimits: true, version: 1 });

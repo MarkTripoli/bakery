@@ -39,7 +39,7 @@ import {
   presetCopy,
 } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
-import { useSpendLimited } from "./use-spend-limits.ts";
+import { useSpendLimits } from "./use-spend-limits.ts";
 import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
@@ -145,8 +145,10 @@ export function BatchStartPage() {
     ? null
     : startableView(startable.data);
 
-  const spendLimited = useSpendLimited();
+  const { limited: spendLimited, pending: spendPending } = useSpendLimits();
   const spendRequired = startable.data?.spendRequired ?? spendLimited;
+  const spendUnknown = startable.data?.spendRequired === undefined &&
+    spendPending;
   const entered = spendRequired ? form : { ...form, maxSpend: "" };
   const errors = validateStart(entered, smallest, spendRequired);
   const shown = attempted ? errors : {};
@@ -202,6 +204,7 @@ export function BatchStartPage() {
   };
 
   const submit = () => {
+    if (spendUnknown) return;
     setAttempted(true);
     if (Object.keys(errors).length > 0) {
       if (errors.presetId !== undefined && errors.repositoryId === undefined) {
@@ -610,7 +613,7 @@ export function BatchStartPage() {
               </UI.Button>
               <UI.Button
                 variant="primary"
-                disabled={start.isPending}
+                disabled={start.isPending || spendUnknown}
                 aria-busy={start.isPending || undefined}
                 onClick={submit}
               >

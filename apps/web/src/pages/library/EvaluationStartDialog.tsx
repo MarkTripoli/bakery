@@ -43,7 +43,7 @@ import {
   summaryFactors,
 } from "./evaluations-start.ts";
 import { workflowTitle } from "./built-in-names.ts";
-import { useSpendLimited } from "../use-spend-limits.ts";
+import { useSpendLimits } from "../use-spend-limits.ts";
 
 type Refusal = { readonly field: StartField; readonly problem: StartProblem };
 
@@ -60,7 +60,7 @@ export function EvaluationStartDialog(
   const phone = useShellViewport() === "phone";
   const { translate, locale, timeZone } = useI18n();
   const offline = useOffline();
-  const spendLimited = useSpendLimited();
+  const { limited: spendLimited, pending: spendPending } = useSpendLimits();
   const organizationId = scope.organizationId as string;
   const workflows = useQuery(libraryWorkflowsQueryOptions(api, scope));
   const agents = useQuery(libraryAgentsQueryOptions(api, scope));
@@ -145,6 +145,7 @@ export function EvaluationStartDialog(
   };
 
   const submit = async () => {
+    if (spendPending) return;
     setTried(true);
     setFailed(false);
     if (Object.keys(problems).length > 0) return;
@@ -601,7 +602,7 @@ export function EvaluationStartDialog(
               type="submit"
               variant="primary"
               loading={pending}
-              disabled={loading || loadFailed}
+              disabled={loading || loadFailed || spendPending}
             >
               {translate("library.evaluations.start.submit")}
             </UI.Button>

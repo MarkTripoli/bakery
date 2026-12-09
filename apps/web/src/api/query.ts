@@ -9,7 +9,6 @@ import { withStoredOutlineSignOff } from "./stored-outline-sign-off.ts";
 import type {
   AgentDefaultChoicePage,
   AgentDefaults,
-  SpendSettings,
   AgentDefinitionResponse,
   AgentVersionResponse,
   AlertChannelList,
@@ -168,6 +167,7 @@ import type {
   SkillUseGrantListResponse,
   SkillVersionListResponse,
   SkillVersionResponse,
+  SpendSettings,
   StepGivenResponse,
   StorageFileAtVersion,
   StorageFileUsePage,

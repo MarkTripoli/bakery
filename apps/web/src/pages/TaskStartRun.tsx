@@ -37,7 +37,7 @@ import {
 } from "./task-conversation/model.ts";
 import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 import { startRunIntro } from "./start-run-intro.ts";
-import { useSpendLimited } from "./use-spend-limits.ts";
+import { useSpendLimits } from "./use-spend-limits.ts";
 import {
   admissionRefusal,
   readAdmissionRefusal,
@@ -135,7 +135,7 @@ export function TaskStartRun(
   const offered = presets.data?.items.filter((item) =>
     isRepositoryFreePreset(item.id) === repositoryFree
   );
-  const spendLimited = useSpendLimited();
+  const { limited: spendLimited, pending: spendPending } = useSpendLimits();
   const [presetId, setPresetId] = useState("");
   const [budget, setBudget] = useState("");
   const [budgetTyped, setBudgetTyped] = useState(false);
@@ -181,7 +181,7 @@ export function TaskStartRun(
   const profileMissing = !repositoryFree && profileId === null;
   const budgetMissing = spendLimited && !validBudget(budget);
   const blocked = reasons.length > 0 || profileMissing || !preset ||
-    budgetMissing;
+    budgetMissing || spendPending;
 
   const send = async (current: IntentRecord<RunSubmission> & RunSubmission) => {
     if (organizationId === null) return;
@@ -228,6 +228,7 @@ export function TaskStartRun(
   };
 
   const start = () => {
+    if (spendPending) return;
     if (preset === undefined) {
       setChooseAsked(true);
       return;
@@ -460,7 +461,7 @@ export function TaskStartRun(
         : (
           <UI.Button
             aria-describedby={reasons.length > 0 ? setupId : undefined}
-            disabled={phase === "submitting"}
+            disabled={phase === "submitting" || spendPending}
             loading={phase === "submitting"}
             onClick={start}
             variant="primary"

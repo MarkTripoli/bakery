@@ -43,7 +43,9 @@ export async function putSpendSettings(
   if (stored !== null && expectedVersion === undefined) {
     throw new StandardError({ code: "PRECONDITION_REQUIRED" });
   }
-  if (expectedVersion !== undefined && expectedVersion !== stored?.version) {
+  if (
+    expectedVersion !== undefined && expectedVersion !== (stored?.version ?? 0)
+  ) {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
   }
   const saved = await transaction.query<

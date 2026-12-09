@@ -168,11 +168,17 @@ test("every statement is a select inside the organization", async () => {
   });
   await listRouteContinuations(context(transaction), {});
   assertEquals(recorded.length, 5);
+  const locks = recorded.filter(({ sql }) =>
+    /^\s*select pg_advisory_xact_lock_shared\(/.test(sql)
+  );
+  assertEquals(locks.length, 1);
+  const scoped = recorded.filter((statement) => !locks.includes(statement));
+  assertEquals(scoped.length, 4);
   for (const { sql, values } of recorded) {
     assert(/^\s*select/i.test(sql), sql);
     assertEquals(values[0], ORG, sql);
-    assert(/organization_id|pg_advisory_xact_lock_shared/.test(sql), sql);
   }
+  for (const { sql } of scoped) assert(/organization_id/.test(sql), sql);
   // The stalled-step query is scoped to the run, counts only a job sitting
   // queued (a leased or running attempt is still working), and excludes steps
   // that were already continued for this incident generation.

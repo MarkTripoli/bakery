@@ -74,7 +74,7 @@ import {
   targetNote as composerTargetNote,
 } from "./task-composer-labels.ts";
 import { CONTENT_TASK_TYPE } from "./content-task.ts";
-import { useSpendLimited } from "./use-spend-limits.ts";
+import { useSpendLimits } from "./use-spend-limits.ts";
 import {
   admissionRefusal,
   writeAdmissionRefusal,
@@ -424,14 +424,16 @@ export function NewTaskComposer(
   const noWorkflow = targeting && presets.data !== undefined &&
     offered.length === 0;
   const targetUnread = targeting && targetFile.state !== "ready";
-  const submitBlock = targetUnread || (targeting && preset === undefined)
-    ? {
-      describedBy: [
-        targetUnread ? targetReasonId : null,
-        noWorkflow ? noWorkflowReasonId : null,
-      ].filter(Boolean).join(" ") || undefined,
-    }
-    : undefined;
+  const { limited: spendLimited, pending: spendPending } = useSpendLimits();
+  const submitBlock =
+    targetUnread || spendPending || (targeting && preset === undefined)
+      ? {
+        describedBy: [
+          targetUnread ? targetReasonId : null,
+          noWorkflow ? noWorkflowReasonId : null,
+        ].filter(Boolean).join(" ") || undefined,
+      }
+      : undefined;
   const declaresGates = preset !== undefined &&
     presetDeclaresGates(preset.definition);
   const repositoryFree = preset !== undefined &&
@@ -444,7 +446,6 @@ export function NewTaskComposer(
   const budget = budgetTyped || values.budget !== ""
     ? values.budget
     : preset?.defaultBudgetLimitUsd ?? "";
-  const spendLimited = useSpendLimited();
   const earlier = useEarlierBrief(
     initial?.submission ? undefined : target?.from,
     kept?.briefFrom,
