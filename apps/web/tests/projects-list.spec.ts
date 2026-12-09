@@ -127,8 +127,10 @@ for (
       await page.getByRole("searchbox", { name: "Search repositories" }).fill(
         "zzz",
       );
-      await expect(page.getByText("No repository matches that."))
+      await expect(page.getByText('No repositories match "zzz"'))
         .toBeVisible();
+      await page.getByRole("button", { name: "Clear search" }).click();
+      await expect(page.getByText("acme/shop")).toBeVisible();
     });
 
     test('a repositories read that fails is an error with Try again, never "no repositories"', async ({ page }) => {

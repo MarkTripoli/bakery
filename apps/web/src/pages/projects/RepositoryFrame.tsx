@@ -29,6 +29,7 @@ export function RepositoryBreadcrumbs({ name }: { name?: string }) {
     <>
       <ShellSlot name="back">
         <UI.Link
+          variant="quiet"
           href={PROJECTS_HOME}
           onClick={(event) => {
             event.preventDefault();

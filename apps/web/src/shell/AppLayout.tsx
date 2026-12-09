@@ -377,6 +377,8 @@ const BOTTOM_BAR_PATHS: readonly string[] = [
   "/delivery",
 ];
 
+const REPOSITORY_PATH = /^\/projects\/repositories\/[^/]+(\/rules)?\/?$/;
+
 export function AppLayout() {
   return (
     <ShellSlotsProvider>
@@ -613,7 +615,8 @@ function ShellFrame() {
   };
 
   const topLevel = !isNorthwindFixturePath(pathname) &&
-    BOTTOM_BAR_PATHS.includes(navigationPath.replace(/(?<=.)\/$/, ""));
+    (BOTTOM_BAR_PATHS.includes(navigationPath.replace(/(?<=.)\/$/, "")) ||
+      REPOSITORY_PATH.test(navigationPath));
   const tabs: UI.ApplicationRailItem[] = [
     {
       id: "new-task",

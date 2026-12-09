@@ -2171,7 +2171,6 @@
   "settings.repositoryRules.stale.mine": "⟪Yours⟫",
   "repository.rules.viewOrganization": "⟪View organization rules⟫",
   "repository.rules.loading": "⟪Loading rules⟫",
-  "repository.rules.loadError": "⟪Rules could not be loaded.⟫",
   "repository.rules.unavailable": "⟪This repository was not found, or you do not have access to its rules.⟫",
   "repository.rules.empty.title": "⟪No rules apply to this repository⟫",
   "repository.rules.empty.description": "⟪Rules published for the organization apply here automatically.⟫",
@@ -2184,7 +2183,6 @@
   "repository.rules.source.override": "⟪This repository⟫",
   "repository.rules.source.repositoryOnly": "⟪Only this repository⟫",
   "repository.rules.supersededNote": "⟪This repository's own setting is saved but not used while the rule is locked.⟫",
-  "repository.rules.summary.counts": "⟪{locked} locked by the organization · {defaults} organization defaults · {own} set for this repository⟫",
   "repository.rules.check.unavailable": "⟪No working check⟫",
   "repository.rules.checks.configured": "⟪All required checks are set up⟫",
   "repository.rules.checks.unavailable": "⟪{count, plural, one {# rule has no working check} other {# rules have no working check}}⟫",
@@ -10049,11 +10047,15 @@
   "projects.list.description": "⟪Where agents open pull requests.⟫",
   "projects.list.lead": "⟪Where agents open pull requests.{total, plural, =0 {} other { {notSetUp, plural, =0 {Every repository is set up.} other {# of {total} not set up.}}}}⟫",
   "projects.list.search": "⟪Search repositories⟫",
-  "projects.list.search.none": "⟪No repository matches that.⟫",
   "projects.list.application.new": "⟪New product⟫",
   "projects.list.add.button": "⟪Add a repository⟫",
   "projects.repository.subtitle": "⟪{application} product · default branch {branch}⟫",
   "projects.repository.tabs.label": "⟪Repository sections⟫",
   "projects.repository.tabs.overview": "⟪Overview⟫",
-  "projects.repository.subtitle.branch": "⟪Default branch {branch}⟫"
+  "projects.repository.subtitle.branch": "⟪Default branch {branch}⟫",
+  "projects.list.noMatch.title": "⟪No repositories match \"{text}\"⟫",
+  "projects.list.noMatch.description": "⟪Try another name.⟫",
+  "projects.list.noMatch.clear": "⟪Clear search⟫",
+  "repository.rules.loadError": "⟪Rules could not be loaded⟫",
+  "repository.rules.summary.counts": "⟪{locked} locked by the organization · {defaults} organization defaults · {own} set for this repository⟫"
 }

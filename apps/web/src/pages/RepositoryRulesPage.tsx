@@ -136,7 +136,11 @@ export function RepositoryRulesPage(
     }
   };
   /** A link that navigates inside the app and is still a real link. */
-  const link = (path: string, label: string, variant?: "button") => (
+  const link = (
+    path: string,
+    label: string,
+    variant?: "button" | "sentence",
+  ) => (
     <UI.Link
       href={path}
       onClick={(event) => {
@@ -299,6 +303,7 @@ export function RepositoryRulesPage(
         {waiting && rules.isError && !refused
           ? (
             <LoadFailed
+              data-span="column"
               error={rules.error}
               action={
                 <UI.Button
@@ -531,6 +536,7 @@ export function RepositoryRulesPage(
                       {translate("repository.rules.locked.note")} {link(
                         ORGANIZATION_RULES_PATH,
                         translate("repository.rules.locked.link"),
+                        "sentence",
                       )}.
                     </UI.Text>
                   )

@@ -533,7 +533,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
   test("a failed read says what to do and offers Try again, which loads the rules", async ({ page }) => {
     const { recover, requests } = await rulesFixture(page, { failing: true });
     await page.goto(RULES_PATH);
-    await expect(page.getByText("Rules could not be loaded.")).toBeVisible();
+    await expect(page.getByText("Rules could not be loaded")).toBeVisible();
     await expect(page.getByText("Check your connection, then try again."))
       .toBeVisible();
     await expectScene(
@@ -547,7 +547,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     recover();
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(rule(page, "Semantic commits")).toBeVisible();
-    await expect(page.getByText("Rules could not be loaded.")).toHaveCount(0);
+    await expect(page.getByText("Rules could not be loaded")).toHaveCount(0);
     expect(requests.length).toBe(before + 1);
   });
 

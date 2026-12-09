@@ -388,9 +388,29 @@ export function ProjectsPage() {
                     placeholder={translate("projects.list.search" as never)}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    message={needle !== "" && groups.length === 0
-                      ? translate("projects.list.search.none" as never)
-                      : undefined}
+                  />
+                )
+                : null}
+              {needle !== "" && groups.length === 0
+                ? (
+                  <UI.EmptyState
+                    layout="centered"
+                    scene="empty-search"
+                    title={translate("projects.list.noMatch.title" as never, {
+                      text: query.trim(),
+                    })}
+                    description={translate(
+                      "projects.list.noMatch.description" as never,
+                    )}
+                    action={
+                      <UI.Button
+                        variant="secondary"
+                        onClick={() => setQuery("")}
+                      >
+                        {translate("projects.list.noMatch.clear" as never)}
+                      </UI.Button>
+                    }
+                    variant="filtered"
                   />
                 )
                 : null}

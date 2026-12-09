@@ -711,6 +711,17 @@ a.bakery-application-rail__link:hover {
   margin: var(--space-0);
 }
 
+.bakery-top-bar__title .ui-link {
+  color: var(--ink-primary);
+  gap: var(--space-1);
+  text-decoration: none;
+}
+
+.bakery-page-header--list[data-hero-actions="true"]
+  .ui-inline[data-trailing-popover] {
+  align-items: stretch;
+}
+
 .bakery-top-bar__subtitle {
   color: var(--ink-secondary);
   font: var(--text-small);
