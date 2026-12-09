@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 320a6bb4471f44b4e14c22a25181f38184e7161bd7006be9948e8714c14bd87c. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 6ab724bc45c301d2def1e8caf5e51cff912bfd4c04236c5f7e530bec3a3832e3. */
 :root {
   --border-default: 1px;
   --border-emphasis: 2px;
@@ -334,8 +334,11 @@
   --color-syntax-surface: #111827;
   --color-theme-preview-dark-accent: #102948;
   --color-theme-preview-light-accent: #E7EFF9;
+  --command-surface: #ffffff;
+  --control-edge: #7c8089;
   --danger: #cf4d4d;
   --danger-soft: color-mix(in oklab, var(--danger) 14%, transparent);
+  --danger-soft-hover: color-mix(in oklab, var(--danger) 24%, transparent);
   --destructive: #c34848;
   --dot: #00000017;
   --faint: #86848d;
