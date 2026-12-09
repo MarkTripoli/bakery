@@ -153,21 +153,68 @@ function taskSkillPinsOf(value: unknown): readonly TaskSkillPin[] {
   return value as TaskSkillPin[];
 }
 
+export type StepSkillPin = Readonly<{ versionId: string; digest: string }>;
+
+function stepSkillPinsOf(
+  value: unknown,
+  stepKey: string,
+): readonly StepSkillPin[] {
+  if (value === undefined) return [];
+  const isPin = (entry: unknown) => {
+    const pin = entry as Partial<StepSkillPin> | null;
+    return pin !== null && typeof pin === "object" &&
+      Object.keys(pin).sort().join(",") === "digest,versionId" &&
+      typeof pin.versionId === "string" &&
+      SKILL_VERSION_ID_PATTERN.test(pin.versionId) &&
+      typeof pin.digest === "string" && DIGEST_PATTERN.test(pin.digest);
+  };
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("STEP_SKILL_PINS_INVALID");
+  }
+  const byStep = value as Record<string, unknown>;
+  if (
+    !Object.values(byStep).every((pins) =>
+      Array.isArray(pins) && pins.every(isPin)
+    )
+  ) throw new Error("STEP_SKILL_PINS_INVALID");
+  const qualifiedId = stepKey.split(".").map((segment) =>
+    segment.replace(/@\d+$/, "")
+  ).join(".");
+  return (byStep[qualifiedId] ?? []) as StepSkillPin[];
+}
+
 export function stepSkillPins(
   action: string,
-  agentPins: readonly Readonly<{ versionId: string; digest: string }>[],
+  agentPins: readonly StepSkillPin[],
   runSnapshot: unknown,
-): readonly Readonly<{ versionId: string; digest: string }>[] {
-  const pins = taskSkillPinsOf(
-    (runSnapshot as { taskSkills?: unknown } | null)?.taskSkills,
-  );
-  if (pins.length === 0 || !TASK_SKILL_ACTIONS.has(action)) return agentPins;
+  stepKey: string,
+): readonly StepSkillPin[] {
+  if (!TASK_SKILL_ACTIONS.has(action)) return agentPins;
+  const snapshot = runSnapshot as
+    | { taskSkills?: unknown; stepSkills?: unknown }
+    | null;
+  const taskPins = taskSkillPinsOf(snapshot?.taskSkills);
+  const ownPins = stepSkillPinsOf(snapshot?.stepSkills, stepKey);
+  if (taskPins.length === 0 && ownPins.length === 0) return agentPins;
   const replaced = new Set(
-    pins.flatMap((pin) => [pin.versionId, ...pin.replaces]),
+    taskPins.flatMap((pin) => [pin.versionId, ...pin.replaces]),
   );
+  const added = [
+    ...ownPins,
+    ...taskPins.map(({ versionId, digest }) => ({
+      versionId,
+      digest,
+    })),
+  ];
+  const kept = agentPins.filter((pin) => !replaced.has(pin.versionId));
+  const held = new Set(kept.map((pin) => pin.versionId));
   return [
-    ...agentPins.filter((pin) => !replaced.has(pin.versionId)),
-    ...pins.map(({ versionId, digest }) => ({ versionId, digest })),
+    ...kept,
+    ...added.filter((pin) => {
+      if (held.has(pin.versionId)) return false;
+      held.add(pin.versionId);
+      return true;
+    }),
   ];
 }
 
@@ -1900,6 +1947,7 @@ export async function admitRepositoryExecutionJob(
         row.action,
         frozenAgent?.skillRefs ?? [],
         row.snapshot,
+        row.step_key,
       )) ||
     (frozenAgent !== null &&
       await digest(frozenAgent.config) !== frozenAgent.digest)

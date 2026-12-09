@@ -242,7 +242,36 @@ Deno.test("a run is refused when a step's skill grant is gone", async () => {
     const admitted = await startRun("grant-confirmed") as { status: string };
     assertEquals(admitted.status, "queued");
     assertEquals(await runCount(), 1);
+    const frozen = await owner.query<{ pins: unknown }>(
+      `select snapshot->'stepSkills' as pins from bakery.workflow_runs
+        where organization_id = $1`,
+      [organizationId],
+    );
+    assertEquals(frozen.rows[0].pins, {
+      "flow.write": [
+        { versionId: personalVersionId, digest: versionDigest },
+        { versionId: sharedVersionId, digest: versionDigest },
+      ],
+    });
     await setTaskStatus("draft");
+
+    await sql`
+      update bakery.skills set enabled = false
+       where organization_id = ${organizationId} and id = ${sharedSkillId}`;
+    const disabled = await startRun("skill-disabled").then(
+      () => null,
+      (error: unknown) => error,
+    );
+    assert(
+      disabled instanceof StandardError,
+      `a run started with a disabled skill: ${disabled}`,
+    );
+    assertEquals(disabled.params?.reason, "step_skill_unavailable");
+    assertEquals(disabled.params?.step, "flow.write");
+    assertEquals(await runCount(), 1, "a refused run left a row behind");
+    await sql`
+      update bakery.skills set enabled = true
+       where organization_id = ${organizationId} and id = ${sharedSkillId}`;
 
     await sql`
       delete from bakery.skill_use_grants

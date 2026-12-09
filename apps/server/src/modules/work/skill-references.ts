@@ -1,5 +1,10 @@
 import { StandardError } from "@bakery/contracts/http";
 import { parseSkillReferenceKey } from "@bakery/contracts/references";
+import {
+  stepSkillsOf,
+  type WorkflowSemanticDocument,
+} from "@bakery/contracts/workflow-compiler";
+import type { StepSkillPin } from "@bakery/persistence/repository-admission";
 import type { TaskSkillPin } from "@bakery/persistence/repository-admission";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { authorize } from "../auth/application/authorize.ts";
@@ -85,6 +90,52 @@ export async function findSkills(
       shared: row.shared,
     };
   };
+}
+
+export async function stepSkillSnapshot(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  document: WorkflowSemanticDocument,
+): Promise<Readonly<Record<string, readonly StepSkillPin[]>>> {
+  const wanted = stepSkillsOf(document);
+  const versionIds = [...new Set([...wanted.values()].flat())];
+  if (versionIds.length === 0) return {};
+  const found = await transaction.query<{
+    version_id: string;
+    digest: string;
+    usable: boolean;
+  }>(
+    `select version.id as version_id, version.digest,
+            (version.status = 'published' and skill.enabled
+              and coalesce(source.enabled, true)) as usable
+       from bakery.skill_versions version
+       join bakery.skills skill
+         on skill.organization_id = version.organization_id
+        and skill.id = version.skill_id
+       left join bakery.skill_sources source
+         on source.organization_id = skill.organization_id
+        and source.id = skill.source_id
+      where version.organization_id = $1 and version.id = any($2::uuid[])`,
+    [organizationId, versionIds],
+  );
+  const byVersion = new Map(found.rows.map((row) => [row.version_id, row]));
+  return Object.fromEntries([...wanted].map(([step, ids]) => [
+    step,
+    ids.map((versionId) => {
+      const row = byVersion.get(versionId);
+      if (row === undefined || !row.usable) {
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: {
+            reason: "step_skill_unavailable",
+            step,
+            skillVersionId: versionId,
+          },
+        });
+      }
+      return { versionId, digest: row.digest };
+    }),
+  ]));
 }
 
 export async function taskSkillPins(

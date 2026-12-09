@@ -21,7 +21,7 @@ export function isReviewerAction(
 
 type Placed = Readonly<{ node: WorkflowActionNode; path: string }>;
 
-function actionsOf(
+export function actionsOf(
   nodes: readonly WorkflowNode[],
   prefix: readonly string[],
 ): Placed[] {
