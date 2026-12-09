@@ -25,7 +25,6 @@ import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { sayAboutSkill } from "./library/SkillActions.tsx";
 import {
@@ -535,7 +534,6 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
       <UI.Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
-          { href: WORK_HOME, label: translate("shell.navigation.workspace") },
           { href: "/library?tab=skills", label: translate("library.title") },
           {
             href: `/library/skills/${skillId}`,

@@ -21,25 +21,25 @@ const PAGES = [
   {
     path: "/machines",
     testId: "machines-page",
-    crumbs: ["Workspace", "Machines"],
+    crumbs: ["Settings", "Machines"],
     wide: true,
   },
   {
     path: "/machines/new",
     testId: "machine-add",
-    crumbs: ["Workspace", "Machines", "Add a machine"],
+    crumbs: ["Settings", "Machines", "Add a machine"],
     wide: false,
   },
   {
     path: "/machines/new/by-hand",
     testId: "machine-wizard",
-    crumbs: ["Workspace", "Machines", "Add a machine"],
+    crumbs: ["Settings", "Machines", "Add a machine"],
     wide: false,
   },
   {
     path: `/machines/${MACHINE_ID}`,
     testId: "machine-detail-page",
-    crumbs: ["Workspace", "Machines", "touch-target-host"],
+    crumbs: ["Settings", "Machines", "touch-target-host"],
     wide: true,
   },
 ] as const;
@@ -63,7 +63,7 @@ for (const entry of PAGES) {
       await adminMachinesFixture(page);
     });
 
-    test("has no settings list, a Workspace trail, Machines selected, one main landmark", async ({ page }) => {
+    test("has no settings list, a Settings trail, Settings selected, one main landmark", async ({ page }) => {
       await page.goto(entry.path);
       await expect(page.getByTestId(entry.testId)).toBeVisible();
       await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
@@ -81,11 +81,12 @@ for (const entry of PAGES) {
         expect(await crumbs(page)).toEqual([...entry.crumbs]);
       }
       await expect(page.getByRole("main")).toHaveCount(1);
-      // Machines is the selected item of the main rail on desktop; on a phone
-      // the rail is behind the menu, so the title says where the person is.
       if ((page.viewportSize()?.width ?? 0) >= 1024) {
         await expect(
-          page.getByRole("link", { name: "Machines", exact: true }).first(),
+          page.locator(".bakery-sidebar").getByRole("link", {
+            name: "Settings",
+            exact: true,
+          }),
         ).toHaveAttribute("aria-current", "page");
       }
     });

@@ -207,7 +207,7 @@ const createButton = (page: Page) =>
 test("AC1 unregistered administrator is offered Create GitHub App and sees no credentials", async ({ page }) => {
   await integrationsFixture(page);
   await page.goto(PAGE_PATH);
-  await expect(page.getByRole("heading", { level: 1, name: "Integrations" }))
+  await expect(page.getByRole("heading", { level: 1, name: "Connections" }))
     .toBeVisible();
   await expect(page.getByText("No GitHub App registered")).toBeVisible();
   await expect(createButton(page)).toBeEnabled();
@@ -232,8 +232,8 @@ test(
       page.locator('.bakery-section-navigation a[href$="/integrations"]'),
     ).toHaveAttribute("aria-current", "page");
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
-    await expect(breadcrumb).toContainText("Installation");
-    await expect(breadcrumb).toContainText("Integrations");
+    await expect(breadcrumb).toContainText("Server");
+    await expect(breadcrumb).toContainText("Connections");
   },
 );
 
@@ -303,7 +303,7 @@ test("AC4 a viewer who is not an Installation administrator sees forbidden and n
   await page.goto(PAGE_PATH);
   await expect(
     page.getByText(
-      "Only installation administrators can view or change integrations.",
+      "Only installation administrators can view or change connections.",
     ),
   ).toBeVisible();
   await expect(createButton(page)).toHaveCount(0);
@@ -319,7 +319,7 @@ test("AC4 an authority revoked after load shows forbidden and removes the action
   await createButton(page).click();
   await expect(
     page.getByText(
-      "Only installation administrators can view or change integrations.",
+      "Only installation administrators can view or change connections.",
     ),
   ).toBeVisible();
   await expect(createButton(page)).toHaveCount(0);
@@ -636,7 +636,7 @@ test(
       page.getByTestId("installation-integrations").getByRole("heading", {
         level: 1,
       }),
-    ).not.toHaveText("Integrations");
+    ).not.toHaveText("Connections");
     await expect(
       page.getByRole("button", { name: "Create GitHub App", exact: true }),
     ).toHaveCount(0);
@@ -663,7 +663,7 @@ test(
       page.getByTestId("installation-integrations").getByRole("heading", {
         level: 1,
       }),
-    ).not.toHaveText("Integrations");
+    ).not.toHaveText("Connections");
     await expect(
       page.getByRole("button", { name: "Create GitHub App", exact: true }),
     ).toHaveCount(0);

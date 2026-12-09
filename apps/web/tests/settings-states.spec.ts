@@ -923,9 +923,6 @@ test.describe("security suite coarse pointer targets", () => {
         await expect.poll(() =>
           page.evaluate(() => matchMedia("(pointer: coarse)").matches)
         ).toBe(true);
-        // Not scanned: the "View in Integrations" link, whose visible box is
-        // text height by design; its 44px tap area is proven by "the View in
-        // Integrations link keeps its box and taps 44px tall" below.
         const small = await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>(
             "main button, main a[href]:not([href='#integrations']), main input:not([type=radio])",

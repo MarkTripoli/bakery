@@ -28,7 +28,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { SkillToast, useSkillActions } from "./library/SkillActions.tsx";
 import { SkillFileView } from "./library/SkillFileView.tsx";
@@ -998,7 +997,6 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
       <UI.Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
-          { href: WORK_HOME, label: translate("shell.navigation.workspace") },
           { href: "/library?tab=skills", label: translate("library.title") },
           {
             label: skill === undefined

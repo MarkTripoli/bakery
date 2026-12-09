@@ -15,7 +15,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
@@ -68,7 +67,6 @@ export function BuiltInWorkflowPage(
       <UI.Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
-          { href: WORK_HOME, label: translate("shell.navigation.workspace") },
           { href: "/library", label: translate("library.title" as never) },
           { label: title },
         ]}

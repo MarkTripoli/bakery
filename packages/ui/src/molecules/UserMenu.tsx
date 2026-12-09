@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Avatar } from "../atoms/Avatar.tsx";
-import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import { Menu, type MenuItem } from "./Menu.tsx";
 import { Popover } from "./Popover.tsx";
 import "../navigation.css";
@@ -11,18 +10,16 @@ export type UserMenuProps = {
   /** Accessible name of the account menu, e.g. "Account". */
   label: string;
   items: MenuItem[];
+  heading?: ReactNode;
   onSelect?: (id: string) => void;
   state?: "default" | "open";
   variant?: "full" | "compact";
   placement?: "above" | "below";
 };
 
-/**
- * Account footer of the sidebar: avatar, name and a menu of account actions
- * (Paper 5J-0 footer row). `compact` keeps only the avatar for the pane rail.
- */
 export function UserMenu(
   {
+    heading,
     items,
     label,
     name,
@@ -57,13 +54,11 @@ export function UserMenu(
             >
               {name}
             </span>
-            {variant === "full"
-              ? <IconGlyph name="chevron-down" size="small" />
-              : null}
           </span>
         }
         variant="interactive"
       >
+        {heading ? <p className="bakery-menu-heading">{heading}</p> : null}
         <Menu
           aria-label={label}
           items={items}

@@ -13,7 +13,8 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { settingsCrumb } from "../shell/settings-crumb.tsx";
+import { MACHINES_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { SetupInstructions } from "./SetupInstructions.tsx";
 import {
@@ -579,10 +580,7 @@ export function MachineWizardPage(
       <UI.Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
-          {
-            href: WORK_HOME,
-            label: translate("shell.navigation.workspace"),
-          },
+          settingsCrumb(translate("shell.states.settingsTitle")),
           {
             href: MACHINES_HOME,
             label: translate("shell.navigation.machines"),

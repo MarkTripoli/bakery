@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh the Bakery worker copy of Bubblewrap after an update
+
+[Path]
+PathChanged=/usr/bin/bwrap
+
+[Install]
+WantedBy=multi-user.target

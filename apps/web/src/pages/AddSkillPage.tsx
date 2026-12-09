@@ -13,7 +13,6 @@ import { failureStatus } from "../app/async-state.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { sayAboutSkill } from "./library/SkillActions.tsx";
 import { mayAddSkills } from "./library/skills-state.ts";
@@ -388,7 +387,6 @@ export function AddSkillPage() {
         <UI.Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
-            { href: WORK_HOME, label: translate("shell.navigation.workspace") },
             { href: "/library?tab=skills", label: translate("library.title") },
             { label: copy("title") },
           ]}

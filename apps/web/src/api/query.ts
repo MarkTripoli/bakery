@@ -2548,6 +2548,33 @@ export function storageSettingsQueryOptions(
   });
 }
 
+export function integrationConnectionsQueryOptions(
+  client: Pick<BakeryApiClient, "integrationConnections">,
+  scope: ApiScope,
+) {
+  return queryOptions<IntegrationConnection[], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "integrationConnections.list", {}),
+    queryFn: async ({ signal }) => {
+      const items: IntegrationConnection[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = unwrap(
+          await client.integrationConnections.list({
+            organizationId: requireOrganization(scope),
+            cursor,
+            signal,
+          }),
+        );
+        items.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return items;
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: false,
+  });
+}
+
 export function agentDefaultsQueryOptions(
   client: Pick<BakeryApiClient, "agentDefaults">,
   scope: ApiScope,

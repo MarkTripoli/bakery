@@ -31,7 +31,7 @@ export function StartWorkNotices(
               variant="secondary"
               onClick={() => void navigate({ to: "/tasks" })}
             >
-              {translate("issues.start.openWork" as never)}
+              {translate("issues.start.openTasks" as never)}
             </UI.Button>
           }
         >
