@@ -21,6 +21,7 @@ const REASON_KEY: Readonly<
   rule_binding_ambiguous: "tasks.delivery.check.reason.not_configured",
   policy_missing: "tasks.delivery.check.reason.not_configured",
   revision_unavailable: "tasks.delivery.check.reason.revision_unavailable",
+  blocked_host: "tasks.delivery.check.reason.blocked_host",
   metadata_missing: "tasks.delivery.check.reason.metadata_unreadable",
   metadata_too_large: "tasks.delivery.check.reason.metadata_unreadable",
   skipped: "tasks.delivery.check.reason.skipped",

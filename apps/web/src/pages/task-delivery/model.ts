@@ -37,6 +37,7 @@ export type CheckReason =
   | "tool_missing"
   | "unsupported_checker"
   | "revision_unavailable"
+  | "blocked_host"
   | "skipped"
   | "metadata_missing"
   | "metadata_too_large"
