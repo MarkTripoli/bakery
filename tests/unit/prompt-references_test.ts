@@ -5,6 +5,7 @@ import {
   referenceHref,
   referenceLabel,
 } from "../../packages/contracts/src/references.ts";
+import { adfToText } from "../../apps/server/src/modules/integrations/providers/jira/reference-reads.ts";
 import { createGitHubReferenceClient } from "../../apps/server/src/modules/integrations/providers/github/reference-client.ts";
 import {
   pullRequestDocument,
@@ -213,4 +214,100 @@ Deno.test("a Linear issue is referred to by its identifier and matched from line
       "ftp://linear.app/acme/issue/ENG-42",
     ]
   ) assertEquals(matchReferenceUrl(url), null, url);
+});
+
+Deno.test("a Jira issue is referred to by its key and matched from atlassian.net browse links only (#1531)", () => {
+  const target = { type: "jira.issue", key: "PROJ-123" } as const;
+  assert(isReferenceKey(target));
+  assertEquals(referenceLabel(target), "Issue PROJ-123");
+  assertEquals(referenceHref(target), null);
+  for (
+    const key of ["proj-123", "P-1", "PROJ-0", "PROJ-", "1PROJ-2", "PROJ-1x"]
+  ) {
+    assert(!isReferenceKey({ type: "jira.issue", key }), key);
+  }
+  assertEquals(
+    matchReferenceUrl("https://acme.atlassian.net/browse/proj-123"),
+    target,
+  );
+  assertEquals(
+    matchReferenceUrl(
+      "https://acme.atlassian.net/browse/PROJ-123?focusedCommentId=9",
+    ),
+    target,
+  );
+  for (
+    const url of [
+      "https://acme.atlassian.net/browse/PROJ-123/extra",
+      "https://acme.atlassian.net/wiki/spaces/PROJ-123",
+      "https://atlassian.net/browse/PROJ-123",
+      "https://acme.atlassian.net.evil.example/browse/PROJ-123",
+      "https://user@acme.atlassian.net/browse/PROJ-123",
+      "https://acme.atlassian.net:8443/browse/PROJ-123",
+      "ftp://acme.atlassian.net/browse/PROJ-123",
+    ]
+  ) assertEquals(matchReferenceUrl(url), null, url);
+});
+
+Deno.test("Jira rich text becomes plain, bounded text without markup or control characters (#1531)", () => {
+  const text = adfToText({
+    type: "doc",
+    content: [
+      { type: "heading", content: [{ type: "text", text: "Steps" }] },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Open " },
+          { type: "mention", attrs: { text: "@Dana" } },
+          { type: "hardBreak" },
+          {
+            type: "inlineCard",
+            attrs: { url: "https://acme.atlassian.net/browse/PROJ-9" },
+          },
+        ],
+      },
+      {
+        type: "bulletList",
+        content: [
+          {
+            type: "listItem",
+            content: [{
+              type: "paragraph",
+              content: [{ type: "text", text: "one" }],
+            }],
+          },
+          {
+            type: "listItem",
+            content: [{
+              type: "paragraph",
+              content: [{ type: "text", text: "two\u001b[31m" }],
+            }],
+          },
+        ],
+      },
+      { type: "codeBlock", content: [{ type: "text", text: "run()" }] },
+      { type: "mediaSingle", content: [{ type: "media" }] },
+    ],
+  });
+  assertEquals(
+    text,
+    [
+      "## Steps",
+      "Open @Dana",
+      "https://acme.atlassian.net/browse/PROJ-9",
+      "- one",
+      "- two [31m",
+      "```",
+      "run()",
+      "```",
+      "[attachment]",
+    ].join("\n"),
+  );
+  assertEquals(adfToText(null), "");
+  assertEquals(adfToText("plain\u0007 text"), "plain  text");
+  let deep: { type: string; content?: unknown[] } = { type: "text" };
+  for (let level = 0; level < 200; level++) {
+    deep = { type: "blockquote", content: [deep] };
+  }
+  assertEquals(adfToText(deep as never), "");
 });

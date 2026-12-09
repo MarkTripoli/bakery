@@ -1,7 +1,8 @@
 import type {
   GitHubReferenceTarget,
   GitHubReferenceType,
-  LinearReferenceTarget,
+  TrackerReferenceTarget,
+  TrackerReferenceType,
 } from "@bakery/contracts/references";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import type { AccessScope } from "../auth/application/bindings.ts";
@@ -28,7 +29,7 @@ export type ReferenceDetail = "summary" | "content";
 export type ReferenceRead =
   | Readonly<{
     kind: "read";
-    type: GitHubReferenceType | "linear.issue";
+    type: GitHubReferenceType | TrackerReferenceType;
     key: string;
     title: string;
     state: string | null;
@@ -55,37 +56,44 @@ export interface ReferenceReader {
   ): Promise<ReferenceRead>;
 }
 
-export type LinearHandle = Readonly<{
+export type TrackerProvider = "linear" | "jira";
+
+export type TrackerHandle = Readonly<{
+  provider: TrackerProvider;
   organizationId: string;
   principalId: string;
   connectionId: string;
+  site?: string;
 }>;
 
-export type LocatedLinear =
-  | Readonly<{ kind: "readable"; handle: LinearHandle }>
+export type LocatedTracker =
+  | Readonly<{ kind: "readable"; handle: TrackerHandle }>
   | Readonly<{ kind: "no_access"; reason: "not_connected" }>;
 
-export type LinearIssueHit = Readonly<{
+export type TrackerIssueHit = Readonly<{
+  type: TrackerReferenceType;
   key: string;
   title: string;
   state: string | null;
   href: string | null;
 }>;
 
-export interface LinearReferenceReader {
+export interface TrackerReader {
   search(
-    handle: LinearHandle,
+    handle: TrackerHandle,
     request: Readonly<{ text: string; limit: number }>,
     signal: AbortSignal,
-  ): Promise<readonly LinearIssueHit[]>;
+  ): Promise<readonly TrackerIssueHit[]>;
   locate(
     transaction: PgTransactionClient,
     request: Readonly<{ organizationId: string; principalId: string }>,
-  ): Promise<LocatedLinear>;
+  ): Promise<LocatedTracker>;
   read(
-    handle: LinearHandle,
-    target: LinearReferenceTarget,
+    handle: TrackerHandle,
+    target: TrackerReferenceTarget,
     detail: ReferenceDetail,
     signal: AbortSignal,
   ): Promise<ReferenceRead>;
 }
+
+export type TrackerReaders = Readonly<Record<TrackerProvider, TrackerReader>>;

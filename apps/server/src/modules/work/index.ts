@@ -24,8 +24,13 @@ import { createWorkflowPresetHandlers } from "./workflow-presets.ts";
 import type { AgentSpawnConfig, BudgetRuntimeConfig } from "@bakery/config";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { createReferenceSearchHandler } from "./reference-search.ts";
-import type { LinearReferenceReader } from "./reference-reader.ts";
+import type { TrackerReaders } from "./reference-reader.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
+import {
+  readTaskPreview,
+  startTaskPreview,
+  stopTaskPreview,
+} from "./task-preview.ts";
 import {
   listTaskReferences,
   resolveReferences,
@@ -38,7 +43,7 @@ export function createWorkTaskHandlers(
     agentSpawn?: AgentSpawnConfig;
     storageLocalRoot?: string;
     blobStore?: OrganizationBlobStore;
-    linearReader?: LinearReferenceReader;
+    trackerReaders?: TrackerReaders;
   } = {},
 ) {
   return {
@@ -51,7 +56,7 @@ export function createWorkTaskHandlers(
     referencesList: listTaskReferences,
     referencesSearch: createReferenceSearchHandler(
       secret,
-      options.linearReader,
+      options.trackerReaders,
     ),
     update: updateTaskCommand,
     createDependency: createTaskDependencyCommand,
@@ -69,6 +74,9 @@ export function createWorkTaskHandlers(
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
+    previewGet: readTaskPreview,
+    previewStart: startTaskPreview,
+    previewStop: stopTaskPreview,
     targetGet: readTaskTarget,
     targetSave: (
       context: Parameters<typeof saveTaskTarget>[0],

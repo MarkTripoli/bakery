@@ -6,6 +6,7 @@ export const REFERENCE_TYPES = Object.freeze(
     "skill",
     "mcp.connection",
     "linear.issue",
+    "jira.issue",
   ] as const,
 );
 
@@ -13,8 +14,10 @@ export type ReferenceType = typeof REFERENCE_TYPES[number];
 
 export type GitHubReferenceType = Exclude<
   ReferenceType,
-  "skill" | "mcp.connection" | "linear.issue"
+  "skill" | "mcp.connection" | TrackerReferenceType
 >;
+
+export type TrackerReferenceType = "linear.issue" | "jira.issue";
 
 export const MAX_TASK_REFERENCES = 10;
 
@@ -25,8 +28,9 @@ export type ReferenceDeclaration = Readonly<{
     | "repository"
     | "skill"
     | "mcp_connection"
-    | "linear_issue";
-  provider: "github" | "bakery" | "linear";
+    | "linear_issue"
+    | "jira_issue";
+  provider: "github" | "bakery" | "linear" | "jira";
   noun: string;
   trigger: "@" | "/";
 }>;
@@ -70,6 +74,12 @@ export const REFERENCE_DECLARATIONS: Readonly<
     noun: "Linear issue",
     trigger: "@",
   },
+  "jira.issue": {
+    family: "jira_issue",
+    provider: "jira",
+    noun: "Jira issue",
+    trigger: "@",
+  },
 });
 
 export type ReferenceTarget = Readonly<{ type: ReferenceType; key: string }>;
@@ -82,10 +92,30 @@ export type LinearReferenceTarget = Readonly<
   { type: "linear.issue"; key: string }
 >;
 
+export type JiraReferenceTarget = Readonly<
+  { type: "jira.issue"; key: string }
+>;
+
+export type TrackerReferenceTarget =
+  | LinearReferenceTarget
+  | JiraReferenceTarget;
+
 export function isLinearReference(
   target: ReferenceTarget,
 ): target is LinearReferenceTarget {
   return target.type === "linear.issue";
+}
+
+export function isJiraReference(
+  target: ReferenceTarget,
+): target is JiraReferenceTarget {
+  return target.type === "jira.issue";
+}
+
+export function isTrackerReference(
+  target: ReferenceTarget,
+): target is TrackerReferenceTarget {
+  return isLinearReference(target) || isJiraReference(target);
 }
 
 export function isGitHubReference(
@@ -108,6 +138,8 @@ const UUID =
 const SKILL_KEY = new RegExp(`^(${UUID})@(${UUID})$`);
 const MCP_KEY = new RegExp(`^${UUID}$`);
 const LINEAR_KEY = /^([A-Z][A-Z0-9]{0,9})-([1-9][0-9]{0,8})$/;
+const JIRA_KEY = /^([A-Z][A-Z0-9_]{1,9})-([1-9][0-9]{0,8})$/;
+const JIRA_SITE = /^[a-z0-9][a-z0-9-]{0,62}\.atlassian\.net$/;
 
 const KEY_PATTERNS: Readonly<Record<GitHubReferenceType, RegExp>> = {
   "github.issue": new RegExp(`^(${OWNER}/${REPOSITORY})#(${NUMBER})$`),
@@ -176,10 +208,25 @@ export function parseLinearReferenceKey(
   return { teamKey: found[1], number: Number(found[2]) };
 }
 
+export function parseJiraReferenceKey(
+  key: string,
+): Readonly<{ projectKey: string; number: number }> | null {
+  const found = JIRA_KEY.exec(key);
+  if (found === null) return null;
+  return { projectKey: found[1], number: Number(found[2]) };
+}
+
+export function isJiraSite(host: string): boolean {
+  return JIRA_SITE.test(host);
+}
+
 export function isReferenceKey(target: ReferenceTarget): boolean {
   if (isGitHubReference(target)) return parseReferenceKey(target) !== null;
   if (isLinearReference(target)) {
     return parseLinearReferenceKey(target.key) !== null;
+  }
+  if (isJiraReference(target)) {
+    return parseJiraReferenceKey(target.key) !== null;
   }
   return target.type === "skill"
     ? parseSkillReferenceKey(target.key) !== null
@@ -208,9 +255,22 @@ function matchLinearUrl(url: URL): LinearReferenceTarget | null {
     : { type: "linear.issue", key };
 }
 
+function matchJiraUrl(url: URL): JiraReferenceTarget | null {
+  const [section, identifier, extra] = url.pathname.split("/").filter(
+    (segment) => segment !== "",
+  );
+  if (section !== "browse" || identifier === undefined || extra !== undefined) {
+    return null;
+  }
+  const key = identifier.toUpperCase();
+  return parseJiraReferenceKey(key) === null
+    ? null
+    : { type: "jira.issue", key };
+}
+
 export function matchReferenceUrl(
   value: string,
-): GitHubReferenceTarget | LinearReferenceTarget | null {
+): GitHubReferenceTarget | TrackerReferenceTarget | null {
   let url: URL;
   try {
     url = new URL(value.trim());
@@ -222,6 +282,11 @@ export function matchReferenceUrl(
     url.hostname === "linear.app" && url.port === "" && url.username === "" &&
     url.password === ""
   ) return matchLinearUrl(url);
+  if (
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    isJiraSite(url.hostname) && url.port === "" && url.username === "" &&
+    url.password === ""
+  ) return matchJiraUrl(url);
   if (
     (url.protocol !== "https:" && url.protocol !== "http:") ||
     !GITHUB_HOSTS.has(url.hostname) || url.port !== "" ||
@@ -251,7 +316,7 @@ export function matchReferenceUrl(
 }
 
 export function referenceHref(target: ReferenceTarget): string | null {
-  if (target.type === "mcp.connection" || target.type === "linear.issue") {
+  if (target.type === "mcp.connection" || isTrackerReference(target)) {
     return null;
   }
   if (!isGitHubReference(target)) {
@@ -268,7 +333,7 @@ export function referenceHref(target: ReferenceTarget): string | null {
 
 export function referenceLabel(target: ReferenceTarget): string {
   if (target.type === "mcp.connection") return "MCP connection";
-  if (target.type === "linear.issue") return `Issue ${target.key}`;
+  if (isTrackerReference(target)) return `Issue ${target.key}`;
   if (!isGitHubReference(target)) return "Skill";
   const parts = parseReferenceKey(target);
   if (parts === null || parts.number === null) return target.key;
