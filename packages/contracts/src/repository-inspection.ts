@@ -170,6 +170,9 @@ export const RepositoryExecutionRequirementsSchema = z.object({
     .optional().describe(
       "Observed Linux gate or an existing explicit stricter platform requirement.",
     ),
+  workerHostId: z.uuid().optional().describe(
+    "Machine every job of the run must be claimed by, taken from the run's placement.",
+  ),
 }).catchall(
   z.json().describe(
     "Existing JSON requirement metadata retained without weakening capability/platform gates.",
@@ -197,6 +200,9 @@ export const RunPlacementSchema = z.object({
       .describe("Capabilities every job of the run must find on its host."),
     platform: z.string().min(1).max(100).optional().describe(
       "Native OS every job of the run must run on.",
+    ),
+    workerHostId: z.uuid().optional().describe(
+      "Machine every job of the run must run on; no other machine may claim them.",
     ),
   }).default({ capabilities: [] }).describe(
     "Gates added to every job of the run.",

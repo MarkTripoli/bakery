@@ -48,7 +48,11 @@ function workerCapabilities(
 }
 
 function claims(capabilities: readonly string[]): boolean {
-  return hostMeetsJobRequirements(design, { os: "linux", capabilities });
+  return hostMeetsJobRequirements(design, {
+    id: "00000000-0000-4000-8000-0000000000a1",
+    os: "linux",
+    capabilities,
+  });
 }
 
 Deno.test("rpi.design requires its design tool, not only a model (#436)", () => {

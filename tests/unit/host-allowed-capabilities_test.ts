@@ -81,11 +81,19 @@ test("an advertised capability that is not a coding agent stays outside the enro
 test("a pre-gateway Claude host meets a design step's paper requirement at attempt start", () => {
   const design = { capabilities: ["paper"] };
   assertEquals(
-    hostMeetsJobRequirements(design, { os: "linux", capabilities: ["claude"] }),
+    hostMeetsJobRequirements(design, {
+      id: "00000000-0000-4000-8000-0000000000a1",
+      os: "linux",
+      capabilities: ["claude"],
+    }),
     true,
   );
   assertEquals(
-    hostMeetsJobRequirements(design, { os: "linux", capabilities: ["codex"] }),
+    hostMeetsJobRequirements(design, {
+      id: "00000000-0000-4000-8000-0000000000a1",
+      os: "linux",
+      capabilities: ["codex"],
+    }),
     false,
   );
   assertEquals(hostSatisfiedCapabilities(["codex"]).includes("paper"), false);
@@ -95,6 +103,7 @@ test("a host whose record lists Claude Code meets a design step's paper requirem
   const design = { capabilities: ["paper"] };
   assertEquals(
     hostMeetsJobRequirements(design, {
+      id: "00000000-0000-4000-8000-0000000000a1",
       os: "linux",
       capabilities: ["git", "harness:claude_code"],
     }),
@@ -102,6 +111,7 @@ test("a host whose record lists Claude Code meets a design step's paper requirem
   );
   assertEquals(
     hostMeetsJobRequirements(design, {
+      id: "00000000-0000-4000-8000-0000000000a1",
       os: "linux",
       capabilities: ["git", "harness:codex"],
     }),
