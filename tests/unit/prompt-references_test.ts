@@ -176,3 +176,13 @@ Deno.test("a skill is referred to by its skill and version ids (#1531)", () => {
   assert(!isReferenceKey({ type: "github.issue", key: target.key }));
   assertEquals(matchReferenceUrl(`https://github.com/${target.key}`), null);
 });
+
+Deno.test("an MCP connection is referred to by its id, and has nowhere to open (#1531)", () => {
+  const id = crypto.randomUUID();
+  const target = { type: "mcp.connection", key: id } as const;
+  assert(isReferenceKey(target));
+  assertEquals(referenceHref(target), null);
+  assertEquals(referenceLabel(target), "MCP connection");
+  assert(!isReferenceKey({ type: "mcp.connection", key: "docs" }));
+  assert(!isReferenceKey({ type: "mcp.connection", key: `${id}@${id}` }));
+});

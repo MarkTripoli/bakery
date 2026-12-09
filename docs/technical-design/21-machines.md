@@ -1229,6 +1229,44 @@ no profile digest or pin.
 - A check that needed a host not on the list ends `failed` with reason
   `blocked_host` and `blockedHosts` (up to three names); a readiness
   inspection check carries the same reason and field.
+- The worker enforces the list, not just the page that shows it. It checks
+  every host again with the same strict rules and fails the job with
+  `CHECK_HOSTS_INVALID` before any process starts when one is refused. Each
+  check command (and its tool probe) then runs in its own sandbox: with an
+  empty list it has no network at all, otherwise only the listed names on 443,
+  through a relay the worker serves for that one check. The relay reaches the
+  host through a gateway endpoint of the worker's own egress relay. The
+  gateway accepts a plain DNS name on 443 whose addresses are all public,
+  from a registered token only, and answers `ok` before any byte is carried.
+  Dials, replies and idle connections have time limits, and one token holds at
+  most 64 connections. The relay creates a secret when it starts and hands it
+  to the worker alone, through its environment. The worker reads it once at
+  startup and removes it from that environment, so no process it starts
+  inherits it. Registering a token needs that secret, and registering again
+  replaces the token, so a restarted worker
+  recovers and no other process in the sandbox can take the gateway over. The
+  check cannot reach the server, a model provider, a loopback service or the
+  worker's own allowlist, and it cannot see the worker's state folder. The
+  folder holding the worktree's git administration is found once by the worker
+  before the first check runs and must sit under the repository's
+  `worktrees` folder; what a check writes into the worktree's `.git` file
+  never changes what a later check can write. A failed check whose output
+  shows a name lookup or request for an unlisted host is reported as
+  `blocked_host` with up to three such names; another failure keeps its own
+  reason. Those names come from the check's own output, not from a network
+  record.
+- Checks of different code never share a writable cache. Each repository has
+  `check-caches/<repositoryId>/` under the worker's state directory (mode
+  0700, created on first use). A check of the repository's base commit uses
+  `base/`. A check of any other commit uses `revisions/<commit>/`, so what a
+  candidate writes is read only by later checks of that same commit, never by
+  the base or another commit. The four newest commit folders are kept, and a
+  folder used in the last six hours is never removed, so a second attempt
+  running at once keeps its cache. A cache is emptied when it passes 8 GiB or 2 million entries. Only that check's
+  sandbox can write to its folder. `npm_config_cache`, `XDG_CACHE_HOME`,
+  `DENO_DIR`, `npm_config_store_dir` and `COREPACK_HOME` point into it, so
+  installs are not repeated for each check of one commit; no home-level
+  credential file is placed there.
 
 ## Data-model additions
 

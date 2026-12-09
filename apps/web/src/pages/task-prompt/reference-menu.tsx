@@ -1,5 +1,8 @@
 import type { PromptChip, PromptMenu, PromptMenuItem } from "@bakery/ui";
-import { MAX_TASK_REFERENCES } from "@bakery/contracts/references";
+import {
+  MAX_TASK_REFERENCES,
+  type ReferenceType,
+} from "@bakery/contracts/references";
 import type { Translator } from "@bakery/i18n";
 import type {
   ReferenceSearchItem,
@@ -26,6 +29,33 @@ const NAME_KEYS = {
   "github.repository": "tasks.composer.prompt.nameRepository",
 } as const;
 
+export const NOUN_KEYS = {
+  "github.issue": "tasks.composer.prompt.nounIssue",
+  "github.pull_request": "tasks.composer.prompt.nounPullRequest",
+  "github.repository": "tasks.composer.prompt.nounRepository",
+} as const;
+
+export function glyphOf(type: ReferenceType): PromptChip["glyph"] {
+  return type === "github.issue"
+    ? "issue"
+    : type === "github.pull_request"
+    ? "branch"
+    : "repository";
+}
+
+export function nameOf(
+  type: keyof typeof NAME_KEYS,
+  key: string,
+  title: string | null,
+  t: Translator,
+): string {
+  return t(NAME_KEYS[type], {
+    number: numberOf(key),
+    title: title ?? "",
+    name: key,
+  });
+}
+
 function numberOf(key: string): string {
   return key.slice(Math.max(key.lastIndexOf("#"), key.lastIndexOf("!")) + 1);
 }
@@ -39,22 +69,13 @@ export function referenceChip(
   item: ReferenceSearchItem,
   t: Translator,
 ): PromptChip | null {
-  if (item.type === null) return null;
-  const glyph = item.type === "github.issue"
-    ? "issue" as const
-    : item.type === "github.pull_request"
-    ? "branch" as const
-    : "repository" as const;
+  if (item.type === null || item.type === "mcp.connection") return null;
   return {
     key: item.key,
     type: item.type,
     label: item.title === null ? item.label : item.label + " · " + item.title,
-    name: t(NAME_KEYS[item.type], {
-      number: numberOf(item.key),
-      title: item.title ?? "",
-      name: item.key,
-    }),
-    glyph,
+    name: nameOf(item.type, item.key, item.title, t),
+    glyph: glyphOf(item.type),
   };
 }
 

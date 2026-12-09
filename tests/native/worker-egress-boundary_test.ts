@@ -316,6 +316,42 @@ test("the outside relay dials only an exactly listed endpoint", async () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
+const gatewayProgram = `
+const net = require("node:net");
+const secret = (seed) => Buffer.alloc(32, seed).toString("base64url");
+const register = (nonce, token) => new Promise((resolve) => {
+  const socket = net.connect({ host: "127.77.255.254", port: 7443 });
+  let reply = "";
+  socket.on("connect", () => socket.write("register " + nonce + " " + token + "\\n"));
+  socket.on("error", (error) => resolve(error.code));
+  socket.on("data", (chunk) => reply += chunk);
+  socket.on("close", () => resolve(reply));
+  setTimeout(() => { socket.destroy(); resolve("timeout"); }, 4000);
+});
+(async () => {
+  const nonce = process.env.BAKERY_WORKER_GATEWAY_NONCE;
+  console.log(JSON.stringify({
+    nonceLength: nonce === undefined ? 0 : nonce.length,
+    wrong: await register(secret(1), secret(7)),
+    first: await register(nonce, secret(7)),
+    again: await register(nonce, secret(8)),
+  }));
+})();
+`;
+
+test("the worker's relay hands its gateway nonce only to the worker and accepts a registration again with it", async () => {
+  const result = await runInside("127.77.255.254:7443", gatewayProgram, [
+    "--env",
+    "BAKERY_WORKER_GATEWAY_NONCE",
+  ]);
+  assertEquals(result.code, 0, result.err);
+  const seen = JSON.parse(result.out.trim().split("\n").at(-1)!);
+  assertEquals(seen.nonceLength, 43);
+  assertEquals(seen.wrong, "");
+  assertEquals(seen.first, "ok\n");
+  assertEquals(seen.again, "ok\n");
+});
+
 const REPOSITORY = new URL("../../", import.meta.url).pathname;
 
 test(

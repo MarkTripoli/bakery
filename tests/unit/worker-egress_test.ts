@@ -96,8 +96,32 @@ test("harness hosts and the operator list join the worker grants, and the tool g
     "api.anthropic.com:443",
     "console.anthropic.com:443",
     "platform.claude.com:443",
+    "127.77.255.254:7443",
     "mirror.example.com:443",
   ]);
   assertEquals(claude.net.includes("127.0.0.1:0"), true);
   assertEquals(claude.egress.includes("127.0.0.1:0"), false);
+});
+
+test("the check gateway endpoint and the boundary scripts are granted only when a coding harness is configured", () => {
+  const base = {
+    BAKERY_ENV: "development",
+    BAKERY_SERVER_URL: "http://127.0.0.1:8000",
+    BAKERY_WORKER_CAPABILITIES: "git",
+    HOME: "/tmp",
+  };
+  const without = readWorkerLaunchPermissions(base, "/workspace");
+  assertEquals(without.egress.includes("127.77.255.254:7443"), false);
+  assertEquals(without.read.includes("/workspace/infra/exec-boundary"), false);
+  const withHarness = readWorkerLaunchPermissions({
+    ...base,
+    BAKERY_CLAUDE_HARNESS: "1",
+    BAKERY_CLAUDE_HARNESS_REPOSITORY: "/tmp/repo",
+  }, "/workspace");
+  assertEquals(withHarness.egress.includes("127.77.255.254:7443"), true);
+  assertEquals(withHarness.net.includes("127.77.255.254:7443"), true);
+  assertEquals(
+    withHarness.read.includes("/workspace/infra/exec-boundary"),
+    true,
+  );
 });

@@ -25,6 +25,11 @@ import { TaskSetupNotice } from "../molecules/TaskSetupNotice.tsx";
 import {
   PromptEditor,
   type PromptChip,
+  type PromptChipCardLabels,
+  type PromptChipDetail,
+  type PromptChipState,
+  type PromptNotice,
+  type PromptSegment,
   type PromptMenu,
   type PromptMenuGroup,
   type PromptMenuItem,
@@ -211,6 +216,11 @@ export type TaskComposerFiles = Readonly<{
 
 export type {
   PromptChip,
+  PromptChipCardLabels,
+  PromptChipDetail,
+  PromptChipState,
+  PromptNotice,
+  PromptSegment,
   PromptMenu,
   PromptMenuGroup,
   PromptMenuItem,
@@ -706,6 +716,23 @@ export function TaskComposerForm(
           {prompt?.hint
             ? <div className="ui-task-composer__prompt-hint">{prompt.hint}</div>
             : null}
+          {prompt?.notices?.map((notice) => (
+            <div
+              className="ui-task-composer__prompt-notice"
+              data-tone={notice.tone}
+              key={notice.id}
+              role="status"
+            >
+              <span>{notice.text}</span>
+              {notice.action === undefined
+                ? null
+                : (
+                  <button onClick={notice.action.onAction} type="button">
+                    {notice.action.label}
+                  </button>
+                )}
+            </div>
+          ))}
           {descriptionError || descriptionHint
             ? (
               <div className="ui-task-composer__message">

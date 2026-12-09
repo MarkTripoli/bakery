@@ -1,6 +1,8 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { signSessionCookie } from "../helpers/auth.ts";
 import { serveApp } from "../helpers/serve-app.ts";
+import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
+import { openPreviewTunnel } from "../../apps/worker/src/preview-tunnel.ts";
 import {
   claimAssignment,
   type RegisteredWorker,
@@ -94,7 +96,7 @@ async function addDeveloper(
   };
 }
 
-async function liveAttempt(fixture: WorkerFixture, name: string) {
+async function untunneledAttempt(fixture: WorkerFixture, name: string) {
   const worker = await registeredWorker(fixture, { name });
   const job = await seedFundedModelJob(
     fixture.pgDatabase,
@@ -104,6 +106,68 @@ async function liveAttempt(fixture: WorkerFixture, name: string) {
   const assignment = await claimAssignment(fixture, worker);
   assertEquals(assignment.jobId, job.jobId);
   return { worker, job, assignment };
+}
+
+async function markTunneled(fixture: WorkerFixture, attemptId: string) {
+  await fixture.pgDatabase.query(
+    "update bakery.job_attempts set preview_tunnel_at = now() where id = $1",
+    [attemptId],
+  );
+}
+
+async function liveAttempt(fixture: WorkerFixture, name: string) {
+  const live = await untunneledAttempt(fixture, name);
+  await markTunneled(fixture, live.assignment.attemptId);
+  return live;
+}
+
+const openTunnels: (() => Promise<void>)[] = [];
+
+async function closeTunnels() {
+  for (const close of openTunnels.splice(0)) await close();
+}
+
+async function tunnelTo(
+  fixture: WorkerFixture,
+  worker: RegisteredWorker,
+  assignment: WorkerAssignment,
+  port: number,
+) {
+  const host = await fixture.pgDatabase.query<{
+    workerSessionId: string;
+    workerSessionGeneration: string;
+    protocolVersion: number;
+  }>(
+    `select worker_session_id as "workerSessionId",
+            worker_session_generation::text as "workerSessionGeneration",
+            protocol_version as "protocolVersion"
+       from bakery.worker_hosts
+      where credential_hash = $1`,
+    [await sha256Hex(worker.credential)],
+  );
+  const session = host.rows[0]!;
+  const served = await serveApp(fixture.app);
+  const tunnel = await openPreviewTunnel({
+    baseUrl: `http://127.0.0.1:${served.port}`,
+    credential: worker.credential,
+    protocolVersion: String(session.protocolVersion),
+    attemptId: assignment.attemptId,
+    lease: {
+      leaseToken: assignment.leaseToken,
+      fence: assignment.fence,
+      workerSessionId: session.workerSessionId,
+      workerSessionGeneration: session.workerSessionGeneration,
+    },
+    port,
+  });
+  openTunnels.push(async () => {
+    tunnel.close();
+    await Promise.race([
+      tunnel.closed,
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+    await served.shutdown();
+  });
 }
 
 function heard(fixture: WorkerFixture, offset: string) {
@@ -170,6 +234,21 @@ async function openPreview(fixture: WorkerFixture, name: string) {
   assertEquals(registered.status, 201, await registered.clone().text());
   return { ...live, preview: await registered.json() as PreviewBody };
 }
+
+Deno.test("a worker cannot register a preview before it opens its tunnel", () =>
+  withWorkerFixture(async (fixture) => {
+    const { worker, assignment, job } = await untunneledAttempt(
+      fixture,
+      "preview-no-tunnel",
+    );
+    const refused = await register(fixture, worker, assignment);
+    assertEquals(refused.status, 412, await refused.clone().text());
+    assertEquals((await refused.json()).code, "PRECONDITION_FAILED");
+    assertEquals(await listRun(fixture, job.runId), []);
+    await markTunneled(fixture, assignment.attemptId);
+    const registered = await register(fixture, worker, assignment);
+    assertEquals(registered.status, 201, await registered.clone().text());
+  }, options));
 
 Deno.test("a worker of a live attempt registers a preview that never exposes its route key or port", () =>
   withWorkerFixture(async (fixture) => {
@@ -495,6 +574,7 @@ Deno.test("a newer attempt's registration replaces the older attempt's preview",
       routeKey: "preview-stale-attempt",
     });
     assertEquals(stale.status >= 400, true);
+    await markTunneled(fixture, next.attemptId);
     const created = await register(fixture, first.worker, next, {
       routeKey: "preview-new-attempt",
     });
@@ -761,7 +841,10 @@ function startApp(
   return {
     port: (server.addr as Deno.NetAddr).port,
     seen,
-    close: () => server.shutdown(),
+    close: async () => {
+      await closeTunnels();
+      await server.shutdown();
+    },
   };
 }
 
@@ -816,7 +899,8 @@ async function registerAt(
   name: string,
   port: number,
 ) {
-  const live = await liveAttempt(fixture, name);
+  const live = await untunneledAttempt(fixture, name);
+  await tunnelTo(fixture, live.worker, live.assignment, port);
   const registered = await register(fixture, live.worker, live.assignment, {
     upstreamPort: port,
   });
@@ -858,7 +942,7 @@ Deno.test("a grant posted to the preview's own origin opens a session that proxi
       assertEquals(app.seen[0].headers.get("cookie"), null);
       assertEquals(
         app.seen[0].headers.get("host"),
-        `127.0.0.1:${app.port}`,
+        `localhost:${app.port}`,
       );
       // A POST body reaches the app too.
       const post = await atPreview(fixture, "/save", {
@@ -1201,7 +1285,7 @@ Deno.test("nothing in a request chooses the upstream host, port or path off the 
       assertEquals(other.seen.length, 0);
       assertEquals(app.seen.length, 6);
       for (const item of app.seen) {
-        assertEquals(item.headers.get("host"), `127.0.0.1:${app.port}`);
+        assertEquals(item.headers.get("host"), `localhost:${app.port}`);
         for (
           const name of [
             "x-forwarded-host",
@@ -1590,7 +1674,10 @@ function startSocketApp(protocol?: string): SocketApp {
     port: (server.addr as Deno.NetAddr).port,
     seen,
     sockets,
-    close: () => server.shutdown(),
+    close: async () => {
+      await closeTunnels();
+      await server.shutdown();
+    },
   };
 }
 
@@ -1647,6 +1734,7 @@ function withSocketFixture(
         `http://${ROUTE}.localhost:${port}`,
       );
     } finally {
+      await closeTunnels();
       await front.shutdown();
     }
   }, { env: { BAKERY_ARTIFACT_PREVIEW_ORIGIN: previewOriginHere } });
@@ -1672,7 +1760,7 @@ Deno.test("a socket opens on the preview's own origin, reaches the registered ap
       assertEquals(app.seen[0].headers.get("cookie"), "theme=dark");
       assertEquals(
         app.seen[0].headers.get("host"),
-        `127.0.0.1:${app.port}`,
+        `localhost:${app.port}`,
       );
       const text = nextMessage(socket);
       socket.send("ping");
@@ -1736,6 +1824,7 @@ Deno.test("an app that greets on open reaches the browser, in order", () =>
       assertEquals(got, ["hello-1", "hello-2", "client-1"]);
       socket.close();
     } finally {
+      await closeTunnels();
       await server.shutdown();
     }
   }));

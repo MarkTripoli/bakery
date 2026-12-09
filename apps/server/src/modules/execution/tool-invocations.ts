@@ -482,6 +482,7 @@ export function createToolInvocationRoute(deps: ToolGatewayDeps) {
         stepKey: scope.stepKey,
         seatKey: scope.seatKey,
         startedByPrincipalId: scope.startedByPrincipalId,
+        taskId: scope.taskId,
         signal: timeout,
       });
       await settle(options, headers, opened.callId, {
@@ -681,6 +682,7 @@ export function createLocalToolCallRoute(deps: ToolGatewayDeps) {
         stepKey: scope.stepKey,
         seatKey: scope.seatKey,
         startedByPrincipalId: scope.startedByPrincipalId,
+        taskId: scope.taskId,
       });
     } catch (error) {
       const code = error instanceof StandardError

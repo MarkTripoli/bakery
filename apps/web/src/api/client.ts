@@ -504,6 +504,8 @@ export type SkillListResponse = ClientOutputMap["Page<Skill>"];
 export type ReferenceSearchResponse = ClientOutputMap["ReferenceSearchResults"];
 export type ReferenceSearchGroup = ReferenceSearchResponse["groups"][number];
 export type ReferenceSearchItem = ReferenceSearchGroup["items"][number];
+export type ReferenceResolution = ClientOutputMap["ReferenceResolution"];
+export type ResolvedReference = ReferenceResolution["items"][number];
 /** Who a skill belongs to: comes with Bakery, the organization's, or one person's own. */
 export type SkillScope = SkillResponse["scope"];
 /** One revision of a skill, draft, published or retired, with its file manifest. */
@@ -2703,6 +2705,11 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ReferenceSearchResponse>>;
+  readonly resolveReferences: (options: {
+    readonly organizationId: string;
+    readonly urls: readonly string[];
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ReferenceResolution>>;
   /** One skill the caller can see. */
   readonly getSkill: (options: {
     readonly organizationId: string;
@@ -8846,6 +8853,20 @@ export function createBakeryApiClient({
             ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
             ...(options.limit === undefined ? {} : { limit: options.limit }),
           },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+    async resolveReferences(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["references.resolve"](
+          { urls: [...options.urls] },
           { signal: options.signal },
         );
         return { ok: true, data };
