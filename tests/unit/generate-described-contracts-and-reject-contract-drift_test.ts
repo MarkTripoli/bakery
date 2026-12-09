@@ -883,7 +883,7 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "93c601d6dd765aab3c4956a436f4365a2ea66e50",
+    "44420a4aa1239a71cbe246e3668115ea112cd88c",
   ];
   const skillReferencesOn761dBase = "761d7e8a171961964b8505ae5673bc183ca50eb0";
   const skillReferencesOn761dDigest =
@@ -1088,7 +1088,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:52eedba9158bc68dd9b46ad850a9b6d8cdba720451419bca12f26ec06abe1000";
+    "sha256:843457dcf6c498d0666fbb1b95afe89467b4ab5bb623af3938e5b92e9af83ee4";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
