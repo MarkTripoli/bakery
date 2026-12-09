@@ -6,10 +6,9 @@ import { type DiagnosticCollector, pointerOf } from "../diagnostics.ts";
 import { documentOutputSlot } from "../document-slots.ts";
 import type {
   WorkflowActionNode,
-  WorkflowNode,
   WorkflowSemanticDocument,
 } from "../schema.ts";
-import { childrenOf } from "./review-loop.ts";
+import { actionsOf, type Placed } from "./placed-actions.ts";
 import type { NodeLocations } from "./shape.ts";
 
 export function isReviewerAction(
@@ -17,24 +16,6 @@ export function isReviewerAction(
 ): boolean {
   return node.action === "review.independent" || node.role === "reviewer" ||
     node.requires.includes("reviewer");
-}
-
-type Placed = Readonly<{ node: WorkflowActionNode; path: string }>;
-
-function actionsOf(
-  nodes: readonly WorkflowNode[],
-  prefix: readonly string[],
-): Placed[] {
-  return nodes.flatMap((node) => {
-    const qualified = [...prefix, node.id];
-    if (node.kind === "action") return [{ node, path: qualified.join(".") }];
-    if (node.kind === "parallel") {
-      return node.lanes.flatMap((lane) =>
-        actionsOf(lane.steps, [...qualified, lane.id])
-      );
-    }
-    return actionsOf(childrenOf(node), qualified);
-  });
 }
 
 function writerPrivateOutputs(placed: readonly Placed[]): ReadonlySet<string> {

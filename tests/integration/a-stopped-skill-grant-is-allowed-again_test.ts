@@ -111,12 +111,20 @@ async function seed(
       ${applicationId}, ${organizationId}, ${`allow-${applicationId}`},
       'Allow App', ''
     )`;
+  const sourceId = crypto.randomUUID();
+  await sql`
+    insert into bakery.skill_sources (
+      id, organization_id, source_type, locator, display_name
+    ) values (
+      ${sourceId}, ${organizationId}, 'local_bundle',
+      ${`local://${sourceId}`}, 'Local source'
+    )`;
   await sql`
     insert into bakery.skills (
-      id, organization_id, slug, name, scope, owner_principal_id
+      id, organization_id, source_id, slug, name, scope, owner_principal_id
     ) values (
-      ${skillId}, ${organizationId}, 'my-notes', 'My notes', 'personal',
-      ${principalId}
+      ${skillId}, ${organizationId}, ${sourceId}, 'my-notes', 'My notes',
+      'personal', ${principalId}
     )`;
   await sql`
     insert into bakery.skill_versions (

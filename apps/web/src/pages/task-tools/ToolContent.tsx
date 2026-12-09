@@ -5,8 +5,8 @@ import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
 import { usePatchReview } from "../file-viewer/use-patch-review.ts";
 
 export function ToolContent(
-  { patch, tool, at }: Readonly<
-    { tool: TaskTool; patch: TaskPatch; at: number }
+  { patch, tool, at, running = false }: Readonly<
+    { tool: TaskTool; patch: TaskPatch; at: number; running?: boolean }
   >,
 ) {
   const { translate: t } = useI18n();
@@ -21,11 +21,13 @@ export function ToolContent(
       />
     );
   }
-  return <ChangesContent patch={patch} at={at} />;
+  return <ChangesContent patch={patch} at={at} running={running} />;
 }
 
 function ChangesContent(
-  { patch, at }: Readonly<{ patch: TaskPatch; at: number }>,
+  { patch, at, running }: Readonly<
+    { patch: TaskPatch; at: number; running: boolean }
+  >,
 ) {
   const { translate: t } = useI18n();
   const review = usePatchReview();
@@ -84,6 +86,18 @@ function ChangesContent(
         frame="bare"
         label={t("tasks.tools.changes.viewer")}
         size="fill"
+        toolbar={running && patch.checkpoint
+          ? (
+            <UI.StatusDot
+              tone="information"
+              size="small"
+              role="status"
+              data-ui-region="tool-changes-live"
+            >
+              {t("tasks.tools.changes.live")}
+            </UI.StatusDot>
+          )
+          : undefined}
       />
     );
   }
