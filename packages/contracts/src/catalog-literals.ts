@@ -1332,6 +1332,7 @@ export type ContractInputName =
   | "StorageFileProbeQuery"
   | "StorageFilePut"
   | "StorageFolderCreate"
+  | "StorageFolderEntriesQuery"
   | "StorageSettingsPut"
   | "SyncQuery"
   | "TaskAttachmentUpload"

@@ -31,6 +31,11 @@ import {
 } from "../../platform/cursor.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { storedMediaSafety } from "./media.ts";
+import {
+  FOLDER_TOTAL_MAX_AGE_MINUTES,
+  type FolderTotal,
+  totalsOfFolders,
+} from "./storage-folder-totals.ts";
 import { assertStoredBytes } from "./stored-bytes.ts";
 import { type ProbeSubject, readBlobProbe } from "./blob-probes.ts";
 import {
@@ -381,6 +386,7 @@ function listed(
   path: string,
   takingFiles: ReadonlySet<string>,
   stepPlaces: ReadonlyMap<string, RunStepPlace> = new Map(),
+  totals: ReadonlyMap<string, FolderTotal> = new Map(),
 ) {
   return {
     id: row.id,
@@ -395,6 +401,12 @@ function listed(
     sizeBytes: row.kind === "folder" || row.size_bytes === null
       ? null
       : Number(row.size_bytes),
+    totalBytes: row.kind === "folder"
+      ? totals.get(row.id)?.sizeBytes ?? null
+      : null,
+    fileCount: row.kind === "folder"
+      ? totals.get(row.id)?.fileCount ?? null
+      : null,
     artifactId: row.artifact_id,
     pinned: row.kind === "file" && row.pinned,
     contentRemoved: row.kind === "file" && row.content_removed,
@@ -617,16 +629,66 @@ export async function listStorageRoots(
   return { items, nextCursor: null };
 }
 
-/** The entries of a folder the caller may see: folders first, by name. */
+export type FolderSort = "name" | "size" | "modified";
+export type SortDirection = "asc" | "desc";
+
+type FolderListInput =
+  & PageInput
+  & Readonly<{
+    sort?: FolderSort;
+    direction?: SortDirection;
+  }>;
+
+const SIZE_SORT_FOLDERS_COUNTED_PER_READ = 50;
+
+const TOTAL_JOIN = " left join bakery.storage_folder_totals tot" +
+  " on tot.organization_id = e.organization_id and tot.folder_id = e.id" +
+  " and e.kind = 'folder' and tot.counted_generation = tot.generation" +
+  ` and tot.counted_at > now() - make_interval(mins => ${FOLDER_TOTAL_MAX_AGE_MINUTES})`;
+
+const SORT_JOINS = " left join bakery.storage_file_versions wv" +
+  " on wv.organization_id = e.organization_id and wv.id = e.current_version_id" +
+  " left join bakery.artifacts a" +
+  " on a.organization_id = e.organization_id and a.id = e.artifact_id" +
+  " left join bakery.artifact_versions av" +
+  " on av.organization_id = a.organization_id and av.id = a.current_version_id" +
+  TOTAL_JOIN;
+
+const UNKNOWN_SIZE_LAST: Record<SortDirection, string> = {
+  asc: "9223372036854775807",
+  desc: "-1",
+};
+
+function folderOrder(sort: FolderSort, direction: SortDirection) {
+  const key = sort === "name"
+    ? "e.name_key"
+    : sort === "modified"
+    ? "(extract(epoch from e.updated_at) * 1000000)::bigint"
+    : "coalesce(case when e.kind = 'file'" +
+      " then coalesce(wv.size_bytes, av.size_bytes) else tot.size_bytes end," +
+      ` ${UNKNOWN_SIZE_LAST[direction]})`;
+  const newestRunFirst = sort === "name" && direction === "asc";
+  return {
+    key,
+    keyType: sort === "name" ? "text" : "bigint",
+    comparison: direction === "asc" ? ">" : "<",
+    recency: newestRunFirst ? NEWEST_RUN_FIRST : "0::bigint",
+  };
+}
+
+/** The entries of a folder the caller may see: folders first, then in the chosen order. */
 export function createFolderLister(secret: string) {
   return async (
     context: ActionContext,
     reader: StorageListingReader,
-    input: PageInput,
+    input: FolderListInput,
   ) => {
     const { transaction: tx, organizationId, principalId } =
       requireWorkTransaction(context);
     const limit = pageSize(input.limit);
+    const sort = input.sort ?? "name";
+    const direction = input.direction ?? "asc";
+    const order = folderOrder(sort, direction);
     const folder = await readableEntry(
       context,
       tx,
@@ -641,19 +703,41 @@ export function createFolderLister(secret: string) {
       principalId,
       organizationId,
       ordering: "rank:asc,runStarted:desc,nameKey:asc,id:asc",
-      filters: JSON.stringify({ folderId: folder.id }),
-      schemaVersion: 1,
+      filters: `${folder.id}|${sort}|${direction}`,
+      schemaVersion: 2,
     };
     const position = await decodeCursor(secret, input.cursor, binding);
     let after:
-      | { rank: number; recency: string; nameKey: string; id: string }
+      | {
+        rank: number;
+        recency: string;
+        sortKey: string;
+        nameKey: string;
+        id: string;
+      }
       | null = null;
+    if (sort === "size" && context.agentSession === undefined) {
+      const childFolders = await tx.query<{ id: string }>(
+        "select id from bakery.storage_entries" +
+          " where organization_id = $1 and parent_id = $2 and kind = 'folder'" +
+          " and purged_at is null order by id limit 200",
+        [organizationId, folder.id],
+      );
+      await totalsOfFolders(
+        tx,
+        organizationId,
+        childFolders.rows.map((row) => row.id),
+        SIZE_SORT_FOLDERS_COUNTED_PER_READ,
+      );
+    }
     if (position) {
       const anchor = await tx.query<
-        { rank: number; recency: string; name_key: string }
+        { rank: number; recency: string; sort_key: string; name_key: string }
       >(
-        `select ${LIST_RANK} as rank, (${NEWEST_RUN_FIRST})::text as recency,` +
+        `select ${LIST_RANK} as rank, (${order.recency})::text as recency,` +
+          ` (${order.key})::text as sort_key,` +
           " e.name_key from bakery.storage_entries e" + RUN_PLACE_JOINS +
+          SORT_JOINS +
           " where e.organization_id = $1 and e.id = $2 and e.parent_id = $3",
         [organizationId, position.id, folder.id],
       );
@@ -661,12 +745,13 @@ export function createFolderLister(secret: string) {
       after = {
         rank: anchor.rows[0].rank,
         recency: anchor.rows[0].recency,
+        sortKey: anchor.rows[0].sort_key,
         nameKey: anchor.rows[0].name_key,
         id: position.id,
       };
     }
     const found = await tx.query<ListedRow>(
-      LISTED_SELECT +
+      LISTED_SELECT + TOTAL_JOIN +
         " where e.organization_id = $1 and e.parent_id = $2" +
         " and (e.purged_at is null or e.artifact_id is not null)" +
         " and (e.policy not in ('personal', 'scratch')" +
@@ -677,10 +762,13 @@ export function createFolderLister(secret: string) {
         " and g.folder_id = e.id and g.principal_id = $3" +
         " and g.revoked_at is null))" +
         " and ($4::int is null or" +
-        ` (${LIST_RANK}, ${NEWEST_RUN_FIRST}, e.name_key, e.id)` +
-        " > ($4::int, $9::bigint, $5::text, $6::uuid))" +
-        ` order by ${LIST_RANK}, ${NEWEST_RUN_FIRST},` +
-        " e.name_key, e.id limit $7",
+        ` (${LIST_RANK}, ${order.recency}) > ($4::int, $9::bigint) or` +
+        ` ((${LIST_RANK}, ${order.recency}) = ($4::int, $9::bigint) and` +
+        ` (${order.key} ${order.comparison} $10::${order.keyType} or` +
+        ` (${order.key} = $10::${order.keyType} and` +
+        " (e.name_key, e.id) > ($5::text, $6::uuid)))))" +
+        ` order by ${LIST_RANK}, ${order.recency},` +
+        ` ${order.key} ${direction}, e.name_key, e.id limit $7`,
       [
         organizationId,
         folder.id,
@@ -691,6 +779,7 @@ export function createFolderLister(secret: string) {
         limit + 1,
         reader.isAdmin,
         after?.recency ?? null,
+        after?.sortKey ?? null,
       ],
     );
     const page = found.rows.slice(0, limit);
@@ -756,9 +845,16 @@ export function createFolderLister(secret: string) {
     const prefix = folder.path === "/" ? "" : folder.path;
     const last = page.at(-1);
     const stepPlaces = await readStepPlacesOf(tx, organizationId, rows);
+    const totals = context.agentSession === undefined
+      ? await totalsOfFolders(
+        tx,
+        organizationId,
+        rows.filter((row) => row.kind === "folder").map((row) => row.id),
+      )
+      : new Map<string, FolderTotal>();
     return {
       items: rows.map((row) =>
-        listed(row, prefix + "/" + row.name, takingFiles, stepPlaces)
+        listed(row, prefix + "/" + row.name, takingFiles, stepPlaces, totals)
       ),
       nextCursor: found.rows.length > limit && last
         ? await encodeCursor(secret, binding, {
