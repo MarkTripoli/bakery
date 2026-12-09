@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
+  nodePackageToolReadPaths,
   readWorkerConfig,
   readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
@@ -90,6 +91,40 @@ Deno.test("the worker launch may read and run each installed agent", () => {
   } finally {
     rmSync(bin, { recursive: true });
   }
+});
+
+Deno.test("repository checks can read the package tools that ship with node", () => {
+  const bin = binDirectoryWith([]);
+  try {
+    const permissions = readWorkerLaunchPermissions(
+      linkedWorker(bin),
+      process.cwd(),
+    );
+    const prefix = dirname(dirname(process.execPath));
+    assertEquals(permissions.read.includes(join(prefix, "bin")), true);
+    assertEquals(
+      permissions.read.includes(join(prefix, "lib", "node_modules")),
+      true,
+    );
+  } finally {
+    rmSync(bin, { recursive: true });
+  }
+});
+
+Deno.test("a node installed straight into the home folder opens nothing more", () => {
+  const home = "/home/builder";
+  assertEquals(nodePackageToolReadPaths("/home/builder/bin/node", home), []);
+  assertEquals(
+    nodePackageToolReadPaths("/home/builder/.local/bin/node", home),
+    [],
+  );
+  assertEquals(
+    nodePackageToolReadPaths("/home/builder/tools/node-24/bin/node", home),
+    [
+      "/home/builder/tools/node-24/bin",
+      "/home/builder/tools/node-24/lib/node_modules",
+    ],
+  );
 });
 
 Deno.test("an agent that is not installed stays off", () => {

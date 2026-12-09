@@ -701,6 +701,15 @@ export function workerRuntimeReadPaths(
   ];
 }
 
+export function nodePackageToolReadPaths(
+  nodePath: string,
+  home: string | undefined,
+): readonly string[] {
+  const prefix = dirname(dirname(nodePath));
+  if (home && (prefix === home || prefix === join(home, ".local"))) return [];
+  return [join(prefix, "bin"), join(prefix, "lib", "node_modules")];
+}
+
 function pathUnder(root: string, suffix: string): string {
   const normalizedRoot = root.trim().replace(/\/+$/, "");
   if (!normalizedRoot.startsWith("/") || normalizedRoot.includes("/../")) {
@@ -869,6 +878,7 @@ export function readWorkerLaunchPermissions(
     ...workerRuntimeReadPaths(process.execPath, {
       codingHarness: codingHarnesses.length > 0,
     }),
+    ...nodePackageToolReadPaths(process.execPath, env.HOME),
     stateDir,
     ...harnessRepositories,
     ...stdio.programs,
