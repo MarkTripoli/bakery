@@ -4167,6 +4167,7 @@
   "tasks.video.heading": "Video",
   "tasks.video.spendLabel": "Spend against the cap",
   "tasks.video.spent": "Spent {spent} of {cap}",
+  "tasks.video.spentWithoutCap": "Spent {spent}",
   "tasks.video.lessThanCent": "Less than {amount}",
   "tasks.video.capClose": "Close to the cap. The run stops if it reaches {cap}.",
   "tasks.video.capReached": "Stopped at the cost cap. Raise the budget, then start a new run.",

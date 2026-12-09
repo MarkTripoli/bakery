@@ -25,6 +25,7 @@ import { LaneCards, useLaneColumns } from "./LaneRow.tsx";
 import { PlanProvenance, PlanTicketClaim } from "./PlanProvenance.tsx";
 import { FingerprintRow } from "../FingerprintRow.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
+import { useSpendLimited } from "../use-spend-limits.ts";
 import { ShellFlushMain, ShellSlot } from "../../shell/shell-slots.tsx";
 import {
   cancelable,
@@ -78,6 +79,7 @@ export function TaskCoordinationPage(
   const { translate: t, locale } = useI18n();
   const api = useBakeryApi();
   const scope = useProtectedScope();
+  const spendLimited = useSpendLimited();
   const cache = useQueryClient();
   const connectivity = useConnectivity();
   const online = connectivity === "online";
@@ -635,7 +637,7 @@ export function TaskCoordinationPage(
                         })}
                       </UI.Text>
                     </UI.Inline>
-                    {plan.budgetLimitUsd !== null && (
+                    {spendLimited && plan.budgetLimitUsd !== null && (
                       <UI.Text variant="caption">
                         {t("tasks.coordination.budget", {
                           amount: Number.isFinite(Number(plan.budgetLimitUsd))
@@ -664,7 +666,7 @@ export function TaskCoordinationPage(
                           completed: String(counts.completed),
                           total: String(counts.total),
                         }),
-                        plan.budgetLimitUsd !== null
+                        spendLimited && plan.budgetLimitUsd !== null
                           ? t("tasks.coordination.budget", {
                             amount: Number.isFinite(Number(plan.budgetLimitUsd))
                               ? new Intl.NumberFormat(locale, {

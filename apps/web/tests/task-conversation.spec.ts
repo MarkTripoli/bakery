@@ -7485,6 +7485,14 @@ test.describe("a video task", () => {
     await still(page, "task-video-scenes");
   });
 
+  test("without spend limits the header shows what was spent and no cap", async ({ page }) => {
+    await openContentRun(page, [["brief", "completed"]], {
+      task: { ...videoTask, status: "active", currentRunId: runId },
+      spendLimits: false,
+    }, videoRead({ spentUsd: "17.000000" }));
+    await expect(videoSpend(page)).toHaveText("Spent $17.00");
+  });
+
   test("close to the cap the header warns, and says the run stopped only when the cap stopped it (#442)", async ({ page }) => {
     const stopped =
       "Stopped at the cost cap. Raise the budget, then start a new run.";

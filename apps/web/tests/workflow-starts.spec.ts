@@ -34,6 +34,7 @@ type Setup = {
   readonly starts?: readonly Start[];
   readonly repositoriesStatus?: number;
   readonly inUse?: "listed" | "none";
+  readonly spendLimits?: boolean;
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -63,6 +64,13 @@ async function editor(page: Page, setup: Setup = {}) {
     }],
   };
   const seen = await libraryFixture(page, options);
+  await page.route(
+    (url) => url.pathname === "/v1/spend-settings",
+    (route) =>
+      route.fulfill(
+        json({ enforceLimits: setup.spendLimits ?? true, version: 1 }),
+      ),
+  );
   const server = {
     starts: [...(setup.starts ?? [])] as Start[],
     version: 1,
@@ -209,6 +217,17 @@ test.describe("workflow editor: how it starts", () => {
       },
     }]);
     await still(page, "starts-event");
+  });
+
+  test("without spend limits an automatic start asks for no spend amount", async ({ page }) => {
+    const server = await editor(page, { spendLimits: false });
+    await startCard(page).click();
+    await add(page).click();
+    await expect(field(page, "Repository")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /Spend limit/ }))
+      .toHaveCount(0);
+    await expect(rows(page).first()).not.toContainText("USD");
+    await expect.poll(() => server.saves.at(-1)?.length).toBe(1);
   });
 
   test("a workflow with required inputs asks for them before it publishes", async ({ page }) => {

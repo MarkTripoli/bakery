@@ -9849,5 +9849,6 @@
   "machines.add.lead": "⟪Run one command on a Linux computer. Bakery installs its worker there and starts it. macOS is not supported yet.⟫",
   "machines.add.once": "⟪Works once, for 10 minutes ({clock} left). The machine needs Node.js 24 or newer and {systems}.⟫",
   "machines.add.release.published": "⟪A computer without the Bakery worker gets version {version}, the newest published release.⟫",
-  "machines.add.release.none": "⟪There is no worker release this command can install right now, so it cannot set up a new computer. It only links one that already has the Bakery worker.⟫"
+  "machines.add.release.none": "⟪There is no worker release this command can install right now, so it cannot set up a new computer. It only links one that already has the Bakery worker.⟫",
+  "tasks.video.spentWithoutCap": "⟪Spent {spent}⟫"
 }
