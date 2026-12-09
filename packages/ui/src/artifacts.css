@@ -632,7 +632,7 @@ p.ui-diff-review__status {
   max-inline-size: 100%;
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-sm);
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   color: var(--ink-primary);
   padding: var(--space-2-5) var(--space-4);
   padding-inline-end: calc(var(--space-4) + var(--space-3));
@@ -764,7 +764,7 @@ p.ui-diff-review__status {
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   color: var(--ink-primary);
-  background: var(--bg-workspace);
+  background: var(--field-fill);
 }
 
 .ui-comment-sheet[hidden],
