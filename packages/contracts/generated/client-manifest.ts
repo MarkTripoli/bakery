@@ -23078,9 +23078,16 @@ export const clientManifest = {
     "RepositoryOnboardingStart": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": {},
+      "properties": {
+        "branch": {
+          "description": "Start branch to inspect instead of the default branch. The result is a profile for that branch alone, usable by one task and never made the repository's active profile; omit to inspect the default branch. RepositoryOnboardingStart.branch must contain at least 1 characters. RepositoryOnboardingStart.branch must contain at most 255 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
       "additionalProperties": false,
-      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
+      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline, or of one named start branch. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
     },
     "QuestionAnswer": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

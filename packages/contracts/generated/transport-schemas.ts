@@ -3245,8 +3245,19 @@ const transportSchemas = {
       "description": "Partial update to a service account in the caller's organization: display name or disabled state. Human principals are changed through membership actions, never here."
     },
     "RepositoryOnboardingStart": {
-      "fields": [],
-      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
+      "fields": [
+        {
+          "name": "branch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": "Start branch to inspect instead of the default branch. The result is a profile for that branch alone, usable by one task and never made the repository's active profile; omit to inspect the default branch."
+        }
+      ],
+      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline, or of one named start branch. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
     },
     "CoordinatorTurnInput": {
       "fields": [],
@@ -3283,6 +3294,16 @@ const transportSchemas = {
           "type": "uuid",
           "required": true,
           "description": "Repository whose exact baseline, source and optimistic version must survive publication."
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": "Start branch this inspection observes instead of the default branch; absent for the default-branch baseline."
         },
         {
           "name": "baseline",

@@ -367,6 +367,58 @@ export async function resolveRepositoryBinding(
   return { status: "foreign", reason: "repository_scope_mismatch" };
 }
 
+export async function resolveBranchBinding(
+  transaction: PgTransactionClient,
+  scope: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string;
+  },
+  profileId: string,
+): Promise<ExecutableBinding | null> {
+  const found = await transaction.query<{
+    id: string;
+    revision: number;
+    digest: string;
+    config: unknown;
+    default_branch: string;
+  }>(
+    `select p.id, p.revision, p.digest, p.config, r.default_branch
+       from bakery.repository_profiles p
+       join bakery.repositories r
+         on r.organization_id = p.organization_id and r.id = p.repository_id
+      where p.organization_id = $1 and p.application_id = $2
+        and p.repository_id = $3 and p.id = $4 and r.archived_at is null`,
+    [scope.organizationId, scope.applicationId, scope.repositoryId, profileId],
+  );
+  const row = found.rows[0];
+  if (!row) return null;
+  const admitted = await admitRepositoryProfile(transaction, scope, row)
+    .catch((error) => {
+      if (error instanceof StandardError && error.code === "STATE_CONFLICT") {
+        return null;
+      }
+      throw error;
+    });
+  if (
+    admitted === null || admitted.config.branches.base === row.default_branch
+  ) return null;
+  if (admitted.observationId === null) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "branch_not_inspectable" },
+    });
+  }
+  return {
+    repositoryProfileId: admitted.repositoryProfileId,
+    repositoryProfileRevision: admitted.repositoryProfileRevision,
+    repositoryProfileDigest: admitted.repositoryProfileDigest,
+    observationId: admitted.observationId,
+    observationDigest: admitted.observationDigest,
+    baseSha: admitted.baseSha,
+  };
+}
+
 export async function resolveExecutableBinding(
   transaction: PgTransactionClient,
   organizationId: string,
