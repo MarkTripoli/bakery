@@ -1941,6 +1941,47 @@ const transportSchemas = {
       ],
       "description": "Generic keyset-pagination input reused by every plain list operation (applications, repositories, tasks, runs, workflows, agents, skills, and more); rejects page/offset-style parameters and binds its cursor to the specific operation, principal, and scope that issued it."
     },
+    "StorageFolderEntriesQuery": {
+      "fields": [
+        {
+          "name": "cursor",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 512
+          },
+          "description": "Opaque continuation token from a prior page of this folder listing in the same order; rejected if replayed against another folder, another order, another principal or another operation."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100,
+            "default": 25
+          },
+          "description": "Maximum entries returned per page; defaults to 25 and cannot exceed 100."
+        },
+        {
+          "name": "sort",
+          "type": "enum(name|size|modified)",
+          "required": false,
+          "description": "What to order by inside the folders-first and files-next groups: name (the default), size (a folder by its total, folders still being counted last) or modified (when the entry or its current version last changed)."
+        },
+        {
+          "name": "direction",
+          "type": "enum(asc|desc)",
+          "required": false,
+          "description": "asc (the default) or desc. Folders always stay ahead of files, whichever the direction."
+        }
+      ],
+      "pagination": "pagination",
+      "rules": [
+        "Cursor pagination only: reject page, pageNumber, pageIndex, offset and skip. Bind cursor to this operation, current principal, folder, sort and direction; validate and reauthorize before the keyset query."
+      ],
+      "description": "Reads one page of a folder's entries in a chosen order; sort and direction pick the order and the cursor keeps it, so every page follows the same one."
+    },
     "DefinitionUpdate": {
       "fields": [
         {
@@ -13357,6 +13398,30 @@ const transportSchemas = {
       ],
       "description": "Snapshot-bounded bulk mark-all-read for the recipient's own inbox: arrivals after the cutoff are deliberately left unread."
     },
+    "NotificationReadMany": {
+      "fields": [
+        {
+          "name": "ids",
+          "type": "uuid[]",
+          "required": true,
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "description": "The notifications to change, each one the recipient owns. An id that is not in the recipient's inbox is ignored rather than refused, so one removed row does not fail the rest."
+        },
+        {
+          "name": "read",
+          "type": "boolean",
+          "required": true,
+          "description": "True marks every named notification read, false marks them unread again. A notification already in the wanted state is left alone."
+        }
+      ],
+      "rules": [
+        "Only rows that actually change are counted and joined to the undo batch."
+      ],
+      "description": "Marks a chosen set of the recipient's own notifications read or unread in one request, as one undoable press."
+    },
     "SessionFeedList": {
       "fields": [
         {
@@ -13431,11 +13496,11 @@ const transportSchemas = {
           "name": "batchId",
           "type": "uuid",
           "required": true,
-          "description": "The batchId a mark-all-read call returned. Only that press of the authenticated recipient can be undone, once, within 10 minutes."
+          "description": "The batchId a mark-all-read or mark-many call returned. Only that press of the authenticated recipient can be undone, once, within 10 minutes."
         }
       ],
       "rules": [
-        "Restores unread only on rows that press marked and nothing has changed since; a row read or unread again in the meantime keeps its newer state. A second undo or an expired batch fails with STATE_CONFLICT; another recipient's or an unknown batch is RESOURCE_NOT_FOUND."
+        "Puts back the previous read state of only the rows that press changed and nothing has changed since; a row read or unread again in the meantime keeps its newer state. A second undo or an expired batch fails with STATE_CONFLICT; another recipient's or an unknown batch is RESOURCE_NOT_FOUND."
       ],
       "description": "Undoes the recipient's last mark-all-read press within its bound, so the Undo toast can restore exactly what was marked."
     },
@@ -17513,7 +17578,9 @@ const transportSchemas = {
             "github.pull_request",
             "github.repository",
             "skill",
-            "mcp.connection"
+            "mcp.connection",
+            "linear.issue",
+            "jira.issue"
           ],
           "description": "Kind of thing referred to."
         },
@@ -17524,7 +17591,7 @@ const transportSchemas = {
           "bounds": {
             "maxLength": 200
           },
-          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id."
+          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. For a Linear issue, its identifier such as ENG-42. For a Jira issue, its key such as PROJ-123."
         }
       ],
       "description": "One thing a new task refers to."
@@ -37133,6 +37200,41 @@ const transportSchemas = {
       ],
       "description": "Outcome of a snapshot-bounded mark-all-read: how many items were marked, how many are still unread, and the resulting revision."
     },
+    "NotificationReadManyResult": {
+      "fields": [
+        "changed",
+        "unread",
+        "revision",
+        "batchId"
+      ],
+      "optionalFields": [
+        "batchId"
+      ],
+      "fieldTypes": {
+        "changed": "integer",
+        "unread": "integer",
+        "revision": "integer",
+        "batchId": "uuid|null"
+      },
+      "nullableFields": [
+        "batchId"
+      ],
+      "fieldBounds": {
+        "changed": {
+          "min": 0
+        },
+        "unread": {
+          "min": 0
+        }
+      },
+      "fieldDescriptions": {
+        "changed": "How many notifications this call actually changed, for the toast's count; rows already in the wanted state are not counted.",
+        "unread": "How many notifications are unread for the recipient after the call.",
+        "revision": "The newest inbox revision after the change, so the client can order it against other responses.",
+        "batchId": "Identifier of this press for notifications.undoMarkAllRead, or null when nothing changed. Undo is accepted for 10 minutes."
+      },
+      "description": "Outcome of marking a chosen set of notifications read or unread: how many changed, how many remain unread, and the undo batch."
+    },
     "SessionFeedItem": {
       "fields": [
         "id",
@@ -37418,11 +37520,11 @@ const transportSchemas = {
         }
       },
       "fieldDescriptions": {
-        "restored": "How many items became unread again.",
+        "restored": "How many items went back to the read state they had before the press.",
         "unread": "The unread total after the undo.",
         "revision": "The newest inbox revision after the undo, for ordering against other responses and events."
       },
-      "description": "Outcome of undoing one mark-all-read press."
+      "description": "Outcome of undoing one mark-all-read or mark-many press."
     },
     "DefinitionPublishGrant": {
       "fields": [
@@ -40092,7 +40194,9 @@ const transportSchemas = {
         "runNumber",
         "runStepKey",
         "runStepPasses",
-        "runStepReview"
+        "runStepReview",
+        "totalBytes",
+        "fileCount"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -40105,6 +40209,8 @@ const transportSchemas = {
         "kindName": "string|null",
         "mediaType": "string|null",
         "sizeBytes": "integer|null",
+        "totalBytes": "integer|null",
+        "fileCount": "integer|null",
         "artifactId": "uuid|null",
         "pinned": "boolean",
         "contentRemoved": "boolean",
@@ -40130,7 +40236,9 @@ const transportSchemas = {
         "madeByStepKey",
         "runFolder",
         "runNumber",
-        "runStepKey"
+        "runStepKey",
+        "totalBytes",
+        "fileCount"
       ],
       "optionalFields": [
         "version",
@@ -40140,7 +40248,9 @@ const transportSchemas = {
         "runNumber",
         "runStepKey",
         "runStepPasses",
-        "runStepReview"
+        "runStepReview",
+        "totalBytes",
+        "fileCount"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -40155,6 +40265,8 @@ const transportSchemas = {
         "kindName": "The artifact kind of a work item's document (its artifact type key); null for folders and for files written into working areas, which have no kind.",
         "mediaType": "Media type of the file's current version; null for folders.",
         "sizeBytes": "Size of the file's current version in bytes; null for folders.",
+        "totalBytes": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted.",
+        "fileCount": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted.",
         "artifactId": "The artifact a work item's document shows; the page opens the artifact page for it instead of the plain file view. Null for working-area files and folders.",
         "pinned": "True when an administrator pinned the file's artifact, which suspends retention collection of its versions. Always false for folders and for working-area files, which have no artifact to pin.",
         "contentRemoved": "True when the file's current contents were removed by retention or an Admin purge; the entry stays as a record of the file. Always false for folders.",
@@ -40180,12 +40292,18 @@ const transportSchemas = {
         },
         "madeByStepKey": {
           "maxLength": 200
+        },
+        "totalBytes": {
+          "min": 0
+        },
+        "fileCount": {
+          "min": 0
         }
       }
     },
     "Page<StorageFolderItem>": {
       "pageOf": "StorageFolderItem",
-      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each by name; a work item's runs folder follows its files, and the runs in it list newest first. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
+      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each in the order the query asks for (name by default); a work item's runs folder follows its files, and with the default order the runs in it list newest first. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
     },
     "StorageFileVersion": {
       "fields": [
@@ -44594,7 +44712,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "kind": "enum(issue|pull_request|repository|connection|mcp_server|person)",
-        "type": "enum(github.issue|github.pull_request|github.repository|mcp.connection)|null",
+        "type": "enum(github.issue|github.pull_request|github.repository|mcp.connection|linear.issue|jira.issue)|null",
         "key": "string",
         "label": "string",
         "title": "string|null",
@@ -44688,7 +44806,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "position": "integer",
-        "type": "enum(github.issue|github.pull_request|github.repository|skill|mcp.connection)",
+        "type": "enum(github.issue|github.pull_request|github.repository|skill|mcp.connection|linear.issue|jira.issue)",
         "key": "string",
         "label": "string",
         "href": "string|null",
