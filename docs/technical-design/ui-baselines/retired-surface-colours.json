@@ -32,7 +32,7 @@
     "packages/ui/src/atoms/resize-handle.css": 2,
     "packages/ui/src/code.css": 6,
     "packages/ui/src/collaboration.css": 72,
-    "packages/ui/src/controls.css": 22,
+    "packages/ui/src/controls.css": 20,
     "packages/ui/src/data.css": 78,
     "packages/ui/src/feedback.css": 12,
     "packages/ui/src/molecules/problem-list.css": 2,

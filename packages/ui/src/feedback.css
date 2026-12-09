@@ -642,6 +642,9 @@
   inset-inline-start: auto;
 }
 
+.ui-popover__content:focus-visible {
+  outline-color: var(--ring);
+}
 .ui-popover__content {
   background: var(--popover);
   backdrop-filter: var(--frost);
