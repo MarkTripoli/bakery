@@ -144,10 +144,12 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
   const forbidden = scopeFailure === "forbidden" ||
     errors.some((query) => refuses(query.error));
   const unread = read.some((query) => query.data === undefined);
-  const filtered = !!address.q || !!address.mine || view !== "all";
+  const filtered = !!address.q || !!term || !!address.mine || view !== "all";
   const itemsOf = (id: WorkView) =>
     pages[id].data?.pages.flatMap((page) => page.items) ?? [];
   const none = shown.every((id) => itemsOf(id).length === 0);
+  const firstUse = !unread && none && !filtered &&
+    !read.some((query) => query.isPlaceholderData);
   const state = scopeFailure !== null
     ? scopeFailure
     : forbidden
@@ -158,7 +160,7 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
     ? connectivity
     : unread
     ? "loading"
-    : none && !filtered
+    : firstUse
     ? "empty"
     : "ready";
   useKeptScroll(entryKey, state === "ready");
@@ -227,11 +229,11 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
     unread,
     none,
     filtered,
-    firstUse: !unread && none && !filtered,
+    firstUse,
     groups: broken ? [] : groups,
     open,
     view,
-    term: address.q,
+    term: address.q ?? term,
     retrying: read.some((query) => query.isFetching),
     retry: scopeFailure !== null
       ? scopeRestore.retry

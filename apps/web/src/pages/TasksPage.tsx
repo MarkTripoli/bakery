@@ -106,7 +106,6 @@ export function TasksPage(
   );
   useEffect(() => () => draft.current?.uploads.close(), [draft]);
   if (composing && phone) {
-    // Phones get the composer as a full page, not a panel beside the queue.
     return (
       <NewTaskComposer
         key={`${scopeKey}:${target?.versionId}`}
@@ -634,17 +633,15 @@ function TaskListPage(
       }
     />
   );
-  const nothing = list.filtered
+  const noneText = list.term
+    ? t("tasks.list.none.search", { term: list.term })
+    : list.view !== "all"
+    ? t(`tasks.list.none.${list.view}`)
+    : list.toolbar.mine
+    ? t("tasks.list.none.mine")
+    : null;
+  const nothing = list.firstUse
     ? (
-      <UI.Text variant="muted" role="status">
-        {list.term
-          ? t("tasks.list.none.search", { term: list.term })
-          : list.view === "all"
-          ? t("tasks.list.none.mine")
-          : t(`tasks.list.none.${list.view}`)}
-      </UI.Text>
-    )
-    : (
       <UI.EmptyState
         scene="empty-tasks"
         title={t("tasks.queue.empty.none.title")}
@@ -652,7 +649,10 @@ function TaskListPage(
         action={newTask}
         variant="firstUse"
       />
-    );
+    )
+    : noneText === null
+    ? skeleton
+    : <UI.Text variant="muted" role="status">{noneText}</UI.Text>;
   const block = state === "forbidden"
     ? <NoAccess page={t("tasks.queue.title")} />
     : state === "error"
