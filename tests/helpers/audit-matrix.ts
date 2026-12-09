@@ -2194,6 +2194,29 @@ export async function runAuditMatrix(
         resourceId: state.customRole,
       }),
     },
+    {
+      operation: "spendSettings.put",
+      failure: () =>
+        developerCall("PUT", "/v1/spend-settings", {
+          body: { enforceLimits: true },
+        }),
+      success: async () => {
+        const current = await json(
+          await adminCall("GET", "/v1/spend-settings"),
+        );
+        const response = await adminCall("PUT", "/v1/spend-settings", {
+          body: { enforceLimits: current.enforceLimits },
+          headers: current.version === 0
+            ? {}
+            : { "If-Match": `"${current.version}"` },
+        });
+        return {
+          response,
+          organizationId: f.organizationId,
+          resourceId: f.organizationId,
+        };
+      },
+    },
   ];
 
   assertEquals(

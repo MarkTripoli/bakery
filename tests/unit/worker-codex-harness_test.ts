@@ -1,3 +1,4 @@
+import { createProviderRunMeter } from "../../apps/worker/src/measured-usage.ts";
 import {
   assert,
   assertEquals,
@@ -623,7 +624,8 @@ ${body}
   const skilled = extra.skills
     ? await pinnedSkill(stateDir!, value)
     : undefined;
-  const outcome = await createCodexHarnessExecutor({
+  const meter = createProviderRunMeter();
+  const executor = createCodexHarnessExecutor({
     ...extra.options,
     stateDir,
     readAttemptContext: extra.largeInput?.readAttemptContext ??
@@ -640,17 +642,21 @@ ${body}
     codexExecutable: executable,
     authSourceDir: syntheticAuthSource("auth.json"),
     timeLimitMs,
-  }).execute(
-    extra.largeInput?.withContext(value) ?? skilled?.assignment ??
-      (brief === undefined ? value : brief.withContext(value)),
-    new AbortController().signal,
-    undefined,
-    skilled?.prepared,
+  });
+  const outcome = await meter.run(() =>
+    executor.execute(
+      extra.largeInput?.withContext(value) ?? skilled?.assignment ??
+        (brief === undefined ? value : brief.withContext(value)),
+      new AbortController().signal,
+      undefined,
+      skilled?.prepared,
+    )
   );
   const read = async (path: string) =>
     await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
+    metered: meter.attach(value, outcome, undefined),
     value,
     skillRoot: skilled?.prepared.roots[0].rootPath,
     dir: scratch.dir,
@@ -758,6 +764,14 @@ test("Codex freeform answers in its read-only sandbox and publishes the final me
     );
   }
   assertEquals(run.published, ["the final answer"]);
+  assertEquals(
+    [
+      run.metered.usage?.provider,
+      run.metered.usage?.inputTokens,
+      run.metered.usage?.outputTokens,
+    ],
+    ["openai", "100", "0"],
+  );
   assert(run.prompt.includes(FREEFORM_INPUT.prompt));
   assert(run.args.includes("--sandbox\nread-only\n"));
   assert(run.args.includes("--json\n"));

@@ -8,6 +8,7 @@ import {
   seedConversation,
 } from "./coordinator-turn-jobs.ts";
 import { seedProviderPricingSnapshot } from "./funded-model-job.ts";
+import { enforceSpendLimits } from "./spend-limits.ts";
 import type { Seed } from "./coordinator-turns.ts";
 import {
   claimAssignment,
@@ -93,6 +94,7 @@ export async function seedLive(
   );
   const billing = options.billing ?? defaultBilling;
   await seedProviderPricingSnapshot(fx.pgDatabase, { billing });
+  await enforceSpendLimits(fx.pgDatabase, fx.organizationId);
   const agentId = crypto.randomUUID();
   const agentVersionId = crypto.randomUUID();
   await fx.pgDatabase.query(

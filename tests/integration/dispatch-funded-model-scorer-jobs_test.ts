@@ -7,7 +7,9 @@ import {
   fundedModelPolicy,
   seedProviderPricingSnapshot,
 } from "../helpers/funded-model-job.ts";
+import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import {
+  billedScorerAgent,
   call,
   type Fixture,
   type Json,
@@ -215,4 +217,66 @@ Deno.test("a present but unusable budget policy also leaves a model result skipp
     );
     assertEquals(modelRows.map((r) => r.state), ["skipped", "skipped"]);
     assertEquals(await scoreJobs(fixture, batch.id), []);
+  }));
+
+Deno.test("without spend limits a model scorer with no billing is queued unfunded and names its model", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const agentVersionId = await billedScorerAgent(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.agent_versions set config = config - 'billing'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, agentVersionId],
+    );
+    await fixture.pgDatabase.query(
+      "delete from bakery.organization_spend_settings where organization_id = $1",
+      [fixture.organizationId],
+    );
+    const rubric = await ok(
+      await call(fixture, "POST", "/v1/evaluation-definitions", {
+        body: {
+          slug: "unbilled",
+          revision: 1,
+          evaluatorType: "model",
+          config: { ...MODEL_SCORER_CONFIG, agentVersionId },
+        },
+      }),
+      201,
+    );
+    const batch = await ok(
+      await call(fixture, "POST", "/v1/evaluation-batches", {
+        body: {
+          datasetId: w.dataset.id,
+          candidate: {
+            kind: "agentVersion",
+            id: crypto.randomUUID(),
+            version: 2,
+          },
+          scorerIds: [rubric.id],
+        },
+      }),
+      201,
+    );
+    await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        { body: {} },
+      ),
+    );
+    await scoreEvaluationBatch(fixture.pgDatabase, {
+      organizationId: fixture.organizationId,
+      batchId: String(batch.id),
+    });
+    const jobs = await scoreJobs(fixture, batch.id);
+    assertEquals(
+      jobs.map((j) => [j.reserved, j.intent_usd, j.input.model]),
+      [0, 1].map(() => [false, null, MODEL_SCORER_CONFIG.model]),
+    );
+    const schema = registeredWorkerActionInputSchema("evaluation.score");
+    for (const job of jobs) {
+      const { repositoryProfile: _, ...input } = job.input;
+      assertEquals(schema.safeParse(input).success, true);
+    }
   }));
