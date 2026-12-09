@@ -717,6 +717,27 @@
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/references/search",
+      "action": "references.search",
+      "access": "Developer",
+      "permission": "repository:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "ReferenceSearchQuery",
+      "output": "ReferenceSearchResults",
+      "event": "",
+      "mcp": "bakery_references_search",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/tasks/{id}/references",
       "action": "taskReferences.list",
       "access": "Developer",

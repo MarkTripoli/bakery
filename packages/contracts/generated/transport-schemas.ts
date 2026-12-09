@@ -17401,6 +17401,50 @@ const transportSchemas = {
       ],
       "description": "Asks what pasted links refer to, for the person asking."
     },
+    "ReferenceSearchQuery": {
+      "fields": [
+        {
+          "name": "query",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 100
+          },
+          "description": "What the writer has typed after the @, matched case-insensitively against titles, names and keys; omit or leave empty to list the most recent open issues and pull requests, then the connections, tools and people."
+        },
+        {
+          "name": "kind",
+          "type": "enum(issue|pull_request|repository|connection|mcp_server|person)",
+          "required": false,
+          "description": "Page one group only. Omit it to get the first page of every group the caller may read; send it with the cursor of that group to get its next page."
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 512
+          },
+          "description": "Opaque continuation token from the nextCursor of one group; it needs the same kind and query and is rejected anywhere else."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 25,
+            "default": 5
+          },
+          "description": "Most items per group in this answer; defaults to 5 and cannot exceed 25, so the menu stays a short list."
+        }
+      ],
+      "pagination": "pagination",
+      "rules": [
+        "The caller needs repository:read to open the menu; each group is then shown only to a caller whose role and token scope may read that kind of thing, and a group the caller may not read is left out. Open issues, open pull requests and active repositories come from what the organization has connected; closed items need a pasted link. Keyset pagination per group; the cursor is bound to the kind, the query, the principal and the organization."
+      ],
+      "description": "Searches what a person can refer to with @ in a task description: issues, pull requests, repositories, connections, MCP servers and people, grouped by kind."
+    },
     "TaskReferenceRequest": {
       "fields": [
         {
@@ -44344,6 +44388,86 @@ const transportSchemas = {
         "title": "Title read from the provider; only for a resolved reference.",
         "state": "State read from the provider, such as open, closed, merged or draft.",
         "reason": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
+      }
+    },
+    "ReferenceSearchItem": {
+      "fields": [
+        "kind",
+        "type",
+        "key",
+        "label",
+        "title",
+        "state",
+        "provider",
+        "href",
+        "connected",
+        "id"
+      ],
+      "fieldTypes": {
+        "kind": "enum(issue|pull_request|repository|connection|mcp_server|person)",
+        "type": "enum(github.issue|github.pull_request|github.repository)|null",
+        "key": "string",
+        "label": "string",
+        "title": "string|null",
+        "state": "string|null",
+        "provider": "enum(github|linear|jira|slack|mcp|bakery)",
+        "href": "string|null",
+        "connected": "boolean",
+        "id": "uuid|null"
+      },
+      "nullableFields": [
+        "type",
+        "title",
+        "state",
+        "href",
+        "id"
+      ],
+      "description": "One thing the @ menu can offer.",
+      "fieldDescriptions": {
+        "kind": "Which group the item belongs to.",
+        "type": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task.",
+        "key": "Canonical name: owner/repo#12 for an issue, owner/repo!12 for a pull request, owner/repo for a repository, the provider name for a connection, the server slug for an MCP server, the principal id for a person.",
+        "label": "Short text for the chip or menu row, such as Issue #12.",
+        "title": "What the row shows beside the label: the item title, the connection label or the person's display name.",
+        "state": "open for an issue or pull request; the connection or server status otherwise; null for a repository or person.",
+        "provider": "Whose mark the row shows: github, linear, jira or slack for a source, mcp for an MCP server, bakery for a person.",
+        "href": "Where the chip opens; null when there is nowhere to open.",
+        "connected": "False for a provider the organization has not connected: shown greyed out with a Connect action.",
+        "id": "Connection, MCP connection or principal id; null for an issue, pull request, repository or unconnected provider."
+      }
+    },
+    "ReferenceSearchGroup": {
+      "fields": [
+        "kind",
+        "items",
+        "nextCursor"
+      ],
+      "fieldTypes": {
+        "kind": "enum(issue|pull_request|repository|connection|mcp_server|person)",
+        "items": "ReferenceSearchItem[]",
+        "nextCursor": "string|null"
+      },
+      "nullableFields": [
+        "nextCursor"
+      ],
+      "description": "One group of the @ menu with the cursor for its next page.",
+      "fieldDescriptions": {
+        "kind": "The kind every item in the group has.",
+        "items": "The group's items for this page, most recent first for issues and pull requests, by name for the rest.",
+        "nextCursor": "Opaque token for this group's next page; null when it is the last."
+      }
+    },
+    "ReferenceSearchResults": {
+      "fields": [
+        "groups"
+      ],
+      "fieldTypes": {
+        "groups": "ReferenceSearchGroup[]"
+      },
+      "nullableFields": [],
+      "description": "What the @ menu shows for the text typed.",
+      "fieldDescriptions": {
+        "groups": "One entry per kind the caller may read, in menu order: issue, pull_request, repository, connection, mcp_server, person. A group with nothing to show has no items."
       }
     },
     "ReferenceResolution": {
