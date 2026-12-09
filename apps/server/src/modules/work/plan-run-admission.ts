@@ -17,7 +17,7 @@ import {
   planActionAgentBindings,
   planHoldsUnsupportedNodes,
 } from "../workflow-adapter/plan-admission.ts";
-import { bindDefaultAgents } from "./default-agents.ts";
+import { bindChosenAgent, bindDefaultAgents } from "./default-agents.ts";
 import {
   type AgentVersionSelection,
   type FrozenStepAgent,
@@ -58,6 +58,7 @@ export async function resolvePlanAdmission(
     definition: unknown;
     requiresRepository: boolean;
     profileAgentBindings: Readonly<Record<string, string>> | undefined;
+    agentId?: string;
   },
 ): Promise<PlanAdmission> {
   // The versions a call names are immutable, so admitting the run again reads
@@ -77,11 +78,19 @@ export async function resolvePlanAdmission(
   if (planHoldsUnsupportedNodes(result.document)) {
     conflict("workflow_not_executable");
   }
-  const document = options.requiresRepository
+  const chosen = options.agentId === undefined
     ? result.document
-    : await bindDefaultAgents(transaction, {
+    : await bindChosenAgent(transaction, {
       organizationId: options.organizationId,
       document: result.document,
+      sites: actionSites,
+      agentId: options.agentId,
+    });
+  const document = options.requiresRepository
+    ? chosen
+    : await bindDefaultAgents(transaction, {
+      organizationId: options.organizationId,
+      document: chosen,
       sites: actionSites,
       profileAgentBindings: options.profileAgentBindings,
     });

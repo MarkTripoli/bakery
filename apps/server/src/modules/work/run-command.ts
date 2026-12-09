@@ -1337,6 +1337,7 @@ export async function createRunCommand(
           task.repository_id,
         )
         : profile.config.agentBindings,
+      agentId: input.agentId,
     },
   );
   const attachments = withTargetFirst(
