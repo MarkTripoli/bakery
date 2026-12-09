@@ -11,6 +11,8 @@ import {
   restoreHarnessWorktree,
   withHarnessRestore,
 } from "../../apps/worker/src/harness-common.ts";
+import { hooksOffGitArguments } from "../../apps/worker/src/git-process.ts";
+import { GIT_EXECUTABLE } from "../../apps/worker/src/git-executable.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 
@@ -371,6 +373,37 @@ async function publishedPatches(repo: {
   assertEquals(patches.length > 0, true);
   return patches;
 }
+
+test("a repository commit hook that rejects the change does not stop the harness commit", async () => {
+  const repo = await prepareScratchRepository("harness-commit-hook-");
+  try {
+    const hooks = join(repo.dir, ".githooks");
+    await mkdir(hooks, { recursive: true });
+    for (const name of ["pre-commit", "commit-msg"]) {
+      await writeFile(join(hooks, name), "#!/bin/sh\nexit 1\n", {
+        mode: 0o755,
+      });
+    }
+    await gitText(repo.dir, ["config", "core.hooksPath", ".githooks"]);
+    await writeFile(repo.notesPath, "changed while a hook rejects commits\n");
+    const patches = await publishedPatches(repo);
+    assertEquals(patches.some((patch) => patch.includes("a/notes.txt")), true);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("hooks are turned off on the command line for the real git only", () => {
+  assertEquals(hooksOffGitArguments(GIT_EXECUTABLE, ["status"]), [
+    "-c",
+    "core.hooksPath=/dev/null",
+    "status",
+  ]);
+  assertEquals(hooksOffGitArguments("/usr/bin/node", ["-e", "1"]), [
+    "-e",
+    "1",
+  ]);
+});
 
 test("a published patch names its files with a/ and b/ whatever the repository config says", async () => {
   const repo = await prepareScratchRepository("harness-patch-prefix-");

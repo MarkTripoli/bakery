@@ -15,11 +15,21 @@
  * group of its own; without setsid it is signalled alone.
  */
 import { Command, type SpawnedChild } from "@bakery/config/process";
+import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   type GroupSignal,
   signalProcessGroup,
   spawnInOwnProcessGroup,
 } from "./process-group.ts";
+
+export function hooksOffGitArguments(
+  executable: string,
+  args: readonly string[],
+): string[] {
+  return executable === GIT_EXECUTABLE
+    ? ["-c", "core.hooksPath=/dev/null", ...args]
+    : [...args];
+}
 
 /** Code-owned limits of stopping a git child. */
 export const GIT_KILL_LIMITS = Object.freeze({
