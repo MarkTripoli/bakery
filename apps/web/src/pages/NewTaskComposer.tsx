@@ -1,5 +1,6 @@
 import {
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -8,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -16,6 +18,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
 import { problemReason } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
+import { useDebounced } from "../app/use-debounced.ts";
 import {
   formatTaskCount,
   TASK_DESCRIPTION_COUNTER_FROM,
@@ -28,6 +31,7 @@ import {
   agentDefaultOptionsQueryOptions,
   attachableSkillsQueryOptions,
   effectiveAccessQueryOptions,
+  referenceSearchQueryOptions,
   externalTicketsPagesQueryOptions,
   repositoriesListQueryOptions,
   repositoryBranchesQueryOptions,
@@ -91,7 +95,7 @@ import {
   composerPrompt,
   plainPrompt,
   referencesOf,
-} from "./task-prompt/skill-prompt.tsx";
+} from "./task-prompt/composer-prompt.tsx";
 import { formatFileSize } from "./file-size.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import {
@@ -110,6 +114,7 @@ type Values = UI.TaskComposerValues;
 type LinkedIssue = Readonly<{ key: string; reference: string; title: string }>;
 
 const ISSUE_PICKER_LIMIT = 50;
+const TAG_SEARCH_SETTLE_MS = 200;
 
 export type ComposerDraft = Readonly<{
   values: Values;
@@ -340,6 +345,19 @@ export function NewTaskComposer(
   const skills = useQuery({
     ...attachableSkillsQueryOptions(api, scope),
     enabled: organizationId !== null,
+  });
+  const [tagQuery, setTagQuery] = useState<string | null>(null);
+  const settledTagQuery = useDebounced(tagQuery, TAG_SEARCH_SETTLE_MS);
+  const onPromptQuery = useCallback<
+    NonNullable<UI.TaskComposerPrompt["onQuery"]>
+  >(
+    (trigger, text) => setTagQuery(trigger === "@" ? text : null),
+    [],
+  );
+  const tags = useQuery({
+    ...referenceSearchQueryOptions(api, scope, settledTagQuery ?? ""),
+    enabled: organizationId !== null && settledTagQuery !== null,
+    placeholderData: keepPreviousData,
   });
   const agentOptions = useQuery({
     ...agentDefaultOptionsQueryOptions(api, scope),
@@ -741,7 +759,11 @@ export function NewTaskComposer(
             ? []
             : [{ type: "github.issue" as const, key: linked.key }]),
           ...referencesOf(promptChips),
-        ],
+        ].filter((reference, at, all) =>
+          all.findIndex((other) =>
+            other.type === reference.type && other.key === reference.key
+          ) === at
+        ),
       }),
       ...(stagePolicy === undefined ? {} : { approvalPolicy: stagePolicy }),
     };
@@ -1409,6 +1431,15 @@ export function NewTaskComposer(
         prompt={composerPrompt({
           skills: skills.data ?? [],
           chips: promptChips,
+          linkedKey: linked?.key ?? null,
+          search: {
+            results: tags.data,
+            failed: tags.isError,
+            pending: tagQuery !== settledTagQuery || tags.isFetching,
+            onConnect: () =>
+              void navigate({ to: "/settings/organization/integrations" }),
+          },
+          onQuery: onPromptQuery,
           t,
           onChange: (description, next) => {
             setPromptChips(next);

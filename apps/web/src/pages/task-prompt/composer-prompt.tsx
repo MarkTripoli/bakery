@@ -1,8 +1,13 @@
 import type { PromptChip, PromptMenu, TaskComposerPrompt } from "@bakery/ui";
-import { MAX_TASK_REFERENCES } from "@bakery/contracts/references";
+import {
+  MAX_TASK_REFERENCES,
+  REFERENCE_TYPES,
+  type ReferenceType,
+} from "@bakery/contracts/references";
 import type { Translator } from "@bakery/i18n";
 import type { SkillListResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
+import { referenceMenu, type TagSearch } from "./reference-menu.tsx";
 
 type Skill = SkillListResponse["items"][number];
 
@@ -32,9 +37,11 @@ export function skillChip(skill: Skill, t: Translator): PromptChip | null {
 
 export function referencesOf(
   chips: readonly PromptChip[],
-): { type: "skill"; key: string }[] {
+): { type: ReferenceType; key: string }[] {
   return chips.flatMap((chip) =>
-    chip.type === "skill" ? [{ type: "skill" as const, key: chip.key }] : []
+    (REFERENCE_TYPES as readonly string[]).includes(chip.type)
+      ? [{ type: chip.type as ReferenceType, key: chip.key }]
+      : []
   );
 }
 
@@ -68,14 +75,15 @@ function skillMenu(
       id: chip.key,
       label: chip.label,
       description: skill.description ?? skill.name,
-      meta: already
+      meta: t("tasks.composer.prompt.skillMeta", {
+        scope: t(SKILL_SCOPE_KEYS[skill.scope]),
+        revision: skill.activeRevision ?? 0,
+      }),
+      status: already
         ? t("tasks.composer.prompt.added")
         : full
         ? t("tasks.composer.prompt.full", { limit: MAX_TASK_REFERENCES })
-        : t("tasks.composer.prompt.skillMeta", {
-          scope: t(SKILL_SCOPE_KEYS[skill.scope]),
-          revision: skill.activeRevision ?? 0,
-        }),
+        : undefined,
       glyph: "book" as const,
       mono: true,
       disabled: already || full,
@@ -102,21 +110,30 @@ export function composerPrompt(
   {
     skills,
     chips,
+    linkedKey,
+    search,
     t,
     onChange,
+    onQuery,
   }: {
     skills: readonly Skill[];
     chips: readonly PromptChip[];
+    linkedKey: string | null;
+    search: TagSearch;
     t: Translator;
     onChange: TaskComposerPrompt["onChange"];
+    onQuery: NonNullable<TaskComposerPrompt["onQuery"]>;
   },
 ): TaskComposerPrompt {
   return {
     chips,
-    triggers: ["/"],
+    triggers: ["/", "@"],
     hint: t("tasks.composer.prompt.hint"),
     menu: (trigger, query) =>
-      trigger === "/" ? skillMenu(skills, chips, query, t) : null,
+      trigger === "/"
+        ? skillMenu(skills, chips, query, t)
+        : referenceMenu(search, chips, linkedKey, query, t),
     onChange,
+    onQuery,
   };
 }
