@@ -4,6 +4,8 @@ import {
   Stack,
   type TaskComposerFiles,
   TaskComposerForm,
+  type TaskComposerIssues,
+  type TaskComposerSourceChoice,
   type TaskComposerSetupReason,
   type TaskComposerSubmitState,
   type TaskComposerValues,
@@ -59,6 +61,38 @@ const attached: TaskComposerFiles = {
   onBrowse: () => {},
 };
 
+const issueRows = [{
+  key: "one",
+  reference: "#88",
+  title: "Dates show in UTC instead of the reader's time zone",
+  detail: "acme/field-notes",
+  useLabel: "Use this issue",
+  onUse: () => {},
+}, {
+  key: "two",
+  reference: "#91",
+  title: "Export all notes as one Markdown file " +
+    "and keep every heading ".repeat(4),
+  detail: "acme/field-notes",
+  useLabel: "Use this issue",
+  onUse: () => {},
+}];
+
+const issueList = (
+  state: TaskComposerIssues["state"],
+  message?: string,
+): TaskComposerIssues => ({
+  searchLabel: "Search open issues",
+  searchPlaceholder: "Search open issues",
+  query: "",
+  onQuery: () => {},
+  listLabel: "Open issues",
+  items: state === "ready" ? issueRows : [],
+  state,
+  message,
+  footer: "Issues come from the GitHub repositories Bakery reads.",
+});
+
 const worstCase: TaskComposerValues = {
   ...filled,
   description: "A".repeat(40) + " " + "unbroken".repeat(24) + "\n" +
@@ -80,6 +114,9 @@ export const Contract: StoryObj = {
         approval?: boolean;
         files?: TaskComposerFiles;
         moreOpen?: boolean;
+        source?: TaskComposerSourceChoice;
+        issues?: TaskComposerIssues;
+        linked?: boolean;
       } = {},
     ): ReactNode => (
       <div data-case={key} key={key}>
@@ -91,6 +128,23 @@ export const Contract: StoryObj = {
             onChange: () => {},
           }}
           branch="main"
+          issues={options.issues}
+          linkedIssue={options.linked
+            ? {
+              label: "Linked issue",
+              reference: "#88",
+              title: "Dates show in UTC instead of the reader's time zone",
+              removeLabel: "Unlink the issue",
+              onRemove: () => {},
+            }
+            : undefined}
+          source={options.source === undefined ? undefined : {
+            label: "How to start the task",
+            describe: "Describe it",
+            issue: "Start from an issue",
+            value: options.source,
+            onChange: () => {},
+          }}
           budgeted
           files={options.files ?? {
             items: [],
@@ -166,6 +220,21 @@ export const Contract: StoryObj = {
         {form("plan first with unmet setup", {
           planFirst: true,
           setupReasons: ["no_active_profile"],
+        })}
+        {form("describe tab", { source: "describe" })}
+        {form("issue linked", { source: "describe", linked: true })}
+        {form("issue list", { source: "issue", issues: issueList("ready") })}
+        {form("issue list loading", {
+          source: "issue",
+          issues: issueList("loading", "Loading the open issues"),
+        })}
+        {form("issue list empty", {
+          source: "issue",
+          issues: issueList("empty", "No open issues yet."),
+        })}
+        {form("issue list error", {
+          source: "issue",
+          issues: issueList("error", "Can't load the open issues."),
         })}
         {form("worst case", { values: worstCase })}
       </Stack>

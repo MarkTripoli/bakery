@@ -15,6 +15,7 @@ import { still } from "./helpers/stills.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { goOffline } from "./helpers/go-offline.ts";
+import { ticket } from "./helpers/issues-fixture.ts";
 
 const organizationId = "00000000-0000-4000-8000-000000000003";
 const principalId = "00000000-0000-4000-8000-000000000001";
@@ -401,7 +402,7 @@ test(
       .toHaveCount(0);
     await expect(field.repository(page)).toHaveValue(repositoryId);
     await expect(field.preset(page)).toBeHidden();
-    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(page.getByRole("radio")).toHaveCount(2);
     await expect(field.start(page)).toBeDisabled();
     await field.description(page).fill(task.title);
     await expect(field.start(page)).toBeEnabled();
@@ -410,6 +411,82 @@ test(
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   },
 );
+
+test("starting from an issue fills the text, picks its repository and links the issue", async ({ page }) => {
+  const seen = await mockComposer(page);
+  const issue = ticket({
+    number: 88,
+    title: "Dates show in UTC",
+    body: "Show them in the reader's time zone.",
+  });
+  issue.snapshot.container.displayName = "example/web";
+  await page.route("**/v1/external-tickets?*", (route) => {
+    expect(new URL(route.request().url()).searchParams.get("state")).toBe(
+      "open",
+    );
+    return route.fulfill({ json: { items: [issue], nextCursor: null } });
+  });
+  await page.goto("/tasks/new");
+  await form(page).getByText("Start from an issue", { exact: true }).click();
+  const search = form(page).getByRole("searchbox", {
+    name: "Search open issues",
+  });
+  await search.fill("nothing like this");
+  await expect(form(page).getByText("No open issue matches your search."))
+    .toBeVisible();
+  await search.fill("utc");
+  await form(page).getByRole("button", { name: /^Use this issue: #88/ })
+    .click();
+  await expect(field.description(page)).toHaveValue(
+    "Dates show in UTC\n\nShow them in the reader's time zone.",
+  );
+  await expect(field.repository(page)).toHaveValue(repositoryId);
+  await expect(page.locator("[data-ui-region='linked-issue']")).toContainText(
+    "#88 Dates show in UTC",
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect((seen.tasks[0].body as { references: unknown }).references).toEqual([
+    { type: "github.issue", key: "example/web#88" },
+  ]);
+});
+
+test("a linked issue can be removed before the task starts", async ({ page }) => {
+  const seen = await mockComposer(page);
+  const issue = ticket({ number: 91, title: "Export notes" });
+  issue.snapshot.container.displayName = "example/web";
+  await page.route(
+    "**/v1/external-tickets?*",
+    (route) => route.fulfill({ json: { items: [issue], nextCursor: null } }),
+  );
+  await page.goto("/tasks/new");
+  await form(page).getByText("Start from an issue", { exact: true }).click();
+  await form(page).getByRole("button", { name: /^Use this issue: #91/ })
+    .click();
+  await form(page).getByRole("button", { name: "Unlink the issue" }).click();
+  await expect(page.locator("[data-ui-region='linked-issue']")).toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).not.toHaveProperty("references");
+});
+
+test("the issue list says when it cannot be read", async ({ page }) => {
+  await mockComposer(page);
+  await page.route("**/v1/external-tickets?*", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/problem+json",
+      json: problem(500, "INTERNAL"),
+    }));
+  await page.goto("/tasks/new");
+  await form(page).getByText("Start from an issue", { exact: true }).click();
+  await expect(
+    form(page).getByRole("alert").filter({
+      hasText: "Can't load the open issues. Try again in a moment.",
+    }),
+  ).toBeVisible();
+});
 
 test(
   "a failed repositories load shows one page heading with the error",
@@ -1220,7 +1297,7 @@ test("the composer opens with no workflow chosen: one agent does the whole task"
   await expect(field.preset(page).locator("option:checked")).toHaveText(
     "None: one agent does the whole task",
   );
-  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(form(page).getByText(/recommended|default workflow/i))
     .toHaveCount(0);
   await expect(field.budget(page)).toHaveValue("5.00");

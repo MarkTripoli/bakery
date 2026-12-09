@@ -7,7 +7,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
 import { problemReason } from "../app/async-state.ts";
@@ -22,6 +26,7 @@ import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
+  externalTicketsPagesQueryOptions,
   repositoriesListQueryOptions,
   workersListQueryOptions,
   workflowPresetsQueryOptions,
@@ -33,6 +38,7 @@ import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { presetDeclaresGates } from "./library/library-state.ts";
+import { issueBody, issueNumber, issueSnapshot } from "./issue-state.ts";
 import {
   browserIntentStore,
   classifyFailure,
@@ -89,8 +95,13 @@ import { useEarlierBrief } from "./task-targets/use-earlier-brief.ts";
 
 type Values = UI.TaskComposerValues;
 
+type LinkedIssue = Readonly<{ key: string; reference: string; title: string }>;
+
+const ISSUE_PICKER_LIMIT = 50;
+
 export type ComposerDraft = Readonly<{
   values: Values;
+  linked: LinkedIssue | null;
   planFirst: boolean;
   approval: boolean;
   budgetTyped: boolean;
@@ -222,6 +233,11 @@ export function NewTaskComposer(
   const [planFirst, setPlanFirst] = useState(
     () => kept?.planFirst ?? initial?.submission?.brief !== undefined,
   );
+  const [source, setSource] = useState<UI.TaskComposerSourceChoice>("describe");
+  const [linked, setLinked] = useState<LinkedIssue | null>(
+    () => kept?.linked ?? null,
+  );
+  const [issueQuery, setIssueQuery] = useState("");
   const [branchChangedFor, setBranchChangedFor] = useState<string | null>(null);
   const branchNotice = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -271,6 +287,13 @@ export function NewTaskComposer(
     ...workflowPresetsQueryOptions(api, scope, values.repositoryId || null),
     enabled: organizationId !== null,
     placeholderData: (previous) => previous,
+  });
+  const issues = useInfiniteQuery({
+    ...externalTicketsPagesQueryOptions(api, scope, {
+      state: "open",
+      limit: ISSUE_PICKER_LIMIT,
+    }),
+    enabled: organizationId !== null && source === "issue",
   });
   const machines = useQuery({
     ...workersListQueryOptions(api, scope, { limit: 100 }),
@@ -346,6 +369,7 @@ export function NewTaskComposer(
   useEffect(() => {
     draft.current = {
       values,
+      linked,
       planFirst,
       approval,
       budgetTyped,
@@ -355,6 +379,7 @@ export function NewTaskComposer(
   }, [
     draft,
     values,
+    linked,
     planFirst,
     approval,
     budgetTyped,
@@ -648,6 +673,9 @@ export function NewTaskComposer(
       title: derivedTitle(values.description),
       description: values.description,
       ...targetInput,
+      ...(linked === null
+        ? {}
+        : { references: [{ type: "github.issue" as const, key: linked.key }] }),
       ...(stagePolicy === undefined ? {} : { approvalPolicy: stagePolicy }),
     };
     const run: RunCreate | null = planning || preset === undefined ||
@@ -864,9 +892,92 @@ export function NewTaskComposer(
     Number(a.value === SINGLE_AGENT_PRESET_ID)
   );
   const full = attached.length >= MAX_ATTACHMENTS;
+  const openIssues = (issues.data?.pages[0]?.items ?? []).flatMap((row) => {
+    const snapshot = issueSnapshot(row);
+    const number = issueNumber(row);
+    return number === null || snapshot.repository === ""
+      ? []
+      : [{ row, snapshot, number }];
+  });
+  const needle = issueQuery.trim().toLowerCase();
+  const matchingIssues = needle === "" ? openIssues : openIssues.filter((
+    { snapshot, number },
+  ) =>
+    `${snapshot.title} ${snapshot.repository} ${number}`.toLowerCase()
+      .includes(needle)
+  );
+  const pickIssue = (
+    { row, snapshot, number }: (typeof openIssues)[number],
+  ) => {
+    const { body } = issueBody(row);
+    const text = body.trim() === ""
+      ? snapshot.title
+      : `${snapshot.title}\n\n${body.trim()}`;
+    const own = repositories.data?.items.find((item) =>
+      `${item.owner}/${item.name}` === snapshot.repository
+    );
+    change("description", text.slice(0, TASK_DESCRIPTION_LIMIT));
+    if (own !== undefined) change("repositoryId", own.id);
+    setLinked({
+      key: `${snapshot.repository}#${number}`,
+      reference: `#${number}`,
+      title: snapshot.title,
+    });
+    setSource("describe");
+  };
+  const issueState = issues.isError
+    ? "error" as const
+    : issues.isPending
+    ? "loading" as const
+    : matchingIssues.length === 0
+    ? "empty" as const
+    : "ready" as const;
   return (
     <UI.Stack gap="standard" ref={composer} data-ui-region="new-task">
       <UI.TaskComposerForm
+        source={targeting || repositoryFree ? undefined : {
+          label: t("tasks.composer.source.label"),
+          describe: t("tasks.composer.source.describe"),
+          issue: t("tasks.composer.source.issue"),
+          value: source,
+          onChange: setSource,
+        }}
+        issues={{
+          searchLabel: t("tasks.composer.issues.search"),
+          searchPlaceholder: t("tasks.composer.issues.search"),
+          query: issueQuery,
+          onQuery: setIssueQuery,
+          listLabel: t("tasks.composer.issues.list"),
+          items: matchingIssues.map((entry) => ({
+            key: entry.row.id,
+            reference: `#${entry.number}`,
+            title: entry.snapshot.title,
+            detail: entry.snapshot.repository,
+            useLabel: t("tasks.composer.issues.use"),
+            onUse: () => pickIssue(entry),
+          })),
+          state: issueState,
+          message: issueState === "error"
+            ? t("tasks.composer.issues.error")
+            : issueState === "loading"
+            ? t("tasks.composer.issues.loading")
+            : openIssues.length === 0
+            ? t("tasks.composer.issues.empty")
+            : t("tasks.composer.issues.noMatch"),
+          footer: withLink(
+            t("tasks.composer.issues.footer", { settings: LINK_SLOT }),
+            <RouterLink to="/issues/settings">
+              {t("tasks.composer.issues.footerLink")}
+            </RouterLink>,
+          ),
+        }}
+        linkedIssue={linked === null ? undefined : {
+          label: t("tasks.composer.linked.label"),
+          reference: linked.reference,
+          title: linked.title,
+          removeLabel: t("tasks.composer.linked.remove"),
+          onRemove: () => setLinked(null),
+        }}
         alerts={
           <>
             {branchChanged !== undefined && (

@@ -9869,5 +9869,19 @@
   "tasks.composer.planFirst": "⟦Àšķ ƒôŕ à þļàñ ƒïŕšŧ ŧëšŧ⟧",
   "tasks.composer.planFirstHint": "⟦Ŧĥë àĝëñŧ ŵŕïŧëš à þļàñ àñð ŵàïŧš ƒôŕ ÿôû ŧô àþþŕôṽë ïŧ ƀëƒôŕë ïŧ çĥàñĝëš àñÿ çôðë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "tasks.composer.drop.hintSized": "⟦Šçŕëëñšĥôŧš, ļôĝš, ÞÐƑš · ûþ ŧô {count, number} ƒïļëš, {limit} ëàçĥ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "settings.landing.issues.about": "⟦Þŕôƀļëɱš àñð ŕëǫûëšŧš ƒŕôɱ ÿôûŕ ŕëþôšïŧôŕïëš. Šŧàŕŧ à ŧàšķ ƒŕôɱ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
+  "settings.landing.issues.about": "⟦Þŕôƀļëɱš àñð ŕëǫûëšŧš ƒŕôɱ ÿôûŕ ŕëþôšïŧôŕïëš. Šŧàŕŧ à ŧàšķ ƒŕôɱ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.composer.source.label": "⟦Ĥôŵ ŧô šŧàŕŧ ŧĥë ŧàšķ ŧëšŧŧ⟧",
+  "tasks.composer.source.describe": "⟦Ðëšçŕïƀë ïŧ ŧ⟧",
+  "tasks.composer.source.issue": "⟦Šŧàŕŧ ƒŕôɱ àñ ïššûë ŧëšŧ⟧",
+  "tasks.composer.issues.search": "⟦Šëàŕçĥ ôþëñ ïššûëš ŧëšŧ⟧",
+  "tasks.composer.issues.list": "⟦Ôþëñ ïššûëš ŧ⟧",
+  "tasks.composer.issues.use": "⟦Ûšë ŧĥïš ïššûë ŧë⟧",
+  "tasks.composer.issues.loading": "⟦Ļôàðïñĝ ŧĥë ôþëñ ïššûëš ŧëšŧ ç⟧",
+  "tasks.composer.issues.error": "⟦Çàñ'ŧ ļôàð ŧĥë ôþëñ ïššûëš. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.composer.issues.empty": "⟦Ñô ôþëñ ïššûëš ÿëŧ. Ŧĥëÿ àþþëàŕ ĥëŕë ôñçë Ɓàķëŕÿ ŧàķëš ïššûëš ƒŕôɱ à ŕëþôšïŧôŕÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.composer.issues.noMatch": "⟦Ñô ôþëñ ïššûë ɱàŧçĥëš ÿôûŕ šëàŕçĥ. ŧëšŧ çôþÿ⟧",
+  "tasks.composer.issues.footer": "⟦Ïššûëš çôɱë ƒŕôɱ ŧĥë ĜïŧĤûƀ ŕëþôšïŧôŕïëš Ɓàķëŕÿ ŕëàðš. {settings} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.issues.footerLink": "⟦Çĥôôšë ŕëþôšïŧôŕïëš ŧëšŧ⟧",
+  "tasks.composer.linked.label": "⟦Ļïñķëð ïššûë ŧë⟧",
+  "tasks.composer.linked.remove": "⟦Ûñļïñķ ŧĥë ïššûë ŧëš⟧"
 }

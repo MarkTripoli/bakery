@@ -9869,5 +9869,19 @@
   "tasks.composer.planFirst": "⟪Ask for a plan first⟫",
   "tasks.composer.planFirstHint": "⟪The agent writes a plan and waits for you to approve it before it changes any code.⟫",
   "tasks.composer.drop.hintSized": "⟪Screenshots, logs, PDFs · up to {count, number} files, {limit} each⟫",
-  "settings.landing.issues.about": "⟪Problems and requests from your repositories. Start a task from one.⟫"
+  "settings.landing.issues.about": "⟪Problems and requests from your repositories. Start a task from one.⟫",
+  "tasks.composer.source.label": "⟪How to start the task⟫",
+  "tasks.composer.source.describe": "⟪Describe it⟫",
+  "tasks.composer.source.issue": "⟪Start from an issue⟫",
+  "tasks.composer.issues.search": "⟪Search open issues⟫",
+  "tasks.composer.issues.list": "⟪Open issues⟫",
+  "tasks.composer.issues.use": "⟪Use this issue⟫",
+  "tasks.composer.issues.loading": "⟪Loading the open issues⟫",
+  "tasks.composer.issues.error": "⟪Can't load the open issues. Try again in a moment.⟫",
+  "tasks.composer.issues.empty": "⟪No open issues yet. They appear here once Bakery takes issues from a repository.⟫",
+  "tasks.composer.issues.noMatch": "⟪No open issue matches your search.⟫",
+  "tasks.composer.issues.footer": "⟪Issues come from the GitHub repositories Bakery reads. {settings}⟫",
+  "tasks.composer.issues.footerLink": "⟪Choose repositories⟫",
+  "tasks.composer.linked.label": "⟪Linked issue⟫",
+  "tasks.composer.linked.remove": "⟪Unlink the issue⟫"
 }
