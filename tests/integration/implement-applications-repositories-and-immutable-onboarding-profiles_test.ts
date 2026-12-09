@@ -7332,6 +7332,15 @@ Deno.test("a repository's branches are listed with its default branch first, the
         nextCursor: null,
       });
 
+      const disconnected = await harness.createRepository(false);
+      const unreadable = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${disconnected.repositoryId}/onboarding-runs`,
+        { branch: "feature/start-here" },
+      );
+      assertEquals(unreadable.status, 409);
+      assertEquals((await unreadable.json()).reason, "source_unreadable");
+
       const missing = await harness.memberRequest(
         "GET",
         `/v1/repositories/${crypto.randomUUID()}/branches`,
@@ -7341,6 +7350,171 @@ Deno.test("a repository's branches are listed with its default branch first, the
       await harness.close();
     }
   } finally {
+    await Deno.remove(gitRoot, { recursive: true });
+    await fixture.cleanup();
+  }
+});
+
+Deno.test("a start branch is inspected on its own, kept off the active profile and pinned by the task that names it", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "branch-start-git-" });
+  const token = "ghs_branch_start_token";
+  const served = serveGitRepositories(
+    gitRoot,
+    `Basic ${btoa(`x-access-token:${token}`)}`,
+  );
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: () => Promise.resolve(token),
+          gitOrigin: served.origin,
+        },
+      },
+    );
+    const priorMapping = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    try {
+      const repository = await harness.createConnectedRepository(gitRoot);
+      const branchSha = await repository.commitOnBranch(
+        "feature/start-here",
+        "BRANCH.md",
+        "only on the branch\n",
+      );
+      const [before] = await fixture.owner`
+        select active_profile_id as "profileId"
+          from bakery.repositories where id = ${repository.repositoryId}`;
+
+      const onboarding = await harness.onboard(
+        repository.repositoryId,
+        "feature/start-here",
+      );
+      const assignment = await readInspectionAssignment(await harness.claim());
+      assertEquals(assignment.jobId, onboarding.jobId);
+      assertEquals(assignment.input.branch, "feature/start-here");
+      assertEquals(assignment.input.source.baseSha, branchSha);
+      assertEquals(
+        assignment.input.profile.config.branches.base,
+        "feature/start-here",
+      );
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      const published = await harness.result(assignment, report);
+      assertEquals(published.status, 200, await published.clone().text());
+      const after = await harness.snapshot(
+        repository.repositoryId,
+        assignment.jobId,
+      );
+      assertEquals(after.job_status, "completed");
+      assertEquals(after.published_profile_id, assignment.input.profile.id);
+      assertEquals(after.active_profile_id, before.profileId);
+
+      const created = await harness.memberRequest("POST", "/v1/tasks", {
+        applicationId: repository.applicationId,
+        repositoryId: repository.repositoryId,
+        repositoryProfileId: assignment.input.profile.id,
+        taskType: "feature",
+        title: "start on the branch",
+      });
+      assertEquals(created.status, 201, await created.clone().text());
+      const task = contractSchemas.Task.parse(await created.json());
+      const [pinned] = await fixture.owner`
+        select repository_profile_id as "profileId", base_revision as "baseSha"
+          from bakery.tasks where id = ${task.id}`;
+      assertEquals(pinned, {
+        profileId: assignment.input.profile.id,
+        baseSha: branchSha,
+      });
+
+      const workflowId = crypto.randomUUID();
+      const workflowVersionId = crypto.randomUUID();
+      const spec = {
+        apiVersion: "bakery.dev/v1",
+        kind: "workflow",
+        name: "start-branch-run",
+        steps: [{
+          id: "fixed_checks",
+          uses: "quality.check",
+          with: {
+            repositoryId: "$task.repositoryId",
+            revision: "$input.revision",
+            checks: "$input.checks",
+          },
+        }],
+      };
+      await fixture.owner`
+        insert into bakery.workflow_definitions
+          (id, organization_id, slug, name, description)
+        values
+          (${workflowId}, ${harness.organizationId}, 'start-branch-run',
+           'start-branch-run', '')`;
+      await fixture.owner`
+        insert into bakery.workflow_versions
+          (id, organization_id, workflow_id, revision, source_yaml,
+           normalized_spec, digest, status, created_by)
+        values
+          (${workflowVersionId}, ${harness.organizationId}, ${workflowId}, 1,
+           '', ${fixture.owner.json(spec)}, ${await digestFor(spec)},
+           'published', ${fixture.legacyJob.principalId})`;
+      await fixture.owner`
+        update bakery.workflow_definitions set active_version_id = ${workflowVersionId}
+         where organization_id = ${harness.organizationId} and id = ${workflowId}`;
+      const runResponse = await harness.memberRequest(
+        "POST",
+        `/v1/tasks/${task.id}/runs`,
+        {
+          workflowVersionId,
+          repositoryProfileId: assignment.input.profile.id,
+          executionMode: "repository",
+          budgetLimitUsd: "0.005000",
+          inputs: { revision: branchSha, checks: [] },
+        },
+      );
+      assertEquals(runResponse.status, 409);
+      assertEquals(
+        (await runResponse.json()).reason,
+        "workflow_plan_not_compilable",
+      );
+
+      const stale = await harness.memberRequest("POST", "/v1/tasks", {
+        applicationId: repository.applicationId,
+        repositoryId: repository.repositoryId,
+        repositoryProfileId: crypto.randomUUID(),
+        taskType: "feature",
+        title: "unknown profile",
+      });
+      assertEquals(stale.status, 409);
+      assertEquals(
+        (await stale.json()).reason,
+        "repository_profile_selection_stale",
+      );
+
+      const missing = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${repository.repositoryId}/onboarding-runs`,
+        { branch: "feature/deleted" },
+      );
+      assertEquals(missing.status, 409);
+      assertEquals((await missing.json()).reason, "branch_not_found");
+
+      const malformed = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${repository.repositoryId}/onboarding-runs`,
+        { branch: "bad..name" },
+      );
+      assertEquals(malformed.status, 409);
+      assertEquals((await malformed.json()).reason, "branch_name_invalid");
+    } finally {
+      if (priorMapping !== undefined) {
+        Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", priorMapping);
+      }
+      await harness.close();
+    }
+  } finally {
+    await served.close();
     await Deno.remove(gitRoot, { recursive: true });
     await fixture.cleanup();
   }

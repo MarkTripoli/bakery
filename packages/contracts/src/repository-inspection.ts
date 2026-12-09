@@ -249,6 +249,11 @@ export const RepositoryInspectionJobInputSchema = z.object({
   organizationId: uuid,
   applicationId: uuid,
   repositoryId: uuid,
+  branch: z.string().min(1).max(255).describe(
+    "Name of the branch observed.",
+  ).optional().describe(
+    "Start branch this inspection observes instead of the default branch; absent for the default-branch baseline.",
+  ),
   baseline: z.object({
     profileId: uuid,
     revision: z.number().int().positive().describe(

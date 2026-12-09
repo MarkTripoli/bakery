@@ -217,6 +217,7 @@ export async function fetchConnectedRepositorySnapshot(
     repositoryId: string;
   },
   signal: AbortSignal,
+  branch?: string,
 ): Promise<ConnectedRepositorySnapshot> {
   const row = await loadConnectedRepository(
     transaction,
@@ -256,9 +257,18 @@ export async function fetchConnectedRepositorySnapshot(
         "--depth=1",
         "--",
         url,
-        `refs/heads/${row.defaultBranch}`,
+        `refs/heads/${branch ?? row.defaultBranch}`,
       ], signal).catch(async (error) => {
         if (await packReachedSizeCap(directory)) sourceTooLarge();
+        if (
+          branch !== undefined && error instanceof StandardError &&
+          error.params?.reason === "source_unreadable"
+        ) {
+          throw new StandardError({
+            code: "STATE_CONFLICT",
+            params: { reason: "branch_not_found" },
+          });
+        }
         throw error;
       });
     } finally {

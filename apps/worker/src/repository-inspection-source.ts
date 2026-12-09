@@ -62,7 +62,8 @@ export async function loadRepositoryInspectionSource(options: {
     await inspectionDigest(
         new TextEncoder().encode(inspectionCanonicalJson(input.profile.config)),
       ) !== input.profile.digest ||
-    input.profile.config.branches.base !== input.baseline.defaultBranch
+    input.profile.config.branches.base !==
+      (input.branch ?? input.baseline.defaultBranch)
   ) throw new Error("INSPECTION_PROFILE_INVALID");
   const buffer = new Uint8Array(input.source.envelopeBytes);
   let receipt: RepositoryInspectionReceipt | undefined;

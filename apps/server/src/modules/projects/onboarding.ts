@@ -1,6 +1,7 @@
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
+import type { z } from "zod";
 import {
   RepositoryInspectionJobInputSchema,
   RepositoryProfileObservationPayloadSchema,
@@ -168,9 +169,12 @@ function logRefusal(context: ActionContext, error: unknown): void {
 export function createOnboardRepository(
   dependencies: ConnectedRepositoryDependencies,
 ) {
-  return async (context: ActionContext) => {
+  return async (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.RepositoryOnboardingStart>,
+  ) => {
     try {
-      return await onboardRepository(context, dependencies);
+      return await onboardRepository(context, dependencies, input.branch);
     } catch (error) {
       logRefusal(context, error);
       throw error;
@@ -178,9 +182,16 @@ export function createOnboardRepository(
   };
 }
 
+const START_BRANCH_NAME = /^(?!-)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._\/-]+$/;
+
+function startBranchRefusal(reason: string): never {
+  throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
+}
+
 async function onboardRepository(
   context: ActionContext,
   dependencies: ConnectedRepositoryDependencies,
+  requestedBranch: string | undefined,
 ) {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
@@ -191,6 +202,14 @@ async function onboardRepository(
     organizationId,
     repositoryId,
   );
+  if (
+    requestedBranch !== undefined &&
+    (!START_BRANCH_NAME.test(requestedBranch) ||
+      requestedBranch.endsWith("/") || requestedBranch.endsWith(".lock"))
+  ) startBranchRefusal("branch_name_invalid");
+  const branch = requestedBranch === repository.default_branch
+    ? undefined
+    : requestedBranch;
   const inflight = await transaction.query<{ id: string }>(
     `select o.id from bakery.repository_onboardings o
        join bakery.jobs j on j.organization_id = o.organization_id and j.id = o.job_id
@@ -258,7 +277,11 @@ async function onboardRepository(
     repositoryUuid: repositoryId,
   };
   await requireInspectionMachine(transaction, organizationId);
-  const envelope = hasOperatorRepositoryEntry(trustedScope)
+  const operatorMapped = hasOperatorRepositoryEntry(trustedScope);
+  if (branch !== undefined && operatorMapped) {
+    startBranchRefusal("branch_source_not_connected");
+  }
+  const envelope = operatorMapped
     ? await inspectTrustedRepositorySource(
       scope,
       await createTrustedRepositoryResolver().resolve(trustedScope),
@@ -269,8 +292,14 @@ async function onboardRepository(
       dependencies,
       scope,
       context.signal,
+      branch,
     );
-  const observedConfig = deriveObservedConfig(config.data, envelope);
+  const observedConfig = deriveObservedConfig(
+    branch === undefined
+      ? config.data
+      : { ...config.data, branches: { ...config.data.branches, base: branch } },
+    envelope,
+  );
   const id = crypto.randomUUID();
   const jobId = crypto.randomUUID();
   const input = RepositoryInspectionJobInputSchema.parse({
@@ -284,6 +313,7 @@ async function onboardRepository(
       repositoryVersion: repository.version,
       defaultBranch: repository.default_branch,
     },
+    ...(branch === undefined ? {} : { branch }),
     profile: {
       id: crypto.randomUUID(),
       revision: (maximum.rows[0]?.max ?? 0) + 1,
@@ -377,12 +407,14 @@ async function inspectConnectedRepository(
     repositoryId: string;
   },
   signal: AbortSignal,
+  branch?: string,
 ) {
   const snapshot = await fetchConnectedRepositorySnapshot(
     transaction,
     dependencies,
     scope,
     signal,
+    branch,
   );
   try {
     return await inspectTrustedRepositorySource(
