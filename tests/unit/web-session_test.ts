@@ -455,6 +455,7 @@ function fakeApi(
     previewOrganizationRepositoryRules: rejecting,
     publishOrganizationRepositoryRules: rejecting,
     listRepositoryProfiles: rejecting,
+    listRepositoryBranches: rejecting,
     getRepositoryCheckHosts: rejecting,
     putRepositoryCheckHosts: rejecting,
     createRepositoryProfile: rejecting,
