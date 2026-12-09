@@ -1,9 +1,6 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
-  bellAccessibleName,
-  bellStatusOf,
-  bellUnreadName,
   DAY_GROUP_ORDER,
   dayGroupOf,
   firstSentence,
@@ -27,18 +24,6 @@ const KINDS = [
   "question_asked",
   "document_version",
 ] as const;
-
-test("an unknown count is never drawn as zero", () => {
-  // The bell's hollow ring exists for exactly this: a confident 0 that later
-  // turns out wrong is worse than admitting the number is not known yet.
-  assertEquals(bellStatusOf(null), { state: "unknown" });
-  assertEquals(bellStatusOf(undefined), { state: "unknown" });
-  // A failed read with no cached value is unknown, not empty.
-  assertEquals(bellStatusOf(null, true), { state: "unknown" });
-  assertEquals(bellStatusOf(0), { state: "none" });
-  assertEquals(bellStatusOf(3), { state: "unread", count: 3 });
-  assertEquals(bellStatusOf(128), { state: "unread", count: 128 });
-});
 
 test("every kind has wording, and every string exists in the catalog", () => {
   assertEquals(Object.keys(NOTIFICATION_COPY).sort(), [...KINDS].sort());
@@ -141,52 +126,6 @@ test("grouping keeps newest-first order and drops empty headings", () => {
     "thisWeek",
     "older",
   ]);
-});
-
-test("the bell's name carries the true count, not the drawn cap", () => {
-  // The badge is a drawn cap ("99+"), so the name is the only place the real
-  // number survives. Both ways the bell reaches the screen take the name from
-  // here, so a screen reader hears the count on a phone and on a desktop
-  // instead of the desktop trigger announcing a bare "Notifications".
-  const translate = (key: string, values?: Record<string, unknown>) =>
-    key === "notifications.bell.unread"
-      ? `Notifications, ${values?.count} unread`
-      : key === "notifications.bell.unreadCapped"
-      ? `Notifications, ${values?.count} unread, ${values?.cap}+`
-      : key === "notifications.bell.unknown"
-      ? "Notifications, count unavailable"
-      : key === "notifications.bell.noneUnread"
-      ? "Notifications, none unread"
-      : "Notifications";
-
-  assertEquals(
-    bellAccessibleName({ state: "unread", count: 6 }, translate),
-    "Notifications, 6 unread",
-  );
-  assertEquals(
-    bellAccessibleName({ state: "unread", count: 99 }, translate),
-    "Notifications, 99 unread",
-  );
-  assertEquals(
-    bellAccessibleName({ state: "unread", count: 100 }, translate),
-    "Notifications, 100 unread, 99+",
-  );
-  assertEquals(
-    bellAccessibleName({ state: "unread", count: 120 }, translate),
-    "Notifications, 120 unread, 99+",
-  );
-  assertEquals(
-    bellUnreadName(100, translate),
-    "Notifications, 100 unread, 99+",
-  );
-  assertEquals(
-    bellAccessibleName({ state: "unknown" }, translate),
-    "Notifications, count unavailable",
-  );
-  assertEquals(
-    bellAccessibleName({ state: "none" }, translate),
-    "Notifications, none unread",
-  );
 });
 
 test("a stopped row keeps the first sentence of the stored reason (#429)", () => {

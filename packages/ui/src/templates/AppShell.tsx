@@ -106,6 +106,13 @@ export function AppShell(
             <div className="bakery-app-shell__drawer">
               <Sheet
                 dismissLabel={navigationDismissLabel}
+                onClick={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  const panel = event.currentTarget.getBoundingClientRect();
+                  if (
+                    event.clientX < panel.left || event.clientX > panel.right
+                  ) onNavigationOpenChange?.(false);
+                }}
                 onOpenChange={onNavigationOpenChange}
                 open={navigationOpen}
                 title={navigationLabel}

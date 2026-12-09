@@ -26,16 +26,16 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const trail = (page: Page) =>
   page.getByRole("navigation", { name: "Breadcrumb" });
 
-test("Machines: Workspace leads to Work, the last crumb is the current page", async ({ page }) => {
+test("Machines: Settings leads to the Settings page, the last crumb is the current page", async ({ page }) => {
   await adminMachinesFixture(page);
   await page.goto("/machines");
   await expect(trail(page).getByText("Machines")).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(trail(page).getByRole("link")).toHaveText(["Workspace"]);
-  await expect(trail(page).getByRole("link", { name: "Workspace" }))
-    .toHaveAttribute("href", "/tasks");
+  await expect(trail(page).getByRole("link")).toHaveText(["Settings"]);
+  await expect(trail(page).getByRole("link", { name: "Settings" }))
+    .toHaveAttribute("href", "/settings");
   await page.mouse.move(900, 600);
   await shot(page, "breadcrumbs-machines", [], {
     windowOnly: true,
@@ -43,11 +43,11 @@ test("Machines: Workspace leads to Work, the last crumb is the current page", as
   });
 });
 
-test("a machine's page links to Workspace and Machines, and a click moves without a page load", async ({ page }) => {
+test("a machine's page links to Settings and Machines, and a click moves without a page load", async ({ page }) => {
   await adminMachinesFixture(page);
   await page.goto(`/machines/${MACHINE_ID}`);
   const links = trail(page).getByRole("link");
-  await expect(links).toHaveText(["Workspace", "Machines"]);
+  await expect(links).toHaveText(["Settings", "Machines"]);
   await expect(links.nth(1)).toHaveAttribute("href", "/machines");
   await expect(trail(page).locator("[aria-current=page]")).toHaveCount(1);
   // A page load would drop this marker.
@@ -63,11 +63,11 @@ test("a machine's page links to Workspace and Machines, and a click moves withou
   ).toBe(1);
 });
 
-test("a settings sub-page: Settings leads to the first settings page, the section to its own", async ({ page }) => {
+test("a settings sub-page: Settings leads to the Settings page, the section to its own", async ({ page }) => {
   await mockAuthenticatedSession(page);
   await page.goto("/settings/security/passkeys");
   await expect(trail(page).getByRole("link", { name: "Settings" }))
-    .toHaveAttribute("href", "/settings/profile");
+    .toHaveAttribute("href", "/settings");
   await expect(
     trail(page).getByRole("link", { name: "Account & security" }),
   ).toHaveAttribute("href", /\/settings\/security$/);
@@ -102,13 +102,12 @@ test("a crumb takes keyboard focus with a visible ring and opens with Enter", as
   await expect(page).toHaveURL(/\/machines$/);
 });
 
-test("an issue's page leads back to Workspace and Issues, with the issue as the current page", async ({ page }) => {
+test("an issue's page leads back to Issues, with the issue as the current page", async ({ page }) => {
   await issuesFixture(page, { open: OPEN });
   await page.goto(`/issues/${uuid(201)}`);
   const links = trail(page).getByRole("link");
-  await expect(links).toHaveText(["Workspace", "Issues"]);
-  await expect(links.first()).toHaveAttribute("href", "/tasks");
-  await expect(links.nth(1)).toHaveAttribute("href", "/issues");
+  await expect(links).toHaveText(["Issues"]);
+  await expect(links.first()).toHaveAttribute("href", "/issues");
   await expect(trail(page).getByText("#201")).toHaveAttribute(
     "aria-current",
     "page",
@@ -122,7 +121,7 @@ test("an issue's page leads back to Workspace and Issues, with the issue as the 
   await page.evaluate(() => {
     (globalThis as unknown as { __kept: number }).__kept = 1;
   });
-  await links.nth(1).click();
+  await links.first().click();
   await expect(page).toHaveURL(/\/issues$/);
   expect(
     await page.evaluate(() =>
@@ -131,17 +130,17 @@ test("an issue's page leads back to Workspace and Issues, with the issue as the 
   ).toBe(1);
 });
 
-test("the Projects list leads back to Workspace, and a repository's setup page to Workspace and Projects", async ({ page }) => {
+test("the Repositories list leads back to Settings", async ({ page }) => {
   await projectsFixture(page, {
     applications: [application(1, "Payments")],
     repositories: [repository(1, application(1, "Payments").id, "ledger")],
     offered: [],
   });
   await page.goto("/projects");
-  await expect(trail(page).getByRole("link")).toHaveText(["Workspace"]);
-  await expect(trail(page).getByRole("link", { name: "Workspace" }))
-    .toHaveAttribute("href", "/tasks");
-  await expect(trail(page).getByText("Projects")).toHaveAttribute(
+  await expect(trail(page).getByRole("link")).toHaveText(["Settings"]);
+  await expect(trail(page).getByRole("link", { name: "Settings" }))
+    .toHaveAttribute("href", "/settings");
+  await expect(trail(page).getByText("Repositories")).toHaveAttribute(
     "aria-current",
     "page",
   );

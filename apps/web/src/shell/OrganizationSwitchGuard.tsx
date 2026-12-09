@@ -4,14 +4,13 @@ import * as UI from "@bakery/ui";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
 import { useUnsavedChangeCount } from "../app/unsaved-changes.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import type { OrganizationSwitch } from "./use-organization-switch.ts";
 
-/**
- * Asks before the person leaves for the organization chooser while a form
- * holds unsaved input: a new organization means new data, and the input would
- * be lost. "Stay" keeps the page and the input exactly as they were.
- */
 export function OrganizationSwitchGuard(
-  { onAsk }: { readonly onAsk?: () => void },
+  { onAsk, switching }: {
+    readonly onAsk?: () => void;
+    readonly switching: OrganizationSwitch;
+  },
 ) {
   const { translate } = useI18n();
   const unsaved = useUnsavedChangeCount();
@@ -22,9 +21,15 @@ export function OrganizationSwitchGuard(
     enableBeforeUnload: () => unsaved > 0,
     withResolver: true,
   });
-  // On a phone the account menu lives in the navigation drawer, which would
-  // cover the question: close it as the question opens.
-  const asking = blocker.status === "blocked";
+  const asking = blocker.status === "blocked" || switching.asking;
+  const stay = () => {
+    switching.cancel();
+    blocker.reset?.();
+  };
+  const leave = () => {
+    if (switching.asking) switching.confirm();
+    else blocker.proceed?.();
+  };
   useEffect(() => {
     if (asking) onAsk?.();
   }, [asking, onAsk]);
@@ -32,7 +37,7 @@ export function OrganizationSwitchGuard(
     <UI.AlertDialog
       cancelAction={
         <UI.Button
-          onClick={() => blocker.reset?.()}
+          onClick={stay}
           type="button"
           variant="secondary"
         >
@@ -41,15 +46,15 @@ export function OrganizationSwitchGuard(
       }
       confirmAction={
         <UI.Button
-          onClick={() => blocker.proceed?.()}
+          onClick={leave}
           type="button"
           variant="destructive"
         >
           {translate("shell.leave.confirm")}
         </UI.Button>
       }
-      onOpenChange={(open) => !open && blocker.reset?.()}
-      open={blocker.status === "blocked"}
+      onOpenChange={(open) => !open && stay()}
+      open={asking}
       title={translate("shell.leave.title")}
       variant="destructive"
     >

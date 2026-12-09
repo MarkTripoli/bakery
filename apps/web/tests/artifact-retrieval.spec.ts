@@ -7,7 +7,7 @@ import { setArtifactLocale } from "./helpers/artifact-live-preferences.ts";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
-import { openAccountMenu } from "./helpers/shell-navigation.ts";
+import { switchOrganization } from "./helpers/shell-navigation.ts";
 
 const enabled = env.BAKERY_REAL_API === "1" &&
   !!env.BAKERY_ARTIFACT_EMAIL?.trim();
@@ -1461,14 +1461,10 @@ test.describe("artifact retrieval states", () => {
       ),
     ).toBe(true);
 
-    await page.evaluate((returnTo) => {
-      sessionStorage.setItem("bakery.auth.returnTo.v1", returnTo);
-    }, ARTIFACT_PATH);
-    await (await openAccountMenu(page, "Fixture Admin"))
-      .getByRole("button", { name: "Switch organization" }).click();
-    await expect(page).toHaveURL("/organizations");
     delayOtherTenant = true;
-    await page.getByRole("button", { name: /Second Org/ }).click();
+    await switchOrganization(page, "Second Org");
+    await expect(page).not.toHaveURL(ARTIFACT_PATH);
+    await page.goBack();
     await expect(page).toHaveURL(ARTIFACT_PATH);
     await expect(page.getByTestId("artifact-retrieval-loading")).toBeVisible();
     await expect(page.getByText(CONTENT_SHA256)).toHaveCount(0);

@@ -1,63 +1,60 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
-export type SettingsIndexItem = {
-  readonly id: string;
-  readonly href: string;
-  /** Already-translated section name. */
-  readonly title: string;
-  /** Already-translated one-line summary. */
-  readonly description: string;
-};
+export type SettingsIndexItem = Readonly<{
+  id: string;
+  href: string;
+  icon: ReactNode;
+  title: string;
+  description: string;
+  summary?: string;
+  tone?: UI.SettingsIndexRowTone;
+}>;
 
-export type SettingsIndexScreenProps = {
-  readonly displayName: string;
-  readonly email: string;
-  readonly items: readonly SettingsIndexItem[];
-  readonly onNavigate: (
-    event: MouseEvent<HTMLAnchorElement>,
-    href: string,
-  ) => void;
-  readonly onSignOut: () => void;
-};
+export type SettingsIndexGroup = Readonly<{
+  id: string;
+  title: string;
+  note?: string;
+  items: readonly SettingsIndexItem[];
+}>;
 
-/**
- * `/settings` on a phone: the person, then one row per personal settings
- * section, then sign out. Wider screens never see it; they land on Profile.
- */
+export type SettingsIndexScreenProps = Readonly<{
+  groups: readonly SettingsIndexGroup[];
+  onNavigate: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
+}>;
+
 export function SettingsIndexScreen(
-  { displayName, email, items, onNavigate, onSignOut }:
-    SettingsIndexScreenProps,
+  { groups, onNavigate }: SettingsIndexScreenProps,
 ) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsContent data-testid="settings-index" variant="preferences">
+    <UI.SettingsContent data-testid="settings-index" variant="landing">
       <UI.AuthHeading
-        description={translate("preferences.index.description")}
+        description={translate("settings.landing.intro")}
         title={translate("shell.states.settingsTitle")}
       />
-      <UI.Identity
-        avatar={{ alt: displayName, size: "large" }}
-        detail={email}
-        name={displayName}
-        showType={false}
-        type="person"
-      />
-      <UI.SettingsSection title={translate("preferences.index.sectionLabel")}>
-        {items.map((item) => (
-          <UI.SettingsIndexRow
-            description={item.description}
-            href={item.href}
-            key={item.id}
-            onClick={(event) => onNavigate(event, item.href)}
-            title={item.title}
-          />
-        ))}
-      </UI.SettingsSection>
-      <UI.Button onClick={onSignOut} variant="secondary">
-        {translate("preferences.index.signOut")}
-      </UI.Button>
+      {groups.map((group) => (
+        <UI.SettingsSection
+          key={group.id}
+          note={group.note}
+          title={group.title}
+          variant="card"
+        >
+          {group.items.map((item) => (
+            <UI.SettingsIndexRow
+              description={item.description}
+              href={item.href}
+              icon={item.icon}
+              key={item.id}
+              onClick={(event) => onNavigate(event, item.href)}
+              summary={item.summary}
+              title={item.title}
+              tone={item.tone}
+            />
+          ))}
+        </UI.SettingsSection>
+      ))}
     </UI.SettingsContent>
   );
 }

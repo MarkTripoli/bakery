@@ -65,18 +65,18 @@ async function refuseEverything(
 }
 
 const PAGES = [
-  { path: "/tasks", name: "Work" },
+  { path: "/tasks", name: "Tasks" },
   { path: "/library", name: "Library" },
   { path: "/library?tab=agents", name: "Library" },
   { path: "/library?tab=skills", name: "Library" },
   { path: "/library?tab=memory", name: "Library" },
   { path: "/library?tab=evaluations", name: "Library" },
-  { path: "/settings/organization/integrations", name: "Integrations" },
-  { path: "/projects", name: "Projects" },
+  { path: "/settings/organization/integrations", name: "Connections" },
+  { path: "/projects", name: "Repositories" },
   { path: "/issues", name: "Issues" },
   { path: "/machines", name: "Machines" },
   { path: "/files", name: "Files" },
-  { path: "/delivery", name: "Delivery" },
+  { path: "/delivery", name: "Results" },
 ] as const;
 
 const ID = "00000000-0000-4000-8000-000000000042";
@@ -85,8 +85,8 @@ const LINKED = [
   { path: `/library/agents/${ID}`, name: "Library" },
   { path: "/library/built-in/standard", name: "Library" },
   { path: `/machines/${ID}`, name: "Machines" },
-  { path: `/projects/repositories/${ID}`, name: "Projects" },
-  { path: `/settings/organization/integrations/${ID}`, name: "Integrations" },
+  { path: `/projects/repositories/${ID}`, name: "Repositories" },
+  { path: `/settings/organization/integrations/${ID}`, name: "Connections" },
 ] as const;
 
 for (const { path, name } of LINKED) {
@@ -144,7 +144,7 @@ test("a member whose read is not found is not told their role is the reason", as
 });
 
 const MORE = [
-  { path: "/tasks/new", name: "Work" },
+  { path: "/tasks/new", name: "Tasks" },
   { path: "/machines/new", name: "Machines" },
   { path: "/settings/organization/plugins", name: "Plugins" },
   { path: "/issues/settings", name: "Issue settings" },
@@ -153,9 +153,9 @@ const MORE = [
   { path: "/issues/batches/new", name: "Batches" },
   { path: `/library/skills/${ID}`, name: "Library" },
   { path: `/library/evaluations/${ID}`, name: "Library" },
-  { path: `/tasks/${ID}`, name: "Work" },
+  { path: `/tasks/${ID}`, name: "Tasks" },
   { path: `/issues/${ID}`, name: "Issues" },
-  { path: `/projects/repositories/${ID}/rules`, name: "Projects" },
+  { path: `/projects/repositories/${ID}/rules`, name: "Repositories" },
   { path: `/files/versions/${ID}`, name: "Files" },
   { path: "/settings/organization/access", name: "Members" },
   {

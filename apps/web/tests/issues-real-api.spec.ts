@@ -170,7 +170,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
       .click();
     await expect(
       chooseSheet(page).getByText(
-        "Bakery does not work in any repository yet. Add one in Projects first.",
+        "Bakery does not work in any repository yet. Add one in Repositories first.",
       ),
     ).toBeVisible();
     await page.keyboard.press("Escape");

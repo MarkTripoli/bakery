@@ -148,7 +148,7 @@ test("an administrator is shown where to fix a connection that is not working", 
     "Slack is disconnected for Fixture Org right now, so there is nothing to link.",
   );
   await expect(
-    section(page).getByRole("link", { name: "Open Slack in Integrations" }),
+    section(page).getByRole("link", { name: "Open Slack in Connections" }),
   ).toBeVisible();
   await expect(section(page).getByRole("button")).toHaveCount(0);
   await still(page, "slack-link-disconnected");

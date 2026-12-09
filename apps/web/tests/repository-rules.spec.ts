@@ -564,7 +564,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       "This repository was not found, or you do not have access to its rules.",
     );
     await expect(page.getByTestId("repository-rules-summary")).toHaveCount(0);
-    await banner.getByRole("link", { name: "Back to projects" }).click();
+    await banner.getByRole("link", { name: "Back to repositories" }).click();
     await expect(page).toHaveURL(/\/projects$/);
   });
 

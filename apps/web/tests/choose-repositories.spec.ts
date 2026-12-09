@@ -224,7 +224,7 @@ for (
       // The way on is a link, directly under its sentence, at the start.
       const unlisted = sheet.getByRole("group", { name: "acme/unlisted" });
       const integrations = unlisted.getByRole("link", {
-        name: "Open Integrations",
+        name: "Open Connections",
       });
       await expect(integrations).toHaveAttribute(
         "href",

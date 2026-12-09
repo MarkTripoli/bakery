@@ -321,7 +321,7 @@ test("Connect GitHub creates an attempt and opens the App's install page with it
   const world = newWorld();
   await fixture(page, world);
   await page.goto(PAGE_PATH);
-  await expect(page.getByRole("heading", { level: 1, name: "Integrations" }))
+  await expect(page.getByRole("heading", { level: 1, name: "Connections" }))
     .toBeVisible();
   await expect(page.getByText("Nothing is connected yet")).toBeVisible();
   await connectButton(page).click();
@@ -949,7 +949,7 @@ test("a Developer sees connections but no way to change them", async ({ page }) 
   await fixture(page, world);
   await page.goto(PAGE_PATH);
   await expect(
-    page.getByText("Only organization administrators can change integrations."),
+    page.getByText("Only organization administrators can change connections."),
   ).toBeVisible();
   await expect(connectButton(page)).toHaveCount(0);
   // Opening a connection is reading; the fixes that leave for GitHub are not offered.

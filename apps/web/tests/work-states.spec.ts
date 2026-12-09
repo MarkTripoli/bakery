@@ -109,7 +109,7 @@ async function expectTaskTrail(page: Page, project: string) {
     .toHaveCount(0);
   if (project === "desktop") {
     const trail = page.getByRole("navigation", { name: /breadcrumb/i });
-    await expect(trail).toContainText("Work");
+    await expect(trail).toContainText("Tasks");
     await expect(trail).toContainText("Task");
   }
 }
