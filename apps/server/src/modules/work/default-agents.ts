@@ -218,6 +218,51 @@ export async function resolveDefaultAgent(
     : { reason };
 }
 
+export async function bindChosenAgent(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    document: WorkflowSemanticDocument;
+    sites: readonly WorkflowActionSite[];
+    agentId: string;
+  },
+): Promise<WorkflowSemanticDocument> {
+  const nodes = new Map<string, ActionNode>();
+  mapActionNodes(options.document.steps, [], (node, qualifiedId) => {
+    nodes.set(qualifiedId, node);
+    return node;
+  });
+  const chosen = new Map<string, string>();
+  for (const site of options.sites) {
+    const required = workflowActionCapabilities(site.action, site.requires);
+    if (
+      !required.includes("model") ||
+      nodes.get(site.qualifiedId)?.role === "reviewer"
+    ) continue;
+    const verdict = await judgeDefaultAgent(
+      transaction,
+      options.organizationId,
+      options.agentId,
+      required,
+    );
+    if (verdict?.state !== "ready") {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "agent_unavailable" },
+      });
+    }
+    chosen.set(site.qualifiedId, verdict.agent.agentVersionId);
+  }
+  if (chosen.size === 0) return options.document;
+  return {
+    ...options.document,
+    steps: mapActionNodes(options.document.steps, [], (node, qualifiedId) => {
+      const agentVersionId = chosen.get(qualifiedId);
+      return agentVersionId === undefined ? node : { ...node, agentVersionId };
+    }),
+  };
+}
+
 export async function bindDefaultAgents(
   transaction: PgTransactionClient,
   options: {
