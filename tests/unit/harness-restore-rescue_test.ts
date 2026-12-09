@@ -11,7 +11,8 @@ import {
   restoreHarnessWorktree,
   withHarnessRestore,
 } from "../../apps/worker/src/harness-common.ts";
-import { gitHooksOffEnvironment } from "../../apps/worker/src/git-process.ts";
+import { hooksOffGitArguments } from "../../apps/worker/src/git-process.ts";
+import { GIT_EXECUTABLE } from "../../apps/worker/src/git-executable.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 
@@ -392,13 +393,16 @@ test("a repository commit hook that rejects the change does not stop the harness
   }
 });
 
-test("turning hooks off appends after the git config entries already in the environment", () => {
-  assertEquals(gitHooksOffEnvironment({ GIT_CONFIG_COUNT: "2" }), {
-    GIT_CONFIG_COUNT: "3",
-    GIT_CONFIG_KEY_2: "core.hooksPath",
-    GIT_CONFIG_VALUE_2: "/dev/null",
-  });
-  assertEquals(gitHooksOffEnvironment({ KEEP: "1" }).KEEP, "1");
+test("hooks are turned off on the command line for the real git only", () => {
+  assertEquals(hooksOffGitArguments(GIT_EXECUTABLE, ["status"]), [
+    "-c",
+    "core.hooksPath=/dev/null",
+    "status",
+  ]);
+  assertEquals(hooksOffGitArguments("/usr/bin/node", ["-e", "1"]), [
+    "-e",
+    "1",
+  ]);
 });
 
 test("a published patch names its files with a/ and b/ whatever the repository config says", async () => {

@@ -19,7 +19,7 @@ import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
   type GitKillLimits,
-  gitHooksOffEnvironment,
+  hooksOffGitArguments,
   runGitRaw,
 } from "./git-process.ts";
 import {
@@ -675,15 +675,16 @@ export async function runHarnessGit(
     readonly env?: Record<string, string>;
   } = {},
 ): Promise<{ code: number; stdout: Uint8Array; stderr: Uint8Array }> {
+  const executable = options.executable ?? GIT_EXECUTABLE;
   const outcome = await runGitRaw(
     defaultGitSpawn,
-    options.executable ?? GIT_EXECUTABLE,
+    executable,
     cwd,
-    args,
+    hooksOffGitArguments(executable, args),
     options.timeoutMs ?? HARNESS_GIT_TIMEOUT_MS,
     undefined,
     options.limits,
-    gitHooksOffEnvironment(options.env),
+    options.env,
   );
   if (outcome.kind !== "done") {
     return {

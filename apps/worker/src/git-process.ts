@@ -15,25 +15,20 @@
  * group of its own; without setsid it is signalled alone.
  */
 import { Command, type SpawnedChild } from "@bakery/config/process";
+import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   type GroupSignal,
   signalProcessGroup,
   spawnInOwnProcessGroup,
 } from "./process-group.ts";
 
-export function gitHooksOffEnvironment(
-  environment: Record<string, string> = {},
-): Record<string, string> {
-  const inherited = environment.GIT_CONFIG_COUNT ??
-    process.env.GIT_CONFIG_COUNT ?? "0";
-  const parsed = Number.parseInt(inherited, 10);
-  const index = Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
-  return {
-    ...environment,
-    GIT_CONFIG_COUNT: String(index + 1),
-    [`GIT_CONFIG_KEY_${index}`]: "core.hooksPath",
-    [`GIT_CONFIG_VALUE_${index}`]: "/dev/null",
-  };
+export function hooksOffGitArguments(
+  executable: string,
+  args: readonly string[],
+): string[] {
+  return executable === GIT_EXECUTABLE
+    ? ["-c", "core.hooksPath=/dev/null", ...args]
+    : [...args];
 }
 
 /** Code-owned limits of stopping a git child. */
@@ -278,7 +273,6 @@ export async function runGit(
   timeoutMs: number,
   signal?: AbortSignal,
   limits: GitKillLimits = {},
-  env?: Record<string, string>,
 ): Promise<GitResult | "aborted"> {
   const outcome = await runGitRaw(
     spawn,
@@ -288,7 +282,6 @@ export async function runGit(
     timeoutMs,
     signal,
     limits,
-    env,
   );
   if (outcome.kind === "aborted") return "aborted";
   if (outcome.kind === "deadline") {
