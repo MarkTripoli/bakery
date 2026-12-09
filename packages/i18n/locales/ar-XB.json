@@ -9895,8 +9895,6 @@
   "tasks.tools.chat.empty.body": "⟪Side questions are not available yet. To give the agent new instructions, use the box under the task.⟫",
   "tasks.tools.preview.label": "⟪Preview⟫",
   "tasks.tools.preview.hint": "⟪The web page this task serves from its machine⟫",
-  "tasks.tools.preview.empty.title": "⟪No dev server is running for this task⟫",
-  "tasks.tools.preview.empty.body": "⟪Preview will show the web page this task's app serves on its machine, so you can click through the change before you merge it. Starting a dev server from here is not available yet.⟫",
   "tasks.tools.simulator.label": "⟪Simulator⟫",
   "tasks.tools.simulator.hint": "⟪The phone app this task builds, on an emulator⟫",
   "tasks.tools.simulator.empty.title": "⟪No simulator is running for this task⟫",

@@ -363,7 +363,11 @@ export function PreviewReady(
         >
           <UI.IconGlyph name="refresh" />
         </UI.IconButton>
-        <UI.DataText variant="code" aria-label={message("ready.address")}>
+        <UI.DataText
+          variant="code"
+          fit
+          aria-label={message("ready.address")}
+        >
           {address}
         </UI.DataText>
         <UI.SegmentedControl
