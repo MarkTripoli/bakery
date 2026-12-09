@@ -324,6 +324,56 @@ export const clientManifest = {
     {
       "group": "Projects",
       "method": "GET",
+      "path": "/v1/repositories/{id}/check-hosts",
+      "action": "repositoryCheckHosts.get",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "IdPath",
+      "output": "RepositoryCheckHosts",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "PUT",
+      "path": "/v1/repositories/{id}/check-hosts",
+      "action": "repositoryCheckHosts.put",
+      "access": "Admin",
+      "permission": "repository:manage",
+      "input": "RepositoryCheckHostsPut",
+      "output": "RepositoryCheckHosts",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once a list is stored",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "GET",
       "path": "/v1/applications/{applicationId}/roles",
       "action": "projects.roles.list",
       "access": "Developer",
@@ -22367,6 +22417,8 @@ export const clientManifest = {
             "repositories.get",
             "repositories.create",
             "repositories.update",
+            "repositoryCheckHosts.get",
+            "repositoryCheckHosts.put",
             "projects.roles.list",
             "projects.roles.create",
             "projects.roles.update",
@@ -23950,6 +24002,27 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first 100 branches matching the search text."
     },
+    "RepositoryCheckHostsPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Every host name the repository's checks may reach over HTTPS on port 443, replacing the stored list: exact lowercase DNS names, at most 32; an empty list lets the checks reach no host. Each array item follows this format."
+          },
+          "description": "Every host name the repository's checks may reach over HTTPS on port 443, replacing the stored list: exact lowercase DNS names, at most 32; an empty list lets the checks reach no host. RepositoryCheckHostsPut.hosts must contain at most 32 items."
+        }
+      },
+      "required": [
+        "hosts"
+      ],
+      "additionalProperties": false,
+      "description": "Replaces the list of hosts a repository's checks may reach. The list is not part of the repository profile, so saving it changes no profile digest; the next check job of the repository receives it."
+    },
     "RepositoryRoleList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -25446,14 +25519,15 @@ export const clientManifest = {
                   "github.issue",
                   "github.pull_request",
                   "github.repository",
-                  "skill"
+                  "skill",
+                  "mcp.connection"
                 ],
                 "description": "Kind of thing referred to."
               },
               "key": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. TaskReferenceRequest.key must contain at most 200 characters."
+                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. TaskReferenceRequest.key must contain at most 200 characters."
               }
             },
             "required": [
@@ -56469,6 +56543,8 @@ export const clientManifest = {
                   "repositories.get",
                   "repositories.create",
                   "repositories.update",
+                  "repositoryCheckHosts.get",
+                  "repositoryCheckHosts.put",
                   "projects.roles.list",
                   "projects.roles.create",
                   "projects.roles.update",
@@ -62631,6 +62707,7 @@ export const clientManifest = {
                         "tool_missing",
                         "unsupported_checker",
                         "revision_unavailable",
+                        "blocked_host",
                         "skipped",
                         "metadata_missing",
                         "metadata_too_large",
@@ -63510,6 +63587,7 @@ export const clientManifest = {
                   "tool_missing",
                   "unsupported_checker",
                   "revision_unavailable",
+                  "blocked_host",
                   "skipped",
                   "metadata_missing",
                   "metadata_too_large",
@@ -63520,6 +63598,17 @@ export const clientManifest = {
                   "canceled"
                 ],
                 "description": "Machine-readable reason for the result, such as verified, exit_nonzero, tool_missing or metadata_missing."
+              },
+              "blockedHosts": {
+                "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. CheckRun.blockedHosts must contain at least 1 items. CheckRun.blockedHosts must contain at most 3 items.",
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. Each array item follows this format."
+                }
               },
               "exitCode": {
                 "anyOf": [
@@ -69824,9 +69913,22 @@ export const clientManifest = {
                       "deadline",
                       "output_limit",
                       "platform_mismatch",
-                      "source_invalid"
+                      "source_invalid",
+                      "blocked_host"
                     ],
                     "description": "Redacted finite outcome reason; no raw output or path."
+                  },
+                  "blockedHosts": {
+                    "description": "Hosts the check tried to reach that are not on the repository's list of hosts the checks may reach; present only with the blocked_host reason.",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "One exact lowercase host name."
+                    }
                   },
                   "exitCode": {
                     "anyOf": [
@@ -84698,6 +84800,8 @@ export const clientManifest = {
             "repositories.get",
             "repositories.create",
             "repositories.update",
+            "repositoryCheckHosts.get",
+            "repositoryCheckHosts.put",
             "projects.roles.list",
             "projects.roles.create",
             "projects.roles.update",
@@ -126361,10 +126465,34 @@ export const clientManifest = {
           "description": "The personal connection the grant covers."
         },
         "workflowId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "The workflow the grant lets use the connection."
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The workflow the grant lets use the connection; null for a grant to one task."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "McpUseGrant.workflowId may be null in the safe projection."
+        },
+        "taskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task whose runs the grant lets use the connection; null for a grant to one workflow."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "McpUseGrant.taskId may be null in the safe projection."
         },
         "grantedBy": {
           "type": "string",
@@ -126413,13 +126541,14 @@ export const clientManifest = {
         "id",
         "connectionId",
         "workflowId",
+        "taskId",
         "grantedBy",
         "createdAt",
         "revokedAt",
         "revokedBy"
       ],
       "additionalProperties": false,
-      "description": "One owner's grant of a personal connection to one workflow. Revoking stamps it; it is never deleted, so what was once granted stays on record."
+      "description": "One owner's grant of a personal connection to one workflow or to one task. Revoking stamps it; it is never deleted, so what was once granted stays on record."
     },
     "McpUseGrantList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -126443,10 +126572,34 @@ export const clientManifest = {
                 "description": "The personal connection the grant covers."
               },
               "workflowId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "The workflow the grant lets use the connection."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The workflow the grant lets use the connection; null for a grant to one task."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "McpUseGrant.workflowId may be null in the safe projection."
+              },
+              "taskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task whose runs the grant lets use the connection; null for a grant to one workflow."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "McpUseGrant.taskId may be null in the safe projection."
               },
               "grantedBy": {
                 "type": "string",
@@ -126495,6 +126648,7 @@ export const clientManifest = {
               "id",
               "connectionId",
               "workflowId",
+              "taskId",
               "grantedBy",
               "createdAt",
               "revokedAt",
@@ -143406,6 +143560,136 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Cursor page of WorkerAgent."
     },
+    "RepositoryCheckHosts": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository the list belongs to."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Stored version, 1 while no admin has saved a list; every save must send it as If-Match."
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "host": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Exact lowercase DNS host name."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "added"
+                ],
+                "description": "default when a package file of the repository names the registry; added when an admin added it."
+              },
+              "foundIn": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Repository path of the package file that names the registry, for a default; null for an added host."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RepositoryCheckHost.foundIn may be null in this transport value."
+              },
+              "addedByName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Display name of the admin who added the host; null for a default or when the name is unknown."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RepositoryCheckHost.addedByName may be null in this transport value."
+              },
+              "addedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the host was added; null for a default."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RepositoryCheckHost.addedAt may be null in this transport value."
+              }
+            },
+            "required": [
+              "host",
+              "source",
+              "foundIn",
+              "addedByName",
+              "addedAt"
+            ],
+            "additionalProperties": false,
+            "description": "Hosts the checks may reach: defaults first, then hosts an admin added, each group sorted by host name. Each array item follows this format."
+          },
+          "description": "Hosts the checks may reach: defaults first, then hosts an admin added, each group sorted by host name."
+        },
+        "removedDefaults": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Default hosts an admin removed, sorted by host name; checks cannot reach them until one is added back. Each array item follows this format."
+          },
+          "description": "Default hosts an admin removed, sorted by host name; checks cannot reach them until one is added back."
+        },
+        "defaultsReadable": {
+          "type": "boolean",
+          "description": "False when the package files of the latest inspection could not be read, so the defaults are unknown."
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When an admin last saved the list, or null when none has."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryCheckHosts.updatedAt may be null in this transport value."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "version",
+        "hosts",
+        "removedDefaults",
+        "defaultsReadable",
+        "updatedAt"
+      ],
+      "additionalProperties": false,
+      "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the known public registries (registry.npmjs.org, registry.yarnpkg.com, jsr.io, npm.jsr.io) the repository's package files use; any other registry they declare is never a default and stays blocked until an organization admin adds it. An organization admin edits the list, and the next check job receives it."
+    },
     "AgentDefaults": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -144636,7 +144920,8 @@ export const clientManifest = {
                           "enum": [
                             "github.issue",
                             "github.pull_request",
-                            "github.repository"
+                            "github.repository",
+                            "mcp.connection"
                           ],
                           "description": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task."
                         },
@@ -144852,7 +145137,7 @@ export const clientManifest = {
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "Where the chip opens."
+                    "description": "Where the chip opens, or null when the reference has nowhere to open, such as an MCP connection."
                   },
                   {
                     "type": "null",
@@ -144951,7 +145236,8 @@ export const clientManifest = {
                   "github.issue",
                   "github.pull_request",
                   "github.repository",
-                  "skill"
+                  "skill",
+                  "mcp.connection"
                 ],
                 "description": "Kind of thing referred to."
               },
@@ -144966,9 +145252,18 @@ export const clientManifest = {
                 "description": "Short label for the chip."
               },
               "href": {
-                "type": "string",
-                "maxLength": 65536,
-                "description": "Where the chip opens."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Where the chip opens."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskReference.href may be null in this transport value."
               },
               "status": {
                 "type": "string",

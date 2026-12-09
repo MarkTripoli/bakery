@@ -305,6 +305,23 @@ export async function addWorktree(
     : { state: "unavailable", added: true };
 }
 
+export async function worktreeAdministrationDirectory(
+  options: AttemptWorktreeOptions,
+  layout: AttemptLayout,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  const result = await git(
+    layout.worktree,
+    ["rev-parse", "--absolute-git-dir"],
+    options.limits?.gitMs ?? ATTEMPT_WORKTREE_LIMITS.gitMs,
+    signal,
+    options.limits,
+  );
+  if (result === "aborted" || result.code !== 0) return undefined;
+  const directory = result.stdout.trim();
+  return directory === "" ? undefined : directory;
+}
+
 export class UnaddressableCheckoutName extends Error {
   constructor() {
     super("CHECKOUT_NAME_UNADDRESSABLE");

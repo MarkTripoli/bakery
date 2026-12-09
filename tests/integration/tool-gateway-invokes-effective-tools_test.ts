@@ -1087,6 +1087,92 @@ Deno.test("a personal connection serves its owner, or a workflow it granted, and
       assertEquals(listed.unavailable.map((tool) => tool.reason), [
         "personal_not_usable",
       ]);
+
+      const run = await fixture.pgDatabase.query<{ task_id: string }>(
+        `select task_id from bakery.workflow_runs
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, s.runId],
+      );
+      const otherConversationId = crypto.randomUUID();
+      const otherTaskId = crypto.randomUUID();
+      await fixture.pgDatabase.query(
+        `insert into bakery.conversations (
+           id, organization_id, application_id, title, created_by, repository_id
+         ) select $3, organization_id, application_id, 'other', created_by,
+                  repository_id
+             from bakery.conversations
+            where organization_id = $1 and id = (
+              select conversation_id from bakery.tasks
+               where organization_id = $1 and id = $2
+            )`,
+        [fixture.organizationId, run.rows[0]!.task_id, otherConversationId],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.tasks (
+           id, organization_id, application_id, conversation_id, title,
+           task_type, status, priority, created_by, repository_id,
+           repository_profile_id, repository_profile_revision,
+           repository_profile_digest
+         ) select $3, organization_id, application_id, $4, 'other', task_type,
+                  'draft', priority, created_by, repository_id,
+                  repository_profile_id, repository_profile_revision,
+                  repository_profile_digest
+             from bakery.tasks
+            where organization_id = $1 and id = $2`,
+        [
+          fixture.organizationId,
+          run.rows[0]!.task_id,
+          otherTaskId,
+          otherConversationId,
+        ],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.mcp_use_grants (organization_id, connection_id, task_id, granted_by)
+         values ($1, $2, $3, $4)`,
+        [
+          fixture.organizationId,
+          theirs.connectionId,
+          otherTaskId,
+          other.principalId,
+        ],
+      );
+      listed = await effectiveTools(fixture, s);
+      assertEquals(listed.unavailable.map((tool) => tool.reason), [
+        "personal_not_usable",
+      ]);
+      const taskGrant = await fixture.pgDatabase.query<{ id: string }>(
+        `insert into bakery.mcp_use_grants (organization_id, connection_id, task_id, granted_by)
+         values ($1, $2, $3, $4) returning id`,
+        [
+          fixture.organizationId,
+          theirs.connectionId,
+          run.rows[0]!.task_id,
+          other.principalId,
+        ],
+      );
+      listed = await effectiveTools(fixture, s);
+      assertEquals(
+        listed.tools.map((tool) => tool.name).sort(),
+        ["create_note", "search"],
+      );
+      const viaTask = await invoke(
+        fixture,
+        s,
+        "create_note",
+        { text: "y" },
+        crypto.randomUUID(),
+        { connectionId: theirs.connectionId },
+      );
+      assertEquals(viaTask.status, 200, await viaTask.clone().text());
+      await fixture.pgDatabase.query(
+        `update bakery.mcp_use_grants set revoked_at = now(), revoked_by = $2
+          where id = $1`,
+        [taskGrant.rows[0]!.id, other.principalId],
+      );
+      listed = await effectiveTools(fixture, s);
+      assertEquals(listed.unavailable.map((tool) => tool.reason), [
+        "personal_not_usable",
+      ]);
     } finally {
       await fixture.pgDatabase.query(
         `delete from bakery.mcp_use_grants where organization_id = $1`,

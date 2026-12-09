@@ -4,11 +4,13 @@ MKTEMP=/usr/bin/mktemp
 SLEEP=/usr/bin/sleep
 READLINK=/usr/bin/readlink
 ID=/usr/bin/id
+LN=/usr/bin/ln
 
 usage() {
   printf '%s\n' \
-    'usage: egress.sh [--bwrap PATH] --node PATH --script PATH --allow HOST:PORT[,HOST:PORT]... -- LAUNCHER_ARGUMENT... -- COMMAND [ARG]...' \
+    'usage: egress.sh [--bwrap PATH] --node PATH --script PATH --allow HOST:PORT[,HOST:PORT]... [--relay-socket PATH] -- LAUNCHER_ARGUMENT... -- COMMAND [ARG]...' \
     'runs launch.sh in a network namespace with no route out; only the listed HOST:PORT pairs are reachable, through a relay outside the namespace' \
+    '--relay-socket names a socket the caller already serves; the relay outside the namespace is then not started' \
     'exit 64 on bad usage, exit 70 when the egress boundary cannot be set up; the command never runs without it' >&2
   exit 64
 }
@@ -22,12 +24,14 @@ node=
 script=
 allow=
 bwrap=
+relay_socket=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --bwrap) [ "$#" -ge 2 ] || usage; bwrap=$2; shift 2 ;;
     --node) [ "$#" -ge 2 ] || usage; node=$2; shift 2 ;;
     --script) [ "$#" -ge 2 ] || usage; script=$2; shift 2 ;;
     --allow) [ "$#" -ge 2 ] || usage; allow=$2; shift 2 ;;
+    --relay-socket) [ "$#" -ge 2 ] || usage; relay_socket=$2; shift 2 ;;
     --) shift; break ;;
     *) usage ;;
   esac
@@ -35,6 +39,7 @@ done
 [ -n "$node" ] && [ -n "$script" ] && [ "$#" -ge 1 ] || usage
 [ -x "$UNSHARE" ] || refuse "no unshare"
 [ -x "$MKTEMP" ] || refuse "no mktemp"
+[ -z "$relay_socket" ] || [ -x "$LN" ] || refuse "no ln"
 wrapper=()
 if [ -n "$bwrap" ]; then
   [[ $bwrap == /* && -x $bwrap ]] || refuse "no bwrap"
@@ -53,16 +58,27 @@ cleanup() {
 trap cleanup EXIT
 
 "$node" "$script" plan "$allow" "$runtime/hosts" "$runtime/map" "$runtime/addresses" || refuse "bad egress allowlist"
-"$node" "$script" outer "$runtime/relay.sock" "$allow" "$$" "$runtime/outer.ready" &
-outer=$!
+if [ -n "$relay_socket" ]; then
+  [[ $relay_socket == /* && -S $relay_socket ]] || refuse "no relay socket"
+  "$LN" -s "$relay_socket" "$runtime/relay.sock" || refuse "cannot link the relay socket"
+else
+  "$node" "$script" outer "$runtime/relay.sock" "$allow" "$$" "$runtime/outer.ready" "$runtime/gateway.nonce" &
+  outer=$!
 
-waited=0
-while [ ! -e "$runtime/outer.ready" ]; do
-  waited=$((waited + 1))
-  [ "$waited" -le 100 ] || refuse "egress relay did not start"
-  kill -0 "$outer" 2> /dev/null || refuse "egress relay stopped"
-  "$SLEEP" 0.1
-done
+  waited=0
+  while [ ! -e "$runtime/outer.ready" ]; do
+    waited=$((waited + 1))
+    [ "$waited" -le 100 ] || refuse "egress relay did not start"
+    kill -0 "$outer" 2> /dev/null || refuse "egress relay stopped"
+    "$SLEEP" 0.1
+  done
+  if [ -r "$runtime/gateway.nonce" ]; then
+    read -r gateway_nonce < "$runtime/gateway.nonce" || true
+    rm -f "$runtime/gateway.nonce"
+    export BAKERY_WORKER_GATEWAY_NONCE=$gateway_nonce
+    unset gateway_nonce
+  fi
+fi
 
 "${wrapper[@]}" "$UNSHARE" --user --map-root-user --net --pid --mount-proc --fork --kill-child -- \
   /bin/bash "$here/egress-inner.sh" "$node" "$script" "$runtime" "$("$ID" -u)" "$("$ID" -g)" "$here/launch.sh" "$@" &

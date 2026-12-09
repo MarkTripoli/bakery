@@ -346,8 +346,8 @@ async function mcpServers(scope: Scope): Promise<Page> {
   );
   return namedPage(result.rows, scope.limit, (row) => ({
     kind: "mcp_server",
-    type: null,
-    key: row.slug,
+    type: "mcp.connection",
+    key: row.id,
     label: row.name,
     title: row.name,
     state: row.status,

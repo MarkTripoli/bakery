@@ -43,16 +43,6 @@ export type PreviewUpstreamSocket = {
   close(code?: number, reason?: string): void;
 };
 
-export function directUpstreamSocket(
-  target: URL,
-): PreviewSocketOptions["connect"] {
-  return (protocols, headers) =>
-    new WebSocket(
-      target,
-      { protocols, headers } as unknown as string[],
-    );
-}
-
 export type PreviewSocketUpgrade = (
   request: Request,
   options: UpgradeOptions,

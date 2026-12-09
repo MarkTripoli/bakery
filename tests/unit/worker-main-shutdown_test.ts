@@ -227,6 +227,32 @@ test("main completes a graceful drain before its deadline", async () => {
   }
 });
 
+test("main takes the gateway secret out of the worker's environment before anything starts", async () => {
+  const stateDir = await makeTempDir();
+  const config = { ...supervisorConfig(stateDir), drainTimeoutMs: 500 };
+  const name = "BAKERY_WORKER_GATEWAY_NONCE";
+  let seenAfterStart: string | undefined = "unset";
+  let drainPromise: Promise<void> | undefined;
+  process.env[name] = "n".repeat(43);
+  try {
+    await main({
+      config,
+      executor: createDeterministicExecutor(),
+      onSupervisor(supervisor) {
+        seenAfterStart = process.env[name];
+        drainPromise = supervisor.drain();
+        supervisor.requestStop("TEST_GATEWAY_SECRET");
+      },
+    });
+    await drainPromise;
+    assertEquals(seenAfterStart, undefined);
+  } finally {
+    delete process.env[name];
+    await drainPromise?.catch(() => undefined);
+    await rm(stateDir, { recursive: true });
+  }
+});
+
 test("main holds its state lock through drain quarantine writes", async () => {
   const stateDir = await makeTempDir();
   const config = { ...supervisorConfig(stateDir), drainTimeoutMs: 37 };
