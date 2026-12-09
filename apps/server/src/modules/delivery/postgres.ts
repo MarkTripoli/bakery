@@ -34,6 +34,7 @@ import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { readRepairTries } from "./repair-tries.ts";
 import { type DeliveryDispute, loadDeliveryDispute } from "./dispute-read.ts";
 import { loadVerdictArtifactId } from "./verdict-read.ts";
+import { pinnedTargetBranchSql } from "./target-branch.ts";
 import {
   DECISION_REVIEW_STATUSES,
   type DecisionReviewStatus,
@@ -874,7 +875,13 @@ export function createPullRequestsListHandler(secret: string) {
       `select pr.id, pr.task_id, pr.repository_id, pr.run_id,
               pr.provider_number, pr.url, pr.head_sha, pr.base_sha, pr.status,
               pr.merged_sha, pr.created_at, pr.updated_at, pr.version,
-              repository.default_branch as target_branch,
+              ${
+        pinnedTargetBranchSql({
+          organization: "pr.organization_id",
+          task: "pr.task_id",
+          repository: "repository",
+        })
+      } as target_branch,
               to_char(
                 pr.created_at at time zone 'UTC',
                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
