@@ -150,6 +150,12 @@ async function fillForm(page: Page) {
   return dialog;
 }
 
+test.beforeEach(async ({ page }, info) => {
+  if (info.project.name === "desktop") {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
 test("Connect Jira names every empty field before anything is sent", async ({ page }) => {
   const state = await fixture(page);
   await page.goto(ORGANIZATION_PATH);
