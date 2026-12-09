@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "5c44098ddc68b50cb794c09d5e172a3ad8f31544",
+    "6631d238e2cd18d083114c76e44874fb18fc5075",
   ];
+  const spendLimitsOn5c44Base = "5c44098ddc68b50cb794c09d5e172a3ad8f31544";
+  const spendLimitsOn5c44Digest =
+    "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d";
   const spendLimitsOnB720Base = "b720e6f61726117336a25cc2c7476fabe3b8c467";
   const spendLimitsOnB720Digest =
     "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d";
@@ -1545,6 +1548,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    spendLimitsOn5c44,
     spendLimitsOnB720,
     spendLimitsOn4044,
     mcpTaskGrantOn5a81,
@@ -1620,6 +1624,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      spendLimitsOn5c44,
       spendLimitsOnB720,
       spendLimitsOn4044,
       mcpTaskGrantOn5a81,
@@ -1698,6 +1703,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[spendLimitsOn5c44Base], spendLimitsOn5c44Digest],
       [[spendLimitsOnB720Base], spendLimitsOnB720Digest],
       [[spendLimitsOn4044Base], spendLimitsOn4044Digest],
       [[mcpTaskGrantOn5a81Base], mcpTaskGrantOn5a81Digest],
