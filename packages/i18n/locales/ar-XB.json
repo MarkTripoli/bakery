@@ -10153,7 +10153,6 @@
   "projects.repository.preview.problem.command.tooLong": "⟪Use at most 500 characters.⟫",
   "projects.repository.preview.problem.port": "⟪Enter a port from 1 to 65535, or leave it empty.⟫",
   "projects.repository.preview.save": "⟪Save⟫",
-  "projects.repository.preview.saving": "⟪Saving…⟫",
   "projects.repository.preview.cancel": "⟪Cancel⟫",
   "projects.repository.preview.reload": "⟪Reload⟫",
   "projects.repository.preview.failure.forbidden": "⟪Only organization administrators can change the preview command.⟫",

@@ -54,6 +54,7 @@ test.describe("the Preview card on a repository", () => {
     await expect(
       card(page).getByRole("button", { name: "Use the default (pnpm dev)" }),
     ).toBeVisible();
+    await expect(change(page)).toBeVisible();
     await shot(page, "preview-card-custom");
   });
 
@@ -67,6 +68,33 @@ test.describe("the Preview card on a repository", () => {
     await shot(page, "preview-card-none");
   });
 
+  test("while the command loads the card shows one skeleton row", async ({ page }) => {
+    await repositoryFixture(page, WORLD);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) =>
+        url.pathname === `/v1/repositories/${REPOSITORY_ID}/preview-command`,
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    await page.goto(`/projects/repositories/${REPOSITORY_ID}`);
+    await expect(card(page).getByTestId("preview-command-loading"))
+      .toBeVisible({ timeout: 20_000 });
+    await expect(card(page).locator("[data-ui-component=skeleton]"))
+      .toHaveCount(1);
+    await page.mouse.move(700, 700);
+    await shot(page, "preview-card-loading");
+    release();
+    await expect(card(page).getByTestId("preview-command-row")).toContainText(
+      "pnpm dev",
+    );
+  });
+
   test("when package.json could not be read it says so and still allows a command", async ({ page }) => {
     await open(page, { previewCommand: "unreadable" });
     await expect(card(page).getByTestId("preview-command-unreadable"))
@@ -74,6 +102,8 @@ test.describe("the Preview card on a repository", () => {
     await expect(
       card(page).getByRole("button", { name: "Set the command" }),
     ).toBeVisible();
+    await page.mouse.move(700, 700);
+    await shot(page, "preview-card-unreadable");
   });
 
   test("a failed read offers Try again", async ({ page }) => {
@@ -100,6 +130,8 @@ test.describe("the Preview card on a repository", () => {
     await expect(card(page).getByTestId("preview-command-note")).toContainText(
       "Only organization administrators can change the preview command.",
     );
+    await page.mouse.move(700, 700);
+    await shot(page, "preview-card-non-admin");
   });
 
   test("an archived repository shows the command with no way to change it", async ({ page }) => {
@@ -108,6 +140,8 @@ test.describe("the Preview card on a repository", () => {
     await expect(card(page).getByTestId("preview-command-note")).toContainText(
       "This repository is archived, so its preview command can't be changed.",
     );
+    await page.mouse.move(700, 700);
+    await shot(page, "preview-card-archived");
   });
 });
 
@@ -121,6 +155,20 @@ test.describe("changing the preview command", () => {
     await command.fill("pnpm --filter web dev");
     await sheet(page).getByText("Advanced").click();
     await sheet(page).getByLabel("Port").fill("5173");
+    const save =
+      (await sheet(page).getByRole("button", { name: "Save", exact: true })
+        .boundingBox())!;
+    const cancel =
+      (await sheet(page).getByRole("button", { name: "Cancel", exact: true })
+        .boundingBox())!;
+    if (test.info().project.name === "mobile") {
+      expect(Math.abs(save.width - cancel.width)).toBeLessThan(2);
+      expect(cancel.y).toBeGreaterThan(save.y + save.height - 1);
+    } else {
+      expect(save.width).toBeLessThan(cancel.width * 2);
+      expect(cancel.x).toBeGreaterThan(save.x);
+    }
+    await expect(command).toHaveCSS("font-family", /mono|Mono|monospace/i);
     await shot(page, "preview-sheet-filled", [], { windowOnly: true });
     await sheet(page).getByRole("button", { name: "Save", exact: true })
       .click();

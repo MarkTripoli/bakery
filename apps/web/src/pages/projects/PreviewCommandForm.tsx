@@ -1,10 +1,9 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type {
   RepositoryPreviewCommandResponse,
   RepositoryResponse,
 } from "../../api/client.ts";
-import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   commandProblem,
@@ -22,9 +21,6 @@ export type PreviewCommandFormProps = Readonly<{
   repository: RepositoryResponse;
   saved: RepositoryPreviewCommandResponse;
   submitLabel: string;
-  focusPort?: boolean;
-  requireChange?: boolean;
-  stacked?: boolean;
   onSaved: () => void;
   onCancel: () => void;
   onReload: () => Promise<RepositoryPreviewCommandResponse | undefined>;
@@ -35,9 +31,6 @@ export function PreviewCommandForm(
     repository,
     saved,
     submitLabel,
-    focusPort = false,
-    requireChange = true,
-    stacked = false,
     onSaved,
     onCancel,
     onReload,
@@ -51,11 +44,6 @@ export function PreviewCommandForm(
   const [current, setCurrent] = useState(saved);
   const [draft, setDraft] = useState<PreviewCommandDraft>(() => draftOf(saved));
   const [submitted, setSubmitted] = useState(false);
-
-  useEffect(() => {
-    if (!focusPort) return;
-    focusAfterPaint(() => globalThis.document.getElementById(portId));
-  }, []);
 
   const problem = writes.refusal ??
     commandProblem(draft.command, current.defaultCommand);
@@ -71,7 +59,7 @@ export function PreviewCommandForm(
     if (disabled) return;
     setSubmitted(true);
     if (problem !== null || badPort) return;
-    if (requireChange && !changed) return;
+    if (!changed) return;
     if (await writes.save(payloadOf(draft, current), current.version)) {
       onSaved();
     }
@@ -118,21 +106,18 @@ export function PreviewCommandForm(
         {writes.failure === null ? null : (
           <UI.InlineNotice
             role="alert"
-            tone={writes.failure === "conflict" ? "warning" : "error"}
+            tone="error"
+            action={writes.failure === "conflict"
+              ? (
+                <UI.Button variant="text" onClick={() => void reload()}>
+                  {translate("projects.repository.preview.reload" as never)}
+                </UI.Button>
+              )
+              : undefined}
           >
             {translate(
               `projects.repository.preview.failure.${writes.failure}` as never,
             )}
-            {writes.failure === "conflict"
-              ? (
-                <>
-                  {" "}
-                  <UI.Button variant="text" onClick={() => void reload()}>
-                    {translate("projects.repository.preview.reload" as never)}
-                  </UI.Button>
-                </>
-              )
-              : null}
           </UI.InlineNotice>
         )}
         <UI.Field
@@ -154,6 +139,7 @@ export function PreviewCommandForm(
             autoComplete="off"
             disabled={disabled}
             invalid={showProblem}
+            monospace
             placeholder={current.defaultCommand ?? "pnpm dev"}
             value={draft.command}
             onChange={(command) => edit({ ...draft, command })}
@@ -163,7 +149,7 @@ export function PreviewCommandForm(
           summary={translate(
             "projects.repository.preview.form.advanced" as never,
           )}
-          defaultOpen={focusPort || draft.port !== ""}
+          defaultOpen={draft.port !== ""}
         >
           <UI.Field
             label={translate(
@@ -195,45 +181,19 @@ export function PreviewCommandForm(
             />
           </UI.Field>
         </UI.Disclosure>
-        {stacked
-          ? (
-            <UI.Stack gap="compact">
-              <UI.Button
-                variant="primary"
-                type="submit"
-                disabled={disabled}
-                loading={writes.pending}
-              >
-                {submitLabel}
-              </UI.Button>
-              <UI.Button
-                variant="secondary"
-                disabled={disabled}
-                onClick={onCancel}
-              >
-                {translate("projects.repository.preview.cancel" as never)}
-              </UI.Button>
-            </UI.Stack>
-          )
-          : (
-            <UI.Inline gap="compact">
-              <UI.Button
-                variant="primary"
-                type="submit"
-                disabled={disabled}
-                loading={writes.pending}
-              >
-                {submitLabel}
-              </UI.Button>
-              <UI.Button
-                variant="secondary"
-                disabled={disabled}
-                onClick={onCancel}
-              >
-                {translate("projects.repository.preview.cancel" as never)}
-              </UI.Button>
-            </UI.Inline>
-          )}
+        <UI.Inline gap="compact" variant="stack">
+          <UI.Button
+            variant="primary"
+            type="submit"
+            disabled={disabled}
+            loading={writes.pending}
+          >
+            {submitLabel}
+          </UI.Button>
+          <UI.Button variant="secondary" disabled={disabled} onClick={onCancel}>
+            {translate("projects.repository.preview.cancel" as never)}
+          </UI.Button>
+        </UI.Inline>
       </UI.Stack>
     </form>
   );

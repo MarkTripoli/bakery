@@ -14,7 +14,7 @@ import {
   useOffline,
 } from "../../shell/offline-read.tsx";
 import { PreviewCommandSheet } from "./PreviewCommandSheet.tsx";
-import { loadStateOf } from "./preview-command-state.ts";
+import { effectiveCommandOf, loadStateOf } from "./preview-command-state.ts";
 import { useRepositoryPreviewCommand } from "./use-repository-preview-command.ts";
 
 export const PREVIEW_COMMAND_CARD = "repository-preview-command";
@@ -81,146 +81,151 @@ export function PreviewCommandCard(
 
   const noCommand = saved?.commandSource === "none";
   return (
-    <UI.ListSection
-      flush
-      data-testid={PREVIEW_COMMAND_CARD}
-      title={translate("projects.repository.preview.title" as never)}
-      description={translate("projects.repository.preview.intro" as never)}
-      variant="list"
-      actions={editable && saved !== undefined && !noCommand
-        ? (
-          <UI.Button variant="secondary" onClick={show}>
-            {translate("projects.repository.preview.change" as never)}
-          </UI.Button>
-        )
-        : undefined}
-    >
-      {state === "loading"
-        ? (
-          <LoadingArea>
-            <UI.Text aria-busy="true" variant="muted" role="status">
-              {translate("projects.repository.preview.loading" as never)}
-            </UI.Text>
-          </LoadingArea>
-        )
-        : saved === undefined &&
-            (disconnected || isNetworkFailure(query.error))
-        ? <OfflineRead />
-        : state === "error" || saved === undefined
-        ? (
-          <UI.InlineNotice tone="error" role="alert">
-            {translate("projects.repository.preview.error" as never)}{" "}
-            <UI.Button variant="text" onClick={() => void query.refetch()}>
-              {translate("projects.repository.preview.retry" as never)}
-            </UI.Button>
-          </UI.InlineNotice>
-        )
-        : (
-          <UI.Stack gap="compact">
-            {noCommand
-              ? (
-                <UI.Text variant="muted" data-testid="preview-command-none">
-                  {translate("projects.repository.preview.none" as never)}
-                </UI.Text>
-              )
-              : (
-                <UI.StackedRow
-                  flush
-                  data-testid="preview-command-row"
-                  title={
-                    <UI.DataText variant="code" state="wrapped">
-                      {saved.commandSource === "custom"
-                        ? saved.command
-                        : saved.defaultCommand}
-                    </UI.DataText>
-                  }
-                  titleLines="wrap"
-                  status={saved.commandSource === "default"
-                    ? (
-                      <UI.Badge tone="neutral">
-                        {translate(
-                          "projects.repository.preview.default" as never,
-                        )}
-                      </UI.Badge>
-                    )
-                    : undefined}
-                >
-                  {detail === null
-                    ? null
-                    : <UI.Text variant="muted">{detail}</UI.Text>}
-                  <UI.Text variant="muted" data-testid="preview-command-port">
-                    {saved.port === null
-                      ? translate(
-                        "projects.repository.preview.port.auto" as never,
-                      )
-                      : translate(
-                        "projects.repository.preview.port.set" as never,
-                        {
-                          port: String(saved.port),
-                        },
-                      )}
-                  </UI.Text>
-                </UI.StackedRow>
-              )}
-            {saved.defaultReadable ? null : (
-              <UI.InlineNotice
-                tone="information"
-                data-testid="preview-command-unreadable"
+    <>
+      <UI.ListSection
+        flush
+        data-testid={PREVIEW_COMMAND_CARD}
+        title={translate("projects.repository.preview.title" as never)}
+        description={translate("projects.repository.preview.intro" as never)}
+        variant="list"
+        actions={editable && saved !== undefined && !noCommand
+          ? (
+            <UI.Inline gap="compact" variant="stack">
+              <UI.Button variant="secondary" onClick={show}>
+                {translate("projects.repository.preview.change" as never)}
+              </UI.Button>
+              {saved.commandSource === "custom" && saved.defaultCommand !== null
+                ? (
+                  <UI.Button
+                    variant="secondary"
+                    disabled={writes.pending}
+                    onClick={useDefault}
+                  >
+                    {translate(
+                      "projects.repository.preview.useDefault" as never,
+                      { command: saved.defaultCommand },
+                    )}
+                  </UI.Button>
+                )
+                : null}
+            </UI.Inline>
+          )
+          : undefined}
+      >
+        {state === "loading"
+          ? (
+            <LoadingArea>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate(
+                  "projects.repository.preview.loading" as never,
+                )}
+                data-testid="preview-command-loading"
+                gap="compact"
+                role="status"
               >
-                {translate("projects.repository.preview.unreadable" as never)}
-              </UI.InlineNotice>
-            )}
-            {writes.failure === null
-              ? null
-              : (
-                <UI.InlineNotice role="alert" tone="error">
-                  {translate(
-                    `projects.repository.preview.failure.${writes.failure}` as never,
-                  )}
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
+          )
+          : saved === undefined &&
+              (disconnected || isNetworkFailure(query.error))
+          ? <OfflineRead />
+          : state === "error" || saved === undefined
+          ? (
+            <UI.InlineNotice tone="error" role="alert">
+              {translate("projects.repository.preview.error" as never)}{" "}
+              <UI.Button variant="text" onClick={() => void query.refetch()}>
+                {translate("projects.repository.preview.retry" as never)}
+              </UI.Button>
+            </UI.InlineNotice>
+          )
+          : (
+            <UI.Stack gap="compact">
+              {noCommand
+                ? (
+                  <UI.Text variant="muted" data-testid="preview-command-none">
+                    {translate("projects.repository.preview.none" as never)}
+                  </UI.Text>
+                )
+                : (
+                  <UI.StackedRow
+                    flush
+                    data-testid="preview-command-row"
+                    title={
+                      <UI.DataText variant="code" state="wrapped">
+                        {effectiveCommandOf(saved)}
+                      </UI.DataText>
+                    }
+                    titleLines="wrap"
+                    status={saved.commandSource === "default"
+                      ? (
+                        <UI.Badge tone="neutral">
+                          {translate(
+                            "projects.repository.preview.default" as never,
+                          )}
+                        </UI.Badge>
+                      )
+                      : undefined}
+                  >
+                    {detail === null
+                      ? null
+                      : <UI.Text variant="muted">{detail}</UI.Text>}
+                    <UI.Text variant="muted" data-testid="preview-command-port">
+                      {saved.port === null
+                        ? translate(
+                          "projects.repository.preview.port.auto" as never,
+                        )
+                        : translate(
+                          "projects.repository.preview.port.set" as never,
+                          {
+                            port: String(saved.port),
+                          },
+                        )}
+                    </UI.Text>
+                  </UI.StackedRow>
+                )}
+              {saved.defaultReadable ? null : (
+                <UI.InlineNotice
+                  tone="information"
+                  data-testid="preview-command-unreadable"
+                >
+                  {translate("projects.repository.preview.unreadable" as never)}
                 </UI.InlineNotice>
               )}
-            {editable
-              ? (
-                <UI.Inline gap="compact">
-                  {noCommand
-                    ? (
+              {writes.failure === null
+                ? null
+                : (
+                  <UI.InlineNotice role="alert" tone="error">
+                    {translate(
+                      `projects.repository.preview.failure.${writes.failure}` as never,
+                    )}
+                  </UI.InlineNotice>
+                )}
+              {editable
+                ? (noCommand
+                  ? (
+                    <UI.Inline gap="compact">
                       <UI.Button variant="primary" onClick={show}>
                         {translate(
                           "projects.repository.preview.setCommand" as never,
                         )}
                       </UI.Button>
-                    )
-                    : null}
-                  {saved.commandSource === "custom" &&
-                      saved.defaultCommand !== null
-                    ? (
-                      <UI.Button
-                        variant="text"
-                        disabled={writes.pending}
-                        onClick={useDefault}
-                      >
-                        {translate(
-                          "projects.repository.preview.useDefault" as never,
-                          {
-                            command: saved.defaultCommand,
-                          },
-                        )}
-                      </UI.Button>
-                    )
-                    : null}
-                </UI.Inline>
-              )
-              : (
-                <UI.Text variant="muted" data-testid="preview-command-note">
-                  {translate(
-                    (archived
-                      ? "projects.repository.preview.archived"
-                      : "projects.repository.preview.adminOnly") as never,
-                  )}
-                </UI.Text>
-              )}
-          </UI.Stack>
-        )}
+                    </UI.Inline>
+                  )
+                  : null)
+                : (
+                  <UI.Text variant="muted" data-testid="preview-command-note">
+                    {translate(
+                      (archived
+                        ? "projects.repository.preview.archived"
+                        : "projects.repository.preview.adminOnly") as never,
+                    )}
+                  </UI.Text>
+                )}
+            </UI.Stack>
+          )}
+      </UI.ListSection>
       {open && saved !== undefined
         ? (
           <PreviewCommandSheet
@@ -231,6 +236,6 @@ export function PreviewCommandCard(
           />
         )
         : null}
-    </UI.ListSection>
+    </>
   );
 }
