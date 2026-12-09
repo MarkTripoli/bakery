@@ -13,13 +13,14 @@ import {
   workflowActionCapabilities,
 } from "../../packages/persistence/src/action-admission.ts";
 import {
+  actionAndInputFromPlanDispatch,
   actionAndInputFromSnapshot,
   executionJobInputFitsTransport,
   executionJobInputMatchesSnapshot,
 } from "../../packages/persistence/src/repository-admission.ts";
 import { workflowRequiresRepository } from "../../apps/server/src/modules/work/run-steps.ts";
 
-const quality: ("git" | "shell" | "browser")[] = ["git", "shell", "browser"];
+const quality: ("git" | "shell")[] = ["git", "shell"];
 
 test("resolved action input uses its registered contract, including transport-only builtins", () => {
   assertActionInput("quality.check", {
@@ -121,6 +122,20 @@ for (
   });
 }
 
+test("browser stays a valid declared requirement: a check job queued with it still admits and still asks for it", () => {
+  assertEquals(
+    actionAndInputFromPlanDispatch({
+      snapshot: {},
+      dispatch: {
+        action: "quality.check",
+        input: {},
+        requires: ["browser", "git", "shell"],
+      },
+    }).requiredCapabilities,
+    [...quality, "browser"],
+  );
+});
+
 test("existing transport-only builtins retain registered admission without inventing public metadata", () => {
   for (
     const action of [
@@ -146,7 +161,7 @@ test("nonmodel agent permissions may narrow but never omit required capabilities
     () =>
       assertActionAgentPolicy(quality, {
         harness: "pi",
-        allowedCapabilities: ["git", "shell"],
+        allowedCapabilities: ["git"],
       }),
     StandardError,
     "STATE_CONFLICT",

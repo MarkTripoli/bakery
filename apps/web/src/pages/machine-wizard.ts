@@ -70,6 +70,7 @@ export const ENROLLMENT_CAPABILITIES = [
   "shell",
   "web",
   "model",
+  "reviewer",
 ] as const;
 
 export type EnrollmentInput = Readonly<{

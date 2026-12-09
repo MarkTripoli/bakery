@@ -984,6 +984,7 @@ export async function rebindLiveClaimAttempt(
       );
       if (
         !hostMeetsJobRequirements(requirements, {
+          id: identity.host.id,
           os: identity.host.os,
           capabilities,
         })

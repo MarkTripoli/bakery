@@ -592,6 +592,10 @@ export function createClaimsRepository(
          ) <@ $2::jsonb
          and (requirements->>'platform' is null or requirements->>'platform' = $4::text)
          and (
+           requirements->>'workerHostId' is null
+           or requirements->>'workerHostId' = $6::uuid::text
+         )
+         and (
            cardinality($5::text[]) = 0
            or jsonb_typeof(agent_config) is distinct from 'object'
            or agent_config->>'harness' is null
@@ -715,6 +719,7 @@ export function createClaimsRepository(
               );
             if (
               !hostMeetsJobRequirements(requirements, {
+                id: identity.host.id,
                 os: identity.host.os,
                 capabilities: authenticatedCapabilities,
               })

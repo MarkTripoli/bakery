@@ -57,6 +57,43 @@ test("each assignment runs on the harness its agent config names", async () => {
   assertEquals(dispatcher.supportedActions, ["claude.action", "codex.action"]);
 });
 
+test("a review runs on the executor that can review, whatever agent the job names", async () => {
+  const ran: string[] = [];
+  const reviewing: WorkerExecutor = {
+    supportedActions: ["agent.freeform", "review.independent"],
+    execute(assignment): Promise<ExecutionOutcome> {
+      ran.push(`claude:${assignment.action}`);
+      return Promise.resolve({ status: "completed", result: null });
+    },
+  };
+  const codex: WorkerExecutor = {
+    supportedActions: ["agent.freeform"],
+    execute(assignment): Promise<ExecutionOutcome> {
+      ran.push(`codex:${assignment.action}`);
+      return Promise.resolve({ status: "completed", result: null });
+    },
+  };
+  const dispatcher = createHarnessDispatchExecutor(
+    new Map([["claude_code", reviewing], ["codex", codex]]),
+    codex,
+  );
+  const signal = new AbortController().signal;
+  const review = (id: string, agentConfig: unknown) =>
+    ({
+      jobId: id,
+      action: "review.independent",
+      agentConfig,
+    }) as unknown as JobAssignment;
+  await dispatcher.execute(review("named", { harness: "codex" }), signal);
+  await dispatcher.execute(review("unnamed", null), signal);
+  await dispatcher.execute(assignment("other", { harness: "codex" }), signal);
+  assertEquals(ran, [
+    "claude:review.independent",
+    "claude:review.independent",
+    "codex:agent.freeform",
+  ]);
+});
+
 test("a job that names no harness runs on the default harness", async () => {
   const ran: string[] = [];
   const claude = fakeExecutor("claude", ran);
@@ -86,8 +123,18 @@ test("an unknown or not-enabled harness fails the attempt and never falls back",
     assignment("job-other", { harness: "gemini" }),
     signal,
   );
+  const reviewNotEnabled = await dispatcher.execute(
+    {
+      jobId: "job-review-pi",
+      action: "review.independent",
+      agentConfig: { harness: "pi" },
+    } as unknown as JobAssignment,
+    signal,
+  );
   assertEquals(notEnabled.status, "failed");
   assertEquals(faultCode(notEnabled), "HARNESS_NOT_ENABLED");
+  assertEquals(reviewNotEnabled.status, "failed");
+  assertEquals(faultCode(reviewNotEnabled), "HARNESS_NOT_ENABLED");
   assertEquals(unknown.status, "failed");
   assertEquals(faultCode(unknown), "HARNESS_UNKNOWN");
   assertEquals(ran, []);
