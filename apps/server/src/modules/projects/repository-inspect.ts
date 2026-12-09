@@ -22,6 +22,7 @@ import {
 } from "@bakery/contracts/repository-inspection";
 import type { TrustedRepositorySource } from "../knowledge/trusted-repositories.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
+import { isPackageFilePath, type PackageFile } from "./check-host-rules.ts";
 import {
   encodedByteLength,
   INSPECTION_GROUP_PATH_BYTES_MAX,
@@ -377,6 +378,9 @@ class SkippedEntries {
   }
 }
 
+const REGISTRY_FILE_LIMIT = 32;
+const REGISTRY_FILE_BYTES = 64 * 1024;
+
 const MANIFEST_PATH = /(?:^|\/)(?:package\.json|deno\.json|deno\.jsonc)$/;
 
 function isManifestPath(path: string): boolean {
@@ -425,6 +429,7 @@ export async function inspectTrustedRepositorySource(
   mapping: TrustedRepositorySource,
   signal?: AbortSignal,
   history: "full" | "snapshot" = "full",
+  registryFiles?: PackageFile[],
 ): Promise<RepositoryInspectionSourceEnvelope> {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -586,6 +591,32 @@ export async function inspectTrustedRepositorySource(
     for (const candidate of [...referenced].sort()) {
       const record = byPath.get(candidate);
       if (record && !isManifestPath(candidate)) await readEntry(record);
+    }
+    if (registryFiles !== undefined) {
+      const registryRecords = records.filter((record) =>
+        isPackageFilePath(record.path) && !isManifestPath(record.path)
+      ).slice(0, REGISTRY_FILE_LIMIT);
+      for (const record of registryRecords) {
+        const size = await blobSize(record.blobSha);
+        if (size === null || size > REGISTRY_FILE_BYTES) {
+          registryFiles.push({ path: record.path, text: null });
+          continue;
+        }
+        const bytes = await readObject(
+          path,
+          record.blobSha,
+          "blob",
+          size,
+          controller.signal,
+        );
+        let text: string | null;
+        try {
+          text = decoder.decode(bytes);
+        } catch {
+          text = null;
+        }
+        registryFiles.push({ path: record.path, text });
+      }
     }
     skipped.countUnread(records.length - entries.length - unreadable);
     entries.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);

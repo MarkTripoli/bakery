@@ -67,6 +67,10 @@ import {
 } from "../../packages/contracts/src/repository-inspection.ts";
 import { settled } from "../helpers/lock-race.ts";
 import { serveGitRepositories } from "../helpers/git-http-server.ts";
+import {
+  pinnedTargetBranchSql,
+  targetBranchOf,
+} from "../../apps/server/src/modules/delivery/target-branch.ts";
 import { recordPgFaults } from "../helpers/pg-faults.ts";
 import {
   openRepositoryInspectionHarness,
@@ -7428,6 +7432,63 @@ Deno.test("a start branch is inspected on its own, kept off the active profile a
         profileId: assignment.input.profile.id,
         baseSha: branchSha,
       });
+
+      const defaultTask = contractSchemas.Task.parse(
+        await (await harness.memberRequest("POST", "/v1/tasks", {
+          applicationId: repository.applicationId,
+          repositoryId: repository.repositoryId,
+          taskType: "feature",
+          title: "start on the default branch",
+        })).json(),
+      );
+      const foreignRepository = await harness.createRepository(false);
+      const targets = await withPgTransaction(
+        fixture.appPg,
+        async (transaction) => ({
+          branch: await targetBranchOf(
+            transaction,
+            harness.organizationId,
+            task.id,
+            repository.repositoryId,
+          ),
+          foreign: await targetBranchOf(
+            transaction,
+            harness.organizationId,
+            task.id,
+            foreignRepository.repositoryId,
+          ),
+          byDefault: await targetBranchOf(
+            transaction,
+            harness.organizationId,
+            defaultTask.id,
+            repository.repositoryId,
+          ),
+          projected: (await transaction.query<{ id: string; branch: string }>(
+            `select task.id, ${
+              pinnedTargetBranchSql({
+                organization: "task.organization_id",
+                task: "task.id",
+                repository: "repository",
+              })
+            } as branch
+               from bakery.tasks as task
+               join bakery.repositories as repository
+                 on repository.organization_id = task.organization_id
+                and repository.id = task.repository_id
+              where task.id = any($1::uuid[])`,
+            [[task.id, defaultTask.id]],
+          )).rows.sort((left, right) =>
+            left.branch.localeCompare(right.branch)
+          ),
+        }),
+      );
+      assertEquals(targets.branch, "feature/start-here");
+      assertEquals(targets.byDefault, "main");
+      assertEquals(targets.foreign, "main");
+      assertEquals(
+        targets.projected.map((row) => row.branch),
+        ["feature/start-here", "main"],
+      );
 
       const workflowId = crypto.randomUUID();
       const workflowVersionId = crypto.randomUUID();

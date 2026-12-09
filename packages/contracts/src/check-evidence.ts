@@ -13,6 +13,9 @@ import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 /** Most observations one `quality.check` result may carry. */
 export const CHECK_OBSERVATION_MAX_ITEMS = 32;
 
+export const CHECK_BLOCKED_HOSTS_MAX_ITEMS = 3;
+export const CHECK_BLOCKED_HOST_MAX_LENGTH = 80;
+
 /**
  * The only revision a `quality.check` of a fixed policy accepts: a full,
  * lowercase 40-character commit id. A ref would let the worker choose what it

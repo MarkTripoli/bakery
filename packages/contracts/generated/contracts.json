@@ -81544,12 +81544,14 @@
                                 "description": "CheckObservation.evidence may be null in this transport value."
                               },
                               "blockedHosts": {
-                                "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise.",
+                                "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. CheckObservation.blockedHosts must contain at least 1 items. CheckObservation.blockedHosts must contain at most 3 items.",
+                                "minItems": 1,
+                                "maxItems": 3,
                                 "type": "array",
                                 "items": {
                                   "type": "string",
                                   "maxLength": 65536,
-                                  "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise. Each array item follows this format."
+                                  "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                                 }
                               }
                             },
@@ -190666,12 +190668,14 @@
               "description": "CheckObservation.evidence may be null in this transport value."
             },
             "blockedHosts": {
-              "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise.",
+              "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. CheckObservation.blockedHosts must contain at least 1 items. CheckObservation.blockedHosts must contain at most 3 items.",
+              "minItems": 1,
+              "maxItems": 3,
               "type": "array",
               "items": {
                 "type": "string",
                 "maxLength": 65536,
-                "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise. Each array item follows this format."
+                "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
               }
             }
           },
@@ -329344,12 +329348,14 @@
                     "description": "CheckObservation.evidence may be null in this transport value."
                   },
                   "blockedHosts": {
-                    "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise.",
+                    "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. CheckObservation.blockedHosts must contain at least 1 items. CheckObservation.blockedHosts must contain at most 3 items.",
+                    "minItems": 1,
+                    "maxItems": 3,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "maxLength": 65536,
-                      "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise. Each array item follows this format."
+                      "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                     }
                   }
                 },
@@ -348133,12 +348139,14 @@
                             "description": "CheckObservation.evidence may be null in this transport value."
                           },
                           "blockedHosts": {
-                            "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise.",
+                            "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. CheckObservation.blockedHosts must contain at least 1 items. CheckObservation.blockedHosts must contain at most 3 items.",
+                            "minItems": 1,
+                            "maxItems": 3,
                             "type": "array",
                             "items": {
                               "type": "string",
                               "maxLength": 65536,
-                              "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise. Each array item follows this format."
+                              "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                             }
                           }
                         },
@@ -457595,12 +457603,14 @@
           "description": "CheckObservation.evidence may be null in this transport value."
         },
         "blockedHosts": {
-          "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise.",
+          "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. CheckObservation.blockedHosts must contain at least 1 items. CheckObservation.blockedHosts must contain at most 3 items.",
+          "minItems": 1,
+          "maxItems": 3,
           "type": "array",
           "items": {
             "type": "string",
             "maxLength": 65536,
-            "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise. Each array item follows this format."
+            "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
           }
         }
       },
@@ -596445,12 +596455,14 @@
                 "description": "CheckObservation.evidence may be null in this transport value."
               },
               "blockedHosts": {
-                "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise.",
+                "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. CheckObservation.blockedHosts must contain at least 1 items. CheckObservation.blockedHosts must contain at most 3 items.",
+                "minItems": 1,
+                "maxItems": 3,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "maxLength": 65536,
-                  "description": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise. Each array item follows this format."
+                  "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                 }
               }
             },

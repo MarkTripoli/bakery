@@ -1,5 +1,8 @@
 import type { CheckResult } from "../../../packages/contracts/src/check-evidence.ts";
-import { CHECK_OBSERVATION_MAX_ITEMS } from "../../../packages/contracts/src/check-evidence.ts";
+import {
+  CHECK_BLOCKED_HOST_MAX_LENGTH,
+  CHECK_OBSERVATION_MAX_ITEMS,
+} from "../../../packages/contracts/src/check-evidence.ts";
 import transportSchemas from "../../../packages/contracts/generated/transport-schemas.ts";
 
 /**
@@ -8,7 +11,12 @@ import transportSchemas from "../../../packages/contracts/generated/transport-sc
  */
 
 type JsonRecord = Record<string, unknown>;
-type FieldBounds = { minLength?: number; maxLength?: number; max?: number };
+type FieldBounds = {
+  minLength?: number;
+  maxLength?: number;
+  max?: number;
+  maxItems?: number;
+};
 
 export const SHA256_A = "a".repeat(64);
 export const SHA256_B = "b".repeat(64);
@@ -117,7 +125,12 @@ export function worstCaseObservation(): ObservationFixture {
       };
     } else if (base === "integer") value[field] = bound.max ?? 0;
     else if (base === "string") value[field] = "x".repeat(bound.maxLength ?? 0);
-    else if (base.startsWith("enum(")) {
+    else if (base === "string[]") {
+      value[field] = Array.from(
+        { length: bound.maxItems ?? 0 },
+        () => "x".repeat(CHECK_BLOCKED_HOST_MAX_LENGTH),
+      );
+    } else if (base.startsWith("enum(")) {
       value[field] = longest(enumMembers(base));
     } else throw new Error(`UNHANDLED_FIELD_TYPE:${field}:${type}`);
   }

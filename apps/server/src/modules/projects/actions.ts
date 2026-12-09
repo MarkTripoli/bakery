@@ -277,7 +277,6 @@ export function createProjectsActionRegistry(
     policy: commandPolicy,
     explicitIdempotency: "key",
     successStatus: 200,
-    responseEtag: checkHostsEtag,
     handler: handlers.putCheckHosts,
   });
   registry.register({
