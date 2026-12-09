@@ -22,9 +22,11 @@ import {
 } from "./running-store.ts";
 import type { RunningPreviewReauthorizer } from "./running-authority.ts";
 import {
+  directUpstreamSocket,
   type PreviewSocketUpgrade,
   proxyPreviewSocket,
 } from "./running-socket.ts";
+import { type PreviewTunnels, previewTunnels } from "./tunnel.ts";
 
 export type RunningPreviewHostDependencies = {
   readonly database: PgDatabase;
@@ -33,8 +35,8 @@ export type RunningPreviewHostDependencies = {
   /** Application origin: the only origin that may post a grant. */
   readonly publicBaseUrl: string;
   /**
-   * Host the registered ports are reached on. Same-machine workers only: the
-   * server has no route to another machine yet. Never taken from a request.
+   * Host the registered ports are reached on. Used only for an attempt with no
+   * open preview tunnel. Never taken from a request.
    */
   readonly upstreamHost?: string;
   /**
@@ -50,6 +52,7 @@ export type RunningPreviewHostDependencies = {
   /** Most sockets one preview may hold open at once, counted in this server process. */
   readonly maxSocketsPerPreview?: number;
   readonly upgradeWebSocket?: PreviewSocketUpgrade;
+  readonly tunnels?: PreviewTunnels;
 };
 
 const DEFAULT_UPSTREAM_HOST = "127.0.0.1";
@@ -260,6 +263,7 @@ export function createRunningPreviewHandler(
     ((request, options) => nodeUpgradeWebSocket(request, options));
   const openSockets = new Map<string, number>();
   const previewScheme = new URL(dependencies.previewOrigin).protocol;
+  const tunnels = dependencies.tunnels ?? previewTunnels;
 
   /** What the app is sent: the request's own headers, minus the ones the proxy owns. */
   const forwardedHeaders = (request: Request): Headers => {
@@ -357,10 +361,18 @@ export function createRunningPreviewHandler(
     const target = new URL(`ws://${upstreamHost}:${session.upstreamPort}`);
     target.pathname = url.pathname;
     target.search = url.search;
+    const tunnel = tunnels.get(session.attemptId);
     try {
       return await proxyPreviewSocket({
         request,
-        target,
+        connect: tunnel === undefined
+          ? directUpstreamSocket(target)
+          : (protocols, headers) =>
+            tunnel.openSocket(
+              `${target.pathname}${target.search}`,
+              new Headers(headers),
+              protocols,
+            ),
         headers: forwardedHeaders(request),
         timeoutMs,
         recheckMs,
@@ -437,7 +449,16 @@ export function createRunningPreviewHandler(
         // A streamed request body must say so; the DOM type does not list it yet.
         duplex: "half",
       };
-      upstream = await fetch(target, init);
+      const tunnel = tunnels.get(session.attemptId);
+      upstream = tunnel === undefined
+        ? await fetch(target, init)
+        : await tunnel.fetch({
+          method: request.method,
+          path: `${target.pathname}${target.search}`,
+          headers,
+          body: init.body === undefined ? null : request.body,
+          signal: init.signal ?? request.signal,
+        });
     } catch (_error) {
       return silent();
     }

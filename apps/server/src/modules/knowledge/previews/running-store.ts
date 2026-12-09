@@ -602,6 +602,7 @@ export async function exchangeRunningGrant(
 
 export type RunningSession = {
   readonly previewId: string;
+  readonly attemptId: string;
   readonly upstreamPort: number;
   /** Whose authority the preview is served under: the grantor's. */
   readonly organizationId: string;
@@ -623,12 +624,13 @@ export async function readRunningSession(
   const result = await database.query<
     {
       id: string;
+      attempt_id: string;
       upstream_port: number;
       organization_id: string;
       principal_id: string;
     }
   >(
-    `select p.id, p.upstream_port, p.organization_id, g.principal_id
+    `select p.id, p.attempt_id, p.upstream_port, p.organization_id, g.principal_id
        from bakery.preview_sessions s
        join bakery.preview_grants g
          on g.organization_id = s.organization_id and g.id = s.grant_id
@@ -651,6 +653,7 @@ export async function readRunningSession(
   return row
     ? {
       previewId: row.id,
+      attemptId: row.attempt_id,
       upstreamPort: row.upstream_port,
       organizationId: row.organization_id,
       principalId: row.principal_id,

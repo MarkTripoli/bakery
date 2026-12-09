@@ -1,0 +1,205 @@
+import { type Context } from "hono";
+import { z } from "zod";
+import { StandardError } from "@bakery/contracts/http";
+import {
+  type SocketUpgrade,
+  type UpgradeOptions,
+  upgradeWebSocket as nodeUpgradeWebSocket,
+} from "../../platform/http-serve.ts";
+import { assertActiveLease, lockAttempt } from "./events.ts";
+import {
+  assertAttemptMutationSession,
+  assertWorkerMutationSessionShape,
+  type ExecutionRouteOptions,
+  readAttemptId,
+  sha256Hex,
+  WORKER_PROTOCOL_HEADER,
+  workerTransaction,
+} from "./shared.ts";
+import {
+  PreviewTunnel,
+  type PreviewTunnels,
+  previewTunnels,
+  TUNNEL_MAX_FRAME_BYTES,
+} from "../knowledge/previews/tunnel.ts";
+
+const HELLO_TIMEOUT_MS = 10_000;
+const LEASE_RECHECK_MS = 15_000;
+const POLICY = 1008;
+
+const TunnelHello = z.object({
+  t: z.literal("hello").describe("Marks the first frame of a preview tunnel."),
+  authorization: z.string().min(1).max(4096).describe(
+    "The worker credential as an Authorization header value.",
+  ),
+  protocolVersion: z.string().max(32).optional().describe(
+    "The worker protocol version the worker speaks.",
+  ),
+  leaseToken: z.string().min(1).max(512).describe(
+    "The lease token of the attempt that serves the preview.",
+  ),
+  fence: z.string().min(1).max(64).describe("The attempt's current fence."),
+  workerSessionId: z.string().min(1).max(128).describe(
+    "The worker session that holds the attempt.",
+  ),
+  workerSessionGeneration: z.string().regex(/^[0-9]{1,20}$/).describe(
+    "The generation of that worker session.",
+  ),
+}).strict().describe(
+  "First frame a worker sends on its preview tunnel to prove it holds the attempt.",
+);
+
+type TunnelHello = z.infer<typeof TunnelHello>;
+
+export type PreviewTunnelRouteOptions = ExecutionRouteOptions & {
+  readonly tunnels?: PreviewTunnels;
+  readonly upgradeWebSocket?: (
+    request: Request,
+    options: UpgradeOptions,
+  ) => SocketUpgrade;
+  readonly leaseRecheckMs?: number;
+};
+
+async function holdsAttempt(
+  options: ExecutionRouteOptions,
+  attemptId: string,
+  hello: TunnelHello,
+): Promise<boolean> {
+  const headers = new Headers({ authorization: hello.authorization });
+  if (hello.protocolVersion !== undefined) {
+    headers.set(WORKER_PROTOCOL_HEADER, hello.protocolVersion);
+  }
+  const tokenHash = await sha256Hex(hello.leaseToken);
+  try {
+    await workerTransaction(
+      options.database,
+      headers,
+      async (transaction, identity) => {
+        assertWorkerMutationSessionShape(
+          identity.host,
+          hello.workerSessionId,
+          hello.workerSessionGeneration,
+        );
+        const attempt = await lockAttempt(transaction, identity, attemptId);
+        assertAttemptMutationSession(
+          identity.host,
+          attempt,
+          hello.workerSessionId,
+          hello.workerSessionGeneration,
+        );
+        assertActiveLease(attempt, identity, tokenHash, hello.fence);
+      },
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof StandardError) return false;
+    throw error;
+  }
+}
+
+function readHello(data: unknown): TunnelHello | null {
+  if (typeof data !== "string" || data.length > 8192) return null;
+  try {
+    const parsed = TunnelHello.safeParse(JSON.parse(data));
+    return parsed.success ? parsed.data : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+function asBytes(data: unknown): string | Uint8Array | null {
+  if (typeof data === "string") return data;
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) {
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  }
+  return null;
+}
+
+export function workerPreviewTunnelRoute(
+  context: Context,
+  options: PreviewTunnelRouteOptions,
+): Response {
+  const attemptId = readAttemptId(context);
+  const request = context.req.raw;
+  if (
+    request.method !== "GET" ||
+    request.headers.get("upgrade")?.toLowerCase() !== "websocket"
+  ) {
+    throw new StandardError({ code: "MALFORMED_REQUEST" });
+  }
+  const tunnels = options.tunnels ?? previewTunnels;
+  const recheckMs = options.leaseRecheckMs ?? LEASE_RECHECK_MS;
+  const upgrade = options.upgradeWebSocket ?? nodeUpgradeWebSocket;
+  const { socket, response } = upgrade(request, {
+    maxPayload: TUNNEL_MAX_FRAME_BYTES,
+  });
+  socket.binaryType = "arraybuffer";
+
+  let tunnel: PreviewTunnel | null = null;
+  let checking = false;
+  let recheck: ReturnType<typeof setInterval> | undefined;
+  const refuse = () => {
+    try {
+      socket.close(POLICY, "preview tunnel refused");
+    } catch (_error) {
+      return;
+    }
+  };
+  const helloTimer = setTimeout(refuse, HELLO_TIMEOUT_MS);
+
+  socket.onmessage = async (event) => {
+    if (tunnel !== null) {
+      const data = asBytes(event.data);
+      if (data === null || !tunnel.receive(data)) {
+        tunnel.close(POLICY, "malformed frame");
+      }
+      return;
+    }
+    if (checking) return refuse();
+    checking = true;
+    const hello = readHello(event.data);
+    clearTimeout(helloTimer);
+    if (hello === null) return refuse();
+    let allowed: boolean;
+    try {
+      allowed = await holdsAttempt(options, attemptId, hello);
+    } catch (_error) {
+      allowed = false;
+    }
+    if (!allowed || socket.readyState !== WebSocket.OPEN) return refuse();
+    const opened = new PreviewTunnel(attemptId, {
+      send: (data) => socket.send(data),
+      close: (code, reason) => socket.close(code, reason),
+      get bufferedAmount() {
+        return socket.bufferedAmount;
+      },
+    });
+    tunnel = opened;
+    tunnels.attach(opened);
+    socket.send(JSON.stringify({ t: "ready" }));
+    let rechecking = false;
+    recheck = setInterval(async () => {
+      if (rechecking) return;
+      rechecking = true;
+      try {
+        if (!await holdsAttempt(options, attemptId, hello)) {
+          opened.close(POLICY, "lease ended");
+        }
+      } catch (_error) {
+        opened.close(1011, "");
+      } finally {
+        rechecking = false;
+      }
+    }, recheckMs);
+  };
+  socket.onclose = () => {
+    clearTimeout(helloTimer);
+    clearInterval(recheck);
+    if (tunnel !== null) {
+      tunnels.detach(tunnel);
+      tunnel.close();
+    }
+  };
+  return response;
+}
