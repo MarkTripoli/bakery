@@ -69,9 +69,9 @@ function optionLabel(file: DiffReviewFile, format: CountFormat): string {
     name === "" ? "" : folder === "" ? "" : isolatePath(folder),
     file.counts === undefined
       ? ""
-      : `${DIFF_SIGNS.added}${format(file.counts.added)} ${DIFF_SIGNS.removed}${
-        format(file.counts.removed)
-      }`,
+      : `\u2066${DIFF_SIGNS.added}${
+        format(file.counts.added)
+      } ${DIFF_SIGNS.removed}${format(file.counts.removed)}\u2069`,
     file.countsNote,
     file.status,
   ].filter(Boolean).join(" · ");
