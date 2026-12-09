@@ -57,6 +57,13 @@
   inset-inline-end: var(--space-3);
 }
 
+.ui-resize-handle--right[data-collapsed] .ui-resize-handle__chip {
+  inset-inline-end: var(--space-1);
+  padding-inline: var(--space-1);
+  text-align: center;
+  white-space: normal;
+}
+
 :root[data-resizing] {
   cursor: col-resize;
   user-select: none;

@@ -13,6 +13,7 @@ import {
   runStepsListQueryOptions,
   syncQueryOptions,
   tasksListQueryOptions,
+  tasksPagesQueryOptions,
 } from "../../apps/web/src/api/query.ts";
 
 const client: Pick<
@@ -150,6 +151,8 @@ test("public readiness and protected resource keys stay in separate scopes", () 
         status: null,
         repositoryId: null,
         search: null,
+        view: null,
+        creator: null,
       },
     ],
   );
@@ -365,6 +368,8 @@ test("task filter keys isolate pages and every authority generation", () => {
     status: "draft" as const,
     repositoryId: "repo",
     search: "%_",
+    view: "done" as const,
+    creator: "me" as const,
     cursor: "next",
     limit: 25,
   };
@@ -375,6 +380,8 @@ test("task filter keys isolate pages and every authority generation", () => {
       { ...input, search: "other" },
       { ...input, repositoryId: "other" },
       { ...input, status: "blocked" as const },
+      { ...input, view: "working" as const },
+      { ...input, creator: undefined },
       { ...input, cursor: undefined },
     ]
   ) {
@@ -393,6 +400,33 @@ test("task filter keys isolate pages and every authority generation", () => {
     tasksListQueryOptions(client, { ...scope, organizationId: "org-b" })
       .queryKey[2],
     "org-b",
+  );
+});
+
+test("task pages keep their own key and continue from the server cursor", () => {
+  const scope = { sessionGeneration: 3, organizationId: "org-a" };
+  const input = { view: "done" as const, limit: 25 };
+  const options = tasksPagesQueryOptions(client, scope, input);
+  assertEquals(
+    JSON.stringify(options.queryKey) ===
+      JSON.stringify(tasksListQueryOptions(client, scope, input).queryKey),
+    false,
+  );
+  assertEquals(options.queryKey.slice(0, 4), [
+    "protected",
+    3,
+    "org-a",
+    "tasks.list",
+  ]);
+  assertEquals(options.initialPageParam, null);
+  assertEquals(
+    options.getNextPageParam(
+      { items: [], nextCursor: "next" },
+      [],
+      null,
+      [],
+    ),
+    "next",
   );
 });
 

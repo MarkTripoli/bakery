@@ -171,15 +171,15 @@ const listeners = new Set<() => void>();
 function publish(next: SavedSidebars) {
   saved = next;
   snapshot = { saved, windowWidth };
+  listeners.forEach((listener) => listener());
   try {
     globalThis.localStorage?.setItem(
       SIDEBARS_STORAGE_KEY,
       JSON.stringify(next),
     );
   } catch {
-    snapshot = { saved, windowWidth };
+    return;
   }
-  listeners.forEach((listener) => listener());
 }
 
 function onWindowResize() {

@@ -57,10 +57,9 @@ test("a failed Work load is one error block with a content-width secondary butto
   // Nothing to filter, so no search or filter controls above the error.
   await expect(page.getByRole("searchbox", { name: "Search tasks" }))
     .toHaveCount(0);
-  await expect(page.getByRole("button", { name: "All applications" }))
-    .toHaveCount(0);
-  // The tabs stay.
-  await expect(page.getByRole("tab", { name: /^All/ }).first()).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Only mine" })).toHaveCount(
+    0,
+  );
   await expectScene(error, "server-error");
   await still(page, "work-error");
 });
@@ -169,17 +168,6 @@ const listedTask = {
   baseSha: null,
 };
 
-const inbox = (page: Page) => page.locator('[data-ui-component="taskInbox"]');
-
-/** The search field: a toolbar field on a wide screen, behind a button on a phone. */
-async function searchBox(page: Page) {
-  if ((page.viewportSize()?.width ?? 1280) > 743) {
-    return page.getByRole("searchbox", { name: "Search tasks" });
-  }
-  await page.getByRole("button", { name: /^Search(: .*)?$/ }).click();
-  return page.getByLabel("Search titles and descriptions");
-}
-
 test("the Work list loads as five skeleton rows under the filter bar", async ({ page }) => {
   await prepare(page);
   let release: () => void = () => {};
@@ -189,44 +177,13 @@ test("the Work list loads as five skeleton rows under the filter bar", async ({ 
     await route.fulfill({ json: { items: [], nextCursor: null } });
   });
   await page.goto("/tasks");
-  await expect(inbox(page)).toHaveAttribute("data-state", "loading");
   const rows = page.getByLabel("Loading tasks…");
   await expect(rows).toBeVisible();
   await expect(rows.locator('[data-ui-component="skeleton"]')).toHaveCount(5);
-  const wide = (page.viewportSize()?.width ?? 1280) > 743;
-  await expect(
-    wide
-      ? page.getByRole("searchbox", { name: "Search tasks" })
-      : page.getByRole("button", { name: /^Search(: .*)?$/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search tasks" }))
+    .toBeVisible();
   await still(page, "work-loading");
   release();
-});
-
-test("the repository filter draws while its options load, then leaves if there are none to pick", async ({ page }) => {
-  await prepare(page);
-  await page.route(
-    "**/v1/tasks?*",
-    (route) =>
-      route.fulfill({ json: { items: [listedTask], nextCursor: null } }),
-  );
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => release = resolve);
-  await page.route("**/v1/repositories?*", async (route) => {
-    await held;
-    await route.fulfill({ json: { items: [], nextCursor: null } });
-  });
-  await page.goto("/tasks");
-  const repository = page.getByRole("button", {
-    name: "Repository: All repositories",
-  });
-  await expect(
-    page.getByRole("main").getByRole("link", { name: listedTask.title }),
-  )
-    .toBeVisible();
-  await expect(repository).toBeVisible();
-  release();
-  await expect(repository).toHaveCount(0);
 });
 
 test("a Work list the person cannot read says so, with no button and no filters", async ({ page }) => {
@@ -247,9 +204,6 @@ test("a Work list the person cannot read says so, with no button and no filters"
     "Your role in this organization doesn’t include it.",
   );
   await expect(empty.getByRole("button")).toHaveCount(0);
-  // The header shows only the title: no New task, no tabs.
-  await expect(page.getByRole("link", { name: "New task" })).toHaveCount(0);
-  await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("searchbox", { name: "Search tasks" }))
     .toHaveCount(0);
   await expectScene(empty, "forbidden");
@@ -262,7 +216,7 @@ test("no tasks at all offers one primary New task button", async ({ page }) => {
   const empty = page.locator('[data-ui-component="emptyState"]');
   await expect(empty).toContainText("No tasks yet");
   await expect(empty).toContainText(
-    "Describe what you want done and Bakery starts on it.",
+    "Describe a change in plain words and an agent makes it on one of your machines.",
   );
   await expectScene(empty, "empty-tasks");
   const art = (await empty.locator('[data-ui-component="scene"]')
@@ -295,71 +249,12 @@ test("an empty list keeps its picture when the theme changes while offline", asy
   await context.setOffline(false);
 });
 
-test("no tasks match a search, and Clear filters brings the list back", async ({ page }) => {
-  await prepare(page);
-  await page.route("**/v1/tasks?*", (route) => {
-    const searched = new URL(route.request().url()).search.includes("needle");
-    return route.fulfill({
-      json: { items: searched ? [] : [listedTask], nextCursor: null },
-    });
-  });
-  await page.goto("/tasks");
-  await expect(page.getByText("Add retries to uploads").first()).toBeVisible();
-  await (await searchBox(page)).fill("needle");
-  const empty = page.locator('[data-ui-component="emptyState"]');
-  await expect(empty).toContainText("No tasks match");
-  // On a phone the search sits in a popover; close it so the block is in view.
-  if ((page.viewportSize()?.width ?? 1280) <= 743) {
-    await page.keyboard.press("Escape");
-    await expect(page.getByLabel("Search titles and descriptions")).toHaveCount(
-      0,
-    );
-  }
-  await expect(empty).toContainText("Change or clear the filters.");
-  await expectScene(empty, "empty-search");
-  const sideways = await page.evaluate(() =>
-    document.documentElement.scrollWidth - document.documentElement.clientWidth
-  );
-  expect(sideways).toBeLessThanOrEqual(0);
-  await still(page, "work-no-match");
-  await empty.getByRole("button", { name: "Clear filters", exact: true })
-    .click();
-  await expect(page.getByText("Add retries to uploads").first()).toBeVisible();
-  await expect(empty).toHaveCount(0);
-});
-
-test("the phone Search panel opens inside the screen", async ({ page }) => {
-  await prepare(page);
-  await page.route(
-    "**/v1/tasks?*",
-    (route) =>
-      route.fulfill({ json: { items: [listedTask], nextCursor: null } }),
-  );
-  for (const width of [390, 360, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto("/tasks");
-    await page.getByRole("button", { name: "Search", exact: true }).click();
-    const panel = page.getByRole("dialog", { name: "Search filter" });
-    await expect(panel).toBeVisible();
-    const box = (await panel.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(16);
-    expect(box.x + box.width).toBeLessThanOrEqual(width - 16);
-    const sideways = await page.evaluate(() =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth
-    );
-    expect(sideways).toBeLessThanOrEqual(0);
-    expect(await page.evaluate(() => globalThis.scrollX)).toBe(0);
-    await still(page, `work-search-${width}`);
-  }
-});
-
 test("offline over a list already read as empty keeps it and says it may be old", async ({ page, context }) => {
   await prepare(page);
   await page.goto("/tasks");
-  await expect(inbox(page)).toHaveAttribute("data-state", "empty");
+  await expect(page.locator('[data-ui-component="emptyState"]'))
+    .toBeVisible();
   await context.setOffline(true);
-  await expect(inbox(page)).toHaveAttribute("data-state", "offline");
   await expect(page.locator('[data-ui-component="emptyState"]'))
     .toContainText("No tasks yet");
   const notice = page.locator('[data-ui-component="inlineNotice"]').filter({

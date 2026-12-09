@@ -7893,6 +7893,10 @@ export function createBakeryApiClient({
               ? {}
               : { repositoryId: options.repositoryId }),
             ...(options.search === undefined ? {} : { search: options.search }),
+            ...(options.view === undefined ? {} : { view: options.view }),
+            ...(options.creator === undefined
+              ? {}
+              : { creator: options.creator }),
           },
           { signal: options.signal },
         );

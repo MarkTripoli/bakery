@@ -25109,9 +25109,25 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "search": {
-          "description": "Case-insensitive bounded text matched against task titles and descriptions. TaskCursorQuery.search must contain at most 200 characters.",
+          "description": "Case-insensitive bounded text matched against task titles, descriptions and repository names. TaskCursorQuery.search must contain at most 200 characters.",
           "type": "string",
           "maxLength": 200
+        },
+        "view": {
+          "description": "Group of lifecycle statuses to include: needs_you is draft, waiting_input, blocked and failed; working is queued and active; done is completed and canceled.",
+          "type": "string",
+          "enum": [
+            "needs_you",
+            "working",
+            "done"
+          ]
+        },
+        "creator": {
+          "description": "Set to me to include only tasks the caller created; omitted means everyone's.",
+          "type": "string",
+          "enum": [
+            "me"
+          ]
         }
       },
       "additionalProperties": false,
@@ -44048,6 +44064,11 @@ export const clientManifest = {
               "stopped": {
                 "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
                 "type": "boolean"
+              },
+              "createdByName": {
+                "description": "Display name of the principal who created the task; sent by tasks.list only.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -69834,6 +69855,11 @@ export const clientManifest = {
         "stopped": {
           "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
           "type": "boolean"
+        },
+        "createdByName": {
+          "description": "Display name of the principal who created the task; sent by tasks.list only.",
+          "type": "string",
+          "maxLength": 65536
         }
       },
       "required": [

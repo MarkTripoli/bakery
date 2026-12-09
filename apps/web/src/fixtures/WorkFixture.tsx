@@ -1,206 +1,121 @@
 import { useState } from "react";
 import * as UI from "@bakery/ui";
-import type { TaskCursorQuery } from "../api/client.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import {
-  WorkQueueFilters,
-  type WorkQueueGroup,
-  type WorkQueueInspectorDetail,
-  WorkQueueView,
-} from "../pages/TasksPage.tsx";
+import { TaskListScreen } from "../pages/TasksPage.tsx";
+import type { WorkView } from "../pages/work-address.ts";
 import { TaskSessionView } from "../pages/task-session-view.tsx";
 
-/**
- * Paper E-0 synthetic Work queue data (paper-source/5J-0.jsx, E8-0.jsx).
- * Rendered through the production `WorkQueueView`; nothing here reaches the
- * API. Fields the product has no source for yet (task keys, harness,
- * participants, questions, model) exist only in this fixture.
- */
-const groups: readonly WorkQueueGroup[] = [
+const row = (
+  id: string,
+  title: string,
+  repository: string,
+  startedBy: string,
+  status: string,
+  state: UI.TaskListState,
+  time: string,
+  tone?: UI.TaskListTone,
+): UI.TaskListItem => ({
+  id,
+  href: `/tasks/${id}`,
+  title,
+  repository,
+  startedBy,
+  status,
+  state,
+  tone,
+  time,
+  dateTime: "2026-01-02T10:00:00.000Z",
+});
+
+const groups: readonly UI.TaskListGroup[] = [
   {
-    id: "waiting_input",
-    label: "Needs input",
-    rows: [
-      {
-        id: "bkry-104",
-        reference: "BKRY-104",
-        title: "Add repository onboarding",
-        application: "Bakery",
-        stage: { label: "Needs input", tone: "warning" },
-        harness: "Codex",
-        age: "2m",
-      },
-      {
-        id: "web-041",
-        reference: "WEB-041",
-        title: "Confirm error tracking provider",
-        application: "Example web",
-        stage: { label: "Needs input", tone: "warning" },
-        harness: "Claude Code",
-        age: "15m",
-      },
+    id: "needs_you",
+    title: "Needs you",
+    count: "2",
+    items: [
+      row(
+        "bkry-104",
+        "Add repository onboarding",
+        "example/bakery",
+        "Started by you",
+        "Needs your answer",
+        "waiting",
+        "2m ago",
+        "attention",
+      ),
+      row(
+        "web-041",
+        "Confirm error tracking provider",
+        "example/web",
+        "Priya Nair",
+        "Failed",
+        "failed",
+        "40m ago",
+        "danger",
+      ),
     ],
   },
   {
-    id: "active",
-    label: "Active",
-    rows: [
-      {
-        id: "web-038",
-        reference: "WEB-038",
-        title: "Refine activity filters",
-        application: "Example web",
-        stage: { label: "Reviewing", tone: "information" },
-        harness: "Pi",
-        age: "4m",
-      },
-      {
-        id: "bkry-102",
-        reference: "BKRY-102",
-        title: "Preserve worker checkpoints",
-        application: "Bakery",
-        stage: { label: "Implementing", tone: "information" },
-        harness: "Codex",
-        age: "12m",
-      },
-      {
-        id: "web-037",
-        reference: "WEB-037",
-        title: "Improve empty state copy",
-        application: "Example web",
-        stage: { label: "Implementing", tone: "information" },
-        harness: "Pi",
-        age: "19m",
-      },
+    id: "working",
+    title: "Working",
+    count: "2",
+    items: [
+      row(
+        "bkry-098",
+        "Scope repository permissions",
+        "example/bakery",
+        "Started by you",
+        "Working",
+        "running",
+        "3m ago",
+      ),
+      row(
+        "api-017",
+        "Add retries to the payment webhook",
+        "example/payments",
+        "Marcus Lee",
+        "Waiting for a free machine",
+        "queued",
+        "1m ago",
+      ),
     ],
   },
   {
-    id: "queued",
-    label: "Queued",
-    rows: [
-      {
-        id: "ios-027",
-        reference: "IOS-027",
-        title: "Add notification preferences",
-        application: "Example mobile",
-        stage: { label: "Waiting for Mac", tone: "neutral" },
-        harness: "Claude Code",
-        age: "8m",
-      },
-      {
-        id: "bkry-101",
-        reference: "BKRY-101",
-        title: "Add webhook intake",
-        application: "Bakery",
-        stage: { label: "Queued", tone: "neutral" },
-        harness: "Codex",
-        age: "32m",
-      },
-      {
-        id: "api-058",
-        reference: "API-058",
-        title: "Add rate limiting",
-        application: "Example API",
-        stage: { label: "Queued", tone: "neutral" },
-        harness: "Pi",
-        age: "41m",
-      },
+    id: "done",
+    title: "Done",
+    count: "1",
+    items: [
+      row(
+        "bkry-087",
+        "Add a notes line to the README",
+        "example/bakery",
+        "Started by you",
+        "Done",
+        "done",
+        "1h ago",
+      ),
     ],
   },
 ];
 
-const detail: WorkQueueInspectorDetail = {
-  participants: ["Alex Morgan", "Sam Lin"],
-  question: {
-    allowFreeText: false,
-    defaultOptionId: "bakery",
-    id: "question-bkry-104",
-    options: [
-      { id: "bakery", label: "Bakery only" },
-      { id: "choose", label: "Choose repositories" },
-    ],
-    prompt: "Which repositories should we import?",
-    status: "open",
-  },
-  activity: [
-    {
-      id: "research",
-      title: "Research completed",
-      time: "10:32",
-      description: "Agent",
-    },
-    {
-      id: "plan",
-      title: "Plan, version 3 published",
-      time: "10:29",
-      description: "2 comments",
-    },
-    {
-      id: "waiting",
-      title: "Waiting for your answer",
-      time: "10:27",
-      description: "Repository selection",
-    },
-  ],
-  model: "Workspace default",
-};
-
 export function WorkQueueFixture() {
-  const { translate: t } = useI18n();
-  const layout = useShellViewport() === "phone" ? "sheet" : "rail";
-  const [selectedId, setSelectedId] = useState("bkry-104");
-  const [view, setView] = useState("all");
-  const [repository, setRepository] = useState("");
+  const [view, setView] = useState<WorkView | "all">("all");
+  const [mine, setMine] = useState(false);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<TaskCursorQuery["status"]>();
-  const counted = (label: string, count: number) =>
-    t("tasks.queue.counted", { label, count: String(count) });
   return (
-    <WorkQueueView
-      layout={layout}
-      state="ready"
-      groups={groups}
-      selectedId={selectedId}
-      onSelect={setSelectedId}
+    <TaskListScreen
+      groups={groups.filter((group) => view === "all" || group.id === view)}
       onOpen={(event) => event.preventDefault()}
-      detail={detail}
-      summary={t("tasks.queue.summary", { count: 8 })}
-      views={[
-        {
-          id: "all",
-          label: layout === "sheet"
-            ? counted(t("tasks.queue.view.all"), 8)
-            : t("tasks.queue.view.all"),
-        },
-        { id: "waiting_input", label: counted("Needs input", 2) },
-        { id: "active", label: counted("Active", 3) },
-        { id: "queued", label: counted("Queued", 3) },
-      ]}
-      selectedView={view}
-      onSelectView={setView}
-      statusStrip={
-        <UI.StatusStrip label="Worker readiness">
-          <UI.StatusDot tone="success">1 worker ready</UI.StatusDot>
-          <UI.Text variant="hint">MacBook offline</UI.Text>
-        </UI.StatusStrip>
-      }
-      filters={
-        <WorkQueueFilters
-          layout={layout}
-          repository={repository}
-          onRepository={setRepository}
-          repositories={[
-            { id: "bakery", name: "example/bakery" },
-            { id: "web", name: "example/web" },
-          ]}
-          search={search}
-          onSearch={setSearch}
-          status={status}
-          onStatus={setStatus}
-          statuses={["waiting_input", "active", "queued"] as const}
-        />
-      }
+      toolbar={{
+        search,
+        onSearch: setSearch,
+        view,
+        onView: setView,
+        mine,
+        onMine: setMine,
+        counts: { needs_you: "2", working: "2" },
+      }}
     />
   );
 }

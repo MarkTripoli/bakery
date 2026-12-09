@@ -45,7 +45,7 @@ import {
 import { HeldBanner } from "./HeldBanner.tsx";
 import { UpdateNotices, UpdatingPage, useUpdateWatch } from "./UpdateWatch.tsx";
 import { OrganizationSettingsNavigation } from "./OrganizationSettingsNavigation.tsx";
-import { useShellViewport } from "../app/responsive.ts";
+import { useLabelledSidebarFits, useShellViewport } from "../app/responsive.ts";
 import {
   isAuthEntryPath,
   isSettingsPath,
@@ -58,7 +58,7 @@ import {
   ORGANIZATION_STORAGE_PATH,
 } from "../app/auth-paths.ts";
 import { isEditing } from "../app/focus.ts";
-import { useSidebarCollapsed } from "./sidebar-collapsed.ts";
+import { useMenuWidth } from "./menu-width.tsx";
 import { useShellShortcuts } from "./shell-shortcuts.ts";
 import { useThemePreference } from "../app/server-presentation.tsx";
 import { useSession } from "../app/session-context.tsx";
@@ -385,11 +385,21 @@ export function AppLayout() {
   );
 }
 
+function compactMenu(
+  viewport: string,
+  labelledSidebarFits: boolean,
+  menu: Readonly<{ collapsed: boolean; width: number | undefined }>,
+): boolean {
+  if (viewport === "tablet") return !labelledSidebarFits;
+  return menu.collapsed || menu.width === undefined;
+}
+
 function ShellFrame() {
   useBreadcrumbNavigation();
   const slots = useShellSlotTargets();
   const { translate } = useI18n();
   const viewport = useShellViewport();
+  const labelledSidebarFits = useLabelledSidebarFits();
   const navigate = useNavigate();
   const priorPath = useRef<string | null>(null);
   // Match the presented Outlet, not the URL of a still-pending destination.
@@ -401,7 +411,7 @@ function ShellFrame() {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
-  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+  const menuWidth = useMenuWidth(viewport !== "phone");
   const { resolvedTheme } = UI.useTheme();
   const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
@@ -536,7 +546,7 @@ function ShellFrame() {
     : "rail";
   const sidebarVariant = viewport === "phone"
     ? "drawer"
-    : viewport === "tablet" || sidebarCollapsed
+    : compactMenu(viewport, labelledSidebarFits, menuWidth)
     ? "compact"
     : "labelled";
   const fixtureSettings = pathname === "/__fixtures__/settings" ||
@@ -660,6 +670,8 @@ function ShellFrame() {
       inspectorSize={slots?.inspectorSize === "tool"
         ? "medium"
         : slots?.inspectorSize}
+      sidebarWidth={menuWidth.width}
+      sidebarResize={menuWidth.handle}
       inspectorWidth={toolPanel.width}
       inspectorResize={toolPanel.handle}
       mainInset={slots?.mainInset}
@@ -731,9 +743,7 @@ function ShellFrame() {
             ? { ...NORTHWIND_FIXTURE_PROFILE, recent: false }
             : undefined}
           fixturePerson={artifactFixturePerson(pathname)}
-          onCollapseToggle={viewport === "desktop"
-            ? toggleSidebarCollapsed
-            : undefined}
+          onCollapseToggle={menuWidth.toggle}
           onNavigate={shellNavigate}
           onNewTask={openNewTask}
           onSwitchOrganization={(organizationId) => {

@@ -508,6 +508,8 @@ test("task reads carry exact filters, authority and cancellation across the gene
     organizationId,
     repositoryId,
     status: "blocked",
+    view: "needs_you",
+    creator: "me",
     search: "%_\\",
     cursor: "opaque",
     limit: 25,
@@ -517,6 +519,8 @@ test("task reads carry exact filters, authority and cancellation across the gene
   assertEquals(Object.fromEntries(url.searchParams), {
     repositoryId,
     status: "blocked",
+    view: "needs_you",
+    creator: "me",
     search: "%_\\",
     cursor: "opaque",
     limit: "25",
