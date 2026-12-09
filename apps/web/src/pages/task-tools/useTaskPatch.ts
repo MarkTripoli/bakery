@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   artifactsListQueryOptions,
@@ -19,6 +21,7 @@ export type TaskPatch =
     readonly artifactId: string;
     readonly text: string;
     readonly fileName: string;
+    readonly files: readonly UI.PatchFile[] | null;
   };
 
 export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
@@ -67,6 +70,10 @@ export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
       return new TextDecoder().decode(new Uint8Array(result.data.content));
     },
   });
+  const files = useMemo(
+    () => content.data === undefined ? null : UI.parsePatch(content.data),
+    [content.data],
+  );
   const retry = () => {
     void list.refetch();
     void versions.refetch();
@@ -85,6 +92,7 @@ export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
     state: "ready",
     artifactId: artifact.id,
     text: content.data,
+    files,
     fileName: `task-${taskId.slice(0, 8)}.patch`,
   };
 }

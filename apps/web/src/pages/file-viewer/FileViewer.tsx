@@ -1,13 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { formatNumber } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import type {
   ArtifactResponse,
@@ -25,6 +17,7 @@ import {
 import { kindText } from "../files/files-state.ts";
 import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
 import { isPatchFile } from "./patch-file.ts";
+import { usePatchReview } from "./use-patch-review.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
 
@@ -74,10 +67,8 @@ export function FileViewer({
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
-  const formatCount = useCallback(
-    (value: number) => formatNumber(value, locale),
-    [locale],
-  );
+  const patchReview = usePatchReview();
+  const formatCount = patchReview.formatCount;
   const diffPosition = useRef<UI.DiffPosition | undefined>(undefined);
   const open = viewing !== null;
   const artifact = artifacts.find((item) => item.id === viewing?.id) ??
@@ -303,43 +294,6 @@ export function FileViewer({
       )}
     </UI.Inline>
   );
-  const changeOf = (file: UI.PatchFile) => {
-    switch (file.status) {
-      case "added":
-        return t("tasks.fileViewer.diff.new");
-      case "deleted":
-        return t("tasks.fileViewer.diff.deleted");
-      case "renamed":
-        return t("tasks.fileViewer.diff.renamed", {
-          path: UI.isolatePath(file.previousPath ?? ""),
-        });
-      case "copied":
-        return t("tasks.fileViewer.diff.copied", {
-          path: UI.isolatePath(file.previousPath ?? ""),
-        });
-      case "modified":
-        return null;
-    }
-  };
-  const modeOf = (file: UI.PatchFile) => {
-    if (file.oldMode !== undefined && file.newMode !== undefined) {
-      return t("tasks.fileViewer.diff.modeChanged", {
-        from: file.oldMode,
-        to: file.newMode,
-      });
-    }
-    const mode = file.newMode ?? file.oldMode;
-    return mode !== undefined && file.lines.length === 0
-      ? t("tasks.fileViewer.diff.mode", { mode })
-      : undefined;
-  };
-  const noticeOf = (file: UI.PatchFile) => {
-    if (file.binary) return t("tasks.fileViewer.diff.binaryHint");
-    return modeOf(file) ??
-      (file.lines.length === 0
-        ? t("tasks.fileViewer.diff.noLines")
-        : undefined);
-  };
   const viewToggle = (patch !== null ||
     fileView.kind === "markdown" || formatted !== null) && (
     <UI.SegmentedControl
@@ -379,34 +333,8 @@ export function FileViewer({
         onPositionChange: (position) => {
           diffPosition.current = position;
         },
-        files: files.map((file) => ({
-          path: file.path,
-          announcement: t("tasks.fileViewer.diff.showing", {
-            path: UI.isolatePath(file.path),
-          }),
-          counts: file.binary || file.partial
-            ? undefined
-            : { added: file.added, removed: file.removed },
-          countsNote: file.partial && !file.binary
-            ? t("tasks.fileViewer.diff.tooLargeToCount")
-            : undefined,
-          lines: file.lines,
-          status: [
-            changeOf(file),
-            file.binary && t("tasks.fileViewer.diff.binary"),
-          ].filter(Boolean).join(" · "),
-          notice: noticeOf(file),
-        })),
-        labels: {
-          files: t("tasks.fileViewer.diff.files"),
-          oldLine: t("tasks.fileViewer.diff.oldLine"),
-          newLine: t("tasks.fileViewer.diff.newLine"),
-          change: t("tasks.fileViewer.diff.change"),
-          moreLines: t("tasks.fileViewer.diff.moreLines"),
-          moreFiles: t("tasks.fileViewer.diff.moreFiles"),
-          added: t("tasks.fileViewer.diff.added"),
-          removed: t("tasks.fileViewer.diff.removed"),
-        },
+        files: patchReview.reviewFiles(files),
+        labels: patchReview.labels,
       }}
       footer={truncatedNotice}
       frame="bare"

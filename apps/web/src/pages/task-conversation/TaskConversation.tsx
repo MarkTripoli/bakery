@@ -103,6 +103,7 @@ import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
 import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
 import { ToolContent } from "../task-tools/ToolContent.tsx";
+import { TaskChanges } from "../task-tools/TaskChanges.tsx";
 import { TaskMenu } from "../task-tools/TaskMenu.tsx";
 import type { TaskTool } from "../task-tools/tools.ts";
 import { useTaskPatch } from "../task-tools/useTaskPatch.ts";
@@ -451,7 +452,12 @@ export function TaskConversation(
   const [planKey, setPlanKey] = useState(0);
   const [tool, setTool] = useState<TaskTool | null>(null);
   const closeTool = useCallback(() => setTool(null), []);
-  const patch = useTaskPatch(task.id, task.currentRunId !== null);
+  const [changesAt, setChangesAt] = useState(0);
+  const reviewChanges = useCallback((file: number) => {
+    setChangesAt(file);
+    setTool("changes");
+  }, []);
+  const patch = useTaskPatch(task.id);
   const [wantedQuestion, setWantedQuestion] = useState<string | null>(null);
   useEffect(() => {
     if (wantedQuestion === null) return;
@@ -780,7 +786,9 @@ export function TaskConversation(
           tool={tool}
           onTool={setTool}
           onClose={closeTool}
-          content={(id) => <ToolContent tool={id} patch={patch} />}
+          content={(id) => (
+            <ToolContent tool={id} patch={patch} at={changesAt} />
+          )}
         />
         <UI.TaskDetail
           layout="conversation"
@@ -1012,6 +1020,7 @@ export function TaskConversation(
               )}
             </UI.Stack>
           </UI.Disclosure>
+          <TaskChanges patch={patch} onReview={reviewChanges} />
           {loading
             ? (
               <LoadingArea>

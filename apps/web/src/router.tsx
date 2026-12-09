@@ -1526,7 +1526,14 @@ export const routeCoverage = [
     id: "fixture-work-conversation",
     path: "/__fixtures__/work/conversation/$state",
     classification: "fixture",
-    states: ["default", "plan-review", "question", "empty", "conflict"],
+    states: [
+      "default",
+      "plan-review",
+      "question",
+      "empty",
+      "conflict",
+      "changes",
+    ],
   },
   {
     id: "fixture-work-coordination",

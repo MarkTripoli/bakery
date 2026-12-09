@@ -9928,5 +9928,12 @@
   "shell.navigation.resize.chip": "⟦{width} þẋ ŧ⟧",
   "shell.navigation.resize.chipMin": "⟦{width} þẋ · ɱïñ ŧëš⟧",
   "shell.navigation.resize.chipMax": "⟦{width} þẋ · ɱàẋ ŧëš⟧",
-  "settings.landing.issues.about": "⟦Þŕôƀļëɱš àñð ŕëǫûëšŧš ƒŕôɱ ÿôûŕ ŕëþôšïŧôŕïëš. Šŧàŕŧ à ŧàšķ ƒŕôɱ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
+  "settings.landing.issues.about": "⟦Þŕôƀļëɱš àñð ŕëǫûëšŧš ƒŕôɱ ÿôûŕ ŕëþôšïŧôŕïëš. Šŧàŕŧ à ŧàšķ ƒŕôɱ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.changes.heading": "⟦Çĥàñĝëš…⟧",
+  "tasks.changes.review": "⟦Ŕëṽïëŵ çĥàñĝëš ŧë⟧",
+  "tasks.changes.summary": "⟦{files} ƒïļëš çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.changes.fileCounts": "⟦{added} àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ⟧",
+  "tasks.changes.openFile": "⟦Ŕëṽïëŵ çĥàñĝëš ïñ {path} ŧëšŧ ç⟧",
+  "tasks.changes.more": "⟦{count} ɱôŕë ƒïļëš ïñ ŧĥë ŕëṽïëŵ ŧëšŧ çôþÿ⟧",
+  "tasks.tools.changes.viewer": "⟦Çĥàñĝëð ƒïļëš ŧë⟧"
 }

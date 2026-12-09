@@ -9928,5 +9928,12 @@
   "shell.navigation.resize.chip": "⟪{width} px⟫",
   "shell.navigation.resize.chipMin": "⟪{width} px · min⟫",
   "shell.navigation.resize.chipMax": "⟪{width} px · max⟫",
-  "settings.landing.issues.about": "⟪Problems and requests from your repositories. Start a task from one.⟫"
+  "settings.landing.issues.about": "⟪Problems and requests from your repositories. Start a task from one.⟫",
+  "tasks.changes.heading": "⟪Changes⟫",
+  "tasks.changes.review": "⟪Review changes⟫",
+  "tasks.changes.summary": "⟪{files} files changed · {added} lines added, {removed} removed⟫",
+  "tasks.changes.fileCounts": "⟪{added} added, {removed} removed⟫",
+  "tasks.changes.openFile": "⟪Review changes in {path}⟫",
+  "tasks.changes.more": "⟪{count} more files in the review⟫",
+  "tasks.tools.changes.viewer": "⟪Changed files⟫"
 }

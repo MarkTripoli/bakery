@@ -33,7 +33,8 @@ export type ConversationState =
   | "plan-review"
   | "question"
   | "empty"
-  | "conflict";
+  | "conflict"
+  | "changes";
 export type CoordinationState =
   | "default"
   | "empty"
@@ -527,6 +528,64 @@ const committed = (
   pinnedAt: null,
   pinnedBy: null,
 });
+const TASK_PATCH = [
+  "diff --git a/src/checkout/webhook.ts b/src/checkout/webhook.ts",
+  "index 3b18e51..a9c2f07 100644",
+  "--- a/src/checkout/webhook.ts",
+  "+++ b/src/checkout/webhook.ts",
+  "@@ -1,7 +1,11 @@",
+  ' import { verifySignature } from "./signature.ts";',
+  '+import { recordDelivery } from "./deliveries.ts";',
+  " ",
+  " export async function handleWebhook(request: Request) {",
+  "   const body = await request.text();",
+  "-  if (!verifySignature(body)) return new Response(null, { status: 401 });",
+  "+  if (!verifySignature(body, request.headers)) {",
+  "+    return new Response(null, { status: 401 });",
+  "+  }",
+  "+  await recordDelivery(body);",
+  "   return new Response(null, { status: 204 });",
+  " }",
+  "diff --git a/src/checkout/deliveries.ts b/src/checkout/deliveries.ts",
+  "new file mode 100644",
+  "index 0000000..5c1d2e4",
+  "--- /dev/null",
+  "+++ b/src/checkout/deliveries.ts",
+  "@@ -0,0 +1,3 @@",
+  "+export async function recordDelivery(body: string) {",
+  '+  await globalThis.fetch("/deliveries", { method: "POST", body });',
+  "+}",
+  "diff --git a/docs/payments-rollback.md b/docs/payments-rollback.md",
+  "index 1f0a6b2..7d3e9c1 100644",
+  "--- a/docs/payments-rollback.md",
+  "+++ b/docs/payments-rollback.md",
+  "@@ -3,3 +3,4 @@",
+  " ## Rollback",
+  " ",
+  " Revert the payments deploy first.",
+  "+Then drop the webhook contract table.",
+  "",
+].join("\n");
+const TASK_PATCH_BYTES = new TextEncoder().encode(TASK_PATCH);
+const TASK_PATCH_SHA =
+  "d47f61646a40237733816ab5fc837522d24cc60293778f6b5a1f9090cd37cdd2";
+const taskPatchArtifact = committed(9, TASK_ID, "task-patch", "patch");
+const taskPatchVersion = {
+  id: taskPatchArtifact.currentVersionId,
+  artifactId: taskPatchArtifact.id,
+  revision: 1,
+  runStepId: null,
+  authorId: PRIYA_ID,
+  mediaType: "text/x-diff",
+  sizeBytes: TASK_PATCH_BYTES.byteLength,
+  sha256: TASK_PATCH_SHA,
+  subjectHeadSha: null,
+  subjectBaseSha: null,
+  metadata: {},
+  createdAt: stamp(10, 26),
+  updatedAt: stamp(10, 26),
+  version: 1,
+};
 const committedArtifacts = (taskId: string, partial: boolean) =>
   taskId === CHILD_TASK_IDS[0]
     ? [committed(1, taskId, "webhook-schema", "design")]
@@ -795,6 +854,29 @@ export function e06Fetch(world: FixtureWorld): typeof fetch {
     if (repositoryMatch) {
       const found = repositories.find((item) => item.id === repositoryMatch[1]);
       return found ? json(found) : json({ title: "Not found" }, 404);
+    }
+    if (
+      path === "/v1/artifacts" &&
+      url.searchParams.get("artifactType") === "patch"
+    ) {
+      return json(page(
+        state === "changes" && url.searchParams.get("taskId") === TASK_ID
+          ? [taskPatchArtifact]
+          : [],
+      ));
+    }
+    if (path === `/v1/artifacts/${taskPatchArtifact.id}/versions`) {
+      return json(page([taskPatchVersion]));
+    }
+    if (path === `/v1/artifact-versions/${taskPatchVersion.id}/content`) {
+      return new Response(TASK_PATCH_BYTES, {
+        status: 200,
+        headers: {
+          "content-type": "text/x-diff",
+          "content-length": String(TASK_PATCH_BYTES.byteLength),
+          etag: `"${TASK_PATCH_SHA}"`,
+        },
+      });
     }
     if (path === "/v1/artifacts") {
       return json(
