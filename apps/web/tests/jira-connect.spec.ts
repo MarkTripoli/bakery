@@ -99,13 +99,18 @@ async function fixture(
       if (options.delayMs !== undefined) {
         await new Promise((resolve) => setTimeout(resolve, options.delayMs));
       }
-      state.answered += 1;
-      if (state.failure !== undefined) return route.fulfill(state.failure);
+      if (state.failure !== undefined) {
+        await route.fulfill(state.failure).catch(() => undefined);
+        state.answered += 1;
+        return;
+      }
       state.stored = { health: "healthy", status: "enabled", version: 1 };
-      return route.fulfill({
+      await route.fulfill({
         status: 201,
         json: connectionBody(state.stored),
-      });
+      }).catch(() => undefined);
+      state.answered += 1;
+      return;
     }
     if (method === "PATCH") {
       state.sent.push(request.postDataJSON());
@@ -324,6 +329,7 @@ test("Checking shows while Jira answers, and Cancel discards the result", async 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => state.answered).toBe(1);
+  await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("jira-announcement")).toHaveCount(0);
   expect(state.sent).toHaveLength(1);
   await page.getByRole("button", { name: "Connect Jira" }).click();
@@ -358,6 +364,9 @@ test("a member sees Jira without Connect, Replace token or Remove", async ({ pag
   );
   await expect(page.getByRole("button", { name: "Remove", exact: true }))
     .toHaveCount(0);
+  await expect(page.getByTestId("connection-problem")).toContainText(
+    "Ask an organization administrator to replace it.",
+  );
   await still(page, "jira-member-page");
 });
 

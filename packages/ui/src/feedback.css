@@ -737,7 +737,7 @@
 }
 
 .ui-dialog[data-full-on-phone] .ui-dialog__footer {
-  justify-content: flex-start;
+  justify-content: flex-end;
 }
 
 .ui-dialog--viewer {
@@ -812,7 +812,7 @@
 
   .ui-dialog[data-full-on-phone] .ui-dialog__footer {
     align-items: stretch;
-    flex-direction: column;
+    flex-direction: column-reverse;
   }
 
   .ui-dialog[data-full-on-phone] .ui-dialog__footer .ui-button {

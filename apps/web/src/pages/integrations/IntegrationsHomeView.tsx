@@ -466,7 +466,7 @@ function ConnectedRow(
           <TokenReplaceButton
             connection={token}
             onReplaced={onAnnounce}
-            variant="outline"
+            variant="secondary"
           />
         )
         : canManage || !leaves
@@ -475,7 +475,7 @@ function ConnectedRow(
             disabled={busy && leaves}
             onClick={() => leaves ? onReconnect(row.id) : onOpen(row.id)}
             type="button"
-            variant="outline"
+            variant="secondary"
           >
             {label}
           </UI.Button>

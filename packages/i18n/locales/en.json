@@ -10170,6 +10170,8 @@
   "integrations.jira.row.needsToken": "Jira no longer accepts the token.",
   "integrations.jira.row.replaceToken": "Replace token",
   "integrations.jira.page.purpose": "Reads the Jira issues you tag in a task.",
+  "integrations.jira.dialog.replaceLead": "Enter a new API token for {site}. The old token stays in use until the new one passes the check.",
+  "integrations.jira.page.needsTokenMember": "Jira no longer accepts the token. Ask an organization administrator to replace it. Work that needs Jira is waiting.",
   "integrations.jira.page.needsToken": "Jira no longer accepts the token. Replace it to continue. Work that needs Jira is waiting.",
   "integrations.jira.details.site": "Site",
   "integrations.jira.details.signedInAs": "Signed in as",

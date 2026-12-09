@@ -60,6 +60,9 @@ export function JiraConnectDialog(
       variant="form"
       footer={
         <>
+          <UI.Button onClick={onClose} type="button" variant="secondary">
+            {translate("core.actions.cancel")}
+          </UI.Button>
           <UI.Button
             disabled={checking}
             form={formId}
@@ -74,9 +77,6 @@ export function JiraConnectDialog(
                 ? "integrations.jira.dialog.saveAction"
                 : "integrations.jira.dialog.connectAction",
             )}
-          </UI.Button>
-          <UI.Button onClick={onClose} type="button" variant="secondary">
-            {translate("core.actions.cancel")}
           </UI.Button>
         </>
       }
@@ -98,11 +98,14 @@ export function JiraConnectDialog(
         }}
       >
         <UI.Stack gap="standard">
-          {replacing ? null : (
-            <UI.Text variant="muted">
-              {translate("integrations.jira.dialog.lead")}
-            </UI.Text>
-          )}
+          <UI.Text variant="muted">
+            {translate(
+              replacing
+                ? "integrations.jira.dialog.replaceLead"
+                : "integrations.jira.dialog.lead",
+              { site: host },
+            )}
+          </UI.Text>
           {failure === null ? null : (
             <UI.InlineNotice
               data-testid="jira-failure"

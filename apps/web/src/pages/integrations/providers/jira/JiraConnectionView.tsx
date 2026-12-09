@@ -72,7 +72,11 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
       {state === "needsToken"
         ? (
           <UI.AlertBanner data-testid="connection-problem" tone="error">
-            {translate("integrations.jira.page.needsToken")}
+            {translate(
+              canManage
+                ? "integrations.jira.page.needsToken"
+                : "integrations.jira.page.needsTokenMember",
+            )}
           </UI.AlertBanner>
         )
         : null}

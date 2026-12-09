@@ -81,6 +81,9 @@ export function healthBadge<Tone extends string>(
   ) {
     return { key: "settings.connections.badge.authRequired", tone: "danger" };
   }
+  if (hasTokenConnect(provider) && health.kind === "working") {
+    return { key: "settings.connections.other.connected", tone: "success" };
+  }
   if (provider === WITH_OWN_PAGE && health.kind === "needsAttention") {
     return { key: "settings.connections.badge.authRequired", tone: "danger" };
   }

@@ -10184,5 +10184,7 @@
   "integrations.jira.failure.saveFailed": "⟪Jira accepted the token, but Bakery could not save the connection. Try again. Nothing was saved.⟫",
   "integrations.jira.failure.stale": "⟪This connection changed while you were editing. Reload the page and try again. Nothing was saved.⟫",
   "integrations.jira.failure.invalid": "⟪Bakery did not accept these details. Check each field and try again. Nothing was saved.⟫",
-  "integrations.jira.failure.other": "⟪Bakery could not connect Jira. Try again in a minute. Nothing was saved.⟫"
+  "integrations.jira.failure.other": "⟪Bakery could not connect Jira. Try again in a minute. Nothing was saved.⟫",
+  "integrations.jira.dialog.replaceLead": "⟪Enter a new API token for {site}. The old token stays in use until the new one passes the check.⟫",
+  "integrations.jira.page.needsTokenMember": "⟪Jira no longer accepts the token. Ask an organization administrator to replace it. Work that needs Jira is waiting.⟫"
 }
