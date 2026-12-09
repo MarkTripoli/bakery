@@ -39,6 +39,7 @@ import {
   simpleSchedule,
   timeZones,
 } from "./start-schedule.ts";
+import { useSpendLimited } from "../use-spend-limits.ts";
 
 export type StartRepositories = {
   readonly state: "loading" | "failed" | "ready";
@@ -178,6 +179,7 @@ function ReadOnlyStart(
 ) {
   const copy = useStartCopy();
   const offline = useOffline();
+  const spendLimited = useSpendLimited();
   const need = start.on.kind === "schedule"
     ? SCHEDULE_REPOSITORY
     : repositoryNeed(needs);
@@ -209,7 +211,13 @@ function ReadOnlyStart(
             : copy("readRepository", { name: chosen.name })}
         </UI.Text>
       )}
-      <UI.Text>{copy("readBudget", { amount: start.budgetUsd ?? 0 })}</UI.Text>
+      {spendLimited
+        ? (
+          <UI.Text>
+            {copy("readBudget", { amount: start.budgetUsd ?? 0 })}
+          </UI.Text>
+        )
+        : null}
     </>
   );
 }
@@ -318,6 +326,7 @@ function StartFields(
 ) {
   const copy = useStartCopy();
   const settledBudget = useRef(start.budgetUsd);
+  const spendLimited = useSpendLimited();
   const on = start.on;
   const kinds: readonly string[] = WORKFLOW_START_EVENT_KINDS;
   const eventKinds = on.kind !== "event" || kinds.includes(on.eventKind)
@@ -417,29 +426,35 @@ function StartFields(
           start={start}
         />
       ))}
-      <UI.Stack
-        gap="none"
-        onFocus={() => {
-          settledBudget.current = start.budgetUsd;
-        }}
-      >
-        <CommittedText
-          error={start.budgetTyped === undefined
-            ? undefined
-            : copy("problem.budget", { max: WORKFLOW_START_MAX_BUDGET_USD })}
-          hint={copy("budgetHelp")}
-          id={`${base}-budget`}
-          inputMode="decimal"
-          label={copy("budget")}
-          onCommit={(value) =>
-            onChange(
-              withBudget(start, value, settledBudget.current),
-              "budget",
-            )}
-          shows={shownBudget}
-          value={budgetText(start)}
-        />
-      </UI.Stack>
+      {spendLimited
+        ? (
+          <UI.Stack
+            gap="none"
+            onFocus={() => {
+              settledBudget.current = start.budgetUsd;
+            }}
+          >
+            <CommittedText
+              error={start.budgetTyped === undefined
+                ? undefined
+                : copy("problem.budget", {
+                  max: WORKFLOW_START_MAX_BUDGET_USD,
+                })}
+              hint={copy("budgetHelp")}
+              id={`${base}-budget`}
+              inputMode="decimal"
+              label={copy("budget")}
+              onCommit={(value) =>
+                onChange(
+                  withBudget(start, value, settledBudget.current),
+                  "budget",
+                )}
+              shows={shownBudget}
+              value={budgetText(start)}
+            />
+          </UI.Stack>
+        )
+        : null}
     </>
   );
 }

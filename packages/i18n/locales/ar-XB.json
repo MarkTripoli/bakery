@@ -10163,5 +10163,10 @@
   "projects.repository.preview.failure.offline": "⟪You are offline. Nothing was saved.⟫",
   "projects.repository.preview.failure.failed": "⟪The command could not be saved. Try again.⟫",
   "projects.repository.preview.failure.archived": "⟪This repository is archived, so its preview command cannot be changed.⟫",
-  "projects.repository.preview.noneUnreadable": "⟪No preview command yet.⟫"
+  "projects.repository.preview.noneUnreadable": "⟪No preview command yet.⟫",
+  "tasks.video.spentWithoutCap": "⟪Spent {spent}⟫",
+  "batches.finish.spendLimitMissing": "⟪spend limits were turned on and it has no spend limit⟫",
+  "batches.limit.spendMissing": "⟪Spend limits are on and this batch has no spend limit⟫",
+  "batches.meter.spend.noLimit": "⟪No spend limit⟫",
+  "batches.start.limits.noteWithoutSpend": "⟪Bakery checks these before it starts each issue. An issue that has already started is not cut short, so the last one can run past the time.⟫"
 }

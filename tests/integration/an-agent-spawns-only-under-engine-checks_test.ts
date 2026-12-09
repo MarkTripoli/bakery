@@ -2,6 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { JobSeed } from "../helpers/worker-execution.ts";
 import { type AgentFixture, agentSession } from "../helpers/agent-session.ts";
+import { enforceSpendLimits } from "../helpers/spend-limits.ts";
 
 // #413 spawn half: an agent starts a run only where its workflow holds run_start
 // along the whole spawn chain, inside its own task tree, and under depth, count
@@ -244,6 +245,7 @@ Deno.test("depth is bounded at admission: the chain stops at the limit", () =>
 
 Deno.test("a child's budget must be named and fit the parent's headroom", () =>
   withWorkerFixture(async (fixture) => {
+    await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const session = await granted(fixture, "0.010000");
     const child = await childTask(fixture, session.own);
     const before = await runCount(fixture);
@@ -263,6 +265,7 @@ Deno.test("a child's budget must be named and fit the parent's headroom", () =>
 
 Deno.test("a child's budget is taken from what live siblings already hold", () =>
   withWorkerFixture(async (fixture) => {
+    await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const session = await granted(fixture, "0.010000");
     const sibling = await copyRun(
       fixture,
@@ -277,6 +280,14 @@ Deno.test("a child's budget is taken from what live siblings already hold", () =
     );
     const fits = await spawn(session, child, "0.002000");
     assertEquals(fits.status, 200, await fits.text());
+  }));
+
+Deno.test("without spend limits a child needs no budget", () =>
+  withWorkerFixture(async (fixture) => {
+    const session = await granted(fixture, "0.010000");
+    const child = await childTask(fixture, session.own);
+    const response = await spawn(session, child);
+    assertEquals(response.status, 200, await response.text());
   }));
 
 /** A second workflow with its own version, which no grant covers. */

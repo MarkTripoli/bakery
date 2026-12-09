@@ -263,6 +263,17 @@ test("a finishing batch names the limit it reached and keeps only Open task", ()
     params: { reason: phrase("batches.limit.spend"), number: "421", max: 5 },
   });
   assertEquals(banner.actions, ["openTask"]);
+  assertEquals(
+    bannerFor(
+      batch({
+        state: "finishing",
+        finishReason: "spend_limit_missing",
+        issues: working,
+      }),
+      facts,
+    ).title.params?.reason,
+    phrase("batches.limit.spendMissing"),
+  );
 });
 
 test("stopping after the current issue and cancelling it are different banners", () => {
@@ -335,6 +346,7 @@ test("every finish reason the design lists has a phrase and an unknown one has n
       "issues_reached",
       "time_exhausted",
       "spend_exhausted",
+      "spend_limit_missing",
       "nothing_eligible",
       "issue_failed",
       "issue_cancelled",

@@ -115,10 +115,12 @@ export function BatchesListPage() {
       max: batch.maxIssues,
     });
   const spentText = (batch: BatchResponse) =>
-    translate("batches.cell.of" as never, {
-      done: lookups.money(dollars(batch.spentUsd)),
-      max: lookups.money(dollars(batch.maxSpendUsd)),
-    });
+    batch.maxSpendUsd === null
+      ? lookups.money(dollars(batch.spentUsd))
+      : translate("batches.cell.of" as never, {
+        done: lookups.money(dollars(batch.spentUsd)),
+        max: lookups.money(dollars(batch.maxSpendUsd)),
+      });
   const whyText = (batch: BatchResponse) => {
     const why = whyItEnded(batch, waitingNumber(batch));
     if (why === null) return "";

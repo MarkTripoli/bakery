@@ -368,6 +368,18 @@ Deno.test("a start that refuses for a reason waiting will not change fails the f
     );
   }));
 
+Deno.test("without spend limits a start that names no budget starts its run", () =>
+  withWorkerFixture(async (fixture) => {
+    const s = await setUp(fixture, { budgetUsd: undefined });
+    await fixture.pgDatabase.query(
+      `delete from bakery.organization_spend_settings where organization_id = $1`,
+      [fixture.organizationId],
+    );
+    const [outcome] = await s.fire(await s.receive());
+    assertEquals(outcome.result, "started");
+    assert((await s.firings())[0].runId !== null);
+  }));
+
 Deno.test("the loop guard counts a workflow's firings in the hour, and skips the rest on record", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);

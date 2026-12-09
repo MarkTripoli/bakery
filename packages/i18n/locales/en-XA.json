@@ -10163,5 +10163,10 @@
   "projects.repository.preview.failure.offline": "⟦Ÿôû àŕë ôƒƒļïñë. Ñôŧĥïñĝ ŵàš šàṽëð. ŧëšŧ çôþÿŧ⟧",
   "projects.repository.preview.failure.failed": "⟦Ŧĥë çôɱɱàñð çôûļð ñôŧ ƀë šàṽëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧë⟧",
   "projects.repository.preview.failure.archived": "⟦Ŧĥïš ŕëþôšïŧôŕÿ ïš àŕçĥïṽëð, šô ïŧš þŕëṽïëŵ çôɱɱàñð çàññôŧ ƀë çĥàñĝëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "projects.repository.preview.noneUnreadable": "⟦Ñô þŕëṽïëŵ çôɱɱàñð ÿëŧ. ŧëšŧ ç⟧"
+  "projects.repository.preview.noneUnreadable": "⟦Ñô þŕëṽïëŵ çôɱɱàñð ÿëŧ. ŧëšŧ ç⟧",
+  "tasks.video.spentWithoutCap": "⟦Šþëñŧ {spent} ŧë⟧",
+  "batches.finish.spendLimitMissing": "⟦šþëñð ļïɱïŧš ŵëŕë ŧûŕñëð ôñ àñð ïŧ ĥàš ñô šþëñð ļïɱïŧ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "batches.limit.spendMissing": "⟦Šþëñð ļïɱïŧš àŕë ôñ àñð ŧĥïš ƀàŧçĥ ĥàš ñô šþëñð ļïɱïŧ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "batches.meter.spend.noLimit": "⟦Ñô šþëñð ļïɱïŧ ŧë⟧",
+  "batches.start.limits.noteWithoutSpend": "⟦Ɓàķëŕÿ çĥëçķš ŧĥëšë ƀëƒôŕë ïŧ šŧàŕŧš ëàçĥ ïššûë. Àñ ïššûë ŧĥàŧ ĥàš àļŕëàðÿ šŧàŕŧëð ïš ñôŧ çûŧ šĥôŕŧ, šô ŧĥë ļàšŧ ôñë çàñ ŕûñ þàšŧ ŧĥë ŧïɱë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }

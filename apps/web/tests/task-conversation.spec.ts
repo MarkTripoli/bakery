@@ -267,6 +267,7 @@ const proposal = (extra: Record<string, unknown> = {}) => ({
 
 type World = {
   outputless?: boolean;
+  spendLimits?: boolean;
   participants: Record<string, unknown>[];
   plans: Record<string, unknown>[];
   task: Record<string, unknown>;
@@ -420,6 +421,13 @@ function world(overrides: Partial<World> = {}): World {
 const page_ = <T>(items: T[]) => ({ items, nextCursor: null });
 
 async function mockWorld(page: Page, state: World) {
+  await page.route(
+    "**/v1/spend-settings",
+    (route) =>
+      route.fulfill({
+        json: { enforceLimits: state.spendLimits ?? true, version: 1 },
+      }),
+  );
   await page.route(
     `**/v1/organizations/${organizationId}/effective-access`,
     (route) =>
@@ -757,18 +765,13 @@ const plan = (page: Page) => page.locator('[data-ui-region="plan-revision"]');
 const approve = (page: Page, n: number) =>
   page.getByRole("button", { name: `Approve plan, version ${n}`, exact: true });
 
-/**
- * On a phone the plan and its decisions open from a card in the transcript
- * (Paper 2J3V-0) instead of an inspector column, so a spec that works the
- * plan opens that sheet first.
- */
 async function showPlan(page: Page) {
-  const width = page.viewportSize()?.width ?? 1280;
-  if (width >= 744) return;
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) return;
-  await page.locator('[data-ui-component="planSummaryCard"]').first().click();
-  await expect(sheet).toBeVisible();
+  const card = page.locator('[data-ui-region="plan-card"]');
+  await expect(card).toBeVisible();
+  if ((await card.getAttribute("data-state")) === "closed") {
+    await card.locator("summary").click();
+  }
+  await expect(card).toHaveAttribute("data-state", "open");
 }
 
 async function hidePlan(page: Page) {
@@ -3772,6 +3775,28 @@ test("a press with a budget that is not an amount shows the error on the field a
   expect(runs).toHaveLength(0);
   await budget.fill("4");
   await expect(page.getByText("Enter an amount from 0 to 200.")).toBeHidden();
+});
+
+test("without spend limits Start run asks for no budget and sends none", async ({ page }) => {
+  const start = await openStartRun(
+    page,
+    { status: "ready", reasons: [] },
+    { spendLimits: false },
+  );
+  const runs: Record<string, unknown>[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: problem(409, "STATE_CONFLICT") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(page.getByRole("textbox", { name: /^Budget limit/ }))
+    .toHaveCount(0);
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).not.toHaveProperty("budgetLimitUsd");
 });
 
 test("a press on a task with no repository profile focuses the notice and sends nothing", async ({ page }) => {
@@ -7425,6 +7450,14 @@ test.describe("a video task", () => {
     ).toBeVisible();
     await page.mouse.move(5, 5);
     await still(page, "task-video-scenes");
+  });
+
+  test("without spend limits the header shows what was spent and no cap", async ({ page }) => {
+    await openContentRun(page, [["brief", "completed"]], {
+      task: { ...videoTask, status: "active", currentRunId: runId },
+      spendLimits: false,
+    }, videoRead({ spentUsd: "17.000000" }));
+    await expect(videoSpend(page)).toHaveText("Spent $17.00");
   });
 
   test("close to the cap the header warns, and says the run stopped only when the cap stopped it (#442)", async ({ page }) => {

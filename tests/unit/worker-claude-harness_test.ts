@@ -1,3 +1,4 @@
+import { createProviderRunMeter } from "../../apps/worker/src/measured-usage.ts";
 import { largeInputTools } from "../../apps/worker/src/large-inputs.ts";
 import {
   assert,
@@ -174,12 +175,17 @@ printf '%s\\n' '{"type":"system","subtype":"api_retry","attempt":2,"retry_delay_
 printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}","total_cost_usd":0.25}'`,
   );
   const value = await assignment(scratch.dir);
-  const outcome = await executorFor(
-    scratch.dir,
-    fake,
-  ).execute(value, new AbortController().signal);
+  const meter = createProviderRunMeter();
+  const outcome = await meter.run(() =>
+    executorFor(scratch.dir, fake).execute(value, new AbortController().signal)
+  );
   assertEquals(outcome.status, "completed");
   if (outcome.status !== "completed") throw new Error("unreachable");
+  const receipt = meter.attach(value, outcome, undefined).usage;
+  assertEquals(
+    [receipt?.provider, receipt?.model],
+    ["anthropic", "claude-sonnet"],
+  );
   const result = workerActionOutputSchema("harness.implement").parse(
     outcome.result,
   ) as Record<string, unknown>;
@@ -1063,16 +1069,18 @@ ${body}`,
   );
   const published: Uint8Array[] = [];
   const value = freeformAssignment(input);
-  const outcome = await freeformExecutor(
-    scratch.dir,
-    fake,
-    published,
-    timeLimitMs,
-  ).execute(value, new AbortController().signal);
+  const meter = createProviderRunMeter();
+  const outcome = await meter.run(() =>
+    freeformExecutor(scratch.dir, fake, published, timeLimitMs).execute(
+      value,
+      new AbortController().signal,
+    )
+  );
   const read = async (path: string) =>
     await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
+    metered: meter.attach(value, outcome, undefined),
     value,
     dir: scratch.dir,
     published: published.map((bytes) => new TextDecoder().decode(bytes)),
@@ -1135,6 +1143,7 @@ test("Claude freeform answers the prompt with read tools only and publishes the 
   );
   assertEquals(result.artifacts.length, 1);
   assertEquals(run.published, ["the final answer"]);
+  assertEquals(run.metered.usage?.provider, "anthropic");
   assert(run.prompt.includes(FREEFORM_INPUT.prompt));
   assert(run.args.includes("--tools\nRead\n"));
   assert(run.args.includes("--allowedTools\nRead\n"));

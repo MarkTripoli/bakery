@@ -17,6 +17,7 @@ import {
   readCoordinatorTurnJob,
   releaseCoordinatorJobReservation,
   requestCoordinatorTurnJobCancel,
+  spendLimitsEnforced,
   type StoredCheck,
   withPgTransaction,
 } from "@bakery/persistence";
@@ -464,8 +465,18 @@ export function createWorkerCoordinatorExecutor(
       );
     }
     const rawConfig = input.agentVersion.config as Record<string, unknown>;
-    const rawBilling = rawConfig.billing;
-    if (config.data.billing?.billingRoute !== "subscription") {
+    const rawBilling = (rawConfig.billing ?? null) as
+      | Record<string, unknown>
+      | null;
+    const unbilledAllowed = config.data.billing === undefined &&
+      !await withPgTransaction(
+        database,
+        (tx) => spendLimitsEnforced(tx, input.organizationId),
+      );
+    if (
+      !unbilledAllowed &&
+      config.data.billing?.billingRoute !== "subscription"
+    ) {
       return failure(
         "coordinator_billing_unsupported",
         "Coordinator turns support only the subscription billing route",
@@ -487,8 +498,8 @@ export function createWorkerCoordinatorExecutor(
             turnId: input.turnId,
             agentVersionId: input.agentVersion.id,
             agentConfig: rawConfig,
-            billing: rawBilling as Record<string, unknown>,
-            installationReservationId: reservation.reservationId,
+            billing: rawBilling,
+            installationReservationId: reservation?.reservationId ?? null,
             input: buildCoordinatorTurnJobInput(input),
           });
         },
