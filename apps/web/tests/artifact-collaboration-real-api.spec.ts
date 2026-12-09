@@ -120,7 +120,7 @@ test.describe("collaborative documents against the real API", () => {
       await admin.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
       await admin.getByRole("button", { name: "Sign in", exact: true }).click();
     });
-    await expect(admin).toHaveURL("/");
+    await expect(admin).toHaveURL("/tasks/new");
     const teammateContext = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
     });

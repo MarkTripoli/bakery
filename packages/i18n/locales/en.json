@@ -1770,6 +1770,7 @@
   "settings.landing.repositories.ready": "{count} ready",
   "settings.landing.repositories.attention": "{count} of {total} {count, plural, one {needs} other {need}} attention",
   "settings.landing.machines.about": "The computers that run the agents. Tasks wait until one is free.",
+  "settings.landing.issues.about": "Problems and requests from your repositories. Start a task from one.",
   "settings.landing.machines.none": "None linked",
   "settings.landing.machines.online": "{count} of {total} online",
   "settings.landing.agents.title": "Agents",

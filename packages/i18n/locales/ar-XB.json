@@ -9868,5 +9868,6 @@
   "tasks.composer.setupNoWorkflow": "⟪You can still save the task: under More options, choose “Don't start yet”.⟫",
   "tasks.composer.planFirst": "⟪Ask for a plan first⟫",
   "tasks.composer.planFirstHint": "⟪The agent writes a plan and waits for you to approve it before it changes any code.⟫",
-  "tasks.composer.drop.hintSized": "⟪Screenshots, logs, PDFs · up to {count, number} files, {limit} each⟫"
+  "tasks.composer.drop.hintSized": "⟪Screenshots, logs, PDFs · up to {count, number} files, {limit} each⟫",
+  "settings.landing.issues.about": "⟪Problems and requests from your repositories. Start a task from one.⟫"
 }

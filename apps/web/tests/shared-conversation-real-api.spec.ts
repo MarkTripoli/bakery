@@ -122,7 +122,7 @@ test(
       await a.getByLabel("Password", { exact: true }).fill(password);
       await a.getByRole("button", { name: "Sign in", exact: true }).click();
     });
-    await expect(a).toHaveURL("/");
+    await expect(a).toHaveURL("/tasks/new");
     const stored = await (await a.request.get("/v1/user-preferences"))
       .json() as {
         locale: string | null;
