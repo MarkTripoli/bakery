@@ -250,6 +250,28 @@
     {
       "group": "Projects",
       "method": "GET",
+      "path": "/v1/repositories/{id}/branches",
+      "action": "repositories.listBranches",
+      "access": "Developer",
+      "permission": "repository:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "RepositoryBranchList",
+      "output": "Page<RepositoryBranch>",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "DEPENDENCY_UNAVAILABLE"
+      ]
+    },
+    {
+      "group": "Projects",
+      "method": "GET",
       "path": "/v1/repositories/{id}",
       "action": "repositories.get",
       "access": "Developer",
