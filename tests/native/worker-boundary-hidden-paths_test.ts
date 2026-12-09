@@ -13,7 +13,12 @@ import {
 import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
-import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertNotEquals,
+} from "../helpers/assert.ts";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 
 const workerRoot = new URL("../../apps/worker/", import.meta.url).pathname;
@@ -200,12 +205,15 @@ test("a script that calls pnpm finds it through corepack beside node", () => {
     const run = runInside(
       scratch,
       bin,
-      "command -v pnpm; corepack --version; pnpm --version 2>/dev/null; true",
+      "command -v pnpm; corepack --version; pnpm --version 2>&1; true",
     );
     assertEquals(run.status, 0, run.stderr);
-    const [found, corepackVersion, pnpmVersion] = run.stdout.trim().split("\n");
+    const [found, corepackVersion, ...pnpmOutput] = run.stdout.trim().split(
+      "\n",
+    );
     assertEquals(found, join(bin, "pnpm"));
-    assertNotEquals(pnpmVersion, corepackVersion);
+    assertNotEquals(pnpmOutput[0], corepackVersion);
+    assertMatch(pnpmOutput.join("\n"), /pnpm/);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
