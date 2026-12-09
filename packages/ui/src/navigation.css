@@ -1432,14 +1432,14 @@ a.bakery-application-rail__link:hover {
   padding: var(--gutter);
 }
 
-/* The page stays mounted, but hidden, while Bakery is being updated (#59). The
-   rest of the time its wrapper has no box, so the page lays out exactly as if
-   nothing wrapped it (a child sized by a percentage of main still is). */
 .bakery-app-shell--rail
   .bakery-app-shell__main:has([data-ui-region="editor-work-surface"]) {
   padding-inline: var(--space-6);
 }
 
+/* The page stays mounted, but hidden, while Bakery is being updated (#59). The
+   rest of the time its wrapper has no box, so the page lays out exactly as if
+   nothing wrapped it (a child sized by a percentage of main still is). */
 .bakery-app-shell__main > [data-update-cover]:not([hidden]) {
   display: contents;
 }

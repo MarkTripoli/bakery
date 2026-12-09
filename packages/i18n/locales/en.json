@@ -5706,7 +5706,7 @@
   "issues.card.startWhenReadyCaption": "Bakery will start this by itself when {dependency} is done.",
   "issues.card.startsWhen": "Bakery will start this when {dependency} is done.",
   "issues.start.planHelpLabel": "About Plan first",
-  "issues.start.openWork": "Open Tasks",
+  "issues.start.openTasks": "Open Tasks",
   "tasks.fromIssue.fromIssue": "From issue",
   "tasks.fromIssue.mentions": "Mentions",
   "tasks.fromIssue.view": "View on GitHub",

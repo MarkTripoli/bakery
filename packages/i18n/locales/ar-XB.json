@@ -9861,5 +9861,5 @@
   "tasks.detail.unavailable.back": "⟪Back to Tasks⟫",
   "tasks.live.back": "⟪Back to Tasks⟫",
   "issues.start.body": "⟪Bakery creates a task in {repository}. You can follow it in Tasks.⟫",
-  "issues.start.openWork": "⟪Open Tasks⟫"
+  "issues.start.openTasks": "⟪Open Tasks⟫"
 }

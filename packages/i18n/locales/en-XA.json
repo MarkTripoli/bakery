@@ -9861,5 +9861,5 @@
   "tasks.detail.unavailable.back": "⟦Ɓàçķ ŧô Ŧàšķš ŧë⟧",
   "tasks.live.back": "⟦Ɓàçķ ŧô Ŧàšķš ŧë⟧",
   "issues.start.body": "⟦Ɓàķëŕÿ çŕëàŧëš à ŧàšķ ïñ {repository}. Ÿôû çàñ ƒôļļôŵ ïŧ ïñ Ŧàšķš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "issues.start.openWork": "⟦Ôþëñ Ŧàšķš ŧ⟧"
+  "issues.start.openTasks": "⟦Ôþëñ Ŧàšķš ŧ⟧"
 }
