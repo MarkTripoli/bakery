@@ -17,7 +17,7 @@
 }
 
 .ui-split-pane__viewer {
-  border-inline-start: var(--border-default) solid var(--border-hairline);
+  border-inline-start: var(--border-default) solid var(--border);
   min-inline-size: 0;
   position: relative;
 }
