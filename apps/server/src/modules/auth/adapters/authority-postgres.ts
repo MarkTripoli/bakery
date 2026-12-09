@@ -723,6 +723,7 @@ const OWN_INBOX_WRITE_ACTIONS: ReadonlySet<string> = new Set([
   "notifications.setRead",
   "notifications.markAllRead",
   "notifications.undoMarkAllRead",
+  "notifications.setReadMany",
 ]);
 
 /**
