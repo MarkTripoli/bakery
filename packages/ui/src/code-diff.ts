@@ -6,6 +6,13 @@ export type DiffLine = {
   readonly text: string;
 };
 
+export type DiffReviewLine = {
+  readonly kind: DiffLineKind;
+  readonly text: string;
+  readonly oldNumber?: number;
+  readonly newNumber?: number;
+};
+
 export type DiffFile = {
   readonly path: string;
   readonly added: number;
@@ -13,13 +20,39 @@ export type DiffFile = {
   readonly lines: readonly DiffLine[];
 };
 
-const HEADER_LINE =
-  /^(index |old mode |new mode |deleted file mode |new file mode |similarity index |rename from |rename to |copy from |copy to |Binary files )/;
+export const DIFF_SIGNS = {
+  added: "+",
+  removed: "\u2212",
+  context: "\u00a0",
+} as const;
+
+export const DIFF_HEADER_LINE =
+  /^(index |old mode |new mode |deleted file mode |new file mode |similarity index |dissimilarity index |rename from |rename to |copy from |copy to |Binary files )/;
+
+const INVISIBLE_CHARACTER = /[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\r]/g;
+
+export function markInvisible(text: string): string {
+  return text.replace(
+    INVISIBLE_CHARACTER,
+    (character) =>
+      character === "\r"
+        ? "\u240d"
+        : `<U+${
+          character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")
+        }>`,
+  );
+}
+
+export function isolatePath(path: string): string {
+  return `\u2066${markInvisible(path)}\u2069`;
+}
+
+export function diffSideName(name: string): string {
+  return name === "/dev/null" ? "" : name.replace(/^[ab]\//, "");
+}
 
 function pathOf(header: string): string {
-  const name = header.slice(4).split("\t")[0] ?? "";
-  if (name === "/dev/null") return "";
-  return name.replace(/^[ab]\//, "");
+  return diffSideName(header.slice(4).split("\t")[0] ?? "");
 }
 
 function emptyFile(path: string): {
@@ -63,7 +96,7 @@ export function parseDiff(code: string): readonly DiffFile[] {
       }
       continue;
     }
-    if (!inHunk && HEADER_LINE.test(line)) continue;
+    if (!inHunk && DIFF_HEADER_LINE.test(line)) continue;
     const file = held.file ?? open("");
     if (line.startsWith("@@")) {
       inHunk = true;
@@ -71,14 +104,26 @@ export function parseDiff(code: string): readonly DiffFile[] {
     } else if (line.startsWith("+")) {
       inHunk = true;
       file.added++;
-      file.lines.push({ kind: "added", sign: "+", text: line.slice(1) });
+      file.lines.push({
+        kind: "added",
+        sign: DIFF_SIGNS.added,
+        text: line.slice(1),
+      });
     } else if (line.startsWith("-")) {
       inHunk = true;
       file.removed++;
-      file.lines.push({ kind: "removed", sign: "\u2212", text: line.slice(1) });
+      file.lines.push({
+        kind: "removed",
+        sign: DIFF_SIGNS.removed,
+        text: line.slice(1),
+      });
     } else if (line.startsWith(" ")) {
       inHunk = true;
-      file.lines.push({ kind: "context", sign: "\u00a0", text: line.slice(1) });
+      file.lines.push({
+        kind: "context",
+        sign: DIFF_SIGNS.context,
+        text: line.slice(1),
+      });
     } else if (line.startsWith("\\")) {
       file.lines.push({ kind: "note", sign: "", text: line });
     } else if (line !== "") {

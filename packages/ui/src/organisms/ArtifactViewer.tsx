@@ -33,6 +33,7 @@ export type ArtifactViewerContent =
     readonly documentKey: string;
     readonly files: readonly DiffReviewFile[];
     readonly labels: DiffReviewLabels;
+    readonly formatCount?: (value: number) => string;
   }
   | TextContent & { readonly kind: "text"; readonly language?: CodeLanguage }
   | TextContent & {
@@ -162,6 +163,7 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
       return (
         <DiffReview
           files={content.files}
+          formatCount={content.formatCount}
           key={content.documentKey}
           labels={content.labels}
         />

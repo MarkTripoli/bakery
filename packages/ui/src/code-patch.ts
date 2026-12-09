@@ -1,17 +1,19 @@
-import { isDiffMediaType } from "../artifact-media.ts";
+import {
+  DIFF_HEADER_LINE,
+  type DiffReviewLine,
+  diffSideName,
+} from "./code-diff.ts";
 
-export type PatchLine = Readonly<{
-  kind: "added" | "removed" | "context" | "hunk" | "note";
-  text: string;
-  oldNumber?: number;
-  newNumber?: number;
-}>;
+export type PatchLine = DiffReviewLine;
 
 export type PatchFile = Readonly<{
   path: string;
   previousPath?: string;
   status: "modified" | "added" | "deleted" | "renamed" | "copied";
   binary: boolean;
+  partial: boolean;
+  oldMode?: string;
+  newMode?: string;
   added: number;
   removed: number;
   lines: readonly PatchLine[];
@@ -22,6 +24,9 @@ type Draft = {
   previousPath?: string;
   status: PatchFile["status"];
   binary: boolean;
+  partial: boolean;
+  oldMode?: string;
+  newMode?: string;
   added: number;
   removed: number;
   lines: PatchLine[];
@@ -29,18 +34,18 @@ type Draft = {
 };
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
-const IGNORED_HEADER =
-  /^(index |old mode |new mode |similarity index |dissimilarity index )/;
 const QUOTED_NAME = /^"(?:[^"\\]|\\.)*"/;
+const MODE_HEADER =
+  /^(old mode|new mode|new file mode|deleted file mode) (\S+)$/;
 const ESCAPES: Readonly<Record<string, string>> = {
+  a: "\x07",
+  b: "\b",
+  f: "\f",
   n: "\n",
   r: "\r",
   t: "\t",
+  v: "\v",
 };
-
-export function isPatchFile(mediaType: string, name: string): boolean {
-  return isDiffMediaType(mediaType) || /\.(?:diff|patch)$/i.test(name);
-}
 
 function unquoted(name: string): string {
   if (!name.startsWith('"') || !name.endsWith('"')) return name;
@@ -58,12 +63,25 @@ function unquoted(name: string): string {
 }
 
 function sideName(name: string): string {
-  return unquoted(name).replace(/^[ab]\//, "");
+  return diffSideName(unquoted(name));
 }
 
 function headerName(line: string): string | null {
-  const name = line.slice(4).split("\t")[0]!;
-  return name === "/dev/null" ? null : sideName(name);
+  const name = sideName(line.slice(4).split("\t")[0]!);
+  return name === "" ? null : name;
+}
+
+function mnemonicNames(rest: string): readonly [string, string] | null {
+  const middle = rest.length >> 1;
+  if (rest.length % 2 === 0 || rest[middle] !== " ") return null;
+  const before = rest.slice(0, middle);
+  const after = rest.slice(middle + 1);
+  if (before === after) return [before, after];
+  const marked = /^[a-z0-9]\//;
+  return marked.test(before) && marked.test(after) &&
+      before.slice(2) === after.slice(2)
+    ? [before.slice(2), after.slice(2)]
+    : null;
 }
 
 function gitNames(rest: string): readonly [string, string] | null {
@@ -71,13 +89,15 @@ function gitNames(rest: string): readonly [string, string] | null {
   if (quoted !== undefined) {
     return [sideName(quoted), sideName(rest.slice(quoted.length + 1))];
   }
+  const whole = mnemonicNames(rest);
+  if (whole !== null && whole[0] === whole[1]) return whole;
   const splits = [...rest.matchAll(/ (?="?b\/)/g)].map((match) => {
     const before = sideName(rest.slice(0, match.index));
     const after = sideName(rest.slice(match.index + 1));
     return [before, after] as const;
   });
   return splits.find(([before, after]) => before === after) ?? splits[0] ??
-    null;
+    whole;
 }
 
 function draft(path: string, previousPath?: string): Draft {
@@ -86,6 +106,7 @@ function draft(path: string, previousPath?: string): Draft {
     previousPath,
     status: "modified",
     binary: false,
+    partial: false,
     added: 0,
     removed: 0,
     lines: [],
@@ -104,14 +125,14 @@ function readHunk(
   let oldLeft = Number(header[2] ?? 1);
   let newNumber = Number(header[3]);
   let newLeft = Number(header[4] ?? 1);
-  file.lines.push({ kind: "hunk", text: lines[start]! });
+  file.lines.push({ kind: "hunk", text: withoutReturn(lines[start]!) });
   let index = start + 1;
   for (; index < lines.length; index++) {
     const line = lines[index]!;
     const sign = line[0] ?? " ";
     const text = line.slice(1);
     if (sign === "\\") {
-      file.lines.push({ kind: "note", text: line });
+      file.lines.push({ kind: "note", text: withoutReturn(line) });
     } else if (oldLeft === 0 && newLeft === 0) {
       break;
     } else if (sign === "+" && newLeft > 0) {
@@ -137,29 +158,54 @@ function readHunk(
   return index - 1;
 }
 
+function withoutReturn(line: string): string {
+  return line.endsWith("\r") ? line.slice(0, -1) : line;
+}
+
 function readExtendedHeader(file: Draft, line: string): boolean {
   const moved = /^(rename|copy) (from|to) (.*)$/.exec(line);
+  const mode = MODE_HEADER.exec(line);
   if (moved) {
     file.status = moved[1] === "rename" ? "renamed" : "copied";
     if (moved[2] === "from") file.previousPath = unquoted(moved[3]!);
     else file.path = unquoted(moved[3]!);
-  } else if (line.startsWith("new file mode ")) file.status = "added";
-  else if (line.startsWith("deleted file mode ")) file.status = "deleted";
-  else return IGNORED_HEADER.test(line);
+  } else if (mode) {
+    if (mode[1] === "new file mode") file.status = "added";
+    if (mode[1] === "deleted file mode") file.status = "deleted";
+    if (mode[1] === "old mode" || mode[1] === "deleted file mode") {
+      file.oldMode = mode[2];
+    } else file.newMode = mode[2];
+  } else return DIFF_HEADER_LINE.test(line);
   return true;
 }
 
+function sameFile(named: string, known: string): boolean {
+  const extra = (longer: string, shorter: string) =>
+    longer.endsWith(`/${shorter}`) &&
+    !longer.slice(0, -shorter.length - 1).includes("/");
+  return named === known || extra(named, known) || extra(known, named);
+}
+
 function nameFile(file: Draft, before: string | null, after: string | null) {
-  file.path = after ?? before ?? "";
+  const named = after ?? before ?? "";
+  if (file.path === "" || !sameFile(named, file.path)) file.path = named;
   if (before === null) file.status = "added";
   if (after === null) file.status = "deleted";
+}
+
+function carriageReturnsAreTransport(lines: readonly string[]): boolean {
+  const filled = lines.filter((line) => line !== "");
+  return filled.length > 0 && filled.every((line) => line.endsWith("\r"));
 }
 
 export function parsePatch(
   patch: string,
   truncated = false,
 ): readonly PatchFile[] | null {
-  const lines = patch.split(/\r?\n/);
+  const lines = patch.split("\n");
+  if (carriageReturnsAreTransport(lines)) {
+    lines.splice(0, lines.length, ...lines.map(withoutReturn));
+  }
   if (truncated || lines.at(-1) === "") lines.pop();
   const files: Draft[] = [];
   let file: Draft | null = null;
@@ -169,16 +215,15 @@ export function parsePatch(
     return created;
   };
   for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]!;
-    const next = lines[index + 1];
+    const line = withoutReturn(lines[index]!);
+    const next = withoutReturn(lines[index + 1] ?? "");
     const binary = /^Binary files (.+) and (.+) differ$/.exec(line);
     if (/^diff --(?:cc|combined) /.test(line)) return null;
     if (line.startsWith("diff --git ")) {
       const names = gitNames(line.slice("diff --git ".length));
-      if (names === null) return null;
-      file = open(draft(names[1], names[0]));
+      file = open(draft(names?.[1] ?? "", names?.[0]));
       section = "header";
-    } else if (line.startsWith("--- ") && next?.startsWith("+++ ")) {
+    } else if (line.startsWith("--- ") && next.startsWith("+++ ")) {
       if (section !== "header" || file === null) file = open(draft(""));
       nameFile(file, headerName(line), headerName(next));
       file.needsHunk = true;
@@ -207,7 +252,7 @@ export function parsePatch(
       file.binary = true;
       file = null;
       section = "outside";
-    } else if (line === "-- ") {
+    } else if (line === "-- " || line === "--") {
       file = null;
       section = "outside";
     } else if (section === "header" && file !== null) {
@@ -229,6 +274,7 @@ export function parsePatch(
   if (
     truncated && files.length > 1 && last?.lines.length === 0 && !last.binary
   ) files.pop();
+  else if (truncated && last !== undefined) last.partial = true;
   const broken = files.some((entry) =>
     entry.path === "" ||
     (!truncated && entry.needsHunk && entry.lines.length === 0)

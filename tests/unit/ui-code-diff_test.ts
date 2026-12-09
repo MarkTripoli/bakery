@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { parseDiff } from "../../packages/ui/src/code-diff.ts";
+import {
+  DIFF_SIGNS,
+  isolatePath,
+  markInvisible,
+  parseDiff,
+} from "../../packages/ui/src/code-diff.ts";
 
 const PATCH = [
   "diff --git a/src/a.ts b/src/a.ts",
@@ -55,4 +60,30 @@ test("a removed line that starts with dashes is a removal, not a header", () => 
   );
   assertEquals(file?.removed, 1);
   assertEquals(file?.lines[1]?.text, "-- rule");
+});
+test("direction and carriage return characters are shown as visible marks", () => {
+  assertEquals(markInvisible("a\u202eb\u202ac"), "a<U+202E>b<U+202A>c");
+  assertEquals(
+    markInvisible("\u2066x\u2069\u200e\u200f\u061c"),
+    "<U+2066>x<U+2069><U+200E><U+200F><U+061C>",
+  );
+  assertEquals(markInvisible("line\r"), "line\u240d");
+  assertEquals(markInvisible("plain text"), "plain text");
+});
+
+test("a path is marked and then isolated as left to right", () => {
+  assertEquals(
+    isolatePath("src/\u202eevil.ts"),
+    "\u2066src/<U+202E>evil.ts\u2069",
+  );
+});
+
+test("the diff view uses the shared signs, with the real minus for removals", () => {
+  assertEquals(DIFF_SIGNS.removed, "\u2212");
+  const [file] = parseDiff("--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n");
+  assertEquals(file?.lines.map((line) => line.sign), [
+    "",
+    DIFF_SIGNS.removed,
+    DIFF_SIGNS.added,
+  ]);
 });

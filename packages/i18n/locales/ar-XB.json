@@ -9776,6 +9776,15 @@
   "tasks.fileViewer.diff.oldLine": "⟪Old line⟫",
   "tasks.fileViewer.diff.newLine": "⟪New line⟫",
   "tasks.fileViewer.diff.change": "⟪Change⟫",
+  "tasks.fileViewer.diff.moreLines": "⟪Show more lines⟫",
+  "tasks.fileViewer.diff.moreFiles": "⟪Show more files⟫",
+  "tasks.fileViewer.diff.added": "⟪Added⟫",
+  "tasks.fileViewer.diff.removed": "⟪Removed⟫",
+  "tasks.fileViewer.diff.showing": "⟪Showing {path}⟫",
+  "tasks.fileViewer.diff.tooLargeToCount": "⟪Too large to count⟫",
+  "tasks.fileViewer.diff.modeChanged": "⟪Mode changed from {from} to {to}.⟫",
+  "tasks.fileViewer.diff.mode": "⟪File mode {mode}.⟫",
+  "tasks.fileViewer.diff.view": "⟪Diff⟫",
   "tasks.fileViewer.tooLargeTitle": "⟪This file is too large to show here.⟫",
   "machines.add.lead": "⟪Run one command on a Linux computer. Bakery installs its worker there and starts it. macOS is not supported yet.⟫",
   "machines.add.once": "⟪Works once, for 10 minutes ({clock} left). The machine needs Node.js 24 or newer and {systems}.⟫",
@@ -9872,6 +9881,5 @@
   "shell.states.areaOfflineDelivery": "⟪You’re offline. Results load when the connection is back.⟫",
   "shell.navigation.inboxUnread": "⟪{count, plural, one {# unread} other {# unread}}⟫",
   "shell.navigation.inboxUnreadUnknown": "⟪Unread count unavailable⟫",
-  "notifications.inbox.newArrivals": "⟪{count, plural, one {# new notification} other {# new notifications}}⟫",
-  "tasks.fileViewer.diff.moreLines": "⟪Show more lines⟫"
+  "notifications.inbox.newArrivals": "⟪{count, plural, one {# new notification} other {# new notifications}}⟫"
 }

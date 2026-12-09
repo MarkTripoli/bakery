@@ -1,20 +1,21 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Button } from "./atoms/Button.tsx";
-import type { DiffLineKind } from "./code-diff.ts";
+import { VisuallyHidden } from "./atoms/VisuallyHidden.tsx";
+import {
+  DIFF_SIGNS,
+  type DiffReviewLine,
+  isolatePath,
+  markInvisible,
+} from "./code-diff.ts";
 import { VersionPicker } from "./molecules/VersionPicker.tsx";
-
-export type DiffReviewLine = {
-  readonly kind: DiffLineKind;
-  readonly text: string;
-  readonly oldNumber?: number;
-  readonly newNumber?: number;
-};
 
 export type DiffReviewFile = {
   readonly path: string;
   readonly counts?: { readonly added: number; readonly removed: number };
+  readonly countsNote?: string;
   readonly status?: string;
   readonly notice?: string;
+  readonly announcement: string;
   readonly lines: readonly DiffReviewLine[];
 };
 
@@ -24,31 +25,55 @@ export type DiffReviewLabels = {
   readonly newLine: string;
   readonly change: string;
   readonly moreLines: string;
+  readonly moreFiles: string;
+  readonly added: string;
+  readonly removed: string;
 };
+
+type CountFormat = (value: number) => string;
 
 const LINE_PAGE = 2000;
+const FILE_PAGE = 100;
 
-const SIGNS: Partial<Record<DiffLineKind, string>> = {
-  added: "+",
-  removed: "-",
-  context: "\u00a0",
-};
-
-function Counts({ file }: { readonly file: DiffReviewFile }) {
+function Counts(
+  { file, format }: {
+    readonly file: DiffReviewFile;
+    readonly format: CountFormat;
+  },
+) {
+  if (file.countsNote !== undefined) {
+    return <span className="ui-diff-review__status">{file.countsNote}</span>;
+  }
   return file.counts === undefined
     ? null
     : (
       <span className="ui-diff-review__counts" dir="ltr">
-        <span data-change="added">+{file.counts.added}</span>
-        <span data-change="removed">-{file.counts.removed}</span>
+        <span data-change="added">
+          {DIFF_SIGNS.added}
+          {format(file.counts.added)}
+        </span>
+        <span data-change="removed">
+          {DIFF_SIGNS.removed}
+          {format(file.counts.removed)}
+        </span>
       </span>
     );
 }
 
-function optionLabel({ path, counts, status }: DiffReviewFile): string {
+function optionLabel(file: DiffReviewFile, format: CountFormat): string {
+  const slash = file.path.lastIndexOf("/");
+  const name = file.path.slice(slash + 1);
+  const folder = slash > 0 ? file.path.slice(0, slash) : "";
   return [
-    counts === undefined ? path : `${path} +${counts.added} -${counts.removed}`,
-    status,
+    name === "" ? isolatePath(file.path) : isolatePath(name),
+    name === "" ? "" : folder === "" ? "" : isolatePath(folder),
+    file.counts === undefined
+      ? ""
+      : `${DIFF_SIGNS.added}${format(file.counts.added)} ${DIFF_SIGNS.removed}${
+        format(file.counts.removed)
+      }`,
+    file.countsNote,
+    file.status,
   ].filter(Boolean).join(" · ");
 }
 
@@ -58,34 +83,35 @@ type LinesProps = {
 };
 
 const Lines = memo(function Lines(
-  { lines, shown, oldLine, newLine, change }:
-    & { readonly lines: readonly DiffReviewLine[]; readonly shown: number }
-    & Pick<DiffReviewLabels, "oldLine" | "newLine" | "change">,
+  { lines, shown, labels }: LinesProps & { readonly shown: number },
 ) {
   return (
     <table className="ui-diff-review__lines" dir="ltr">
       <thead>
         <tr>
-          <th scope="col">{oldLine}</th>
-          <th scope="col">{newLine}</th>
-          <th scope="col">{change}</th>
+          <th scope="col">{labels.oldLine}</th>
+          <th scope="col">{labels.newLine}</th>
+          <th scope="col">{labels.change}</th>
         </tr>
       </thead>
       <tbody>
         {lines.slice(0, shown).map((line, index) => (
           <tr data-change={line.kind} key={index}>
             {line.kind === "hunk" || line.kind === "note"
-              ? <td colSpan={3}>{line.text}</td>
+              ? <td colSpan={3}>{markInvisible(line.text)}</td>
               : (
                 <>
                   <td className="ui-diff-review__number">{line.oldNumber}</td>
                   <td className="ui-diff-review__number">{line.newNumber}</td>
                   <td>
                     <span className="ui-diff-review__line">
-                      <span className="ui-diff-review__sign">
-                        {SIGNS[line.kind]}
+                      <span aria-hidden="true" className="ui-diff-review__sign">
+                        {DIFF_SIGNS[line.kind]}
                       </span>
-                      <code>{line.text}</code>
+                      {line.kind === "context"
+                        ? null
+                        : <VisuallyHidden>{labels[line.kind]}</VisuallyHidden>}
+                      <code>{markInvisible(line.text)}</code>
                     </span>
                   </td>
                 </>
@@ -101,13 +127,7 @@ function PagedLines({ lines, labels }: LinesProps) {
   const [shown, setShown] = useState(LINE_PAGE);
   return (
     <>
-      <Lines
-        change={labels.change}
-        lines={lines}
-        newLine={labels.newLine}
-        oldLine={labels.oldLine}
-        shown={shown}
-      />
+      <Lines labels={labels} lines={lines} shown={shown} />
       {shown < lines.length && (
         <Button
           onClick={(event) => {
@@ -127,64 +147,110 @@ function PagedLines({ lines, labels }: LinesProps) {
   );
 }
 
+type FocusAfterReveal = {
+  readonly container: "list" | "select";
+  readonly position: number;
+};
+
 export function DiffReview(
-  { files, labels }: {
+  { files, labels, formatCount = String }: {
     readonly files: readonly DiffReviewFile[];
     readonly labels: DiffReviewLabels;
+    readonly formatCount?: CountFormat;
   },
 ) {
   const [chosen, setChosen] = useState(0);
+  const [revealed, setRevealed] = useState(FILE_PAGE);
+  const [announced, setAnnounced] = useState("");
+  const [focusAfter, setFocusAfter] = useState<FocusAfterReveal | null>(null);
+  const listRef = useRef<HTMLElement>(null);
+  const selectRef = useRef<HTMLDivElement>(null);
   const index = chosen < files.length ? chosen : 0;
   const file = files[index];
+  const listed = files.slice(0, Math.max(revealed, index + 1));
+  useEffect(() => {
+    if (focusAfter === null) return;
+    const target = focusAfter.container === "list"
+      ? listRef.current?.querySelector<HTMLElement>(
+        `[data-position="${focusAfter.position}"]`,
+      )
+      : selectRef.current?.querySelector<HTMLElement>("select");
+    target?.focus();
+    setFocusAfter(null);
+  }, [focusAfter]);
   if (file === undefined) return null;
+  const choose = (position: number) => {
+    setChosen(position);
+    setAnnounced(files[position]?.announcement ?? "");
+  };
+  const revealMore = (container: FocusAfterReveal["container"]) => {
+    setFocusAfter({ container, position: listed.length });
+    setRevealed(listed.length + FILE_PAGE);
+  };
+  const moreFiles = (container: FocusAfterReveal["container"]) =>
+    listed.length < files.length && (
+      <Button onClick={() => revealMore(container)} variant="secondary">
+        {labels.moreFiles}
+      </Button>
+    );
   return (
     <div className="ui-diff-review">
-      <div className="ui-diff-review__select">
+      <div className="ui-diff-review__select" ref={selectRef}>
         <VersionPicker
           label={labels.files}
           labelHidden
-          onChange={(value) => setChosen(Number(value))}
+          onChange={(value) => choose(Number(value))}
           value={String(index)}
-          versions={files.map((entry, position) => ({
+          versions={listed.map((entry, position) => ({
             id: String(position),
-            label: optionLabel(entry),
+            label: optionLabel(entry, formatCount),
           }))}
         />
+        {moreFiles("select")}
       </div>
-      <nav aria-label={labels.files} className="ui-diff-review__files">
+      <nav
+        aria-label={labels.files}
+        className="ui-diff-review__files"
+        ref={listRef}
+      >
         <ul>
-          {files.map((entry, position) => (
+          {listed.map((entry, position) => (
             <li key={position}>
               <button
                 aria-current={position === index ? "true" : undefined}
-                onClick={() => setChosen(position)}
+                data-position={position}
+                onClick={() => choose(position)}
                 type="button"
               >
                 <span className="ui-diff-review__path" dir="ltr">
-                  {entry.path}
+                  {markInvisible(entry.path)}
                 </span>
                 {entry.status && (
                   <span className="ui-diff-review__status">{entry.status}</span>
                 )}
-                <Counts file={entry} />
+                <Counts file={entry} format={formatCount} />
               </button>
             </li>
           ))}
         </ul>
+        {moreFiles("list")}
       </nav>
+      <VisuallyHidden role="status">{announced}</VisuallyHidden>
       <div
-        aria-label={file.path}
+        aria-label={markInvisible(file.path)}
         className="ui-diff-review__file"
         key={index}
         role="group"
         tabIndex={0}
       >
         <div className="ui-diff-review__heading">
-          <span className="ui-diff-review__path" dir="ltr">{file.path}</span>
+          <span className="ui-diff-review__path" dir="ltr">
+            {markInvisible(file.path)}
+          </span>
           {file.status && (
             <span className="ui-diff-review__status">{file.status}</span>
           )}
-          <Counts file={file} />
+          <Counts file={file} format={formatCount} />
         </div>
         {file.notice && <p className="ui-diff-review__status">{file.notice}</p>}
         {file.lines.length > 0 && (

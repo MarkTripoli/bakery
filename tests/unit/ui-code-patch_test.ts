@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import {
-  isPatchFile,
-  parsePatch,
-} from "../../apps/web/src/pages/file-viewer/parse-patch.ts";
+import { parsePatch } from "../../packages/ui/src/code-patch.ts";
+import { isPatchFile } from "../../apps/web/src/pages/file-viewer/patch-file.ts";
 
 const patch = (...lines: string[]) => `${lines.join("\n")}\n`;
 
@@ -188,4 +186,182 @@ test("a patch is recognised by media type or by name", () => {
   assertEquals(isPatchFile("text/plain", "fix.PATCH"), true);
   assertEquals(isPatchFile("text/plain", "fix.diff"), true);
   assertEquals(isPatchFile("text/plain", "notes.txt"), false);
+});
+
+test("a patch made without a path prefix is read", () => {
+  const files = parsePatch(patch(
+    "diff --git src/a.ts src/a.ts",
+    "index 111..222 100644",
+    "--- src/a.ts",
+    "+++ src/a.ts",
+    "@@ -1 +1 @@",
+    "-old",
+    "+new",
+    "diff --git a/b.ts a/b.ts",
+    "--- a/b.ts",
+    "+++ a/b.ts",
+    "@@ -1 +1 @@",
+    "-x",
+    "+y",
+    "diff --git docs/old.md docs/new.md",
+    "similarity index 100%",
+    "rename from docs/old.md",
+    "rename to docs/new.md",
+    "diff --git added.txt added.txt",
+    "new file mode 100644",
+    "--- /dev/null",
+    "+++ added.txt",
+    "@@ -0,0 +1 @@",
+    "+hi",
+  ));
+  assertEquals(
+    files?.map((file) => [file.path, file.status, file.previousPath]),
+    [
+      ["src/a.ts", "modified", "src/a.ts"],
+      ["a/b.ts", "modified", "a/b.ts"],
+      ["docs/new.md", "renamed", "docs/old.md"],
+      ["added.txt", "added", "added.txt"],
+    ],
+  );
+});
+
+test("a patch made with mnemonic prefixes is read", () => {
+  const files = parsePatch(patch(
+    "diff --git c/src/a.ts w/src/a.ts",
+    "--- c/src/a.ts",
+    "+++ w/src/a.ts",
+    "@@ -1 +1 @@",
+    "-old",
+    "+new",
+    "diff --git i/mode.sh w/mode.sh",
+    "old mode 100644",
+    "new mode 100755",
+  ));
+  assertEquals(files?.map((file) => file.path), ["src/a.ts", "mode.sh"]);
+});
+
+test("a file with spaces and no prefix is named by its own lines", () => {
+  const files = parsePatch(patch(
+    "diff --git my notes.md my notes.md",
+    "--- my notes.md",
+    "+++ my notes.md",
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+  ));
+  assertEquals(files?.map((file) => file.path), ["my notes.md"]);
+});
+
+test("a carriage return that is part of a line stays in the line", () => {
+  const files = parsePatch(patch(
+    "diff --git a/win.txt b/win.txt",
+    "--- a/win.txt",
+    "+++ b/win.txt",
+    "@@ -1,2 +1,2 @@",
+    "-same",
+    "+same\r",
+    " tail\r",
+  ));
+  assertEquals(
+    files?.[0]?.lines.map((line) => line.text),
+    ["@@ -1,2 +1,2 @@", "same", "same\r", "tail\r"],
+  );
+});
+
+test("carriage returns that end every line of the patch are dropped", () => {
+  const files = parsePatch(
+    "diff --git a/x b/x\r\n--- a/x\r\n+++ b/x\r\n@@ -1 +1 @@\r\n-a\r\n+b\r\n",
+  );
+  assertEquals(files?.[0]?.path, "x");
+  assertEquals(files?.[0]?.lines.map((line) => line.text).slice(1), ["a", "b"]);
+});
+
+test("every escape git writes in a quoted path is decoded", () => {
+  const files = parsePatch(patch(
+    'diff --git "a/tab\\there.txt" "b/tab\\there.txt"',
+    "old mode 100644",
+    "new mode 100755",
+    'diff --git "a/say \\"hi\\".txt" "b/say \\"hi\\".txt"',
+    "old mode 100644",
+    "new mode 100755",
+    'diff --git "a/back\\\\slash.txt" "b/back\\\\slash.txt"',
+    "old mode 100644",
+    "new mode 100755",
+    'diff --git "a/bell\\a\\b\\f\\v.txt" "b/bell\\a\\b\\f\\v.txt"',
+    "old mode 100644",
+    "new mode 100755",
+  ));
+  assertEquals(files?.map((file) => file.path), [
+    "tab\there.txt",
+    'say "hi".txt',
+    "back\\slash.txt",
+    "bell\x07\b\f\v.txt",
+  ]);
+});
+
+test("a change of mode alone, or an empty new file, keeps its modes", () => {
+  const files = parsePatch(patch(
+    "diff --git a/run.sh b/run.sh",
+    "old mode 100644",
+    "new mode 100755",
+    "diff --git a/empty.txt b/empty.txt",
+    "new file mode 100644",
+    "index 0000000..e69de29",
+    "diff --git a/gone.txt b/gone.txt",
+    "deleted file mode 100600",
+    "index e69de29..0000000",
+  ));
+  assertEquals(
+    files?.map((
+      file,
+    ) => [
+      file.path,
+      file.status,
+      file.oldMode,
+      file.newMode,
+      file.lines.length,
+    ]),
+    [
+      ["run.sh", "modified", "100644", "100755", 0],
+      ["empty.txt", "added", undefined, "100644", 0],
+      ["gone.txt", "deleted", "100600", undefined, 0],
+    ],
+  );
+});
+
+test("a signature cut down to two dashes ends the patch", () => {
+  const files = parsePatch(patch(...MODIFIED, "--", "2.50.0"));
+  assertEquals(files?.map((file) => file.path), ["src/a.ts"]);
+});
+
+test("only the last file of a cut patch is marked as not fully counted", () => {
+  const cut = parsePatch(
+    patch(
+      ...MODIFIED,
+      "diff --git a/b.ts b/b.ts",
+      "--- a/b.ts",
+      "+++ b/b.ts",
+      "@@ -1,9 +1,9 @@",
+      " one",
+      "-two",
+      "+tw",
+    ),
+    true,
+  );
+  assertEquals(cut?.map((file) => [file.path, file.partial]), [
+    ["src/a.ts", false],
+    ["b.ts", true],
+  ]);
+  const whole = parsePatch(patch(...MODIFIED));
+  assertEquals(whole?.[0]?.partial, false);
+});
+
+test("a header cut off at the limit does not leave an empty file", () => {
+  const files = parsePatch(
+    patch(...MODIFIED, "diff --git a/next.ts b/next.ts", "index 111..2"),
+    true,
+  );
+  assertEquals(files?.map((file) => [file.path, file.partial]), [
+    ["src/a.ts", false],
+  ]);
 });

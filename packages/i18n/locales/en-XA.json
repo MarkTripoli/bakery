@@ -9776,6 +9776,15 @@
   "tasks.fileViewer.diff.oldLine": "⟦Ôļð ļïñë…⟧",
   "tasks.fileViewer.diff.newLine": "⟦Ñëŵ ļïñë…⟧",
   "tasks.fileViewer.diff.change": "⟦Çĥàñĝë…⟧",
+  "tasks.fileViewer.diff.moreLines": "⟦Šĥôŵ ɱôŕë ļïñëš ŧëš⟧",
+  "tasks.fileViewer.diff.moreFiles": "⟦Šĥôŵ ɱôŕë ƒïļëš ŧëš⟧",
+  "tasks.fileViewer.diff.added": "⟦Àððëð⟧",
+  "tasks.fileViewer.diff.removed": "⟦Ŕëɱôṽëð…⟧",
+  "tasks.fileViewer.diff.showing": "⟦Šĥôŵïñĝ {path} ŧë⟧",
+  "tasks.fileViewer.diff.tooLargeToCount": "⟦Ŧôô ļàŕĝë ŧô çôûñŧ ŧëšŧ⟧",
+  "tasks.fileViewer.diff.modeChanged": "⟦Ṁôðë çĥàñĝëð ƒŕôɱ {from} ŧô {to}. ŧëšŧ çôþÿ⟧",
+  "tasks.fileViewer.diff.mode": "⟦Ƒïļë ɱôðë {mode}. ŧëš⟧",
+  "tasks.fileViewer.diff.view": "⟦Ðïƒƒ⟧",
   "tasks.fileViewer.tooLargeTitle": "⟦Ŧĥïš ƒïļë ïš ŧôô ļàŕĝë ŧô šĥôŵ ĥëŕë. ŧëšŧ çôþÿŧ⟧",
   "machines.add.lead": "⟦Ŕûñ ôñë çôɱɱàñð ôñ à Ļïñûẋ çôɱþûŧëŕ. Ɓàķëŕÿ ïñšŧàļļš ïŧš ŵôŕķëŕ ŧĥëŕë àñð šŧàŕŧš ïŧ. ɱàçÔŠ ïš ñôŧ šûþþôŕŧëð ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.add.once": "⟦Ŵôŕķš ôñçë, ƒôŕ 10 ɱïñûŧëš ({clock} ļëƒŧ). Ŧĥë ɱàçĥïñë ñëëðš Ñôðë.ĵš 24 ôŕ ñëŵëŕ àñð {systems}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
@@ -9872,6 +9881,5 @@
   "shell.states.areaOfflineDelivery": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëšûļŧš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "shell.navigation.inboxUnread": "⟦{count, plural, one {# unread} other {# unread}} ŧëšŧ çôþÿ ŧëšŧ⟧",
   "shell.navigation.inboxUnreadUnknown": "⟦Ûñŕëàð çôûñŧ ûñàṽàïļàƀļë ŧëšŧ ç⟧",
-  "notifications.inbox.newArrivals": "⟦{count, plural, one {# new notification} other {# new notifications}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.fileViewer.diff.moreLines": "⟦Šĥôŵ ɱôŕë ļïñëš ŧëš⟧"
+  "notifications.inbox.newArrivals": "⟦{count, plural, one {# new notification} other {# new notifications}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

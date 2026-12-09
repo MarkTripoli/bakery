@@ -1,4 +1,4 @@
-import { type DiffFile, parseDiff } from "./code-diff.ts";
+import { DIFF_SIGNS, type DiffFile, parseDiff } from "./code-diff.ts";
 import { useHighlightedCode } from "./use-highlighted-code.ts";
 
 const HIGHLIGHT_LIMIT = 1500;
@@ -31,7 +31,7 @@ export function CodeDiff({ code }: { readonly code: string }) {
                   +{file.added}
                 </span>
                 <span className="ui-code-diff__count" data-change="removed">
-                  {"\u2212"}
+                  {DIFF_SIGNS.removed}
                   {file.removed}
                 </span>
               </span>

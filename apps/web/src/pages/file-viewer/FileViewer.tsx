@@ -16,7 +16,7 @@ import {
 } from "../task-attachments/current-version.ts";
 import { kindText } from "../files/files-state.ts";
 import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
-import { isPatchFile, parsePatch, type PatchFile } from "./parse-patch.ts";
+import { isPatchFile } from "./patch-file.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
 
@@ -66,6 +66,10 @@ export function FileViewer({
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
+  const formatCount = useMemo(
+    () => new Intl.NumberFormat(locale).format,
+    [locale],
+  );
   const open = viewing !== null;
   const artifact = artifacts.find((item) => item.id === viewing?.id) ??
     viewing ?? artifacts[0]!;
@@ -128,7 +132,7 @@ export function FileViewer({
   const patch = useMemo(
     () =>
       text !== undefined && isPatchFile(mediaType, artifact.name)
-        ? parsePatch(text, truncated)
+        ? UI.parsePatch(text, truncated)
         : null,
     [text, truncated, mediaType, artifact.name],
   );
@@ -238,7 +242,7 @@ export function FileViewer({
     if (current.state === "loading") return loading;
     if (textual) {
       if (shownText === undefined) return loading;
-      return patch ? diffBody(patch) : textBody(shownText);
+      return patch && !asSource ? diffBody(patch) : textBody(shownText);
     }
     if (binary && !tooLarge) {
       return url === null ? loading : mediaBody(url);
@@ -289,7 +293,7 @@ export function FileViewer({
       )}
     </UI.Inline>
   );
-  const changeOf = (file: PatchFile) => {
+  const changeOf = (file: UI.PatchFile) => {
     switch (file.status) {
       case "added":
         return t("tasks.fileViewer.diff.new");
@@ -297,32 +301,81 @@ export function FileViewer({
         return t("tasks.fileViewer.diff.deleted");
       case "renamed":
         return t("tasks.fileViewer.diff.renamed", {
-          path: file.previousPath ?? "",
+          path: UI.isolatePath(file.previousPath ?? ""),
         });
       case "copied":
         return t("tasks.fileViewer.diff.copied", {
-          path: file.previousPath ?? "",
+          path: UI.isolatePath(file.previousPath ?? ""),
         });
       case "modified":
         return null;
     }
   };
-  const noticeOf = (file: PatchFile) => {
-    if (file.binary) return t("tasks.fileViewer.diff.binaryHint");
-    return file.lines.length === 0
-      ? t("tasks.fileViewer.diff.noLines")
+  const modeOf = (file: UI.PatchFile) => {
+    if (file.oldMode !== undefined && file.newMode !== undefined) {
+      return t("tasks.fileViewer.diff.modeChanged", {
+        from: file.oldMode,
+        to: file.newMode,
+      });
+    }
+    const mode = file.newMode ?? file.oldMode;
+    return mode !== undefined && file.lines.length === 0
+      ? t("tasks.fileViewer.diff.mode", { mode })
       : undefined;
   };
-  const diffBody = (files: readonly PatchFile[]) => (
+  const noticeOf = (file: UI.PatchFile) => {
+    if (file.binary) return t("tasks.fileViewer.diff.binaryHint");
+    return modeOf(file) ??
+      (file.lines.length === 0
+        ? t("tasks.fileViewer.diff.noLines")
+        : undefined);
+  };
+  const viewToggle = (patch !== null ||
+    fileView.kind === "markdown" || formatted !== null) && (
+    <UI.SegmentedControl
+      aria-label={t("tasks.fileViewer.view")}
+      name={switchName}
+      onChange={(value) => setAsSource(value === "source")}
+      options={[
+        {
+          value: "shaped",
+          label: t(
+            patch !== null
+              ? "tasks.fileViewer.diff.view"
+              : fileView.kind === "markdown"
+              ? "tasks.fileViewer.preview"
+              : "tasks.fileViewer.formatted",
+          ),
+        },
+        {
+          value: "source",
+          label: t(
+            fileView.kind === "markdown"
+              ? "tasks.fileViewer.source"
+              : "tasks.fileViewer.raw",
+          ),
+        },
+      ]}
+      value={asSource ? "source" : "shaped"}
+    />
+  );
+  const diffBody = (files: readonly UI.PatchFile[]) => (
     <UI.ArtifactViewer
       content={{
         kind: "diff",
         documentKey,
+        formatCount,
         files: files.map((file) => ({
           path: file.path,
-          counts: file.binary
+          announcement: t("tasks.fileViewer.diff.showing", {
+            path: UI.isolatePath(file.path),
+          }),
+          counts: file.binary || file.partial
             ? undefined
             : { added: file.added, removed: file.removed },
+          countsNote: file.partial && !file.binary
+            ? t("tasks.fileViewer.diff.tooLargeToCount")
+            : undefined,
           lines: file.lines,
           status: [
             changeOf(file),
@@ -336,12 +389,16 @@ export function FileViewer({
           newLine: t("tasks.fileViewer.diff.newLine"),
           change: t("tasks.fileViewer.diff.change"),
           moreLines: t("tasks.fileViewer.diff.moreLines"),
+          moreFiles: t("tasks.fileViewer.diff.moreFiles"),
+          added: t("tasks.fileViewer.diff.added"),
+          removed: t("tasks.fileViewer.diff.removed"),
         },
       }}
       footer={truncatedNotice}
       frame="bare"
       label={heading}
       size="fill"
+      toolbar={<UI.Inline>{viewToggle}</UI.Inline>}
     />
   );
   const textBody = (shown: string) => (
@@ -367,32 +424,7 @@ export function FileViewer({
       size="fill"
       toolbar={
         <UI.Inline>
-          {(fileView.kind === "markdown" || formatted !== null) && (
-            <UI.SegmentedControl
-              aria-label={t("tasks.fileViewer.view")}
-              name={switchName}
-              onChange={(value) => setAsSource(value === "source")}
-              options={[
-                {
-                  value: "shaped",
-                  label: t(
-                    fileView.kind === "markdown"
-                      ? "tasks.fileViewer.preview"
-                      : "tasks.fileViewer.formatted",
-                  ),
-                },
-                {
-                  value: "source",
-                  label: t(
-                    fileView.kind === "markdown"
-                      ? "tasks.fileViewer.source"
-                      : "tasks.fileViewer.raw",
-                  ),
-                },
-              ]}
-              value={asSource ? "source" : "shaped"}
-            />
-          )}
+          {viewToggle}
           {!rendered && (
             <UI.Switch
               checked={wrap}
