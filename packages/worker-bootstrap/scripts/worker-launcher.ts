@@ -24,7 +24,10 @@ export type CgroupSource = Readonly<{ membership: string; mount: string }>;
 export type LauncherOptions = Readonly<{
   release?: string;
   cgroup?: CgroupSource;
+  selfCheckModule?: string;
 }>;
+
+export const SELF_CHECK_PASSED_MESSAGE = "Bakery worker self-check passed";
 
 const HOST_CGROUP: CgroupSource = {
   membership: "/proc/self/cgroup",
@@ -122,6 +125,19 @@ const SWEEP_LINES: readonly string[] = [
   '  while IFS= read -r old; do rm -rf "$old" 2>/dev/null || true; done',
 ];
 
+function selfCheckLines(module: string | undefined): string[] {
+  const load = module === undefined ? [] : [
+    `  "$node" --input-type=module -e 'await import(process.argv[1]); process.exit(0)' "$unpacked/${module}" > /dev/null`,
+  ];
+  return [
+    'if [ "${1:-}" = --self-check ]; then',
+    ...load,
+    `  printf '%s\\n' '${SELF_CHECK_PASSED_MESSAGE}'`,
+    "  exit 0",
+    "fi",
+  ];
+}
+
 function cgroupLines(source: CgroupSource): string[] {
   if (!PLAIN_PATH.test(source.membership) || !PLAIN_PATH.test(source.mount)) {
     throw new Error("The control group paths must be plain paths.");
@@ -160,6 +176,7 @@ function header(
     ...TRUST_LINES,
     ...UNPACK_LINES,
     ...SWEEP_LINES,
+    ...selfCheckLines(options.selfCheckModule),
     ...cgroupLines(options.cgroup ?? HOST_CGROUP),
     'BAKERY_NODE="$node"',
     'PATH="$(dirname "$node"):${PATH:-/usr/bin:/bin}"',
@@ -177,6 +194,13 @@ export function launcherFor(
 ): Uint8Array {
   if (!PLAIN_PATH.test(entry) || entry.includes("..")) {
     throw new Error("The launcher entry must be a plain relative path.");
+  }
+  if (
+    options.selfCheckModule !== undefined &&
+    (!PLAIN_PATH.test(options.selfCheckModule) ||
+      options.selfCheckModule.includes(".."))
+  ) {
+    throw new Error("The self-check module must be a plain relative path.");
   }
   if (options.release !== undefined && !isExactRelease(options.release)) {
     throw new Error("The launcher release must be an exact version.");

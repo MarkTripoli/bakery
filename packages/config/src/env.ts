@@ -312,6 +312,27 @@ export function readProbeSpoolDirConfig(
   return parsed.data;
 }
 
+export const WorkerBuildDirConfigSchema = z.string().min(1).max(4096).regex(
+  /^\//,
+).refine(
+  (value) =>
+    Array.from(value).every((character) =>
+      character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127
+    ),
+  "Invalid worker build directory.",
+).describe(
+  "Absolute directory holding the worker file this server built from its own commit and serves to machines.",
+);
+
+export function readWorkerBuildDirConfig(
+  value: string | undefined,
+): string | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const parsed = WorkerBuildDirConfigSchema.safeParse(value.trim());
+  if (!parsed.success) throw new Error("WORKER_BUILD_DIR_INVALID");
+  return parsed.data;
+}
+
 export const EventExportLocalReceiverConfigSchema = z.object({
   origin: z.string().min(1).max(200).describe(
     "Exact loopback origin, such as http://127.0.0.1:4555, that event export may deliver to on a local deployment.",
@@ -512,6 +533,7 @@ export type RuntimeConfig = {
    * reported `sandbox-unavailable` rather than described by other means.
    */
   probeSpoolDir?: ProbeSpoolDirConfig;
+  workerBuildDir?: string;
   eventExportLocalReceiver?: EventExportLocalReceiverConfig;
   storageLocalRoot?: StorageLocalRootConfig;
   /** The local deployment target of the delivery steps (`BAKERY_DELIVERY_*`); server only. Absent means delivery steps fail with a stable code. */
@@ -1190,6 +1212,14 @@ export function readRuntimeConfig(
       invalidConfig.push("BAKERY_PROBE_SPOOL_DIR");
     }
   }
+  let workerBuildDir: string | undefined;
+  if (kind === "server" && env.BAKERY_WORKER_BUILD_DIR !== undefined) {
+    try {
+      workerBuildDir = readWorkerBuildDirConfig(env.BAKERY_WORKER_BUILD_DIR);
+    } catch {
+      invalidConfig.push("BAKERY_WORKER_BUILD_DIR");
+    }
+  }
   let eventExportLocalReceiver: EventExportLocalReceiverConfig | undefined;
   if (kind === "server") {
     try {
@@ -1260,6 +1290,7 @@ export function readRuntimeConfig(
       : {}),
     ...(skillFileRoot ? { skillFileRoot } : {}),
     ...(probeSpoolDir ? { probeSpoolDir } : {}),
+    ...(workerBuildDir ? { workerBuildDir } : {}),
     ...(eventExportLocalReceiver ? { eventExportLocalReceiver } : {}),
     ...(storageLocalRoot ? { storageLocalRoot } : {}),
     ...(uploadMaxBytes === undefined ? {} : { uploadMaxBytes }),

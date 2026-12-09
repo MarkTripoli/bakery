@@ -12,6 +12,7 @@ import {
   machineRowAction,
 } from "./machine-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { workerVersionLine } from "./machine-worker-version.ts";
 
 type MachineRow = WorkerResponse;
 
@@ -199,8 +200,11 @@ export function MachineList(
               status={<MachineBadge row={row} translate={translate} />}
             >
               <UI.Text variant="caption">
-                {[machineLine(row, translate), atRiskLine(row, translate)]
-                  .filter(Boolean).join(" ")}
+                {[
+                  machineLine(row, translate),
+                  atRiskLine(row, translate),
+                  workerVersionLine(row, translate),
+                ].filter(Boolean).join(" · ")}
               </UI.Text>
               <RowAction
                 row={row}
@@ -237,7 +241,8 @@ export function MachineList(
               detail={[
                 machineReasonLine(row, translate),
                 atRiskLine(row, translate),
-              ].filter(Boolean).join(" ") || undefined}
+                workerVersionLine(row, translate),
+              ].filter(Boolean).join(" · ") || undefined}
             />
           ),
         },

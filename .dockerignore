@@ -20,3 +20,4 @@
 !/docs/technical-design/enterprise-mocks
 /docs/technical-design/enterprise-mocks/*
 !/docs/technical-design/enterprise-mocks/fonts
+/.worker-build
