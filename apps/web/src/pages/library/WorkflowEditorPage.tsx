@@ -68,7 +68,6 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
 import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
-import { WORK_HOME } from "../../shell/breadcrumb-paths.ts";
 import {
   type PanelTarget,
   type SkillChoice,
@@ -1987,7 +1986,6 @@ export function WorkflowEditorPage(
       <UI.Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
-          { href: WORK_HOME, label: translate("shell.navigation.workspace") },
           { href: "/library", label: translate("library.title" as never) },
           {
             href: `/library/workflows/${workflowId}`,

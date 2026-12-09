@@ -65,7 +65,7 @@ export function NotificationsPage(
     markAllRead,
     marking,
     toast: markAllToast,
-  } = useMarkAllRead("page");
+  } = useMarkAllRead();
   const [pendingReadIds, setPendingReadIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -245,7 +245,7 @@ export function NotificationsPage(
         selectedId={view}
         tabs={tabs}
       />
-      <MarkAllReadToast surface="page" />
+      <MarkAllReadToast />
       {markAllToast !== null || toast === null ? null : (
         <UI.Toast
           onDismiss={() => setToast(null)}

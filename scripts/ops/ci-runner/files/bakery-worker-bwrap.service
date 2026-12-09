@@ -1,0 +1,11 @@
+[Unit]
+Description=Bakery worker copy of Bubblewrap
+Before=bakery-worker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/install -D -m 0750 -o root -g ci-runner /usr/bin/bwrap /usr/lib/bakery-worker/bwrap.new
+ExecStart=/usr/bin/mv -f /usr/lib/bakery-worker/bwrap.new /usr/lib/bakery-worker/bwrap
+
+[Install]
+WantedBy=multi-user.target

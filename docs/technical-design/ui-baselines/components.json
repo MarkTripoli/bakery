@@ -1,5 +1,5 @@
 {
-  "revision": "6318823b9cd64803b1de1f4e6b8c5353222ede6aa5f93cb0dd51c20c98882189",
+  "revision": "ab493bc28fe2596c9430ecf5049e320b25502e2d6728871fe0fd3b3df3340b16",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -1544,7 +1544,28 @@
         "plus",
         "chevron-right",
         "close",
-        "error"
+        "error",
+        "compose",
+        "tasks",
+        "inbox",
+        "folder-open",
+        "library",
+        "gear",
+        "chevrons-up-down",
+        "sun",
+        "moon",
+        "circle-dot",
+        "circle-dashed",
+        "circle-check",
+        "circle-alert",
+        "repository",
+        "bot",
+        "users",
+        "chart",
+        "scroll",
+        "palette",
+        "server-cog",
+        "half-disc"
       ],
       "states": [
         "default"
@@ -1607,7 +1628,28 @@
             "plus",
             "chevron-right",
             "close",
-            "error"
+            "error",
+            "compose",
+            "tasks",
+            "inbox",
+            "folder-open",
+            "library",
+            "gear",
+            "chevrons-up-down",
+            "sun",
+            "moon",
+            "circle-dot",
+            "circle-dashed",
+            "circle-check",
+            "circle-alert",
+            "repository",
+            "bot",
+            "users",
+            "chart",
+            "scroll",
+            "palette",
+            "server-cog",
+            "half-disc"
           ],
           "states": [
             "default"
@@ -13074,7 +13116,8 @@
         "personal",
         "preferences",
         "access",
-        "wide"
+        "wide",
+        "landing"
       ],
       "states": [
         "default"
@@ -13108,7 +13151,8 @@
             "personal",
             "preferences",
             "access",
-            "wide"
+            "wide",
+            "landing"
           ],
           "states": [
             "default"
@@ -13154,7 +13198,7 @@
     {
       "id": "template.settingsSection",
       "name": "SettingsSection",
-      "description": "Titles a group of settings rows, optionally as Paper's gapped stack.",
+      "description": "Titles a group of settings rows, as a bare section, a gapped stack or a bordered card.",
       "level": "template",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Templates/SettingsSection",
@@ -13198,7 +13242,8 @@
       ],
       "variants": [
         "plain",
-        "stack"
+        "stack",
+        "card"
       ],
       "states": [
         "default"
@@ -13229,7 +13274,8 @@
           "description": "Exercises the documented SettingsSection variants and observable states across required contexts.",
           "variants": [
             "plain",
-            "stack"
+            "stack",
+            "card"
           ],
           "states": [
             "default"
@@ -18670,12 +18716,12 @@
     {
       "id": "ui.settingsIndexRow",
       "name": "SettingsIndexRow",
-      "description": "Renders one phone Settings index row as a full-width link with title, muted summary and a trailing chevron.",
+      "description": "Renders one Settings index row as a full-width link with an optional icon tile, title, muted purpose, live summary and a trailing chevron.",
       "level": "molecule",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Molecules/SettingsIndexRow",
       "usage": {
-        "whenToUse": "List the ordered settings sections on narrow screens where the section sidebar is replaced by an index.",
+        "whenToUse": "List the places on the Settings landing page, one link per row.",
         "whenNotToUse": "Do not use for in-page navigation, actions or for the wide-screen sidebar; use SectionNavigation for the sidebar.",
         "ruleIds": [
           "ui.semantic-import",
@@ -18703,7 +18749,8 @@
         ]
       },
       "variants": [
-        "default"
+        "default",
+        "tile"
       ],
       "states": [
         "default"
@@ -18733,7 +18780,8 @@
           "id": "contract",
           "description": "Exercises the documented SettingsIndexRow variants and observable states across required contexts.",
           "variants": [
-            "default"
+            "default",
+            "tile"
           ],
           "states": [
             "default"

@@ -1802,25 +1802,21 @@ test.describe("the editor header on a phone", () => {
     await still(page, "editor-header-problems");
   });
 
-  test("the bell and the menu sit in the middle of the title bar, not at its top", async ({ page }) => {
+  test("the menu button sits in the middle of the title bar, not at its top", async ({ page }) => {
     await libraryFixture(page, WORLD);
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     await expect(saveStatus(page)).toContainText("Saved");
     const band = await page.locator("header.bakery-app-shell__header")
       .boundingBox();
-    const bell = await page.locator(".ui-notification-bell button")
-      .boundingBox();
     const menu = await page.locator('[data-ui-component="topBar"] button')
       .first()
       .boundingBox();
-    for (const one of [bell, menu]) {
-      const above = one!.y - band!.y;
-      const below = band!.y + band!.height - 1 - (one!.y + one!.height);
-      expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
-      expect(above).toBeGreaterThanOrEqual(4);
-    }
+    const above = menu!.y - band!.y;
+    const below = band!.y + band!.height - 1 - (menu!.y + menu!.height);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+    expect(above).toBeGreaterThanOrEqual(4);
     await page.mouse.move(5, 5);
-    await still(page, "title-bar-bell-aligned");
+    await still(page, "title-bar-menu-aligned");
   });
 
   test("a failed save puts Try again beside the state, not in the actions", async ({ page }) => {

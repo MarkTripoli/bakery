@@ -17,33 +17,21 @@ export type NotificationsListProps = {
   readonly untitledLabel: string;
   readonly someoneLabel: string;
   readonly unavailableLabel: string;
-  /** Closes the popover when a row is chosen; the page passes nothing. */
-  readonly onOpened?: () => void;
   readonly onToggleRead?: (row: NotificationResponse) => void;
   readonly onOpenRow?: (row: NotificationResponse) => void;
-  readonly showMenu?: boolean;
-  readonly showGroups?: boolean;
   readonly pendingReadIds?: ReadonlySet<string>;
   readonly highlightId?: string | null;
 };
 
-/**
- * The rows themselves. The popover and the page draw the same list: the page
- * adds day headings and the per-row menu, and nothing else about a row changes
- * between the two surfaces.
- */
 export function NotificationsList(
   {
     highlightId = null,
     menuLabel,
     onOpenRow,
-    onOpened,
     onToggleRead,
     pendingReadIds,
     rows,
     serverNow,
-    showGroups = true,
-    showMenu = true,
     someoneLabel,
     unavailableLabel,
     unreadLabel,
@@ -52,7 +40,7 @@ export function NotificationsList(
 ) {
   const { translate } = useI18n();
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-  const groups = showGroups ? groupByDay(rows, serverNow) : null;
+  const groups = groupByDay(rows, serverNow);
   const relativeTime = (createdAt: string, now: Date = new Date()): string => {
     const minutes = Math.round(
       (now.getTime() - new Date(createdAt).getTime()) / 60_000,
@@ -113,7 +101,6 @@ export function NotificationsList(
         exactTime={new Date(row.createdAt).toLocaleString()}
         highlighted={row.id === highlightId}
         onSelect={(event) => {
-          onOpened?.();
           if (
             onOpenRow === undefined || event.button !== 0 ||
             event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
@@ -121,7 +108,7 @@ export function NotificationsList(
           event.preventDefault();
           onOpenRow(row);
         }}
-        menu={showMenu && onToggleRead
+        menu={onToggleRead
           ? (
             <UI.Popover
               align="end"
@@ -155,10 +142,6 @@ export function NotificationsList(
       />
     );
   };
-
-  if (groups === null) {
-    return <UI.NotificationList>{rows.map(renderRow)}</UI.NotificationList>;
-  }
 
   return (
     <UI.NotificationGroups>

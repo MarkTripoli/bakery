@@ -11,6 +11,7 @@ import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
+import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 registerPageHealth(test);
 
@@ -224,7 +225,7 @@ for (
       // The way on is a link, directly under its sentence, at the start.
       const unlisted = sheet.getByRole("group", { name: "acme/unlisted" });
       const integrations = unlisted.getByRole("link", {
-        name: "Open Integrations",
+        name: "Open Connections",
       });
       await expect(integrations).toHaveAttribute(
         "href",
@@ -505,20 +506,19 @@ for (
       await expect(more).toBeFocused();
     });
 
-    test("the side-sheet rule leaves the navigation drawer where and as wide as it was", async ({ page }) => {
+    test("the side-sheet rule leaves the navigation drawer at its own place and width", async ({ page }) => {
       test.skip(
         viewport.name !== "phone",
         "The navigation drawer is a phone and tablet control.",
       );
       await fixture(page);
       await page.goto("/issues");
-      await page.getByRole("button", { name: "Open navigation" }).click();
+      await revealShellNavigation(page);
       const drawer = page.locator(".bakery-app-shell__drawer .ui-sheet--side");
       await expect(drawer).toBeVisible();
       const box = (await drawer.boundingBox())!;
-      // At the start edge, and the rail plus 64px wide (208 + 64), as before.
       expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box.width - 272)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.width - 288)).toBeLessThanOrEqual(1);
       await page.mouse.move(380, 700);
       await shot(page, "navigation-drawer", [], { windowOnly: true });
     });

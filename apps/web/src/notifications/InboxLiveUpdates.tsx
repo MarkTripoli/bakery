@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as UI from "@bakery/ui";
+import { useBakeryApi } from "../api/context.tsx";
+import {
+  invalidateNotificationQueries,
+  notificationCountQueryOptions,
+} from "../api/query.ts";
+import { useLiveEvents } from "../api/use-live-events.ts";
+import { useProtectedScope } from "../app/query-scope-context.tsx";
+import { useSession } from "../app/session-context.tsx";
+import { useI18n } from "../i18n/I18nProvider.tsx";
+
+const ARRIVAL_QUIET_MS = 800;
+
+export function InboxLiveUpdates({ enabled }: { readonly enabled: boolean }) {
+  const client = useBakeryApi();
+  const scope = useProtectedScope();
+  const queryClient = useQueryClient();
+  const principalId = useSession().identity?.principalId ?? null;
+  useLiveEvents(
+    principalId === null ? [] : [{ type: "inbox", id: principalId }],
+    () => void invalidateNotificationQueries(queryClient),
+  );
+  const count = useQuery({
+    ...notificationCountQueryOptions(client, scope),
+    enabled,
+  });
+  const arrival = useArrivalAnnouncement(count.data?.unread ?? null);
+  return (
+    <UI.VisuallyHidden aria-live="polite" role="status">
+      {arrival}
+    </UI.VisuallyHidden>
+  );
+}
+
+function useArrivalAnnouncement(unread: number | null): string | null {
+  const { translate } = useI18n();
+  const [announcement, setAnnouncement] = useState<string | null>(null);
+  const previous = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = unread;
+    if (unread === null || before === null || unread <= before) return;
+    if (timer.current !== null) globalThis.clearTimeout(timer.current);
+    const arrived = unread - before;
+    timer.current = globalThis.setTimeout(() => {
+      setAnnouncement(
+        translate("notifications.inbox.newArrivals", { count: arrived }),
+      );
+      timer.current = null;
+    }, ARRIVAL_QUIET_MS);
+    return () => {
+      if (timer.current !== null) {
+        globalThis.clearTimeout(timer.current);
+        timer.current = null;
+      }
+    };
+  }, [translate, unread]);
+
+  return announcement;
+}

@@ -1,33 +1,37 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
+import { LogoMark } from "../atoms/LogoMark.tsx";
 import { Menu, type MenuItem } from "./Menu.tsx";
 import { Popover } from "./Popover.tsx";
 import "../navigation.css";
 
+export type WorkspaceOption = {
+  id: string;
+  name: string;
+  note?: ReactNode;
+  selected?: boolean;
+};
+
 export type WorkspaceSwitcherProps = {
-  /** Accessible name of the menu the trigger opens, e.g. "Switch workspace". */
   label: string;
-  /** Visible name of the active workspace. */
   workspace: ReactNode;
   product?: ReactNode;
-  items: MenuItem[];
+  options: readonly WorkspaceOption[];
+  more?: MenuItem;
   onSelect?: (id: string) => void;
+  onOpenChange?: (open: boolean) => void;
   state?: "default" | "open";
   variant?: "full" | "compact";
 };
 
-/**
- * Names the active workspace (organization) under the brand and opens its
- * switch actions. Paper 5J-0 sidebar: 14/20 medium name with a 16px chevron;
- * `compact` (pane rail) shows a building glyph and keeps the name for
- * assistive technology.
- */
 export function WorkspaceSwitcher(
   {
-    items,
     label,
+    more,
+    onOpenChange,
     onSelect,
+    options,
     product,
     state = "default",
     variant = "full",
@@ -39,6 +43,37 @@ export function WorkspaceSwitcher(
     ? [workspace, typeof product === "string" ? product : null].filter(Boolean)
       .join(" ")
     : undefined;
+  const items: MenuItem[] = [
+    ...options.map((option) => ({
+      id: option.id,
+      selected: option.selected ?? false,
+      label: (
+        <span className="bakery-workspace-switcher__option">
+          <span
+            aria-hidden="true"
+            className="bakery-workspace-switcher__initial"
+          >
+            {[...option.name][0]?.toUpperCase()}
+          </span>
+          <span className="bakery-workspace-switcher__option-text">
+            <span>{option.name}</span>
+            {option.note
+              ? (
+                <>
+                  {" "}
+                  <span className="bakery-workspace-switcher__option-note">
+                    {option.note}
+                  </span>
+                </>
+              )
+              : null}
+          </span>
+          {option.selected ? <IconGlyph name="check" size="small" /> : null}
+        </span>
+      ),
+    })),
+    ...(more ? [more] : []),
+  ];
   return (
     <div
       className={`bakery-workspace-switcher bakery-workspace-switcher--${variant}`}
@@ -49,15 +84,21 @@ export function WorkspaceSwitcher(
       <Popover
         label={label}
         triggerLabel={visibleName ? `${visibleName}, ${label}` : undefined}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          onOpenChange?.(next);
+        }}
         open={open}
         trigger={
           <span
             className="bakery-workspace-switcher__trigger"
             title={typeof workspace === "string" ? workspace : undefined}
           >
-            <span className="bakery-workspace-switcher__badge">
-              <IconGlyph name="building" size="small" />
+            <span
+              aria-hidden="true"
+              className="bakery-workspace-switcher__badge"
+            >
+              <LogoMark variant="rail" />
             </span>
             <span className="bakery-workspace-switcher__text">
               <span
@@ -79,12 +120,13 @@ export function WorkspaceSwitcher(
                 : null}
             </span>
             {variant === "full"
-              ? <IconGlyph name="chevron-down" size="small" />
+              ? <IconGlyph name="chevrons-up-down" size="small" />
               : null}
           </span>
         }
         variant="interactive"
       >
+        <p aria-hidden="true" className="bakery-menu-heading">{label}</p>
         <Menu
           aria-label={label}
           items={items}
@@ -92,6 +134,7 @@ export function WorkspaceSwitcher(
             setOpen(false);
             onSelect?.(id);
           }}
+          variant="selection"
         />
       </Popover>
     </div>

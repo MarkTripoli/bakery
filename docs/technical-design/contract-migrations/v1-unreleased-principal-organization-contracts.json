@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "3c4984173c9c749e2f05d059b25660d31d6775d4"
+    "761d7e8a171961964b8505ae5673bc183ca50eb0"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:c5ebc6c6b6b641537cb68d658b5b078605d149de34978e62a09a098a00f301ac",
-  "reason": "Coding instructions may be 32000 characters, so ImplementInput.instructions.maxLength rises from 4000, onto main 3c498417. The earlier approval for 7aa2012c is displaced.",
+  "targetCompatibilityDigest": "sha256:273304aa2d932d8d367c6a20e4643794afcf2ed65432564f514d20baf1665e42",
+  "reason": "A task may refer to a skill, which has no stored file, so TaskReference.artifactId and TaskReference.versionId may now be null (#1531), onto main 761d7e8a. The earlier approval for 3c498417 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "3c4984173c9c749e2f05d059b25660d31d6775d4"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:c5ebc6c6b6b641537cb68d658b5b078605d149de34978e62a09a098a00f301ac",
+      "reason": "Coding instructions may be 32000 characters, so ImplementInput.instructions.maxLength rises from 4000, onto main 3c498417. The earlier approval for 7aa2012c is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

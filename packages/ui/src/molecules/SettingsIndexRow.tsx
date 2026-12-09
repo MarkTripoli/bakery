@@ -3,28 +3,24 @@ import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../data.css";
 
+export type SettingsIndexRowTone = "ok" | "warn" | "off";
+
 export type SettingsIndexRowProps =
   & Omit<
     SemanticNativeProps<AnchorHTMLAttributes<HTMLAnchorElement>>,
     "children" | "title"
   >
   & {
-    /** Destination settings page. */
     href: string;
-    /** Section name, e.g. "Appearance". */
     title: ReactNode;
-    /** Muted summary of what the section holds. */
     description?: ReactNode;
+    icon?: ReactNode;
+    summary?: ReactNode;
+    tone?: SettingsIndexRowTone;
   };
 
-/**
- * One row of the phone Settings index — Paper O-0 `settings-index-phone`:
- * title, muted summary and a trailing chevron, the whole row a link. The
- * index replaces the section sidebar on narrow screens; sibling rows keep the
- * same ordered model as `SectionNavigation`.
- */
 export function SettingsIndexRow(
-  { description, title, ...props }: SettingsIndexRowProps,
+  { description, icon, summary, title, tone, ...props }: SettingsIndexRowProps,
 ) {
   return (
     <a
@@ -32,8 +28,15 @@ export function SettingsIndexRow(
       {...props}
       data-state="default"
       data-ui-component="settingsIndexRow"
-      data-variant="default"
+      data-variant={icon ? "tile" : "default"}
     >
+      {icon
+        ? (
+          <span aria-hidden="true" className="ui-settings-index-row__icon">
+            {icon}
+          </span>
+        )
+        : null}
       <span className="ui-settings-index-row__body">
         <span className="ui-settings-index-row__title">{title}</span>
         {description
@@ -44,6 +47,13 @@ export function SettingsIndexRow(
           )
           : null}
       </span>
+      {summary
+        ? (
+          <span className="ui-settings-index-row__summary" data-tone={tone}>
+            {summary}
+          </span>
+        )
+        : null}
       <span aria-hidden="true" className="ui-settings-index-row__chevron">
         <IconGlyph name="chevron-right" size="medium" />
       </span>

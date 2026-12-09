@@ -1,4 +1,4 @@
-import type { MessageKey, Translator } from "@bakery/i18n";
+import type { MessageKey } from "@bakery/i18n";
 import type { NotificationResponse } from "../api/client.ts";
 
 /** The kinds the contract defines, in the order the design's table lists them. */
@@ -171,58 +171,4 @@ export function groupByDay(
   );
 }
 
-/**
- * The badge state the bell draws. `null` is an unknown count and is drawn as a
- * hollow ring; it is never folded into `0`, because a confident zero that later
- * turns out wrong is worse than admitting the number is not known yet.
- */
-export type BellStatus =
-  | { state: "unread"; count: number }
-  | { state: "none" }
-  | {
-    state: "unknown";
-  };
-
-export function bellStatusOf(
-  count: number | null | undefined,
-  failed = false,
-): BellStatus {
-  if (failed || count === null || count === undefined) {
-    return { state: "unknown" };
-  }
-  return count > 0 ? { state: "unread", count } : { state: "none" };
-}
-
-export const BELL_BADGE_CAP = 99;
-
-export function bellUnreadName(count: number, translate: Translator): string {
-  return count > BELL_BADGE_CAP
-    ? translate("notifications.bell.unreadCapped", {
-      count,
-      cap: BELL_BADGE_CAP,
-    })
-    : translate("notifications.bell.unread", { count });
-}
-
-/**
- * The bell's accessible name for a status.
- *
- * The badge is a drawn cap ("99+"), so the name is where the true count lives.
- * Both ways the bell reaches the screen — its own button on a phone and a
- * popover's trigger from 744px up — take the name from here, so a screen reader
- * hears the same number either way instead of the desktop trigger announcing a
- * bare "Notifications" while the badge shows a count.
- */
-export function bellAccessibleName(
-  status: BellStatus,
-  translate: Translator,
-): string {
-  switch (status.state) {
-    case "unread":
-      return bellUnreadName(status.count, translate);
-    case "unknown":
-      return translate("notifications.bell.unknown");
-    default:
-      return translate("notifications.bell.noneUnread");
-  }
-}
+export const UNREAD_BADGE_CAP = 99;
