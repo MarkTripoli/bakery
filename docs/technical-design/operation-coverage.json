@@ -296,6 +296,17 @@
         "contains": "/previews"
       }
     },
+    "worker.previewTunnel": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/previews/tunnel"
+      },
+      "test": {
+        "file": "tests/unit/preview-tunnel-route-admits-only-the-lease-holder_test.ts",
+        "contains": "previews/tunnel"
+      }
+    },
     "worker.register": {
       "state": "served-outside-registry",
       "route": {

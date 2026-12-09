@@ -765,6 +765,27 @@
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/references/search",
+      "action": "references.search",
+      "access": "Developer",
+      "permission": "repository:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "ReferenceSearchQuery",
+      "output": "ReferenceSearchResults",
+      "event": "",
+      "mcp": "bakery_references_search",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/tasks/{id}/references",
       "action": "taskReferences.list",
       "access": "Developer",
@@ -7867,6 +7888,26 @@
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/previews/tunnel",
+      "action": "worker.previewTunnel",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "WebSocketUpgrade",
+      "output": "WebSocketFrames",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
         "LEASE_EXPIRED",
         "LEASE_FENCED"
       ]

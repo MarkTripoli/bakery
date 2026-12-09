@@ -39,7 +39,7 @@ test("a shared skill is pinned by its digest", async () => {
       transactionWith({ personal: false, usable: true }),
       "org",
       document,
-      {},
+      [{}],
     ),
     { plan: [{ versionId, digest }] },
   );
@@ -48,11 +48,11 @@ test("a shared skill is pinned by its digest", async () => {
 test("a personal skill is pinned only when the started workflow's own step names it", async () => {
   const transaction = transactionWith({ personal: true, usable: true });
   assertEquals(
-    await stepSkillSnapshot(transaction, "org", document, authoredWithSkill),
+    await stepSkillSnapshot(transaction, "org", document, [authoredWithSkill]),
     { plan: [{ versionId, digest }] },
   );
   const refused = await assertRejects(
-    () => stepSkillSnapshot(transaction, "org", document, {}),
+    () => stepSkillSnapshot(transaction, "org", document, [{}]),
     StandardError,
   );
   assertEquals(refused.params?.reason, "step_skill_stopped");
@@ -65,7 +65,7 @@ test("an unusable skill refuses the run instead of being dropped", async () => {
         transactionWith({ personal: false, usable: false }),
         "org",
         document,
-        {},
+        [{}],
       ),
     StandardError,
   );

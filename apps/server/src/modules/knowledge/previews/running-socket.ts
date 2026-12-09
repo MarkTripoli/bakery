@@ -30,6 +30,29 @@ const NOT_FORWARDED_TO_SOCKET = new Set([
   "sec-websocket-accept",
 ]);
 
+export type PreviewUpstreamSocket = {
+  readonly readyState: number;
+  readonly protocol: string;
+  readonly bufferedAmount: number;
+  binaryType: string;
+  onopen: ((event: Event) => void) | null;
+  onmessage: ((event: MessageEvent) => void) | null;
+  onclose: ((event: CloseEvent) => void) | null;
+  onerror: ((event: Event) => void) | null;
+  send(data: string | ArrayBuffer): void;
+  close(code?: number, reason?: string): void;
+};
+
+export function directUpstreamSocket(
+  target: URL,
+): PreviewSocketOptions["connect"] {
+  return (protocols, headers) =>
+    new WebSocket(
+      target,
+      { protocols, headers } as unknown as string[],
+    );
+}
+
 export type PreviewSocketUpgrade = (
   request: Request,
   options: UpgradeOptions,
@@ -37,8 +60,10 @@ export type PreviewSocketUpgrade = (
 
 export type PreviewSocketOptions = {
   readonly request: Request;
-  /** `ws://` URL on the registered port: built from configuration, not input. */
-  readonly target: URL;
+  readonly connect: (
+    protocols: readonly string[],
+    headers: Record<string, string>,
+  ) => PreviewUpstreamSocket | null;
   /** Request headers already filtered the way the plain proxy filters them. */
   readonly headers: Headers;
   readonly timeoutMs: number;
@@ -78,7 +103,11 @@ export function clientCloseCode(code: number): number {
   return code === 1000 || (code >= 3000 && code <= 4999) ? code : 1000;
 }
 
-function closeQuietly(socket: WebSocket, code: number, reason: string) {
+function closeQuietly(
+  socket: PreviewUpstreamSocket,
+  code: number,
+  reason: string,
+) {
   try {
     if (
       socket.readyState === WebSocket.OPEN ||
@@ -111,12 +140,14 @@ export async function proxyPreviewSocket(
     options.request.headers.get("sec-websocket-protocol"),
   );
 
-  let upstream: WebSocket;
+  let upstream: PreviewUpstreamSocket;
   try {
-    upstream = new WebSocket(
-      options.target,
-      { protocols, headers } as unknown as string[],
-    );
+    const connected = options.connect(protocols, headers);
+    if (connected === null) {
+      end();
+      return options.unreachable();
+    }
+    upstream = connected;
   } catch (_error) {
     end();
     return options.unreachable();
@@ -167,7 +198,7 @@ export async function proxyPreviewSocket(
     closeQuietly(upstream, clientCloseCode(code), reason);
   };
 
-  const send = (to: WebSocket, data: string | ArrayBuffer) => {
+  const send = (to: PreviewUpstreamSocket, data: string | ArrayBuffer) => {
     if (to.readyState !== WebSocket.OPEN) return;
     if (to.bufferedAmount > MAX_BUFFERED_BYTES) {
       finish(TOO_BIG, "too much waiting to be sent");
