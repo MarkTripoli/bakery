@@ -113,7 +113,7 @@
   + .ui-installation-settings__radio-glyph {
   border-style: solid;
   border-width: 0.3125rem;
-  border-color: var(--accent);
+  border-color: var(--foreground);
 }
 .ui-installation-settings
   .ui-radio

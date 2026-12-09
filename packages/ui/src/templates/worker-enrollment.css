@@ -65,7 +65,7 @@
 }
 .ui-worker-enrollment__navigation [data-selected] {
   background: var(--bg-selected);
-  color: var(--accent);
+  color: var(--foreground);
   font: var(--text-list);
 }
 .ui-worker-enrollment__rail > .ui-text {
