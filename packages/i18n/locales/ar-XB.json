@@ -10050,5 +10050,9 @@
   "tasks.composer.prompt.reasonNotShared": "⟪The repository is not shared with Bakery.⟫",
   "tasks.composer.prompt.stateClosed": "⟪Closed⟫",
   "tasks.composer.prompt.stateMerged": "⟪Merged⟫",
-  "tasks.composer.prompt.stateOpen": "⟪Open⟫"
+  "tasks.composer.prompt.stateOpen": "⟪Open⟫",
+  "tasks.composer.prompt.getsMcpServer": "⟪Connected to this task. The agent can use this server's tools while it works on the task.⟫",
+  "tasks.composer.prompt.groupMcpServers": "⟪MCP servers⟫",
+  "tasks.composer.prompt.nameMcpServer": "⟪MCP server {title}⟫",
+  "tasks.composer.prompt.nounMcpServer": "⟪MCP server⟫"
 }

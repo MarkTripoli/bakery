@@ -21,12 +21,14 @@ const GROUP_LABELS = {
   pull_request: "tasks.composer.prompt.groupPullRequests",
   repository: "tasks.composer.prompt.groupRepositories",
   connection: "tasks.composer.prompt.groupConnections",
+  mcp_server: "tasks.composer.prompt.groupMcpServers",
 } as const;
 
 const NAME_KEYS = {
   "github.issue": "tasks.composer.prompt.nameIssue",
   "github.pull_request": "tasks.composer.prompt.namePullRequest",
   "github.repository": "tasks.composer.prompt.nameRepository",
+  "mcp.connection": "tasks.composer.prompt.nameMcpServer",
 } as const;
 
 export const NOUN_KEYS = {
@@ -40,6 +42,8 @@ export function glyphOf(type: ReferenceType): PromptChip["glyph"] {
     ? "issue"
     : type === "github.pull_request"
     ? "branch"
+    : type === "mcp.connection"
+    ? "plug"
     : "repository";
 }
 
@@ -69,13 +73,25 @@ export function referenceChip(
   item: ReferenceSearchItem,
   t: Translator,
 ): PromptChip | null {
-  if (item.type === null || item.type === "mcp.connection") return null;
+  if (item.type === null) return null;
+  const connected = item.type === "mcp.connection";
   return {
     key: item.key,
     type: item.type,
-    label: item.title === null ? item.label : item.label + " · " + item.title,
-    name: nameOf(item.type, item.key, item.title, t),
+    label: item.title === null || connected
+      ? item.label
+      : item.label + " · " + item.title,
+    name: nameOf(item.type, item.key, connected ? item.label : item.title, t),
     glyph: glyphOf(item.type),
+    ...(connected
+      ? {
+        detail: {
+          kind: t("tasks.composer.prompt.nounMcpServer"),
+          title: item.label,
+          gets: t("tasks.composer.prompt.getsMcpServer"),
+        },
+      }
+      : {}),
   };
 }
 
@@ -104,15 +120,22 @@ function rowOf(
   return {
     id: chip.key,
     label: item.label,
-    description: item.title ?? undefined,
-    meta: item.kind === "repository" ? undefined : repositoryOf(item.key),
+    description: item.type === "mcp.connection"
+      ? undefined
+      : item.title ?? undefined,
+    meta: item.kind === "repository" || item.type === "mcp.connection"
+      ? undefined
+      : repositoryOf(item.key),
     status: already
       ? t("tasks.composer.prompt.added")
       : full
       ? t("tasks.composer.prompt.full", { limit: MAX_TASK_REFERENCES })
       : undefined,
-    glyph: "issue",
-    mark: { provider: item.provider, name: "GitHub" },
+    glyph: chip.glyph,
+    mark: {
+      provider: item.provider,
+      name: item.type === "mcp.connection" ? item.label : "GitHub",
+    },
     disabled: already || full,
     chip,
   };

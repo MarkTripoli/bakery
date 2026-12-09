@@ -10050,5 +10050,9 @@
   "tasks.composer.prompt.reasonNotShared": "⟦Ŧĥë ŕëþôšïŧôŕÿ ïš ñôŧ šĥàŕëð ŵïŧĥ Ɓàķëŕÿ. ŧëšŧ çôþÿ ŧë⟧",
   "tasks.composer.prompt.stateClosed": "⟦Çļôšëð…⟧",
   "tasks.composer.prompt.stateMerged": "⟦Ṁëŕĝëð…⟧",
-  "tasks.composer.prompt.stateOpen": "⟦Ôþëñ⟧"
+  "tasks.composer.prompt.stateOpen": "⟦Ôþëñ⟧",
+  "tasks.composer.prompt.getsMcpServer": "⟦Çôññëçŧëð ŧô ŧĥïš ŧàšķ. Ŧĥë àĝëñŧ çàñ ûšë ŧĥïš šëŕṽëŕ'š ŧôôļš ŵĥïļë ïŧ ŵôŕķš ôñ ŧĥë ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.prompt.groupMcpServers": "⟦ṀÇÞ šëŕṽëŕš ŧ⟧",
+  "tasks.composer.prompt.nameMcpServer": "⟦ṀÇÞ šëŕṽëŕ {title} ŧëš⟧",
+  "tasks.composer.prompt.nounMcpServer": "⟦ṀÇÞ šëŕṽëŕ ŧ⟧"
 }
