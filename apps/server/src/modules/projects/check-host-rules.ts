@@ -135,7 +135,7 @@ function stripJsonComments(text: string): string {
   return output.replace(/,(\s*[}\]])/g, "$1");
 }
 
-function parseObject(
+export function parseObject(
   text: string,
   comments: boolean,
 ): Record<string, unknown> | null {

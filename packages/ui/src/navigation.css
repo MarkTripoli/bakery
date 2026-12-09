@@ -140,7 +140,7 @@ a.bakery-application-rail__link:hover {
 
 .bakery-section-navigation__link[aria-current="page"] {
   background: var(--bg-selected);
-  color: var(--accent);
+  color: var(--foreground);
   font-weight: var(--weight-semibold);
 }
 
@@ -810,7 +810,8 @@ a.bakery-application-rail__link:hover {
 /* Bottom tab bar: ruled above, 4px/12px padding, 52px items with an 18px
    icon over an 11/20 label (E8-0). */
 .bakery-bottom-nav {
-  background: var(--bg-panel);
+  backdrop-filter: var(--frost);
+  background: var(--popover);
   border-block-start: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   min-inline-size: 0;
@@ -2654,7 +2655,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-settings-content[data-variant="preferences"] .ui-combobox select {
   appearance: none;
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   font: var(--type-field);

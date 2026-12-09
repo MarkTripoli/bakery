@@ -17,6 +17,7 @@ import {
   type EntryAccess,
 } from "./folder-access-store.ts";
 import { writeRefusal } from "./storage-areas.ts";
+import { invalidateFolderTotalsAbove } from "./storage-folder-totals.ts";
 import type { StoragePolicy } from "./storage-tree.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -344,6 +345,7 @@ export async function setFolderRestriction(
         where organization_id = $1 and id = $2`,
       [organizationId, folder.id, input.restricted],
     );
+    await invalidateFolderTotalsAbove(tx, organizationId, [folder.id]);
     const revoked = input.restricted ? [] : await revokeGrantsNotCoveredWithin(
       tx,
       organizationId,

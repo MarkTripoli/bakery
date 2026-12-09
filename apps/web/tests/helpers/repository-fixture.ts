@@ -63,7 +63,8 @@ export type Options = {
     | "canceled"
     | "stuck"
     | "unreadable"
-    | "stale";
+    | "stale"
+    | "blockedHost";
   /** What starting a check answers instead of the check. */
   start?:
     | "forbidden"
@@ -87,6 +88,8 @@ export type Options = {
    * repository and its versions again to judge the result against it.
    */
   completionPublishes?: boolean;
+  checkHosts?: "ready" | "empty" | "unreadable" | "error" | "offline" | "many";
+  hostsWrite?: "stale" | "down" | "forbidden" | "archived" | "invalid";
   /** The names (role bindings) of the application, of this and other repositories. */
   names?: Name[];
   /** What writing a name answers. */
@@ -109,6 +112,37 @@ export type Name = {
 };
 export const OTHER_REPOSITORY_ID = uuid(251);
 
+const DEFAULT_HOSTS: Readonly<Record<string, string>> = {
+  "jsr.io": "deno.json",
+  "npm.jsr.io": "deno.json",
+  "registry.npmjs.org": "package.json",
+};
+const HOST_ADDED_AT = "2026-01-01T12:00:00.000Z";
+type StoredHosts = {
+  version: number;
+  hosts: string[];
+  defaultsReadable: boolean;
+};
+const initialHosts = (mode: Options["checkHosts"]): StoredHosts =>
+  mode === "empty"
+    ? { version: 1, hosts: [], defaultsReadable: true }
+    : mode === "unreadable"
+    ? { version: 1, hosts: [], defaultsReadable: false }
+    : mode === "many"
+    ? {
+      version: 2,
+      hosts: Array.from(
+        { length: 32 },
+        (_, index) => `host-${index + 1}.example.com`,
+      ),
+      defaultsReadable: true,
+    }
+    : {
+      version: 2,
+      hosts: ["jsr.io", "registry.npmjs.org", "cdn.example.com"],
+      defaultsReadable: true,
+    };
+
 export const CHECK_ID = uuid(700);
 export const JOB_ID = uuid(701);
 const OBSERVATION_ID = uuid(702);
@@ -130,6 +164,7 @@ type CheckRow = {
   required: boolean;
   status: string;
   reason: string;
+  blockedHosts?: string[];
 };
 const PASSING: CheckRow[] = [
   {
@@ -242,6 +277,20 @@ const rowsFor = (mode: string): CheckRow[] =>
         required: false,
         status: "failed",
         reason: "deadline",
+      },
+    ]
+    : mode === "blockedHost"
+    ? [
+      PASSING[0],
+      PASSING[1],
+      PASSING[2],
+      {
+        id: "deno",
+        template: "deno.check.v1",
+        required: true,
+        status: "failed",
+        reason: "blocked_host",
+        blockedHosts: ["jsr.io"],
       },
     ]
     : mode === "optional"
@@ -378,6 +427,12 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
       body: Record<string, unknown>;
     }[],
     profileReads: 0,
+    hostReads: 0,
+    hostWrites: [] as {
+      hosts: string[];
+      ifMatch: string | null;
+      key: string | null;
+    }[],
   };
   const profileBody = (profile: Profile) => ({
     id: profileId(profile.revision),
@@ -795,7 +850,8 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
             durationMs: 12,
           })),
           checkFiles: filesFor(mode),
-          readiness: mode === "blocked" || mode === "grouped"
+          readiness: mode === "blocked" || mode === "grouped" ||
+              mode === "blockedHost"
             ? "blocked"
             : "eligible",
           observedAt: "2026-01-02T10:05:00.000Z",
@@ -957,6 +1013,100 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         updatedAt: STAMP,
         version: 1,
       })),
+  );
+  const stored = initialHosts(options.checkHosts);
+  let staleOnce = options.hostsWrite === "stale";
+  const hostsBody = () => ({
+    repositoryId: REPOSITORY_ID,
+    version: stored.version,
+    hosts: [...stored.hosts].sort().map((host) => ({
+      host,
+      source: host in DEFAULT_HOSTS ? "default" : "added",
+      foundIn: DEFAULT_HOSTS[host] ?? null,
+      addedByName: host in DEFAULT_HOSTS ? null : "Ada Lovelace",
+      addedAt: host in DEFAULT_HOSTS ? null : HOST_ADDED_AT,
+    })).sort((a, b) =>
+      Number(a.source === "added") - Number(b.source === "added")
+    ),
+    removedDefaults: stored.version === 1
+      ? []
+      : Object.keys(DEFAULT_HOSTS).filter((host) =>
+        !stored.hosts.includes(host)
+      ),
+    defaultsReadable: stored.defaultsReadable,
+    updatedAt: stored.version === 1 ? null : HOST_ADDED_AT,
+  });
+  const hostsProblem = (
+    status: number,
+    code: string,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    status,
+    contentType: "application/problem+json",
+    body: JSON.stringify({
+      type: "https://bakery.example/problems/test",
+      title: "Problem",
+      detail: "Problem.",
+      status,
+      code,
+      retryable: status >= 500,
+      requestId: crypto.randomUUID(),
+      traceId: crypto.randomUUID(),
+      ...extra,
+    }),
+  });
+  await page.route(
+    (url) => url.pathname === `/v1/repositories/${REPOSITORY_ID}/check-hosts`,
+    (route) => {
+      const request = route.request();
+      if (request.method() === "GET") {
+        seen.hostReads += 1;
+        return options.checkHosts === "offline"
+          ? route.abort("internetdisconnected")
+          : options.checkHosts === "error"
+          ? route.fulfill(hostsProblem(500, "INTERNAL"))
+          : route.fulfill(json(hostsBody()));
+      }
+      const body = request.postDataJSON() as { hosts: string[] };
+      seen.hostWrites.push({
+        hosts: body.hosts,
+        ifMatch: request.headers()["if-match"] ?? null,
+        key: request.headers()["idempotency-key"] ?? null,
+      });
+      if (options.hostsWrite === "down") {
+        return route.fulfill(hostsProblem(500, "INTERNAL"));
+      }
+      if (options.hostsWrite === "forbidden") {
+        return route.fulfill(hostsProblem(403, "FORBIDDEN"));
+      }
+      if (options.hostsWrite === "archived") {
+        return route.fulfill(
+          hostsProblem(409, "STATE_CONFLICT", {
+            reason: "repository_archived",
+          }),
+        );
+      }
+      if (staleOnce) {
+        staleOnce = false;
+        stored.version += 1;
+        stored.hosts = [...stored.hosts, "other.example.com"];
+        return route.fulfill(hostsProblem(412, "PRECONDITION_FAILED"));
+      }
+      if (options.hostsWrite === "invalid") {
+        return route.fulfill(
+          hostsProblem(422, "UNPROCESSABLE", {
+            issues: [{
+              path: `/hosts/${body.hosts.length - 1}`,
+              code: "check_host_invalid",
+              message: "Refused.",
+            }],
+          }),
+        );
+      }
+      stored.version += 1;
+      stored.hosts = body.hosts;
+      return route.fulfill(json(hostsBody()));
+    },
   );
   return { seen, state, profiles };
 }

@@ -42,6 +42,8 @@ import {
   sourcePackageFiles,
 } from "./check-host-rules.ts";
 import { recordCheckHostDefaults } from "./check-hosts.ts";
+import { detectPreviewCommandDefault } from "./preview-command-rules.ts";
+import { recordPreviewCommandDefault } from "./preview-command.ts";
 
 type LockedRepository = {
   id: string;
@@ -305,16 +307,21 @@ async function onboardRepository(
       registryFiles,
     );
   if (branch === undefined) {
+    const packageFiles = sourcePackageFiles({
+      entries: envelope.entries,
+      skipped: envelope.source.skipped.entries,
+    }, registryFiles);
     await recordCheckHostDefaults(
       transaction,
       organizationId,
       repositoryId,
-      detectCheckHostDefaults(
-        sourcePackageFiles({
-          entries: envelope.entries,
-          skipped: envelope.source.skipped.entries,
-        }, registryFiles),
-      ),
+      detectCheckHostDefaults(packageFiles),
+    );
+    await recordPreviewCommandDefault(
+      transaction,
+      organizationId,
+      repositoryId,
+      detectPreviewCommandDefault(packageFiles),
     );
   }
   const observedConfig = deriveObservedConfig(

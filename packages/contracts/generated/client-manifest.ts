@@ -374,6 +374,56 @@ export const clientManifest = {
     {
       "group": "Projects",
       "method": "GET",
+      "path": "/v1/repositories/{id}/preview-command",
+      "action": "repositoryPreviewCommand.get",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "IdPath",
+      "output": "RepositoryPreviewCommand",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "PUT",
+      "path": "/v1/repositories/{id}/preview-command",
+      "action": "repositoryPreviewCommand.put",
+      "access": "Admin",
+      "permission": "repository:manage",
+      "input": "RepositoryPreviewCommandPut",
+      "output": "RepositoryPreviewCommand",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version (1 before the first save)",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "GET",
       "path": "/v1/applications/{applicationId}/roles",
       "action": "projects.roles.list",
       "access": "Developer",
@@ -9805,6 +9855,29 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Conversation",
+      "method": "POST",
+      "path": "/v1/notifications/read-many",
+      "action": "notifications.setReadMany",
+      "access": "Current member",
+      "permission": "notification:write",
+      "input": "NotificationReadMany",
+      "output": "NotificationReadManyResult",
+      "event": "notifications.inbox_changed",
+      "mcp": "bakery_notifications_setReadMany",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Artifacts",
       "method": "GET",
       "path": "/v1/artifacts/{id}/comments",
@@ -12314,7 +12387,7 @@ export const clientManifest = {
       "action": "storageFolderEntries.list",
       "access": "Developer",
       "permission": "artifactVersion:read",
-      "input": "CursorQuery",
+      "input": "StorageFolderEntriesQuery",
       "output": "Page<StorageFolderItem>",
       "event": "",
       "mcp": "",
@@ -19578,6 +19651,43 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Generic keyset-pagination input reused by every plain list operation (applications, repositories, tasks, runs, workflows, agents, skills, and more); rejects page/offset-style parameters and binds its cursor to the specific operation, principal, and scope that issued it."
     },
+    "StorageFolderEntriesQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "description": "Opaque continuation token from a prior page of this folder listing in the same order; rejected if replayed against another folder, another order, another principal or another operation. StorageFolderEntriesQuery.cursor must contain at most 512 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 512
+        },
+        "limit": {
+          "description": "Maximum entries returned per page; defaults to 25 and cannot exceed 100. StorageFolderEntriesQuery.limit must be at least 1. StorageFolderEntriesQuery.limit must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "sort": {
+          "description": "What to order by inside the folders-first and files-next groups: name (the default), size (a folder by its total, folders still being counted last) or modified (when the entry or its current version last changed).",
+          "type": "string",
+          "enum": [
+            "name",
+            "size",
+            "modified"
+          ]
+        },
+        "direction": {
+          "description": "asc (the default) or desc. Folders always stay ahead of files, whichever the direction.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Reads one page of a folder's entries in a chosen order; sort and direction pick the order and the cursor keeps it, so every page follows the same one."
+    },
     "DefinitionUpdate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -22419,6 +22529,8 @@ export const clientManifest = {
             "repositories.update",
             "repositoryCheckHosts.get",
             "repositoryCheckHosts.put",
+            "repositoryPreviewCommand.get",
+            "repositoryPreviewCommand.put",
             "projects.roles.list",
             "projects.roles.create",
             "projects.roles.update",
@@ -22833,6 +22945,7 @@ export const clientManifest = {
             "notifications.setRead",
             "notifications.markAllRead",
             "notifications.undoMarkAllRead",
+            "notifications.setReadMany",
             "artifactComments.listAcrossVersions",
             "organizations.list",
             "organizations.create",
@@ -24022,6 +24135,47 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Replaces the list of hosts a repository's checks may reach. The list is not part of the repository profile, so saving it changes no profile digest; the next check job of the repository receives it."
+    },
+    "RepositoryPreviewCommandPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500,
+              "description": "The one-line command Bakery runs to start the dev server of a task's preview, or null to use the default read from package.json or deno.json. RepositoryPreviewCommandPut.command must contain at most 500 characters."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommandPut.command may be null in this transport value."
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "The local port the dev server listens on, or null to let Bakery find it from the command's output and the ports it opens. RepositoryPreviewCommandPut.port must be at least 1. RepositoryPreviewCommandPut.port must be at most 65535."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommandPut.port may be null in this transport value."
+        }
+      },
+      "required": [
+        "command",
+        "port"
+      ],
+      "additionalProperties": false,
+      "description": "Replaces the command and port that start the preview dev server of a repository. The setting is not part of the repository profile and is not versioned with the working settings, so it applies from the next preview start."
     },
     "RepositoryRoleList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25520,14 +25674,16 @@ export const clientManifest = {
                   "github.pull_request",
                   "github.repository",
                   "skill",
-                  "mcp.connection"
+                  "mcp.connection",
+                  "linear.issue",
+                  "jira.issue"
                 ],
                 "description": "Kind of thing referred to."
               },
               "key": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. TaskReferenceRequest.key must contain at most 200 characters."
+                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. For a Linear issue, its identifier such as ENG-42. For a Jira issue, its key such as PROJ-123. TaskReferenceRequest.key must contain at most 200 characters."
               }
             },
             "required": [
@@ -34486,6 +34642,34 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Snapshot-bounded bulk mark-all-read for the recipient's own inbox: arrivals after the cutoff are deliberately left unread."
     },
+    "NotificationReadMany": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The notifications to change, each one the recipient owns. An id that is not in the recipient's inbox is ignored rather than refused, so one removed row does not fail the rest. Each array item follows this format."
+          },
+          "description": "The notifications to change, each one the recipient owns. An id that is not in the recipient's inbox is ignored rather than refused, so one removed row does not fail the rest. NotificationReadMany.ids must contain at least 1 items. NotificationReadMany.ids must contain at most 100 items."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "True marks every named notification read, false marks them unread again. A notification already in the wanted state is left alone."
+        }
+      },
+      "required": [
+        "ids",
+        "read"
+      ],
+      "additionalProperties": false,
+      "description": "Marks a chosen set of the recipient's own notifications read or unread in one request, as one undoable press."
+    },
     "SessionFeedList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -34557,7 +34741,7 @@ export const clientManifest = {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "The batchId a mark-all-read call returned. Only that press of the authenticated recipient can be undone, once, within 10 minutes."
+          "description": "The batchId a mark-all-read or mark-many call returned. Only that press of the authenticated recipient can be undone, once, within 10 minutes."
         }
       },
       "required": [
@@ -56545,6 +56729,8 @@ export const clientManifest = {
                   "repositories.update",
                   "repositoryCheckHosts.get",
                   "repositoryCheckHosts.put",
+                  "repositoryPreviewCommand.get",
+                  "repositoryPreviewCommand.put",
                   "projects.roles.list",
                   "projects.roles.create",
                   "projects.roles.update",
@@ -56959,6 +57145,7 @@ export const clientManifest = {
                   "notifications.setRead",
                   "notifications.markAllRead",
                   "notifications.undoMarkAllRead",
+                  "notifications.setReadMany",
                   "artifactComments.listAcrossVersions",
                   "organizations.list",
                   "organizations.create",
@@ -84802,6 +84989,8 @@ export const clientManifest = {
             "repositories.update",
             "repositoryCheckHosts.get",
             "repositoryCheckHosts.put",
+            "repositoryPreviewCommand.get",
+            "repositoryPreviewCommand.put",
             "projects.roles.list",
             "projects.roles.create",
             "projects.roles.update",
@@ -85216,6 +85405,7 @@ export const clientManifest = {
             "notifications.setRead",
             "notifications.markAllRead",
             "notifications.undoMarkAllRead",
+            "notifications.setReadMany",
             "artifactComments.listAcrossVersions",
             "organizations.list",
             "organizations.create",
@@ -119002,6 +119192,52 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Outcome of a snapshot-bounded mark-all-read: how many items were marked, how many are still unread, and the resulting revision."
     },
+    "NotificationReadManyResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "changed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many notifications this call actually changed, for the toast's count; rows already in the wanted state are not counted. NotificationReadManyResult.changed must be at least 0."
+        },
+        "unread": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many notifications are unread for the recipient after the call. NotificationReadManyResult.unread must be at least 0."
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The newest inbox revision after the change, so the client can order it against other responses."
+        },
+        "batchId": {
+          "description": "NotificationReadManyResult.batchId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Identifier of this press for notifications.undoMarkAllRead, or null when nothing changed. Undo is accepted for 10 minutes."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "changed",
+        "unread",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "description": "Outcome of marking a chosen set of notifications read or unread: how many changed, how many remain unread, and the undo batch."
+    },
     "SessionFeed": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -119954,7 +120190,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991,
-          "description": "How many items became unread again. NotificationUndoMarkAllReadResult.restored must be at least 0."
+          "description": "How many items went back to the read state they had before the press. NotificationUndoMarkAllReadResult.restored must be at least 0."
         },
         "unread": {
           "type": "integer",
@@ -119975,7 +120211,7 @@ export const clientManifest = {
         "revision"
       ],
       "additionalProperties": false,
-      "description": "Outcome of undoing one mark-all-read press."
+      "description": "Outcome of undoing one mark-all-read or mark-many press."
     },
     "DefinitionPublishGrant": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -130208,6 +130444,36 @@ export const clientManifest = {
                   }
                 },
                 "additionalProperties": false
+              },
+              "totalBytes": {
+                "description": "StorageFolderItem.totalBytes may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.totalBytes must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "fileCount": {
+                "description": "StorageFolderItem.fileCount may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.fileCount must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -131022,6 +131288,36 @@ export const clientManifest = {
                 }
               },
               "additionalProperties": false
+            },
+            "totalBytes": {
+              "description": "StorageFolderItem.totalBytes may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.totalBytes must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "fileCount": {
+              "description": "StorageFolderItem.fileCount may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.fileCount must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -143690,6 +143986,140 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the known public registries (registry.npmjs.org, registry.yarnpkg.com, jsr.io, npm.jsr.io) the repository's package files use; any other registry they declare is never a default and stays blocked until an organization admin adds it. An organization admin edits the list, and the next check job receives it."
     },
+    "RepositoryPreviewCommand": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository the setting belongs to."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Stored version, 1 while no admin has saved the setting; every save must send it as If-Match."
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The command the next preview start runs: the custom command, else the default, else null."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.command may be null in this transport value."
+        },
+        "commandSource": {
+          "type": "string",
+          "enum": [
+            "custom",
+            "default",
+            "none"
+          ],
+          "description": "custom when an admin set the command, default when it comes from the repository files, none when no command is known."
+        },
+        "defaultCommand": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The command read from the repository files, such as pnpm dev, or null when the files have no dev script or could not be read."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.defaultCommand may be null in this transport value."
+        },
+        "defaultSource": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "package.json",
+                "deno.json"
+              ],
+              "description": "The file the default came from, package.json or deno.json, or null when there is no default."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.defaultSource may be null in this transport value."
+        },
+        "defaultReadable": {
+          "type": "boolean",
+          "description": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see."
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "The port an admin set, or null when Bakery finds it automatically."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.port may be null in this transport value."
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When an admin last saved the setting, or null when none has."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.updatedAt may be null in this transport value."
+        },
+        "updatedByName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Display name of the admin who last saved the setting; null when none has or the name is unknown."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.updatedByName may be null in this transport value."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "version",
+        "command",
+        "commandSource",
+        "defaultCommand",
+        "defaultSource",
+        "defaultReadable",
+        "port",
+        "updatedAt",
+        "updatedByName"
+      ],
+      "additionalProperties": false,
+      "description": "The command and port that start the preview dev server of one repository. An organization admin sets a custom command; without one the default read from the repository's package.json or deno.json at its latest default-branch inspection applies, and with neither no command is known. The next preview start reads it."
+    },
     "AgentDefaults": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -144921,7 +145351,9 @@ export const clientManifest = {
                             "github.issue",
                             "github.pull_request",
                             "github.repository",
-                            "mcp.connection"
+                            "mcp.connection",
+                            "linear.issue",
+                            "jira.issue"
                           ],
                           "description": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task."
                         },
@@ -145237,7 +145669,9 @@ export const clientManifest = {
                   "github.pull_request",
                   "github.repository",
                   "skill",
-                  "mcp.connection"
+                  "mcp.connection",
+                  "linear.issue",
+                  "jira.issue"
                 ],
                 "description": "Kind of thing referred to."
               },
