@@ -54,7 +54,12 @@ export function defaultAgentId(
 }
 
 export type DefaultAgentVerdict = Readonly<
-  | { state: "ready"; name: string; model: string; agent: FrozenStepAgent }
+  | {
+    state: "ready";
+    name: string;
+    model: string | null;
+    agent: FrozenStepAgent;
+  }
   | { state: "turned_off" | "cannot_run_model"; name: string; model: null }
 >;
 
@@ -97,7 +102,7 @@ export async function judgeDefaultAgent(
     ) {
       return { state: "cannot_run_model", name, model: null };
     }
-    return { state: "ready", name, model: billing.model, agent };
+    return { state: "ready", name, model: billing?.model ?? null, agent };
   } catch (error) {
     if (
       error instanceof StandardError &&
