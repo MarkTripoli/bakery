@@ -417,18 +417,27 @@ Deno.test("an MCP connection a task refers to is granted to that task only when 
        values ($1, $2, $3, 'Docs', 'streamable_http', '{}'::jsonb, 'https://mcp.example.com/mcp', '{}'::jsonb, '[]'::jsonb, 'rev', true, 1)`,
       [serverId, fixture.organizationId, `s-${serverId.slice(0, 8)}`],
     );
-    const connection = async (label: string, owner: string | null) => {
+    const connection = async (
+      label: string,
+      owner: string | null,
+      status = "enabled",
+    ) => {
       const id = crypto.randomUUID();
       await db.query(
         `insert into bakery.mcp_connections (id, organization_id, server_id, label, config, enabled_capabilities, status, version, owner_principal_id)
-         values ($1, $2, $3, $4, '{}'::jsonb, '[]'::jsonb, 'enabled', 1, $5)`,
-        [id, fixture.organizationId, serverId, label, owner],
+         values ($1, $2, $3, $4, '{}'::jsonb, '[]'::jsonb, $6, 1, $5)`,
+        [id, fixture.organizationId, serverId, label, owner, status],
       );
       return id;
     };
     const mine = await connection("My notes", fixture.developerId!);
     const theirs = await connection("Their notes", fixture.adminId!);
     const shared = await connection("Team docs", null);
+    const paused = await connection(
+      "Paused notes",
+      fixture.developerId!,
+      "disabled",
+    );
     const reference = (key: string) => ({ type: "mcp.connection", key });
 
     const created = await expectBody<{ id: string }>(
@@ -440,6 +449,7 @@ Deno.test("an MCP connection a task refers to is granted to that task only when 
           reference(mine),
           reference(theirs),
           reference(shared),
+          reference(paused),
         ]),
       ),
       201,
@@ -454,6 +464,7 @@ Deno.test("an MCP connection a task refers to is granted to that task only when 
         ["mcp.connection", "read"],
         ["mcp.connection", "not_found"],
         ["mcp.connection", "read"],
+        ["mcp.connection", "unavailable"],
       ],
     );
     const grants = await db.query<
@@ -464,7 +475,8 @@ Deno.test("an MCP connection a task refers to is granted to that task only when 
       [fixture.organizationId, created.id],
     );
     assertEquals(
-      grants.rows.map((row) => [row.connection_id, row.granted_by]),
-      [[mine, fixture.developerId!]],
+      grants.rows.map((row) => row.connection_id).sort(),
+      [mine, paused].sort(),
     );
+    assert(grants.rows.every((row) => row.granted_by === fixture.developerId));
   }));

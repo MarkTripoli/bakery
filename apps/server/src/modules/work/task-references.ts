@@ -490,8 +490,8 @@ async function storeReferences(
         versionId: null,
       });
       if (
-        item.mcp.status === "read" && item.mcp.personal &&
-        item.mcp.ownedByViewer
+        (item.mcp.status === "read" || item.mcp.status === "unavailable") &&
+        item.mcp.personal && item.mcp.ownedByViewer
       ) {
         await grantConnectionToTask(context, taskId, item.mcp.connectionId);
       }
