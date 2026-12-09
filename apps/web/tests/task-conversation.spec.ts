@@ -2655,15 +2655,15 @@ test("Plan first creates the task with a human-approved plan stage and starts no
   await page.getByRole("combobox", { name: /^Repository/ }).selectOption(
     repositoryId,
   );
-  await page.getByRole("textbox", { name: /^Title/ }).fill("Plan this");
-  await page.getByRole("textbox", { name: /^Description/ }).fill("Describe it");
-  await page.getByRole("checkbox", { name: "Plan first" }).check({
-    force: true,
-  });
-  await expect(page.getByRole("radio", { name: /Fixed coding/ })).toHaveCount(
+  await page.getByRole("textbox", { name: "What should the agent do?" }).fill(
+    "Plan this\n\nDescribe it",
+  );
+  await page.getByText("More options").click();
+  await page.getByRole("switch", { name: "Ask for a plan first" }).check();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Create task and plan" }).click();
+  await page.getByRole("button", { name: "Start task", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(created).toHaveLength(1);
   expect(created[0].body).toMatchObject({

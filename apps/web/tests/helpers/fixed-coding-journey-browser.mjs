@@ -86,11 +86,13 @@ async function release(input) {
 async function fillComposer(page, input, title, description) {
   await composer(page).getByRole("combobox", { name: /^Repository/ })
     .selectOption(input.repositoryId);
-  await composer(page).getByRole("combobox", { name: /^Workflow/ })
-    .selectOption({ label: "Fixed coding" });
-  await composer(page).getByRole("textbox", { name: /^Title/ }).fill(title);
-  await composer(page).getByRole("textbox", { name: /^Description/ })
-    .fill(description);
+  await composer(page).getByRole("textbox", {
+    name: "What should the agent do?",
+  }).fill(`${title}\n\n${description}`);
+  const more = composer(page).locator('[data-ui-component="disclosure"]');
+  if (await more.getAttribute("data-state") !== "open") {
+    await more.locator("summary").click();
+  }
   await composer(page).getByRole("textbox", { name: /^Budget limit \(USD\)/ })
     .fill(input.budgetLimitUsd);
 }
@@ -143,7 +145,7 @@ async function submit(page, input) {
   });
   await newTaskFromQueue(page, input, input.title, input.description);
   await composer(page).getByRole("button", {
-    name: "Create task and start run",
+    name: "Start task",
     exact: true,
   })
     .click();

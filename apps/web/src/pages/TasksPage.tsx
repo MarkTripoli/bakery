@@ -102,7 +102,6 @@ import {
   OfflineRead,
 } from "../shell/offline-read.tsx";
 
-/** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
   {
     composing = false,
@@ -128,20 +127,17 @@ export function TasksPage(
 ) {
   const scope = useProtectedScope();
   const scopeRestore = useRestoreOrganizationScope();
-  const phone = useShellViewport() === "phone";
   const scopeKey = `${scope.sessionGeneration}:${scope.organizationId}`;
   const draft = useMemo(
     (): { current: ComposerDraft | null } => ({ current: null }),
     [scopeKey, composing, target?.versionId],
   );
   useEffect(() => () => draft.current?.uploads.close(), [draft]);
-  if (composing && phone) {
-    // Phones get the composer as a full page, not a panel beside the queue.
+  if (composing) {
     return (
       <NewTaskComposer
         key={`${scopeKey}:${target?.versionId}`}
         draft={draft}
-        layout="sheet"
         target={target}
       />
     );
@@ -150,16 +146,6 @@ export function TasksPage(
     ? (
       <Inbox
         key={scopeKey}
-        composer={composing
-          ? (
-            <NewTaskComposer
-              key={target?.versionId}
-              draft={draft}
-              layout="rail"
-              target={target}
-            />
-          )
-          : undefined}
         scopeRestore={scopeRestore}
       />
     )
@@ -258,7 +244,6 @@ function useTaskAge() {
 
 function InboxResults(
   {
-    composer,
     cursors,
     entryKey,
     filters,
@@ -269,7 +254,6 @@ function InboxResults(
     onStatus,
     scopeRestore,
   }: {
-    composer?: ReactNode;
     scopeRestore: OrganizationScopeRestore;
     cursors: readonly (string | undefined)[];
     entryKey: string | undefined;
@@ -467,7 +451,6 @@ function InboxResults(
   return (
     <WorkQueueView
       layout={layout}
-      inspector={state === "forbidden" ? undefined : composer}
       state={state}
       filters={hideFilters ? undefined : filtersContent}
       groups={groups}
@@ -916,10 +899,7 @@ function TaskLiveReads(
 }
 
 function Inbox(
-  { composer, scopeRestore }: {
-    composer?: ReactNode;
-    scopeRestore: OrganizationScopeRestore;
-  },
+  { scopeRestore }: { scopeRestore: OrganizationScopeRestore },
 ) {
   const viewport = useShellViewport();
   const layout = viewport === "phone" ? "sheet" : "rail";
@@ -981,7 +961,6 @@ function Inbox(
   };
   return (
     <InboxResults
-      composer={composer}
       scopeRestore={scopeRestore}
       filters={filters}
       entryKey={entryKey}
@@ -1299,8 +1278,6 @@ export type WorkQueueViewProps = {
   detail?: WorkQueueInspectorDetail;
   filters?: ReactNode;
   groups: readonly WorkQueueGroup[];
-  /** Replaces the selected-task inspector, e.g. with the new-task composer. */
-  inspector?: ReactNode;
   layout: "rail" | "sheet";
   onOpen?: (event: MouseEvent<HTMLAnchorElement>, row: UI.TaskQueueRow) => void;
   onSelect?: (id: string) => void;
@@ -1323,7 +1300,6 @@ export function WorkQueueView(
     detail,
     filters,
     groups,
-    inspector,
     layout,
     onOpen,
     onSelect,
@@ -1351,14 +1327,7 @@ export function WorkQueueView(
       {statusStrip && layout === "rail" && (
         <ShellSlot name="statusStrip">{statusStrip}</ShellSlot>
       )}
-      {layout === "rail" && inspector && (
-        <ShellSlot name="inspector">
-          <UI.InspectorPanel label={t("tasks.composer.heading")}>
-            {inspector}
-          </UI.InspectorPanel>
-        </ShellSlot>
-      )}
-      {layout === "rail" && !inspector && selected && (
+      {layout === "rail" && selected && (
         <ShellSlot name="inspector">
           <UI.InspectorPanel
             label={selected.title}
