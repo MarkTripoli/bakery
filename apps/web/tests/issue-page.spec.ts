@@ -766,13 +766,13 @@ for (
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Start work on #201?");
       await expect(dialog).toContainText(
-        "Bakery creates a task in acme/web. You can follow it in Work.",
+        "Bakery creates a task in acme/web. You can follow it in Tasks.",
       );
       await page.mouse.move(700, 700);
       await shot(page, "issue-start-dialog", [], { windowOnly: true });
       await dialog.getByRole("button", { name: "Start work" }).click();
       await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Open Work" }))
+      await expect(page.getByRole("button", { name: "Open Tasks" }))
         .toBeVisible();
       expect(seen.starts).toEqual([
         { intent: "start", revision: 1, digest: "0".repeat(64) },

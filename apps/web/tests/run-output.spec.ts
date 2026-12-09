@@ -298,7 +298,7 @@ test(
     await gotoRun(page);
     await expect(page.getByText("Saved through sequence 3", { exact: true }))
       .toBeVisible();
-    await expect(page.getByRole("link", { name: "Back to Work" }))
+    await expect(page.getByRole("link", { name: "Back to Tasks" }))
       .toBeVisible();
     await expect(page.getByText("Persisted description", { exact: true }))
       .toBeVisible();

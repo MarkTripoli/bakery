@@ -10,7 +10,6 @@ import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { shot } from "./helpers/real-api.ts";
 import { chevronOffCentre } from "./helpers/chevron.ts";
-import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 registerPageHealth(test);
 
@@ -622,18 +621,11 @@ for (
       await expect(more).toBeFocused();
     });
 
-    test("the main navigation names Projects, and a phone's top bar says so", async ({ page }) => {
+    test("Repositories sits under Settings, and a phone's top bar names it", async ({ page }) => {
       await open(page);
-      await revealShellNavigation(page);
-      await expect(
-        page.getByRole("link", { name: "Repositories", exact: true })
-          .first(),
-      ).toBeVisible();
-      // The disabled "Applications · Soon" item is gone.
       await expect(page.getByText("Applications", { exact: true }))
         .toHaveCount(0);
       if (viewport.name === "phone") {
-        await page.keyboard.press("Escape");
         await expect(
           page.getByRole("banner").getByText("Repositories", { exact: true }),
         ).toBeVisible();
@@ -642,8 +634,8 @@ for (
         ).toHaveCount(0);
       } else {
         await expect(
-          page.getByRole("link", { name: "Repositories", exact: true }).first(),
-        ).toHaveAttribute("aria-current", "page");
+          page.locator('nav.bakery-application-rail a[aria-current="page"]'),
+        ).toHaveText("Settings");
       }
     });
 
