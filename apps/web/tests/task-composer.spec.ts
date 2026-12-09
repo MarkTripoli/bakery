@@ -3568,3 +3568,299 @@ test("the same tag twice stays one chip", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(field.description(page).getByRole("img")).toHaveCount(1);
 });
+
+const issueUrl = "https://github.com/example/web/issues/88";
+const privateUrl = "https://github.com/acme/vault/pull/7";
+const goneUrl = "https://github.com/example/web/issues/404";
+const pullUrl = "https://github.com/example/web/pull/219";
+const apiUrl = "https://github.com/example/api";
+const apiRepositoryId = "00000000-0000-4000-8000-0000000000c5";
+
+const resolveItems: Record<string, Record<string, unknown>> = {
+  [issueUrl]: {
+    status: "resolved",
+    type: "github.issue",
+    key: "example/web#88",
+    label: "Issue #88",
+    href: issueUrl,
+    title: "Dates show in UTC",
+    state: "open",
+    reason: null,
+  },
+  [privateUrl]: {
+    status: "no_access",
+    type: "github.pull_request",
+    key: "acme/vault!7",
+    label: "Pull request #7",
+    href: privateUrl,
+    title: null,
+    state: null,
+    reason: "not_connected",
+  },
+  [pullUrl]: {
+    status: "resolved",
+    type: "github.pull_request",
+    key: "example/web!219",
+    label: "Pull request #219",
+    href: pullUrl,
+    title: "Handle partial refunds",
+    state: "open",
+    reason: null,
+  },
+  [apiUrl]: {
+    status: "resolved",
+    type: "github.repository",
+    key: "example/api",
+    label: "example/api",
+    href: apiUrl,
+    title: null,
+    state: null,
+    reason: null,
+  },
+  [goneUrl]: {
+    status: "not_found",
+    type: "github.issue",
+    key: "example/web#404",
+    label: "Issue #404",
+    href: goneUrl,
+    title: null,
+    state: null,
+    reason: null,
+  },
+};
+
+async function mockResolve(page: Page) {
+  const asked: string[][] = [];
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/v1/references/resolve", async (route) => {
+    const body = route.request().postDataJSON() as { urls: string[] };
+    asked.push(body.urls);
+    await held;
+    return route.fulfill({
+      json: {
+        items: body.urls.map((url) => ({ url, ...resolveItems[url] })),
+      },
+    });
+  });
+  return { asked, release };
+}
+
+async function pasteText(page: Page, text: string) {
+  await page.evaluate((value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", value);
+    globalThis.document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    );
+  }, text);
+}
+
+test("a pasted GitHub link becomes a chip that resolves to its title and is sent as a reference", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, "See " + issueUrl + " now");
+  await expect(
+    editor.getByRole("button", {
+      name: "Looking up github.com/example/web/issues/88",
+    }),
+  ).toBeVisible();
+  await still(page, "composer-link-looking");
+  resolving.release();
+  const chip = editor.getByRole("button", {
+    name: "GitHub issue #88, Dates show in UTC",
+  });
+  await expect(chip).toBeVisible();
+  expect(resolving.asked).toEqual([[issueUrl]]);
+  await expect(
+    page.getByText("Turned the link into a reference."),
+  ).toBeVisible();
+  await still(page, "composer-link-resolved");
+  await chip.click();
+  const card = page.getByRole("dialog", {
+    name: "GitHub issue #88, Dates show in UTC",
+  });
+  await expect(card).toContainText("What the agent gets");
+  await expect(card).toContainText("Open · example/web");
+  await expect(card.getByRole("link", { name: "Open in GitHub" }))
+    .toHaveAttribute(
+      "href",
+      issueUrl,
+    );
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) => ({
+      id: violation.id,
+      targets: violation.nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+  await still(page, "composer-link-card");
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "See [ref:1] now",
+    references: [{ type: "github.issue", key: "example/web#88" }],
+  });
+});
+
+test("a link that cannot be read stays a link and does not block Start task", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, privateUrl + " " + goneUrl);
+  resolving.release();
+  await expect(
+    editor.getByRole("button", {
+      name: "GitHub pull request acme/vault!7, no access",
+    }),
+  ).toBeVisible();
+  await expect(
+    editor.getByRole("button", {
+      name: "GitHub issue example/web#404, not found",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "2 references could not be read. The agent gets only the link.",
+    ),
+  ).toBeVisible();
+  await still(page, "composer-link-problems");
+  await editor.getByRole("button", { name: /no access/ }).click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("No connected GitHub account can see this.");
+  await still(page, "composer-link-card-no-access");
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: privateUrl + " " + goneUrl,
+  });
+  expect(seen.tasks[0].body).not.toHaveProperty("references");
+});
+
+test("Keep as plain link turns the chip back into text and Remove deletes it", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  await startSkillPrompt(page);
+  const editor = field.description(page);
+  resolving.release();
+  await pasteText(page, issueUrl);
+  const chip = editor.getByRole("button", {
+    name: "GitHub issue #88, Dates show in UTC",
+  });
+  await chip.click();
+  await page.getByRole("button", { name: "Keep as plain link" }).click();
+  await expect(chip).toBeHidden();
+  await expect(editor).toContainText(issueUrl);
+  await editor.press("Control+a");
+  await page.keyboard.press("Delete");
+  await pasteText(page, issueUrl);
+  await chip.click();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(chip).toBeHidden();
+  await expect(editor).not.toContainText("github.com");
+});
+
+test("a chip goes after the issue picked with Start from an issue in sent references, so markers match", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  resolving.release();
+  const seen = await mockComposer(page);
+  const issue = ticket({
+    number: 88,
+    title: "Dates show in UTC",
+    body: "Show them in the reader's time zone.",
+  });
+  issue.snapshot.container.displayName = "example/web";
+  await page.route(
+    "**/v1/external-tickets?*",
+    (route) => route.fulfill({ json: { items: [issue], nextCursor: null } }),
+  );
+  await mockSkills(page);
+  await page.goto("/tasks/new");
+  await form(page).getByText("Start from an issue", { exact: true }).click();
+  await form(page).getByRole("button", { name: /^Use this issue: #88/ })
+    .click();
+  await field.description(page).click();
+  await page.keyboard.press("Control+End");
+  await pasteText(page, " " + pullUrl);
+  await expect(
+    field.description(page).getByRole("button", {
+      name: "GitHub pull request #219, Handle partial refunds",
+    }),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Show them in the reader's time zone. [ref:1]",
+    references: [
+      { type: "github.pull_request", key: "example/web!219" },
+      { type: "github.issue", key: "example/web#88" },
+    ],
+  });
+});
+
+test("tagging another repository offers to work in it and sends that repository", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  resolving.release();
+  const apiRepository = {
+    ...repository,
+    id: apiRepositoryId,
+    slug: "api",
+    providerRepoId: "2",
+    name: "api",
+  };
+  const seen = await mockComposer(page, {
+    repositories: [repository, apiRepository],
+  });
+  await mockSkills(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await choose(page, "fixed-coding");
+  await field.description(page).click();
+  await pasteText(page, apiUrl);
+  await expect(
+    page.getByText("You tagged example/api, but the task changes example/web."),
+  ).toBeVisible();
+  await still(page, "composer-link-mismatch");
+  await page.getByRole("button", { name: "Work in example/api" }).click();
+  await expect(field.repository(page)).toHaveValue(apiRepositoryId);
+  await expect(page.getByText("You tagged example/api")).toBeHidden();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    repositoryId: apiRepositoryId,
+    references: [{ type: "github.repository", key: "example/api" }],
+  });
+});
+
+test("when the lookup fails the chip stops spinning and is still sent as a reference", async ({ page }) => {
+  await page.route("**/v1/references/resolve", (route) =>
+    route.fulfill({
+      status: 500,
+      json: { type: "about:blank", title: "Lookup failed", status: 500 },
+    }));
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, issueUrl);
+  const chip = editor.getByRole("button", { name: /^GitHub issue #88/ });
+  await expect(chip).toBeVisible();
+  await expect(chip).toContainText("Issue #88");
+  await chip.click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "GitHub did not answer.",
+  );
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "[ref:1]",
+    references: [{ type: "github.issue", key: "example/web#88" }],
+  });
+});

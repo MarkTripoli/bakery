@@ -95,7 +95,10 @@ import {
   composerPrompt,
   plainPrompt,
   referencesOf,
+  sendable,
 } from "./task-prompt/composer-prompt.tsx";
+import { isUnreadable } from "./task-prompt/link-chips.ts";
+import { useLinkLookup } from "./task-prompt/use-link-lookup.ts";
 import { formatFileSize } from "./file-size.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import {
@@ -346,6 +349,12 @@ export function NewTaskComposer(
     ...attachableSkillsQueryOptions(api, scope),
     enabled: organizationId !== null,
   });
+  useLinkLookup({
+    chips: promptChips,
+    onChips: setPromptChips,
+    organizationId,
+    t,
+  });
   const [tagQuery, setTagQuery] = useState<string | null>(null);
   const settledTagQuery = useDebounced(tagQuery, TAG_SEARCH_SETTLE_MS);
   const onPromptQuery = useCallback<
@@ -385,6 +394,19 @@ export function NewTaskComposer(
   const repository = repositories.data?.items.find((item) =>
     item.id === values.repositoryId
   );
+  const repositoryName = repository === undefined
+    ? ""
+    : `${repository.owner}/${repository.name}`;
+  const taggedElsewhere = repository === undefined ? undefined : promptChips
+    .flatMap((chip) => {
+      if (chip.type !== "github.repository" || isUnreadable(chip)) return [];
+      const other = repositories.data?.items.find((item) =>
+        `${item.owner}/${item.name}`.toLowerCase() === chip.key.toLowerCase()
+      );
+      return other === undefined || other.id === repository.id
+        ? []
+        : [{ key: chip.key, id: other.id }];
+    })[0];
   const singleAgent = offered.find((item) =>
     item.id === SINGLE_AGENT_PRESET_ID
   );
@@ -745,20 +767,21 @@ export function NewTaskComposer(
     const stagePolicy = planning
       ? { plan: "human_approval" }
       : signOff && { plan: "automatic", ...signOff };
+    const sent = sendable(values.description, promptChips);
     const task: TaskCreate = {
       applicationId: repository.applicationId,
       repositoryId: repository.id,
       ...(profileId === null ? {} : { repositoryProfileId: profileId }),
       taskType: values.taskType,
-      title: derivedTitle(plainPrompt(values.description, promptChips)),
-      description: values.description,
+      title: derivedTitle(plainPrompt(sent.description, sent.chips)),
+      description: sent.description,
       ...targetInput,
-      ...(linked === null && promptChips.length === 0 ? {} : {
+      ...(linked === null && sent.chips.length === 0 ? {} : {
         references: [
+          ...referencesOf(sent.chips),
           ...(linked === null
             ? []
             : [{ type: "github.issue" as const, key: linked.key }]),
-          ...referencesOf(promptChips),
         ].filter((reference, at, all) =>
           all.findIndex((other) =>
             other.type === reference.type && other.key === reference.key
@@ -783,23 +806,24 @@ export function NewTaskComposer(
       task,
       run,
       ...(planning
-        ? { brief: plainPrompt(briefOf(task, promptChips), promptChips) }
+        ? { brief: plainPrompt(briefOf(task, sent.chips), sent.chips) }
         : {}),
-      ...(promptChips.length === 0 ? {} : { chips: promptChips }),
+      ...(sent.chips.length === 0 ? {} : { chips: sent.chips }),
     };
   };
 
-  const writingTask = (presetId: RunCreate["presetId"]) =>
-    validBudget(budget)
+  const writingTask = (presetId: RunCreate["presetId"]) => {
+    const sent = sendable(values.description, promptChips);
+    return validBudget(budget)
       ? {
         task: {
           taskType: CONTENT_TASK_TYPE,
-          title: derivedTitle(plainPrompt(values.description, promptChips)),
-          description: values.description,
+          title: derivedTitle(plainPrompt(sent.description, sent.chips)),
+          description: sent.description,
           ...targetInput,
-          ...(promptChips.length === 0
+          ...(sent.chips.length === 0
             ? {}
-            : { references: referencesOf(promptChips) }),
+            : { references: referencesOf(sent.chips) }),
         },
         run: {
           presetId,
@@ -807,9 +831,10 @@ export function NewTaskComposer(
           budgetLimitUsd: budget.trim(),
           ...(mediaConnections.length > 1 ? { mediaConnectionId } : {}),
         },
-        ...(promptChips.length === 0 ? {} : { chips: promptChips }),
+        ...(sent.chips.length === 0 ? {} : { chips: sent.chips }),
       } satisfies ComposerSubmission
       : null;
+  };
 
   const submit = () => {
     if (organizationId === null || intentKey === null) {
@@ -1432,6 +1457,11 @@ export function NewTaskComposer(
           skills: skills.data ?? [],
           chips: promptChips,
           linkedKey: linked?.key ?? null,
+          mismatch: taggedElsewhere === undefined ? null : {
+            tagged: taggedElsewhere.key,
+            working: repositoryName,
+            onSwitch: () => change("repositoryId", taggedElsewhere.id),
+          },
           search: {
             results: tags.data,
             failed: tags.isError,
