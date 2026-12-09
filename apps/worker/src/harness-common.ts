@@ -19,6 +19,7 @@ import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
   type GitKillLimits,
+  hooksOffGitArguments,
   runGitRaw,
 } from "./git-process.ts";
 import {
@@ -674,11 +675,12 @@ export async function runHarnessGit(
     readonly env?: Record<string, string>;
   } = {},
 ): Promise<{ code: number; stdout: Uint8Array; stderr: Uint8Array }> {
+  const executable = options.executable ?? GIT_EXECUTABLE;
   const outcome = await runGitRaw(
     defaultGitSpawn,
-    options.executable ?? GIT_EXECUTABLE,
+    executable,
     cwd,
-    args,
+    hooksOffGitArguments(executable, args),
     options.timeoutMs ?? HARNESS_GIT_TIMEOUT_MS,
     undefined,
     options.limits,
@@ -1382,7 +1384,7 @@ export async function publishHarnessPatch(
   if (staged.code !== 0) {
     return harnessFault(
       options.commitFailureCode,
-      `git add -A failed: ${boundedNativeDiagnostic(staged.stderr)}`,
+      `git add -A failed: ${boundedNativeDiagnostic(staged.stderr, "tail")}`,
       500,
       options.commitFailureRetryable ?? true,
       options.faultTitle,
@@ -1404,7 +1406,9 @@ export async function publishHarnessPatch(
     if (!/nothing to commit|no changes added to commit/i.test(output)) {
       return harnessFault(
         options.commitFailureCode,
-        `git commit failed: ${boundedNativeDiagnostic(committed.stderr)}`,
+        `git commit failed: ${
+          boundedNativeDiagnostic(committed.stderr, "tail")
+        }`,
         500,
         options.commitFailureRetryable ?? true,
         options.faultTitle,

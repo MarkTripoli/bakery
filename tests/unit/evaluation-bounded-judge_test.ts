@@ -283,10 +283,22 @@ test("a judged call carries a usage receipt against the pinned billing policy", 
     occurredAt: "2026-11-20T00:00:00.000Z",
   });
   assert(contractSchemas.UsageReceipt.safeParse(outcome.usage).success);
-  // No billing policy or reservation means nothing to settle, so no receipt.
   const unbilled = await score(transport, false);
   assertEquals(resultOf(unbilled).state, "passed");
-  assertEquals(unbilled.usage, undefined);
+  assertEquals(unbilled.usage, {
+    usageFactId: `evaluation.score:${ATTEMPT}`,
+    providerCallId: SESSION,
+    provider: "unreported",
+    billingAccountId: "unbilled",
+    model: "unreported",
+    billingRoute: "subscription",
+    pricingMetadataSnapshot: "unpriced",
+    inputTokens: "120",
+    outputTokens: "30",
+    measurement: "unknown",
+    occurredAt: "2026-11-20T00:00:00.000Z",
+  });
+  assert(contractSchemas.UsageReceipt.safeParse(unbilled.usage).success);
 });
 
 test("an invalid output schema is an error and makes no call", async () => {

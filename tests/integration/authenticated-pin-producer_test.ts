@@ -16,6 +16,7 @@ import { createClaimsRepository } from "../../packages/persistence/src/claims.ts
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import type { WorkerIdentity } from "../../packages/persistence/src/types.ts";
 import { authRequest } from "../helpers/auth.ts";
+import { enforceSpendLimits } from "../helpers/spend-limits.ts";
 import {
   makeUpload,
   openPublicationTestContext,
@@ -55,6 +56,7 @@ Deno.test("authenticated run admission freezes agent pins and job admission proj
   const context = await openPublicationTestContext({ root });
   const { fixture, organizationId, principalId } = context;
   const database = fixture.pgDatabase;
+  await enforceSpendLimits(database, organizationId);
   const applicationId = crypto.randomUUID();
   const repositoryId = crypto.randomUUID();
   const profileId = crypto.randomUUID();

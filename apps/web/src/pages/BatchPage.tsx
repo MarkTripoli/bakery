@@ -254,7 +254,9 @@ export function BatchPage({ batchId }: { batchId: string }) {
     who,
     when: whenIso === null ? "" : lookups.time(whenIso),
     spent: lookups.money(dollars(batch.spentUsd)),
-    limit: lookups.money(dollars(batch.maxSpendUsd)),
+    limit: batch.maxSpendUsd === null
+      ? ""
+      : lookups.money(dollars(batch.maxSpendUsd)),
     waiting,
     isAdmin: access.data?.role === "admin",
     resumedWithoutAgents,
@@ -635,15 +637,29 @@ export function BatchPage({ batchId }: { batchId: string }) {
             reading.time.limit,
             reading.time.state,
           )}
-          {meterBlock(
-            "spend",
-            translate("batches.meter.spend.label" as never),
-            translate("batches.meter.spend.help" as never),
-            spendText,
-            reading.spend.value,
-            reading.spend.limit,
-            reading.spend.state,
-          )}
+          {batch.maxSpendUsd === null
+            ? (
+              <UI.Stack gap="compact" data-testid="batch-meter-spend">
+                <UI.Text variant="caption">
+                  {translate("batches.meter.spend.label" as never)}
+                </UI.Text>
+                <UI.Text variant="strong">
+                  {lookups.money(reading.spend.value)}
+                </UI.Text>
+                <UI.Text variant="caption">
+                  {translate("batches.meter.spend.noLimit" as never)}
+                </UI.Text>
+              </UI.Stack>
+            )
+            : meterBlock(
+              "spend",
+              translate("batches.meter.spend.label" as never),
+              translate("batches.meter.spend.help" as never),
+              spendText,
+              reading.spend.value,
+              reading.spend.limit,
+              reading.spend.state,
+            )}
         </UI.Inline>
         <UI.Stack gap="compact">
           <UI.Inline gap="compact" variant="between">

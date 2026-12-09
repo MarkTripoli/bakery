@@ -248,6 +248,7 @@ export type AlertList = ClientOutputMap["AlertList"];
 export type AlertListQuery = ClientInputMap["AlertListQuery"];
 export type AgentDefaults = ClientOutputMap["AgentDefaults"];
 export type AgentDefaultsPut = ClientInputMap["AgentDefaultsPut"];
+export type SpendSettings = ClientOutputMap["SpendSettings"];
 export type AgentDefaultChoicePage =
   ClientOutputMap["Page<AgentDefaultChoice>"];
 export type AgentDefaultChoice = AgentDefaultChoicePage["items"][number];
@@ -558,6 +559,8 @@ export type RepositoryCheckHostsResponse =
   ClientOutputMap["RepositoryCheckHosts"];
 export type RepositoryCheckHostEntry =
   RepositoryCheckHostsResponse["hosts"][number];
+export type RepositoryPreviewCommandResponse =
+  ClientOutputMap["RepositoryPreviewCommand"];
 /** The rules in force for one repository, each with where it came from, and what could check them. */
 export type RepositoryEffectiveRulesResponse =
   ClientOutputMap["RepositoryEffectiveRules"];
@@ -2024,6 +2027,12 @@ export type BakeryApiClient = {
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<AgentDefaults>>;
   };
+  readonly spendSettings: {
+    readonly get: (options: {
+      readonly organizationId: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SpendSettings>>;
+  };
   readonly storageSettings: {
     /** `GET /v1/storage/settings`: the organization's storage limits and how much of the quota is used. */
     readonly get: (options: {
@@ -3261,6 +3270,20 @@ export type BakeryApiClient = {
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RepositoryCheckHostsResponse>>;
+  readonly getRepositoryPreviewCommand: (options: {
+    readonly organizationId: string;
+    readonly repositoryId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RepositoryPreviewCommandResponse>>;
+  readonly putRepositoryPreviewCommand: (options: {
+    readonly organizationId: string;
+    readonly repositoryId: string;
+    readonly command: string | null;
+    readonly port: number | null;
+    readonly version: number;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RepositoryPreviewCommandResponse>>;
   readonly createRepositoryProfile: (options: {
     readonly organizationId: string;
     readonly repositoryId: string;
@@ -6268,6 +6291,21 @@ export function createBakeryApiClient({
           return {
             ok: true,
             data: await client.actions["alerts.list"](query ?? {}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    spendSettings: {
+      async get(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "spendSettings.get"
+            ]({}, { signal: options.signal }),
           };
         } catch (error) {
           return failed(error);
@@ -10511,6 +10549,44 @@ export function createBakeryApiClient({
             ...(options.limit === undefined ? {} : { limit: options.limit }),
           },
           { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getRepositoryPreviewCommand(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["repositoryPreviewCommand.get"](
+          { id: options.repositoryId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async putRepositoryPreviewCommand(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["repositoryPreviewCommand.put"](
+          {
+            id: options.repositoryId,
+            command: options.command,
+            port: options.port,
+          },
+          {
+            ifMatch: `"${options.version}"`,
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
         );
         return { ok: true, data };
       } catch (error) {
