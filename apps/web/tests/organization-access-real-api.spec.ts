@@ -69,7 +69,10 @@ async function openAccess(
 ): Promise<void> {
   const remount = async () => {
     if (!new URL(page.url()).pathname.startsWith("/settings")) {
-      await page.getByRole("link", { name: "Settings", exact: true }).click();
+      await page.getByRole("complementary", { name: "Navigation" }).getByRole(
+        "link",
+        { name: "Settings", exact: true },
+      ).click();
     }
     if (new URL(page.url()).pathname === ACCESS_PATH) {
       await page.getByRole("link", { name: "Profile", exact: true }).click();
