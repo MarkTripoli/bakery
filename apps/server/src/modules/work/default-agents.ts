@@ -54,8 +54,8 @@ export function defaultAgentId(
 }
 
 export type DefaultAgentVerdict = Readonly<
-  | { state: "ready"; name: string; agent: FrozenStepAgent }
-  | { state: "turned_off" | "cannot_run_model"; name: string }
+  | { state: "ready"; name: string; model: string; agent: FrozenStepAgent }
+  | { state: "turned_off" | "cannot_run_model"; name: string; model: null }
 >;
 
 export async function judgeDefaultAgent(
@@ -74,9 +74,9 @@ export async function judgeDefaultAgent(
   const row = found.rows[0];
   if (!row) return null;
   const { name } = row;
-  if (!row.enabled) return { state: "turned_off", name };
+  if (!row.enabled) return { state: "turned_off", name, model: null };
   if (row.active_version_id === null) {
-    return { state: "cannot_run_model", name };
+    return { state: "cannot_run_model", name, model: null };
   }
   try {
     const resolved = await resolveAgentVersionSelections(
@@ -95,15 +95,15 @@ export async function judgeDefaultAgent(
         await findTrustedPricingSnapshot(transaction, billing) === null) &&
       await spendLimitsEnforced(transaction, organizationId)
     ) {
-      return { state: "cannot_run_model", name };
+      return { state: "cannot_run_model", name, model: null };
     }
-    return { state: "ready", name, agent };
+    return { state: "ready", name, model: billing.model, agent };
   } catch (error) {
     if (
       error instanceof StandardError &&
       (error.code === "STATE_CONFLICT" || error.code === "UNPROCESSABLE")
     ) {
-      return { state: "cannot_run_model", name };
+      return { state: "cannot_run_model", name, model: null };
     }
     throw error;
   }

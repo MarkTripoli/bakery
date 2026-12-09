@@ -3389,7 +3389,12 @@ export function createBakeryPostgresWorkflowRepository(options: {
             agent?.agentVersionId ?? null,
             canonicalJson(agent?.config ?? {}),
             canonicalJson(
-              stepSkillPins(action, agent?.skillRefs ?? [], row.runSnapshot),
+              stepSkillPins(
+                action,
+                agent?.skillRefs ?? [],
+                row.runSnapshot,
+                row.stepKey,
+              ),
             ),
             JSON.stringify(agent?.config.billing ?? null),
             budgetReservation?.installationReservationId ?? null,

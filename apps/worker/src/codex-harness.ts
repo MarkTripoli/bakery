@@ -87,6 +87,11 @@ import {
   traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
+import {
+  CHECKPOINT_EVERY_MS,
+  checkpointWhile,
+  harnessCheckpoints,
+} from "./harness-checkpoints.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, PreparedSkillContext } from "./types.ts";
 import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
@@ -427,7 +432,22 @@ async function executeCodexHarness(
     }
 
     const errorLines = createCodexErrorLineReader();
-    const run = await runBoundedHarness({
+    const checkpoints = harnessCheckpoints({
+      assignment,
+      repository: worktree,
+      baseSha,
+      publish: options.publishFor(assignment),
+      source: "codex-harness",
+      secrets: async () => [
+        ...(restore.secrets ?? []),
+        ...credentialSecrets,
+        ...await harnessCredentialSecrets(
+          join(dirs.codexHome, CODEX_AUTH_FILE),
+        ),
+      ],
+      signal,
+    });
+    const codexRun = runBoundedHarness({
       executable: codexExecutable,
       cwd: worktree,
       onOutput: (channel, chunk) => {
@@ -462,6 +482,11 @@ async function executeCodexHarness(
         "-",
       ],
     });
+    const run = await checkpointWhile(
+      checkpoints,
+      CHECKPOINT_EVERY_MS,
+      () => codexRun,
+    );
     recordProviderRun({
       provider: "openai",
       inputTokens: null,
