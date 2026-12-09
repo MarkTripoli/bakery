@@ -63598,6 +63598,17 @@ export const clientManifest = {
                 ],
                 "description": "Machine-readable reason for the result, such as verified, exit_nonzero, tool_missing or metadata_missing."
               },
+              "blockedHosts": {
+                "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. CheckRun.blockedHosts must contain at least 1 items. CheckRun.blockedHosts must contain at most 3 items.",
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. Each array item follows this format."
+                }
+              },
               "exitCode": {
                 "anyOf": [
                   {

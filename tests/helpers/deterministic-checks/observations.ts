@@ -36,6 +36,7 @@ export type ObservationFixture = {
   durationMs: number;
   outputDigest: string | null;
   evidence: { artifactId: string; versionId: string; sha256: string } | null;
+  blockedHosts?: string[];
 };
 
 /** A passed command observation; override any field to model another outcome. */
