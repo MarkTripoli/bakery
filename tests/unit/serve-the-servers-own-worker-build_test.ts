@@ -410,3 +410,34 @@ test("the Linux link script carries the build pin into the service state", () =>
     script,
   );
 });
+
+test("the server start script passes the worker build directory through and lets the server read it", async () => {
+  const script = await readFile(
+    new URL("../../apps/server/scripts/run-main.sh", import.meta.url),
+    "utf8",
+  );
+  const allowed = /readonly allowed_names=\(([^)]*)\)/.exec(script)?.[1] ?? "";
+  assert(allowed.split(/\s+/).includes("BAKERY_WORKER_BUILD_DIR"));
+  const readable = /for path_name in ([^;]*); do/.exec(script)?.[1] ?? "";
+  assert(readable.split(/\s+/).includes("BAKERY_WORKER_BUILD_DIR"));
+});
+
+test("the app role may record the worker version and update state a heartbeat reports", async () => {
+  const migration = await readFile(
+    new URL(
+      "../../apps/server/src/modules/work/migrations/bakery/0434_worker_version_and_update.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const grant =
+    /grant update \(([^)]*)\)\s+on bakery\.worker_hosts\s+to bakery_app;/i
+      .exec(migration)?.[1] ?? "";
+  assertEquals(grant.split(",").map((column) => column.trim()).sort(), [
+    "worker_update_at",
+    "worker_update_detail",
+    "worker_update_state",
+    "worker_update_target",
+    "worker_version",
+  ]);
+});

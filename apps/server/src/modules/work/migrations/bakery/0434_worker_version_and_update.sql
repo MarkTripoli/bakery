@@ -17,3 +17,10 @@ alter table bakery.worker_hosts
     check (worker_update_target is null or char_length(worker_update_target) <= 64),
   add constraint worker_hosts_worker_update_detail_length
     check (worker_update_detail is null or char_length(worker_update_detail) <= 200);
+
+grant update (
+    worker_version, worker_update_state, worker_update_target,
+    worker_update_detail, worker_update_at
+  )
+  on bakery.worker_hosts
+  to bakery_app;
