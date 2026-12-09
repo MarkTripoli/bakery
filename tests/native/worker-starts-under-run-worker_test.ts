@@ -144,6 +144,10 @@ Deno.test({
         join(shim, "node"),
         `#!/usr/bin/bash
 args=("$@")
+if [[ "\${args[0]:-}" == -p ]]; then
+  printf '%s\n' "$0"
+  exit 0
+fi
 last=$((\${#args[@]} - 1))
 if [[ "\${args[$last]}" == src/main.ts ]]; then
   args=("\${args[@]:0:last}" ${quoted(child)} ${quoted(JSON.stringify(specs))})

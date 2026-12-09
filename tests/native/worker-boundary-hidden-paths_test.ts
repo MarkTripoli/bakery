@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
   copyFileSync,
   cpSync,
@@ -13,7 +13,12 @@ import {
 import { hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
-import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertNotEquals,
+} from "../helpers/assert.ts";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 
 const workerRoot = new URL("../../apps/worker/", import.meta.url).pathname;
@@ -133,54 +138,82 @@ test("the worker boundary shows the worker a fixed host name, not the host's", (
   }
 });
 
+function nodeUnderHiddenFolder(scratch: string): string {
+  const bin = join(scratch, "node-24", "bin");
+  const modules = join(scratch, "node-24", "lib", "node_modules");
+  mkdirSync(bin, { recursive: true });
+  copyFileSync(process.execPath, join(bin, "node"));
+  cpSync(
+    join(dirname(dirname(process.execPath)), "lib", "node_modules", "corepack"),
+    join(modules, "corepack"),
+    { recursive: true },
+  );
+  symlinkSync(
+    "../lib/node_modules/corepack/dist/corepack.js",
+    join(bin, "corepack"),
+  );
+  mkdirSync(join(modules, "agent"), { recursive: true });
+  writeFileSync(join(modules, "agent", "cli.js"), "#!/usr/bin/env node\n", {
+    mode: 0o755,
+  });
+  symlinkSync("../lib/node_modules/agent/cli.js", join(bin, "claude"));
+  writeFileSync(join(bin, "private-notes"), "not a package tool\n");
+  mkdirSync(join(scratch, "workspace"));
+  symlinkSync(join(scratch, "node-24"), join(scratch, "current"));
+  return bin;
+}
+
+function runInside(
+  scratch: string,
+  bin: string,
+  script: string,
+): SpawnSyncReturns<string> {
+  const argv = plan(
+    scratch,
+    `${join(scratch, "current", "bin")}:/usr/bin:/bin`,
+  );
+  const separator = argv.indexOf("--");
+  assertEquals(argv[separator + 1], join(bin, "node"));
+  const [launcher, ...flags] = argv.slice(0, separator);
+  return spawnSync(launcher!, [...flags, "--", "/bin/sh", "-c", script], {
+    env: { PATH: `${bin}:/usr/bin:/bin` },
+    encoding: "utf8",
+  });
+}
+
 test("a node under a hidden folder still brings its package tools along", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "bakery-node-tools-"));
+  const scratch = mkdtempSync("/tmp/bakery-node-tools-");
   try {
-    const bin = join(scratch, "node-24", "bin");
-    const modules = join(scratch, "node-24", "lib", "node_modules");
-    mkdirSync(bin, { recursive: true });
-    copyFileSync(process.execPath, join(bin, "node"));
-    cpSync(
-      join(
-        dirname(dirname(process.execPath)),
-        "lib",
-        "node_modules",
-        "corepack",
-      ),
-      join(modules, "corepack"),
-      { recursive: true },
-    );
-    symlinkSync(
-      "../lib/node_modules/corepack/dist/corepack.js",
-      join(bin, "corepack"),
-    );
-    mkdirSync(join(modules, "agent"), { recursive: true });
-    writeFileSync(join(modules, "agent", "cli.js"), "#!/usr/bin/env node\n", {
-      mode: 0o755,
-    });
-    symlinkSync("../lib/node_modules/agent/cli.js", join(bin, "claude"));
-    writeFileSync(join(bin, "private-notes"), "not a package tool\n");
-    mkdirSync(join(scratch, "workspace"));
-    symlinkSync(join(scratch, "node-24"), join(scratch, "current"));
-    const searched = `${join(scratch, "current", "bin")}:/usr/bin:/bin`;
-    const argv = plan(scratch, searched);
-    const separator = argv.indexOf("--");
-    assertEquals(argv[separator + 1], join(bin, "node"));
-    const [launcher, ...flags] = argv.slice(0, separator);
-    const run = spawnSync(
-      launcher!,
-      [
-        ...flags,
-        "--",
-        "/bin/sh",
-        "-c",
-        `corepack --version && ${join(bin, "claude")} && test ! -e ${
-          join(bin, "private-notes")
-        }`,
-      ],
-      { env: { PATH: `${bin}:/usr/bin:/bin` }, encoding: "utf8" },
+    const bin = nodeUnderHiddenFolder(scratch);
+    const run = runInside(
+      scratch,
+      bin,
+      `corepack --version && ${join(bin, "claude")} && test ! -e ${
+        join(bin, "private-notes")
+      }`,
     );
     assertEquals(run.status, 0, run.stderr);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("a script that calls pnpm finds it through corepack beside node", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "bakery-nested-pnpm-"));
+  try {
+    const bin = nodeUnderHiddenFolder(scratch);
+    const run = runInside(
+      scratch,
+      bin,
+      "command -v pnpm; corepack --version; pnpm --version 2>&1; true",
+    );
+    assertEquals(run.status, 0, run.stderr);
+    const [found, corepackVersion, ...pnpmOutput] = run.stdout.trim().split(
+      "\n",
+    );
+    assertEquals(found, join(bin, "pnpm"));
+    assertNotEquals(pnpmOutput[0], corepackVersion);
+    assertMatch(pnpmOutput.join("\n"), /pnpm|^\d+\.\d+\.\d+/);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
