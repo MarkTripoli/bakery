@@ -9845,5 +9845,15 @@
   "machines.add.lead": "⟪Run one command on a Linux computer. Bakery installs its worker there and starts it. macOS is not supported yet.⟫",
   "machines.add.once": "⟪Works once, for 10 minutes ({clock} left). The machine needs Node.js 24 or newer and {systems}.⟫",
   "machines.add.release.published": "⟪A computer without the Bakery worker gets version {version}, the newest published release.⟫",
-  "machines.add.release.none": "⟪There is no worker release this command can install right now, so it cannot set up a new computer. It only links one that already has the Bakery worker.⟫"
+  "machines.add.release.none": "⟪There is no worker release this command can install right now, so it cannot set up a new computer. It only links one that already has the Bakery worker.⟫",
+  "machines.about.worker": "⟪Worker⟫",
+  "machines.worker.version": "⟪Worker {version}⟫",
+  "machines.worker.versionUnknown": "⟪Worker version not reported yet⟫",
+  "machines.worker.update.waiting_for_idle": "⟪Waiting for the current run to finish, then updating to {target}⟫",
+  "machines.worker.update.downloading": "⟪Updating to {target}⟫",
+  "machines.worker.update.restarting": "⟪Restarting on {target}⟫",
+  "machines.worker.update.failed": "⟪Update to {target} failed; still on {version}⟫",
+  "machines.worker.update.rolled_back": "⟪{target} would not start; went back to {version}⟫",
+  "machines.worker.update.key_changed": "⟪The server's signing key changed; link this machine again⟫",
+  "machines.worker.update.needs_relink": "⟪This update needs an administrator: run the Add machine command again on this machine⟫"
 }

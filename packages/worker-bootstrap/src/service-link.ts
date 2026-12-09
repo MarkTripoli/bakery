@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../contracts/src/native-runtime-tools.ts";
 import { PAIRING_FILE, type PairingBinding, TOKEN_FILE } from "./pairing.ts";
+import { BUILD_TRUST_FILE } from "./build-trust.ts";
 import {
   environmentFilePath,
   environmentFileText,
@@ -104,6 +105,8 @@ export function linuxLinkScript(
   const target = quoted(root);
   const registration = quoted(join(root, "state", "registration.json"));
   const setAside = quoted(join(root, "state", REGISTRATION_SET_ASIDE));
+  const buildTrustSource = quoted(join(sourceRoot, "state", BUILD_TRUST_FILE));
+  const buildTrustTarget = quoted(join(root, "state", BUILD_TRUST_FILE));
   const hostPattern = repairOf === null
     ? ""
     : quoted(`"workerHostId" *: *"${repairOf}"`);
@@ -143,6 +146,7 @@ export function linuxLinkScript(
     `cp -a ${source}/releases ${source}/current ${
       quoted(join(sourceRoot, PAIRING_FILE))
     } ${quoted(join(sourceRoot, TOKEN_FILE))} ${target}/`,
+    `if [ -f ${buildTrustSource} ]; then install -m 0600 -o ${account} -g ${account} ${buildTrustSource} ${buildTrustTarget}; fi`,
     `chown -R ${account}:${account} ${target}`,
     fileFrom(
       environmentFileText(spec),

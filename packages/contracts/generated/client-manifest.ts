@@ -6428,6 +6428,44 @@ export const clientManifest = {
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/build/manifest.json",
+      "action": "worker.buildManifest",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerBuildManifestBytes",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read; public, cacheable (max-age 60) with an ETag; If-None-Match answers 304; 404 worker_build_unavailable when this server has no worker build",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/build/bakery-worker",
+      "action": "worker.buildFile",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerBuildFileBytes",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read; public, cacheable (max-age 60) with an ETag; If-None-Match answers 304; 404 worker_build_unavailable when this server has no worker build",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/link-code-inspection",
       "action": "worker.inspectLinkCode",
@@ -22529,6 +22567,8 @@ export const clientManifest = {
             "workerEnrollments.replace",
             "worker.inspectEnrollment",
             "worker.linkPackage",
+            "worker.buildManifest",
+            "worker.buildFile",
             "worker.inspectLinkCode",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
@@ -56409,6 +56449,8 @@ export const clientManifest = {
                   "workerEnrollments.replace",
                   "worker.inspectEnrollment",
                   "worker.linkPackage",
+                  "worker.buildManifest",
+                  "worker.buildFile",
                   "worker.inspectLinkCode",
                   "worker.createLinkRequest",
                   "worker.pollLinkRequest",
@@ -58701,6 +58743,104 @@ export const clientManifest = {
                 ],
                 "additionalProperties": false,
                 "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+              },
+              "workerVersion": {
+                "description": "WorkerHost.workerVersion may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "serverWorkerVersion": {
+                "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "workerUpdate": {
+                "description": "WorkerHost.workerUpdate may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "current",
+                          "waiting_for_idle",
+                          "downloading",
+                          "restarting",
+                          "failed",
+                          "rolled_back",
+                          "key_changed",
+                          "needs_relink"
+                        ],
+                        "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                      },
+                      "targetVersion": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Release version the machine is updating to or tried; null when none was named."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                      },
+                      "detail": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Short plain reason the worker gave for a failure; null when none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerHostUpdate.detail may be null in this transport value."
+                      },
+                      "reportedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "Server receipt time of the heartbeat that reported this step."
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "targetVersion",
+                      "detail",
+                      "reportedAt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               },
               "createdAt": {
                 "type": "string",
@@ -84512,6 +84652,8 @@ export const clientManifest = {
             "workerEnrollments.replace",
             "worker.inspectEnrollment",
             "worker.linkPackage",
+            "worker.buildManifest",
+            "worker.buildFile",
             "worker.inspectLinkCode",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
@@ -86504,6 +86646,104 @@ export const clientManifest = {
           ],
           "additionalProperties": false,
           "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+        },
+        "workerVersion": {
+          "description": "WorkerHost.workerVersion may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "serverWorkerVersion": {
+          "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "workerUpdate": {
+          "description": "WorkerHost.workerUpdate may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "waiting_for_idle",
+                    "downloading",
+                    "restarting",
+                    "failed",
+                    "rolled_back",
+                    "key_changed",
+                    "needs_relink"
+                  ],
+                  "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                },
+                "targetVersion": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Release version the machine is updating to or tried; null when none was named."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                },
+                "detail": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Short plain reason the worker gave for a failure; null when none."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerHostUpdate.detail may be null in this transport value."
+                },
+                "reportedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "Server receipt time of the heartbeat that reported this step."
+                }
+              },
+              "required": [
+                "state",
+                "targetVersion",
+                "detail",
+                "reportedAt"
+              ],
+              "additionalProperties": false,
+              "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         },
         "createdAt": {
           "type": "string",
@@ -91785,6 +92025,104 @@ export const clientManifest = {
                   ],
                   "additionalProperties": false,
                   "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+                },
+                "workerVersion": {
+                  "description": "WorkerHost.workerVersion may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                },
+                "serverWorkerVersion": {
+                  "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                },
+                "workerUpdate": {
+                  "description": "WorkerHost.workerUpdate may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "current",
+                            "waiting_for_idle",
+                            "downloading",
+                            "restarting",
+                            "failed",
+                            "rolled_back",
+                            "key_changed",
+                            "needs_relink"
+                          ],
+                          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                        },
+                        "targetVersion": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Release version the machine is updating to or tried; null when none was named."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                        },
+                        "detail": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Short plain reason the worker gave for a failure; null when none."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkerHostUpdate.detail may be null in this transport value."
+                        },
+                        "reportedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                          "description": "Server receipt time of the heartbeat that reported this step."
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "targetVersion",
+                        "detail",
+                        "reportedAt"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
                 },
                 "createdAt": {
                   "type": "string",
@@ -139046,6 +139384,18 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "A machine waiting to be linked, as an Admin sees it: only what the machine said about itself, and the decision once made. Never the device secret or any hash."
+    },
+    "WorkerBuildManifestBytes": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The signed release manifest (application/json) for the worker this server built from its own commit: the release envelope and payload, signed by the deployment's build key, valid 90 days and listing linux-x64 and linux-arm64. Holds code metadata only, never a secret.",
+      "type": "string",
+      "format": "binary"
+    },
+    "WorkerBuildFileBytes": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The worker file (application/octet-stream) this server built from its own commit, the one the signed build manifest names by size and SHA-256. Holds code only, never a credential.",
+      "type": "string",
+      "format": "binary"
     },
     "WorkerLinkPackageBytes": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

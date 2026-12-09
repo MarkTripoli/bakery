@@ -1,0 +1,426 @@
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readlink,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  createWorkerUpdater,
+  KEY_CHANGED_MESSAGE,
+  type ServerWorkerBuild,
+  UPDATE_ROLLED_BACK_FILE,
+  UPDATE_TRIAL_FILE,
+  type WorkerUpdateEnvironment,
+} from "../../apps/worker/src/worker-update.ts";
+import { writeBuildTrust } from "../../packages/worker-bootstrap/src/build-trust.ts";
+
+const OLD = "0.0.0-build.aaaaaaaaaaaa";
+const NEW = "0.0.0-build.bbbbbbbbbbbb";
+const SERVER = "https://bakery.example.test";
+
+type Key = Readonly<{
+  sign: (payload: Buffer) => Buffer;
+  keyId: string;
+  publicKey: string;
+}>;
+
+function makeKey(): Key {
+  const pair = generateKeyPairSync("ed25519");
+  const raw = pair.publicKey.export({ format: "der", type: "spki" })
+    .subarray(12);
+  return {
+    sign: (payload) => sign(null, payload, pair.privateKey),
+    keyId: `build-${
+      createHash("sha256").update(raw).digest("hex").slice(0, 16)
+    }`,
+    publicKey: raw.toString("base64"),
+  };
+}
+
+function signedManifest(key: Key, version: string, file: Uint8Array): string {
+  const entry = {
+    file: "bakery-worker",
+    size: file.byteLength,
+    sha256: createHash("sha256").update(file).digest("hex"),
+  };
+  const issuedAt = new Date(Date.now() - 60_000);
+  const payload = Buffer.from(JSON.stringify({
+    schema: 1,
+    release: version,
+    issuedAt: issuedAt.toISOString(),
+    expiresAt: new Date(issuedAt.getTime() + 86_400_000).toISOString(),
+    protocol: { min: 2, max: 2 },
+    stateFormat: 1,
+    targets: { "linux-x64": entry, "linux-arm64": entry },
+  }));
+  return JSON.stringify({
+    keyId: key.keyId,
+    payload: payload.toString("base64"),
+    signature: key.sign(payload).toString("base64"),
+  });
+}
+
+type Served = {
+  manifest?: string;
+  file?: Uint8Array;
+  status?: number;
+  requests: string[];
+};
+
+function serverFetch(served: Served): typeof fetch {
+  return ((input: URL | RequestInfo, init?: RequestInit) => {
+    const url = new URL(String(input));
+    served.requests.push(url.href);
+    assertEquals(init?.redirect, "manual");
+    if (served.status !== undefined) {
+      return Promise.resolve(
+        new Response(null, {
+          status: served.status,
+          headers: { location: "https://elsewhere.example.test/x" },
+        }),
+      );
+    }
+    if (url.pathname === "/v1/worker/build/manifest.json") {
+      return Promise.resolve(new Response(served.manifest ?? ""));
+    }
+    if (url.pathname === "/v1/worker/build/bakery-worker") {
+      return Promise.resolve(new Response(new Uint8Array(served.file ?? [])));
+    }
+    return Promise.resolve(new Response(null, { status: 404 }));
+  }) as typeof fetch;
+}
+
+type Fixture = Readonly<{
+  root: string;
+  stateDir: string;
+  key: Key;
+  build: ServerWorkerBuild;
+  file: Uint8Array;
+  served: Served;
+  logs: string[];
+  restarts: { begun: number; restarted: number };
+  idle: { value: boolean };
+  selfCheck: { pass: boolean; ran: string[] };
+}>;
+
+async function fixture(): Promise<Fixture> {
+  const root = await mkdtemp(join(tmpdir(), "bakery-self-update-"));
+  const stateDir = join(root, "state");
+  await mkdir(stateDir, { recursive: true });
+  const oldName = `${OLD}-linux-x64`;
+  await mkdir(join(root, "releases", oldName), { recursive: true });
+  await writeFile(join(root, "releases", oldName, "bakery-worker"), "old\n");
+  await writeFile(
+    join(root, "releases", oldName, "release.json"),
+    JSON.stringify({ release: OLD, stateFormat: 1 }),
+  );
+  await symlink(join("releases", oldName), join(root, "current"));
+  const key = makeKey();
+  const file = new TextEncoder().encode("#!/bin/sh\necho new\n");
+  return {
+    root,
+    stateDir,
+    key,
+    build: { version: NEW, keyId: key.keyId, publicKey: key.publicKey },
+    file,
+    served: { manifest: signedManifest(key, NEW, file), file, requests: [] },
+    logs: [],
+    restarts: { begun: 0, restarted: 0 },
+    idle: { value: true },
+    selfCheck: { pass: true, ran: [] },
+  };
+}
+
+function environment(
+  f: Fixture,
+  overrides: Partial<WorkerUpdateEnvironment> = {},
+): WorkerUpdateEnvironment {
+  return {
+    stateDir: f.stateDir,
+    serverUrl: `${SERVER}/`,
+    version: OLD,
+    platform: "linux",
+    arch: "x64",
+    protocol: 2,
+    fetch: serverFetch(f.served),
+    now: () => new Date(),
+    selfCheck: (path) => {
+      f.selfCheck.ran.push(path);
+      return Promise.resolve(f.selfCheck.pass);
+    },
+    log: (line) => f.logs.push(line),
+    ...overrides,
+  };
+}
+
+async function updater(f: Fixture, overrides = {}) {
+  const made = await createWorkerUpdater(environment(f, overrides), {
+    isIdle: () => f.idle.value,
+    beginRestart: () => {
+      f.restarts.begun += 1;
+      return Promise.resolve(f.idle.value);
+    },
+    restart: () => {
+      f.restarts.restarted += 1;
+    },
+  });
+  assert(made !== null);
+  return made;
+}
+
+async function currentTarget(root: string): Promise<string> {
+  return await readlink(join(root, "current"));
+}
+
+async function exists(path: string): Promise<boolean> {
+  return (await lstat(path).catch(() => null)) !== null;
+}
+
+test("a newer server build is verified, self-checked, staged beside the running release, and switched to with a trial record", async () => {
+  const f = await fixture();
+  try {
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report(), { state: "restarting", targetVersion: NEW });
+    assertEquals(await currentTarget(f.root), `releases/${NEW}-linux-x64`);
+    assertEquals(
+      JSON.parse(await readFile(join(f.root, UPDATE_TRIAL_FILE), "utf8")),
+      { from: `${OLD}-linux-x64`, to: `${NEW}-linux-x64`, starts: 0 },
+    );
+    assertEquals(
+      await readFile(
+        join(f.root, "releases", `${NEW}-linux-x64`, "bakery-worker"),
+      ),
+      Buffer.from(f.file),
+    );
+    assertEquals(f.selfCheck.ran, [join(f.root, "candidate", "bakery-worker")]);
+    assertEquals(f.restarts, { begun: 1, restarted: 1 });
+    assert(
+      f.served.requests.every((url) =>
+        url.startsWith(`${SERVER}/v1/worker/build/`)
+      ),
+    );
+    const pin = JSON.parse(
+      await readFile(join(f.stateDir, "build-trust.json"), "utf8"),
+    );
+    assertEquals(pin, {
+      serverOrigin: SERVER,
+      keyId: f.key.keyId,
+      publicKey: f.key.publicKey,
+    });
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a changed signing key keeps the worker on its release with claims open, logs once and reports key_changed", async () => {
+  const f = await fixture();
+  try {
+    const other = makeKey();
+    await writeBuildTrust(f.stateDir, {
+      serverOrigin: SERVER,
+      keyId: other.keyId,
+      publicKey: other.publicKey,
+    });
+    const update = await updater(f);
+    await update.accept(f.build);
+    await update.accept(f.build);
+    assertEquals(update.report().state, "key_changed");
+    assertEquals(update.claimsClosed(), false);
+    assertEquals(f.logs, [KEY_CHANGED_MESSAGE]);
+    assertEquals(f.served.requests, []);
+    assertEquals(await currentTarget(f.root), `releases/${OLD}-linux-x64`);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a pin for another server origin is refused as a changed key", async () => {
+  const f = await fixture();
+  try {
+    await writeBuildTrust(f.stateDir, {
+      serverOrigin: "https://other.example.test",
+      keyId: f.key.keyId,
+      publicKey: f.key.publicKey,
+    });
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report().state, "key_changed");
+    assertEquals(f.served.requests, []);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a manifest signed by a different key fails and keeps the current release", async () => {
+  const f = await fixture();
+  try {
+    f.served.manifest = signedManifest(makeKey(), NEW, f.file);
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report().state, "failed");
+    assertEquals(update.claimsClosed(), false);
+    assertEquals(await currentTarget(f.root), `releases/${OLD}-linux-x64`);
+    assertEquals(await exists(join(f.root, UPDATE_TRIAL_FILE)), false);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a download whose digest differs from the signed one fails and keeps the current release", async () => {
+  const f = await fixture();
+  try {
+    const changed = new Uint8Array(f.file);
+    changed[0] = changed[0] ^ 1;
+    f.served.file = changed;
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report(), {
+      state: "failed",
+      targetVersion: NEW,
+      detail: "The download did not match its signed digest",
+    });
+    assertEquals(f.selfCheck.ran, []);
+    assertEquals(await currentTarget(f.root), `releases/${OLD}-linux-x64`);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a redirect is not followed and the update fails", async () => {
+  const f = await fixture();
+  try {
+    f.served.status = 302;
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report().state, "failed");
+    assertEquals(f.served.requests.length, 1);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a release that fails its self-check is not switched to and is not retried for the same version", async () => {
+  const f = await fixture();
+  try {
+    f.selfCheck.pass = false;
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report(), {
+      state: "failed",
+      targetVersion: NEW,
+      detail: "The new release failed its self-check",
+    });
+    assertEquals(await currentTarget(f.root), `releases/${OLD}-linux-x64`);
+    assertEquals(f.restarts, { begun: 0, restarted: 0 });
+    const requests = f.served.requests.length;
+    await update.accept(f.build);
+    assertEquals(f.served.requests.length, requests);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a running attempt closes claims and waits; nothing is downloaded until the machine is idle", async () => {
+  const f = await fixture();
+  try {
+    f.idle.value = false;
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report(), {
+      state: "waiting_for_idle",
+      targetVersion: NEW,
+    });
+    assertEquals(update.claimsClosed(), true);
+    assertEquals(f.served.requests, []);
+    f.idle.value = true;
+    await update.accept(f.build);
+    assertEquals(update.report().state, "restarting");
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a version the launcher rolled back is reported and not retried while the server still names it", async () => {
+  const f = await fixture();
+  try {
+    await writeFile(
+      join(f.root, UPDATE_ROLLED_BACK_FILE),
+      JSON.stringify({ version: NEW }),
+    );
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report().state, "rolled_back");
+    assertEquals(update.claimsClosed(), false);
+    assertEquals(f.served.requests, []);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("the first accepted heartbeat confirms a trial, and a matching version reports current", async () => {
+  const f = await fixture();
+  try {
+    await writeFile(
+      join(f.root, UPDATE_TRIAL_FILE),
+      JSON.stringify({ from: "x", to: "y", starts: 1 }),
+    );
+    const update = await updater(f);
+    await update.accept({ ...f.build, version: OLD });
+    assertEquals(update.report(), { state: "current" });
+    assertEquals(await exists(join(f.root, UPDATE_TRIAL_FILE)), false);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a build that needs a newer administrator setup keeps the current version and reports needs_relink", async () => {
+  const f = await fixture();
+  try {
+    await writeFile(
+      join(f.root, "root-setup.json"),
+      JSON.stringify({ level: 1 }),
+    );
+    const update = await updater(f);
+    await update.accept({ ...f.build, rootSetup: 2 });
+    assertEquals(update.report().state, "needs_relink");
+    assertEquals(update.claimsClosed(), false);
+    assertEquals(f.served.requests, []);
+    await update.accept({ ...f.build, rootSetup: 1 });
+    assertEquals(update.report().state, "restarting");
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("no updater runs off Linux, with updates turned off, or outside a Bakery-managed root", async () => {
+  const f = await fixture();
+  try {
+    const host = {
+      isIdle: () => true,
+      beginRestart: () => Promise.resolve(true),
+      restart: () => undefined,
+    };
+    assertEquals(
+      await createWorkerUpdater(environment(f, { autoUpdate: "off" }), host),
+      null,
+    );
+    assertEquals(
+      await createWorkerUpdater(environment(f, { platform: "darwin" }), host),
+      null,
+    );
+    await rm(join(f.root, "current"));
+    assertEquals(await createWorkerUpdater(environment(f), host), null);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});

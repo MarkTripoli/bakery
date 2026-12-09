@@ -4,6 +4,7 @@ import { createHeartbeatRepository } from "@bakery/persistence/heartbeat";
 import type { ExecutionRouteOptions, WorkerIdentity } from "./shared.ts";
 import { deliverMaintenance } from "./maintenance-delivery.ts";
 import { readAcpRegistryAgents } from "./agent-releases.ts";
+import { workerBuildLinkInfo } from "./worker-build.ts";
 import {
   assertWorkerSessionPair,
   contractSchemas,
@@ -58,6 +59,7 @@ export async function heartbeat(
     input.workerSessionId,
     input.workerSessionGeneration,
   );
+  const workerBuild = await workerBuildLinkInfo();
   const result = await workerTransaction(
     options.database,
     context.req.raw.headers,
@@ -71,7 +73,10 @@ export async function heartbeat(
         protocolVersion,
         metadata,
         makeResponse: (value: unknown) =>
-          contractSchemas.WorkerHeartbeatResult.parse(value),
+          contractSchemas.WorkerHeartbeatResult.parse({
+            ...(value as Record<string, unknown>),
+            workerBuild,
+          }),
         maintenanceAssignments: (heartbeatTime: Date) =>
           deliverMaintenance(
             transaction,

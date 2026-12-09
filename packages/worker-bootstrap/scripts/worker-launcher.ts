@@ -24,7 +24,11 @@ export type CgroupSource = Readonly<{ membership: string; mount: string }>;
 export type LauncherOptions = Readonly<{
   release?: string;
   cgroup?: CgroupSource;
+  selfCheckModule?: string;
 }>;
+
+export const SELF_CHECK_PASSED_MESSAGE = "Bakery worker self-check passed";
+export const ROLLBACK_AFTER_STARTS = 3;
 
 const HOST_CGROUP: CgroupSource = {
   membership: "/proc/self/cgroup",
@@ -38,6 +42,39 @@ function versionLines(release: string | undefined): string[] {
     ? []
     : [`BAKERY_VERSION=${release}`, "export BAKERY_VERSION"];
 }
+
+const RELEASE_NAME_PATTERN = "[A-Za-z0-9._-]*";
+
+const ROLLBACK_LINES: readonly string[] = [
+  "update_root=",
+  'if [ "${1:-}" != --self-check ]; then',
+  '  update_self=$(readlink -f "$0")',
+  '  case "$update_self" in',
+  '    */releases/*/bakery-worker) update_root=$(dirname "$(dirname "$(dirname "$update_self")")") ;;',
+  "  esac",
+  "fi",
+  'if [ -n "$update_root" ]; then',
+  '  mkdir -p "$update_root/candidate" 2>/dev/null || true',
+  '  if [ ! -e "$update_root/candidate/bakery-worker" ]; then : > "$update_root/candidate/bakery-worker" 2>/dev/null || true; fi',
+  "fi",
+  'trial="$update_root/update-trial.json"',
+  'if [ -n "$update_root" ] && [ -f "$trial" ]; then',
+  `  from=$(sed -n 's/.*"from": *"\\(${RELEASE_NAME_PATTERN}\\)".*/\\1/p' "$trial")`,
+  `  to=$(sed -n 's/.*"to": *"\\(${RELEASE_NAME_PATTERN}\\)".*/\\1/p' "$trial")`,
+  '  starts=$(sed -n \'s/.*"starts": *\\([0-9]\\{1,6\\}\\).*/\\1/p\' "$trial")',
+  "  starts=$((${starts:-0} + 1))",
+  `  if [ "$starts" -ge ${ROLLBACK_AFTER_STARTS} ] && [ -n "$from" ] && [ -f "$update_root/releases/$from/bakery-worker" ]; then`,
+  '    ln -s "releases/$from" "$update_root/.current-rollback-$$"',
+  '    mv -T "$update_root/.current-rollback-$$" "$update_root/current"',
+  `    printf '{"version": "%s"}\\n' "\${to%-linux-*}" > "$update_root/update-rolled-back.json.$$"`,
+  '    mv -f "$update_root/update-rolled-back.json.$$" "$update_root/update-rolled-back.json"',
+  '    rm -f "$trial"',
+  '    exec "$update_root/releases/$from/bakery-worker" "$@"',
+  "  fi",
+  `  printf '{"from": "%s", "to": "%s", "starts": %s}\\n' "$from" "$to" "$starts" > "$trial.$$"`,
+  '  mv -f "$trial.$$" "$trial"',
+  "fi",
+];
 
 const NODE_LINES: readonly string[] = [
   'node="${BAKERY_NODE:-}"',
@@ -122,6 +159,19 @@ const SWEEP_LINES: readonly string[] = [
   '  while IFS= read -r old; do rm -rf "$old" 2>/dev/null || true; done',
 ];
 
+function selfCheckLines(module: string | undefined): string[] {
+  const load = module === undefined ? [] : [
+    `  "$node" --input-type=module -e 'await import(process.argv[1]); process.exit(0)' "$unpacked/${module}" > /dev/null`,
+  ];
+  return [
+    'if [ "${1:-}" = --self-check ]; then',
+    ...load,
+    `  printf '%s\\n' '${SELF_CHECK_PASSED_MESSAGE}'`,
+    "  exit 0",
+    "fi",
+  ];
+}
+
 function cgroupLines(source: CgroupSource): string[] {
   if (!PLAIN_PATH.test(source.membership) || !PLAIN_PATH.test(source.mount)) {
     throw new Error("The control group paths must be plain paths.");
@@ -156,10 +206,12 @@ function header(
     `payload_offset=${offset}`,
     `entry=${entry}`,
     ...versionLines(options.release),
+    ...ROLLBACK_LINES,
     ...NODE_LINES,
     ...TRUST_LINES,
     ...UNPACK_LINES,
     ...SWEEP_LINES,
+    ...selfCheckLines(options.selfCheckModule),
     ...cgroupLines(options.cgroup ?? HOST_CGROUP),
     'BAKERY_NODE="$node"',
     'PATH="$(dirname "$node"):${PATH:-/usr/bin:/bin}"',
@@ -177,6 +229,13 @@ export function launcherFor(
 ): Uint8Array {
   if (!PLAIN_PATH.test(entry) || entry.includes("..")) {
     throw new Error("The launcher entry must be a plain relative path.");
+  }
+  if (
+    options.selfCheckModule !== undefined &&
+    (!PLAIN_PATH.test(options.selfCheckModule) ||
+      options.selfCheckModule.includes(".."))
+  ) {
+    throw new Error("The self-check module must be a plain relative path.");
   }
   if (options.release !== undefined && !isExactRelease(options.release)) {
     throw new Error("The launcher release must be an exact version.");

@@ -88,6 +88,7 @@ import {
 } from "./machine-state.ts";
 import { installState } from "./machine-wizard.ts";
 import { hasSetupSteps, processorLabel } from "./machine-systems.ts";
+import { workerVersionDescription } from "./machine-worker-version.ts";
 import { isUuid } from "@bakery/contracts/contracts";
 import { LoadFailed, useOffline } from "../shell/offline-read.tsx";
 
@@ -957,6 +958,16 @@ export function MachineDetailPage(
                                   "machines.about.slots",
                                 )}
                                 description={String(workerData.slots)}
+                              />
+                              <UI.DescriptionItem
+                                title={message(
+                                  translate,
+                                  "machines.about.worker",
+                                )}
+                                description={workerVersionDescription(
+                                  workerData,
+                                  translate,
+                                )}
                               />
                             </UI.DescriptionList>
                           </UI.SettingsSection>

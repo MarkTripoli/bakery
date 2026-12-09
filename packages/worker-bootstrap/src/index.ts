@@ -99,6 +99,22 @@ export {
   type InstallFromOriginOptions,
   type ReleaseConfig,
 } from "./bootstrap.ts";
+export {
+  installFromServerBuild,
+  type InstallFromServerOptions,
+  SERVER_BUILD_FILE_PATH,
+  SERVER_BUILD_MANIFEST_PATH,
+} from "./bootstrap.ts";
+export {
+  BUILD_TRUST_FILE,
+  type BuildTrust,
+  buildTrustPath,
+  parseBuildTrust,
+  parseServerBuild,
+  readBuildTrust,
+  type ServerBuild,
+  writeBuildTrust,
+} from "./build-trust.ts";
 export { type BootstrapIo, runBootstrap } from "./main.ts";
 export {
   meetsNodeRequirement,

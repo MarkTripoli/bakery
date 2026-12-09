@@ -6473,6 +6473,44 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/build/manifest.json",
+      "action": "worker.buildManifest",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerBuildManifestBytes",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read; public, cacheable (max-age 60) with an ETag; If-None-Match answers 304; 404 worker_build_unavailable when this server has no worker build",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/build/bakery-worker",
+      "action": "worker.buildFile",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerBuildFileBytes",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read; public, cacheable (max-age 60) with an ETag; If-None-Match answers 304; 404 worker_build_unavailable when this server has no worker build",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/link-code-inspection",
       "action": "worker.inspectLinkCode",
@@ -16667,6 +16705,8 @@
     "workerAgents.update",
     "workers.repairEnrollment",
     "worker.linkPackage",
+    "worker.buildManifest",
+    "worker.buildFile",
     "worker.inspectLinkCode",
     "worker.createLinkRequest",
     "worker.pollLinkRequest",
@@ -35393,6 +35433,72 @@
             },
             "403": {
               "description": "Forbidden."
+            },
+            "500": {
+              "description": "Internal server error (INTERNAL)."
+            }
+          }
+        }
+      },
+      "/v1/worker/build/manifest.json": {
+        "get": {
+          "operationId": "worker.buildManifest",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerBuildManifestBytes"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required."
+            },
+            "403": {
+              "description": "Forbidden."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "500": {
+              "description": "Internal server error (INTERNAL)."
+            }
+          }
+        }
+      },
+      "/v1/worker/build/bakery-worker": {
+        "get": {
+          "operationId": "worker.buildFile",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerBuildFileBytes"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required."
+            },
+            "403": {
+              "description": "Forbidden."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "500": {
               "description": "Internal server error (INTERNAL)."
@@ -71058,6 +71164,8 @@
                 "workerEnrollments.replace",
                 "worker.inspectEnrollment",
                 "worker.linkPackage",
+                "worker.buildManifest",
+                "worker.buildFile",
                 "worker.inspectLinkCode",
                 "worker.createLinkRequest",
                 "worker.pollLinkRequest",
@@ -76278,6 +76386,45 @@
                 "maxLength": 65536,
                 "description": "Steering capabilities this worker session's harness adapters advertise, a subset of stream, resume, steer, follow_up and interrupt; omitted or empty means the adapters accept no steering and run controls other than cancel report unsupported. Each array item follows this format."
               }
+            },
+            "workerVersion": {
+              "description": "Release version of the worker process sending this heartbeat, shown on the Machines page and compared with the build this server hands out. WorkerHeartbeat.workerVersion must contain at most 64 characters.",
+              "type": "string",
+              "maxLength": 64
+            },
+            "workerUpdate": {
+              "description": "Where this worker stands in updating itself to the build this server hands out; omitted by workers that do not update themselves.",
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "waiting_for_idle",
+                    "downloading",
+                    "restarting",
+                    "failed",
+                    "rolled_back",
+                    "key_changed",
+                    "needs_relink"
+                  ],
+                  "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+                },
+                "targetVersion": {
+                  "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "detail": {
+                  "description": "Short plain-language reason for a failed or refused update, without paths or secrets. WorkerUpdateReport.detail must contain at most 200 characters.",
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -100910,6 +101057,41 @@
           ],
           "additionalProperties": false,
           "description": "One thing a new task refers to."
+        },
+        "WorkerUpdateReport": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "current",
+                "waiting_for_idle",
+                "downloading",
+                "restarting",
+                "failed",
+                "rolled_back",
+                "key_changed",
+                "needs_relink"
+              ],
+              "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+            },
+            "targetVersion": {
+              "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
+              "type": "string",
+              "maxLength": 64
+            },
+            "detail": {
+              "description": "Short plain-language reason for a failed or refused update, without paths or secrets. WorkerUpdateReport.detail must contain at most 200 characters.",
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false,
+          "description": "A worker's own report of its self-update progress toward the build its Bakery server hands out."
         },
         "applications": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -127720,6 +127902,8 @@
                 "workerEnrollments.replace",
                 "worker.inspectEnrollment",
                 "worker.linkPackage",
+                "worker.buildManifest",
+                "worker.buildFile",
                 "worker.inspectLinkCode",
                 "worker.createLinkRequest",
                 "worker.pollLinkRequest",
@@ -128485,6 +128669,8 @@
                 "workerEnrollments.replace",
                 "worker.inspectEnrollment",
                 "worker.linkPackage",
+                "worker.buildManifest",
+                "worker.buildFile",
                 "worker.inspectLinkCode",
                 "worker.createLinkRequest",
                 "worker.pollLinkRequest",
@@ -129250,6 +129436,8 @@
                 "workerEnrollments.replace",
                 "worker.inspectEnrollment",
                 "worker.linkPackage",
+                "worker.buildManifest",
+                "worker.buildFile",
                 "worker.inspectLinkCode",
                 "worker.createLinkRequest",
                 "worker.pollLinkRequest",
@@ -137006,6 +137194,104 @@
               ],
               "additionalProperties": false,
               "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+            },
+            "workerVersion": {
+              "description": "WorkerHost.workerVersion may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "serverWorkerVersion": {
+              "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "workerUpdate": {
+              "description": "WorkerHost.workerUpdate may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "current",
+                        "waiting_for_idle",
+                        "downloading",
+                        "restarting",
+                        "failed",
+                        "rolled_back",
+                        "key_changed",
+                        "needs_relink"
+                      ],
+                      "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                    },
+                    "targetVersion": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Release version the machine is updating to or tried; null when none was named."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                    },
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Short plain reason the worker gave for a failure; null when none."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkerHostUpdate.detail may be null in this transport value."
+                    },
+                    "reportedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "Server receipt time of the heartbeat that reported this step."
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "targetVersion",
+                    "detail",
+                    "reportedAt"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             },
             "createdAt": {
               "type": "string",
@@ -178862,6 +179148,8 @@
                       "workerEnrollments.replace",
                       "worker.inspectEnrollment",
                       "worker.linkPackage",
+                      "worker.buildManifest",
+                      "worker.buildFile",
                       "worker.inspectLinkCode",
                       "worker.createLinkRequest",
                       "worker.pollLinkRequest",
@@ -181832,6 +182120,104 @@
                     ],
                     "additionalProperties": false,
                     "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+                  },
+                  "workerVersion": {
+                    "description": "WorkerHost.workerVersion may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
+                  },
+                  "serverWorkerVersion": {
+                    "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
+                  },
+                  "workerUpdate": {
+                    "description": "WorkerHost.workerUpdate may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "current",
+                              "waiting_for_idle",
+                              "downloading",
+                              "restarting",
+                              "failed",
+                              "rolled_back",
+                              "key_changed",
+                              "needs_relink"
+                            ],
+                            "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                          },
+                          "targetVersion": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 65536,
+                                "description": "Release version the machine is updating to or tried; null when none was named."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Null indicates that the value is unavailable."
+                              }
+                            ],
+                            "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                          },
+                          "detail": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 65536,
+                                "description": "Short plain reason the worker gave for a failure; null when none."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Null indicates that the value is unavailable."
+                              }
+                            ],
+                            "description": "WorkerHostUpdate.detail may be null in this transport value."
+                          },
+                          "reportedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "Server receipt time of the heartbeat that reported this step."
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "targetVersion",
+                          "detail",
+                          "reportedAt"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
                   },
                   "createdAt": {
                     "type": "string",
@@ -210529,6 +210915,48 @@
                 "additionalProperties": false,
                 "description": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them. Each array item follows this format."
               }
+            },
+            "workerBuild": {
+              "description": "WorkerHeartbeatResult.workerBuild may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Exact release version of the build, such as 0.0.0-build. followed by 12 hex characters of the commit."
+                    },
+                    "keyId": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Signing key id: build- followed by 16 hex characters of the public key's SHA-256."
+                    },
+                    "publicKey": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Base64 Ed25519 public key that verifies the build manifest signature."
+                    },
+                    "rootSetup": {
+                      "description": "Administrator setup level the build needs on the machine; a machine whose recorded level is lower keeps its version and reports needs_relink instead of updating.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "keyId",
+                    "publicKey"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The worker build this server hands out (version, signing key id and public key), or null when the server has no build; a worker updates itself when its own version differs."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -211792,6 +212220,104 @@
                       ],
                       "additionalProperties": false,
                       "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+                    },
+                    "workerVersion": {
+                      "description": "WorkerHost.workerVersion may be null in this transport value.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "serverWorkerVersion": {
+                      "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "workerUpdate": {
+                      "description": "WorkerHost.workerUpdate may be null in this transport value.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "current",
+                                "waiting_for_idle",
+                                "downloading",
+                                "restarting",
+                                "failed",
+                                "rolled_back",
+                                "key_changed",
+                                "needs_relink"
+                              ],
+                              "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                            },
+                            "targetVersion": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 65536,
+                                  "description": "Release version the machine is updating to or tried; null when none was named."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Null indicates that the value is unavailable."
+                                }
+                              ],
+                              "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                            },
+                            "detail": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 65536,
+                                  "description": "Short plain reason the worker gave for a failure; null when none."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Null indicates that the value is unavailable."
+                                }
+                              ],
+                              "description": "WorkerHostUpdate.detail may be null in this transport value."
+                            },
+                            "reportedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                              "description": "Server receipt time of the heartbeat that reported this step."
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "targetVersion",
+                            "detail",
+                            "reportedAt"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
                     },
                     "createdAt": {
                       "type": "string",
@@ -318402,6 +318928,18 @@
           "additionalProperties": false,
           "description": "A machine waiting to be linked, as an Admin sees it: only what the machine said about itself, and the decision once made. Never the device secret or any hash."
         },
+        "WorkerBuildManifestBytes": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "description": "The signed release manifest (application/json) for the worker this server built from its own commit: the release envelope and payload, signed by the deployment's build key, valid 90 days and listing linux-x64 and linux-arm64. Holds code metadata only, never a secret.",
+          "type": "string",
+          "format": "binary"
+        },
+        "WorkerBuildFileBytes": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "description": "The worker file (application/octet-stream) this server built from its own commit, the one the signed build manifest names by size and SHA-256. Holds code only, never a credential.",
+          "type": "string",
+          "format": "binary"
+        },
         "WorkerLinkPackageBytes": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "description": "The npm tarball (application/gzip) of the one-paste link command, served by the Bakery origin until an npm scope is chosen: a package.json with one bin and the worker bootstrap bundled into one ES module for Node. Holds code only, never a link code or credential; the same commit serves the same bytes.",
@@ -326322,6 +326860,102 @@
           ],
           "additionalProperties": false,
           "description": "Everything a task refers to."
+        },
+        "WorkerBuild": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Exact release version of the build, such as 0.0.0-build. followed by 12 hex characters of the commit."
+            },
+            "keyId": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Signing key id: build- followed by 16 hex characters of the public key's SHA-256."
+            },
+            "publicKey": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Base64 Ed25519 public key that verifies the build manifest signature."
+            },
+            "rootSetup": {
+              "description": "Administrator setup level the build needs on the machine; a machine whose recorded level is lower keeps its version and reports needs_relink instead of updating.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "version",
+            "keyId",
+            "publicKey"
+          ],
+          "additionalProperties": false,
+          "description": "The worker build a Bakery server hands out from its own commit and the deployment key that signs its manifest."
+        },
+        "WorkerHostUpdate": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "current",
+                "waiting_for_idle",
+                "downloading",
+                "restarting",
+                "failed",
+                "rolled_back",
+                "key_changed",
+                "needs_relink"
+              ],
+              "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+            },
+            "targetVersion": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Release version the machine is updating to or tried; null when none was named."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+            },
+            "detail": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Short plain reason the worker gave for a failure; null when none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "WorkerHostUpdate.detail may be null in this transport value."
+            },
+            "reportedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "Server receipt time of the heartbeat that reported this step."
+            }
+          },
+          "required": [
+            "state",
+            "targetVersion",
+            "detail",
+            "reportedAt"
+          ],
+          "additionalProperties": false,
+          "description": "The last self-update step a worker machine reported, kept on its host record for the Machines page."
         },
         "ArtifactOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -336427,6 +337061,8 @@
             "workerEnrollments.replace",
             "worker.inspectEnrollment",
             "worker.linkPackage",
+            "worker.buildManifest",
+            "worker.buildFile",
             "worker.inspectLinkCode",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
@@ -341661,6 +342297,45 @@
             "maxLength": 65536,
             "description": "Steering capabilities this worker session's harness adapters advertise, a subset of stream, resume, steer, follow_up and interrupt; omitted or empty means the adapters accept no steering and run controls other than cancel report unsupported. Each array item follows this format."
           }
+        },
+        "workerVersion": {
+          "description": "Release version of the worker process sending this heartbeat, shown on the Machines page and compared with the build this server hands out. WorkerHeartbeat.workerVersion must contain at most 64 characters.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "workerUpdate": {
+          "description": "Where this worker stands in updating itself to the build this server hands out; omitted by workers that do not update themselves.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "current",
+                "waiting_for_idle",
+                "downloading",
+                "restarting",
+                "failed",
+                "rolled_back",
+                "key_changed",
+                "needs_relink"
+              ],
+              "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+            },
+            "targetVersion": {
+              "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
+              "type": "string",
+              "maxLength": 64
+            },
+            "detail": {
+              "description": "Short plain-language reason for a failed or refused update, without paths or secrets. WorkerUpdateReport.detail must contain at most 200 characters.",
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -366373,6 +367048,41 @@
       ],
       "additionalProperties": false,
       "description": "One thing a new task refers to."
+    },
+    "WorkerUpdateReport": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "current",
+            "waiting_for_idle",
+            "downloading",
+            "restarting",
+            "failed",
+            "rolled_back",
+            "key_changed",
+            "needs_relink"
+          ],
+          "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+        },
+        "targetVersion": {
+          "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "detail": {
+          "description": "Short plain-language reason for a failed or refused update, without paths or secrets. WorkerUpdateReport.detail must contain at most 200 characters.",
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false,
+      "description": "A worker's own report of its self-update progress toward the build its Bakery server hands out."
     },
     "applications": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -393277,6 +393987,8 @@
             "workerEnrollments.replace",
             "worker.inspectEnrollment",
             "worker.linkPackage",
+            "worker.buildManifest",
+            "worker.buildFile",
             "worker.inspectLinkCode",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
@@ -394042,6 +394754,8 @@
             "workerEnrollments.replace",
             "worker.inspectEnrollment",
             "worker.linkPackage",
+            "worker.buildManifest",
+            "worker.buildFile",
             "worker.inspectLinkCode",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
@@ -394807,6 +395521,8 @@
             "workerEnrollments.replace",
             "worker.inspectEnrollment",
             "worker.linkPackage",
+            "worker.buildManifest",
+            "worker.buildFile",
             "worker.inspectLinkCode",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
@@ -402591,6 +403307,104 @@
           ],
           "additionalProperties": false,
           "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+        },
+        "workerVersion": {
+          "description": "WorkerHost.workerVersion may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "serverWorkerVersion": {
+          "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "workerUpdate": {
+          "description": "WorkerHost.workerUpdate may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "waiting_for_idle",
+                    "downloading",
+                    "restarting",
+                    "failed",
+                    "rolled_back",
+                    "key_changed",
+                    "needs_relink"
+                  ],
+                  "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                },
+                "targetVersion": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Release version the machine is updating to or tried; null when none was named."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                },
+                "detail": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Short plain reason the worker gave for a failure; null when none."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerHostUpdate.detail may be null in this transport value."
+                },
+                "reportedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "Server receipt time of the heartbeat that reported this step."
+                }
+              },
+              "required": [
+                "state",
+                "targetVersion",
+                "detail",
+                "reportedAt"
+              ],
+              "additionalProperties": false,
+              "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         },
         "createdAt": {
           "type": "string",
@@ -444569,6 +445383,8 @@
                   "workerEnrollments.replace",
                   "worker.inspectEnrollment",
                   "worker.linkPackage",
+                  "worker.buildManifest",
+                  "worker.buildFile",
                   "worker.inspectLinkCode",
                   "worker.createLinkRequest",
                   "worker.pollLinkRequest",
@@ -447545,6 +448361,104 @@
                 ],
                 "additionalProperties": false,
                 "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+              },
+              "workerVersion": {
+                "description": "WorkerHost.workerVersion may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "serverWorkerVersion": {
+                "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "workerUpdate": {
+                "description": "WorkerHost.workerUpdate may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "current",
+                          "waiting_for_idle",
+                          "downloading",
+                          "restarting",
+                          "failed",
+                          "rolled_back",
+                          "key_changed",
+                          "needs_relink"
+                        ],
+                        "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                      },
+                      "targetVersion": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Release version the machine is updating to or tried; null when none was named."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                      },
+                      "detail": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Short plain reason the worker gave for a failure; null when none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerHostUpdate.detail may be null in this transport value."
+                      },
+                      "reportedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "Server receipt time of the heartbeat that reported this step."
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "targetVersion",
+                      "detail",
+                      "reportedAt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               },
               "createdAt": {
                 "type": "string",
@@ -476294,6 +477208,48 @@
             "additionalProperties": false,
             "description": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them. Each array item follows this format."
           }
+        },
+        "workerBuild": {
+          "description": "WorkerHeartbeatResult.workerBuild may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Exact release version of the build, such as 0.0.0-build. followed by 12 hex characters of the commit."
+                },
+                "keyId": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Signing key id: build- followed by 16 hex characters of the public key's SHA-256."
+                },
+                "publicKey": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Base64 Ed25519 public key that verifies the build manifest signature."
+                },
+                "rootSetup": {
+                  "description": "Administrator setup level the build needs on the machine; a machine whose recorded level is lower keeps its version and reports needs_relink instead of updating.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "version",
+                "keyId",
+                "publicKey"
+              ],
+              "additionalProperties": false,
+              "description": "The worker build this server hands out (version, signing key id and public key), or null when the server has no build; a worker updates itself when its own version differs."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -477563,6 +478519,104 @@
                   ],
                   "additionalProperties": false,
                   "description": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence."
+                },
+                "workerVersion": {
+                  "description": "WorkerHost.workerVersion may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Worker release version the machine last reported in a heartbeat; null before it reports one."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                },
+                "serverWorkerVersion": {
+                  "description": "WorkerHost.serverWorkerVersion may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                },
+                "workerUpdate": {
+                  "description": "WorkerHost.workerUpdate may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "current",
+                            "waiting_for_idle",
+                            "downloading",
+                            "restarting",
+                            "failed",
+                            "rolled_back",
+                            "key_changed",
+                            "needs_relink"
+                          ],
+                          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                        },
+                        "targetVersion": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Release version the machine is updating to or tried; null when none was named."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+                        },
+                        "detail": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Short plain reason the worker gave for a failure; null when none."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkerHostUpdate.detail may be null in this transport value."
+                        },
+                        "reportedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                          "description": "Server receipt time of the heartbeat that reported this step."
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "targetVersion",
+                        "detail",
+                        "reportedAt"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
                 },
                 "createdAt": {
                   "type": "string",
@@ -584287,6 +585341,18 @@
       "additionalProperties": false,
       "description": "A machine waiting to be linked, as an Admin sees it: only what the machine said about itself, and the decision once made. Never the device secret or any hash."
     },
+    "WorkerBuildManifestBytes": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The signed release manifest (application/json) for the worker this server built from its own commit: the release envelope and payload, signed by the deployment's build key, valid 90 days and listing linux-x64 and linux-arm64. Holds code metadata only, never a secret.",
+      "type": "string",
+      "format": "binary"
+    },
+    "WorkerBuildFileBytes": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The worker file (application/octet-stream) this server built from its own commit, the one the signed build manifest names by size and SHA-256. Holds code only, never a credential.",
+      "type": "string",
+      "format": "binary"
+    },
     "WorkerLinkPackageBytes": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "description": "The npm tarball (application/gzip) of the one-paste link command, served by the Bakery origin until an npm scope is chosen: a package.json with one bin and the worker bootstrap bundled into one ES module for Node. Holds code only, never a link code or credential; the same commit serves the same bytes.",
@@ -592223,6 +593289,102 @@
       ],
       "additionalProperties": false,
       "description": "Everything a task refers to."
+    },
+    "WorkerBuild": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Exact release version of the build, such as 0.0.0-build. followed by 12 hex characters of the commit."
+        },
+        "keyId": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Signing key id: build- followed by 16 hex characters of the public key's SHA-256."
+        },
+        "publicKey": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Base64 Ed25519 public key that verifies the build manifest signature."
+        },
+        "rootSetup": {
+          "description": "Administrator setup level the build needs on the machine; a machine whose recorded level is lower keeps its version and reports needs_relink instead of updating.",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "version",
+        "keyId",
+        "publicKey"
+      ],
+      "additionalProperties": false,
+      "description": "The worker build a Bakery server hands out from its own commit and the deployment key that signs its manifest."
+    },
+    "WorkerHostUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "current",
+            "waiting_for_idle",
+            "downloading",
+            "restarting",
+            "failed",
+            "rolled_back",
+            "key_changed",
+            "needs_relink"
+          ],
+          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+        },
+        "targetVersion": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Release version the machine is updating to or tried; null when none was named."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerHostUpdate.targetVersion may be null in this transport value."
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Short plain reason the worker gave for a failure; null when none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerHostUpdate.detail may be null in this transport value."
+        },
+        "reportedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "Server receipt time of the heartbeat that reported this step."
+        }
+      },
+      "required": [
+        "state",
+        "targetVersion",
+        "detail",
+        "reportedAt"
+      ],
+      "additionalProperties": false,
+      "description": "The last self-update step a worker machine reported, kept on its host record for the Machines page."
     },
     "ArtifactOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

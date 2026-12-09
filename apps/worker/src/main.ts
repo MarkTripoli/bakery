@@ -15,8 +15,10 @@ import { agentUpdateAdapters } from "./agent-maintenance.ts";
 import {
   type AttemptProof,
   attemptProofOf,
+  WORKER_PROTOCOL_VERSION,
   WorkerApiClient,
 } from "./client.ts";
+import { createWorkerUpdater, runSelfCheck } from "./worker-update.ts";
 import {
   disabledMonitoring,
   initializeNodeMonitoring,
@@ -124,8 +126,9 @@ function nativeEvalArgs(body: string): string[] {
 
 export async function main(
   options: WorkerMainOptions = {},
-): Promise<{ restartForAgentChange: boolean }> {
+): Promise<{ restartForAgentChange: boolean; restartForUpdate: boolean }> {
   let restartForAgentChange;
+  let restartForUpdate;
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);
@@ -636,9 +639,27 @@ export async function main(
         await client.reportMaintenance(operationId, body, idempotencyKey);
       },
     });
+    const workerUpdate = await createWorkerUpdater({
+      stateDir: config.stateDir,
+      serverUrl: config.serverUrl,
+      version: config.version,
+      platform: process.platform,
+      arch: process.arch,
+      autoUpdate: optionalEnvironmentValue("BAKERY_WORKER_AUTO_UPDATE"),
+      protocol: WORKER_PROTOCOL_VERSION,
+      fetch: (input, init) => fetch(input, init),
+      now: () => new Date(),
+      selfCheck: runSelfCheck,
+      log: (line) => console.warn(line),
+    }, {
+      isIdle: () => supervisor.isIdleForUpdate(),
+      beginRestart: () => supervisor.beginRestartForUpdate(),
+      restart: () => supervisor.restartForUpdate(),
+    });
     const supervisor: WorkerSupervisor = new WorkerSupervisor({
       monitoring: options.monitoring,
       maintenance,
+      workerUpdate,
       agentDetection,
       accountFolders,
       config,
@@ -678,6 +699,7 @@ export async function main(
         throw supervisor.fatalError ?? new Error(supervisor.fatalReason);
       }
       restartForAgentChange = supervisor.restartRequested;
+      restartForUpdate = supervisor.restartForUpdateRequested;
       if (config.shutdownReceiptLaunchId && shutdownSignal === "SIGTERM") {
         shutdownReceiptIdentity = supervisor.shutdownIdentity ?? undefined;
         if (!shutdownReceiptIdentity) {
@@ -709,7 +731,7 @@ export async function main(
       identity: shutdownReceiptIdentity,
     });
   }
-  return { restartForAgentChange };
+  return { restartForAgentChange, restartForUpdate };
 }
 
 function startLocalMcpDiscovery(
@@ -749,6 +771,7 @@ if (import.meta.main) {
   let monitoring = disabledMonitoring;
   let failed = false;
   let restartForAgentChange = false;
+  let restartForUpdate = false;
   try {
     if (!netGuardInstalled()) throw new Error("WORKER_NET_GUARD_MISSING");
     const config = readWorkerConfig();
@@ -757,7 +780,10 @@ if (import.meta.main) {
       "worker",
       config.serverUrl,
     );
-    ({ restartForAgentChange } = await main({ config, monitoring }));
+    ({ restartForAgentChange, restartForUpdate } = await main({
+      config,
+      monitoring,
+    }));
   } catch (error) {
     failed = true;
     monitoring.capture(error);
@@ -774,7 +800,11 @@ if (import.meta.main) {
   }
   if (failed) process.exit(1);
   if (restartForAgentChange) {
-    console.log("worker restarting: installed coding agents changed");
+    console.log(
+      restartForUpdate
+        ? "worker restarting: switching to the Bakery server's worker build"
+        : "worker restarting: installed coding agents changed",
+    );
     process.exit(AGENTS_CHANGED_EXIT_CODE);
   }
 }

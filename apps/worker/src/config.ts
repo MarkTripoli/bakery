@@ -615,6 +615,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FILE",
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FD",
   "BAKERY_WORKER_STATE_DIR",
+  "BAKERY_WORKER_AUTO_UPDATE",
   "BAKERY_WORKER_AGENT_WORKSPACE",
   "BAKERY_WORKER_NAME",
   "BAKERY_WORKER_CAPABILITIES",
@@ -804,6 +805,20 @@ function harnessEgressHosts(
   );
 }
 
+export const SELF_UPDATE_CANDIDATE = "candidate/bakery-worker";
+
+export function selfUpdateRoot(
+  env: Record<string, string | undefined>,
+): string | undefined {
+  if (process.platform !== "linux") return undefined;
+  if (env.BAKERY_WORKER_AUTO_UPDATE?.trim() === "off") return undefined;
+  const explicit = env.BAKERY_WORKER_STATE_DIR?.trim();
+  if (!explicit) return undefined;
+  const stateDir = launchPath(explicit, "BAKERY_WORKER_STATE_DIR");
+  const root = dirname(stateDir);
+  return stateDir.endsWith("/state") && root !== "/" ? root : undefined;
+}
+
 function launchStateDir(env: Record<string, string | undefined>): string {
   return launchPath(
     env.BAKERY_WORKER_STATE_DIR?.trim() || defaultStateDir(env),
@@ -910,10 +925,12 @@ export function readWorkerLaunchPermissions(
       ...parseEgressList(env.BAKERY_WORKER_EGRESS_ALLOW).map(endpointKey),
     ]),
   ];
+  const updateRoot = selfUpdateRoot(env);
   return {
     read: [...readPaths],
     write: [
       stateDir,
+      ...(updateRoot ? [updateRoot] : []),
       ...harnessRepositories,
       ...(nativeCgroupRoot ? [nativeCgroupRoot] : []),
       ...(scriptedHarnessDir
@@ -935,6 +952,7 @@ export function readWorkerLaunchPermissions(
       ...stdio.allowlist.map((digest) =>
         stdioInstalledCopy(stdio.workDir, digest)
       ),
+      ...(updateRoot ? [`${updateRoot}/${SELF_UPDATE_CANDIDATE}`] : []),
     ],
     sys: ["uid"],
     egress,

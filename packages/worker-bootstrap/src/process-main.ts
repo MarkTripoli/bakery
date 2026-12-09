@@ -17,6 +17,7 @@ import {
 import { spawn } from "node:child_process";
 import { hostname, userInfo } from "node:os";
 import { installForLink, type ReleaseConfig } from "./bootstrap.ts";
+import { parseServerBuild, type ServerBuild } from "./build-trust.ts";
 import { runBootstrap } from "./main.ts";
 import { systemProbes } from "./probes.ts";
 import { readRecord } from "./bounded-read.ts";
@@ -40,6 +41,18 @@ async function hostIdIn(path: string): Promise<string | null> {
 async function registeredHostId(root: string): Promise<string | null> {
   return await hostIdIn(join(root, "state", "registration.json")) ??
     await hostIdIn(join(root, "state", REGISTRATION_SET_ASIDE));
+}
+
+async function linkPackageBuild(): Promise<ServerBuild | null> {
+  try {
+    return parseServerBuild(
+      JSON.parse(
+        await readRecord(new URL("../build.json", import.meta.url).pathname),
+      ),
+    );
+  } catch {
+    return null;
+  }
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -165,7 +178,15 @@ export async function main(
         arch: process.arch,
         hostname: hostname(),
       },
-      install: (root) => installForLink({ root, host, fetch, now: new Date() }),
+      install: async (root, server) =>
+        installForLink({
+          root,
+          host,
+          fetch,
+          now: new Date(),
+          server,
+          build: await linkPackageBuild(),
+        }),
       startService: (binding, root, repairOf) =>
         startLinkedService(
           binding,

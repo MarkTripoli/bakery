@@ -47,6 +47,7 @@ import {
 } from "./shared.ts";
 import { linkCodeHash, mintShortCode, withLinkCommand } from "./link-codes.ts";
 import { readWorkerRelease } from "./worker-release.ts";
+import { currentWorkerBuild } from "./worker-build.ts";
 import { hasAsciiControlCharacter } from "../../platform/control-characters.ts";
 import {
   hostHoldsModelKey,
@@ -223,12 +224,18 @@ async function safeWorkerProjection(
     version: number;
     now: Date;
     active_attempt_count: number;
+    worker_version: string | null;
+    worker_update_state: string | null;
+    worker_update_target: string | null;
+    worker_update_detail: string | null;
+    worker_update_at: Date | null;
   }>(
     `select id, organization_id, principal_id, name, os, architecture,
             capabilities, toolchain_versions, slots, status, desired_mode,
             last_heartbeat_at, credential_generation, inventory_revision,
             archived_at, cleanup_state, cleanup_requested_at,
-            cleanup_confirmed_at,
+            cleanup_confirmed_at, worker_version, worker_update_state,
+            worker_update_target, worker_update_detail, worker_update_at,
             created_at, updated_at, version, clock_timestamp() as now,
             (select count(*)::int from bakery.job_attempts attempt
               where attempt.organization_id = host.organization_id
@@ -360,6 +367,16 @@ async function safeWorkerProjection(
         ? iso(host.cleanup_confirmed_at)
         : null,
     },
+    workerVersion: host.worker_version,
+    serverWorkerVersion: (await currentWorkerBuild())?.version ?? null,
+    workerUpdate: host.worker_update_state && host.worker_update_at
+      ? {
+        state: host.worker_update_state,
+        targetVersion: host.worker_update_target,
+        detail: host.worker_update_detail,
+        reportedAt: iso(host.worker_update_at),
+      }
+      : null,
     createdAt: iso(host.created_at),
     updatedAt: iso(host.updated_at),
     version: host.version,
