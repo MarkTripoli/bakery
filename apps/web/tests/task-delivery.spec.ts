@@ -121,6 +121,7 @@ type Check = {
   durationMs?: number | null;
   /** The file version that holds the check's output. */
   evidence?: string | null;
+  blockedHosts?: string[];
 };
 const checkRow = (
   {
@@ -133,6 +134,7 @@ const checkRow = (
     kind = "command",
     durationMs,
     evidence = null,
+    blockedHosts,
   }: Check,
   n: number,
 ) => ({
@@ -155,6 +157,7 @@ const checkRow = (
   mergeMessageDigest: null,
   commitSelectionDigest: null,
   result,
+  ...(blockedHosts === undefined ? {} : { blockedHosts }),
   reason: reason ??
     (result === "passed"
       ? "verified"
@@ -354,6 +357,10 @@ type Scenario = {
   deployments?: ReturnType<typeof deploymentRow>[];
   role?: "admin" | "developer" | "viewer";
   trace?: ReturnType<typeof traceBody>;
+  checkHosts?: string[];
+  repositoryArchived?: boolean;
+  repositoryRead?: "fails" | Promise<void>;
+  checkHostsRead?: "fails" | Promise<void>;
 };
 const traceBody = (over: Record<string, unknown> = {}) => ({
   runId,
@@ -639,6 +646,73 @@ async function mockDelivery(page: Page, scenario: Scenario) {
           capabilities: ["run:write"],
         },
       }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/repositories/${uuid(5)}`,
+    async (route) => {
+      if (scenario.repositoryRead === "fails") {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: problemBody(500, "INTERNAL_ERROR"),
+        });
+      }
+      if (scenario.repositoryRead !== undefined) {
+        await scenario.repositoryRead;
+      }
+      return route.fulfill({
+        json: {
+          id: uuid(5),
+          applicationId: uuid(4),
+          slug: "api-service",
+          integrationConnectionId: uuid(8),
+          providerRepoId: "5001",
+          owner: "acme",
+          name: "api-service",
+          defaultBranch: "main",
+          activeProfileId: null,
+          nextProfileRevision: 1,
+          archivedAt: scenario.repositoryArchived === true
+            ? "2026-01-01T12:00:00.000Z"
+            : null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+        },
+      });
+    },
+  );
+  await page.route(
+    "**/v1/repositories/*/check-hosts",
+    async (route) => {
+      if (scenario.checkHostsRead === "fails") {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: problemBody(500, "INTERNAL_ERROR"),
+        });
+      }
+      if (scenario.checkHostsRead !== undefined) {
+        await scenario.checkHostsRead;
+      }
+      return route.fulfill({
+        headers: { etag: '"1"' },
+        json: {
+          repositoryId: uuid(5),
+          version: 1,
+          hosts: (scenario.checkHosts ?? []).map((host) => ({
+            host,
+            source: "added",
+            foundIn: null,
+            addedByName: "Ada Lovelace",
+            addedAt: "2026-01-01T12:00:00.000Z",
+          })),
+          removedDefaults: [],
+          defaultsReadable: true,
+          updatedAt: "2026-01-01T12:00:00.000Z",
+        },
+      });
+    },
   );
   // The queued merges: none unless the scenario serves some. Read per request,
   // like the attempts, so a test that queues one changes the next read.
@@ -4611,4 +4685,495 @@ for (const [size, scheme] of RULED_STILLS) {
       animations: "disabled",
     });
   });
+}
+
+const BLOCKED_CHECK: Check = {
+  name: "deno check",
+  head: NEW,
+  result: "failed",
+  minute: 1,
+  exitCode: 1,
+  reason: "blocked_host",
+  durationMs: 4_000,
+  evidence: OUTPUT_VERSION,
+};
+const BLOCKED: Scenario = {
+  ...CLEAN,
+  checks: [
+    BLOCKED_CHECK,
+    { name: "lint", head: NEW, result: "passed", minute: 1 },
+  ],
+};
+const BLOCKED_TWO: Scenario = {
+  ...CLEAN,
+  checks: [
+    BLOCKED_CHECK,
+    { ...BLOCKED_CHECK, name: "tests" },
+  ],
+};
+const blockedOn = (
+  hosts: string[],
+  scenario: Partial<Scenario> = {},
+): Scenario => ({
+  ...BLOCKED,
+  ...scenario,
+  checks: [
+    { ...BLOCKED_CHECK, blockedHosts: hosts },
+    { name: "lint", head: NEW, result: "passed", minute: 1 },
+  ],
+});
+const KNOWN = blockedOn(["jsr.io"]);
+const MIXED: Scenario = {
+  ...KNOWN,
+  checks: [
+    { ...BLOCKED_CHECK, blockedHosts: ["jsr.io"] },
+    {
+      name: "tests",
+      head: NEW,
+      result: "failed",
+      minute: 1,
+      exitCode: 1,
+      durationMs: 4_000,
+    },
+  ],
+};
+const NOT_HOST_NAMES = ["*.example.com", "10.0.0.1", "printer.local"];
+
+test.describe("a check that needed a host it may not reach", () => {
+  test("an administrator is given a link that opens repository setup at the hosts card", async ({ page }) => {
+    const section = await openDelivery(page, BLOCKED);
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText(
+      "deno check tried to reach the network and was blocked.",
+    );
+    await expect(now).toContainText(
+      "This repository's checks can only reach the hosts allowed in repository setup.",
+    );
+    const open = now.getByRole("link", { name: "Open repository setup" });
+    await expect(open).toBeVisible();
+    const href = await open.getAttribute("href");
+    expect(href).toContain(`/projects/repositories/${uuid(5)}`);
+    expect(href).toContain("hosts=allow");
+    await expect(
+      now.getByRole("button", { name: "Tell Bakery what to change" }),
+    ).toHaveCount(0);
+  });
+
+  test("an administrator is told which host the check output named and can allow it", async ({ page }) => {
+    const section = await openDelivery(page, KNOWN);
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText("deno check needed jsr.io");
+    await expect(now).toContainText("The check output named jsr.io.");
+    const allow = now.getByRole("link", {
+      name: "Allow jsr.io in repository setup",
+    });
+    await expect(allow).toBeVisible();
+    const href = await allow.getAttribute("href");
+    expect(href).toContain("hosts=allow");
+    expect(href).toContain("host=jsr.io");
+  });
+
+  test("a developer is told which host and to ask an administrator to allow it", async ({ page }) => {
+    const section = await openDelivery(page, { ...KNOWN, role: "developer" });
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText("deno check needed jsr.io");
+    await expect(now).toContainText(
+      "Ask an organization administrator to allow it.",
+    );
+    await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+      0,
+    );
+  });
+
+  test("a host that is allowed by now is said so and the link is not offered for it", async ({ page }) => {
+    const section = await openDelivery(page, {
+      ...KNOWN,
+      checkHosts: ["jsr.io"],
+    });
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText(
+      "jsr.io is allowed now. Run the checks again to use it.",
+    );
+    await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+      0,
+    );
+  });
+
+  for (const name of NOT_HOST_NAMES) {
+    test(`a reported name that is not a public host (${name}) is never shown or offered`, async ({ page }) => {
+      const section = await openDelivery(page, blockedOn([name]));
+      const now = section.getByTestId("delivery-now");
+      await expect(now).toContainText(
+        "deno check tried to reach the network and was blocked.",
+      );
+      await expect(now).not.toContainText(name);
+      const open = now.getByRole("link", { name: "Open repository setup" });
+      await expect(open).toBeVisible();
+      expect(await open.getAttribute("href")).not.toContain("host=");
+    });
+  }
+
+  test("the raw output of the check is behind a disclosure", async ({ page }) => {
+    const section = await openDelivery(page, BLOCKED);
+    const now = section.getByTestId("delivery-now");
+    await now.getByText("Show the check output").click();
+    await expect(now.getByRole("link", { name: "deno check" })).toHaveAttribute(
+      "href",
+      `/files/versions/${OUTPUT_VERSION}`,
+    );
+  });
+
+  test("a developer is told to ask an administrator and is offered no link", async ({ page }) => {
+    const section = await openDelivery(page, { ...BLOCKED, role: "developer" });
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText(
+      "Ask an organization administrator to open repository setup.",
+    );
+    await expect(now.getByRole("link", { name: "Open repository setup" }))
+      .toHaveCount(0);
+    await expect(
+      now.getByRole("button", { name: "Tell Bakery what to change" }),
+    ).toBeVisible();
+    await now.getByText("Show the check output").click();
+    await expect(now.getByRole("link", { name: "deno check" })).toBeVisible();
+  });
+
+  test("another check that failed for a different reason keeps its own headline and gains the blocked host line and link", async ({ page }) => {
+    const section = await openDelivery(page, MIXED);
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText("2 checks did not pass");
+    await expect(now).toContainText("The change stays blocked.");
+    await expect(now).toContainText("It also needed jsr.io, which is blocked.");
+    await expect(now).not.toContainText("deno check needed jsr.io");
+    const allow = now.getByRole("link", {
+      name: "Allow jsr.io in repository setup",
+    });
+    const tell = now.getByRole("button", {
+      name: "Tell Bakery what to change",
+    });
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width: width!, height: height! });
+      await expect(allow).toBeVisible();
+      await expect(allow).toHaveAttribute("data-variant", "button");
+      await expect(tell).toBeVisible();
+      await expect(tell).toHaveAttribute("data-variant", "primary");
+    }
+    expect(await allow.getAttribute("href")).toContain("host=jsr.io");
+  });
+
+  for (
+    const [read, who, role, archived, after] of [
+      ["repositoryRead", "an administrator", "admin", false, null],
+      [
+        "repositoryRead",
+        "an administrator",
+        "admin",
+        true,
+        "This repository is archived",
+      ],
+      [
+        "repositoryRead",
+        "a developer",
+        "developer",
+        false,
+        "Ask an organization administrator",
+      ],
+      [
+        "repositoryRead",
+        "a developer",
+        "developer",
+        true,
+        "This repository is archived",
+      ],
+      ["checkHostsRead", "an administrator", "admin", false, null],
+      [
+        "checkHostsRead",
+        "a developer",
+        "developer",
+        false,
+        "Ask an organization administrator",
+      ],
+    ] as const
+  ) {
+    test(`${who} sees no line about who can change the hosts until the ${read} resolves (${archived ? "archived" : "active"})`, async ({ page }) => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const section = await openDelivery(page, {
+        ...KNOWN,
+        role,
+        repositoryArchived: archived,
+        [read]: held,
+      });
+      const now = section.getByTestId("delivery-now");
+      await expect(now).toContainText("deno check needed jsr.io");
+      await expect(
+        now.getByRole("button", { name: "Tell Bakery what to change" }),
+      ).toBeVisible();
+      await expect(now).not.toContainText("Ask an organization administrator");
+      await expect(now).not.toContainText("This repository is archived");
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+      release();
+      if (after !== null) await expect(now).toContainText(after);
+      else {
+        await expect(now.getByRole("link", { name: /Allow jsr.io/ }))
+          .toBeVisible();
+      }
+      await expect(now).not.toContainText(
+        archived
+          ? "Ask an organization administrator"
+          : "This repository is archived",
+      );
+    });
+  }
+
+  test("an administrator is offered the link when the hosts list cannot be read", async ({ page }) => {
+    const section = await openDelivery(page, {
+      ...KNOWN,
+      checkHostsRead: "fails",
+    });
+    await expect(
+      section.getByTestId("delivery-now").getByRole("link", {
+        name: /Allow jsr.io/,
+      }),
+    ).toBeVisible();
+  });
+
+  test("a developer gets the ask line when the hosts list cannot be read", async ({ page }) => {
+    const section = await openDelivery(page, {
+      ...KNOWN,
+      role: "developer",
+      checkHostsRead: "fails",
+    });
+    await expect(section.getByTestId("delivery-now")).toContainText(
+      "Ask an organization administrator to allow it.",
+    );
+  });
+
+  for (const role of ["admin", "developer"] as const) {
+    test(`${role} gets the plain ask line and no link when the task names no repository`, async ({ page }) => {
+      await mockRun(page);
+      await mockDelivery(page, { ...KNOWN, role });
+      await page.route(
+        `**/v1/tasks/${id}`,
+        (route) => route.fulfill({ json: { ...task, repositoryId: null } }),
+      );
+      await page.goto(`/tasks/${id}`);
+      const now = page.getByTestId("delivery-section").getByTestId(
+        "delivery-now",
+      );
+      await expect(now).toContainText("Ask an organization administrator");
+      await expect(now).toContainText("Tell Bakery what to change");
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+    });
+  }
+
+  for (const role of ["admin", "developer"] as const) {
+    test(`${role} gets the plain ask-an-administrator line and no link when the repository cannot be read`, async ({ page }) => {
+      const section = await openDelivery(page, {
+        ...KNOWN,
+        role,
+        repositoryRead: "fails",
+      });
+      const now = section.getByTestId("delivery-now");
+      await expect(now).toContainText(
+        "Ask an organization administrator to allow it.",
+      );
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+      await expect(
+        now.getByRole("button", { name: "Tell Bakery what to change" }),
+      ).toBeVisible();
+    });
+  }
+
+  for (
+    const [who, role, scenario] of [
+      ["an administrator", "admin", KNOWN],
+      ["a developer", "developer", KNOWN],
+      ["an administrator with a mixed failure", "admin", MIXED],
+      ["a developer with a mixed failure", "developer", MIXED],
+    ] as const
+  ) {
+    test(`${who} on an archived repository is told its hosts cannot be changed and is offered no link`, async ({ page }) => {
+      const section = await openDelivery(page, {
+        ...scenario,
+        role,
+        repositoryArchived: true,
+      });
+      const now = section.getByTestId("delivery-now");
+      await expect(now).toContainText("jsr.io");
+      await expect(now).toContainText(
+        "This repository is archived, so its hosts can't be changed.",
+      );
+      await expect(now).not.toContainText("Ask an organization administrator");
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+      await expect(
+        now.getByRole("link", { name: "Open repository setup" }),
+      ).toHaveCount(0);
+      await expect(
+        now.getByRole("button", { name: "Tell Bakery what to change" }),
+      ).toBeVisible();
+    });
+  }
+
+  test("a developer with a mixed failure is told to ask an administrator and is offered no link", async ({ page }) => {
+    const section = await openDelivery(page, { ...MIXED, role: "developer" });
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText("2 checks did not pass");
+    await expect(now).toContainText("It also needed jsr.io, which is blocked.");
+    await expect(now).toContainText(
+      "Ask an organization administrator to allow it.",
+    );
+    await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      now.getByRole("button", { name: "Tell Bakery what to change" }),
+    ).toBeVisible();
+  });
+
+  test("a mixed failure whose blocked host is allowed by now says so and offers no link", async ({ page }) => {
+    const section = await openDelivery(page, {
+      ...MIXED,
+      checkHosts: ["jsr.io"],
+    });
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText("2 checks did not pass");
+    await expect(now).toContainText(
+      "jsr.io is allowed now. Run the checks again to use it.",
+    );
+    await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+      0,
+    );
+  });
+
+  test("a mixed failure whose blocked check named no host says it also tried the network", async ({ page }) => {
+    const section = await openDelivery(page, {
+      ...MIXED,
+      checks: [BLOCKED_CHECK, MIXED.checks[1]!],
+    });
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText("2 checks did not pass");
+    await expect(now).toContainText(
+      "It also tried to reach the network and was blocked.",
+    );
+    await expect(now.getByRole("link", { name: "Open repository setup" }))
+      .toBeVisible();
+  });
+
+  test("two blocked checks share one headline and one link", async ({ page }) => {
+    const section = await openDelivery(page, BLOCKED_TWO);
+    const now = section.getByTestId("delivery-now");
+    await expect(now).toContainText("2 checks needed hosts that are blocked");
+    await expect(now.getByRole("link", { name: "Open repository setup" }))
+      .toHaveCount(1);
+  });
+});
+
+for (const role of ["admin", "developer"] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: blocked host, ${role}, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await mockRun(page);
+        await stubStillsPage(page);
+        await mockDelivery(page, { ...KNOWN, role });
+        await page.goto(`/tasks/${id}`);
+        await expect(page.getByTestId("delivery-section")).toBeVisible();
+        await expect(page.getByTestId("delivery-now")).toContainText(
+          "deno check needed jsr.io",
+        );
+        await page.setViewportSize({ width, height: TALL[size] });
+        await stillOfSection(
+          page,
+          `failure-${role}-${
+            size === "1440" ? "desktop" : "phone"
+          }-${scheme}.png`,
+        );
+      });
+    }
+  }
+}
+
+for (const [size, width, height] of STILL_SIZES) {
+  test(`still: blocked host with another failure, admin, ${size} light`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    test.setTimeout(laneBudgetMs(90_000));
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width, height });
+    await mockRun(page);
+    await stubStillsPage(page);
+    await mockDelivery(page, MIXED);
+    await page.goto(`/tasks/${id}`);
+    await expect(page.getByTestId("delivery-now")).toContainText(
+      "It also needed jsr.io, which is blocked.",
+    );
+    await page.setViewportSize({ width, height: TALL[size] });
+    await stillOfSection(
+      page,
+      `failure-mixed-admin-${size === "1440" ? "desktop" : "phone"}-light.png`,
+    );
+  });
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const [size, width, height] of STILL_SIZES) {
+    test(`still: blocked host not named, admin, ${size} ${scheme}`, async ({ page }) => {
+      test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+      test.setTimeout(laneBudgetMs(90_000));
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await mockRun(page);
+      await stubStillsPage(page);
+      await mockDelivery(page, BLOCKED);
+      await page.goto(`/tasks/${id}`);
+      await expect(page.getByTestId("delivery-now")).toContainText(
+        "deno check tried to reach the network",
+      );
+      await page.setViewportSize({ width, height: TALL[size] });
+      await stillOfSection(
+        page,
+        `failure-unknown-admin-${
+          size === "1440" ? "desktop" : "phone"
+        }-${scheme}.png`,
+      );
+    });
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const [size, width, height] of STILL_SIZES) {
+    test(`still: blocked host on an archived repository, admin, ${size} ${scheme}`, async ({ page }) => {
+      test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+      test.setTimeout(laneBudgetMs(90_000));
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await mockRun(page);
+      await stubStillsPage(page);
+      await mockDelivery(page, { ...KNOWN, repositoryArchived: true });
+      await page.goto(`/tasks/${id}`);
+      await expect(page.getByTestId("delivery-now")).toContainText(
+        "This repository is archived, so its hosts can't be changed.",
+      );
+      await page.setViewportSize({ width, height: TALL[size] });
+      await stillOfSection(
+        page,
+        `failure-archived-admin-${
+          size === "1440" ? "desktop" : "phone"
+        }-${scheme}.png`,
+      );
+    });
+  }
 }

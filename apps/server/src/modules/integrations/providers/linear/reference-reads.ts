@@ -1,7 +1,7 @@
 import { StandardError } from "@bakery/contracts/http";
 import {
-  type LinearReferenceTarget,
   parseLinearReferenceKey,
+  type TrackerReferenceTarget,
 } from "@bakery/contracts/references";
 import type { SecretsKeyConfig } from "@bakery/config";
 import { boundImplementInstructions as cut } from "@bakery/contracts/workflow-presets";
@@ -13,19 +13,24 @@ import {
 import { spendRateLimitAttempt } from "../../../auth/adapters/rate-limit-postgres.ts";
 import { openInstallationSecret } from "../../../secrets/installation-secrets.ts";
 import type {
-  LinearHandle,
-  LinearIssueHit,
-  LinearReferenceReader,
   ReferenceDetail,
   ReferenceRead,
+  TrackerHandle,
+  TrackerIssueHit,
+  TrackerReader,
 } from "../../../work/reference-reader.ts";
 import { decodeSecretSlots } from "../../provider-credential-port.ts";
+import {
+  boundedText,
+  isTimeout,
+  oneLine,
+  timestampOf,
+} from "../reference-http.ts";
 
 export const LINEAR_REFERENCE_BODY_MAX = 40_000;
 export const LINEAR_REFERENCE_COMMENT_MAX = 4_000;
 export const LINEAR_REFERENCE_COMMENTS = 50;
 const COMMENTS_REQUESTED = LINEAR_REFERENCE_COMMENTS + 1;
-const RESPONSE_MAX_BYTES = 1_000_000;
 const READS_PER_PERSON = { max: 100, windowMs: 5 * 60_000 };
 const SEARCHES_PER_PERSON = { max: 300, windowMs: 5 * 60_000 };
 const LINEAR_GRAPHQL = new URL("https://api.linear.app/graphql");
@@ -114,35 +119,6 @@ type GraphqlResponse = {
   errors?: unknown[];
 };
 
-const CONTROL_OR_BIDI = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
-
-const oneLine = (value: string, max: number) =>
-  cut(value.replace(CONTROL_OR_BIDI, " ").replace(/\s+/g, " ").trim(), max);
-
-const timestampOf = (value: string | undefined) =>
-  value !== undefined && Number.isFinite(Date.parse(value))
-    ? new Date(value).toISOString()
-    : "unknown time";
-
-async function boundedText(response: Response): Promise<string | null> {
-  const declared = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > RESPONSE_MAX_BYTES) return null;
-  if (response.body === null) return "";
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let received = 0;
-  let text = "";
-  for (let part = await reader.read(); !part.done; part = await reader.read()) {
-    received += part.value.byteLength;
-    if (received > RESPONSE_MAX_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    text += decoder.decode(part.value, { stream: true });
-  }
-  return text + decoder.decode();
-}
-
 const nameOf = (value: Named) => value?.name ?? "nobody";
 
 function documentOf(issue: IssueNode, withContent: boolean): string {
@@ -224,9 +200,6 @@ async function accessToken(
   });
 }
 
-const isTimeout = (reason: unknown) =>
-  reason instanceof DOMException && reason.name === "TimeoutError";
-
 function logFailure(reason: string): void {
   console.warn(JSON.stringify({
     event: "references.linear_read_failed",
@@ -244,7 +217,7 @@ function failureOf(error: unknown): ReferenceRead {
 
 export function createLinearReferenceReader(
   dependencies: LinearReferenceReaderDependencies,
-): LinearReferenceReader {
+): TrackerReader {
   const { database, secretsKey } = dependencies;
   const send = dependencies.fetch ?? fetch;
 
@@ -270,6 +243,7 @@ export function createLinearReferenceReader(
       : {
         kind: "readable" as const,
         handle: {
+          provider: "linear" as const,
           organizationId: request.organizationId,
           principalId: request.principalId,
           connectionId: row.id,
@@ -278,12 +252,14 @@ export function createLinearReferenceReader(
   }
 
   async function read(
-    handle: Parameters<LinearReferenceReader["read"]>[0],
-    target: LinearReferenceTarget,
+    handle: TrackerHandle,
+    target: TrackerReferenceTarget,
     detail: ReferenceDetail,
     signal: AbortSignal,
   ): Promise<ReferenceRead> {
-    const parts = parseLinearReferenceKey(target.key);
+    const parts = target.type === "linear.issue"
+      ? parseLinearReferenceKey(target.key)
+      : null;
     if (parts === null) return { kind: "not_found" };
     try {
       const retryAfter = await spendRateLimitAttempt(
@@ -352,10 +328,10 @@ export function createLinearReferenceReader(
   }
 
   async function search(
-    handle: LinearHandle,
+    handle: TrackerHandle,
     request: Readonly<{ text: string; limit: number }>,
     signal: AbortSignal,
-  ): Promise<readonly LinearIssueHit[]> {
+  ): Promise<readonly TrackerIssueHit[]> {
     if (request.limit < 1) return [];
     try {
       const retryAfter = await spendRateLimitAttempt(
@@ -410,6 +386,7 @@ export function createLinearReferenceReader(
           parseLinearReferenceKey(node.identifier) !== null &&
           node.state?.type !== "completed" && node.state?.type !== "canceled"
           ? [{
+            type: "linear.issue" as const,
             key: node.identifier,
             title: oneLine(node.title ?? node.identifier, 500),
             state: node.state?.name ? oneLine(node.state.name, 100) : null,
