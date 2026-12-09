@@ -779,8 +779,6 @@ input.ui-password-input__field {
 .ui-task-composer__issue-search .ui-search-field__input {
   background: transparent;
   border: var(--border-none);
-  box-shadow: none;
-  outline-offset: calc(var(--space-0-5) * -1);
 }
 .ui-task-composer__issues-more {
   border-block-start: var(--border-default) solid var(--line);
