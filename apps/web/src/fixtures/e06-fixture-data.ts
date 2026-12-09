@@ -34,7 +34,7 @@ export type ConversationState =
   | "question"
   | "empty"
   | "conflict"
-  | "changes";
+  | "complete";
 export type CoordinationState =
   | "default"
   | "empty"
@@ -860,7 +860,7 @@ export function e06Fetch(world: FixtureWorld): typeof fetch {
       url.searchParams.get("artifactType") === "patch"
     ) {
       return json(page(
-        state === "changes" && url.searchParams.get("taskId") === TASK_ID
+        state === "complete" && url.searchParams.get("taskId") === TASK_ID
           ? [taskPatchArtifact]
           : [],
       ));

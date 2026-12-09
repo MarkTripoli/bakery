@@ -1532,7 +1532,7 @@ export const routeCoverage = [
       "question",
       "empty",
       "conflict",
-      "changes",
+      "complete",
     ],
   },
   {
