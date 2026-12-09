@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<learning id="review-agent-is-opt-in-and-needs-reviewer-capability" project="bakery" issue="94">
+<learning id="reviewer-needs-the-claude-harness-and-the-reviewer-capability" project="bakery" issue="94">
   <title>The independent reviewer runs only on a worker with the Claude harness and the reviewer capability</title>
   <trigger>You enable `fixed-coding-reviewed` and a `review.independent` job is never leased, or the preset reports `review_agent_unavailable` or `repair_agent_unavailable`.</trigger>
   <mistake>Assumed every machine can review. The web adds a machine with the `reviewer` capability (`ENROLLMENT_CAPABILITIES` in `apps/web/src/pages/machine-wizard.ts`), but only a worker with the Claude harness lists `review.independent` in its supported actions, so on a Codex or Pi host the capability is enrolled and the job is never leased. A machine enrolled before the web sent `reviewer`, or a hand-written `BAKERY_WORKER_CAPABILITIES` without it, never leases the job either, a claim that asks for a capability the host is not enrolled with gets a 403, and a profile without `agentBindings` for the three model actions makes the preset unavailable. The run then sits `running` with no decision, which reads like a hang.</mistake>

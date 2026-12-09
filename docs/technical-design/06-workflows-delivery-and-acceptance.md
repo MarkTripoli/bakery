@@ -1831,7 +1831,7 @@ decision, never an approval. Source: `packages/contracts/src/review-evidence.ts`
 The proofs are the four files named `implement-independent-review-and-bounded-repair-loops`
 in `tests/unit`, `tests/integration`, `tests/security` and `tests/e2e`; what a
 worker needs to run the reviewer is the learning
-`review-agent-is-opt-in-and-needs-reviewer-capability`.
+`reviewer-needs-the-claude-harness-and-the-reviewer-capability`.
 
 ### The reviewed preset
 

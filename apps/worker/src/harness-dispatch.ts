@@ -1,3 +1,4 @@
+import type { WorkflowActionName } from "../../../packages/contracts/src/workflow-action-registry.ts";
 import type { WorkerExecutor } from "./executor.ts";
 import { harnessFault } from "./harness-common.ts";
 import type { JobAssignment, WorkerInventoryCheck } from "./types.ts";
@@ -15,6 +16,10 @@ const KNOWN_JOB_HARNESSES: ReadonlySet<string> = new Set([
   "codex",
   "mastra",
 ]);
+
+const HARNESS_INDEPENDENT_ACTIONS: ReadonlySet<string> = new Set<
+  WorkflowActionName
+>(["review.independent"]);
 
 export function jobHarnessOf(workerHarness: string): string | undefined {
   return Object.hasOwn(JOB_HARNESS_BY_WORKER_HARNESS, workerHarness)
@@ -47,6 +52,12 @@ function routeFor(
   fallback: WorkerExecutor,
   assignment: JobAssignment,
 ): Route {
+  if (HARNESS_INDEPENDENT_ACTIONS.has(assignment.action)) {
+    const owner = [fallback, ...executors.values()].find((executor) =>
+      executor.supportedActions?.includes(assignment.action)
+    );
+    if (owner) return { executor: owner };
+  }
   const harness = requestedJobHarness(assignment);
   if (harness === undefined) return { executor: fallback };
   const executor = executors.get(harness);

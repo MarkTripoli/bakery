@@ -529,7 +529,9 @@ async function reviewerClaims(
           ? fake.executable
           : `${rig.repository.aux}/no-such-claude`,
       },
+      limits: { readinessFailMs: 0 },
     });
+    await reviewer.readinessChecks!();
     return await withDirectory(async (directory) => {
       const harness = await startHarness(directory, {
         checks: () => reviewer.readinessChecks!(),
@@ -559,23 +561,28 @@ test("an enrolled reviewer with a runnable CLI and a credential requests the rev
   assertEquals(claimed, ["model", "reviewer"]);
 });
 
-test("a reviewer host without a credential or a CLI stops requesting the reviewer capability", async () => {
-  for (
-    const options of [
-      { credentials: false, cli: true },
-      { credentials: true, cli: false },
-    ]
-  ) {
-    const { reported, claimed } = await reviewerClaims(
-      ["model", "reviewer"],
-      options,
-    );
-    const [reviewer] = capabilityChecks(reported);
-    assertEquals(reviewer.checkId, "capability:reviewer");
-    assertEquals(reviewer.status, "fail");
-    assertFalse((reviewer.reason ?? "").includes("/"));
-    assertEquals(claimed, ["model"]);
-  }
+test("a reviewer host whose CLI keeps failing stops requesting the reviewer capability", async () => {
+  const { reported, claimed } = await reviewerClaims(
+    ["model", "reviewer"],
+    { credentials: true, cli: false },
+  );
+  const [reviewer] = capabilityChecks(reported);
+  assertEquals(reviewer.checkId, "capability:reviewer");
+  assertEquals(reviewer.status, "fail");
+  assertFalse((reviewer.reason ?? "").includes("/"));
+  assertEquals(claimed, ["model"]);
+});
+
+test("a reviewer host that is not signed in leaves the failure to the model access check", async () => {
+  const { reported, claimed } = await reviewerClaims(
+    ["model", "reviewer"],
+    { credentials: false, cli: true },
+  );
+  const [reviewer] = capabilityChecks(reported);
+  assertEquals(reviewer.checkId, "capability:reviewer");
+  assertEquals(reviewer.status, "not_applicable");
+  assertFalse((reviewer.reason ?? "").includes("/"));
+  assertEquals(claimed, ["model", "reviewer"]);
 });
 
 test("a host that does not enroll reviewer never requests it, whatever its executor can do", async () => {

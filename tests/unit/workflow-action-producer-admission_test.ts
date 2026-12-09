@@ -122,7 +122,7 @@ for (
   });
 }
 
-test("a check job queued when quality.check asked for a browser still admits and still asks for one", () => {
+test("browser stays a valid declared requirement: a check job queued with it still admits and still asks for it", () => {
   assertEquals(
     actionAndInputFromPlanDispatch({
       snapshot: {},
