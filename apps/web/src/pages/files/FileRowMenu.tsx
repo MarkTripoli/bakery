@@ -25,7 +25,7 @@ export function FileRowMenu(
       floating
       open={open}
       onOpenChange={setOpen}
-      trigger={<UI.IconGlyph name="menu" size="small" />}
+      trigger={<UI.IconGlyph name="ellipsis" size="small" />}
       triggerLabel={label}
     >
       <UI.Menu

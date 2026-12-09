@@ -3222,9 +3222,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ui-data-table[data-row-links="true"] tbody td {
+  block-size: var(--size-row);
+  padding-block: var(--space-0);
+  vertical-align: middle;
+}
 .ui-data-table[data-row-links="true"] tbody td button,
 .ui-data-table[data-row-links="true"] tbody td .ui-popover {
   position: relative;
+}
+.ui-data-table[data-row-links="true"] tbody .ui-popover__trigger {
+  min-block-size: var(--size-icon-button);
+  min-inline-size: var(--size-icon-button);
 }
 .ui-data-table thead th[aria-sort="ascending"] button::after {
   content: " \2191" / "";
