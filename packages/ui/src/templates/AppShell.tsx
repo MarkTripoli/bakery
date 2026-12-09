@@ -102,7 +102,7 @@ export function AppShell(
         ? "set"
         : undefined}
       style={inspector && inspectorWidth !== undefined
-        ? { "--shell-inspector-width": `${inspectorWidth}px` } as CSSProperties
+        ? { "--layout-inspector": `${inspectorWidth}px` } as CSSProperties
         : undefined}
       data-main-inset={mainInset}
       data-appearance={appearance}

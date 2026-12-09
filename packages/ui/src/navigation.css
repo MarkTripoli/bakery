@@ -3151,5 +3151,5 @@ a.bakery-application-rail__link:hover {
 
 .bakery-app-shell--rail[data-inspector-width] .bakery-app-shell__inspector {
   box-sizing: border-box;
-  flex: 0 0 var(--shell-inspector-width);
+  flex: 0 0 var(--layout-inspector);
 }

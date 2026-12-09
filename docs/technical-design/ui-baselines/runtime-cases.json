@@ -2300,6 +2300,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.resizeHandle.contract.desktop-light-fine",
+      "catalogId": "ui.resizeHandle",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-atoms-resizehandle--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.spinner.contract.desktop-light-fine",
       "catalogId": "ui.spinner",
       "requiredCaseId": "contract",
