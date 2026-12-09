@@ -115,7 +115,11 @@ import {
   type ReadModelKey,
   redactionSourceDir,
 } from "./model-key.ts";
-import { recordProviderRun } from "./measured-usage.ts";
+import {
+  addTokens,
+  isTokenCount,
+  recordProviderRun,
+} from "./measured-usage.ts";
 
 const PI_ACTION = "harness.implement";
 const MAX_STREAM_LINE_BYTES = 32 * 1024 * 1024;
@@ -573,19 +577,6 @@ function replaceMessageBlock(
   return { ...message, content };
 }
 
-function addPiTokens(
-  total: number | null,
-  ...values: readonly unknown[]
-): number | null {
-  return values.reduce<number | null>(
-    (sum, value) =>
-      typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-        ? (sum ?? 0) + value
-        : sum,
-    total,
-  );
-}
-
 class PiRpcParser {
   #pending: Uint8Array[] = [];
   #pendingBytes = 0;
@@ -870,15 +861,15 @@ class PiRpcParser {
     }
     const usage = isRecord(message.usage) ? message.usage : undefined;
     if (usage === undefined) return;
-    this.state.inputTokens = addPiTokens(
+    this.state.inputTokens = addTokens(
       this.state.inputTokens,
-      usage.input,
-      usage.cacheRead,
-      usage.cacheWrite,
+      [usage.input, usage.cacheRead, usage.cacheWrite],
+      isTokenCount,
     );
-    this.state.outputTokens = addPiTokens(
+    this.state.outputTokens = addTokens(
       this.state.outputTokens,
-      usage.output,
+      [usage.output],
+      isTokenCount,
     );
     const cost = isRecord(usage.cost) ? usage.cost.total : undefined;
     if (typeof cost === "number" && Number.isFinite(cost) && cost >= 0) {

@@ -29,3 +29,14 @@ export async function spendLimitsEnforced(
   );
   return found.rows[0]?.enforceLimits === true;
 }
+
+export async function agentBillingMissingUnderSpendLimits(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  requiredCapabilities: readonly string[],
+  agent: { config: { billing?: unknown } } | null,
+): Promise<boolean> {
+  return requiredCapabilities.includes("model") && agent !== null &&
+    agent.config.billing === undefined &&
+    await spendLimitsEnforced(transaction, organizationId);
+}

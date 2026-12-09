@@ -64,7 +64,10 @@ import {
   workflowActionCapabilities,
 } from "./action-admission.ts";
 import { hasHeldJobBudgetReservation } from "./budget-admission.ts";
-import { spendLimitsEnforced } from "./spend-limits.ts";
+import {
+  agentBillingMissingUnderSpendLimits,
+  spendLimitsEnforced,
+} from "./spend-limits.ts";
 
 export type RepositoryExecutionPins = {
   repositoryProfileId: string;
@@ -1981,9 +1984,12 @@ export async function admitRepositoryExecutionJob(
   assertActionAgentPolicy(
     requiredCapabilities,
     frozenAgent?.config ?? null,
-    requiredCapabilities.includes("model") && frozenAgent !== null &&
-      frozenAgent.config.billing === undefined &&
-      await spendLimitsEnforced(transaction, organizationId),
+    await agentBillingMissingUnderSpendLimits(
+      transaction,
+      organizationId,
+      requiredCapabilities,
+      frozenAgent,
+    ),
   );
   if (
     options.enqueue && requiredCapabilities.includes("model") &&

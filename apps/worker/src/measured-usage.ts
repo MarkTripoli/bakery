@@ -29,10 +29,24 @@ export type ClaudeCallUsage = Readonly<{
   costUsd: number | null;
 }>;
 
+export function isTokenCount(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+export function addTokens(
+  total: number | null,
+  values: readonly unknown[],
+  accepts: (value: number) => boolean = Number.isFinite,
+): number | null {
+  return values.reduce<number | null>(
+    (sum, value) =>
+      typeof value === "number" && accepts(value) ? (sum ?? 0) + value : sum,
+    total,
+  );
+}
+
 function count(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : null;
+  return typeof value === "number" && isTokenCount(value) ? value : null;
 }
 
 export function claudeCallUsage(

@@ -12,6 +12,7 @@ export {
   workflowActionCapabilities,
 } from "./action-admission.ts";
 export {
+  agentBillingMissingUnderSpendLimits,
   lockSpendLimitsForChange,
   spendLimitsEnforced,
 } from "./spend-limits.ts";

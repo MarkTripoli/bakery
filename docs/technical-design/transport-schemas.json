@@ -778,7 +778,7 @@
           "description": "SHA-256 digest that identifies the exact immutable agent version content."
         }
       ],
-      "configSchema": "AgentConfig: bounded immutable JSON with required harness (pi|claude_code|codex|mastra), BillingConfig billing for model actions, allowedCapabilities string[]<=100 and validated prompt/skill bindings. Reject unknown keys.",
+      "configSchema": "AgentConfig: bounded immutable JSON with required harness (pi|claude_code|codex|mastra), BillingConfig billing for model actions while the organization enforces spend limits, allowedCapabilities string[]<=100 and validated prompt/skill bindings. Reject unknown keys.",
       "description": "Publishes a new immutable version of an agent definition, fixed by a monotonic revision number and a content digest; its execution config cannot change once created."
     },
     "AgentVersionActivate": {
@@ -1467,7 +1467,7 @@
             "min": 0,
             "max": 200
           },
-          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start."
+          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start while the organization enforces spend limits."
         },
         {
           "name": "brief",
@@ -2163,7 +2163,7 @@
             "min": 0,
             "max": 200
           },
-          "description": "Ceiling in USD on the single parent budget reservation that covers this run's target execution and every scorer, including provider retries."
+          "description": "Ceiling in USD on the single parent budget reservation that covers this run's target execution and every scorer, including provider retries; the reservation exists while the organization enforces spend limits."
         }
       ],
       "description": "Starts one evaluator run against a pinned dataset/suite manifest; results are recorded under this run's identity so retries and comparisons stay reproducible."
@@ -3995,7 +3995,7 @@
             "min": 0,
             "max": 200
           },
-          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. New spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved."
+          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. While the organization enforces spend limits, new spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved."
         },
         {
           "name": "inputs",
@@ -29282,7 +29282,7 @@
         "cancel": "How the action stops: immediately, cooperatively, or cooperatively behind a fence.",
         "retry": "Retry policy of the action.",
         "effectPolicy": "What kind of external effect the action may produce.",
-        "modelBillingRequired": "Whether the action needs an agent version with a billed model; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
+        "modelBillingRequired": "Whether the action needs an agent version with a billed model while the organization enforces spend limits; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
       },
       "fieldBounds": {
         "version": {
@@ -29324,7 +29324,7 @@
         "revision": "Revision number of the bound agent version, or null when unbound.",
         "digest": "Content digest of the bound agent version as 64 lowercase hexadecimal characters without a prefix, or null when unbound.",
         "requiredCapabilities": "Capabilities the step's action requires of its agent.",
-        "modelBillingRequired": "Whether the step's action needs an agent version with a billed model."
+        "modelBillingRequired": "Whether the step's action needs an agent version with a billed model while the organization enforces spend limits."
       },
       "fieldBounds": {
         "revision": {
@@ -46103,7 +46103,7 @@
     },
     "schemaSource": "06-workflows-delivery-and-acceptance.md Common action execution and billing resolution",
     "rules": [
-      "model-capability actions require non-null agentVersionId/billing/installationReservationId before dispatch",
+      "model-capability actions require non-null agentVersionId before dispatch, and non-null billing/installationReservationId while the organization enforces spend limits",
       "resolve workflow.agents[actionName], else pinned repositoryProfile.config.agentBindings[actionName]; reject missing/out-of-scope binding",
       "billing is copied from pinned agent_versions.config.billing and narrowed by repository/run policy, never from mutable runtime defaults",
       "tool.call receives connectionId/tool/toolVersion/resourceId/arguments; organization and actor bind through the run, never the input. Read-only tools return a typed ActionResult at once; writes persist external_effects and complete the step only when the effect is confirmed."

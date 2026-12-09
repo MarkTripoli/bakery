@@ -39,9 +39,7 @@ export type EnqueueCoordinatorTurnJobInput = Readonly<{
   agentVersionId: string;
   /** Frozen agent version config, copied verbatim into the job. */
   agentConfig: Record<string, unknown>;
-  /** `agentConfig.billing`, copied verbatim into the job. */
   billing: Record<string, unknown> | null;
-  /** Held installation reservation that funds the turn. */
   installationReservationId: string | null;
   /** Job input; parsed against `CoordinatorTurnJobInputSchema`. */
   input: unknown;

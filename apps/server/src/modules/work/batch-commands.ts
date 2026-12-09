@@ -4,8 +4,7 @@ import type { contractSchemas } from "@bakery/contracts/contracts";
 import { BatchImplementedAction } from "@bakery/contracts/implemented-actions";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { workflowPresetById } from "@bakery/contracts/workflow-presets";
-import { spendLimitsEnforced } from "@bakery/persistence";
-import { appendAudit } from "@bakery/persistence";
+import { appendAudit, spendLimitsEnforced } from "@bakery/persistence";
 import {
   type CursorBinding,
   decodeCursor,

@@ -18769,7 +18769,7 @@ export const clientManifest = {
           ]
         },
         "budgetLimitUsd": {
-          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start. AutomationVersionCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
+          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start while the organization enforces spend limits. AutomationVersionCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
@@ -24203,7 +24203,7 @@ export const clientManifest = {
           ]
         },
         "budgetLimitUsd": {
-          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. New spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved. RunCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
+          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. While the organization enforces spend limits, new spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved. RunCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
@@ -89554,7 +89554,7 @@ export const clientManifest = {
         },
         "modelBillingRequired": {
           "type": "boolean",
-          "description": "Whether the action needs an agent version with a billed model; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
+          "description": "Whether the action needs an agent version with a billed model while the organization enforces spend limits; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
         }
       },
       "required": [
@@ -89722,7 +89722,7 @@ export const clientManifest = {
               },
               "modelBillingRequired": {
                 "type": "boolean",
-                "description": "Whether the action needs an agent version with a billed model; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
+                "description": "Whether the action needs an agent version with a billed model while the organization enforces spend limits; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
               }
             },
             "required": [
@@ -90057,7 +90057,7 @@ export const clientManifest = {
               },
               "modelBillingRequired": {
                 "type": "boolean",
-                "description": "Whether the step's action needs an agent version with a billed model."
+                "description": "Whether the step's action needs an agent version with a billed model while the organization enforces spend limits."
               }
             },
             "required": [

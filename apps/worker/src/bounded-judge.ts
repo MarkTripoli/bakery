@@ -16,14 +16,6 @@ import type { JobAssignment, JsonValue, UsageReceipt } from "./types.ts";
 import { requestedJobHarness } from "./harness-dispatch.ts";
 import { usageReceipt } from "./measured-usage.ts";
 
-/**
- * The bounded judge behind `evaluation.score` (#44): one model call with a
- * rubric, the pinned output text and an answer schema. No worktree, no tools,
- * no retries. The server already reserved the budget for the job (the action
- * declares the `model` capability); the judge reports what the call used as a
- * usage receipt against that reservation.
- */
-
 /** Wall-clock limit of one judge call. */
 export const JUDGE_DEFAULT_TIME_LIMIT_MS = 120_000;
 /** Output-token cap of one judge call, lowered further by the job's billing cap. */

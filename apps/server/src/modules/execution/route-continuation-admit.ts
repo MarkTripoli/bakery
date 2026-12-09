@@ -15,65 +15,10 @@ import {
   type CandidateRouteRow,
   ineligibleReason,
   jobBillingRoute,
+  readRouteAccount,
   readRoutePricing,
+  TERMINAL_JOB_STATUSES,
 } from "./route-continuations.ts";
-
-/**
- * `routeContinuations.admit` (#26 slice 6b/6c): continue one stalled step on
- * another route, with exactly one winner however many submissions race.
- *
- * ## What a continuation changes, and why it is one transaction
- *
- * The runtime consumes a job's harness and `billing` (provider, model, billing
- * route, account, pricing snapshot) and nothing about a route's endpoint, so a
- * continuation only does anything when the *pin* changes. Moving the pin has three
- * parts that are wrong apart:
- *
- * - the old producer must stop (the live attempt is fenced: `lost`, and the job's
- *   fence advances, so its next heartbeat, event or result is `LEASE_FENCED`),
- * - the job must be claimable again on the new pin (`queued`, and the pin written),
- * - the step's budget reservation must describe the new pin, or the new attempt's
- *   usage would fail settlement against an intent for a provider it never used.
- *
- * Each is wrong without the others: a requeued job on its old pin runs on the route
- * that is down, and a changed pin under the old reservation cannot be settled. So
- * they happen together, under the same locks, or not at all.
- *
- * ## The reservation is re-priced in place, not replaced
- *
- * The step keeps its one intent and its two reservations; only the identity columns
- * move (provider, model, billing account and route, pricing snapshot). The dedupe
- * key does not change, so claim, settlement and the reconcile sweeps are untouched,
- * and nothing is left held for a release path to find. The amounts do not change
- * either, so no account's `reserved_usd` moves: the invariant a test pins.
- *
- * That is only sound while nothing has been spent, so it is only done then. A call
- * that was bound (dispatched), a usage record, or a live external effect means spend
- * may be in flight: that is `spend_in_flight`, nothing is committed, and the
- * existing provider-receipt reconciliation settles it, after which the choice can be
- * offered again. Unknown usage stays reserved and reconcilable.
- *
- * ## Refusals commit nothing
- *
- * Every refusal below is a thrown error before or instead of a write, and the whole
- * transaction rolls back, so a stale or refused submission leaves no trace. Each is
- * named so a person can be told what changed:
- *
- * - `PRECONDITION_FAILED`: the run changed since the offer,
- * - `run_not_active`, `incident_not_current`, `step_not_pinned_to_route`,
- * - `target_route_not_active`, `target_different_harness`, `target_route_open`,
- *   `target_pin_unchanged`, `target_pricing_unavailable`,
- * - `awaiting_reconciliation`, `cancel_requested`, `attempt_budget_exhausted`,
- * - `job_not_funded`, `spend_in_flight`, `already_continued`.
- *
- * ## Lock order
- *
- * Attempts, then jobs, then the run. The worker cancel path locks an attempt before
- * its job, and the no-attempt cancel locks jobs before the run, so this order
- * agrees with both and cannot deadlock against either. Everything is re-read under
- * its lock: a cancel that won the race is seen as `cancel_requested` or a terminal
- * run, and loses nothing.
- */
 
 type Admit = z.output<typeof contractSchemas.RouteContinuationAdmit>;
 type Admitted = z.output<typeof contractSchemas.RouteContinuation>;
@@ -86,7 +31,6 @@ const TERMINAL_RUN_STATUSES = [
   "blocked",
   "needs_human",
 ];
-const TERMINAL_JOB_STATUSES = ["completed", "failed", "canceled"];
 const LIVE_ATTEMPT_STATUSES = ["leased", "running", "canceling"];
 const LIVE_EFFECT_STATUSES = ["prepared", "submitted", "uncertain"];
 const POSTGRES_UNIQUE_VIOLATION = "23505";
@@ -127,11 +71,11 @@ async function billingIdentityOf(
   organizationId: string,
   route: RouteRow,
 ): Promise<string> {
-  const account = (await transaction.query<{ billing_identity: string }>(
-    `select billing_identity from bakery.model_provider_accounts
-      where organization_id = $1 and id = $2`,
-    [organizationId, route.provider_account_id],
-  )).rows[0];
+  const account = await readRouteAccount(
+    transaction,
+    organizationId,
+    route.provider_account_id,
+  );
   if (!account) throw refuse("step_not_pinned_to_route");
   return account.billing_identity;
 }

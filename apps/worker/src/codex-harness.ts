@@ -18,7 +18,7 @@ import {
   codexUsageLimit,
   createCodexErrorLineReader,
 } from "./codex-usage-limit.ts";
-import { recordProviderRun } from "./measured-usage.ts";
+import { addTokens, recordProviderRun } from "./measured-usage.ts";
 import { isNotFound } from "@bakery/config/process";
 import { join } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
@@ -719,8 +719,8 @@ async function executeCodexFreeform(
         const usage = record.usage;
         if (usage !== null && typeof usage === "object") {
           const reported = usage as Record<string, unknown>;
-          inputTokens = addTokens(inputTokens, reported.input_tokens);
-          outputTokens = addTokens(outputTokens, reported.output_tokens);
+          inputTokens = addTokens(inputTokens, [reported.input_tokens]);
+          outputTokens = addTokens(outputTokens, [reported.output_tokens]);
           for (const value of Object.values(usage as Record<string, unknown>)) {
             if (typeof value === "number" && Number.isFinite(value)) {
               tokens += value;
@@ -1087,12 +1087,6 @@ type CodexJudgeStream = {
   outputTokens: number | null;
 };
 
-function addTokens(total: number | null, value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value)
-    ? (total ?? 0) + value
-    : total;
-}
-
 export function createCodexJudgeTransport(
   options: CodexJudgeOptions,
 ): JudgeTransport {
@@ -1130,14 +1124,12 @@ export function createCodexJudgeTransport(
           typeof record.usage === "object"
         ) {
           const usage = record.usage as Record<string, unknown>;
-          stream.inputTokens = addTokens(
-            stream.inputTokens,
+          stream.inputTokens = addTokens(stream.inputTokens, [
             usage.input_tokens,
-          );
-          stream.outputTokens = addTokens(
-            stream.outputTokens,
+          ]);
+          stream.outputTokens = addTokens(stream.outputTokens, [
             usage.output_tokens,
-          );
+          ]);
         }
       });
       const model = call.assignment.billing?.model ?? call.model ??

@@ -318,17 +318,6 @@ export async function takeOverRunStep(
   return readable!;
 }
 
-/**
- * Restarts a step: its queued job gets one more attempt that starts fresh, and
- * the person's note travels with it.
- *
- * The agent stays the step's frozen agent. A job's agent, config and skills must
- * equal what the run's snapshot froze for the step, so a person cannot swap one
- * in; "fresh" means the next attempt resumes from no checkpoint. The same
- * frozen agent keeps its billing, so the job's budget reservation still covers
- * it; if that reservation is no longer held the restart is refused by name
- * rather than run unfunded.
- */
 async function restartStep(
   context: ActionContext,
   args: {
@@ -356,8 +345,6 @@ async function restartStep(
     throw new StandardError({ code: "MALFORMED_REQUEST" });
   }
 
-  // A model action holds a reservation for the step's agent; an extra attempt
-  // is funded only while that reservation is still held.
   if (
     job.billing !== null &&
     await spendLimitsEnforced(transaction, organizationId)

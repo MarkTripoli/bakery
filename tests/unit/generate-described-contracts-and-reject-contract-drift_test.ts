@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "008a5f9a77321def1ea1610491f035e6c102c917",
+    "761d7e8a171961964b8505ae5673bc183ca50eb0",
   ];
+  const spendOptInOn008aBase = "008a5f9a77321def1ea1610491f035e6c102c917";
+  const spendOptInOn008aDigest =
+    "sha256:7ec00b167bc6030788ec3bf98cf99ca593a5fa74b92b7330ee79ac2640f71734";
   const spendOptInOn44a7Base = "44a7f0256ffed488ea81f3701a24c1e71bb9b3d5";
   const spendOptInOn44a7Digest =
     "sha256:576774a91ce63faf4de91b92576b11de021feb5db6399ee11d71109bcac4ae25";
@@ -1090,7 +1093,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:7ec00b167bc6030788ec3bf98cf99ca593a5fa74b92b7330ee79ac2640f71734";
+    "sha256:497c4cbe3c5eee764566ebe95afe78775f55a2bdafa51c3ed80758ee976cecbc";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1538,6 +1541,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    spendOptInOn008a,
     spendOptInOnBa31,
     spendOptInOn44a7,
     instructionsOn3c49,
@@ -1611,6 +1615,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      spendOptInOn008a,
       spendOptInOnBa31,
       spendOptInOn44a7,
       instructionsOn3c49,
@@ -1687,6 +1692,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[spendOptInOn008aBase], spendOptInOn008aDigest],
       [[spendOptInOnBa31Base], spendOptInOnBa31Digest],
       [[spendOptInOn44a7Base], spendOptInOn44a7Digest],
       [[instructionsOn3c49Base], instructionsOn3c49Digest],

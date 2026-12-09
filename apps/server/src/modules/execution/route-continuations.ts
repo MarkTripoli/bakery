@@ -68,16 +68,6 @@ type StalledStepRow = {
   incident_next_probe_at: Date | string | null;
 };
 
-/**
- * The joins that find a step stalled behind an open incident: a live job of the
- * step whose pin (provider, model, harness, billing route and account) matches an active route
- * with an open incident that the step has not already been continued past.
- * Aliases: `r` the run, `s` the step, `j` the job, `pr` the route, `a` its
- * account, `i` the
- * incident. `$1` is the organization and `$3` the waiting job statuses; the
- * caller adds its own run predicate. Shared by the offers and by the runs read's
- * `waitingOnModel`, so the badge and the card can never disagree.
- */
 const STALLED_STEP_JOINS = `
          from bakery.workflow_runs as r
          join bakery.run_steps as s
@@ -158,6 +148,18 @@ export function jobBillingRoute(
   return null;
 }
 
+export async function readRouteAccount(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  accountId: string | null,
+): Promise<{ billing_identity: string } | undefined> {
+  return (await transaction.query<{ billing_identity: string }>(
+    `select billing_identity from bakery.model_provider_accounts
+      where organization_id = $1 and id = $2`,
+    [organizationId, accountId],
+  )).rows[0];
+}
+
 export async function readRoutePricing(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -171,11 +173,11 @@ export async function readRoutePricing(
 > {
   const billingRoute = jobBillingRoute(route.billing_route);
   if (billingRoute === null || route.provider_account_id === null) return null;
-  const account = (await transaction.query<{ billing_identity: string }>(
-    `select billing_identity from bakery.model_provider_accounts
-      where organization_id = $1 and id = $2`,
-    [organizationId, route.provider_account_id],
-  )).rows[0];
+  const account = await readRouteAccount(
+    transaction,
+    organizationId,
+    route.provider_account_id,
+  );
   if (!account) return null;
   // Pricing snapshots are global (a provider's published price), so this one
   // statement has no organization predicate: the account above is the scope.
@@ -285,7 +287,7 @@ const TERMINAL_RUN_STATUSES = [
   "blocked",
   "needs_human",
 ];
-const TERMINAL_JOB_STATUSES = ["completed", "failed", "canceled"];
+export const TERMINAL_JOB_STATUSES = ["completed", "failed", "canceled"];
 /**
  * A step waits on a model only while its job sits queued with no attempt in
  * flight. A leased or running attempt is still working, so one probe timeout on

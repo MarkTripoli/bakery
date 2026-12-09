@@ -178,6 +178,8 @@ async function editor(page: Page, setup: Setup = {}) {
 }
 
 const startCard = (page: Page) => page.locator("[data-card='start']");
+const openStart = (page: Page) =>
+  startCard(page).getByRole("button").first().click();
 const rows = (page: Page) => page.getByTestId("start-row");
 const field = (page: Page, name: string, exact = false) =>
   rows(page).first().getByRole("combobox", { name, exact });
@@ -188,7 +190,7 @@ test.describe("workflow editor: how it starts", () => {
   test("a start is added, scoped to a repository and saved with the draft", async ({ page }) => {
     const server = await editor(page);
     await expect(startCard(page)).toContainText("From a task");
-    await startCard(page).click();
+    await openStart(page);
     await expect(
       page.getByText(
         "Add one to have Bakery start this workflow when something happens",
@@ -221,7 +223,7 @@ test.describe("workflow editor: how it starts", () => {
 
   test("without spend limits an automatic start asks for no spend amount", async ({ page }) => {
     const server = await editor(page, { spendLimits: false });
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     await expect(field(page, "Repository")).toBeVisible();
     await expect(page.getByRole("textbox", { name: /Spend limit/ }))
@@ -232,7 +234,7 @@ test.describe("workflow editor: how it starts", () => {
 
   test("a workflow with required inputs asks for them before it publishes", async ({ page }) => {
     const server = await editor(page, { inputs: NEEDS });
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     await expect(startCard(page)).toContainText("Needs setup");
     await expect(page.getByText("Choose the repository this start runs in."))
@@ -273,7 +275,7 @@ test.describe("workflow editor: how it starts", () => {
 
   test("what is typed in a start is saved without leaving the box", async ({ page }) => {
     const server = await editor(page, { inputs: NEEDS });
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     const title = page.getByRole("textbox", { name: /Task title/ });
     await title.pressSequentially("Triage the new issue", { delay: 60 });
@@ -302,7 +304,7 @@ test.describe("workflow editor: how it starts", () => {
     await expect(startCard(page)).toContainText(
       "From a task · 1 automatic start",
     );
-    await startCard(page).click();
+    await openStart(page);
     await expect(field(page, "Repeats")).toHaveValue("custom");
     await expect(field(page, "Repeats").locator("option:checked"))
       .toHaveText("As written: */15 2 * * *");
@@ -321,7 +323,7 @@ test.describe("workflow editor: how it starts", () => {
   test("a start is put on a schedule, with its next starts listed", async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-11-27T10:30:00.000Z"));
     const server = await editor(page);
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     await field(page, "When").selectOption({ label: "On a schedule" });
     await expect(field(page, "Repeats")).toHaveValue("weekdays");
@@ -373,7 +375,7 @@ test.describe("workflow editor: how it starts", () => {
 
   test("repositories that cannot be loaded say so, and Try again loads them", async ({ page }) => {
     const server = await editor(page, { repositoriesStatus: 500 });
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     await expect(page.getByText("Repositories could not be loaded."))
       .toBeVisible();
@@ -478,7 +480,7 @@ test.describe("workflow editor: a published workflow", () => {
 
   test("a spend limit that cannot be saved as typed blocks publishing", async ({ page }) => {
     const server = await editor(page);
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     const limit = page.getByRole("textbox", { name: /Spend limit/ });
     for (const typed of ["$25", "5,00", "-1", "abc", "20000"]) {
@@ -516,7 +518,7 @@ test.describe("workflow editor: a published workflow", () => {
         retries: { type: "number", required: true },
       },
     });
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     const show = async (sentence: string) => {
       await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -541,7 +543,7 @@ test.describe("workflow editor: a published workflow", () => {
   for (const inUse of ["none", "listed"] as const) {
     test(`a version published but not used can be put in use, in use before: ${inUse}`, async ({ page }) => {
       const server = await editor(page, { inUse });
-      await startCard(page).click();
+      await openStart(page);
       await add(page).click();
       await expect.poll(() => server.saves.length).toBeGreaterThan(0);
       const publish = page.getByRole("button", {
@@ -572,7 +574,7 @@ test.describe("workflow editor: a published workflow", () => {
   for (const earlier of ["5", ""]) {
     test(`a limit typed past what can be saved leaves the earlier limit saved: "${earlier}"`, async ({ page }) => {
       const server = await editor(page);
-      await startCard(page).click();
+      await openStart(page);
       await add(page).click();
       const limit = page.getByRole("textbox", { name: /Spend limit/ });
       const saved = () => String(server.saves.at(-1)?.[0]?.budgetUsd ?? "");
@@ -592,7 +594,7 @@ test.describe("workflow editor: a published workflow", () => {
 
   test("after Publish only, the next edit is offered as the next version", async ({ page }) => {
     const server = await editor(page, { inUse: "none" });
-    await startCard(page).click();
+    await openStart(page);
     await add(page).click();
     await expect.poll(() => server.saves.length).toBeGreaterThan(0);
     const publish = page.getByRole("button", { name: "Publish", exact: true });
