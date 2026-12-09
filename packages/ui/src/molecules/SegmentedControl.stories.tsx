@@ -62,14 +62,15 @@ const BaseContract: StoryObj = {
 const InlineModesStory: StoryObj = {
   render: () => (
     <SegmentedControl
-      aria-label="Message type"
+      aria-label="Task view"
       name="inline-modes"
       onChange={() => undefined}
       options={[
-        { value: "discuss", label: "Discuss" },
-        { value: "ask", label: "Ask agent" },
+        { value: "all", label: "All" },
+        { value: "needs", label: "Needs you", count: "3", dot: true },
+        { value: "working", label: "Working", count: "12" },
       ]}
-      value="ask"
+      value="needs"
       variant="inline"
     />
   ),

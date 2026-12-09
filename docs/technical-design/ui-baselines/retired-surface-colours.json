@@ -1,0 +1,25 @@
+{
+  "variables": [
+    "--bg-workspace",
+    "--bg-elevated",
+    "--cmd-bg"
+  ],
+  "files": {
+    "packages/ui/src/artifacts.css": 3,
+    "packages/ui/src/atoms/atoms.css": 2,
+    "packages/ui/src/atoms/resize-handle.css": 1,
+    "packages/ui/src/code.css": 2,
+    "packages/ui/src/collaboration.css": 13,
+    "packages/ui/src/controls.css": 4,
+    "packages/ui/src/data.css": 9,
+    "packages/ui/src/feedback.css": 3,
+    "packages/ui/src/navigation.css": 8,
+    "packages/ui/src/organisms/loading-screen.css": 1,
+    "packages/ui/src/reference.css": 1,
+    "packages/ui/src/run-view.css": 1,
+    "packages/ui/src/run.css": 1,
+    "packages/ui/src/steps.css": 8,
+    "packages/ui/src/templates/access-settings.css": 1,
+    "packages/ui/src/templates/sso-settings.css": 1
+  }
+}

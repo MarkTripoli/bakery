@@ -52,7 +52,7 @@
 }
 .ui-menu a[aria-current="page"],
 .ui-menu button[aria-pressed="true"] {
-  background: var(--bg-selected);
+  background: var(--accent-wash);
 }
 .ui-menu a[aria-disabled="true"],
 .ui-menu button:disabled {
@@ -61,9 +61,11 @@
   cursor: not-allowed;
 }
 .ui-menu {
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  background: var(--popover);
+  backdrop-filter: var(--frost);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-md);
+  color: var(--popover-foreground);
   max-inline-size: 24rem;
   padding: var(--space-1-5);
 }
@@ -76,8 +78,15 @@
   border-radius: var(--radius-sm);
 }
 .ui-menu a:hover:not([aria-disabled="true"]),
-.ui-menu button:hover:not(:disabled) {
-  background: var(--bg-hover);
+.ui-menu button:hover:not(:disabled),
+.ui-menu a:focus-visible,
+.ui-menu button:focus-visible {
+  background: var(--accent-wash);
+  color: var(--accent-wash-foreground);
+}
+.ui-menu button[data-tone="danger"]:hover:not(:disabled),
+.ui-menu button[data-tone="danger"]:focus-visible {
+  color: var(--status-red);
 }
 .ui-command-overlay {
   box-sizing: border-box;
@@ -184,7 +193,7 @@
 }
 .ui-combobox select,
 .ui-resource-picker select {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   color: inherit;
@@ -1147,7 +1156,7 @@
   position: relative;
 }
 .ui-combobox--filter::before {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-sm);
   content: "";
@@ -2442,7 +2451,7 @@
   text-decoration: none;
 }
 .ui-notification-row__link:hover {
-  background: var(--bg-elevated);
+  background: var(--muted);
 }
 .ui-notification-row__dot {
   background: transparent;

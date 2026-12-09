@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest bbb7c458f9240fb48b1aaf965ba0f1330694013ba71567e4be3f7211bec83d35. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 6dc85d9688cc3483fdf5fe87dc27206ba111b2bb237d04b67ed1758f7720091d. */
 export const semanticTokens = {
   "accent": "--accent",
   "accent.fill": "--accent-fill",
@@ -139,6 +139,7 @@ export const semanticTokens = {
   "motion.standard": "--ease-standard",
   "ease.ui": "--ease-ui",
   "glass.faint": "--faint",
+  "glass.field-fill": "--field-fill",
   "glass.float-shadow": "--float-shadow",
   "focus.offset": "--focus-offset",
   "focus.offset.inset": "--focus-offset-inset",

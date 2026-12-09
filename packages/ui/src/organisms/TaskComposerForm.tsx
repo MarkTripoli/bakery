@@ -377,7 +377,6 @@ function IssuePicker({ issues }: { issues: TaskComposerIssues }) {
   return (
     <div className="ui-task-composer__issues" data-ui-region="issue-picker">
       <div className="ui-task-composer__issue-search">
-        <IconGlyph name="search" size="small" />
         <SearchField
           aria-label={issues.searchLabel}
           onChange={(event) =>

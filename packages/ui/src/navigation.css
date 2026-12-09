@@ -1018,7 +1018,7 @@ a.bakery-application-rail__link:hover {
   border: var(--border-default) solid var(--border);
   border-radius: var(--corner-xl);
   margin-block: var(--space-2-5);
-  margin-inline-end: var(--space-2-5);
+  margin-inline: var(--space-2-5);
 }
 
 .bakery-app-shell--rail[data-inspector]:not([data-appearance])
@@ -2654,7 +2654,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-settings-content[data-variant="preferences"] .ui-combobox select {
   appearance: none;
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   font: var(--type-field);

@@ -52,7 +52,11 @@ const deviations: Record<string, { light?: string; dark?: string }> = {
   "--accent": { light: "#5560CC", dark: "#828FFF" },
   "--accent-hover": { light: "#4A55BE", dark: "#6C78DC" },
   "--status-green": { light: "#117040" },
-  "--status-amber": { light: "#9E4806" },
+  "--status-amber": { light: "#8C5506", dark: "#E5A50A" },
+  "--bg-amber-soft": {
+    light: "rgba(161, 98, 7, 0.06)",
+    dark: "rgba(229, 165, 10, 0.1)",
+  },
   "--status-red": { light: "#A93216" },
   "--bg-success-soft": { light: "rgba(19, 122, 70, 0.06)" },
 };

@@ -2901,10 +2901,12 @@ button.ui-activity-line__row:hover {
 }
 .ui-mention-picker {
   container-type: inline-size;
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-input);
-  border-radius: var(--radius-lg);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
+  backdrop-filter: var(--frost);
   box-sizing: border-box;
+  color: var(--popover-foreground);
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
@@ -2927,7 +2929,7 @@ button.ui-activity-line__row:hover {
   padding: var(--space-1) var(--space-2);
 }
 .ui-mention-picker__option[aria-selected="true"] {
-  background: var(--bg-subtle);
+  background: var(--accent-wash);
 }
 .ui-mention-picker__name {
   flex: 1 1 0%;

@@ -318,8 +318,9 @@
 /* Paper 5J-0 toolbar filter button: 36px secondary frame, 12px inset. */
 .ui-popover__trigger.ui-popover__trigger--toolbar {
   align-items: center;
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--field-fill);
+  border: var(--border-default) solid var(--border-input);
+  border-radius: var(--radius-md);
   display: inline-flex;
   font: var(--text-list);
   gap: var(--space-2);
@@ -410,11 +411,12 @@
 }
 
 .ui-tooltip__content {
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  color: var(--ink-primary);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
+  box-shadow: var(--shadow-popover);
+  color: var(--popover-foreground);
+  backdrop-filter: var(--frost);
   display: none;
   font: var(--text-small);
   inline-size: max-content;
@@ -434,6 +436,7 @@
   display: block;
 }
 .ui-tooltip[data-dismissed="true"] .ui-tooltip__content {
+  backdrop-filter: var(--frost);
   display: none;
 }
 .ui-tooltip[data-state] .ui-tooltip__content:empty {
@@ -476,12 +479,13 @@
   margin-block: calc(var(--space-2-5) * -1);
 }
 .ui-help-tip__panel {
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
+  box-shadow: var(--shadow-popover);
   box-sizing: border-box;
-  color: var(--ink-primary);
+  color: var(--popover-foreground);
+  backdrop-filter: var(--frost);
   display: none;
   font: var(--text-small);
   inline-size: max-content;
@@ -571,10 +575,12 @@
 }
 
 .ui-popover__content {
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  background: var(--popover);
+  backdrop-filter: var(--frost);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
+  box-shadow: var(--shadow-popover);
+  color: var(--popover-foreground);
   inset-block-start: calc(100% + var(--space-2));
   inset-inline-start: 0;
   box-sizing: border-box;

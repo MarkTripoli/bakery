@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest bbb7c458f9240fb48b1aaf965ba0f1330694013ba71567e4be3f7211bec83d35. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 6dc85d9688cc3483fdf5fe87dc27206ba111b2bb237d04b67ed1758f7720091d. */
 :root {
   --border-default: 1px;
   --border-emphasis: 2px;
@@ -241,7 +241,7 @@
   --accent-wash-foreground: #282a30;
   --ambient: radial-gradient(56rem 36rem at 10% -8%, rgba(94, 106, 210, 0.1), transparent 62%), radial-gradient(44rem 30rem at 94% 2%, rgba(40, 42, 48, 0.07), transparent 60%), radial-gradient(40rem 28rem at 52% 52%, rgba(40, 42, 48, 0.06), transparent 66%), radial-gradient(46rem 30rem at 82% 104%, rgba(94, 106, 210, 0.08), transparent 62%), radial-gradient(30rem 22rem at 16% 82%, rgba(40, 42, 48, 0.05), transparent 66%);
   --background: #eeeef0;
-  --bg-amber-soft: rgba(180, 83, 9, 0.06);
+  --bg-amber-soft: rgba(161, 98, 7, 0.06);
   --bg-card: #F2F3F5;
   --bg-danger-soft: rgba(185, 56, 25, 0.06);
   --bg-elevated: #F5F5F7;
@@ -339,6 +339,7 @@
   --destructive: #cf4d4d;
   --dot: #00000017;
   --faint: #86848d;
+  --field-fill: transparent;
   --float-shadow: 0 7px 24px #0000000f, 0 3px 12px #00000017;
   --foreground: #282a30;
   --glow: rgba(94, 106, 210, 0.1);
@@ -377,14 +378,14 @@
   --sidebar-ring: #7070ff;
   --smoke: #ffffffc7;
   --solid: #ffffff;
-  --status-amber: #9E4806;
+  --status-amber: #8C5506;
   --status-green: #117040;
   --status-red: #A93216;
   --subtle: #6f6e77;
   --success: #1f8a37;
   --success-soft: color-mix(in oklab, var(--success) 14%, transparent);
   --track: #00000014;
-  --warning: #c2551f;
+  --warning: #A16207;
   --warning-soft: color-mix(in oklab, var(--warning) 14%, transparent);
 }
 

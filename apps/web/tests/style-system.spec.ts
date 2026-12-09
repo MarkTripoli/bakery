@@ -16,7 +16,7 @@ const LIGHT = {
   "--accent": "#5560cc",
   "--accent-fill": "#5e6ad2",
   "--status-green": "#117040",
-  "--status-amber": "#9e4806",
+  "--status-amber": "#8c5506",
   "--status-red": "#a93216",
 };
 
@@ -32,7 +32,7 @@ const DARK = {
   "--accent": "#828fff",
   "--accent-fill": "#5e6ad2",
   "--status-green": "#34d399",
-  "--status-amber": "#fbbf24",
+  "--status-amber": "#e5a50a",
   "--status-red": "#f87171",
 };
 
