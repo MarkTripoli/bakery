@@ -31,7 +31,8 @@
 }
 
 .ui-resize-handle:focus-visible {
-  outline: none;
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset-inset);
 }
 
 .ui-resize-handle__chip {
