@@ -175,7 +175,7 @@ export type ResolvedFolderPath = Readonly<{
 
 export type ResolvedInputPath = ResolvedFilePath | ResolvedFolderPath;
 
-async function readableByCaller(
+export async function readableByCaller(
   transaction: PgTransactionClient,
   options: {
     organizationId: string;

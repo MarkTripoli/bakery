@@ -674,6 +674,47 @@
     },
     {
       "group": "Work",
+      "method": "POST",
+      "path": "/v1/references/resolve",
+      "action": "references.resolve",
+      "access": "Developer",
+      "permission": "repository:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "ReferenceResolve",
+      "output": "ReferenceResolution",
+      "event": "",
+      "mcp": "bakery_references_resolve",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/references",
+      "action": "taskReferences.list",
+      "access": "Developer",
+      "permission": "task:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "IdPath",
+      "output": "TaskReferenceList",
+      "event": "",
+      "mcp": "bakery_taskReferences_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
       "method": "GET",
       "path": "/v1/tasks/{id}/target",
       "action": "taskTargets.get",

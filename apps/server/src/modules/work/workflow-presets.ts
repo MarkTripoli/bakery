@@ -761,6 +761,7 @@ export function presetBriefInputs(
     description: string;
     task_type: string;
     repository_id?: string | null;
+    referenceNotes?: string | null;
   },
   approvedPlan?: ApprovedPlanForInstructions | null,
   roomBytes: number = Number.POSITIVE_INFINITY,
@@ -790,6 +791,7 @@ export function presetBriefInputs(
       renderImplementInstructions({
         title: task.title,
         description: task.description,
+        referenceNotes: task.referenceNotes,
         approvedPlan,
       }),
       budgetBytes - reservedBytes,

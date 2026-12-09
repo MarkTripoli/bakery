@@ -134,6 +134,8 @@ export async function adminMachinesFixture(
             enrollmentToken: "touch-target-enrollment-token-0001",
             expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
             linkCode: "TUCH-0001",
+            workerReleaseState: "published",
+            workerRelease: "0.1.0-rc.1",
             command:
               "npx -y http://127.0.0.1/v1/worker/link.tgz link --server http://127.0.0.1 --code TUCH-0001",
           }),

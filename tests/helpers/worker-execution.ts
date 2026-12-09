@@ -411,6 +411,9 @@ export async function openWorkerFixture(options: {
     : never;
   env?: Record<string, string>;
   telemetry?: ExecutionTelemetry;
+  workerReleases?: Parameters<typeof openAuthFixture>[0] extends infer O
+    ? O extends { workerReleases?: infer L } ? L : never
+    : never;
   /** Answers remote MCP tool calls without a network (#436). */
   mcpToolTransport?: Parameters<typeof openAuthFixture>[0] extends infer O
     ? O extends { mcpToolTransport?: infer T } ? T : never

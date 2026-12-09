@@ -24,6 +24,10 @@ export const BOOTSTRAP_ERRORS = {
     "This release does not support the worker protocol version this server speaks.",
   MANIFEST_STATE_FORMAT_INCOMPATIBLE:
     "This release does not read the worker state format already on this machine.",
+  RELEASE_LIST_UNAVAILABLE:
+    "The list of published releases could not be read from GitHub. Nothing was installed. GitHub limits how often one network can ask, and the limit can take up to an hour to reset. If this command has expired by then, get a new one from Add machine.",
+  RELEASE_NONE_PUBLISHED:
+    "No worker release is published yet, so there is nothing to install.",
   RELEASE_NOT_EXACT:
     "A release must be an exact version such as 1.2.3, never a tag or a range.",
   ARTIFACT_DOWNLOAD_INTERRUPTED:

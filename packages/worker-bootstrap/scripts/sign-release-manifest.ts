@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import process from "node:process";
 import { KNOWN_TARGETS } from "../src/manifest.ts";
+import { RELEASE_CONFIG } from "../src/release-config.ts";
 import {
   argument,
   argumentList,
@@ -49,6 +50,8 @@ export async function signReleaseManifest(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
   now: Date,
+  shipped: readonly string[] =
+    RELEASE_CONFIG?.trustRoot.map((key) => key.publicKey) ?? [],
 ): Promise<string> {
   const pem = env.RELEASE_MANIFEST_SIGNING_KEY ?? "";
   if (pem.trim() === "") {
@@ -59,6 +62,11 @@ export async function signReleaseManifest(
   if (!expected.includes(publicKeyOf(privateKey))) {
     throw new ReleaseSigningError(
       "The signing key does not match any key in RELEASE_MANIFEST_PUBLIC_KEY.",
+    );
+  }
+  if (!shipped.includes(publicKeyOf(privateKey))) {
+    throw new ReleaseSigningError(
+      "The signing key is not in the committed release-config.ts, so Bakery's Add machine command could not install this release.",
     );
   }
   const targets = await signedTargets(

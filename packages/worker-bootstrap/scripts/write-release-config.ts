@@ -1,8 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
-import { isRepository } from "../src/bootstrap.ts";
-import { isExactRelease } from "../src/manifest.ts";
+import { isExactRelease, isRepository } from "../src/manifest.ts";
 import {
   argument,
   integerArgument,

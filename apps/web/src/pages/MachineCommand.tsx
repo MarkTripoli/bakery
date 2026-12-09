@@ -49,16 +49,29 @@ function CommandBox(
   );
 }
 
+export type CommandRelease = Readonly<{
+  workerReleaseState?: "published" | "none" | "unchecked";
+  workerRelease?: string | null;
+}>;
+
 export function MachineCommand(
-  { command, expiresAt, now, translate }: {
+  { command, expiresAt, now, release, translate }: {
     command: string;
     expiresAt: string;
     now: number;
+    release: CommandRelease;
     translate: Translator;
   },
 ) {
   return (
     <>
+      {release.workerReleaseState === "none"
+        ? (
+          <UI.AlertBanner tone="warning" role="status">
+            {translate("machines.add.release.none" as never)}
+          </UI.AlertBanner>
+        )
+        : null}
       <CommandBox command={command} translate={translate} />
       <UI.Text variant="muted">
         {translate("machines.add.terminal" as never)}
@@ -69,6 +82,15 @@ export function MachineCommand(
           systems: systemsText(translate),
         })}
       </UI.Text>
+      {release.workerRelease
+        ? (
+          <UI.Text variant="muted">
+            {translate("machines.add.release.published" as never, {
+              version: release.workerRelease,
+            })}
+          </UI.Text>
+        )
+        : null}
     </>
   );
 }

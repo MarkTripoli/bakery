@@ -105,3 +105,46 @@ Deno.test("Finishing setup lists a setup for 24 hours after it ended, and it sta
     await reissued.body?.cancel();
     assertEquals(reissued.status, 201);
   }));
+
+Deno.test("every new command says which release it installs, asked after the write", () => {
+  const committedAtLookup: number[] = [];
+  let committed = () => Promise.resolve(0);
+  return withWorkerFixture(async (fixture) => {
+    committed = async () => {
+      const { rows } = await fixture.pgDatabase.query<{ total: number }>(
+        `select count(*)::int as total from bakery.worker_enrollments
+         where organization_id = $1`,
+        [fixture.organizationId],
+      );
+      return rows[0]!.total;
+    };
+    const enrolled = contractSchemas.WorkerEnrollment.parse(
+      await (await enrollWorker(fixture, { name: "release-named" })).json(),
+    );
+    assertEquals(committedAtLookup, [1]);
+    const reissued = await post(
+      fixture,
+      `/v1/worker-enrollments/${enrolled.enrollmentId}/replacements`,
+    );
+    assertEquals(reissued.status, 201);
+    const repaired = await startRepair(
+      fixture,
+      await revokedHost(fixture, "release-repair"),
+    );
+    for (
+      const command of [
+        enrolled,
+        contractSchemas.WorkerEnrollment.parse(await reissued.json()),
+        repaired,
+      ]
+    ) {
+      assertEquals(command.workerReleaseState, "published");
+      assertEquals(command.workerRelease, "1.2.3");
+    }
+  }, {
+    workerReleases: async () => {
+      committedAtLookup.push(await committed());
+      return { workerReleaseState: "published", workerRelease: "1.2.3" };
+    },
+  });
+});

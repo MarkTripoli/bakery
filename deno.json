@@ -30,6 +30,7 @@
     "@bakery/integration-sdk/testing": "./packages/integration-sdk/testing.ts",
     "@sentry/node": "npm:@sentry/node@10.78.0",
     "@bakery/contracts/artifact-probe": "./packages/contracts/src/artifact-probe.ts",
+    "@bakery/contracts/references": "./packages/contracts/src/references.ts",
     "@bakery/contracts/repository-rules": "./packages/contracts/src/repository-rules.ts",
     "@bakery/contracts/workspace-contract": "./packages/contracts/src/workspace-contract.ts",
     "@bakery/contracts/repository-inspection": "./packages/contracts/src/repository-inspection.ts",
