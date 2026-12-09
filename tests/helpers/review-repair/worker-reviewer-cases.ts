@@ -1035,19 +1035,74 @@ export function registerWorkerReviewerCases(): void {
             claudeExecutable: fake.executable,
           },
         }).readinessChecks!();
-        assertEquals(noCredential[0].status, "fail");
+        assertEquals(noCredential[0].status, "not_applicable");
         assertFalse(
           (noCredential[0].reason ?? "").includes(rig.repository.aux),
         );
 
-        const noCli = await reviewerOver(
+        const noCli = reviewerOver(
           rig,
           join(rig.repository.aux, "no-such-claude"),
           options,
-        ).readinessChecks!();
-        assertEquals(noCli[0].status, "fail");
-        assertStringIncludes(noCli[0].reason ?? "", "CLI");
-        assertFalse((noCli[0].reason ?? "").includes(rig.repository.aux));
+        );
+        assertEquals((await noCli.readinessChecks!())[0].status, "pass");
+        const failed = (await noCli.readinessChecks!())[0];
+        assertEquals(failed.status, "fail");
+        assertStringIncludes(failed.reason ?? "", "CLI");
+        assertFalse((failed.reason ?? "").includes(rig.repository.aux));
+      } finally {
+        await disposeRig(rig);
+      }
+    },
+  );
+
+  reviewerTest(
+    "readiness waits long enough for a slow CLI probe on a busy host",
+    async () => {
+      const rig = await reviewerRig();
+      try {
+        const slow = join(rig.repository.aux, "slow-claude");
+        await Deno.writeTextFile(
+          slow,
+          "#!/bin/sh\nsleep 3\necho '2.1.0 (Claude Code)'\n",
+        );
+        await Deno.chmod(slow, 0o755);
+        const review = reviewerOver(rig, slow, {
+          limits: { readinessOkMs: 0, readinessFailMs: 0 },
+        });
+        for (let round = 0; round < 2; round++) {
+          assertEquals((await review.readinessChecks!())[0].status, "pass");
+        }
+      } finally {
+        await disposeRig(rig);
+      }
+    },
+  );
+
+  reviewerTest(
+    "readiness reports a CLI failure only after two probes in a row fail",
+    async () => {
+      const rig = await reviewerRig();
+      try {
+        const flaky = join(rig.repository.aux, "flaky-claude");
+        const counter = join(rig.repository.aux, "probe-count");
+        await Deno.writeTextFile(
+          flaky,
+          `#!/bin/sh
+n=$(cat '${counter}' 2>/dev/null || echo 0)
+n=$((n + 1))
+echo $n > '${counter}'
+if [ "$n" = 2 ] || [ "$n" = 4 ]; then exit 1; fi
+echo '2.1.0 (Claude Code)'
+`,
+        );
+        await Deno.chmod(flaky, 0o755);
+        const review = reviewerOver(rig, flaky, {
+          limits: { readinessOkMs: 0, readinessFailMs: 0 },
+        });
+        for (let round = 0; round < 4; round++) {
+          assertEquals((await review.readinessChecks!())[0].status, "pass");
+        }
       } finally {
         await disposeRig(rig);
       }
@@ -1096,7 +1151,10 @@ export function registerWorkerReviewerCases(): void {
         assertEquals((await review.readinessChecks!())[1].status, "pass");
         // The credential file is read every time.
         await Deno.remove(join(rig.authDir, ".credentials.json"));
-        assertEquals((await review.readinessChecks!())[1].status, "fail");
+        assertEquals(
+          (await review.readinessChecks!())[1].status,
+          "not_applicable",
+        );
       } finally {
         await disposeRig(rig);
       }

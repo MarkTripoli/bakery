@@ -105,16 +105,6 @@ import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
  * server (`fitFindingsToBudget`); the server re-verifies everything. Live
  * behavior against the real CLI is not proven by the unit tests, which use
  * fake executables.
- *
- * Operating it: the reviewer is wired only on a worker that runs the Claude
- * harness (`BAKERY_CLAUDE_HARNESS=1`). It uses that harness's executable,
- * model, effort, credential directory and `BAKERY_CLAUDE_HARNESS_TIME_LIMIT_MS`.
- * A `review.independent` job requires the capabilities `model` and `reviewer`,
- * and a worker claims it only when both are in its enrolled
- * `BAKERY_WORKER_CAPABILITIES`. Nothing adds `reviewer` automatically: the
- * operator opts the host in. The host then reports `capability:reviewer`
- * (CLI runnable and credential file readable); while it fails, the host stops
- * requesting the `reviewer` capability.
  */
 
 /** The action this executor owns. */
@@ -154,6 +144,8 @@ export const REVIEWER_LIMITS = Object.freeze({
   readinessOkMs: 300_000,
   /** How long a negative probe is trusted. */
   readinessFailMs: 15_000,
+  probeWaitMs: 5_000,
+  probeFailuresToReport: 2,
 });
 export type ReviewerLimits = {
   -readonly [K in keyof typeof REVIEWER_LIMITS]: number;
@@ -172,6 +164,8 @@ const CREDENTIAL_FAILURE_PATTERN =
   /not logged in|please run \/login|authentication|invalid api key|oauth|credential|unauthori[sz]ed|\b401\b/i;
 const CLI_CREDENTIAL_REASON =
   "Claude Code credentials are unavailable to the worker.";
+const CLI_NOT_SIGNED_IN_READINESS_REASON =
+  "Claude Code is not signed in; the model access check reports that.";
 const CLI_MISSING_REASON = "The Claude Code CLI is not runnable on this host.";
 
 /** What the reviewer needs from the Claude harness configuration. */
@@ -892,14 +886,20 @@ async function executeReview(
   }
 }
 
-type Readiness = { readonly ok: boolean; readonly reason?: string };
+type Readiness = {
+  readonly status: "pass" | "fail" | "not_applicable";
+  readonly reason?: string;
+};
 
 /**
  * Whether the Claude CLI runs on this host: `--version` through the same
  * launcher the review uses, so a missing tool is one failed probe, never a
  * file lookup the worker's grants would refuse.
  */
-async function cliRunnable(options: ReviewerExecutorOptions): Promise<boolean> {
+async function cliRunnable(
+  options: ReviewerExecutorOptions,
+  waitMs: number,
+): Promise<boolean> {
   try {
     const probeRoot = join(options.stateDir, REVIEWER_SCOPE.directory, "probe");
     await mkdir(probeRoot, { recursive: true, mode: 0o700 });
@@ -909,6 +909,7 @@ async function cliRunnable(options: ReviewerExecutorOptions): Promise<boolean> {
       options.repository,
       { HOME: await prepareHarnessHome(probeRoot) },
       new AbortController().signal,
+      waitMs,
     );
     return probe.version !== undefined;
   } catch {
@@ -938,8 +939,9 @@ export function createReviewerExecutor(
   // Reading the credential file is cheap and always fresh; the CLI probe starts
   // a process, so its answer is kept for a while (shorter after a failure).
   let probe: { readonly runnable: boolean; readonly at: number } | undefined;
+  let probeFailures = 0;
   const readinessCheck = async (): Promise<WorkerInventoryCheck> => {
-    let result: Readiness = { ok: true };
+    let result: Readiness = { status: "pass" };
     if (
       !await anyAccountHomeReady(
         options.claude.accountHomes,
@@ -947,21 +949,30 @@ export function createReviewerExecutor(
         claudeAuthSourceAvailable,
       )
     ) {
-      result = { ok: false, reason: CLI_CREDENTIAL_REASON };
+      result = {
+        status: "not_applicable",
+        reason: CLI_NOT_SIGNED_IN_READINESS_REASON,
+      };
     } else {
       const now = Date.now();
       if (
         probe === undefined ||
         now - probe.at >=
           (probe.runnable ? limits.readinessOkMs : limits.readinessFailMs)
-      ) probe = { runnable: await cliRunnable(options), at: now };
-      if (!probe.runnable) result = { ok: false, reason: CLI_MISSING_REASON };
+      ) {
+        const runnable = await cliRunnable(options, limits.probeWaitMs);
+        probeFailures = runnable ? 0 : probeFailures + 1;
+        probe = { runnable, at: now };
+      }
+      if (!probe.runnable && probeFailures >= limits.probeFailuresToReport) {
+        result = { status: "fail", reason: CLI_MISSING_REASON };
+      }
     }
     return {
       checkId: REVIEWER_CHECK_ID,
       checkVersion: REVIEWER_CHECK_VERSION,
-      status: result.ok ? "pass" : "fail",
-      ...(result.ok ? {} : { reason: result.reason }),
+      status: result.status,
+      ...(result.reason === undefined ? {} : { reason: result.reason }),
       observedAt: new Date().toISOString(),
     };
   };

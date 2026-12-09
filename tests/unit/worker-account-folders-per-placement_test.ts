@@ -520,30 +520,28 @@ test("the model and reviewer readiness checks read the placement folders, never 
       (await harness.readinessChecks!()).find((check) =>
         check.checkId === "capability:model"
       )?.status;
-    const reviewerReason = async () =>
+    const reviewerStatus = async () =>
       (await reviewer.readinessChecks!()).find((check) =>
         check.checkId === "capability:reviewer"
-      )?.reason;
-    const credentialsMissing =
-      "Claude Code credentials are unavailable to the worker.";
+      )?.status;
 
     await folders.apply([]);
     assertEquals(await modelCheck(), "pass");
-    assertNotEquals(await reviewerReason(), credentialsMissing);
+    assertNotEquals(await reviewerStatus(), "not_applicable");
 
     await folders.apply([
       placement(CLAUDE_A, "claude_code"),
       placement(CLAUDE_B, "claude_code", true),
     ]);
     assertEquals(await modelCheck(), "fail");
-    assertEquals(await reviewerReason(), credentialsMissing);
+    assertEquals(await reviewerStatus(), "not_applicable");
 
     await writeFile(
       join(stateDir, "accounts", "claude_code", CLAUDE_A, ".credentials.json"),
       "{}",
     );
     assertEquals(await modelCheck(), "pass");
-    assertNotEquals(await reviewerReason(), credentialsMissing);
+    assertNotEquals(await reviewerStatus(), "not_applicable");
     assertEquals(
       (await stat(join(claudeHome, ".credentials.json"))).mtimeMs,
       before,

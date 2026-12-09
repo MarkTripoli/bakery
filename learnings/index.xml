@@ -76,7 +76,7 @@
   <entry file="claude-config-directory-sweeps-siblings.xml" scope="project" />
   <entry file="checkout-walk-refuses-replacement-characters.xml" scope="project" />
   <entry file="refused-worker-report-is-bounded-by-attempt-cap.xml" scope="project" />
-  <entry file="review-agent-is-opt-in-and-needs-reviewer-capability.xml" scope="project" />
+  <entry file="reviewer-needs-the-claude-harness-and-the-reviewer-capability.xml" scope="project" />
   <entry file="contract-additive-fields-need-optional-fields-everywhere.xml" scope="project" />
   <entry file="task-directory-commit-during-review-stales-the-record.xml" scope="project" />
   <entry file="transaction-watch-needs-sequential-calls.xml" scope="project" />

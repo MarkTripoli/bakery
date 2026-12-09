@@ -16194,14 +16194,14 @@ export const clientManifest = {
               "additionalProperties": false
             },
             "allowedCapabilities": {
-              "description": "Optional unique capabilities from the registered worker-action vocabulary.",
+              "description": "Optional unique capabilities from the closed worker capability vocabulary.",
               "maxItems": 100,
               "type": "array",
               "items": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200,
-                "description": "Execution capability declared by at least one registered worker action."
+                "description": "Execution capability a worker can offer, such as git, shell or browser."
               }
             },
             "promptBindings": {

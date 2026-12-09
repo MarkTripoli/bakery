@@ -489,11 +489,13 @@ export const BillingConfigSchema = z.object({
 );
 export type BillingConfig = z.infer<typeof BillingConfigSchema>;
 
+const HOST_CAPABILITIES_NO_ACTION_REQUIRES = ["browser"] as const;
+
 function generatedWorkerActionCapabilityNames(): readonly string[] {
   const actions = record(transport.workerActions)
     ? transport.workerActions as JsonObject
     : {};
-  const capabilities = new Set<string>();
+  const capabilities = new Set<string>(HOST_CAPABILITIES_NO_ACTION_REQUIRES);
   for (const definition of Object.values(actions)) {
     if (
       !record(definition) || !Array.isArray(definition.capabilities) ||
@@ -510,16 +512,15 @@ function generatedWorkerActionCapabilityNames(): readonly string[] {
   return Object.freeze([...capabilities].sort());
 }
 
-/** Closed execution-capability vocabulary declared by generated worker actions. */
 export const workerActionCapabilityNames =
   generatedWorkerActionCapabilityNames();
 const workerActionCapabilitySet = new Set(workerActionCapabilityNames);
 
 const AgentCapabilitySchema = z.string().min(1).max(200).refine(
   (capability) => workerActionCapabilitySet.has(capability),
-  { error: "Capability is not declared by a registered worker action." },
+  { error: "Capability is not one a worker can offer." },
 ).describe(
-  "Execution capability declared by at least one registered worker action.",
+  "Execution capability a worker can offer, such as git, shell or browser.",
 );
 
 const AgentAllowedCapabilitiesSchema = z.array(AgentCapabilitySchema).max(100)
@@ -547,7 +548,7 @@ export const AgentVersionCreateConfigSchema = z.object({
     "Optional model billing policy for this agent version.",
   ),
   allowedCapabilities: AgentAllowedCapabilitiesSchema.optional().describe(
-    "Optional unique capabilities from the registered worker-action vocabulary.",
+    "Optional unique capabilities from the closed worker capability vocabulary.",
   ),
   promptBindings: z.record(
     z.string().min(1).describe("Prompt binding name."),

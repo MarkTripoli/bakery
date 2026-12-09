@@ -313,7 +313,7 @@ test.describe("add a machine wizard", () => {
       name: "build-box-01",
       os: "linux",
       architecture: "arm64",
-      capabilities: ["git", "shell", "web", "model"],
+      capabilities: ["git", "shell", "web", "model", "reviewer"],
       slots: 2,
     });
     await expect(
@@ -341,7 +341,7 @@ test.describe("add a machine wizard", () => {
     await expect(settings).toContainText("BAKERY_WORKER_NAME=build-box-01");
     await expect(settings).toContainText("BAKERY_WORKER_SLOTS=2");
     await expect(settings).toContainText(
-      "BAKERY_WORKER_CAPABILITIES=git,shell,web,model",
+      "BAKERY_WORKER_CAPABILITIES=git,shell,web,model,reviewer",
     );
     await expect(settings).toContainText(
       "BAKERY_WORKER_AGENT_WORKSPACE=/workspace/repository",
@@ -466,7 +466,7 @@ test.describe("add a machine wizard", () => {
     expect(setup.creates[0]!.postDataJSON()).toMatchObject({
       os: "linux",
       architecture: "x64",
-      capabilities: ["git", "shell", "web", "model"],
+      capabilities: ["git", "shell", "web", "model", "reviewer"],
     });
     // The machine is supported, so its steps carry no warning.
     await expect(page.getByText("is not a supported system yet")).toHaveCount(
@@ -519,7 +519,7 @@ test.describe("add a machine wizard", () => {
       os: "linux",
       architecture: "arm64",
       slots: 1,
-      capabilities: ["git", "shell", "web", "model"],
+      capabilities: ["git", "shell", "web", "model", "reviewer"],
     });
     await expect(
       page.locator("[data-ui-component=codeBlock]").filter({

@@ -87,13 +87,6 @@ export type WorkerConfig = {
    * host has no managed components.
    */
   maintenanceRelease?: { root: string; sourceDir: string };
-  /**
-   * Capabilities this host enrolls (`BAKERY_WORKER_CAPABILITIES`). A host
-   * claims a job only when every capability the job requires is in this list.
-   * `review.independent` requires `model` and `reviewer`; nothing adds
-   * `reviewer` for the operator, so a host opts in by listing it and only a
-   * Claude-harness host can run the job.
-   */
   capabilities: string[];
   /** Steering capabilities the harness adapters advertise; empty accepts only cancel. */
   adapterCapabilities?: string[];

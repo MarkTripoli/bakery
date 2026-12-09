@@ -46033,8 +46033,7 @@ const transportSchemas = {
       "schemaSource": "06-workflows-delivery-and-acceptance.md action schema registry",
       "capabilities": [
         "git",
-        "shell",
-        "browser"
+        "shell"
       ]
     },
     "review.independent": {
