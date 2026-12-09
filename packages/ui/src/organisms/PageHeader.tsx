@@ -28,7 +28,7 @@ export type PageHeaderProps = {
   description?: ReactNode;
   /** `split` only: right-aligned summary, such as a status and counts. */
   summary?: ReactNode;
-  actionsLayout?: "stack" | "row" | "inline";
+  actionsLayout?: "stack" | "row" | "inline" | "end";
   phoneTitle?: "hidden";
   aside?: ReactNode;
   /**
@@ -65,6 +65,7 @@ export function PageHeader(
       <div
         className={`bakery-page-header bakery-page-header--${variant}`}
         data-state="default"
+        data-actions={variant === "list" && actions ? actionsLayout : undefined}
         data-aside={variant === "list" && aside ? "true" : undefined}
         data-flush={variant === "list" && flush ? "true" : undefined}
         data-phone-title={phoneTitle}

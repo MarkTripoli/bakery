@@ -52,20 +52,24 @@ for (
       await expect(page.getByRole("heading", { name: "Library", level: 1 }))
         .toBeVisible();
       await expect(page.getByText(
-        "The workflows, agents, skills and remembered facts Bakery uses to do work.",
+        "Workflows, skills and agents your tasks use.",
       )).toBeVisible();
       const builtIn = section(page, "library-built-in");
       await expect(builtIn).toContainText("Built in");
       await expect(builtIn).toContainText("Maintained by Bakery.");
-      const fixed = builtIn.locator("[data-library-id=fixed-coding]");
-      await expect(fixed).toContainText("Fixed coding");
-      // The heading says Built in; the rows do not say it again.
-      await expect(fixed).not.toContainText("Built in");
-      await expect(fixed).toContainText("Version 2 · 2 steps");
-      await expect(builtIn.locator("[data-library-id=fixed-coding-reviewed]"))
-        .toContainText("Version 3 · 3 steps");
+      const fixed = builtIn.getByRole("link", { name: /Fixed coding/ });
+      await expect(fixed).toHaveAttribute(
+        "href",
+        "/library/built-in/fixed-coding",
+      );
+      await expect(fixed).toContainText("Locked");
+      await expect(builtIn.getByRole("link", { name: /independent review/ }))
+        .toBeVisible();
+      await expect(builtIn).toContainText(
+        "Built-in workflows are locked; make a copy to change one.",
+      );
       const own = section(page, "library-organization");
-      await expect(own).toContainText("Your organization");
+      await expect(own).toContainText("Your workflows");
       const row = (id: number) =>
         own.locator(
           `[data-library-id="00000000-0000-4000-8000-${
@@ -94,10 +98,12 @@ for (
         page.getByRole("heading", { name: "Built in" }),
       );
       const rowTitle = await left(
-        page.locator("[data-library-id=fixed-coding] .ui-stacked-row__title"),
+        page.locator(
+          '[data-library-id="00000000-0000-4000-8000-000000000010"] .ui-stacked-row__title',
+        ),
       );
       const own = await left(page.getByRole("heading", {
-        name: "Your organization",
+        name: "Your workflows",
       }));
       expect([heading, rowTitle, own]).toEqual([title, title, title]);
       // Tabs that lead to their own content close with no rule of their own;
@@ -199,7 +205,7 @@ for (
         section(page, "library-organization").locator("[data-library-id]"),
       ).toHaveCount(0);
       await expect(
-        section(page, "library-built-in").locator("[data-library-id]").first(),
+        section(page, "library-built-in").getByRole("link").first(),
       ).toBeVisible();
       await expect(
         section(page, "library-organization").locator(
@@ -234,7 +240,7 @@ for (
         section(page, "library-organization").locator("[data-library-id]"),
       ).toHaveCount(0);
       await expect(
-        section(page, "library-built-in").locator("[data-library-id]").first(),
+        section(page, "library-built-in").getByRole("link").first(),
       ).toBeVisible();
       seen.release();
       await expect(section(page, "library-organization")).toContainText(

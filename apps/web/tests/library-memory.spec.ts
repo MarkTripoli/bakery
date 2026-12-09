@@ -546,7 +546,8 @@ for (
       // Only the opened fact's history is read.
       expect([...new Set(seen.revisionReads)]).toEqual([uuid(1)]);
       await shot(page, "library-memory-fact", [], { windowOnly: true });
-      await sheet.getByRole("button", { name: "Close" }).click();
+      await sheet.getByRole("button", { name: "Back to remembered facts" })
+        .click();
       await expect(sheet).toHaveCount(0);
       await expect(page).not.toHaveURL(/fact=/);
       await expect(row(page, 1)).toBeVisible();
@@ -607,7 +608,8 @@ for (
       await shot(page, "library-memory-source-missing", [], {
         windowOnly: true,
       });
-      await sheet.getByRole("button", { name: "Close" }).click();
+      await sheet.getByRole("button", { name: "Back to remembered facts" })
+        .click();
       await row(page, 4).getByRole("button", { name: /^Open fact:/ }).click();
       const denied = page.getByTestId("memory-fact");
       await expect(denied.getByTestId("memory-source")).toContainText(
@@ -878,7 +880,8 @@ for (
       seen.correct(1, "Deploys run from main after review.");
       events.revised(1);
       await expect(sheet.getByTestId("memory-changed-by-other")).toBeVisible();
-      await sheet.getByRole("button", { name: "Close" }).click();
+      await sheet.getByRole("button", { name: "Back to remembered facts" })
+        .click();
       await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
       await expect(
         page.getByTestId("memory-fact").getByTestId("memory-changed-by-other"),
@@ -1088,7 +1091,8 @@ for (
             only: viewport.name === "desktop" ? "desktop" : "mobile",
           });
         }
-        await missing.getByRole("button", { name: "Close" }).click();
+        await missing.getByRole("button", { name: "Back to remembered facts" })
+          .click();
         await expect(missing).toHaveCount(0);
         await expect(page).not.toHaveURL(/fact=/);
       });

@@ -10054,5 +10054,21 @@
   "tasks.composer.prompt.nameMcpServer": "⟦ṀÇÞ šëŕṽëŕ {title} ŧëš⟧",
   "tasks.composer.prompt.nounMcpServer": "⟦ṀÇÞ šëŕṽëŕ ŧ⟧",
   "tasks.composer.prompt.hint": "⟦Ŧÿþë / ƒôŕ šķïļļš ôŕ @ ƒôŕ ïššûëš, þûļļ ŕëǫûëšŧš, ŕëþôšïŧôŕïëš àñð ṀÇÞ šëŕṽëŕš ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "tasks.composer.prompt.tagHeading": "⟦Ŧàĝ àñ ïššûë, þûļļ ŕëǫûëšŧ, ŕëþôšïŧôŕÿ ôŕ ṀÇÞ šëŕṽëŕ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "tasks.composer.prompt.tagHeading": "⟦Ŧàĝ àñ ïššûë, þûļļ ŕëǫûëšŧ, ŕëþôšïŧôŕÿ ôŕ ṀÇÞ šëŕṽëŕ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "library.builtIn.locked": "⟦Ļôçķëð…⟧",
+  "library.builtIn.footer": "⟦Ɓûïļŧ-ïñ ŵôŕķƒļôŵš àŕë ļôçķëð; ɱàķë à çôþÿ ŧô çĥàñĝë ôñë. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.workflows.yours": "⟦Ÿôûŕ ŵôŕķƒļôŵš ŧë⟧",
+  "library.workflows.search": "⟦Šëàŕçĥ ŵôŕķƒļôŵš ŧëš⟧",
+  "library.workflows.clearSearch": "⟦Çļëàŕ šëàŕçĥ ŧë⟧",
+  "library.workflows.edited": "⟦Ëðïŧëð {when} ŧë⟧",
+  "library.workflows.noMatch.title": "⟦Ñô ŵôŕķƒļôŵš ɱàŧçĥ \"{text}\" ŧëšŧ çô⟧",
+  "library.workflows.noMatch.description": "⟦Çĥëçķ ŧĥë šþëļļïñĝ ôŕ ŧŕÿ ƒëŵëŕ ŵôŕðš. ŧëšŧ çôþÿ ŧ⟧",
+  "library.workflow.new": "⟦Ñëŵ ŵôŕķƒļôŵ ŧë⟧",
+  "library.workflow.new.title": "⟦Ñëŵ ŵôŕķƒļôŵ ŧë⟧",
+  "library.workflow.new.name": "⟦Ñàɱë⟧",
+  "library.workflow.new.empty": "⟦Ëñŧëŕ à ñàɱë ƒôŕ ŧĥë ŵôŕķƒļôŵ. ŧëšŧ çôþ⟧",
+  "library.workflow.new.start": "⟦Šŧàŕŧ ƒŕôɱ ŧ⟧",
+  "library.workflow.new.note": "⟦Ïŧ šŧàŕŧš àš à ðŕàƒŧ ƒŕôɱ ŧĥë ƀûïļŧ-ïñ ŵôŕķƒļôŵ ÿôû çĥôôšë. Ïŧ ïš ñôŧ ûšëð ûñŧïļ ÿôû þûƀļïšĥ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "library.workflow.new.submit": "⟦Çŕëàŧë ŵôŕķƒļôŵ ŧëš⟧",
+  "library.skills.addSkill": "⟦Àðð šķïļļ ŧ⟧"
 }

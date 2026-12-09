@@ -5,7 +5,6 @@ import type { MemoryEntryResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { memoryRevisionsQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
-import { ShellSlot } from "../../shell/shell-slots.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, waitsForConnection } from "../../shell/offline-read.tsx";
 import { MemoryFactActions } from "./MemoryFactActions.tsx";
@@ -27,12 +26,6 @@ export function memoryBadgeTone(
     : "neutral";
 }
 
-/**
- * One remembered fact (design-ux, #72): the wording, where it came from, how
- * sure Bakery was, when it expires and every wording it has had. Read-only in
- * this slice; the entry already carries its current revision, so only the
- * history is read here.
- */
 export function MemoryFactSheet(
   { canManage, entry, onClose, onOpenSource, phone, repositoryName }: {
     readonly canManage: boolean;
@@ -258,45 +251,25 @@ export function MemoryFactSheet(
         )}
     </UI.Stack>
   );
-  // A phone gets a bottom sheet; a wider screen keeps the list in view beside
-  // the fact, in the shell's inspector column with no backdrop.
-  if (phone) {
-    return (
-      <UI.Sheet
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-        title={title}
-        dismissLabel={close}
-        variant="bottom"
-        data-testid="memory-fact"
-      >
-        {content}
-      </UI.Sheet>
-    );
-  }
   return (
-    <ShellSlot name="inspector" size="medium">
-      <UI.InspectorPanel label={title} variant="column">
-        <div
-          ref={takeFocus}
-          tabIndex={-1}
-          data-testid="memory-fact"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") onClose();
-          }}
-        >
-          <UI.Stack gap="standard">
-            <UI.Inline gap="compact">
-              <UI.Heading level="section">{title}</UI.Heading>
-              <UI.Button variant="quiet" onClick={onClose}>{close}</UI.Button>
-            </UI.Inline>
-            {content}
-          </UI.Stack>
-        </div>
-      </UI.InspectorPanel>
-    </ShellSlot>
+    <div
+      ref={takeFocus}
+      tabIndex={-1}
+      data-testid="memory-fact"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
+      <UI.Stack gap="standard">
+        <UI.Inline gap="compact">
+          <UI.Button variant="quiet" onClick={onClose}>
+            {close}
+          </UI.Button>
+        </UI.Inline>
+        <UI.Heading level="section">{title}</UI.Heading>
+        <UI.Panel>{content}</UI.Panel>
+      </UI.Stack>
+    </div>
   );
 }
 
@@ -306,11 +279,10 @@ export function MemoryFactSheet(
  * the same place a fact would, with Close.
  */
 export function MemoryFactProblem(
-  { kind, onClose, onRetry, phone }: {
+  { kind, onClose, onRetry }: {
     readonly kind: "missing" | "failed";
     readonly onClose: () => void;
     readonly onRetry: () => void;
-    readonly phone: boolean;
   },
 ) {
   const { translate } = useI18n();
@@ -322,7 +294,6 @@ export function MemoryFactProblem(
   const close = translate("library.memory.fact.close" as never);
   const body = (
     <UI.Stack gap="standard" data-testid="memory-fact-missing">
-      {phone ? null : <UI.Heading level="section">{title}</UI.Heading>}
       <UI.Text>
         {translate(
           (kind === "missing"
@@ -342,26 +313,13 @@ export function MemoryFactProblem(
       </UI.Inline>
     </UI.Stack>
   );
-  if (phone) {
-    return (
-      <UI.Sheet
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-        title={title}
-        dismissLabel={close}
-        variant="bottom"
-      >
-        {body}
-      </UI.Sheet>
-    );
-  }
   return (
-    <ShellSlot name="inspector" size="medium">
-      <UI.InspectorPanel label={title} variant="column">
-        {body}
-      </UI.InspectorPanel>
-    </ShellSlot>
+    <UI.Stack gap="standard">
+      <UI.Inline gap="compact">
+        <UI.Button variant="quiet" onClick={onClose}>{close}</UI.Button>
+      </UI.Inline>
+      <UI.Heading level="section">{title}</UI.Heading>
+      <UI.Panel>{body}</UI.Panel>
+    </UI.Stack>
   );
 }

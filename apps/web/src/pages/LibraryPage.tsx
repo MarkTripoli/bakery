@@ -6,7 +6,6 @@ import type {
   AgentDefinitionResponse,
   MemoryEntryResponse,
   WorkflowDefinitionResponse,
-  WorkflowPresetResponse,
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useLiveEvents } from "../api/use-live-events.ts";
@@ -33,10 +32,10 @@ import {
   byName,
   definitionBadge,
   libraryTab,
-  presetSteps,
+  presetTileGlyph,
+  workflowsMatching,
 } from "./library/library-state.ts";
 import { displayAgentName } from "./library/agent-state.ts";
-import { presetSource } from "./library/copy-workflow.ts";
 import { EvaluationsTab } from "./library/EvaluationsTab.tsx";
 import { EvaluationStartDialog } from "./library/EvaluationStartDialog.tsx";
 import { SkillsTab } from "./library/SkillsTab.tsx";
@@ -44,7 +43,7 @@ import { type LibraryRow, LibraryRows } from "./library/LibraryRows.tsx";
 import { mayAddSkills } from "./library/skills-state.ts";
 import { ImportDialog } from "./library/ImportDialog.tsx";
 import { SkillNewDialog } from "./library/SkillNewDialog.tsx";
-import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
+import { NewWorkflowDialog } from "./library/NewWorkflowDialog.tsx";
 import {
   memoryBadgeTone,
   MemoryFactProblem,
@@ -58,6 +57,7 @@ import {
 } from "./library/memory-state.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
+import { changedWhen } from "./library/skills-state.ts";
 
 /**
  * The workflows and agents Bakery uses to do work (design-ux, #66): what is
@@ -68,7 +68,7 @@ export function LibraryPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const navigate = useNavigate();
-  const { translate } = useI18n();
+  const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
   const phone = useShellViewport() === "phone";
   const search = useSearch({ strict: false }) as {
@@ -111,12 +111,12 @@ export function LibraryPage() {
     () => void queryClient.invalidateQueries({ queryKey: ["protected"] }),
   );
   const memoryStale = tab === "memory" && (offlineNow || live === "lost");
-  const [copying, setCopying] = useState<WorkflowPresetResponse | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [searchText, setSearchText] = useState("");
   const [importing, setImporting] = useState(false);
   const [newSkill, setNewSkill] = useState(false);
   const [startingRun, setStartingRun] = useState(false);
   const dialogOpener = useRef<HTMLElement | null>(null);
-  const copyOpener = useRef<HTMLElement | null>(null);
   const openNewSkill = () => {
     dialogOpener.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -228,34 +228,31 @@ export function LibraryPage() {
       selected: search.fact === entry.id,
     };
   };
-  const presetRow = (preset: WorkflowPresetResponse): LibraryRow => {
-    const copy = presetCopy(translate, preset.id);
-    return {
-      id: preset.id,
-      name: copy.title,
-      line: copy.description ?? "",
-      // The section heading already says Built in.
-      badge: null,
-      tone: "neutral",
-      href: `/library/built-in/${preset.id}`,
-      ...(canManage && !offlineNow
-        ? {
-          copyLabel: translate("library.copy.action" as never, {
-            name: copy.title,
-          }),
-        }
-        : {}),
-      note: [
-        translate("library.builtIn.version" as never, {
-          version: preset.revision,
-        }),
-        translate("library.builtIn.steps" as never, {
-          count: presetSteps(preset),
-        }),
-      ].join(" · "),
-    };
-  };
-
+  const builtInTiles = (
+    <UI.PresetTiles
+      aria-label={translate("library.builtIn.listLabel")}
+      tiles={(presets.data?.items ?? []).map((preset) => {
+        const copy = presetCopy(translate, preset.id);
+        const href = `/library/built-in/${preset.id}`;
+        return {
+          id: preset.id,
+          description: copy.description ?? undefined,
+          flag: translate("library.builtIn.locked"),
+          href,
+          icon: <UI.IconGlyph name={presetTileGlyph(preset.id)} />,
+          onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+            if (
+              event.metaKey || event.ctrlKey || event.shiftKey ||
+              event.button !== 0
+            ) return;
+            event.preventDefault();
+            void navigate({ to: href });
+          },
+          title: copy.title,
+        };
+      })}
+    />
+  );
   const section = (
     id: string,
     title: string,
@@ -273,15 +270,6 @@ export function LibraryPage() {
       <LibraryRows
         arrowKeys={tab === "memory"}
         label={label}
-        onCopy={(row) => {
-          copyOpener.current = document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-          setCopying(
-            (presets.data?.items ?? []).find((item) => item.id === row.id) ??
-              null,
-          );
-        }}
         onNavigate={(href) => void navigate({ to: href })}
         onOpen={(row) =>
           void (tab === "memory"
@@ -372,7 +360,16 @@ export function LibraryPage() {
   const ownWorkflows = (workflows.data?.items ?? []).filter((row) =>
     row.origin.kind !== "catalog"
   );
-  const workflowRows = byName(ownWorkflows).map((row) => badgeRow(row, true));
+  const matchingWorkflows = workflowsMatching(
+    byName(ownWorkflows),
+    searchText,
+  );
+  const workflowRows = matchingWorkflows.map((row) => ({
+    ...badgeRow(row, true),
+    note: translate("library.workflows.edited", {
+      when: changedWhen(row.updatedAt, new Date(), locale, timeZone),
+    }),
+  }));
   const unnamedAgent = translate("library.agent.unnamed" as never);
   const agentRows = byName(agents.data?.items ?? []).map((row) => ({
     ...badgeRow(
@@ -389,7 +386,60 @@ export function LibraryPage() {
     ? memories.data?.truncated
     : agents.data?.truncated;
 
-  const content = tab === "evaluations"
+  const importAction = canManage
+    ? (
+      <UI.Button
+        variant="secondary"
+        disabled={offlineNow}
+        onClick={() => {
+          dialogOpener.current = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+          setImporting(true);
+        }}
+      >
+        {translate("library.workflow.import")}
+      </UI.Button>
+    )
+    : null;
+  const content = tab === "memory" && openFact !== undefined
+    ? (
+      <MemoryFactSheet
+        key={openFact.id}
+        canManage={canManage}
+        entry={openFact}
+        phone={phone}
+        onOpenSource={(href) => void navigate({ to: href })}
+        repositoryName={repositoryNames.get(openFact.repositoryId) ?? null}
+        onClose={() => {
+          const id = openFact.id;
+          void navigate({
+            to: "/library",
+            search: { tab: "memory" },
+            replace: true,
+          });
+          focusAfterPaint(() =>
+            document.querySelector<HTMLElement>(
+              `[data-library-id="${id}"] button`,
+            )
+          );
+        }}
+      />
+    )
+    : tab === "memory" && factProblem !== null
+    ? (
+      <MemoryFactProblem
+        kind={factProblem}
+        onClose={() =>
+          void navigate({
+            to: "/library",
+            search: { tab: "memory" },
+            replace: true,
+          })}
+        onRetry={() => void fetchedFact.refetch()}
+      />
+    )
+    : tab === "evaluations"
     ? <EvaluationsTab />
     : tab === "skills"
     ? <SkillsTab onNewSkill={openNewSkill} offline={offlineNow} />
@@ -501,12 +551,21 @@ export function LibraryPage() {
                   translate("library.builtIn.title" as never),
                   presets,
                 )
-                : section(
-                  "library-built-in",
-                  translate("library.builtIn.title" as never),
-                  translate("library.builtIn.description" as never),
-                  (presets.data?.items ?? []).map(presetRow),
-                  translate("library.builtIn.listLabel" as never),
+                : (
+                  <UI.ListSection
+                    data-testid="library-built-in"
+                    flush
+                    title={translate("library.builtIn.title")}
+                    description={translate("library.builtIn.description")}
+                    variant={phone ? "list" : "table"}
+                  >
+                    <UI.Stack gap="standard">
+                      {builtInTiles}
+                      <UI.Text variant="muted">
+                        {translate("library.builtIn.footer")}
+                      </UI.Text>
+                    </UI.Stack>
+                  </UI.ListSection>
                 )}
               {workflows.isPending
                 ? regionLoading(
@@ -519,19 +578,67 @@ export function LibraryPage() {
                   translate("library.organization.title" as never),
                   workflows,
                 )
-                : workflowRows.length > 0
-                ? section(
-                  "library-organization",
-                  translate("library.organization.title" as never),
-                  undefined,
-                  workflowRows,
-                  translate("library.workflows.listLabel" as never),
+                : ownWorkflows.length > 0
+                ? (
+                  <UI.ListSection
+                    actions={
+                      <UI.Inline gap="compact">
+                        <UI.SearchField
+                          aria-label={translate("library.workflows.search")}
+                          onChange={(event) =>
+                            setSearchText(event.currentTarget.value)}
+                          placeholder={translate("library.workflows.search")}
+                          value={searchText}
+                        />
+                        {importAction}
+                      </UI.Inline>
+                    }
+                    data-testid="library-organization"
+                    flush
+                    title={translate("library.workflows.yours")}
+                    variant={phone ? "list" : "table"}
+                  >
+                    {workflowRows.length > 0
+                      ? (
+                        <LibraryRows
+                          label={translate("library.workflows.listLabel")}
+                          onOpen={(row) =>
+                            void navigate({
+                              to: "/library/workflows/$workflowId",
+                              params: { workflowId: row.id },
+                            })}
+                          rows={workflowRows}
+                          translate={translate}
+                        />
+                      )
+                      : (
+                        <UI.EmptyState
+                          action={
+                            <UI.Button
+                              variant="secondary"
+                              onClick={() => setSearchText("")}
+                            >
+                              {translate("library.workflows.clearSearch")}
+                            </UI.Button>
+                          }
+                          description={translate(
+                            "library.workflows.noMatch.description",
+                          )}
+                          scene="empty-search"
+                          title={translate("library.workflows.noMatch.title", {
+                            text: searchText.trim(),
+                          })}
+                          variant="filtered"
+                        />
+                      )}
+                  </UI.ListSection>
                 )
                 : (
                   <UI.ListSection
+                    actions={importAction}
                     data-testid="library-organization"
                     flush
-                    title={translate("library.organization.title" as never)}
+                    title={translate("library.workflows.yours")}
                     variant={phone ? "list" : "table"}
                   >
                     {empty(
@@ -566,30 +673,6 @@ export function LibraryPage() {
       </UI.Stack>
     );
 
-  const newSkillButton = tab === "skills"
-    ? (
-      <UI.Inline gap="compact">
-        {mayAddSkills(access.data?.role)
-          ? (
-            <UI.Button
-              variant="secondary"
-              disabled={offlineNow}
-              onClick={() => void navigate({ to: "/library/skills/add" })}
-            >
-              {translate("library.skills.add.button")}
-            </UI.Button>
-          )
-          : null}
-        <UI.Button
-          variant="primary"
-          disabled={offlineNow}
-          onClick={openNewSkill}
-        >
-          {translate("library.skills.new")}
-        </UI.Button>
-      </UI.Inline>
-    )
-    : null;
   const startRunButton = tab === "evaluations" &&
       access.data?.capabilities.includes("evaluationRun:write") === true
     ? (
@@ -607,23 +690,39 @@ export function LibraryPage() {
       </UI.Button>
     )
     : null;
-  const importButton = refused ? null : newSkillButton ?? startRunButton ??
-    (canManage && tab === "workflows"
-      ? (
-        <UI.Button
-          variant="secondary"
-          disabled={offlineNow}
-          onClick={() => {
-            dialogOpener.current = document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null;
-            setImporting(true);
-          }}
-        >
-          {translate("library.workflow.import" as never)}
-        </UI.Button>
-      )
-      : null);
+  const heroActions = refused ? null : (
+    <UI.Inline gap="compact">
+      {startRunButton}
+      {canManage
+        ? (
+          <UI.Button
+            variant="primary"
+            disabled={offlineNow || (presets.data?.items.length ?? 0) === 0}
+            onClick={() => {
+              dialogOpener.current =
+                document.activeElement instanceof HTMLElement
+                  ? document.activeElement
+                  : null;
+              setCreating(true);
+            }}
+          >
+            {translate("library.workflow.new")}
+          </UI.Button>
+        )
+        : null}
+      {mayAddSkills(access.data?.role)
+        ? (
+          <UI.Button
+            variant="secondary"
+            disabled={offlineNow}
+            onClick={() => void navigate({ to: "/library/skills/add" })}
+          >
+            {translate("library.skills.addSkill")}
+          </UI.Button>
+        )
+        : null}
+    </UI.Inline>
+  );
 
   return (
     <>
@@ -635,16 +734,14 @@ export function LibraryPage() {
           ]}
         />
       </ShellSlot>
-      {importButton === null || phone
-        ? null
-        : <ShellSlot name="actions">{importButton}</ShellSlot>}
       <UI.SettingsContent data-testid="library-page" variant="wide">
         <UI.PageHeader
           variant="list"
           flush
           title={translate("library.title" as never)}
           subtitle={translate("library.description" as never)}
-          actions={phone ? importButton : null}
+          actions={heroActions}
+          actionsLayout="end"
         />
         <UI.Tabs
           aria-label={translate("library.tabs.label" as never)}
@@ -690,43 +787,6 @@ export function LibraryPage() {
           ]}
         />
       </UI.SettingsContent>
-      {openFact === undefined ? null : (
-        <MemoryFactSheet
-          key={openFact.id}
-          canManage={canManage}
-          entry={openFact}
-          phone={phone}
-          onOpenSource={(href) => void navigate({ to: href })}
-          repositoryName={repositoryNames.get(openFact.repositoryId) ?? null}
-          onClose={() => {
-            const id = openFact.id;
-            void navigate({
-              to: "/library",
-              search: { tab: "memory" },
-              replace: true,
-            });
-            // Back to the row that opened it.
-            focusAfterPaint(() =>
-              document.querySelector<HTMLElement>(
-                `[data-library-id="${id}"] button`,
-              )
-            );
-          }}
-        />
-      )}
-      {factProblem === null ? null : (
-        <MemoryFactProblem
-          kind={factProblem}
-          phone={phone}
-          onClose={() =>
-            void navigate({
-              to: "/library",
-              search: { tab: "memory" },
-              replace: true,
-            })}
-          onRetry={() => void fetchedFact.refetch()}
-        />
-      )}
       {newSkill
         ? (
           <SkillNewDialog
@@ -764,26 +824,24 @@ export function LibraryPage() {
           />
         )
         : null}
-      {copying === null ? null : (
-        <MakeCopyDialog
-          source={presetSource(copying, {
-            title: presetCopy(translate, copying.id).title,
-            description: presetCopy(translate, copying.id).description ??
-              null,
-          })}
-          onClose={() => {
-            setCopying(null);
-            focusAfterPaint(() => copyOpener.current);
-          }}
-          onMade={(workflow) => {
-            setCopying(null);
-            void navigate({
-              to: "/library/workflows/$workflowId",
-              params: { workflowId: workflow.id },
-            });
-          }}
-        />
-      )}
+      {creating
+        ? (
+          <NewWorkflowDialog
+            presets={presets.data?.items ?? []}
+            onClose={() => {
+              setCreating(false);
+              focusAfterPaint(() => dialogOpener.current);
+            }}
+            onMade={(workflow) => {
+              setCreating(false);
+              void navigate({
+                to: "/library/workflows/$workflowId",
+                params: { workflowId: workflow.id },
+              });
+            }}
+          />
+        )
+        : null}
     </>
   );
 }

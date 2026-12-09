@@ -863,7 +863,7 @@ for (
       await page.goto(LIST);
       await expect(
         page.getByText(
-          "The workflows, agents, skills and remembered facts Bakery uses to do work.",
+          "Workflows, skills and agents your tasks use.",
         ),
       ).toBeVisible();
     });

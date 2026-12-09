@@ -59,3 +59,33 @@ export function presetDeclaresGates(definition: unknown): boolean {
   return typeof inputs === "object" && inputs !== null &&
     Object.hasOwn(inputs, "gates");
 }
+
+/** The glyph on a built-in workflow's tile. */
+export function presetTileGlyph(
+  id: string,
+): "code" | "shield" | "lanes" | "plan" {
+  switch (id) {
+    case "fixed-coding":
+      return "code";
+    case "fixed-coding-reviewed":
+      return "shield";
+    case "deliver-oneshot":
+      return "plan";
+    default:
+      return "lanes";
+  }
+}
+
+/** The workflows whose name or description holds the words typed, in the order given. */
+export function workflowsMatching<
+  Row extends { readonly name: string; readonly description?: string | null },
+>(rows: readonly Row[], text: string): Row[] {
+  const words = text.trim().toLowerCase().split(/\s+/).filter((word) =>
+    word !== ""
+  );
+  if (words.length === 0) return [...rows];
+  return rows.filter((row) => {
+    const haystack = `${row.name} ${row.description ?? ""}`.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+}
