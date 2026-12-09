@@ -454,6 +454,7 @@ export function TaskConversation(
   // ---- planning only -----------------------------------------------------
   const phone = useShellViewport() === "phone";
   const [planKey, setPlanKey] = useState(0);
+  const [planToggle, setPlanToggle] = useState<boolean | null>(null);
   const [tool, setTool] = useState<TaskTool | null>(null);
   const closeTool = useCallback(() => setTool(null), []);
   const [changesAt, setChangesAt] = useState(0);
@@ -561,6 +562,9 @@ export function TaskConversation(
   const openQuestions = (questions.data?.items ?? []).filter((question) =>
     question.kind !== "approval"
   ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const planNeedsAttention = approval?.status === "open" ||
+    openQuestions.some((question) => question.status === "open") ||
+    sectionForbidden || sectionError;
   const shownQuestions = [
     ...openQuestions.filter((question) => question.status === "open"),
     ...openQuestions.filter((question) => question.status !== "open").slice(-2),
@@ -691,6 +695,7 @@ export function TaskConversation(
   const coordinationLink = (coordination.data?.items.length ?? 0) > 0;
   const showQuestion = (questionId: string) => {
     setPlanKey((key) => key + 1);
+    setPlanToggle(null);
     setWantedQuestion(questionId);
   };
   const placedMessageIds = new Set(transcript.map((message) => message.id));
@@ -1021,6 +1026,11 @@ export function TaskConversation(
                 </UI.Stack>
               </UI.InlineNotice>
             )}
+            <UI.VisuallyHidden as="div">
+              <UI.Heading rank={2}>
+                {t("tasks.conversation.heading")}
+              </UI.Heading>
+            </UI.VisuallyHidden>
             <RequestsForYou
               currentRunId={task.currentRunId}
               online={online}
@@ -1041,7 +1051,9 @@ export function TaskConversation(
             <UI.Disclosure
               key={planKey}
               data-ui-region="plan-card"
-              defaultOpen={planKey > 0 || runActive || planOpen}
+              open={planToggle ??
+                (planKey > 0 || runActive || planOpen || planNeedsAttention)}
+              onOpenChange={setPlanToggle}
               summary={revision
                 ? t("tasks.conversation.plan.revision", {
                   revision: String(revision.revision),
