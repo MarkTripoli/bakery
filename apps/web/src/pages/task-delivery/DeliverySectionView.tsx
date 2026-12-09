@@ -8,6 +8,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import type { MessageKey } from "@bakery/i18n";
 import { RouterLink } from "../../app/router-link.tsx";
+import { blockedHostCopy } from "./blocked-host-copy.ts";
 import { DeliveryBody } from "./DeliveryBody.tsx";
 import { MoreTriesDialog } from "./MoreTriesDialog.tsx";
 import type { MoreTriesPhase } from "./use-more-tries.ts";
@@ -76,6 +77,15 @@ export type DeliverySectionViewProps = Readonly<{
   onClearMoreTries: () => void;
   triesOffer: TriesOffer | null;
   onTriesOffer: (offer: TriesOffer | null) => void;
+  checkHosts: CheckHostsOffer;
+}>;
+
+export type CheckHostsOffer = Readonly<{
+  repositoryId: string | null;
+  archived: boolean;
+  pending: boolean;
+  mayAllow: boolean;
+  allowed: ReadonlySet<string>;
 }>;
 
 /** The Now card's title takes focus after a decision, so it is announced. */
@@ -103,6 +113,8 @@ type NowCopy = Readonly<{
     | "tellAndMoreTries"
     | "moreTries"
     | "readDocuments"
+    | "allowHosts"
+    | "tellAndAllowHosts"
     | null;
 }>;
 
@@ -471,6 +483,7 @@ export function DeliverySectionView(
     onRetry,
     onRetryApprovals,
     onTellBakery,
+    checkHosts,
     state,
     taskId,
   }: DeliverySectionViewProps,
@@ -533,6 +546,7 @@ export function DeliverySectionView(
             onOpenRules={onOpenRules}
             onRetryApprovals={onRetryApprovals}
             onTellBakery={onTellBakery}
+            checkHosts={checkHosts}
           />
         )}
       </UI.Stack>
@@ -584,9 +598,11 @@ function ReadyView(
     onOpenRules,
     onRetryApprovals,
     onTellBakery,
+    checkHosts,
     trace,
     taskId,
   }: Readonly<{
+    checkHosts: CheckHostsOffer;
     taskId: string;
     model: DeliveryModel;
     trace: DeliveryTrace | null;
@@ -643,9 +659,52 @@ function ReadyView(
     : "ask";
   const nothingDelivered = model.headSha === null &&
     model.checks.total === 0 && model.review === null;
-  const copy = model.now.kind === "paused"
+  const blockedChecks = model.now.kind === "checksFailed"
+    ? model.now.blocked
+    : undefined;
+  const blockedCopy = blockedChecks === undefined
+    ? null
+    : blockedHostCopy(t, blockedChecks, {
+      mayAllow: checkHosts.mayAllow && checkHosts.repositoryId !== null,
+      archived: checkHosts.archived,
+      pending: checkHosts.pending,
+      allowed: checkHosts.allowed,
+    });
+  const plainCopy = model.now.kind === "paused"
     ? null
     : nowCopy(t, model.now, { model, moreTries });
+  const otherFailures = blockedChecks !== undefined &&
+    model.now.kind === "checksFailed" &&
+    blockedChecks.length < model.now.failed;
+  const copy: NowCopy | null = plainCopy === null || blockedCopy === null
+    ? plainCopy
+    : otherFailures
+    ? {
+      title: plainCopy.title,
+      body: [
+        t("tasks.delivery.now.checksFailed.body"),
+        blockedCopy.alsoLine,
+        blockedCopy.askAdmin,
+        t("tasks.delivery.now.nextStep"),
+      ].filter((part) => part !== null).join(" "),
+      action: blockedCopy.action === "allowHosts"
+        ? "tellAndAllowHosts"
+        : "tell",
+    }
+    : {
+      title: blockedCopy.title,
+      body: [
+        blockedCopy.body,
+        blockedCopy.allowedLine,
+        blockedCopy.action === "tell" ? t("tasks.delivery.now.nextStep") : null,
+      ].filter((part) => part !== null).join(" "),
+      action: blockedCopy.action,
+    };
+  const blockedOutput = (blockedChecks ?? []).flatMap((check) =>
+    check.evidenceVersionId === null
+      ? []
+      : [{ name: check.name, versionId: check.evidenceVersionId }]
+  );
   const copyAction = copy?.action ?? null;
   const head = model.headSha === null
     ? ""
@@ -858,17 +917,17 @@ function ReadyView(
     </UI.Button>
   );
   // The slice-1 buttons (Tell Bakery, Open rules) keep their place on every screen.
-  const otherButton = copyAction === "tell" || copyAction === "rules"
+  const tells = copyAction === "tell" || copyAction === "tellAndAllowHosts";
+  const otherButton = tells || copyAction === "rules"
     ? (
       <UI.Button
-        disabled={offline && copyAction === "tell"}
-        onClick={copyAction === "tell" ? onTellBakery : onOpenRules}
-        variant={copyAction === "tell" ? "primary" : "text"}
+        key="tell"
+        disabled={offline && tells}
+        onClick={tells ? onTellBakery : onOpenRules}
+        variant={tells ? "primary" : "text"}
       >
         {t(
-          copyAction === "tell"
-            ? "tasks.delivery.now.tell"
-            : "tasks.delivery.now.openRules",
+          tells ? "tasks.delivery.now.tell" : "tasks.delivery.now.openRules",
         )}
       </UI.Button>
     )
@@ -943,8 +1002,36 @@ function ReadyView(
       ]
       : []
   );
+  const stillBlocked = blockedCopy?.stillBlocked ?? [];
+  const allowHostsLink = checkHosts.repositoryId === null ? null : (
+    <RouterLink
+      key="allowHosts"
+      params={{ repositoryId: checkHosts.repositoryId }}
+      search={{
+        check: undefined,
+        settings: undefined,
+        hosts: "allow",
+        ...(stillBlocked.length === 0 ? {} : { host: stillBlocked.join(",") }),
+      }}
+      to="/projects/repositories/$repositoryId"
+      variant={copyAction === "tellAndAllowHosts" ? "button" : "primaryButton"}
+    >
+      {t(
+        (stillBlocked.length === 0
+          ? "tasks.checks.blockedHost.open"
+          : stillBlocked.length === 1
+          ? "tasks.checks.blockedHost.allow.one"
+          : "tasks.checks.blockedHost.allow.many") as never,
+        { host: stillBlocked[0] ?? "" },
+      )}
+    </RouterLink>
+  );
   const phoneActions = !phone
     ? null
+    : copyAction === "allowHosts"
+    ? [allowHostsLink]
+    : copyAction === "tellAndAllowHosts"
+    ? [allowHostsLink, otherButton]
     : copyAction === "goBack"
     ? [goBackButton("primary")]
     : copyAction === "chooseNext"
@@ -982,6 +1069,10 @@ function ReadyView(
         {phoneActions}
       </UI.Inline>
     ))
+    : copyAction === "allowHosts"
+    ? allowHostsLink
+    : copyAction === "tellAndAllowHosts"
+    ? <UI.Inline>{allowHostsLink}{otherButton}</UI.Inline>
     : copyAction === "goBack"
     ? goBackButton("primary")
     : copyAction === "chooseNext"
@@ -1097,12 +1188,32 @@ function ReadyView(
   const nowContent = copy === null ? null : (
     <>
       <UI.Heading id={NOW_TITLE_ID} level="subsection" tabIndex={-1}>
-        <ReferenceText known={known} text={copy.title} />
+        {blockedCopy === null
+          ? <ReferenceText known={known} text={copy.title} />
+          : copy.title}
       </UI.Heading>
       {copy.body === "" ? null : (
         <UI.Text>
-          <ReferenceText known={known} text={copy.body} />
+          {blockedCopy === null
+            ? <ReferenceText known={known} text={copy.body} />
+            : copy.body}
         </UI.Text>
+      )}
+      {blockedOutput.length === 0 ? null : (
+        <UI.Disclosure
+          summary={t("tasks.checks.blockedHost.output" as never)}
+        >
+          <UI.Stack gap="compact">
+            {blockedOutput.map((output) => (
+              <UI.Link
+                key={output.versionId}
+                href={`/files/versions/${output.versionId}`}
+              >
+                {output.name}
+              </UI.Link>
+            ))}
+          </UI.Stack>
+        </UI.Disclosure>
       )}
       {offline && (
         <UI.Text>
