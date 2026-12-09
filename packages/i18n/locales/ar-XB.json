@@ -9997,7 +9997,9 @@
   "tasks.composer.branch.refusal.timeout": "⟪Checking {name} is taking too long. Try again in a minute.⟫",
   "tasks.tools.changes.live": "⟪Updates as the agent edits⟫",
   "tasks.tools.changes.empty.body": "⟪The agent hasn't saved any changed files for this task. Its changes show up here as it edits.⟫",
+  "settings.landing.agents.defaultWithModel": "⟪{name} · {model}⟫",
   "tasks.delivery.check.reason.blocked_host": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
+  "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫",
   "projects.repository.hosts.title": "⟪Hosts the checks may reach⟫",
   "projects.repository.hosts.intro": "⟪Checks such as install, lint and typecheck run with no network except these hosts. Everything else is blocked.⟫",
   "projects.repository.hosts.listLabel": "⟪Hosts the checks may reach⟫",
@@ -10026,6 +10028,7 @@
   "projects.repository.hosts.add.action": "⟪Add⟫",
   "projects.repository.hosts.add.keptHost": "⟪Kept only the host name.⟫",
   "projects.repository.hosts.problem.empty": "⟪Enter a host name, for example registry.npmjs.org.⟫",
+  "projects.repository.hosts.problem.invalid": "⟪Enter one public host name, like registry.npmjs.org. Wildcards, IP addresses and internal names such as .local or .internal are not allowed.⟫",
   "projects.repository.hosts.problem.duplicate": "⟪{host} is already allowed.⟫",
   "projects.repository.hosts.problem.tooMany": "⟪Allow at most 32 hosts.⟫",
   "projects.repository.hosts.noneLeft": "⟪No hosts are allowed, so checks run with no network at all.⟫",
@@ -10056,7 +10059,5 @@
   "tasks.checks.blockedHost.open": "⟪Open repository setup⟫",
   "tasks.checks.blockedHost.output": "⟪Show the check output⟫",
   "tasks.checks.blockedHost.allowedNow": "⟪{hosts} {count, plural, one {is allowed now} other {are allowed now}}. Run the checks again to use {count, plural, one {it} other {them}}.⟫",
-  "tasks.checks.blockedHost.also": "⟪It also needed {hosts}, which {count, plural, one {is} other {are}} blocked.⟫",
-  "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫",
-  "projects.repository.hosts.problem.invalid": "⟪Enter one public host name, like registry.npmjs.org. Wildcards, IP addresses and internal names such as .local or .internal are not allowed.⟫"
+  "tasks.checks.blockedHost.also": "⟪It also needed {hosts}, which {count, plural, one {is} other {are}} blocked.⟫"
 }
