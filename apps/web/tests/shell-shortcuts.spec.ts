@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import { collapseSidebar } from "./helpers/shell-navigation.ts";
 
 async function openWork(page: Page, colorScheme: "light" | "dark" = "light") {
   await page.emulateMedia({ colorScheme });
@@ -56,7 +57,7 @@ test("L switches the theme outside text fields", async ({ page }) => {
 
 test("the collapsed sidebar is remembered after a reload", async ({ page }) => {
   await openWork(page);
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await collapseSidebar(page);
   await expect(page.getByRole("button", { name: "Expand sidebar" }))
     .toBeVisible();
   await page.reload();
@@ -66,8 +67,7 @@ test("the collapsed sidebar is remembered after a reload", async ({ page }) => {
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await page.reload();
   await page.locator("main#bakery-main").waitFor();
-  await expect(page.getByRole("button", { name: "Collapse sidebar" }))
-    .toBeVisible();
+  await expect(page.locator(".bakery-sidebar--labelled")).toBeVisible();
 });
 
 const veilBrightness = (element: Element, pseudo: string) => {
@@ -98,7 +98,7 @@ for (const scheme of ["light", "dark"] as const) {
   test(`the phone navigation sheet scrim darkens the page in ${scheme}`, async ({ page }) => {
     await openWork(page, scheme);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
     const sheet = page.locator("dialog[open]");
     await expect(sheet).toBeVisible();
     expect(await sheet.evaluate(veilBrightness, "::backdrop")).toBeLessThan(
@@ -118,7 +118,7 @@ test("command rows are 34 px tall", async ({ page }) => {
 
 test("the collapsed rail is 56 px wide and every icon names itself", async ({ page }) => {
   await openWork(page);
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await collapseSidebar(page);
   const rail = page.locator(".bakery-sidebar--compact");
   await expect(rail).toBeVisible();
   await expect.poll(async () => Math.round((await rail.boundingBox())!.width))
@@ -135,7 +135,7 @@ test("the collapsed rail is 56 px wide and every icon names itself", async ({ pa
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("the sidebar lists Inbox first with its unread count, then the design order", async ({ page }) => {
+test("the sidebar lists the design order, with the unread count on Inbox", async ({ page }) => {
   await openWork(page);
   await page.route(
     "**/v1/notifications/count*",
@@ -147,15 +147,11 @@ test("the sidebar lists Inbox first with its unread count, then the design order
     ".bakery-sidebar .bakery-application-rail__label",
   ).allTextContents();
   expect(labels.map((label) => label.replaceAll("\u00ad", ""))).toEqual([
+    "Tasks",
     "Inbox",
-    "Work",
-    "Issues",
     "Files",
     "Library",
-    "Machines",
-    "Projects",
-    "Sessions",
-    "Automations",
+    "Issues",
     "Settings",
   ]);
   await expect(page.getByRole("link", { name: "Inbox 7" })).toHaveAttribute(
@@ -164,11 +160,11 @@ test("the sidebar lists Inbox first with its unread count, then the design order
   );
 });
 
-test("the phone tab bar is Inbox, Work, New, Search, More", async ({ page }) => {
+test("the phone tab bar is New task, Tasks, Inbox, Menu", async ({ page }) => {
   await openWork(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const tabs = page.locator(".bakery-bottom-nav__list > li");
-  await expect(tabs).toHaveText(["Inbox", "Work", "New", "Search", "More"]);
+  await expect(tabs).toHaveText(["New task", "Tasks", "Inbox", "Menu"]);
 });
 
 test("New task appears once on the Work screen, in the sidebar", async ({ page }) => {
@@ -180,19 +176,9 @@ test("New task appears once on the Work screen, in the sidebar", async ({ page }
   ).toBeVisible();
 });
 
-test("the bell is centred on the header row", async ({ page }) => {
-  await openWork(page);
-  const bar = (await page.locator(".bakery-top-bar").boundingBox())!;
-  const glyph = (await page.getByRole("button", { name: /^Notifications/ })
-    .locator("svg").first().boundingBox())!;
-  expect(
-    Math.abs(glyph.y + glyph.height / 2 - (bar.y + bar.height / 2)),
-  ).toBeLessThanOrEqual(1);
-});
-
 test("the collapsed theme toggle shares the icon column", async ({ page }) => {
   await openWork(page);
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await collapseSidebar(page);
   await expect.poll(async () =>
     Math.round(
       (await page.locator(".bakery-sidebar--compact").boundingBox())!.width,
@@ -230,13 +216,6 @@ async function openWorkOnPhone(page: Page) {
   await page.goto("/tasks");
   await page.locator("main#bakery-main").waitFor();
 }
-
-test("the phone bell has no outline", async ({ page }) => {
-  await openWorkOnPhone(page);
-  const bell = page.getByRole("button", { name: /^Notifications/ });
-  await expect(bell).toBeVisible();
-  await expect(bell).toHaveCSS("border-top-width", "0px");
-});
 
 test("the selected Work tab label is ink-primary on the phone", async ({ page }) => {
   await openWorkOnPhone(page);

@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  authProblemCode,
-  type OrganizationAccess,
-  type OrganizationAccessPage,
-} from "../api/client.ts";
+import { authProblemCode, type OrganizationAccessPage } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   installationCapabilitiesQueryOptions,
@@ -21,6 +17,7 @@ import {
 import { consumeReturnTo } from "../app/auth-return.ts";
 import { usePagedFocus } from "../app/focus.ts";
 import * as organizationSelection from "../app/organization-selection.ts";
+import { roleMessageKey } from "../app/organization-role.ts";
 import {
   useProtectedScope,
   useQueryScopeController,
@@ -28,19 +25,6 @@ import {
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { OrganizationsScreen } from "../screens/OrganizationsScreen.tsx";
 import { failsWholePage } from "../shell/status-page-kind.ts";
-
-const ROLE_MESSAGE_KEY = {
-  admin: "auth.invitation.role.Admin",
-  developer: "auth.invitation.role.Developer",
-  viewer: "auth.invitation.role.Viewer",
-  guest: "auth.invitation.role.Guest",
-} as const satisfies Record<NonNullable<OrganizationAccess["role"]>, string>;
-
-/** Translated role label for an organization membership row, or `null` for an exact-grant-only relationship with no role. */
-function roleMessageKey(role: OrganizationAccess["role"]) {
-  if (role === null) return null;
-  return ROLE_MESSAGE_KEY[role];
-}
 
 /**
  * `/organizations`: the first page is a scoped query — an expired or

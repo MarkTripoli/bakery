@@ -4,6 +4,7 @@ import {
 } from "@bakery/contracts/repository-inspection";
 import {
   actionAndInputFromSnapshot,
+  stepSkillPins,
   admitRepositoryExecutionJob,
   type AdmittedRepositoryProfile,
   assertSecretIdentityRepositoryAdmission,
@@ -3377,7 +3378,9 @@ export function createBakeryPostgresWorkflowRepository(options: {
             canonicalJson(requirements),
             agent?.agentVersionId ?? null,
             canonicalJson(agent?.config ?? {}),
-            canonicalJson(agent?.skillRefs ?? []),
+            canonicalJson(
+              stepSkillPins(action, agent?.skillRefs ?? [], row.runSnapshot),
+            ),
             JSON.stringify(agent?.config.billing ?? null),
             budgetReservation?.installationReservationId ?? null,
             JSON.stringify(stepInputs.inputs),

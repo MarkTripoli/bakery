@@ -58,6 +58,7 @@ export {
   SidebarNav,
   type SidebarNavProps,
   type SidebarRecentItem,
+  type SidebarRecentStatus,
 } from "./organisms/SidebarNav.tsx";
 export { TopBar, type TopBarProps } from "./organisms/TopBar.tsx";
 export { DataText, type DataTextProps } from "./atoms/DataText.tsx";

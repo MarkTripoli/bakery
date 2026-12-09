@@ -10,7 +10,6 @@ import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { shot } from "./helpers/real-api.ts";
 import { chevronOffCentre } from "./helpers/chevron.ts";
-import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 registerPageHealth(test);
 
@@ -67,7 +66,9 @@ for (
 
     test("groups repositories under their application with a badge only where it is known and one button each", async ({ page }) => {
       await open(page);
-      await expect(page.getByRole("heading", { name: "Projects", level: 1 }))
+      await expect(
+        page.getByRole("heading", { name: "Repositories", level: 1 }),
+      )
         .toBeVisible();
       await expect(page.getByText(
         "Applications and the repositories Bakery works in.",
@@ -129,7 +130,7 @@ for (
     test('a repositories read that fails is an error with Try again, never "no repositories"', async ({ page }) => {
       const seen = await open(page, { ...WORLD, repositoriesDown: true });
       await expect(
-        page.getByText("Projects could not be loaded", { exact: true }),
+        page.getByText("Repositories could not be loaded", { exact: true }),
       )
         .toBeVisible();
       await expect(page.getByText("Check your connection, then try again."))
@@ -152,7 +153,7 @@ for (
       await retry.click();
       await expect.poll(() => seen.repositoryReads).toBeGreaterThan(before);
       await expect(
-        page.getByText("Projects could not be loaded", { exact: true }),
+        page.getByText("Repositories could not be loaded", { exact: true }),
       )
         .toHaveCount(0);
       await expect(section(page, "Payments")).toContainText("acme/ledger");
@@ -170,7 +171,7 @@ for (
     test("without a GitHub connection the empty list says to connect GitHub first", async ({ page }) => {
       await open(page, { applications: [], repositories: [], offered: null });
       await expect(page.getByText("Connect GitHub first")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Open Integrations" }))
+      await expect(page.getByRole("button", { name: "Open Connections" }))
         .toBeVisible();
     });
 
@@ -190,7 +191,7 @@ for (
       await page.mouse.move(700, 700);
       await shot(page, "projects-add-no-github", [], { windowOnly: true });
       await still(page, "projects-add-no-github");
-      await dialog.getByRole("button", { name: "Open Integrations" }).click();
+      await dialog.getByRole("button", { name: "Open Connections" }).click();
       await expect(page).toHaveURL("/settings/organization/integrations");
     });
 
@@ -620,28 +621,21 @@ for (
       await expect(more).toBeFocused();
     });
 
-    test("the main navigation names Projects, and a phone's top bar says so", async ({ page }) => {
+    test("Repositories sits under Settings, and a phone's top bar names it", async ({ page }) => {
       await open(page);
-      await revealShellNavigation(page);
-      await expect(
-        page.getByRole("link", { name: "Projects", exact: true })
-          .first(),
-      ).toBeVisible();
-      // The disabled "Applications · Soon" item is gone.
       await expect(page.getByText("Applications", { exact: true }))
         .toHaveCount(0);
       if (viewport.name === "phone") {
-        await page.keyboard.press("Escape");
         await expect(
-          page.getByRole("banner").getByText("Projects", { exact: true }),
+          page.getByRole("banner").getByText("Repositories", { exact: true }),
         ).toBeVisible();
         await expect(
           page.getByRole("banner").getByText("Bakery", { exact: true }),
         ).toHaveCount(0);
       } else {
         await expect(
-          page.getByRole("link", { name: "Projects", exact: true }).first(),
-        ).toHaveAttribute("aria-current", "page");
+          page.locator('nav.bakery-application-rail a[aria-current="page"]'),
+        ).toHaveText("Settings");
       }
     });
 

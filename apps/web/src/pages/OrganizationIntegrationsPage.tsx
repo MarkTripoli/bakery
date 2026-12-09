@@ -1,15 +1,14 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import type { ApiFailure, IntegrationConnection } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
   installationSettingsQueryOptions,
+  integrationConnectionsQueryOptions,
 } from "../api/query.ts";
 import { useAccessRefusal } from "../app/no-access.tsx";
 import * as organizationSelection from "../app/organization-selection.ts";
-import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -84,26 +83,7 @@ export function OrganizationIntegrationsPage(
     enabled: canManage,
     retry: false,
   });
-  const connections = useQuery<IntegrationConnection[], ApiFailure>({
-    queryKey: protectedQueryKey(scoped, "integrationConnections.list", {}),
-    queryFn: async ({ signal }) => {
-      const items: IntegrationConnection[] = [];
-      let cursor: string | undefined;
-      do {
-        const result = await api.integrationConnections.list({
-          organizationId: organizationId ?? "",
-          cursor,
-          signal,
-        });
-        if (!result.ok) throw result.error;
-        items.push(...result.data.items);
-        cursor = result.data.nextCursor ?? undefined;
-      } while (cursor);
-      return items;
-    },
-    enabled: organizationId !== null,
-    retry: false,
-  });
+  const connections = useQuery(integrationConnectionsQueryOptions(api, scoped));
   const connectFlow = useProviderConnect({
     organizationId,
     outcome: outcomeProvider === "slack" ? null : outcome,

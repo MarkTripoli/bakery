@@ -2149,13 +2149,8 @@ const statusRoute = createRoute({
 const settingsIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
-  beforeLoad: ({ context, location }) => {
-    requireSession(context.session, location);
-    // Phones get the section index; wider screens land on Profile.
-    if (!globalThis.matchMedia?.("(max-width: 743px)").matches) {
-      throw redirect({ to: "/settings/profile" });
-    }
-  },
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
   component: () => <SettingsIndexPage />,
   errorComponent: ProtectedRouteError,
 });
