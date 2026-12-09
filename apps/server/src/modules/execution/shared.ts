@@ -147,6 +147,7 @@ type ExecutionRouteOptions = {
   agentSpawn?: AgentSpawnConfig;
   secretsKey?: SecretsKeyConfig;
   secretsFetch?: typeof fetch;
+  workerBuildDir?: string;
   /**
    * The operations a worker session may call through the tool gateway (#401).
    * Absent leaves the gateway unmounted rather than serving routes that would

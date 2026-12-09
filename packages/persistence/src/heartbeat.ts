@@ -21,6 +21,13 @@ export type HeartbeatInput = {
   workerSessionId?: string;
   workerSessionGeneration?: string;
   adapterCapabilities?: readonly string[];
+  workerVersion?: string;
+  workerUpdate?: {
+    state: string;
+    targetVersion?: string;
+    detail?: string;
+    reason?: string;
+  };
 };
 
 /** Closed steering-capability vocabulary a worker session may advertise. */
@@ -520,11 +527,29 @@ export function createHeartbeatRepository(
         `update bakery.worker_hosts
        set last_heartbeat_at = $2,
            status = case when status = 'offline' then 'online' else status end,
+           worker_version = coalesce($3::text, worker_version),
+           worker_update_state = coalesce($4::text, worker_update_state),
+           worker_update_target = case when $4::text is null
+             then worker_update_target else $5::text end,
+           worker_update_detail = case when $4::text is null
+             then worker_update_detail else $6::text end,
+           worker_update_reason = case when $4::text is null
+             then worker_update_reason else $7::text end,
+           worker_update_at = case when $4::text is null
+             then worker_update_at else $2 end,
            updated_at = $2,
            version = version + case when status = 'offline' then 1 else 0 end
        where id = $1
        returning inventory_revision`,
-        [identity.host.id, heartbeatTime],
+        [
+          identity.host.id,
+          heartbeatTime,
+          input.workerVersion ?? null,
+          input.workerUpdate?.state ?? null,
+          input.workerUpdate?.targetVersion ?? null,
+          input.workerUpdate?.detail ?? null,
+          input.workerUpdate?.reason ?? null,
+        ],
       );
       const inventoryRevision = applied.rows[0]?.inventory_revision;
       if (inventoryRevision === undefined) {

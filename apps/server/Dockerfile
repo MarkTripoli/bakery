@@ -50,10 +50,27 @@ RUN set -eu; \
   rm -rf /tmp/pnpm-store /root/.cache /root/.local; \
   chmod -R go-w,a+rX /workspace
 
+FROM tooling AS worker-build
+USER root
+WORKDIR /workspace
+COPY . /workspace
+RUN set -eu; \
+  pnpm install --frozen-lockfile --ignore-scripts --store-dir /tmp/pnpm-store \
+    --filter bakery --filter "@bakery/worker..."; \
+  version="0.0.0-build.$(head -c 12 .bakery-release-sha)"; \
+  node --experimental-transform-types --no-warnings \
+    packages/worker-bootstrap/scripts/build-worker-release.ts \
+    --release "$version" --out /workspace/.worker-build/bakery-worker; \
+  printf '%s\n' "$version" > /workspace/.worker-build/bakery-worker.version; \
+  test -s /workspace/.worker-build/bakery-worker; \
+  chmod -R go-w,a+rX /workspace/.worker-build
+USER 1000:1000
+
 # ---- runtime ---------------------------------------------------------------
 FROM tooling AS runtime
 USER root
 COPY --from=build /workspace /workspace
+COPY --from=worker-build /workspace/.worker-build /workspace/.worker-build
 USER 1000:1000
 ENV HOME=/home/node
 WORKDIR /workspace

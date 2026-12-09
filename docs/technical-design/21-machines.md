@@ -417,6 +417,108 @@ Bakery origin; trusted local HTTPS needs no Cloudflare account. Plain HTTP is
 limited to deliberate loopback development, never a remote worker. No inbound
 worker port, SSH password storage or new tunnel is required.
 
+### Worker served by the Bakery server
+
+A Bakery server hands out the worker built from its own commit, so a merge and a
+server redeploy are all a fix needs to reach Add machine and every linked
+machine. No GitHub release is involved and no GitHub API is read. Published
+releases keep working: `setup --release` and the GitHub Releases fallback stay
+as described above.
+
+**Build.** The server image builds the worker with `build-worker-release.ts`
+into `/workspace/.worker-build/bakery-worker`, versioned
+`0.0.0-build.<first 12 of the release SHA>`. The payload is JavaScript and
+shell, so one file serves linux-x64 and linux-arm64. A checkout runs
+`pnpm worker:build` to make the same file; without it the server answers 404
+and `link` falls back to GitHub Releases.
+
+**Signing key.** Each deployment signs with its own Ed25519 key, derived with
+HKDF-SHA256 from the server's `secretsKey` (info `bakery/worker-build-signing/v1`).
+It is stable across redeploys, never stored or logged, and changes only when
+the secrets key does. Its key id is `build-` and 16 hex characters of the
+SHA-256 of the public key.
+
+**Routes.** `GET /v1/worker/build/manifest.json` answers a manifest in the
+release schema (same envelope, size, digest, protocol and state format), signed
+by that key and valid for 90 days from when the process signs it; it is
+re-signed after a day. `GET /v1/worker/build/bakery-worker` answers the file.
+Both are public: they carry code, no secret.
+
+**Add machine.** `link.tgz` carries `build.json`: the build version and the
+deployment's public key. When the server has a build, `link` installs it from
+`--server` (no redirects, same origin), verifies it with that key, stores the
+signed manifest as `signed-manifest.json` beside the release, and writes the
+pin `<root>/trust/build-trust.json` (server origin, key id, public key). The
+bundle and the key come from the same origin the person typed, which is the
+trust they already extend to the bundle itself. The Linux link script then
+installs the pin as `/etc/bakery-worker/build-trust.json` (0644) and the
+starter as `/usr/lib/bakery-worker/bakery-worker-start` (0755), both owned
+by root in root-owned 0755 directories outside the install root, and points
+the service's `ExecStart` at that starter. The install root
+`/var/lib/bakery-worker` keeps releases and state for the worker account;
+neither the worker nor its sandboxes write to the two system paths. When
+the link package carries a server build (`build.json`), the link script
+refuses with exit 85 before changing anything if the pin is missing, so a
+server-built worker never starts without one. A link without a server build
+installs from a published GitHub release and removes any old pin. The
+starter is written with its install root and pin path, and hands both paths
+to the worker as `BAKERY_WORKER_START` and `BAKERY_WORKER_BUILD_TRUST`. It
+also writes the root setup level to `/var/lib/bakery-worker/root-setup.json`.
+
+**Self-update.** The heartbeat reports `workerVersion` and `workerUpdate`
+and its answer names `workerBuild` (version, key id, public key and
+`rootSetup`, or null). When the version differs, the worker:
+
+1. reports `needs_relink` and stays put when the machine has no pin: a pin is
+   only ever written by Add machine, never taken from a heartbeat answer;
+2. reports `key_changed` unless the pin's origin is its `BAKERY_SERVER_URL`
+   and the key id matches the pin;
+3. reports `needs_relink` when the build's `rootSetup` is higher than the
+   level in `<root>/root-setup.json` (missing counts as 0), because the build
+   needs an administrator step this machine has not had;
+4. stops claiming and waits until no attempt runs (never mid-run);
+5. downloads the manifest and file from its own server only, checks the
+   signature against the pin and the file against the signed size and digest,
+   and stages the release with its signed manifest under `staging/`;
+6. runs the staged file with `--self-check` and keeps the current release if
+   that fails;
+7. writes `state/update-request.json` naming the staged release and exits 75,
+   so systemd starts `bakery-worker-start` again. Pairing lives in `state/`,
+   which an update never touches.
+
+**Starter.** `bakery-worker-start` runs before every start. It checks each
+release it may start: the file must match its `release.json` digest and size,
+and once a pin exists it must also carry a `signed-manifest.json` that
+verifies against the pin and names that digest and size. Without a pin, which only a
+release installed from a published GitHub release has, the digest check alone
+applies. It then writes the verified bytes it read to a fresh 0700 directory
+under `<root>/started/`, removes older copies there, and runs that copy, so a
+file swapped into `releases/` after the check is never the one started. On an
+update request it verifies the staged release, copies it into `releases/`,
+records `previous-release.json` and `update-trial.json`, and switches
+`current` with one rename. It counts starts while the trial exists: the new
+release gets two starts, and the third start without a confirmation points
+`current` back at the previous release and records the rollback, which the
+worker reports as `rolled_back` with reason `start_failed`. When a staged or current release fails its check, the starter
+goes back to the previous verified release and records the rollback with
+reason `integrity`; with nothing verified to go back to it exits 65 and
+systemd does not retry. The new worker deletes the trial after its first
+accepted heartbeat. A rolled-back version is not tried again until the
+server's version changes. `BAKERY_WORKER_AUTO_UPDATE=off` turns updates off
+for people who pin a published release.
+
+**Machines page.** The server keeps the reported version and update state
+(`current`, `waiting_for_idle`, `downloading`, `restarting`, `failed`,
+`rolled_back`, `key_changed`, `needs_relink`) and the rollback reason
+(`integrity` or `start_failed`) on the host row; the machine row and page show
+"Worker <version>" and, while it differs from the server, the update state in
+plain words.
+
+**macOS.** The same file runs there once the launcher stops using GNU-only
+`find -printf`, `readlink -f` and `sha256sum`, and a macOS acceptance lane runs
+on a real Mac; then darwin targets join the manifest. The LaunchAgent already
+restarts after a non-zero exit, so exit 75 works unchanged.
+
 ## State and readiness
 
 Keep operator intent, connection liveness and verified readiness separate. A
