@@ -32,6 +32,7 @@ import {
 } from "./config.ts";
 import { netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
+import { createPreviewExecutor } from "./preview-job.ts";
 import {
   createCheckNetwork,
   gatewayConfigured,
@@ -447,7 +448,7 @@ export async function main(
     // harness repository, so it is advertised only when one is configured. It
     // wraps the executor below the harness adapters, so the test-only native
     // smoke override of `quality.check` cannot shadow it.
-    const checkedExecutor = codingHarness === undefined
+    const executorWithChecks = codingHarness === undefined
       ? executor
       : initializeOnce(createCheckExecutor(executor, {
         repository: codingHarness.repository,
@@ -473,6 +474,14 @@ export async function main(
           return served.value;
         },
       }));
+    const checkedExecutor = codingHarness === undefined
+      ? executorWithChecks
+      : createPreviewExecutor(executorWithChecks, {
+        repository: () => Promise.resolve(codingHarness.repository),
+        stateDir: config.stateDir,
+        client,
+        redactionSecrets: config.outputRedactionSecrets,
+      });
     // A coding harness writes a step's pinned inputs into its attempt root
     // before it starts, from the same route the check executor reads.
     const readAttemptContext = async (

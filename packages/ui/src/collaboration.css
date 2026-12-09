@@ -1328,7 +1328,7 @@
 }
 .ui-message-composer__box {
   background: var(--field-fill);
-  border: var(--border-default) solid var(--border-input);
+  border: var(--border-default) solid var(--input);
   border-radius: var(--radius-lg);
   box-sizing: border-box;
   display: flex;
@@ -1582,9 +1582,9 @@
 }
 .ui-question-card--pane header > .ui-question-card__status {
   align-items: center;
-  background: var(--bg-amber-soft);
+  background: var(--orange-soft);
   border-radius: var(--radius-sm);
-  color: var(--status-amber);
+  color: var(--orange);
   display: inline-flex;
   font: var(--text-small);
   gap: var(--space-1-5);
@@ -2969,10 +2969,13 @@ button.ui-activity-line__row:hover {
 }
 .ui-mention-picker {
   container-type: inline-size;
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-input);
-  border-radius: var(--radius-lg);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--shadow-popover);
   box-sizing: border-box;
+  color: var(--popover-foreground);
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
@@ -2995,7 +2998,7 @@ button.ui-activity-line__row:hover {
   padding: var(--space-1) var(--space-2);
 }
 .ui-mention-picker__option[aria-selected="true"] {
-  background: var(--bg-subtle);
+  background: var(--accent-wash);
 }
 .ui-mention-picker__name {
   flex: 1 1 0%;

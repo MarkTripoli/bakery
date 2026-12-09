@@ -1,6 +1,7 @@
 {
   "core.actions.checkAgain": "Check again",
   "core.actions.close": "Close dialog",
+  "core.actions.clearSearch": "Clear search",
   "core.actions.cancel": "Cancel",
   "core.actions.items": "{count, plural, =0 {No items} one {# item} other {# items}}",
   "core.actions.mode": "{mode, select, automatic {Automatic} manual {Manual} other {Unknown}}",
@@ -1889,6 +1890,7 @@
   "tasks.composer.prompt.nameNotFound": "{noun} {key}, not found",
   "tasks.composer.prompt.namePullRequest": "GitHub pull request #{number}, {title}",
   "tasks.composer.prompt.nameRepository": "GitHub repository {name}",
+  "tasks.composer.prompt.nameTrackerIssue": "{provider} issue {name}, {title}",
   "tasks.composer.prompt.noAccess": "No access",
   "tasks.composer.prompt.notConnected": "Not connected",
   "tasks.composer.prompt.notFound": "Not found",
@@ -1901,6 +1903,7 @@
   "tasks.composer.prompt.nounMcpServer": "MCP server",
   "tasks.composer.prompt.nounPullRequest": "GitHub pull request",
   "tasks.composer.prompt.nounRepository": "GitHub repository",
+  "tasks.composer.prompt.nounTrackerIssue": "{provider} issue",
   "tasks.composer.prompt.reasonNotConnected": "No connected {provider} account can see this.",
   "tasks.composer.prompt.reasonNotShared": "The repository is not shared with Bakery.",
   "tasks.composer.prompt.skillMeta": "{scope} · v{revision}",

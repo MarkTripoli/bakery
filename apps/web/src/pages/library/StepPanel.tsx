@@ -682,6 +682,7 @@ function SkillPicker(
     readonly trigger: string;
   },
 ) {
+  const { translate } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const needle = query.trim().toLocaleLowerCase();
@@ -728,6 +729,7 @@ function SkillPicker(
     >
       <UI.Stack data-testid="skill-picker" gap="compact">
         <UI.SearchField
+          clearLabel={translate("core.actions.clearSearch")}
           aria-label={t("picker.find")}
           onChange={(event) => setQuery(event.currentTarget.value)}
           placeholder={t("picker.find")}
