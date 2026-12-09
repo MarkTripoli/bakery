@@ -25,6 +25,7 @@ import {
   getAgentDefaults,
   putAgentDefaults,
 } from "./default-agents.ts";
+import { getSpendSettings, putSpendSettings } from "./spend-settings.ts";
 import {
   assertMayPublishDefinition,
   DefinitionKind,
@@ -607,6 +608,8 @@ export function createAgentsHandlers(secret: string): AgentsActionHandlers {
     listDefaultOptions: createAgentDefaultOptionsListHandler(secret),
     getDefaults: getAgentDefaults,
     putDefaults: putAgentDefaults,
+    getSpendSettings,
+    putSpendSettings,
     createAgent: createAgentDefinition,
     updateAgent: updateAgentDefinition,
     activateVersion: activateAgentVersion,

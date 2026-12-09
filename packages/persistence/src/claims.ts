@@ -4,7 +4,11 @@ import {
 } from "@bakery/contracts/workflow-action-registry";
 import type { PgTransactionClient } from "./postgres.ts";
 import { StandardError } from "@bakery/contracts/http";
-import { jobAssignmentPayloadSchema } from "@bakery/contracts/contracts";
+import {
+  jobAssignmentPayloadSchema,
+  unfundedJobAssignmentPayloadSchema,
+} from "@bakery/contracts/contracts";
+import { spendLimitsEnforced } from "./spend-limits.ts";
 import { admitRepositoryExecutionJob } from "./repository-admission.ts";
 import { hostMeetsJobRequirements } from "./job-platform.ts";
 import {
@@ -661,6 +665,10 @@ export function createClaimsRepository(
       // Bound durable writes and retained locks without starving valid work
       // behind temporarily ineligible rows, whose savepoints are rolled back.
       let invalidCandidates = 0;
+      const enforced = await spendLimitsEnforced(transaction, organizationId);
+      const payloadSchema = enforced
+        ? jobAssignmentPayloadSchema
+        : unfundedJobAssignmentPayloadSchema;
       while (invalidCandidates < MAX_INVALID_ASSIGNMENTS_PER_CLAIM) {
         await transaction.query("savepoint claim_candidate");
         const jobs = await transaction.query<{
@@ -795,8 +803,8 @@ export function createClaimsRepository(
           billing: row.billing,
           installationReservationId: row.installation_reservation_id,
         };
-        const parsed = jobAssignmentPayloadSchema.safeParse(payload);
-        const unfunded = parsed.success &&
+        const parsed = payloadSchema.safeParse(payload);
+        const unfunded = enforced && parsed.success &&
           executionActionCapabilities(row.action).includes("model") &&
           !await (row.action === COORDINATOR_TURN_ACTION
             ? hasHeldCoordinatorTurnReservation(transaction, {

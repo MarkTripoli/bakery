@@ -1589,7 +1589,18 @@ function workerActionInputSchema(
   return undefined;
 }
 
-function refineJobAssignment(schema: Schema, source: JsonObject): Schema {
+const MODEL_ASSIGNMENT_FIELDS: readonly string[] = ["agentVersionId"];
+const FUNDED_MODEL_ASSIGNMENT_FIELDS: readonly string[] = [
+  "agentVersionId",
+  "billing",
+  "installationReservationId",
+];
+
+function refineJobAssignment(
+  schema: Schema,
+  source: JsonObject,
+  modelFields: readonly string[] = MODEL_ASSIGNMENT_FIELDS,
+): Schema {
   if (!record(source.workerActions)) return schema;
   return schema.superRefine((value, context) => {
     const assignment = value as JsonObject;
@@ -1614,13 +1625,7 @@ function refineJobAssignment(schema: Schema, source: JsonObject): Schema {
       Array.isArray(action.capabilities) &&
       action.capabilities.includes("model")
     ) {
-      for (
-        const field of [
-          "agentVersionId",
-          "billing",
-          "installationReservationId",
-        ]
-      ) {
+      for (const field of modelFields) {
         if (assignment[field] === null || assignment[field] === undefined) {
           context.addIssue({
             code: "custom",
@@ -1645,7 +1650,11 @@ const jobAssignmentPayloadFieldNames = [
   "installationReservationId",
 ] as const;
 
-function buildJobAssignmentPayloadSchema(source: JsonObject): Schema {
+function buildJobAssignmentPayloadSchema(
+  source: JsonObject,
+  modelFields: readonly string[],
+  description: string,
+): Schema {
   if (!record(source.outputs)) {
     throw new Error("malformed transport source");
   }
@@ -1666,9 +1675,8 @@ function buildJobAssignmentPayloadSchema(source: JsonObject): Schema {
       "Strict persisted assignment payload before lease and secret preparation.",
     ),
     source,
-  ).describe(
-    "Registered-action assignment payload shape; validation does not prove funding or authorization.",
-  );
+    modelFields,
+  ).describe(description);
 }
 
 function fieldsSchema(
@@ -3287,7 +3295,15 @@ export const contractSchemas: ContractSchemas = buildSchemas(
 export const contractTypes = contractSchemas;
 export const jobAssignmentPayloadSchema = buildJobAssignmentPayloadSchema(
   transport as unknown as JsonObject,
+  FUNDED_MODEL_ASSIGNMENT_FIELDS,
+  "Registered-action assignment payload shape; validation does not prove funding or authorization.",
 ) as z.ZodType<JobAssignmentPayload>;
+export const unfundedJobAssignmentPayloadSchema =
+  buildJobAssignmentPayloadSchema(
+    transport as unknown as JsonObject,
+    MODEL_ASSIGNMENT_FIELDS,
+    "Registered-action assignment payload shape for an organization without spend limits: a model action needs an agent version but no billing policy or reservation.",
+  ) as z.ZodType<JobAssignmentPayload>;
 
 function childEntries(node: Node): Array<[string, unknown]> {
   const def = record(node._def) ? node._def : {};

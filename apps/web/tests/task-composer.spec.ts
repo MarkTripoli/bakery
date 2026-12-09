@@ -191,10 +191,20 @@ async function mockComposer(
     taskAfterRun?: () => unknown;
     presets?: unknown[];
     repositories?: unknown[];
+    spendLimits?: boolean | "unread";
   } = {},
 ): Promise<Seen> {
   const seen: Seen = { tasks: [], runs: [], messages: [] };
   let created = false;
+  await page.route(
+    "**/v1/spend-settings",
+    (route) =>
+      options.spendLimits === "unread"
+        ? route.fulfill({ status: 500, json: {} })
+        : route.fulfill({
+          json: { enforceLimits: options.spendLimits ?? true, version: 1 },
+        }),
+  );
   await page.route(
     "**/v1/repositories?*",
     (route) =>
@@ -823,6 +833,24 @@ test("submit sends one task then one preset run on one scoped intent and opens t
   expect(await page.evaluate((key) => sessionStorage.getItem(key), intentKey))
     .toBeNull();
 });
+
+for (const spendLimits of [false, "unread"] as const) {
+  test(`with spend limits ${spendLimits || "off"} the composer asks for no budget`, async ({ page }) => {
+    const seen = await mockComposer(page, { spendLimits });
+    await page.goto("/tasks/new");
+    await fill(page);
+    await expect(field.start(page)).toBeVisible();
+    await expect(field.budget(page)).toHaveCount(0);
+    await expect(form(page)).not.toContainText("stops at this limit");
+    await field.start(page).click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    expect(seen.runs[0].body).toEqual({
+      presetId: "fixed-coding",
+      repositoryProfileId: profileId,
+      executionMode: "repository",
+    });
+  });
+}
 
 test("the agent and the machine chosen on the form are sent with the run", async ({ page }) => {
   const seen = await mockComposer(page);

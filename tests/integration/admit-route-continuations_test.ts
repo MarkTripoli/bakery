@@ -3,6 +3,7 @@ import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { admitRouteContinuation } from "../../apps/server/src/modules/execution/route-continuation-admit.ts";
+import { listRouteContinuations } from "../../apps/server/src/modules/execution/route-continuations.ts";
 import {
   closeWorkerFixture,
   openWorkerFixture,
@@ -13,6 +14,7 @@ import {
 } from "../helpers/worker-execution.ts";
 import {
   admitFundedModelRun,
+  admitWithoutBudget,
   seedAdmissibleRun,
   seedProviderPricingSnapshot,
 } from "../helpers/funded-model-job.ts";
@@ -350,6 +352,200 @@ async function done(seeded: Seeded) {
     await closeWorkerFixture(seeded.fixture);
   }
 }
+
+Deno.test("admit: without spend limits an unfunded step moves to an unpriced route", async () => {
+  const fixture = await openWorkerFixture();
+  const pg = database(fixture);
+  const run = await seedAdmissibleRun(
+    pg,
+    fixture.organizationId,
+    fixture.principalId,
+    { stepKey: `cont-${crypto.randomUUID().slice(0, 8)}` },
+  );
+  await pg.query(
+    "delete from bakery.organization_spend_settings where organization_id = $1",
+    [fixture.organizationId],
+  );
+  const job = await admitWithoutBudget(pg, run, { maxAttempts: 3 });
+  const sourceRoute = await seedRoute(fixture);
+  const incidentId = await openIncident(fixture, sourceRoute);
+  const accountId = await seedAccount(fixture, "unpriced-account");
+  const targetRoute = await seedRoute(fixture, {
+    provider: TARGET_BILLING.provider,
+    model: "claude-unpriced",
+    accountId,
+  });
+  const seeded = {
+    fixture,
+    job: job as AdmittedJob,
+    sourceRoute,
+    targetRoute,
+    incidentId,
+  };
+  try {
+    assertEquals(job.intentId, null);
+    const result = await admit(seeded);
+    assertEquals(result.newPin.model, "claude-unpriced");
+    assertEquals(result.newPin.billingAccountId, "unpriced-account");
+    const state = await budgetState(seeded);
+    assertEquals([state.held.n, state.intents], [0, 0]);
+    const stored = (await pg.query(
+      `select billing->>'model' as model from bakery.jobs where id = $1`,
+      [job.jobId],
+    )).rows[0];
+    assertEquals(stored.model, "claude-unpriced");
+  } finally {
+    await done(seeded);
+  }
+});
+
+Deno.test("admit: a step whose agent has no billing moves from the route of its pinned model to another subscription route", async () => {
+  const fixture = await openWorkerFixture();
+  const pg = database(fixture);
+  try {
+    const run = await seedAdmissibleRun(
+      pg,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        stepKey: `cont-${crypto.randomUUID().slice(0, 8)}`,
+        action: "evaluation.score",
+        agentConfig: { harness: "pi" },
+        input: {
+          evaluationResultId: crypto.randomUUID(),
+          outputArtifactVersionId: crypto.randomUUID(),
+          rubric: "Is it right?",
+          outputSchema: { type: "object" },
+          model: SOURCE.model,
+        },
+      },
+    );
+    await pg.query(
+      "delete from bakery.organization_spend_settings where organization_id = $1",
+      [fixture.organizationId],
+    );
+    const job = await admitWithoutBudget(pg, run, { maxAttempts: 3 });
+    const sourceAccount = await seedAccount(
+      fixture,
+      "source-subscription",
+      SOURCE.provider,
+    );
+    const sourceRoute = await seedRoute(fixture, {
+      billingRoute: "subscription",
+      accountId: sourceAccount,
+    });
+    const incidentId = await openIncident(fixture, sourceRoute);
+    const accountId = await seedAccount(fixture, "target-subscription");
+    const targetRoute = await seedRoute(fixture, {
+      provider: TARGET_BILLING.provider,
+      model: TARGET_BILLING.model,
+      billingRoute: "subscription",
+      accountId,
+    });
+    const metered = await seedRoute(fixture, {
+      provider: TARGET_BILLING.provider,
+      model: "claude-metered",
+      accountId,
+    });
+    const seeded = {
+      fixture,
+      job: job as AdmittedJob,
+      sourceRoute,
+      targetRoute,
+      incidentId,
+    };
+    const listed = await withPgTransaction(
+      pg,
+      (transaction) =>
+        listRouteContinuations(
+          contextFor(fixture, transaction, job.runId),
+          {},
+        ),
+    );
+    assertEquals(
+      listed.offers.map((offer) =>
+        offer.targets.map((target) => [target.routeId, target.priced]).sort()
+      ),
+      [[[targetRoute, true], [metered, false]].sort()],
+    );
+    await refusedWith(seeded, "target_pricing_unavailable", {
+      targetRouteId: metered,
+    });
+    const result = await admit(seeded);
+    assertEquals(result.previousPin, {
+      provider: SOURCE.provider,
+      model: SOURCE.model,
+      billingRoute: "subscription",
+      billingAccountId: "source-subscription",
+    });
+    assertEquals(result.newPin.model, TARGET_BILLING.model);
+    const stored = (await pg.query(
+      `select billing, input->>'model' as model from bakery.jobs where id = $1`,
+      [job.jobId],
+    )).rows[0];
+    assertEquals(stored, { billing: null, model: TARGET_BILLING.model });
+    assertEquals(await claimCheck(seeded, job.jobId), "accepted");
+    await pg.query(
+      `update bakery.jobs
+          set input = jsonb_set(input, '{model}', '"nobody-continued-here"')
+        where id = $1`,
+      [job.jobId],
+    );
+    assertEquals(
+      (await claimCheck(seeded, job.jobId)).startsWith("refused"),
+      true,
+    );
+  } finally {
+    await done({ fixture } as Seeded);
+  }
+});
+
+Deno.test("admit: a funded step is not offered a route with no price after spend limits are turned off", async () => {
+  const seeded = await seed();
+  try {
+    const pg = database(seeded.fixture);
+    await pg.query(
+      "delete from bakery.organization_spend_settings where organization_id = $1",
+      [seeded.fixture.organizationId],
+    );
+    await pg.query(
+      "update bakery.provider_routes set provider_account_id = $2 where id = $1",
+      [
+        seeded.sourceRoute,
+        await seedAccount(
+          seeded.fixture,
+          "budget-test-account",
+          SOURCE.provider,
+        ),
+      ],
+    );
+    const accountId = await seedAccount(seeded.fixture, "unpriced-account");
+    const unpriced = await seedRoute(seeded.fixture, {
+      provider: TARGET_BILLING.provider,
+      model: "claude-unpriced",
+      accountId,
+    });
+    const listed = await withPgTransaction(
+      pg,
+      (transaction) =>
+        listRouteContinuations(
+          contextFor(seeded.fixture, transaction, seeded.job.runId),
+          {},
+        ),
+    );
+    assertEquals(
+      listed.offers.map((offer) =>
+        offer.targets.find((target) => target.routeId === unpriced)?.priced
+      ),
+      [false],
+    );
+    await refusedWith(seeded, "target_pricing_unavailable", {
+      targetRouteId: unpriced,
+    });
+  } finally {
+    await done(seeded);
+  }
+});
 
 Deno.test("admit: a queued step is re-pinned and re-priced in place, with one reservation and no account moved", async () => {
   const seeded = await seed();
@@ -988,7 +1184,7 @@ Deno.test("admit: the application role has exactly the grants the admission need
         "pricing_metadata_snapshot",
       ]
     ) assertEquals(await column("provider_call_intents", name), true, name);
-    for (const name of ["billing", "agent_config"]) {
+    for (const name of ["billing", "agent_config", "input"]) {
       assertEquals(await column("jobs", name), true, name);
     }
     // ...and nothing that decides how much is held or what action it belongs to.

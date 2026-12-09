@@ -28,6 +28,7 @@ import {
   runBatch,
   scoreInBackground,
 } from "../helpers/evaluation-corpus.ts";
+import { enforceSpendLimits } from "../helpers/spend-limits.ts";
 
 type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
 type Json = Record<string, unknown>;
@@ -689,6 +690,7 @@ Deno.test("AC1: a fixed corpus on the same pins gives the same outcomes and keep
 
 Deno.test("AC2: a local run never replaces a check with an opinion: model and baseline results are skipped with a reason and stay unrun", () =>
   withWorkerFixture(async (fixture) => {
+    await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const w = await world(fixture);
     const check = await definition(fixture, "has-hi-2", "deterministic", {
       kind: "contains",
@@ -1573,6 +1575,7 @@ Deno.test("a model scorer is refused unless its agent version bills the same har
 
 Deno.test("a batch with a model scorer needs a budget above zero", () =>
   withWorkerFixture(async (fixture) => {
+    await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const w = await world(fixture);
     const scorerIds = [w.schema.id, w.rubric.id];
     for (const budgetLimitUsd of [undefined, "0"]) {

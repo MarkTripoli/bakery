@@ -11,6 +11,11 @@ import {
   type JsonObject,
   prepareClaudeAuth,
 } from "./claude-harness.ts";
+import {
+  type ClaudeCallUsage,
+  claudeCallUsage,
+  recordClaudeRun,
+} from "./measured-usage.ts";
 import type { JobAssignment } from "./types.ts";
 import { type MeteredModelKey, meteredModelKey } from "./model-key.ts";
 
@@ -51,13 +56,6 @@ export type ClaudeStructuredCallRequest = Readonly<{
   environment?: Readonly<Record<string, string>>;
   signal: AbortSignal;
   output?: NativeOutputSink;
-}>;
-
-/** Token and cost figures the terminal result record reported, when any. */
-export type ClaudeCallUsage = Readonly<{
-  inputTokens: number | null;
-  outputTokens: number | null;
-  costUsd: number | null;
 }>;
 
 export type ClaudeStructuredCallResult =
@@ -109,35 +107,6 @@ export function structuredOutput(record: JsonObject): unknown {
   return typeof record.result === "string"
     ? singleJsonObject(record.result)
     : undefined;
-}
-
-function count(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : null;
-}
-
-/**
- * Reads token counts from the result record's `usage` object. Input tokens
- * include cache reads and writes, since the provider bills them as input.
- */
-export function claudeCallUsage(
-  record: JsonObject,
-  costUsd: number | null,
-): ClaudeCallUsage {
-  const usage = record.usage;
-  if (usage === null || typeof usage !== "object" || Array.isArray(usage)) {
-    return { inputTokens: null, outputTokens: null, costUsd };
-  }
-  const fields = usage as JsonObject;
-  const input = count(fields.input_tokens);
-  return {
-    inputTokens: input === null ? null : input +
-      (count(fields.cache_creation_input_tokens) ?? 0) +
-      (count(fields.cache_read_input_tokens) ?? 0),
-    outputTokens: count(fields.output_tokens),
-    costUsd,
-  };
 }
 
 /** Runs one structured call and classifies how it ended. */
@@ -204,6 +173,7 @@ export async function runClaudeStructuredCall(
       args,
     });
     parser.finish();
+    recordClaudeRun(parser.state, options.model);
     if (request.signal.aborted) return { kind: "canceled" };
     if (run.timedOut) return { kind: "timeout" };
     if (run.code !== 0) return { kind: "exit_nonzero", code: run.code };

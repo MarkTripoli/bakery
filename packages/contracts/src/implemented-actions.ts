@@ -303,6 +303,8 @@ export const AgentImplementedAction = Object.freeze(
     AgentDefaultsGet: "agentDefaults.get",
     AgentDefaultsPut: "agentDefaults.put",
     AgentDefaultsListOptions: "agentDefaults.listOptions",
+    SpendSettingsGet: "spendSettings.get",
+    SpendSettingsPut: "spendSettings.put",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const agentImplementedActions = Object.freeze(

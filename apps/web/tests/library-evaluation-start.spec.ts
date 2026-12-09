@@ -453,6 +453,25 @@ for (
       });
     });
 
+    test("without spend limits Run again asks for no amount and sends none", async ({ page }) => {
+      const fixture = await evaluationsFixture(page, {
+        repeatRun: true,
+        spendLimits: false,
+      });
+      await page.goto("/library/evaluations/" + IDS.again);
+      await page.getByRole("button", { name: "Run again" }).click();
+      const dialog = page.getByRole("dialog", { name: "Start a run" });
+      await expect(dialog.getByLabel("Repeats")).toHaveValue("3");
+      await expect(dialog.getByLabel("Stop at, in US dollars")).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Start run" }).click();
+      await expect(page).toHaveURL(/\/library\/evaluations\/[0-9a-f-]+$/);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      const created = fixture.seen.find((entry) =>
+        entry.method === "POST" && entry.path === "/v1/evaluation-batches"
+      );
+      expect(created?.body).not.toHaveProperty("budgetLimitUsd");
+    });
+
     test("Back from the new run returns to the first run without reopening the dialog", async ({ page }) => {
       await evaluationsFixture(page, { repeatRun: true });
       await page.goto("/library/evaluations/" + IDS.again);

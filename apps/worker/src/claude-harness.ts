@@ -73,6 +73,7 @@ import {
   traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
+import { recordClaudeRun } from "./measured-usage.ts";
 import {
   CHECKPOINT_EDIT_TOOLS,
   checkpointWhile,
@@ -1734,6 +1735,7 @@ async function executeClaudeHarness(
     });
     const run = await checkpointWhile(checkpoints, null, () => claudeRun);
     parser.finish();
+    recordClaudeRun(parser.state, options.model);
     const sessionId = parser.state.sessionId;
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (run.timedOut) {
@@ -2108,6 +2110,7 @@ async function runClaudeFreeform(
       signal.removeEventListener("abort", relay);
     }
     parser.finish();
+    recordClaudeRun(parser.state, options.model);
     if (
       run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
     ) return harnessTeardownFault("CLAUDE", run.teardown);

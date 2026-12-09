@@ -37,6 +37,7 @@ import {
 } from "./task-conversation/model.ts";
 import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 import { startRunIntro } from "./start-run-intro.ts";
+import { useSpendLimits } from "./use-spend-limits.ts";
 import {
   admissionRefusal,
   readAdmissionRefusal,
@@ -134,6 +135,7 @@ export function TaskStartRun(
   const offered = presets.data?.items.filter((item) =>
     isRepositoryFreePreset(item.id) === repositoryFree
   );
+  const { limited: spendLimited, pending: spendPending } = useSpendLimits();
   const [presetId, setPresetId] = useState("");
   const [budget, setBudget] = useState("");
   const [budgetTyped, setBudgetTyped] = useState(false);
@@ -177,8 +179,9 @@ export function TaskStartRun(
     : [];
   const profileId = task.repositoryProfileId;
   const profileMissing = !repositoryFree && profileId === null;
+  const budgetMissing = spendLimited && !validBudget(budget);
   const blocked = reasons.length > 0 || profileMissing || !preset ||
-    !validBudget(budget);
+    budgetMissing || spendPending;
 
   const send = async (current: IntentRecord<RunSubmission> & RunSubmission) => {
     if (organizationId === null) return;
@@ -225,6 +228,7 @@ export function TaskStartRun(
   };
 
   const start = () => {
+    if (spendPending) return;
     if (preset === undefined) {
       setChooseAsked(true);
       return;
@@ -237,7 +241,7 @@ export function TaskStartRun(
       setupRef.current?.focus();
       return;
     }
-    if (!validBudget(budget)) {
+    if (budgetMissing) {
       setBudgetAsked(true);
       document.getElementById("start-run-budget")?.focus();
       return;
@@ -252,7 +256,7 @@ export function TaskStartRun(
       ...(profileId === null
         ? { executionMode: "cloud_only" }
         : { repositoryProfileId: profileId, executionMode: "repository" }),
-      budgetLimitUsd: budget.trim(),
+      ...(spendLimited ? { budgetLimitUsd: budget.trim() } : {}),
       ...(approvalId === undefined ? {} : { approvalId }),
     });
   };
@@ -357,9 +361,9 @@ export function TaskStartRun(
         placeholder={t("tasks.startRun.choose")}
         value={presetId}
       />
-      {preset && (
+      {preset && spendLimited && (
         <UI.Field
-          error={budgetAsked && !validBudget(budget)
+          error={budgetAsked && budgetMissing
             ? t("tasks.startRun.budgetInvalid")
             : undefined}
           hint={labels.budgetHint}
@@ -457,7 +461,7 @@ export function TaskStartRun(
         : (
           <UI.Button
             aria-describedby={reasons.length > 0 ? setupId : undefined}
-            disabled={phase === "submitting"}
+            disabled={phase === "submitting" || spendPending}
             loading={phase === "submitting"}
             onClick={start}
             variant="primary"

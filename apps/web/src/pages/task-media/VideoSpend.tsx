@@ -2,6 +2,7 @@ import * as UI from "@bakery/ui";
 import type { RunMediaResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { moneyText, spendShare } from "../media-format.ts";
+import { useSpendLimited } from "../use-spend-limits.ts";
 
 export function VideoSpend(
   { read }: {
@@ -13,6 +14,16 @@ export function VideoSpend(
 ) {
   const { translate: t } = useI18n();
   const money = (amount: string) => moneyText(t, amount);
+  const spendLimited = useSpendLimited();
+  if (!spendLimited && !read.stoppedAtCap) {
+    return (
+      <UI.Stack gap="compact" data-video-spend="true">
+        <UI.Text variant="caption">
+          {t("tasks.video.spentWithoutCap", { spent: money(read.spentUsd) })}
+        </UI.Text>
+      </UI.Stack>
+    );
+  }
   const share = spendShare(read);
   const cap = money(read.capUsd);
   const spendText = t("tasks.video.spent", {

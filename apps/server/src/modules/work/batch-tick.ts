@@ -1,5 +1,5 @@
 import type { Inngest } from "inngest";
-import { appendAudit } from "@bakery/persistence";
+import { appendAudit, spendLimitsEnforced } from "@bakery/persistence";
 import { StandardError } from "@bakery/contracts/http";
 import {
   type PgDatabase,
@@ -386,7 +386,9 @@ async function superviseOne(
       continueMode: batch.continueMode as StepBatch["continueMode"],
       maxIssues: batch.maxIssues,
       maxHours: batch.maxHours,
-      maxSpendMicroUsd: parseMicroUsd(batch.maxSpendUsd, "max_spend"),
+      maxSpendMicroUsd: batch.maxSpendUsd === null
+        ? null
+        : parseMicroUsd(batch.maxSpendUsd, "max_spend"),
       startedAt: new Date(batch.startedAt),
       stopCancelledCurrent: batch.stopCancelledCurrent,
       nextApproved: locked.rows[0].nextApproved,
@@ -404,6 +406,8 @@ async function superviseOne(
         organizationId,
         batch.startedBy,
       ),
+      spendLimitsEnforced: batch.maxSpendUsd === null &&
+        await spendLimitsEnforced(transaction, organizationId),
       current,
     };
     const decision = decideBatchStep(step, world);

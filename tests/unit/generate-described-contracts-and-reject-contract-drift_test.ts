@@ -883,8 +883,20 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "5a813bc2c3ef044900858e68ebd9862d8b69b3bd",
+    "6631d238e2cd18d083114c76e44874fb18fc5075",
   ];
+  const spendLimitsOn5c44Base = "5c44098ddc68b50cb794c09d5e172a3ad8f31544";
+  const spendLimitsOn5c44Digest =
+    "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d";
+  const spendLimitsOnB720Base = "b720e6f61726117336a25cc2c7476fabe3b8c467";
+  const spendLimitsOnB720Digest =
+    "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d";
+  const spendLimitsOn4044Base = "40442cc1059dd72e8e890c11978c266dac77a756";
+  const spendLimitsOn4044Digest =
+    "sha256:c30e2610e4434570cbcfaa39ce82d5f36cf9acc5ede25aad201e8edbe7ddf20f";
+  const mcpTaskGrantOn5a81Base = "5a813bc2c3ef044900858e68ebd9862d8b69b3bd";
+  const mcpTaskGrantOn5a81Digest =
+    "sha256:dc89b430c920b9aac59308358b0cb91a60b46f1bcd194caea269e83ad702168d";
   const skillReferencesOn761dBase = "761d7e8a171961964b8505ae5673bc183ca50eb0";
   const skillReferencesOn761dDigest =
     "sha256:273304aa2d932d8d367c6a20e4643794afcf2ed65432564f514d20baf1665e42";
@@ -1088,7 +1100,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:dc89b430c920b9aac59308358b0cb91a60b46f1bcd194caea269e83ad702168d";
+    "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1536,6 +1548,10 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    spendLimitsOn5c44,
+    spendLimitsOnB720,
+    spendLimitsOn4044,
+    mcpTaskGrantOn5a81,
     skillReferencesOn761d,
     codingInstructionsOn3c49,
     stepRetryOn7aa2,
@@ -1608,6 +1624,10 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      spendLimitsOn5c44,
+      spendLimitsOnB720,
+      spendLimitsOn4044,
+      mcpTaskGrantOn5a81,
       skillReferencesOn761d,
       codingInstructionsOn3c49,
       stepRetryOn7aa2,
@@ -1683,6 +1703,10 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[spendLimitsOn5c44Base], spendLimitsOn5c44Digest],
+      [[spendLimitsOnB720Base], spendLimitsOnB720Digest],
+      [[spendLimitsOn4044Base], spendLimitsOn4044Digest],
+      [[mcpTaskGrantOn5a81Base], mcpTaskGrantOn5a81Digest],
       [[skillReferencesOn761dBase], skillReferencesOn761dDigest],
       [[codingInstructionsOn3c49Base], codingInstructionsOn3c49Digest],
       [[stepRetryOn7aa2Base], stepRetryOn7aa2Digest],

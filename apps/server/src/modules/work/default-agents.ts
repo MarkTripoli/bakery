@@ -5,6 +5,7 @@ import type {
 } from "@bakery/contracts/workflow-compiler";
 import {
   selectStepAgentVersion,
+  spendLimitsEnforced,
   workflowActionCapabilities,
 } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -53,7 +54,12 @@ export function defaultAgentId(
 }
 
 export type DefaultAgentVerdict = Readonly<
-  | { state: "ready"; name: string; model: string; agent: FrozenStepAgent }
+  | {
+    state: "ready";
+    name: string;
+    model: string | null;
+    agent: FrozenStepAgent;
+  }
   | { state: "turned_off" | "cannot_run_model"; name: string; model: null }
 >;
 
@@ -90,12 +96,13 @@ export async function judgeDefaultAgent(
     const agent = resolved["default"]!;
     const billing = agent.config.billing;
     if (
-      billing === undefined ||
-      await findTrustedPricingSnapshot(transaction, billing) === null
+      (billing === undefined ||
+        await findTrustedPricingSnapshot(transaction, billing) === null) &&
+      await spendLimitsEnforced(transaction, organizationId)
     ) {
       return { state: "cannot_run_model", name, model: null };
     }
-    return { state: "ready", name, model: billing.model, agent };
+    return { state: "ready", name, model: billing?.model ?? null, agent };
   } catch (error) {
     if (
       error instanceof StandardError &&
