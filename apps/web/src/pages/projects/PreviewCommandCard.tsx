@@ -90,7 +90,7 @@ export function PreviewCommandCard(
         variant="list"
         actions={editable && saved !== undefined && !noCommand
           ? (
-            <UI.Inline gap="compact" variant="stack">
+            <UI.Inline gap="spacious" variant="stack">
               <UI.Button variant="secondary" onClick={show}>
                 {translate("projects.repository.preview.change" as never)}
               </UI.Button>
