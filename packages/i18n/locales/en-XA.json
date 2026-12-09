@@ -9999,7 +9999,6 @@
   "tasks.tools.changes.empty.body": "⟦Ŧĥë àĝëñŧ ĥàšñ'ŧ šàṽëð àñÿ çĥàñĝëð ƒïļëš ƒôŕ ŧĥïš ŧàšķ. Ïŧš çĥàñĝëš šĥôŵ ûþ ĥëŕë àš ïŧ ëðïŧš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "settings.landing.agents.defaultWithModel": "⟦{name} · {model} ŧëš⟧",
   "tasks.delivery.check.reason.blocked_host": "⟦Ŧŕïëð ŧô ŕëàçĥ à ĥôšŧ ŧĥàŧ ïš ñôŧ ôñ ŧĥë ļïšŧ ôƒ ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "projects.repository.check.reason.blockedHost": "⟦{check} ñëëðëð {hosts}, ŵĥïçĥ çĥëçķš çàñ'ŧ ŕëàçĥ. Àļļôŵ {count, plural, one {it} other {them}} ïñ {link} ƀëļôŵ, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "projects.repository.hosts.title": "⟦Ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ ŧëšŧ çô⟧",
   "projects.repository.hosts.intro": "⟦Çĥëçķš šûçĥ àš ïñšŧàļļ, ļïñŧ àñð ŧÿþëçĥëçķ ŕûñ ŵïŧĥ ñô ñëŧŵôŕķ ëẋçëþŧ ŧĥëšë ĥôšŧš. Ëṽëŕÿŧĥïñĝ ëļšë ïš ƀļôçķëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "projects.repository.hosts.listLabel": "⟦Ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ ŧëšŧ çô⟧",
@@ -10059,5 +10058,6 @@
   "tasks.checks.blockedHost.open": "⟦Ôþëñ ŕëþôšïŧôŕÿ šëŧûþ ŧëšŧŧ⟧",
   "tasks.checks.blockedHost.output": "⟦Šĥôŵ ŧĥë çĥëçķ ôûŧþûŧ ŧëšŧŧ⟧",
   "tasks.checks.blockedHost.allowedNow": "⟦{hosts} {count, plural, one {is allowed now} other {are allowed now}}. Ŕûñ ŧĥë çĥëçķš àĝàïñ ŧô ûšë {count, plural, one {it} other {them}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "tasks.checks.blockedHost.also": "⟦Ïŧ àļšô ñëëðëð {hosts}, ŵĥïçĥ {count, plural, one {is} other {are}} ƀļôçķëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "tasks.checks.blockedHost.also": "⟦Ïŧ àļšô ñëëðëð {hosts}, ŵĥïçĥ {count, plural, one {is} other {are}} ƀļôçķëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "projects.repository.check.reason.blockedHost": "⟦{check} ñëëðëð {hosts}, ŵĥïçĥ çĥëçķš çàñ'ŧ ŕëàçĥ. Àļļôŵ {count, plural, one {it} other {them}} ïñ {link} ƀëļôŵ, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
 }
