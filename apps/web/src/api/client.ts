@@ -501,6 +501,9 @@ export type WorkflowStepSkill = WorkflowVersionSkills["items"][number];
 /** One skill as the picker lists it: its name and scope, and the active version people attach. */
 export type SkillResponse = ClientOutputMap["Skill"];
 export type SkillListResponse = ClientOutputMap["Page<Skill>"];
+export type ReferenceSearchResponse = ClientOutputMap["ReferenceSearchResults"];
+export type ReferenceSearchGroup = ReferenceSearchResponse["groups"][number];
+export type ReferenceSearchItem = ReferenceSearchGroup["items"][number];
 /** Who a skill belongs to: comes with Bakery, the organization's, or one person's own. */
 export type SkillScope = SkillResponse["scope"];
 /** One revision of a skill, draft, published or retired, with its file manifest. */
@@ -2692,6 +2695,14 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<SkillListResponse>>;
+  readonly searchReferences: (options: {
+    readonly organizationId: string;
+    readonly query?: string;
+    readonly kind?: ReferenceSearchItem["kind"];
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ReferenceSearchResponse>>;
   /** One skill the caller can see. */
   readonly getSkill: (options: {
     readonly organizationId: string;
@@ -8825,6 +8836,25 @@ export function createBakeryApiClient({
       }
     },
 
+    async searchReferences(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["references.search"](
+          {
+            ...(options.query === undefined ? {} : { query: options.query }),
+            ...(options.kind === undefined ? {} : { kind: options.kind }),
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
     async listSkills(options) {
       organizationId = options.organizationId;
       try {
