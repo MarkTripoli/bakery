@@ -9918,5 +9918,15 @@
   "tasks.menu.idCopied": "⟦Ŧàšķ ÏÐ çôþïëð ŧë⟧",
   "tasks.menu.linkCopied": "⟦Ļïñķ çôþïëð ŧ⟧",
   "tasks.menu.copyFailed": "⟦Çôûļðñ'ŧ çôþÿ. Šëļëçŧ ŧĥë ŧëẋŧ àñð çôþÿ ïŧ ÿôûŕšëļƒ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "tasks.menu.stopFailed": "⟦Çôûļðñ'ŧ šŧôþ ŧĥë ŧàšķ. Ŧŕÿ àĝàïñ ƒŕôɱ ŧĥë ŕûñ çôñŧŕôļš. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "tasks.menu.stopFailed": "⟦Çôûļðñ'ŧ šŧôþ ŧĥë ŧàšķ. Ŧŕÿ àĝàïñ ƒŕôɱ ŧĥë ŕûñ çôñŧŕôļš. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "tasks.composer.agent": "⟦Àĝëñŧ⟧",
+  "tasks.composer.agent.default": "⟦Ðëƒàûļŧ àĝëñŧ ŧë⟧",
+  "tasks.composer.agent.turnedOff": "⟦{name} (ŧûŕñëð ôƒƒ) ŧëšŧ⟧",
+  "tasks.composer.agent.cannotRun": "⟦{name} (çàññôŧ ŕûñ à ɱôðëļ) ŧëšŧ çô⟧",
+  "tasks.composer.machine": "⟦Ṁàçĥïñë…⟧",
+  "tasks.composer.machine.any": "⟦Àñÿ ƒŕëë ɱàçĥïñë ŧëš⟧",
+  "tasks.composer.machine.offline": "⟦{name} (ôƒƒļïñë) ŧëš⟧",
+  "tasks.composer.machine.offlineSince": "⟦{name} (ôƒƒļïñë šïñçë {time}) ŧëšŧ çôþ⟧",
+  "tasks.composer.machine.hint": "⟦Ŵĥïçĥ çôɱþûŧëŕ ŕûñš ŧĥë àĝëñŧ. {link} ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.machine.manage": "⟦Ṁàñàĝë ɱàçĥïñëš ŧëš⟧"
 }

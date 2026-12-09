@@ -130,6 +130,38 @@ export const Contract: StoryObj = {
             onChange: () => {},
           }}
           branch="main"
+          agent={{
+            label: t("tasks.composer.agent"),
+            options: [
+              { value: "", label: t("tasks.composer.agent.default") },
+              { value: "codex", label: "Codex" },
+              {
+                value: "claude",
+                label: t("tasks.composer.agent.turnedOff", { name: "Claude" }),
+                disabled: true,
+              },
+            ],
+            value: "",
+            onChange: () => {},
+          }}
+          machine={{
+            label: t("tasks.composer.machine"),
+            options: [
+              { value: "", label: t("tasks.composer.machine.any") },
+              { value: "build-01", label: "build-linux-01" },
+              {
+                value: "spare",
+                label: t("tasks.composer.machine.offlineSince", {
+                  name: "spare-mac",
+                  time: "Dec 24, 9:30 AM",
+                }),
+                disabled: true,
+              },
+            ],
+            value: "",
+            onChange: () => {},
+            hint: t("tasks.composer.machine.hint", { link: "" }),
+          }}
           issues={options.issues}
           linkedIssue={options.linked
             ? {
