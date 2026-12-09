@@ -427,6 +427,8 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     deleteDependency: () => null as never,
     targetGet: () => null as never,
     targetSave: () => null as never,
+    referencesResolve: () => null as never,
+    referencesList: () => null as never,
     runsCreate: () => null as never,
     runsList: () => null as never,
     runsGet: () => null as never,
@@ -510,6 +512,18 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     ["runs.list", new Request(`http://test/v1/tasks/${id}/runs`)],
     ["runs.get", new Request(`http://test/v1/runs/${id}`)],
     ["runActivity.list", new Request(`http://test/v1/runs/${id}/activity`)],
+    [
+      "references.resolve",
+      new Request("http://test/v1/references/resolve", {
+        method: "POST",
+        body: JSON.stringify({ urls: ["https://github.com/acme/storefront"] }),
+        headers: { "content-type": "application/json" },
+      }),
+    ],
+    [
+      "taskReferences.list",
+      new Request(`http://test/v1/tasks/${id}/references`),
+    ],
     ["runSteps.list", new Request(`http://test/v1/runs/${id}/steps`)],
     [
       "workflowPresets.list",

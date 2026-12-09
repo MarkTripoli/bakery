@@ -6,6 +6,7 @@ import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { withRunAttachmentSlots } from "../../apps/server/src/modules/workflow-adapter/step-context-inputs.ts";
+import { readRunReferences } from "../../apps/server/src/modules/work/task-references.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
   apiCall,
@@ -15,6 +16,11 @@ import {
   seedPresetRepository,
 } from "../helpers/fixed-coding-preset.ts";
 import { uploadBlob } from "../helpers/blob-upload.ts";
+import {
+  admitPresetRun,
+  seedFundedCodingAgent,
+  startPresetRun,
+} from "../helpers/fixed-coding-preset.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import {
   registeredWorker,
@@ -234,7 +240,7 @@ Deno.test("a run's first step is given the attached file versions it started wit
         where job.id = $1`,
       [assignment.jobId],
     )).rows[0]!;
-    const slotsFor = (runStepId: string) =>
+    const slotsFor = (runStepId: string, modelStep = false) =>
       withPgTransaction(
         fixture.pgDatabase,
         async (transaction) =>
@@ -242,12 +248,33 @@ Deno.test("a run's first step is given the attached file versions it started wit
             organizationId: fixture.organizationId,
             runId: run.id,
             runStepId,
+            modelStep,
             versionIds: [versionId],
             declared: [{ slot: "attachment-1", value: "declared" }],
           })).map((item) => item.slot),
       );
     assertEquals(await slotsFor(job.stepId), ["attachment-1", "attachment-2"]);
     assertEquals(await slotsFor(crypto.randomUUID()), ["attachment-1"]);
+    assertEquals(await slotsFor(crypto.randomUUID(), true), [
+      "attachment-1",
+      "attachment-2",
+    ]);
+    const nearlyFull = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        withRunAttachmentSlots(transaction, {
+          organizationId: fixture.organizationId,
+          runId: run.id,
+          runStepId: crypto.randomUUID(),
+          modelStep: true,
+          versionIds: [versionId, versionId, versionId],
+          declared: Array.from(
+            { length: 31 },
+            (_, index) => ({ slot: `declared-${index}`, value: "declared" }),
+          ),
+        }),
+    );
+    assertEquals(nearlyFull.length, 32);
   }));
 
 Deno.test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>
@@ -417,4 +444,124 @@ Deno.test("attachments follow the organization's file size limit (#446)", () =>
     const text = await started.text();
     assertEquals(started.status, 422, text);
     assert(text.includes("attachment_too_large"), text);
+  }));
+
+const referred = [{ type: "github.issue", key: "acme/storefront#88" }];
+
+Deno.test("a task's references reach the coding step as files and are named in its instructions (#1531)", () =>
+  withBlobDesk(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "refs");
+    const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
+      agentVersionId: agent,
+    });
+    const task = await expectJson<{ id: string; conversationId: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          applicationId: repository.applicationId,
+          repositoryId: repository.repositoryId,
+          repositoryProfileId: repository.profileId,
+          taskType: "bug",
+          title: "Fix the coupon",
+          description: "Fix [ref:1].",
+          references: referred,
+        },
+      }),
+      201,
+    );
+    const [reference] = (await expectJson<{ items: { versionId: string }[] }>(
+      await apiCall(fixture, fixture, "GET", `/v1/tasks/${task.id}/references`),
+      200,
+    )).items;
+    const run = await expectJson<{ id: string; workflowVersionId: string }>(
+      await startPresetRun(fixture, fixture, task, repository, {}),
+      201,
+    );
+    const admitted = await admitPresetRun(fixture.pgDatabase, fixture, run);
+    const job = (await fixture.pgDatabase.query<{
+      pins: { path: string }[];
+      input: string;
+    }>(
+      `select context_inputs as pins, to_jsonb(job)::text as input
+         from bakery.jobs job where id = $1`,
+      [admitted.implementJobId],
+    )).rows[0];
+    assertEquals(job.pins.map((pin) => pin.path), [
+      "attachment-1/ref-1 issue acme-storefront 88 (not read).md",
+    ]);
+    assert(
+      job.input.includes(
+        "[ref:1] GitHub issue acme/storefront#88 https://github.com/acme/storefront/issues/88 (not read: only the address is known)",
+      ),
+      job.input,
+    );
+
+    const { principalId } = (await fixture.pgDatabase.query<
+      { principalId: string }
+    >(
+      `update bakery.storage_entries entry set trashed_at = now()
+         from bakery.artifact_versions version
+        where version.id = $1 and entry.artifact_id = version.artifact_id
+       returning version.author_id as "principalId"`,
+      [reference.versionId],
+    )).rows[0];
+    const later = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        readRunReferences(transaction, {
+          organizationId: fixture.organizationId,
+          principalId,
+          context: {},
+        }, task.id),
+    );
+    assertEquals(later.files, []);
+    assert(later.notes?.includes("its file is not available"), later.notes!);
+  }));
+
+Deno.test("the worker can read the file a reference was stored as (#1531)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const donor = await newTask();
+    const { applicationId } = (await fixture.pgDatabase.query<
+      { applicationId: string }
+    >(
+      `select application_id as "applicationId" from bakery.tasks where id = $1`,
+      [donor],
+    )).rows[0];
+    const task = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          applicationId,
+          taskType: "maintenance",
+          title: brief.title,
+          description: "Read [ref:1].",
+          references: referred,
+        },
+      }),
+      201,
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(task.id, []),
+      201,
+    );
+    const { assignment, client } = await admitAndClaim(fixture, run.id);
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read what was referred to.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      const [pin] = assignment.contextInputs ?? [];
+      const text = await Deno.readTextFile(join(root, "context", pin.path));
+      assert(
+        text.includes("https://github.com/acme/storefront/issues/88"),
+        text,
+      );
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
   }));

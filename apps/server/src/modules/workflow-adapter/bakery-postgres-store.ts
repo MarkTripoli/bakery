@@ -104,6 +104,7 @@ import {
 import {
   budgetContentDigest,
   type BudgetPolicy,
+  isModelAction,
   reserveToolCallCost,
   reserveWorkflowAction,
   settleExistingToolCallCost,
@@ -3203,6 +3204,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
             organizationId: row.organizationId,
             runId: row.runId,
             runStepId: row.runStepId,
+            modelStep: isModelAction(action),
             versionIds: jsonRecord(row.runSnapshot)?.attachmentVersionIds,
             declared: planDispatch?.inputs ?? [],
           }),

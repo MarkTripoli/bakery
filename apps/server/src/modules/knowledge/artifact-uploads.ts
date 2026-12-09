@@ -12,7 +12,7 @@ import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { iso } from "../execution/shared.ts";
 import { readableTaskClause } from "../work/run-activity.ts";
 import { findOwnCompletedBlob } from "./blobs.ts";
-import { assertStorableMetadata } from "./bytes.ts";
+import { assertStorableMetadata, sha256Bytes } from "./bytes.ts";
 import { DRAFT_SOURCE_METADATA_KEYS } from "./draft-source-metadata.ts";
 import { classifyArtifactMedia } from "./media.ts";
 import { commitArtifactVersion } from "./persistence.ts";
@@ -125,6 +125,74 @@ export async function createTaskArtifact(
     pinnedAt: null,
     pinnedBy: null,
   });
+}
+
+export async function publishTaskTextFile(
+  writer: Writer,
+  input: Readonly<{
+    taskId: string;
+    name: string;
+    text: string;
+    mediaType: string;
+    metadata: Record<string, unknown>;
+  }>,
+): Promise<{ artifactId: string; versionId: string }> {
+  const { transaction, organizationId } = writer;
+  const artifact = await createTaskArtifact(writer, {
+    taskId: input.taskId,
+    artifactType: "attachment",
+    name: input.name,
+  });
+  const found = await transaction.query<
+    {
+      application_id: string | null;
+      repository_id: string | null;
+      conversation_id: string | null;
+      revision: number;
+      version: number;
+    }
+  >(
+    `select task.application_id, task.repository_id, task.conversation_id,
+            artifact.revision, artifact.version
+       from bakery.artifacts artifact
+       join bakery.tasks task
+         on task.organization_id = artifact.organization_id
+        and task.id = artifact.task_id
+      where artifact.organization_id = $1 and artifact.id = $2`,
+    [organizationId, artifact.id],
+  );
+  const parent = found.rows[0]!;
+  const content = new TextEncoder().encode(input.text);
+  const committed = await commitArtifactVersion(transaction, {
+    scope: {
+      organizationId,
+      taskId: input.taskId,
+      applicationId: parent.application_id,
+      repositoryId: parent.repository_id,
+      conversationId: parent.conversation_id,
+    },
+    parent: {
+      id: artifact.id,
+      revision: Number(parent.revision),
+      version: Number(parent.version),
+      currentVersionId: null,
+    },
+    version: {
+      parentVersionId: null,
+      runStepId: null,
+      authorId: writer.principalId,
+      subjectHeadSha: null,
+      subjectBaseSha: null,
+      stepKey: null,
+      metadata: input.metadata,
+      content,
+      sha256: await sha256Bytes(content),
+      mediaType: input.mediaType,
+    },
+    promotion: { kind: "human" },
+    traceId: writer.traceId ?? crypto.randomUUID(),
+  });
+  return { artifactId: artifact.id, versionId: String(committed.id) };
 }
 
 type UploadedVersionInput = z.infer<

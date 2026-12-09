@@ -95,6 +95,9 @@ import {
   type GitHubAppClient,
   type InstallationTokenBroker,
 } from "./modules/integrations/index.ts";
+import { createGitHubReferenceClient } from "./modules/integrations/providers/github/reference-client.ts";
+import { createReferenceReader } from "./modules/integrations/providers/github/reference-reads.ts";
+import { createReferenceAuthority } from "./modules/work/task-references.ts";
 import { createProviderRequestPort } from "./modules/integrations/credential-port.ts";
 import { PROVIDERS } from "./modules/integrations/registry.ts";
 import { GITHUB_PROVIDER } from "./modules/integrations/registry.ts";
@@ -274,6 +277,7 @@ export function createApp(options: {
   installationSettings?: InstallationSettingsReader;
   taskHandlers?: TaskActionHandlers;
   secretsFetch?: typeof fetch;
+  referenceFetch?: typeof fetch;
   /**
    * The typed operations a plugin job may ask the host for (#29). Production
    * registers none yet, so a job's every request is refused as unknown; tests
@@ -596,7 +600,14 @@ export function createApp(options: {
           : {}),
       }),
     {
-      authorityRunner: new PostgresAuthorityRunner(options.pgDatabase),
+      authorityRunner: createReferenceAuthority(
+        new PostgresAuthorityRunner(options.pgDatabase),
+        createReferenceReader({
+          database: options.pgDatabase,
+          broker: installationTokenBroker,
+          client: createGitHubReferenceClient(options.referenceFetch),
+        }),
+      ),
       commandRunner: createPostgresCommandRunner(),
     },
   );
@@ -993,6 +1004,7 @@ export function createApp(options: {
   const tasks = new Hono<{ Variables: AuthVariables }>();
   tasks.use("/v1/tasks/*", tokenSession);
   tasks.use("/v1/runs/*", tokenSession);
+  tasks.use("/v1/references/*", tokenSession);
   tasks.use("/v1/workflow-presets", tokenSession);
   tasks.use("/v1/sync", tokenSession);
   tasks.use("/v1/usage", tokenSession);
