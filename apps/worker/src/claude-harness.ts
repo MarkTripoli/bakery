@@ -73,6 +73,10 @@ import {
   traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
+import {
+  CHECKPOINT_EDIT_TOOLS,
+  harnessCheckpoints,
+} from "./harness-checkpoints.ts";
 import { executeClaudeCoordinatorTurn } from "./claude-coordinator.ts";
 import { offersLargeInputRead } from "./large-inputs.ts";
 import {
@@ -105,8 +109,8 @@ import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type {
   JobAssignment,
   JsonValue,
-  WorkerInventoryCheck,
   PreparedSkillContext,
+  WorkerInventoryCheck,
 } from "./types.ts";
 import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
@@ -248,6 +252,12 @@ export type ClaudeHarnessOptions = {
 };
 
 export type JsonObject = Record<string, unknown>;
+
+function messageBlocks(value: JsonObject): JsonObject[] {
+  const message = value.message;
+  if (!isRecord(message) || !Array.isArray(message.content)) return [];
+  return message.content.filter(isRecord);
+}
 type ClaudeApiRetryEvent = {
   readonly type: "api_retry";
   readonly attempt: number | null;
@@ -575,8 +585,14 @@ export class ClaudeStreamParser {
   private readonly assistantMessageIds = new Set<string>();
 
   private readonly eventRecorder?: ClaudeHarnessEventRecorder;
-  constructor(eventRecorder?: ClaudeHarnessEventRecorder) {
+  private readonly onEditStep?: () => void;
+  private readonly pendingEdits = new Set<string>();
+  constructor(
+    eventRecorder?: ClaudeHarnessEventRecorder,
+    onEditStep?: () => void,
+  ) {
     this.eventRecorder = eventRecorder;
+    this.onEditStep = onEditStep;
   }
 
   feed(chunk: Uint8Array): void {
@@ -692,7 +708,28 @@ export class ClaudeStreamParser {
       this.parseAssistantError(value);
       this.countAssistantTurn(value);
       this.collectAnswerText(value);
+      this.trackEditCalls(value);
+    } else if (type === "user") this.settleEditCalls(value);
+  }
+
+  private trackEditCalls(value: JsonObject): void {
+    if (this.onEditStep === undefined) return;
+    for (const block of messageBlocks(value)) {
+      if (
+        block.type === "tool_use" && typeof block.id === "string" &&
+        typeof block.name === "string" && CHECKPOINT_EDIT_TOOLS.has(block.name)
+      ) this.pendingEdits.add(block.id);
     }
+  }
+
+  private settleEditCalls(value: JsonObject): void {
+    if (this.onEditStep === undefined) return;
+    const settled = messageBlocks(value).some((block) =>
+      block.type === "tool_result" &&
+      typeof block.tool_use_id === "string" &&
+      this.pendingEdits.delete(block.tool_use_id)
+    );
+    if (settled) this.onEditStep();
   }
 
   private recordQuota(evidence: Partial<ClaudeQuotaEvidence>): void {
@@ -1547,7 +1584,19 @@ async function executeClaudeHarness(
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;
-  const parser = new ClaudeStreamParser(options.eventRecorder);
+  const checkpoints = harnessCheckpoints({
+    assignment,
+    repository: worktree,
+    baseSha,
+    publish: options.publishFor(assignment),
+    source: "claude-harness",
+    secrets: () => restore.secrets ?? [],
+    signal,
+  });
+  const parser = new ClaudeStreamParser(
+    options.eventRecorder,
+    checkpoints.request,
+  );
   const resumeCheckpoint = matchingClaudeResumeCheckpoint(
     assignment,
     input,
@@ -1678,6 +1727,7 @@ async function executeClaudeHarness(
       args,
     });
     parser.finish();
+    await checkpoints.settle();
     const sessionId = parser.state.sessionId;
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (run.timedOut) {

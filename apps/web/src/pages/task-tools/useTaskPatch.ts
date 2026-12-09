@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -19,12 +19,17 @@ export type TaskPatch =
   | {
     readonly state: "ready";
     readonly artifactId: string;
+    readonly checkpoint: boolean;
     readonly text: string;
     readonly fileName: string;
     readonly files: readonly UI.PatchFile[] | null;
   };
 
-export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
+export function useTaskPatch(
+  taskId: string,
+  enabled = true,
+  refetchInterval: number | false = false,
+): TaskPatch {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const on = enabled && scope.organizationId !== null;
@@ -35,6 +40,7 @@ export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
       limit: 1,
     }),
     enabled: on,
+    refetchInterval,
   });
   const artifact = list.data?.items[0];
   const versions = useQuery({
@@ -42,6 +48,7 @@ export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
       limit: 1,
     }),
     enabled: on && artifact !== undefined,
+    refetchInterval,
   });
   const version = versions.data?.items[0];
   const content = useQuery({
@@ -74,27 +81,44 @@ export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
     () => content.data === undefined ? null : UI.parsePatchHead(content.data),
     [content.data],
   );
+  const lastReady = useRef<TaskPatch | null>(null);
   const retry = () => {
     void list.refetch();
     void versions.refetch();
     void content.refetch();
   };
-  if (list.isError || versions.isError || content.isError) {
-    return { state: "error", retry };
+  const current = readPatch();
+  if (current.state === "ready") lastReady.current = current;
+  if (current.state === "error" && lastReady.current !== null) {
+    return lastReady.current;
   }
-  if (!on) return { state: "empty" };
-  if (list.isPending) return { state: "loading" };
-  if (artifact === undefined) return { state: "empty" };
-  if (versions.isPending) return { state: "loading" };
-  if (version === undefined) return { state: "empty" };
-  if (content.isPending) return { state: "loading" };
-  return {
-    state: "ready",
-    artifactId: artifact.id,
-    text: content.data,
-    files,
-    fileName: `task-${taskId.slice(0, 8)}.patch`,
-  };
+  return current;
+
+  function readPatch(): TaskPatch {
+    if (list.isError || versions.isError || content.isError) {
+      return { state: "error", retry };
+    }
+    if (!on) return { state: "empty" };
+    if (list.isPending) return { state: "loading" };
+    if (artifact === undefined) return { state: "empty" };
+    if (versions.isPending) return { state: "loading" };
+    if (version === undefined) return { state: "empty" };
+    if (content.isPending) {
+      return lastReady.current?.state === "ready" &&
+          lastReady.current.artifactId === artifact.id
+        ? lastReady.current
+        : { state: "loading" };
+    }
+    return {
+      state: "ready",
+      artifactId: artifact.id,
+      checkpoint: typeof Reflect.get(version.metadata ?? {}, "checkpoint") ===
+        "number",
+      text: content.data,
+      files,
+      fileName: `task-${taskId.slice(0, 8)}.patch`,
+    };
+  }
 }
 
 export function downloadPatch(patch: { text: string; fileName: string }) {
