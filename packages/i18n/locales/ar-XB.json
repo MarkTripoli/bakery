@@ -9876,5 +9876,15 @@
   "tasks.composer.issues.footerLink": "⟪Choose repositories⟫",
   "tasks.composer.linked.label": "⟪Linked issue⟫",
   "tasks.composer.linked.remove": "⟪Unlink the issue⟫",
-  "machines.check.fix.capability.reviewer": "⟪Claude Code does not start on this machine, so it cannot review changes. Check that it is installed and runs, then check again.⟫"
+  "machines.check.fix.capability.reviewer": "⟪Claude Code does not start on this machine, so it cannot review changes. Check that it is installed and runs, then check again.⟫",
+  "tasks.composer.agent": "⟪Agent⟫",
+  "tasks.composer.agent.default": "⟪Default agent⟫",
+  "tasks.composer.agent.turnedOff": "⟪{name} (turned off)⟫",
+  "tasks.composer.agent.cannotRun": "⟪{name} (cannot run a model)⟫",
+  "tasks.composer.machine": "⟪Machine⟫",
+  "tasks.composer.machine.any": "⟪Any free machine⟫",
+  "tasks.composer.machine.offline": "⟪{name} (offline)⟫",
+  "tasks.composer.machine.offlineSince": "⟪{name} (offline since {time})⟫",
+  "tasks.composer.machine.hint": "⟪Which computer runs the agent. {link}⟫",
+  "tasks.composer.machine.manage": "⟪Manage machines⟫"
 }
