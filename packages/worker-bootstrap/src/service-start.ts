@@ -8,6 +8,7 @@ import {
   macLinkService,
   MINIMUM_SYSTEMD,
   MISSING_TOOL_EXIT_BASE,
+  APPARMOR_REFUSED_EXIT,
   NAMESPACES_REFUSED_EXIT,
   NODE_UNUSABLE_EXIT,
   REGISTRATION_SET_ASIDE,
@@ -65,7 +66,9 @@ function unmetRequirement(code: number, node: string): string | undefined {
     case BWRAP_MISSING_EXIT:
       return `Bubblewrap is not installed at /usr/bin/bwrap. ${unchanged} Install the bubblewrap package, then run the command again.`;
     case NAMESPACES_REFUSED_EXIT:
-      return `The bakery-worker account cannot create user namespaces, which the worker needs to isolate its work. ${unchanged} Check that unprivileged user namespaces are not switched off on this machine (on Ubuntu, that AppArmor is running), then run the command again.`;
+      return `The bakery-worker account cannot create user namespaces, which the worker needs to isolate its work. ${unchanged} Check that kernel.unprivileged_userns_clone and user.max_user_namespaces do not switch them off, and that the AppArmor profile at /etc/apparmor.d/bakery-worker-bwrap is loaded (sudo apparmor_status), then run the command again.`;
+    case APPARMOR_REFUSED_EXIT:
+      return `This machine restricts user namespaces, and apparmor_parser could not load the profile for the worker's copy of Bubblewrap. ${unchanged} Install the apparmor package (it provides apparmor_parser) and check that AppArmor is running, then run the command again.`;
     default:
       return undefined;
   }

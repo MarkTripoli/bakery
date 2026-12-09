@@ -13,6 +13,8 @@ import {
 } from "./service.ts";
 
 import {
+  ROOT_SETUP_FILE,
+  ROOT_SETUP_LEVEL,
   SYSTEM_BWRAP,
   USERNS_RESTRICTION,
   WORKER_BWRAP,
@@ -34,6 +36,7 @@ export const NODE_UNUSABLE_EXIT = 69;
 export const SYSTEMD_TOO_OLD_EXIT = 81;
 export const BWRAP_MISSING_EXIT = 82;
 export const NAMESPACES_REFUSED_EXIT = 83;
+export const APPARMOR_REFUSED_EXIT = 84;
 export const MINIMUM_SYSTEMD = 254;
 export const MISSING_TOOL_EXIT_BASE = 90;
 const SANDBOX_TRIAL = [
@@ -49,8 +52,9 @@ const SANDBOX_TRIAL = [
   "/usr/bin/true",
 ].join(" ");
 const WRAPPER_ARGUMENTS = "--die-with-parent --dev-bind / / --";
-const UNSHARE_TRIAL =
-  "/usr/bin/unshare --user --map-root-user --net --pid --mount-proc --fork --kill-child /usr/bin/true";
+const UNSHARE_PREFIX =
+  "/usr/bin/unshare --user --map-root-user --net --pid --mount-proc --fork --kill-child";
+const UNSHARE_TRIAL = `${UNSHARE_PREFIX} /usr/bin/true`;
 
 export function bindingSettings(
   binding: PairingBinding,
@@ -110,8 +114,9 @@ function workerBwrapSetup(account: string): string[] {
     `bwrap=${SYSTEM_BWRAP}`,
     "wrapper=",
     `if [ "$(cat ${USERNS_RESTRICTION} 2>/dev/null || true)" = 1 ]; then`,
+    `command -v apparmor_parser >/dev/null 2>&1 || exit ${APPARMOR_REFUSED_EXIT}`,
     fileFrom(workerBwrapProfile(), WORKER_BWRAP_PROFILE, "0644", "root"),
-    `apparmor_parser -r -W ${WORKER_BWRAP_PROFILE}`,
+    `apparmor_parser -r -W ${WORKER_BWRAP_PROFILE} || { rm -f ${WORKER_BWRAP_PROFILE}; exit ${APPARMOR_REFUSED_EXIT}; }`,
     `install -d -m 0755 -o root -g root ${WORKER_BWRAP_DIRECTORY}`,
     fileFrom(workerBwrapRemoveScript(), WORKER_BWRAP_REMOVE, "0755", "root"),
     fileFrom(workerBwrapService(account), WORKER_BWRAP_SERVICE, "0644", "root"),
@@ -129,7 +134,7 @@ function sandboxTrials(account: string): string[] {
   return [
     `"$bwrap" ${SANDBOX_TRIAL}`,
     `$wrapper ${UNSHARE_TRIAL}`,
-    `"$bwrap" --unshare-user --ro-bind / / -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
+    `$wrapper ${UNSHARE_PREFIX} "$bwrap" --unshare-user --ro-bind / / -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
   ].map((trial) =>
     `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || exit ${NAMESPACES_REFUSED_EXIT}`
   );
@@ -186,6 +191,12 @@ export function linuxLinkScript(
       quoted(join(sourceRoot, PAIRING_FILE))
     } ${quoted(join(sourceRoot, TOKEN_FILE))} ${target}/`,
     `chown -R ${account}:${account} ${target}`,
+    fileFrom(
+      `${JSON.stringify({ level: ROOT_SETUP_LEVEL })}\n`,
+      join(root, ROOT_SETUP_FILE),
+      "0644",
+      "root",
+    ),
     fileFrom(
       environmentFileText(spec),
       environmentFilePath(root),

@@ -158,6 +158,18 @@ test("the script writes the worker's Bubblewrap profile and refresh units for it
   );
 });
 
+test("the script records the level of the root step, owned by root after the chown", () => {
+  const lines = linuxLinkScript(BINDING, SOURCE, NODE).split("\n");
+  const chown = lines.findIndex((line) => line.startsWith("chown -R"));
+  const record = lines.findIndex((line) =>
+    line.startsWith(
+      "install -m 0644 -o root -g root /dev/stdin '/var/lib/bakery-worker/root-setup.json'",
+    )
+  );
+  assert(record > chown && chown > 0);
+  assertEquals(lines[record + 1], '{"level":1}');
+});
+
 test("the CI runners are provisioned with the same profile and refresh units", async () => {
   const files = new URL("../../scripts/ops/ci-runner/files/", import.meta.url);
   const read = (name: string) => readFile(new URL(name, files), "utf8");

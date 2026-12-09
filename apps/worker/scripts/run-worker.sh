@@ -55,7 +55,10 @@ mkdir -p -- "${write_paths[0]}"
 
 worker_bwrap=/usr/lib/bakery-worker/bwrap
 declare -a bwrap_flags=()
-[[ ! -x "${worker_bwrap}" ]] || bwrap_flags=(--bwrap "${worker_bwrap}")
+userns_restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+if [[ -x "${worker_bwrap}" && -r "${userns_restriction}" && "$(<"${userns_restriction}")" == 1 ]]; then
+  bwrap_flags=(--bwrap "${worker_bwrap}")
+fi
 common=("${bwrap_flags[@]}" --ro-root --proc --hostname bakery-worker --cwd "${worker_directory}")
 for directory in "${hidden_directories[@]}"; do
   common+=(--hide "${directory}")

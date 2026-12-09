@@ -27,6 +27,7 @@ import {
 } from "../../packages/worker-bootstrap/src/index.ts";
 import { execFile } from "node:child_process";
 import {
+  APPARMOR_REFUSED_EXIT,
   BWRAP_MISSING_EXIT,
   linuxLinkScript,
   MISSING_TOOL_EXIT_BASE,
@@ -604,6 +605,7 @@ type Machine = Readonly<{
   without?: string;
   restricted?: boolean;
   ownBwrap?: "refused";
+  apparmorParser?: "refused";
   calls?: string[];
 }>;
 
@@ -627,7 +629,9 @@ async function preflight(machine: Machine = {}): Promise<number> {
     await writeFile(log, "");
     Object.assign(commands, {
       install: 'case "$*" in *" /dev/stdin "*) cat >/dev/null ;; esac',
-      apparmor_parser: `echo "apparmor_parser $*" >>${log}`,
+      apparmor_parser: `echo "apparmor_parser $*" >>${log}\nexit ${
+        machine.apparmorParser === "refused" ? 1 : 0
+      }`,
       "own-bwrap": `echo own-bwrap >>${log}\nexit ${
         machine.ownBwrap === "refused" ? 1 : 0
       }`,
@@ -665,6 +669,7 @@ async function preflight(machine: Machine = {}): Promise<number> {
       .replaceAll("/usr/bin/bwrap", join(dir, "bwrap"))
       .replaceAll("/usr/bin/unshare", join(dir, "unshare"))
       .replaceAll("/usr/lib/bakery-worker/bwrap", join(dir, "own-bwrap"))
+      .replaceAll(WORKER_BWRAP_PROFILE, join(dir, "profile"))
       .replaceAll(USERNS_RESTRICTION, join(dir, "restriction"));
     const code = await new Promise<number>((resolve) => {
       execFile(
@@ -675,7 +680,10 @@ async function preflight(machine: Machine = {}): Promise<number> {
       );
     });
     machine.calls?.push(
-      ...(await readFile(log, "utf8")).split("\n").filter(Boolean),
+      ...(await readFile(log, "utf8")).replaceAll(
+        join(dir, "profile"),
+        WORKER_BWRAP_PROFILE,
+      ).split("\n").filter(Boolean),
     );
     return code;
   } finally {
@@ -720,9 +728,13 @@ Deno.test("Linux link gives the worker its own Bubblewrap only where user namesp
     await preflight({ restricted: true, ownBwrap: "refused" }),
     NAMESPACES_REFUSED_EXIT,
   );
+  assertEquals(
+    await preflight({ restricted: true, apparmorParser: "refused" }),
+    APPARMOR_REFUSED_EXIT,
+  );
 });
 
-Deno.test("the removal script takes away everything link added for Bubblewrap", async () => {
+async function removeWith(failing: boolean): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "bakery-bwrap-remove-"));
   try {
     const added = [
@@ -739,7 +751,9 @@ Deno.test("the removal script takes away everything link added for Bubblewrap", 
     for (const name of ["systemctl", "apparmor_parser"]) {
       await writeFile(
         join(root, name),
-        `#!/bin/sh\necho "${name} $*" >>${join(root, "calls")}\n`,
+        `#!/bin/sh\necho "${name} $*" >>${join(root, "calls")}\n${
+          failing ? "exit 1" : ""
+        }\n`,
       );
       await chmod(join(root, name), 0o755);
     }
@@ -768,4 +782,12 @@ Deno.test("the removal script takes away everything link added for Bubblewrap", 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+}
+
+Deno.test("the removal script takes away everything link added for Bubblewrap", async () => {
+  await removeWith(false);
+});
+
+Deno.test("the removal script still finishes when the units are gone and the profile is not loaded", async () => {
+  await removeWith(true);
 });

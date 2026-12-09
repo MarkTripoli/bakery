@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
 import {
   chmodSync,
-  copyFileSync,
   existsSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { connect, createServer, type Server } from "node:net";
@@ -150,12 +151,16 @@ test("inside the egress boundary the worker and its children reach a listed endp
   }
 });
 
-function ownBwrap(): { directory: string; path: string } {
+function ownBwrap(): { directory: string; path: string; log: string } {
   const directory = mkdtempSync("/var/tmp/bakery-own-bwrap-");
   const path = join(directory, "bwrap");
-  copyFileSync("/usr/bin/bwrap", path);
+  const log = join(directory, "uses");
+  writeFileSync(
+    path,
+    `#!/bin/sh\necho used >>${log}\nexec /usr/bin/bwrap "$@"\n`,
+  );
   chmodSync(path, 0o700);
-  return { directory, path };
+  return { directory, path, log };
 }
 
 const stepSandbox = `
@@ -175,6 +180,7 @@ test("under the worker's own Bubblewrap copy a step sandbox starts inside the bo
     );
     assertEquals(result.code, 0, result.err);
     assertEquals(result.out.trim(), "0 step ran", result.err);
+    assert(readFileSync(copy.log, "utf8").includes("used"));
   } finally {
     rmSync(copy.directory, { recursive: true, force: true });
   }
