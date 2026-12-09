@@ -2,9 +2,12 @@ import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { TASK_TOOL_GLYPH, type TaskTool } from "./tools.ts";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
+import { usePatchReview } from "../file-viewer/use-patch-review.ts";
 
 export function ToolContent(
-  { patch, tool }: Readonly<{ tool: TaskTool; patch: TaskPatch }>,
+  { patch, tool, at }: Readonly<
+    { tool: TaskTool; patch: TaskPatch; at: number }
+  >,
 ) {
   const { translate: t } = useI18n();
   if (tool !== "changes") {
@@ -18,11 +21,14 @@ export function ToolContent(
       />
     );
   }
-  return <ChangesContent patch={patch} />;
+  return <ChangesContent patch={patch} at={at} />;
 }
 
-function ChangesContent({ patch }: Readonly<{ patch: TaskPatch }>) {
+function ChangesContent(
+  { patch, at }: Readonly<{ patch: TaskPatch; at: number }>,
+) {
   const { translate: t } = useI18n();
+  const review = usePatchReview();
   if (patch.state === "loading") {
     return (
       <UI.Stack
@@ -60,6 +66,24 @@ function ChangesContent({ patch }: Readonly<{ patch: TaskPatch }>) {
         icon={<UI.IconGlyph name="code" size="large" />}
         title={t("tasks.tools.changes.empty.title")}
         description={t("tasks.tools.changes.empty.body")}
+      />
+    );
+  }
+  if (patch.files !== null && patch.files.length > 0) {
+    return (
+      <UI.ArtifactViewer
+        data-ui-region="tool-changes-ready"
+        content={{
+          kind: "diff",
+          documentKey: `${patch.artifactId}:${at}`,
+          formatCount: review.formatCount,
+          initialPosition: { file: at, scroll: 0 },
+          files: review.reviewFiles(patch.files),
+          labels: review.labels,
+        }}
+        frame="bare"
+        label={t("tasks.tools.changes.viewer")}
+        size="fill"
       />
     );
   }

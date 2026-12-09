@@ -1,4 +1,3 @@
-import { summarizePatch } from "./patch-summary.ts";
 import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
@@ -248,7 +247,7 @@ function RunFileCount(
   const content = usePatchText(taskId, version);
   const files = content.isError || content.data === undefined
     ? null
-    : summarizePatch(content.data)?.files ?? null;
+    : UI.summarizePatch(content.data)?.files ?? null;
   useEffect(() => {
     onFiles(files);
   }, [files, onFiles]);
@@ -270,7 +269,7 @@ function PatchContent(
     sha === null ? t("tasks.run.unknown") : UI.shortReference("commit", sha);
   const summary = content.isError || content.data === undefined
     ? null
-    : summarizePatch(content.data);
+    : UI.summarizePatch(content.data);
   return (
     <UI.RevisionSummary
       variant="row"

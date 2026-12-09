@@ -1,4 +1,6 @@
-import { type DiffFile, parseDiff } from "./code-diff.ts";
+import { DIFF_SIGNS, type DiffFile } from "./code-diff.ts";
+import { diffFiles } from "./code-patch.ts";
+import { markedNodes } from "./invisible-marks.ts";
 import { useHighlightedCode } from "./use-highlighted-code.ts";
 
 const HIGHLIGHT_LIMIT = 1500;
@@ -15,8 +17,13 @@ export function HighlightedCode(
   return <>{useHighlightedCode(text, language)}</>;
 }
 
-export function CodeDiff({ code }: { readonly code: string }) {
-  const files = parseDiff(code);
+export function CodeDiff(
+  { code, truncated = false }: {
+    readonly code: string;
+    readonly truncated?: boolean;
+  },
+) {
+  const files = diffFiles(code, truncated);
   const total = files.reduce((sum, file) => sum + file.lines.length, 0);
   return (
     <>
@@ -26,12 +33,14 @@ export function CodeDiff({ code }: { readonly code: string }) {
           <span className="ui-code-diff__file" key={fileIndex}>
             {file.path === "" ? null : (
               <span className="ui-code-diff__path">
-                <span className="ui-code-diff__name">{file.path}</span>
+                <span className="ui-code-diff__name">
+                  {markedNodes(file.path)}
+                </span>
                 <span className="ui-code-diff__count" data-change="added">
                   +{file.added}
                 </span>
                 <span className="ui-code-diff__count" data-change="removed">
-                  {"\u2212"}
+                  {DIFF_SIGNS.removed}
                   {file.removed}
                 </span>
               </span>
@@ -47,7 +56,7 @@ export function CodeDiff({ code }: { readonly code: string }) {
                   {line.kind === "added" || line.kind === "removed" ||
                       line.kind === "context"
                     ? <HighlightedCode language={language} text={line.text} />
-                    : line.text}
+                    : markedNodes(line.text)}
                 </span>
                 {"\n"}
               </span>
