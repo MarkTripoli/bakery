@@ -127,6 +127,7 @@ export function TaskConversation(
     banner,
     onReviewStep,
     extras,
+    planOpen = false,
     questionDefaults,
     references,
     renderStepReview,
@@ -137,6 +138,7 @@ export function TaskConversation(
     /** A notice that belongs right under the stages, such as a landing's. */
     banner?: ReactNode;
     onReviewStep?: () => void;
+    planOpen?: boolean;
     /** Transcript-end content: run controls, output and artifacts. */
     extras?: ReactNode;
     /** Option preselected per question id; a design fixture supplies it. */
@@ -813,6 +815,13 @@ export function TaskConversation(
                     patch={patch}
                     at={changesAt}
                     running={runActive}
+                    taskId={task.id}
+                    runId={task.currentRunId}
+                    connectivity={state === "reconnecting"
+                      ? "reconnecting"
+                      : online
+                      ? "online"
+                      : "offline"}
                   />
                 )}
           />
@@ -1032,7 +1041,7 @@ export function TaskConversation(
             <UI.Disclosure
               key={planKey}
               data-ui-region="plan-card"
-              defaultOpen={planKey > 0 || runActive}
+              defaultOpen={planKey > 0 || runActive || planOpen}
               summary={revision
                 ? t("tasks.conversation.plan.revision", {
                   revision: String(revision.revision),

@@ -243,6 +243,8 @@ function Detail(
         task={task}
         references={references}
         questionDefaults={questionDefaults}
+        planOpen={landingStep?.kind === "question" ||
+          landingStep?.kind === "approval"}
         banner={
           <>
             {viewport === "phone" && isContentTask(task) &&

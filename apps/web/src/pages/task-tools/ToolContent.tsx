@@ -3,13 +3,36 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { TASK_TOOL_GLYPH, type TaskTool } from "./tools.ts";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
 import { usePatchReview } from "../file-viewer/use-patch-review.ts";
+import { useQuery } from "@tanstack/react-query";
+import { useBakeryApi } from "../../api/context.tsx";
+import { runPreviewQueryOptions } from "../../api/query.ts";
+import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import {
+  type PreviewConnectivity,
+  RunPreviewCard,
+} from "../RunPreviewCard.tsx";
 
 export function ToolContent(
-  { patch, tool, at, running = false }: Readonly<
-    { tool: TaskTool; patch: TaskPatch; at: number; running?: boolean }
-  >,
+  { patch, tool, at, running = false, taskId, runId, connectivity }: Readonly<{
+    tool: TaskTool;
+    patch: TaskPatch;
+    at: number;
+    running?: boolean;
+    taskId: string;
+    runId: string | null;
+    connectivity: PreviewConnectivity;
+  }>,
 ) {
   const { translate: t } = useI18n();
+  if (tool === "preview" && runId !== null) {
+    return (
+      <PreviewContent
+        taskId={taskId}
+        runId={runId}
+        connectivity={connectivity}
+      />
+    );
+  }
   if (tool !== "changes") {
     return (
       <UI.EmptyState
@@ -22,6 +45,38 @@ export function ToolContent(
     );
   }
   return <ChangesContent patch={patch} at={at} running={running} />;
+}
+
+function PreviewContent(
+  { taskId, runId, connectivity }: Readonly<{
+    taskId: string;
+    runId: string;
+    connectivity: PreviewConnectivity;
+  }>,
+) {
+  const { translate: t } = useI18n();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const preview = useQuery(runPreviewQueryOptions(api, scope, runId));
+  if (preview.data) {
+    return (
+      <RunPreviewCard
+        key={runId}
+        runId={runId}
+        taskId={taskId}
+        connectivity={connectivity}
+      />
+    );
+  }
+  return (
+    <UI.EmptyState
+      layout="centered"
+      data-ui-region="tool-preview-empty"
+      icon={<UI.IconGlyph name={TASK_TOOL_GLYPH.preview} size="large" />}
+      title={t("tasks.tools.preview.empty.title")}
+      description={t("tasks.tools.preview.empty.body")}
+    />
+  );
 }
 
 function ChangesContent(

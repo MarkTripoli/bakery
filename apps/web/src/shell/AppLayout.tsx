@@ -520,6 +520,11 @@ function ShellFrame() {
     };
   }, [pathname]);
 
+  const toolPanel = useToolPanelWidth(
+    viewport === "desktop" && slots?.inspectorSize === "tool" &&
+      slots.claimed.has("inspector"),
+  );
+
   /**
    * `AuthEntry` (rendered by every public auth screen, plus `/organizations`
    * for a signed-in principal with no usable membership) is a full-page
@@ -535,10 +540,6 @@ function ShellFrame() {
 
   // A page that draws its own phone header replaces the shell's top bar.
   const pageHeader = viewport === "phone" && slots?.phoneHeader === "page";
-  const toolPanel = useToolPanelWidth(
-    viewport === "desktop" && slots?.inspectorSize === "tool" &&
-      slots.claimed.has("inspector"),
-  );
   const shellVariant = viewport === "phone"
     ? "sheet"
     : viewport === "tablet"
