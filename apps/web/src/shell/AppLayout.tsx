@@ -62,6 +62,7 @@ import { useSidebarCollapsed } from "./sidebar-collapsed.ts";
 import { useShellShortcuts } from "./shell-shortcuts.ts";
 import { useThemePreference } from "../app/server-presentation.tsx";
 import { useSession } from "../app/session-context.tsx";
+import { useToolPanelWidth } from "./tool-panel-width.tsx";
 import {
   artifactFixturePerson,
   isNorthwindFixturePath,
@@ -524,6 +525,10 @@ function ShellFrame() {
 
   // A page that draws its own phone header replaces the shell's top bar.
   const pageHeader = viewport === "phone" && slots?.phoneHeader === "page";
+  const toolPanel = useToolPanelWidth(
+    viewport === "desktop" && slots?.inspectorSize === "tool" &&
+      slots.claimed.has("inspector"),
+  );
   const shellVariant = viewport === "phone"
     ? "sheet"
     : viewport === "tablet"
@@ -652,7 +657,11 @@ function ShellFrame() {
       inspector={slots?.claimed.has("inspector")
         ? <div ref={slots.target("inspector")} />
         : undefined}
-      inspectorSize={slots?.inspectorSize}
+      inspectorSize={slots?.inspectorSize === "tool"
+        ? "medium"
+        : slots?.inspectorSize}
+      inspectorWidth={toolPanel.width}
+      inspectorResize={toolPanel.handle}
       mainInset={slots?.mainInset}
       statusStrip={slots?.claimed.has("statusStrip")
         ? <div ref={slots.target("statusStrip")} />

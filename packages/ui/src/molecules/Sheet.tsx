@@ -15,6 +15,8 @@ export type SheetProps =
     state?: "closed" | "open" | "submitting" | "error";
     title: ReactNode;
     variant?: "bottom" | "side";
+    inlineSize?: number;
+    edgeControl?: ReactNode;
   };
 
 /** Native modal sheet for constrained or auxiliary tasks. */
@@ -32,6 +34,8 @@ export function Sheet(
     title,
     "aria-labelledby": ariaLabelledby,
     variant = "bottom",
+    inlineSize,
+    edgeControl,
     ...props
   }: SheetProps,
 ) {
@@ -77,7 +81,11 @@ export function Sheet(
         reopenIfStillOpen();
       }}
       ref={dialogRef}
+      style={inlineSize === undefined
+        ? undefined
+        : { inlineSize: `${inlineSize}px` }}
     >
+      {edgeControl}
       <div className="ui-dialog__header">
         <h2 className="ui-dialog__title" id={titleId}>{title}</h2>
         <button

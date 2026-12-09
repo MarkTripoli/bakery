@@ -3148,3 +3148,8 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell__header:not(:has(> :not(.bakery-app-shell__skip-link))) {
   display: none;
 }
+
+.bakery-app-shell--rail[data-inspector-width] .bakery-app-shell__inspector {
+  box-sizing: border-box;
+  flex: 0 0 var(--shell-inspector-width);
+}

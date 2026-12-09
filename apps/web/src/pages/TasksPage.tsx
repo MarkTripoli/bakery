@@ -51,12 +51,11 @@ import { focusAfterPaint } from "../app/focus.ts";
 import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
 import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
-import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { runArtifactCard, runArtifactsInStepOrder } from "./task-timeline.ts";
 import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
-import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
+import { VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { FileViewer } from "./file-viewer/FileViewer.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
@@ -71,7 +70,6 @@ import {
 } from "./task-attachments/use-attached-files.ts";
 import { kindText } from "./files/files-state.ts";
 import { TaskStartRun } from "./TaskStartRun.tsx";
-import { RunPreviewCard } from "./RunPreviewCard.tsx";
 import { TaskSessionView } from "./task-session-view.tsx";
 import { isContentTask, questionOptions } from "./task-conversation/model.ts";
 import {
@@ -696,34 +694,6 @@ function Detail(
               />
             )
             : null}
-        aside={task.currentRunId
-          ? (
-            <UI.Stack gap="standard">
-              {isContentTask(task)
-                ? (
-                  <RunMediaPanel
-                    key={`video-${task.currentRunId}`}
-                    taskId={id}
-                    runId={task.currentRunId}
-                  />
-                )
-                : null}
-              <RunPreviewCard
-                key={`preview-${task.currentRunId}`}
-                runId={task.currentRunId}
-                taskId={id}
-                connectivity={syncConnectivity}
-              />
-              <TaskArtifactPane
-                key={task.currentRunId}
-                taskId={id}
-                runId={task.currentRunId}
-                drafts={isContentTask(task) ? contentDrafts(t) : undefined}
-                connectivity={syncConnectivity}
-              />
-            </UI.Stack>
-          )
-          : undefined}
         extras={
           <>
             <UI.VisuallyHidden aria-live="polite" as="div" role="status">

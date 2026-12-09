@@ -1,0 +1,67 @@
+.ui-resize-handle {
+  block-size: 100%;
+  cursor: col-resize;
+  inline-size: var(--space-2);
+  inset-block: var(--space-0);
+  position: absolute;
+  touch-action: none;
+  z-index: var(--layer-sticky);
+}
+
+.ui-resize-handle--left {
+  inset-inline-start: var(--space-0);
+}
+
+.ui-resize-handle--right {
+  inset-inline-end: var(--space-0);
+}
+
+.ui-resize-handle::after {
+  background: transparent;
+  content: "";
+  inline-size: calc(var(--focus-width) + var(--border-default));
+  inset-block: var(--space-0);
+  inset-inline-start: calc(50% - var(--border-default));
+  position: absolute;
+  transition: background-color var(--duration-transition);
+}
+
+.ui-resize-handle:is(:hover, :focus-visible, [data-state="dragging"])::after {
+  background: var(--brand);
+}
+
+.ui-resize-handle:focus-visible {
+  outline: none;
+}
+
+.ui-resize-handle__chip {
+  background: var(--card);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-md);
+  color: var(--ink-secondary);
+  font: var(--type-caption);
+  inset-block-start: var(--space-4);
+  padding: var(--space-1) var(--space-2);
+  pointer-events: none;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.ui-resize-handle--left .ui-resize-handle__chip {
+  inset-inline-start: var(--space-3);
+}
+
+.ui-resize-handle--right .ui-resize-handle__chip {
+  inset-inline-end: var(--space-3);
+}
+
+:root[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-resize-handle::after {
+    transition: none;
+  }
+}
