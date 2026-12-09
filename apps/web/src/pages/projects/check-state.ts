@@ -26,6 +26,7 @@ export const CHECK_REASON_KEYS = {
   output_limit: "outputLimit",
   platform_mismatch: "platformMismatch",
   source_invalid: "sourceInvalid",
+  blocked_host: "blockedHost",
 } as const satisfies Record<CheckResult["reason"], string>;
 
 /** What the readiness step shows, from the check's own record and its result. */

@@ -9985,5 +9985,7 @@
   "tasks.tools.artifacts.linkCopied": "⟪Link copied⟫",
   "tasks.tools.artifacts.openFullPage": "⟪Open full page⟫",
   "tasks.tools.artifacts.rowMetaVersion": "⟪{type} · Version {version} · {age}⟫",
-  "tasks.tools.artifacts.showMore": "⟪Show {count} more files⟫"
+  "tasks.tools.artifacts.showMore": "⟪Show {count} more files⟫",
+  "tasks.delivery.check.reason.blocked_host": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
+  "projects.repository.check.reason.blockedHost": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫"
 }

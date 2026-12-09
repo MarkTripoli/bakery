@@ -402,7 +402,13 @@ export const RepositoryInspectionCheckResultSchema = z.object({
     "output_limit",
     "platform_mismatch",
     "source_invalid",
+    "blocked_host",
   ]).describe("Redacted finite outcome reason; no raw output or path."),
+  blockedHosts: z.array(
+    z.string().min(1).max(253).describe("One exact lowercase host name."),
+  ).min(1).max(32).describe(
+    "Hosts the check tried to reach that are not on the repository's list of hosts the checks may reach.",
+  ).optional().describe("Present only with the blocked_host reason."),
   exitCode: z.union([
     z.number().int().min(0).max(255).describe(
       "Actual process exit status from 0 through 255.",

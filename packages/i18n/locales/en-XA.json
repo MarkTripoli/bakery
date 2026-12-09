@@ -9985,5 +9985,7 @@
   "tasks.tools.artifacts.linkCopied": "⟦Ļïñķ çôþïëð ŧ⟧",
   "tasks.tools.artifacts.openFullPage": "⟦Ôþëñ ƒûļļ þàĝë ŧë⟧",
   "tasks.tools.artifacts.rowMetaVersion": "⟦{type} · Ṽëŕšïôñ {version} · {age} ŧëšŧ çôþÿ⟧",
-  "tasks.tools.artifacts.showMore": "⟦Šĥôŵ {count} ɱôŕë ƒïļëš ŧëšŧ ç⟧"
+  "tasks.tools.artifacts.showMore": "⟦Šĥôŵ {count} ɱôŕë ƒïļëš ŧëšŧ ç⟧",
+  "tasks.delivery.check.reason.blocked_host": "⟦Ŧŕïëð ŧô ŕëàçĥ à ĥôšŧ ŧĥàŧ ïš ñôŧ ôñ ŧĥë ļïšŧ ôƒ ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "projects.repository.check.reason.blockedHost": "⟦Ŧŕïëð ŧô ŕëàçĥ à ĥôšŧ ŧĥàŧ ïš ñôŧ ôñ ŧĥë ļïšŧ ôƒ ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
 }
