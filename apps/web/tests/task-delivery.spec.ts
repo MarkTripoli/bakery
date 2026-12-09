@@ -360,6 +360,8 @@ type Scenario = {
   checkHosts?: string[];
   repositoryArchived?: boolean;
   repositoryRead?: "fails" | Promise<void>;
+  checkHostsRead?: "fails" | Promise<void>;
+  checksHold?: Promise<void>;
 };
 const traceBody = (over: Record<string, unknown> = {}) => ({
   runId,
@@ -588,7 +590,10 @@ async function mockRun(page: Page, over: Record<string, unknown> = {}) {
 async function mockDelivery(page: Page, scenario: Scenario) {
   await page.route(
     `**/v1/runs/${runId}/checks*`,
-    (route) => route.fulfill({ json: page_(scenario.checks.map(checkRow)) }),
+    async (route) => {
+      if (scenario.checksHold !== undefined) await scenario.checksHold;
+      return route.fulfill({ json: page_(scenario.checks.map(checkRow)) });
+    },
   );
   await page.route(`**/v1/runs/${runId}/reviews*`, (route) =>
     route.fulfill({
@@ -683,8 +688,18 @@ async function mockDelivery(page: Page, scenario: Scenario) {
   );
   await page.route(
     "**/v1/repositories/*/check-hosts",
-    (route) =>
-      route.fulfill({
+    async (route) => {
+      if (scenario.checkHostsRead === "fails") {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: problemBody(500, "INTERNAL_ERROR"),
+        });
+      }
+      if (scenario.checkHostsRead !== undefined) {
+        await scenario.checkHostsRead;
+      }
+      return route.fulfill({
         headers: { etag: '"1"' },
         json: {
           repositoryId: uuid(5),
@@ -700,7 +715,8 @@ async function mockDelivery(page: Page, scenario: Scenario) {
           defaultsReadable: true,
           updatedAt: "2026-01-01T12:00:00.000Z",
         },
-      }),
+      });
+    },
   );
   // The queued merges: none unless the scenario serves some. Read per request,
   // like the attempts, so a test that queues one changes the next read.
@@ -4850,54 +4866,115 @@ test.describe("a check that needed a host it may not reach", () => {
   });
 
   for (
-    const [who, role, archived, after] of [
-      ["an administrator", "admin", false, null],
-      ["an administrator", "admin", true, "This repository is archived"],
-      ["a developer", "developer", false, "Ask an organization administrator"],
-      ["a developer", "developer", true, "This repository is archived"],
+    const [read, who, role, archived, after] of [
+      ["repositoryRead", "an administrator", "admin", false, null],
+      [
+        "repositoryRead",
+        "an administrator",
+        "admin",
+        true,
+        "This repository is archived",
+      ],
+      [
+        "repositoryRead",
+        "a developer",
+        "developer",
+        false,
+        "Ask an organization administrator",
+      ],
+      [
+        "repositoryRead",
+        "a developer",
+        "developer",
+        true,
+        "This repository is archived",
+      ],
+      ["checkHostsRead", "an administrator", "admin", false, null],
+      [
+        "checkHostsRead",
+        "a developer",
+        "developer",
+        false,
+        "Ask an organization administrator",
+      ],
     ] as const
   ) {
-    test(
-      `${who} sees no line about who can change the hosts until the repository is read (${
-        archived ? "archived" : "active"
-      })`,
-      async ({ page }) => {
-        let release: () => void = () => {};
-        const held = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        const section = await openDelivery(page, {
-          ...KNOWN,
-          role,
-          repositoryArchived: archived,
-          repositoryRead: held,
-        });
-        const now = section.getByTestId("delivery-now");
-        await expect(now).toContainText("deno check needed jsr.io");
-        await expect(
-          now.getByRole("button", { name: "Tell Bakery what to change" }),
-        ).toBeVisible();
-        await expect(now).not.toContainText(
-          "Ask an organization administrator",
-        );
-        await expect(now).not.toContainText("This repository is archived");
+    test(`${who} sees no line about who can change the hosts until the ${read} resolves (${archived ? "archived" : "active"})`, async ({ page }) => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const section = await openDelivery(page, {
+        ...KNOWN,
+        role,
+        repositoryArchived: archived,
+        [read]: held,
+      });
+      const now = section.getByTestId("delivery-now");
+      await expect(now).toContainText("deno check needed jsr.io");
+      await expect(
+        now.getByRole("button", { name: "Tell Bakery what to change" }),
+      ).toBeVisible();
+      await expect(now).not.toContainText("Ask an organization administrator");
+      await expect(now).not.toContainText("This repository is archived");
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+      release();
+      if (after !== null) await expect(now).toContainText(after);
+      else {
         await expect(now.getByRole("link", { name: /Allow jsr.io/ }))
-          .toHaveCount(
-            0,
-          );
-        release();
-        if (after !== null) await expect(now).toContainText(after);
-        else {
-          await expect(now.getByRole("link", { name: /Allow jsr.io/ }))
-            .toBeVisible();
-        }
-        await expect(now).not.toContainText(
-          archived
-            ? "Ask an organization administrator"
-            : "This repository is archived",
-        );
-      },
+          .toBeVisible();
+      }
+      await expect(now).not.toContainText(
+        archived
+          ? "Ask an organization administrator"
+          : "This repository is archived",
+      );
+    });
+  }
+
+  test("an administrator is offered the link when the hosts list cannot be read", async ({ page }) => {
+    const section = await openDelivery(page, {
+      ...KNOWN,
+      checkHostsRead: "fails",
+    });
+    await expect(
+      section.getByTestId("delivery-now").getByRole("link", {
+        name: /Allow jsr.io/,
+      }),
+    ).toBeVisible();
+  });
+
+  test("a developer gets the ask line when the hosts list cannot be read", async ({ page }) => {
+    const section = await openDelivery(page, {
+      ...KNOWN,
+      role: "developer",
+      checkHostsRead: "fails",
+    });
+    await expect(section.getByTestId("delivery-now")).toContainText(
+      "Ask an organization administrator to allow it.",
     );
+  });
+
+  for (const role of ["admin", "developer"] as const) {
+    test(`${role} gets the plain ask line and no link when the task names no repository`, async ({ page }) => {
+      await mockRun(page);
+      await mockDelivery(page, { ...KNOWN, role });
+      await page.route(
+        `**/v1/tasks/${id}`,
+        (route) => route.fulfill({ json: { ...task, repositoryId: null } }),
+      );
+      await page.goto(`/tasks/${id}`);
+      const now = page.getByTestId("delivery-section").getByTestId(
+        "delivery-now",
+      );
+      await expect(now).toContainText("Ask an organization administrator");
+      await expect(now).toContainText("Tell Bakery what to change");
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+    });
   }
 
   for (const role of ["admin", "developer"] as const) {

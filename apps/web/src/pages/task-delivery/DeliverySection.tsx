@@ -35,6 +35,7 @@ import {
   offersMoreTries,
   type RunEnding,
 } from "./model.ts";
+import { checkHostsPendingOf } from "./check-hosts-pending.ts";
 import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
 import { useGoBack } from "./use-go-back.ts";
@@ -322,14 +323,17 @@ export function DeliverySection(
   });
   const checkRepositoryArchived = checkRepositoryRead.data !== undefined &&
     checkRepositoryRead.data.archivedAt !== null;
-  const checkRepositoryPending = checkRepositoryId === null
-    ? taskRead.isPending
-    : checkRepositoryRead.isPending;
+  const checkHostsPending = checkHostsPendingOf({
+    repositoryId: checkRepositoryId,
+    task: taskRead,
+    repository: checkRepositoryRead,
+    hosts: checkHostsRead,
+  });
   const checkHosts = {
     repositoryId: checkRepositoryId,
     archived: checkRepositoryArchived,
-    pending: checkRepositoryPending,
-    mayAllow: access.data?.role === "admin" &&
+    pending: checkHostsPending,
+    mayAllow: access.data?.role === "admin" && !checkHostsPending &&
       checkRepositoryRead.data !== undefined && !checkRepositoryArchived,
     allowed: new Set(checkHostsRead.data?.hosts.map((entry) => entry.host)),
   };
