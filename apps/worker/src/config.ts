@@ -822,6 +822,25 @@ export function selfUpdateRoot(
   return stateDir.endsWith("/state") && root !== "/" ? root : undefined;
 }
 
+const SELF_UPDATE_SYSTEM_FILES = [
+  "BAKERY_WORKER_START",
+  "BAKERY_WORKER_BUILD_TRUST",
+] as const;
+
+function selfUpdateReadPaths(
+  env: Record<string, string | undefined>,
+  updateRoot: string | undefined,
+): string[] {
+  if (!updateRoot) return [];
+  return [
+    updateRoot,
+    ...SELF_UPDATE_SYSTEM_FILES.flatMap((name) => {
+      const value = env[name]?.trim();
+      return value ? [launchPath(value, name)] : [];
+    }),
+  ];
+}
+
 function launchStateDir(env: Record<string, string | undefined>): string {
   return launchPath(
     env.BAKERY_WORKER_STATE_DIR?.trim() || defaultStateDir(env),
@@ -930,7 +949,7 @@ export function readWorkerLaunchPermissions(
   ];
   const updateRoot = selfUpdateRoot(env);
   return {
-    read: [...readPaths, ...(updateRoot ? [updateRoot] : [])],
+    read: [...readPaths, ...selfUpdateReadPaths(env, updateRoot)],
     write: [
       stateDir,
       ...(updateRoot
