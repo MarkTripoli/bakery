@@ -290,7 +290,8 @@ test("task filters reset cursors, preserve focus, and navigate real routes", asy
   );
   await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByRole("link", { name: "Second page" })).toBeVisible();
   const search = await searchField(page);
@@ -311,7 +312,7 @@ test("task filters reset cursors, preserve focus, and navigate real routes", asy
   await expect(page.getByRole("banner").getByRole("link", { name: "New task" }))
     .toHaveCount(0);
   await dismissFilters(page);
-  await page.getByRole("link", { name: task.title }).click();
+  await page.getByRole("main").getByRole("link", { name: task.title }).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
   await expect(page.getByText(task.description)).toBeVisible();
   await expect(
@@ -502,14 +503,18 @@ test("the Work header counts only the tasks still open", async ({ page }) => {
       stopped,
     })),
   );
-  await expect(page.getByRole("link", { name: stillTasks[6].title }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: stillTasks[6].title }),
+  )
     .toBeVisible();
   await expect(page.getByText("3 open tasks", { exact: true })).toBeVisible();
 });
 
 test("the Work list says each thing once and has no empty tabs", async ({ page }) => {
   await stillQueue(page, stillTasks);
-  await expect(page.getByRole("link", { name: stillTasks[0].title }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: stillTasks[0].title }),
+  )
     .toBeVisible();
   const queue = page.locator('[data-ui-component="taskQueue"]');
   await expect(queue).not.toContainText(stillTasks[0].id.slice(0, 8));
@@ -602,7 +607,9 @@ test("on a phone an applied search shows the icon and the term on one row, with 
   await expect(clear).toHaveCount(0);
   expect((await repository.boundingBox())!.width).toBeGreaterThan(100);
   // What a person sees: the whole list is back and the field is empty again.
-  await expect(page.getByRole("link", { name: stillTasks[0].title }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: stillTasks[0].title }),
+  )
     .toBeVisible();
   await expect(await searchField(page)).toHaveValue("");
 });
@@ -677,7 +684,9 @@ test("the Work list files a stopped task under Stopped, ahead of the ones a pers
 test("still: the Work list with tasks", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await stillQueue(page, stillTasks);
-  await expect(page.getByRole("link", { name: stillTasks[0].title }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: stillTasks[0].title }),
+  )
     .toBeVisible();
   await still(page, "work-list");
 });
@@ -685,7 +694,9 @@ test("still: the Work list with tasks", async ({ page }) => {
 test("still: the Work list with a search term", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await stillQueue(page, stillTasks);
-  await expect(page.getByRole("link", { name: stillTasks[0].title }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: stillTasks[0].title }),
+  )
     .toBeVisible();
   const search = await searchField(page);
   await search.fill("repository");
@@ -729,7 +740,9 @@ test("still: the phone with a search term applied", async ({ page }) => {
     "the phone's Search button only",
   );
   await stillQueue(page, stillTasks);
-  await expect(page.getByRole("link", { name: stillTasks[0].title }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: stillTasks[0].title }),
+  )
     .toBeVisible();
   const search = await searchField(page);
   await search.fill("repository");
@@ -800,7 +813,8 @@ test("cursor controls reject stale continuation during a changed-filter fetch", 
     });
   });
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   const next = page.locator(
     '[data-ui-component="cursorControls"] button',
   ).nth(1);
@@ -866,7 +880,8 @@ test("cursor controls stay disabled after a cached-page refetch fails", async ({
     });
   });
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   const inbox = page.locator('[data-ui-component="taskInbox"]');
   const controls = page.locator('[data-ui-component="cursorControls"] button');
   const previous = controls.nth(0);
@@ -942,7 +957,7 @@ test("inbox distinguishes empty, forbidden, retryable error, and offline", async
   state = "forbidden";
   await page.reload();
   await expect(inbox).toHaveAttribute("data-state", "forbidden");
-  await expect(inbox).toContainText("You don’t have access to Work");
+  await expect(inbox).toContainText("You don’t have access to Tasks");
   state = "error";
   await page.reload();
   await expect(inbox).toHaveAttribute("data-state", "error");
@@ -1000,7 +1015,9 @@ test.describe("tasks organization restore", () => {
   test("an aborted lookup on load is not an unhandled rejection", async ({ page }) => {
     const observed = await collectRejections(page);
     await page.goto("/tasks");
-    await expect(page.getByRole("link", { name: "Authoritative task" }))
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Authoritative task" }),
+    )
       .toBeVisible();
     expect(await observed.rejections()).toEqual([]);
     expect(observed.pageErrors).toEqual([]);
@@ -1052,7 +1069,9 @@ test.describe("tasks organization restore", () => {
     );
     await gate.getByRole("button", { name: "Try again", exact: true }).click();
     await taskRequest;
-    await expect(page.getByRole("link", { name: "Authoritative task" }))
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Authoritative task" }),
+    )
       .toBeVisible();
     expect(await observed.rejections()).toEqual([]);
     expect(observed.pageErrors).toEqual([]);
@@ -1129,7 +1148,9 @@ test("inbox keeps results visible through reconnecting refresh", async ({ page, 
   });
   await page.goto("/tasks");
   const inbox = page.locator('[data-ui-component="taskInbox"]');
-  await expect(page.getByRole("link", { name: "Reconnected task" }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Reconnected task" }),
+  )
     .toBeVisible();
   holdRefresh = true;
   const search = await searchField(page);
@@ -1138,7 +1159,9 @@ test("inbox keeps results visible through reconnecting refresh", async ({ page, 
   await search.fill("reconnect");
   await context.setOffline(false);
   await expect(inbox).toHaveAttribute("data-state", "reconnecting");
-  await expect(page.getByRole("link", { name: "Reconnected task" }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Reconnected task" }),
+  )
     .toBeVisible();
   release();
   await expect(inbox).toHaveAttribute("data-state", "ready");
@@ -1161,7 +1184,9 @@ test("a search typed while reconnecting keeps the results and the reconnecting s
   });
   await page.goto("/tasks");
   const inbox = page.locator('[data-ui-component="taskInbox"]');
-  await expect(page.getByRole("link", { name: "Reconnected task" }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Reconnected task" }),
+  )
     .toBeVisible();
   holdRefresh = true;
   const search = await searchField(page);
@@ -1175,7 +1200,9 @@ test("a search typed while reconnecting keeps the results and the reconnecting s
   await search.fill("reconnect");
   await searched;
   await expect(inbox).toHaveAttribute("data-state", "reconnecting");
-  await expect(page.getByRole("link", { name: "Reconnected task" }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Reconnected task" }),
+  )
     .toBeVisible();
   release();
   await expect(inbox).toHaveAttribute("data-state", "ready");
@@ -1216,7 +1243,9 @@ test("late filter response cannot replace current results", async ({ page }) => 
     });
   });
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: "Current result" }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Current result" }),
+  )
     .toBeVisible();
   const search = await searchField(page);
   await search.fill("slow");
@@ -1226,7 +1255,9 @@ test("late filter response cannot replace current results", async ({ page }) => 
     "loading",
   );
   await search.fill("fast");
-  await expect(page.getByRole("link", { name: "Current result" }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Current result" }),
+  )
     .toBeVisible();
   release();
   await expect(page.getByRole("link", { name: "Stale result" })).toHaveCount(0);
@@ -1259,7 +1290,8 @@ for (const locale of ["en-XA", "ar-XB"]) {
         }),
     );
     await page.goto("/tasks");
-    await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+      .toBeVisible();
     await expect(page.locator("html")).toHaveAttribute(
       "dir",
       locale === "ar-XB" ? "rtl" : "ltr",
@@ -1312,7 +1344,8 @@ test("review: actual route targets and reload", async ({ page }, testInfo) => {
     (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("task129-fix-inbox.png"),
     fullPage: true,
@@ -1327,7 +1360,7 @@ test("review: actual route targets and reload", async ({ page }, testInfo) => {
     }))
   );
   console.log("REVIEW_TARGETS", testInfo.project.name, JSON.stringify(targets));
-  await page.getByRole("link", { name: task.title }).click();
+  await page.getByRole("main").getByRole("link", { name: task.title }).click();
   await page.reload();
   await expect(page.getByText(task.description)).toBeVisible();
   await expect(page.locator('.bakery-application-rail a[href="/tasks"]'))
@@ -1379,7 +1412,7 @@ test("intercepted run view renders server current run and survives reload", asyn
       }),
   );
   await page.goto("/tasks");
-  await page.getByRole("link", { name: task.title }).click();
+  await page.getByRole("main").getByRole("link", { name: task.title }).click();
   // The run id is not on the page until Details is opened, and then it is short.
   await page.getByText("Run details", { exact: true }).first().click();
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));
@@ -1460,7 +1493,7 @@ test("intercepted duplicate sync event invalidates without duplicate step rows",
     });
   });
   await page.goto("/tasks");
-  await page.getByRole("link", { name: task.title }).click();
+  await page.getByRole("main").getByRole("link", { name: task.title }).click();
   await expect(runStep(page, "Publish")).toHaveCount(1);
   await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
   await expect.poll(() => syncCalls).toBeGreaterThan(1);
@@ -1582,7 +1615,7 @@ test("intercepted wrong-run response suppresses child reads and controls", async
       }),
   );
   await page.goto("/tasks");
-  await page.getByRole("link", { name: task.title }).click();
+  await page.getByRole("main").getByRole("link", { name: task.title }).click();
   await expect(
     page.getByRole("heading", {
       name: "This run could not be loaded.",
@@ -1624,7 +1657,8 @@ test("the repository filter is hidden with fewer than two repositories", async (
   );
   await page.goto("/tasks");
   await read;
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   await expect(repositoryButton(page)).toHaveCount(0);
 });
 
@@ -1695,7 +1729,8 @@ test("empty continuation returns with unchanged filters", async ({ page }) => {
   await expect(previous).toBeEnabled();
   await previous.focus();
   await previous.press("Enter");
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   await expect(previous).toBeVisible();
   // Returning to a fresh cached page need not issue another network request.
   await expect(previous).toBeDisabled();
@@ -4392,7 +4427,8 @@ test("Clear filters on Work clears them from the address too", async ({ page }) 
   await page.goto("/tasks?q=zzz&status=draft");
   await page.getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   await expect(page).not.toHaveURL(/q=|status=/);
   await expect(await searchField(page)).toHaveValue("");
   await expect(await statusField(page)).toHaveValue("");
@@ -4409,7 +4445,8 @@ test("a saved Work page the server refuses starts again from the first page, fil
   await page.goto(
     `/tasks?status=draft&pages=${encodeURIComponent('["gone"]')}`,
   );
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   await expect(page).not.toHaveURL(/pages=/);
   await expect(page).toHaveURL(/status=draft/);
   await expect(await statusField(page)).toHaveValue("draft");
@@ -4422,7 +4459,8 @@ test("a saved Work page the server refuses starts again from the first page, fil
 test("a Work status the page does not know leaves the address", async ({ page }) => {
   await mockWorkPages(page);
   await page.goto("/tasks?status=bogus");
-  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: task.title }))
+    .toBeVisible();
   await expect(page).not.toHaveURL(/status=/);
   await expect(await statusField(page)).toHaveValue("");
 });
@@ -4447,15 +4485,17 @@ test("Work returns to the same scroll position after Back from a task", async ({
   );
   await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: "Row 0" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Row 0" }))
+    .toBeVisible();
   await page.evaluate(() => globalThis.scrollTo(0, 400));
   await expect.poll(() => page.evaluate(() => globalThis.scrollY)).toBe(400);
-  await page.getByRole("link", { name: /^Row 14\b/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /^Row 14\b/ }).click();
   await expect(page).toHaveURL(
     /\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
   );
   await page.goBack();
-  await expect(page.getByRole("link", { name: "Row 0" })).toBeAttached();
+  await expect(page.getByRole("main").getByRole("link", { name: "Row 0" }))
+    .toBeAttached();
   await expect.poll(() => page.evaluate(() => globalThis.scrollY))
     .toBeGreaterThan(
       300,
@@ -4475,7 +4515,9 @@ test("a search applied on a phone fills the row, with its clear button inside it
       }),
   );
   await page.goto("/tasks");
-  await expect(page.getByRole("link", { name: "Reconnected task" }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Reconnected task" }),
+  )
     .toBeVisible();
   const search = await searchField(page);
   await search.fill("health");

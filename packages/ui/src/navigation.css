@@ -1030,18 +1030,18 @@ a.bakery-application-rail__link:hover {
   max-block-size: calc(100dvb - var(--space-8));
 }
 
-.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet):has(.ui-task-detail--conversation)
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has(.ui-task-detail--conversation)
   .bakery-app-shell__frame {
   block-size: 100dvb;
   flex-wrap: nowrap;
 }
 
-.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet):has(.ui-task-detail--conversation)
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has(.ui-task-detail--conversation)
   :where(.bakery-app-shell__column, .bakery-app-shell__body, .bakery-app-shell__main) {
   min-block-size: var(--space-0);
 }
 
-.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector])
   .bakery-app-shell__main
   .ui-task-detail--conversation {
   block-size: 100%;
@@ -1435,6 +1435,11 @@ a.bakery-application-rail__link:hover {
 /* The page stays mounted, but hidden, while Bakery is being updated (#59). The
    rest of the time its wrapper has no box, so the page lays out exactly as if
    nothing wrapped it (a child sized by a percentage of main still is). */
+.bakery-app-shell--rail
+  .bakery-app-shell__main:has([data-ui-region="editor-work-surface"]) {
+  padding-inline: var(--space-6);
+}
+
 .bakery-app-shell__main > [data-update-cover]:not([hidden]) {
   display: contents;
 }
