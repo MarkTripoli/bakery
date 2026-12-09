@@ -62,6 +62,7 @@ import type { ReconcileDependencies } from "../integrations/reconcile.ts";
 import { type RemoteFact, upsertFact } from "../integrations/remote-facts.ts";
 import { storeLineCount } from "../integrations/line-count-store.ts";
 import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
+import { pinnedTargetBranchSql, targetBranchOf } from "./target-branch.ts";
 
 type RegistrationInput = z.output<
   typeof contractSchemas.PullRequestRegistrationCreate
@@ -726,9 +727,10 @@ export function createPullRequestRegistrationAuthorityRunner(
           return {
             registrationAuthority,
             credentials: await readAppCredentials(work.transaction),
-            defaultBranch: await defaultBranchOf(
+            targetBranch: await targetBranchOf(
               work.transaction,
               work.organizationId,
+              taskId,
               parsed.repositoryId,
             ),
           };
@@ -736,7 +738,7 @@ export function createPullRequestRegistrationAuthorityRunner(
       ) as {
         registrationAuthority: RegistrationAuthority;
         credentials: Awaited<ReturnType<typeof readAppCredentials>>;
-        defaultBranch: string;
+        targetBranch: string;
       };
       const number = request.kind === "register"
         ? request.input.providerNumber
@@ -747,7 +749,7 @@ export function createPullRequestRegistrationAuthorityRunner(
           preparedAuthority.credentials,
           {
             ...request.input,
-            base: request.input.baseBranch ?? preparedAuthority.defaultBranch,
+            base: request.input.baseBranch ?? preparedAuthority.targetBranch,
           },
           context.signal,
         );
@@ -877,7 +879,13 @@ async function commitRegistration(
             pull_request.status, pull_request.merged_sha,
             pull_request.created_at, pull_request.updated_at,
             pull_request.version,
-            repository.default_branch as target_branch
+            ${
+      pinnedTargetBranchSql({
+        organization: "pull_request.organization_id",
+        task: "pull_request.task_id",
+        repository: "repository",
+      })
+    } as target_branch
        from bakery.pull_requests as pull_request
        join bakery.repositories as repository
          on repository.organization_id = pull_request.organization_id
@@ -1003,9 +1011,10 @@ export async function openPullRequestForRun(
       false,
     ),
     credentials: await readAppCredentials(transaction),
-    defaultBranch: await defaultBranchOf(
+    targetBranch: await targetBranchOf(
       transaction,
       open.organizationId,
+      open.taskId,
       open.repositoryId,
     ),
     task: await taskTextOf(transaction, open.organizationId, open.taskId),
@@ -1021,7 +1030,7 @@ export async function openPullRequestForRun(
       title: open.title ?? read.task.title.slice(0, PULL_REQUEST_TITLE_MAX),
       body: open.body ??
         read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
-      base: open.baseBranch ?? read.defaultBranch,
+      base: open.baseBranch ?? read.targetBranch,
       ...(open.draft === true ? { draft: true } : {}),
     },
     signal,

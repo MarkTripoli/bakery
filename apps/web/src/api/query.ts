@@ -2170,6 +2170,24 @@ export function artifactsListQueryOptions(
   });
 }
 
+export function taskArtifactsAllQueryOptions(
+  client: Pick<BakeryApiClient, "listArtifacts">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<ArtifactListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "artifacts.list.all", { taskId }),
+    queryFn: ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      return readAllPages((cursor) =>
+        client.listArtifacts({ organizationId, taskId, cursor, signal })
+      );
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function uploadLimitsQueryOptions(
   client: Pick<BakeryApiClient, "files">,
   scope: ApiScope,

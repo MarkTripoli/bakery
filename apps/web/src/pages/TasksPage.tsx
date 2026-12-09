@@ -36,6 +36,7 @@ import { VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { FileViewer } from "./file-viewer/FileViewer.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
+import { useOpenArtifactInPanel } from "./task-tools/open-artifact.ts";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
   currentVersionOf,
@@ -716,6 +717,9 @@ function TaskArtifacts(
   ) => runArtifactCard(artifact, version, madeBy, stepNames);
   const online = useOnline();
   const [viewing, setViewing] = useState<ArtifactResponse | null>(null);
+  const openInPanel = useOpenArtifactInPanel();
+  const view = (artifact: ArtifactResponse) =>
+    openInPanel ? openInPanel(artifact.id) : setViewing(artifact);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
     artifactsListQueryOptions(api, scope, {
@@ -797,7 +801,7 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
-                    onView={() => setViewing(artifact)}
+                    onView={() => view(artifact)}
                     titleOf={titleOf}
                   />
                 )
@@ -806,13 +810,13 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
-                    onView={() => setViewing(artifact)}
+                    onView={() => view(artifact)}
                   />
                 )
             )}
           </>
         )}
-      {(viewing !== null || outputs.length > 0) && (
+      {openInPanel === null && (viewing !== null || outputs.length > 0) && (
         <FileViewer
           artifacts={outputs}
           onClose={() => setViewing(null)}

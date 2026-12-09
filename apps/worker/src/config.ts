@@ -906,6 +906,7 @@ export function readWorkerLaunchPermissions(
     pathUnder(root, "packages/config"),
     pathUnder(root, "packages/contracts"),
     pathUnder(root, "packages/cli"),
+    pathUnder(root, "packages/worker-bootstrap"),
     pathUnder(root, "docs/technical-design/api-catalog.json"),
     pathUnder(root, "node_modules"),
     ...workerRuntimeReadPaths(process.execPath, {
