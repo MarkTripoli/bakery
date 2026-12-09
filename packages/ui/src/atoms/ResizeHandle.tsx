@@ -19,6 +19,7 @@ export type ResizeHandleProps = Readonly<{
   collapsed?: boolean;
   collapseBelow?: number;
   railWidth?: number;
+  state?: "idle" | "dragging";
   onResize: (width: number, source: "drag" | "key") => void;
   onReset: () => void;
   onToggle?: () => void;
@@ -37,6 +38,7 @@ export function ResizeHandle(
     onResize,
     onToggle,
     railWidth,
+    state,
     title,
     value,
     valueText,
@@ -44,6 +46,7 @@ export function ResizeHandle(
 ) {
   const start = useRef<{ x: number; value: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const shownState = state ?? (dragging ? "dragging" : "idle");
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -102,10 +105,10 @@ export function ResizeHandle(
       aria-valuenow={value}
       aria-valuetext={valueText}
       className={`ui-resize-handle ui-resize-handle--${edge}`}
-      data-state={dragging ? "dragging" : "idle"}
+      data-state={shownState}
       data-collapsed={collapsed ? "true" : undefined}
       data-ui-component="resizeHandle"
-      data-variant={edge}
+      data-variant="default"
       onDoubleClick={onReset}
       onKeyDown={onKeyDown}
       onLostPointerCapture={stop}
@@ -117,7 +120,7 @@ export function ResizeHandle(
       tabIndex={0}
       title={title}
     >
-      {dragging
+      {shownState === "dragging"
         ? (
           <span className="ui-resize-handle__chip" aria-hidden="true">
             {chipText}
