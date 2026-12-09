@@ -181,6 +181,27 @@ Deno.test("NotificationReadUpdate and NotificationMarkAllRead require their guar
   );
 });
 
+Deno.test("NotificationReadMany takes one to a hundred ids and a direction", () => {
+  const id = crypto.randomUUID();
+  assert(
+    contractSchemas.NotificationReadMany.safeParse({ ids: [id], read: false })
+      .success,
+  );
+  assert(
+    !contractSchemas.NotificationReadMany.safeParse({ ids: [], read: true })
+      .success,
+  );
+  assert(
+    !contractSchemas.NotificationReadMany.safeParse({
+      ids: Array.from({ length: 101 }, () => id),
+      read: true,
+    }).success,
+  );
+  assert(
+    !contractSchemas.NotificationReadMany.safeParse({ ids: [id] }).success,
+  );
+});
+
 Deno.test("NotificationCursorQuery offers exactly the three inbox views", () => {
   for (const filter of ["all", "unread", "mentions"]) {
     assert(

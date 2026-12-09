@@ -169,6 +169,22 @@ Deno.test("a viewer manages only their own inbox and only their own inbox scope"
     );
     assertEquals(after.rows[0]?.read_at, null);
 
+    const extra = await seedNotification(fixture, fixture.principalId);
+    const many = await api(fixture, "/v1/notifications/read-many", {
+      method: "POST",
+      body: { ids: [extra.id, theirs.id], read: true },
+    });
+    assertEquals(many.status, 200, await many.clone().text());
+    assertEquals((await many.json() as { changed: number }).changed, 1);
+    assertEquals(
+      (await fixture.pgDatabase.query<{ read_at: Date | null }>(
+        "select read_at from bakery.notifications where id = $1",
+        [theirs.id],
+      )).rows[0]?.read_at,
+      null,
+      "read-many never reaches another recipient",
+    );
+
     // Mark all touches only the viewer's rows; undo of it is theirs alone.
     await seedNotification(fixture, fixture.principalId);
     const marked = await api(fixture, "/v1/notifications/read-all", {
