@@ -83,9 +83,9 @@ export async function seedAttempt(
     `insert into bakery.worker_hosts (id, organization_id, principal_id,
        principal_type, name, os, architecture, capabilities, slots,
        credential_hash, worker_session_id, worker_session_generation,
-       adapter_capabilities)
+       adapter_capabilities, last_heartbeat_at)
      values ($1, $2, $3, 'worker', 'Pause test host', 'linux', 'x64', '[]', 1,
-       $4, $5, 0, $6::jsonb)`,
+       $4, $5, 0, $6::jsonb, clock_timestamp() + interval '5 minutes')`,
     [
       ids.host,
       org,

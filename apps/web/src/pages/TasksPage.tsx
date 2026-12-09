@@ -72,7 +72,6 @@ import {
   OfflineRead,
 } from "../shell/offline-read.tsx";
 
-/** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
   {
     composing = false,
@@ -98,19 +97,17 @@ export function TasksPage(
 ) {
   const scope = useProtectedScope();
   const scopeRestore = useRestoreOrganizationScope();
-  const phone = useShellViewport() === "phone";
   const scopeKey = `${scope.sessionGeneration}:${scope.organizationId}`;
   const draft = useMemo(
     (): { current: ComposerDraft | null } => ({ current: null }),
     [scopeKey, composing, target?.versionId],
   );
   useEffect(() => () => draft.current?.uploads.close(), [draft]);
-  if (composing && phone) {
+  if (composing) {
     return (
       <NewTaskComposer
         key={`${scopeKey}:${target?.versionId}`}
         draft={draft}
-        layout="sheet"
         target={target}
       />
     );
@@ -119,16 +116,6 @@ export function TasksPage(
     ? (
       <TaskListPage
         key={scopeKey}
-        composer={composing
-          ? (
-            <NewTaskComposer
-              key={target?.versionId}
-              draft={draft}
-              layout="rail"
-              target={target}
-            />
-          )
-          : undefined}
         scopeRestore={scopeRestore}
       />
     )
@@ -579,14 +566,10 @@ export function TaskListScreen(
 }
 
 function TaskListPage(
-  { composer, scopeRestore }: {
-    composer?: ReactNode;
-    scopeRestore: OrganizationScopeRestore;
-  },
+  { scopeRestore }: { scopeRestore: OrganizationScopeRestore },
 ) {
   const { translate: t } = useI18n();
   const navigate = useNavigate();
-  const phone = useShellViewport() === "phone";
   const list = useTaskList(scopeRestore);
   const { state } = list;
   const newTask = (
@@ -671,15 +654,6 @@ function TaskListPage(
   const bare = list.broken || list.firstUse;
   return (
     <>
-      {!phone && composer && state !== "forbidden"
-        ? (
-          <ShellSlot name="inspector">
-            <UI.InspectorPanel label={t("tasks.composer.heading")}>
-              {composer}
-            </UI.InspectorPanel>
-          </ShellSlot>
-        )
-        : null}
       {bare ? null : <ShellSlot name="actions">{newTask}</ShellSlot>}
       <TaskListScreen
         groups={list.groups}

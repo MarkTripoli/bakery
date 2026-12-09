@@ -127,7 +127,7 @@ test("the collapsed rail is 56 px wide and every icon names itself", async ({ pa
     .evaluateAll(
       (links) => links.map((link) => link.getAttribute("title")),
     );
-  expect(titles).toContain("Issues");
+  expect(titles).toContain("Library");
   expect(titles.every((title) => title !== null && title !== "")).toBe(true);
   const overflow = await rail.evaluate((element) =>
     element.scrollWidth - element.clientWidth
@@ -151,7 +151,6 @@ test("the sidebar lists the design order, with the unread count on Inbox", async
     "Inbox",
     "Files",
     "Library",
-    "Issues",
     "Settings",
   ]);
   await expect(page.getByRole("link", { name: "Inbox 7" })).toHaveAttribute(

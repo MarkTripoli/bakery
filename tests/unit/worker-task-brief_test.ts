@@ -284,6 +284,13 @@ test("publish failures map to canceled, a retryable fault, or propagate", () => 
       assertEquals(error, lease);
     }
   }
+  assertEquals(
+    publishFailureOutcome(
+      new WorkerRequestError("INTERNAL", 500, false),
+      live,
+    ).status,
+    "failed",
+  );
   const fatal = new WorkerRequestError("WORKER_HTTP_409", 409, false);
   try {
     publishFailureOutcome(fatal, live);

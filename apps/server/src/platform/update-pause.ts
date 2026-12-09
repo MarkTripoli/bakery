@@ -1,3 +1,4 @@
+import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { observeDrain } from "../modules/backups/maintenance.ts";
 import {
@@ -50,8 +51,7 @@ export const UPDATE_EVIDENCE_REASON = "outcome_unknown_after_update";
 
 /** Longer than the launcher's own 30 minute run limit, so a live run never loses it. */
 export const UPDATE_PAUSE_LEASE_SECONDS = 35 * 60;
-/** How long the pause waits for running work to finish before it gives up. */
-export const UPDATE_DRAIN_TIMEOUT_SECONDS = 180;
+export const UPDATE_DRAIN_TIMEOUT_SECONDS = DEFAULT_LEASE_SECONDS + 60;
 
 /** Why a pause was refused. Each is a different next step for the person. */
 export type UpdatePauseRefusalCode =

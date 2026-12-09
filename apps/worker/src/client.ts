@@ -791,6 +791,20 @@ async function throwWorkerHttpError(
     },
   );
 }
+function unversionedResponseError(
+  status: number,
+  protocolHeader: string | null,
+  diagnostic: string | undefined,
+): WorkerRequestError {
+  const serverFailure = protocolHeader === null && status >= 500;
+  return new WorkerRequestError(
+    serverFailure ? `WORKER_HTTP_${status}` : "WORKER_PROTOCOL_UNSUPPORTED",
+    status,
+    serverFailure,
+    diagnostic,
+  );
+}
+
 async function readWorkerProblemError(
   response: Response,
   route: string,
@@ -1102,10 +1116,9 @@ export class WorkerApiClient {
             problemSecrets,
           )).diagnostic;
         }
-        throw new WorkerRequestError(
-          "WORKER_PROTOCOL_UNSUPPORTED",
+        throw unversionedResponseError(
           response.status,
-          false,
+          protocolHeader,
           diagnostic,
         );
       }
@@ -1265,10 +1278,9 @@ export class WorkerApiClient {
             problemSecrets,
           )).diagnostic;
         }
-        throw new WorkerRequestError(
-          "WORKER_PROTOCOL_UNSUPPORTED",
+        throw unversionedResponseError(
           response.status,
-          false,
+          protocolHeader,
           diagnostic,
         );
       }
@@ -2406,10 +2418,9 @@ export class WorkerApiClient {
             problemSecrets,
           )).diagnostic;
         }
-        throw new WorkerRequestError(
-          "WORKER_PROTOCOL_UNSUPPORTED",
+        throw unversionedResponseError(
           response.status,
-          false,
+          protocolHeader,
           diagnostic,
         );
       }

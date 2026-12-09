@@ -2472,7 +2472,7 @@ const transportSchemas = {
             "min": 5,
             "max": 300
           },
-          "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 45 seconds."
+          "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 300 seconds."
         },
         {
           "name": "workerSessionId",

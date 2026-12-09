@@ -13,7 +13,7 @@ import {
 } from "../../scripts/ci/native-worker-host-profile.ts";
 
 const refusal =
-  "EXEC_BOUNDARY_UNAVAILABLE: trial run failed; this host restricts user namespaces (kernel.apparmor_restrict_unprivileged_userns is 1). A native worker needs an AppArmor profile that allows userns for /usr/bin/bwrap and /usr/bin/unshare. A Docker Compose install: install and load the AppArmor profile bakery-server persistently (sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server), then start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)";
+  "EXEC_BOUNDARY_UNAVAILABLE: trial run failed; this host restricts user namespaces (kernel.apparmor_restrict_unprivileged_userns is 1). A native worker: run the Add machine command again, which sets up the worker's copy of Bubblewrap. A Docker Compose install: install and load the AppArmor profile bakery-server persistently (sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server), then start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)";
 
 test("the launcher gives persistent AppArmor installation guidance", () => {
   const launcher = readFileSync(

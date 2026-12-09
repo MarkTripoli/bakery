@@ -3,6 +3,7 @@ import {
   type ContractOutput,
   contractSchemas,
 } from "@bakery/contracts/contracts";
+import { machineHeardSql } from "@bakery/persistence/machine-readiness";
 import { z } from "zod";
 
 type Outcome = ContractOutput<"JobAttemptOutcome">;
@@ -56,7 +57,8 @@ export async function readAttemptRows(
        'leaseState', case when a.status = 'lost' then 'lost'
          when a.status in ('completed','failed','canceled') then 'closed'
          when a.status = 'quarantined' or a.fence <> job.current_fence then 'unknown'
-         when a.lease_expires_at <= current_timestamp then 'expired' else 'active' end,
+         when a.lease_expires_at <= current_timestamp then 'expired'
+         when not ${machineHeardSql("host")} then 'unknown' else 'active' end,
        'leaseExpiresAt', a.lease_expires_at, 'startedAt', a.started_at,
        'endedAt', a.ended_at, 'createdAt', to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
        'updatedAt', a.updated_at) as identity,

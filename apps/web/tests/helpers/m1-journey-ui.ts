@@ -2,6 +2,7 @@ import {
   type Browser,
   type BrowserContext,
   expect,
+  type Locator,
   type Page,
   type Route,
 } from "@playwright/test";
@@ -147,12 +148,18 @@ export async function fillComposer(
   await form.getByRole("combobox", { name: /^Repository/ }).selectOption(
     repositoryId,
   );
-  await form.getByRole("combobox", { name: /^Workflow/ }).selectOption({
-    label: "Fixed coding",
-  });
-  await form.getByRole("textbox", { name: /^Title/ }).fill(title);
-  await form.getByRole("textbox", { name: /^Description/ }).fill(description);
+  await form.getByRole("textbox", { name: "What should the agent do?" }).fill(
+    `${title}\n\n${description}`,
+  );
   return form;
+}
+
+export async function askForPlanFirst(form: Locator) {
+  const more = form.locator('[data-ui-component="disclosure"]');
+  if (await more.getAttribute("data-state") !== "open") {
+    await more.locator("summary").click();
+  }
+  await form.getByRole("switch", { name: "Ask for a plan first" }).check();
 }
 
 // ---- interception that never fakes a response -----------------------------------
