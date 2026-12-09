@@ -51,7 +51,11 @@ import { closeWorkerStep } from "./step-finalize.ts";
 
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { createResultsRepository } from "@bakery/persistence/results";
-import { releaseCoordinatorJobReservation } from "@bakery/persistence";
+import {
+  finishPreviewStart,
+  PREVIEW_RUN_ACTION,
+  releaseCoordinatorJobReservation,
+} from "@bakery/persistence";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
 import {
   forceCloseOutputBinding,
@@ -630,6 +634,25 @@ export async function resultRoute(
           await releaseCoordinatorJobReservation(transaction, {
             organizationId: attempt.organization_id,
             jobId: attempt.job_id,
+          });
+          await appendAudit(transaction, {
+            organizationId: attempt.organization_id,
+            principalId: identity.host.principal_id,
+            operation: "workers.result",
+            resourceType: "job_attempt",
+            resourceId: attempt.id,
+            requestId: metadata.requestId,
+            traceId: metadata.traceId,
+            details: { jobId: attempt.job_id, status: resultInput.status },
+          });
+        } else if (jobRow.action === PREVIEW_RUN_ACTION) {
+          await finishPreviewStart(transaction, {
+            organizationId: attempt.organization_id,
+            jobId: attempt.job_id,
+            outcome: resultInput.status,
+            failureDetail: typeof faultPayload?.detail === "string"
+              ? faultPayload.detail.slice(0, 500)
+              : null,
           });
           await appendAudit(transaction, {
             organizationId: attempt.organization_id,

@@ -287,6 +287,7 @@ export function MachineModels(
               ? (
                 <FilterRow phone={phone}>
                   <UI.SearchField
+                    clearLabel={say("core.actions.clearSearch")}
                     id="machine-models-search"
                     name="machine-models-search"
                     aria-label={say("machines.models.search")}

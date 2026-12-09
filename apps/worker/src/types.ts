@@ -105,6 +105,13 @@ export type WorkerRegistrationResult = ContractValue<
 >;
 export type WorkerClaim = ContractValue<"WorkerClaim">;
 export type JobAssignment = ContractValue<"JobAssignment">;
+export type WorkerPreviewRequest = ContractValue<"WorkerPreview">;
+export type WorkerPreviewProgressRequest = ContractValue<
+  "WorkerPreviewProgress"
+>;
+export type WorkerPreviewProgressResult = ContractValue<
+  "WorkerPreviewProgressResult"
+>;
 export type UsageReceipt = ContractValue<"UsageReceipt">;
 export type PinnedSkillRef = ContractValue<"PinnedSkillRef">;
 export type SkillFileManifestEntry = ContractValue<"SkillFileManifestEntry">;

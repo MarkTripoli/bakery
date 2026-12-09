@@ -69,6 +69,24 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.TaskTarget>
     | Promise<z.output<typeof contractSchemas.TaskTarget>>;
+  previewGet: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.PreviewStart>
+    | Promise<z.output<typeof contractSchemas.PreviewStart>>;
+  previewStart: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.PreviewStart>
+    | Promise<z.output<typeof contractSchemas.PreviewStart>>;
+  previewStop: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.PreviewStart>
+    | Promise<z.output<typeof contractSchemas.PreviewStart>>;
   referencesResolve: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.ReferenceResolve>,
@@ -237,6 +255,35 @@ export function createTaskActionRegistry(
     successStatus: 200,
     policy: commandPolicy,
     handler: handlers.targetSave,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskPreviewGet,
+    method: HttpMethod.Get,
+    path: "/v1/tasks/:id/preview",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.PreviewStart,
+    policy,
+    handler: handlers.previewGet,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskPreviewStart,
+    method: HttpMethod.Post,
+    path: "/v1/tasks/:id/preview/start",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.PreviewStart,
+    successStatus: 200,
+    policy: commandPolicy,
+    handler: handlers.previewStart,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskPreviewStop,
+    method: HttpMethod.Post,
+    path: "/v1/tasks/:id/preview/stop",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.PreviewStart,
+    successStatus: 200,
+    policy: commandPolicy,
+    handler: handlers.previewStop,
   });
   registry.register({
     name: TaskImplementedAction.ReferencesResolve,
