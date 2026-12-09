@@ -78,7 +78,7 @@
   display: flex;
 }
 .ui-task-list__glyph[data-status="waiting"] {
-  color: var(--status-amber);
+  color: var(--orange);
 }
 .ui-task-list__glyph[data-status="running"] {
   color: var(--ink-primary);
@@ -123,7 +123,7 @@
   font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
 }
 .ui-task-list__row[data-tone="attention"] .ui-task-list__status {
-  color: var(--status-amber);
+  color: var(--orange);
 }
 .ui-task-list__row[data-tone="danger"] .ui-task-list__status {
   color: var(--status-red);

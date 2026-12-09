@@ -1,4 +1,14 @@
-import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
+import {
+  type HTMLAttributes,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import { IconGlyph, type IconGlyphName } from "../atoms/IconGlyph.tsx";
+import { ToastRegionContext } from "../foundations/toast-region.ts";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../feedback.css";
 
@@ -9,9 +19,26 @@ export type ToastProps =
     children: ReactNode;
     onDismiss?: () => void;
     state?: "entering" | "visible" | "dismissed";
-    placement?: "inline" | "floating";
     tone?: "success" | "information" | "warning" | "error";
   };
+
+const TONE_GLYPH: Record<NonNullable<ToastProps["tone"]>, IconGlyphName> = {
+  success: "check",
+  information: "info",
+  warning: "caution",
+  error: "alert",
+};
+
+const SHORT_DISPLAY_MS = 6000;
+const ACTION_DISPLAY_MS = 10000;
+
+function displayMs(
+  tone: NonNullable<ToastProps["tone"]>,
+  hasAction: boolean,
+): number | null {
+  if (hasAction) return ACTION_DISPLAY_MS;
+  return tone === "success" || tone === "information" ? SHORT_DISPLAY_MS : null;
+}
 
 /** Announces a concise result of a recent action. */
 export function Toast(
@@ -19,31 +46,23 @@ export function Toast(
     action,
     children,
     onDismiss,
-    placement = "inline",
     state = "visible",
     tone = "information",
     ...props
   }: ToastProps,
 ) {
-  const floating = placement === "floating" && state !== "dismissed";
-  const toast = useRef<HTMLDivElement>(null);
-  const room = useRef<HTMLDivElement>(null);
+  const region = useContext(ToastRegionContext);
+  const [held, setHeld] = useState(false);
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  const lifetime = displayMs(tone, action !== undefined && action !== null);
+  const counting = state !== "dismissed" && !held && lifetime !== null &&
+    onDismiss !== undefined;
   useEffect(() => {
-    const shown = toast.current;
-    const held = room.current;
-    if (!floating || shown === null || held === null) return;
-    const measure = () => {
-      const below = globalThis.innerHeight - shown.getBoundingClientRect().top;
-      held.style.setProperty("min-block-size", `${Math.ceil(below)}px`);
-    };
-    const reserve = new ResizeObserver(measure);
-    reserve.observe(shown);
-    globalThis.addEventListener("resize", measure);
-    return () => {
-      reserve.disconnect();
-      globalThis.removeEventListener("resize", measure);
-    };
-  }, [floating]);
+    if (!counting) return;
+    const timer = globalThis.setTimeout(() => dismiss.current?.(), lifetime);
+    return () => globalThis.clearTimeout(timer);
+  }, [counting, lifetime]);
   if (state === "dismissed") {
     return (
       <div
@@ -59,16 +78,21 @@ export function Toast(
   }
   const message = (
     <div
-      ref={toast}
       aria-busy={state === "entering" || undefined}
-      className={["ui-toast", `ui-toast--${tone}`].filter(Boolean).join(" ")}
+      className={["ui-toast", `ui-toast--${tone}`].join(" ")}
+      onBlur={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
       role={tone === "error" ? "alert" : "status"}
       {...props}
-      data-placement={placement}
       data-state={state}
       data-ui-component="toast"
       data-variant={tone}
     >
+      <span className="ui-toast__icon">
+        <IconGlyph name={TONE_GLYPH[tone]} size="large" />
+      </span>
       <div className="ui-toast__content">{children}</div>
       {action ? <div className="ui-toast__action">{action}</div> : null}
       {onDismiss
@@ -85,12 +109,6 @@ export function Toast(
         : null}
     </div>
   );
-  return floating
-    ? (
-      <>
-        <div aria-hidden="true" className="ui-toast-room" ref={room} />
-        {message}
-      </>
-    )
-    : message;
+  if (region === undefined) return message;
+  return region === null ? null : createPortal(message, region);
 }

@@ -1170,6 +1170,7 @@ export function NewTaskComposer(
         }}
         issues={{
           searchLabel: t("tasks.composer.issues.search"),
+          clearSearchLabel: t("core.actions.clearSearch"),
           searchPlaceholder: t("tasks.composer.issues.search"),
           query: issueQuery,
           onQuery: setIssueQuery,

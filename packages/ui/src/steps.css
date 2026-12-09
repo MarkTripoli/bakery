@@ -57,8 +57,8 @@
 }
 
 .ui-step-item[data-state="waiting"] .ui-step-item__mark {
-  background: var(--bg-amber-soft);
-  color: var(--status-amber);
+  background: var(--orange-soft);
+  color: var(--orange);
 }
 
 .ui-step-item[data-state="running"] .ui-step-item__mark {

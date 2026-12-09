@@ -153,6 +153,7 @@ export function AddRepositoryDialog(
             {candidates.length > 0
               ? (
                 <UI.SearchField
+                  clearLabel={translate("core.actions.clearSearch" as never)}
                   aria-label={translate("projects.list.add.search" as never)}
                   placeholder={translate("projects.list.add.search" as never)}
                   value={query}

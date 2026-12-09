@@ -202,6 +202,7 @@ export function AgentSignInsPage() {
               <UI.Stack gap="standard">
                 <UI.Inline gap="standard">
                   <UI.SearchField
+                    clearLabel={say("core.actions.clearSearch")}
                     id="agent-sign-ins-search"
                     name="agent-sign-ins-search"
                     aria-label={say("settings.signIns.search")}

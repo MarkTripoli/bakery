@@ -10911,6 +10911,157 @@
           "nullable": false
         }
       ]
+    },
+    {
+      "group": "Work",
+      "name": "preview_starts",
+      "purpose": "One start of a task's live preview: the dev command queued for the task's machine, how far it got and its failure",
+      "fields": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations"
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "tasks"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "workflow_runs",
+          "description": "The task's current run when the preview was requested; the preview registers under it."
+        },
+        {
+          "name": "repository_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "repositories"
+        },
+        {
+          "name": "worker_host_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "worker_hosts",
+          "description": "The machine that ran the task; the job is pinned to it."
+        },
+        {
+          "name": "job_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "jobs",
+          "description": "The standalone preview.run job that runs the dev server."
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "principals"
+        },
+        {
+          "name": "revision",
+          "type": "text",
+          "nullable": false,
+          "references": null,
+          "description": "The commit the preview runs."
+        },
+        {
+          "name": "command",
+          "type": "text",
+          "nullable": false,
+          "references": null,
+          "description": "The dev command at the time of the request."
+        },
+        {
+          "name": "port",
+          "type": "int",
+          "nullable": true,
+          "references": null,
+          "description": "The port found for the dev server, or the one an admin set."
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "references": null,
+          "description": "queued, starting, ready, failed or stopped; the server also derives it from the job and the preview when read."
+        },
+        {
+          "name": "failure_code",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "Why the start failed."
+        },
+        {
+          "name": "failure_detail",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "One plain sentence about the failure."
+        },
+        {
+          "name": "log_tail",
+          "type": "text",
+          "nullable": false,
+          "references": null,
+          "description": "The last 8 KiB of the dev command's output."
+        },
+        {
+          "name": "stop_requested_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "references": null,
+          "description": "When a person asked to stop it."
+        }
+      ],
+      "constraints": "PRIMARY KEY(id). UNIQUE(organization_id,job_id). At most one live start (queued, starting or ready) per task. Status vocabulary and transitions are enforced in TypeScript.",
+      "scopedReferences": [
+        {
+          "fields": [
+            "organization_id",
+            "task_id"
+          ],
+          "references": "tasks(organization_id,id)",
+          "nullable": false
+        },
+        {
+          "fields": [
+            "organization_id",
+            "run_id"
+          ],
+          "references": "workflow_runs(organization_id,id)",
+          "nullable": false
+        },
+        {
+          "fields": [
+            "organization_id",
+            "repository_id"
+          ],
+          "references": "repositories(organization_id,id)",
+          "nullable": false
+        },
+        {
+          "fields": [
+            "organization_id",
+            "worker_host_id"
+          ],
+          "references": "worker_hosts(organization_id,id)",
+          "nullable": false
+        },
+        {
+          "fields": [
+            "organization_id",
+            "job_id"
+          ],
+          "references": "jobs(organization_id,id)",
+          "nullable": false
+        }
+      ]
     }
   ]
 }

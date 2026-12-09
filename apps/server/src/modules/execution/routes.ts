@@ -61,7 +61,7 @@ import {
   outputFinalizationRoute,
 } from "./output.ts";
 import { events } from "./events.ts";
-import { workerPreviewRoute } from "./previews.ts";
+import { workerPreviewProgressRoute, workerPreviewRoute } from "./previews.ts";
 import { workerPreviewTunnelRoute } from "./preview-tunnel.ts";
 import { workerHandoffManifestRoute } from "./handoff-manifests.ts";
 import {
@@ -617,6 +617,13 @@ export function createExecutionRoutes(
     workerRouteHandler(
       options,
       (context) => workerPreviewRoute(context, options),
+    ),
+  );
+  app.post(
+    "/v1/worker/attempts/:id/previews/progress",
+    workerRouteHandler(
+      options,
+      (context) => workerPreviewProgressRoute(context, options),
     ),
   );
   app.get(

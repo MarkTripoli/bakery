@@ -24,6 +24,8 @@ import {
   RepositoryBreadcrumbs,
   RepositoryFrame,
 } from "./projects/RepositoryFrame.tsx";
+import { CheckHostsCard } from "./projects/CheckHostsCard.tsx";
+import { parseHostParam } from "./projects/check-hosts-state.ts";
 import { NamesCard } from "./projects/NamesCard.tsx";
 import { ReadinessStep } from "./projects/ReadinessStep.tsx";
 import { useCheckView } from "./projects/use-check-view.ts";
@@ -70,6 +72,8 @@ export function RepositoryPage(
   const address = useSearch({ strict: false }) as {
     check?: string;
     settings?: boolean;
+    hosts?: "allow";
+    host?: string;
   };
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
@@ -436,6 +440,24 @@ export function RepositoryPage(
                 : "projects.repository.setup.footnote") as never,
             )}
           </UI.Text>
+          <CheckHostsCard
+            repository={current}
+            canManage={canManage}
+            allow={address.hosts === "allow"
+              ? { hosts: parseHostParam(address.host) }
+              : null}
+            onAllowHandled={() =>
+              void navigate({
+                to: "/projects/repositories/$repositoryId",
+                params: { repositoryId: current.id },
+                search: {
+                  check: address.check,
+                  settings: address.settings,
+                },
+                replace: true,
+                resetScroll: false,
+              })}
+          />
           <NamesCard repository={current} canManage={canManage} />
           <SupportDetails
             repository={current}
