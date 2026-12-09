@@ -280,7 +280,9 @@ export async function verifyApiToken(
     requestSignal.throwIfAborted();
     throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
   }
-  if ("failure" in outcome) throw failureError(provider, outcome.failure);
+  if ("failure" in outcome) {
+    throw failureError(provider, outcome.failure, outcome.retryAfterSeconds);
+  }
   return {
     providerId: provider.manifest.providerUuid,
     values,
@@ -312,15 +314,14 @@ export function installationKeyOf(
 async function ensureRegistration(
   transaction: PgTransactionClient,
   slug: string,
-  principalId: string,
 ): Promise<string> {
   const inserted = await transaction.query<{ id: string }>(
     `insert into bakery.integration_app_registrations (
-       id, provider, name, client_id, status, registered_by
-     ) values ($1, $2, $2, $3, 'registered', $4)
+       id, provider, name, client_id, status
+     ) values ($1, $2, $2, $3, 'registered')
      on conflict (provider) do nothing
      returning id`,
-    [crypto.randomUUID(), slug, API_TOKEN_CLIENT_ID, principalId],
+    [crypto.randomUUID(), slug, API_TOKEN_CLIENT_ID],
   );
   const created = inserted.rows[0];
   if (created !== undefined) return created.id;
@@ -357,11 +358,7 @@ export async function storeApiTokenInstallation(
     provider,
     verification.values,
   );
-  const registrationId = await ensureRegistration(
-    transaction,
-    slug,
-    input.principalId,
-  );
+  const registrationId = await ensureRegistration(transaction, slug);
   const slots = encodeSecretSlots(
     Object.fromEntries(
       provider.impl.credentials.secretSlots.map((
@@ -787,6 +784,7 @@ export async function replaceApiTokenCredential(
 export function storedOriginOf(
   provider: Provider,
   config: unknown,
+  siteHost: string,
 ): URL | null {
   const field = findOriginField(provider);
   if (field === undefined) return null;
@@ -795,7 +793,7 @@ export function storedOriginOf(
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" ? url : null;
+    return url.protocol === "https:" && url.hostname === siteHost ? url : null;
   } catch {
     return null;
   }

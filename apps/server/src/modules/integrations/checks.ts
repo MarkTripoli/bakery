@@ -86,6 +86,7 @@ type CheckedConnection = {
   installationStatus: string;
   grantedPermissions: unknown;
   config: unknown;
+  externalAccountId: string;
 };
 
 /** The router validated the path; parse it again so no unchecked value is used. */
@@ -115,7 +116,8 @@ async function readCheckedConnection(
        connection.installation_id as "installationId",
        connection.external_authorization_id as "installationExternalId",
        connection.granted_permissions as "grantedPermissions",
-       connection.config, installation.status as "installationStatus"
+       connection.config, connection.external_account_id as "externalAccountId",
+       installation.status as "installationStatus"
        from bakery.integration_connections as connection
        join bakery.integration_installations as installation
          on installation.id = connection.installation_id
@@ -778,7 +780,11 @@ export function createConnectionCheckRunner(
               provider: connection.provider,
               token: credential.token,
               placement: credential.placement,
-              origin: storedOriginOf(provider, connection.config),
+              origin: storedOriginOf(
+                provider,
+                connection.config,
+                connection.externalAccountId,
+              ),
             } satisfies ProviderCheckTarget,
           };
         }

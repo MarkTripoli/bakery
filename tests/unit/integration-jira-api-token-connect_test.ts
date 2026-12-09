@@ -167,6 +167,21 @@ test("each Jira answer maps to one plain reason", async () => {
   );
 });
 
+test("a throttled site's own wait is what the person is told", async () => {
+  let wait: unknown;
+  try {
+    await verify(
+      fakeJira(() =>
+        new Response("{}", { status: 429, headers: { "retry-after": "42" } })
+      ),
+    );
+  } catch (error) {
+    wait = (error as { params: { retryAfterSeconds: number } }).params
+      .retryAfterSeconds;
+  }
+  assertEquals(wait, 42);
+});
+
 test("a rejected token never reaches an error, a log line or the account label", async () => {
   const logged: string[] = [];
   const realError = console.error;

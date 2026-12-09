@@ -496,15 +496,6 @@ function requirePrivateChannelsAllowed(
   }
 }
 
-/**
- * integrationConnections.remove (#68): an Admin removes a connection. It ends
- * as `revoked`, which no update can change; its repository selections are
- * released (selection is exclusive, so another connection may take them) and
- * its reference to an organization secret is dropped. The secret itself is an
- * organization resource and is not deleted here. A token-connected provider's
- * installation loses its sealed credential; the host-owned installation of any
- * other provider is untouched.
- */
 export async function removeConnection(
   context: ActionContext,
 ): Promise<Connection> {

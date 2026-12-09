@@ -114,9 +114,7 @@ export type ConnectedResource = Readonly<{
  * `connect.kind: "api-token"` - core stores and encrypts; the provider only proves it.
  *
  * `probe` is the whole surface on purpose: a provider that could store its own
- * token would need its own encryption, rotation and audit. It receives every field
- * the person filled in, keyed by field id, and a request port bound to the origin
- * from the manifest's `https-origin` field and signed by the credential strategy.
+ * token would need its own encryption, rotation and audit.
  */
 export type ApiTokenProbe = {
   probe(

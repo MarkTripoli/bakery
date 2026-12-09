@@ -138,7 +138,7 @@ export function isApiTokenFailure(value: string): value is ApiTokenFailure {
 /** Either a proven authorization or a reason a person can act on. */
 export type AuthorizationOutcome =
   | VerifiedAuthorization
-  | { failure: string };
+  | { failure: string; retryAfterSeconds?: number };
 
 /**
  * Installation lifecycle events a provider may react to (section 12.2).

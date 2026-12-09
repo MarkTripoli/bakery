@@ -190,7 +190,9 @@ Deno.test("an admin connects a Jira site with an API token, and only the sealed 
     const everything = await o.fixture.pgDatabase.query(
       `select to_jsonb(c)::text as a from bakery.integration_connections c where c.id = $1
        union all select to_jsonb(i)::text from bakery.integration_installations i where i.provider = 'jira'
-       union all select to_jsonb(a)::text from bakery.audit_events a where a.resource_id = $1::text`,
+       union all select to_jsonb(a)::text from bakery.audit_events a where a.resource_id = $1::text
+       union all select to_jsonb(r)::text from bakery.idempotency_records r
+       union all select to_jsonb(d)::text from bakery.domain_events d where d.aggregate_id::text = $1::text`,
       [created.id],
     );
     assertFalse(JSON.stringify(everything.rows).includes(TOKEN));

@@ -95,7 +95,14 @@ const connect: ApiTokenProbe = {
     const host = siteHostOf(fields.site ?? "");
     if (host === null) return { failure: "site_not_found" };
     const outcome = await readMyself(ctx);
-    if ("failure" in outcome) return { failure: outcome.failure };
+    if ("failure" in outcome) {
+      return {
+        failure: outcome.failure,
+        ...(outcome.retryAfterSeconds === undefined
+          ? {}
+          : { retryAfterSeconds: outcome.retryAfterSeconds }),
+      };
+    }
     return {
       installation: {
         externalAuthorizationId: host,
