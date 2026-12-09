@@ -3992,7 +3992,6 @@
   "settings.repositoryRules.history.loadMoreError": "Older versions could not be loaded.",
   "settings.repositoryRules.history.loading": "Loading versions…",
   "repository.rules.breadcrumb.projects": "Repositories",
-  "repository.rules.title": "Rules",
   "repository.rules.viewOrganization": "View organization rules",
   "repository.rules.loading": "Loading rules",
   "repository.rules.loadError": "Rules could not be loaded.",

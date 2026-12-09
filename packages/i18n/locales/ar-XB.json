@@ -2169,7 +2169,6 @@
   "settings.repositoryRules.stale.keepMine.named": "⟪Keep mine for {rule}⟫",
   "settings.repositoryRules.draft.blocked": "⟪Decide {count, plural, one {# rule} other {# rules}} above to review.⟫",
   "settings.repositoryRules.stale.mine": "⟪Yours⟫",
-  "repository.rules.title": "⟪Rules⟫",
   "repository.rules.viewOrganization": "⟪View organization rules⟫",
   "repository.rules.loading": "⟪Loading rules⟫",
   "repository.rules.loadError": "⟪Rules could not be loaded.⟫",

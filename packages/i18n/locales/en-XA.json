@@ -2172,7 +2172,6 @@
   "settings.repositoryRules.stale.keepMine.named": "⟦Ķëëþ ɱïñë ƒôŕ {rule} ŧëšŧ⟧",
   "settings.repositoryRules.draft.blocked": "⟦Ðëçïðë {count, plural, one {# rule} other {# rules}} àƀôṽë ŧô ŕëṽïëŵ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.repositoryRules.stale.mine": "⟦Ÿôûŕš⟧",
-  "repository.rules.title": "⟦Ŕûļëš⟧",
   "repository.rules.viewOrganization": "⟦Ṽïëŵ ôŕĝàñïžàŧïôñ ŕûļëš ŧëšŧ ç⟧",
   "repository.rules.loading": "⟦Ļôàðïñĝ ŕûļëš ŧë⟧",
   "repository.rules.loadError": "⟦Ŕûļëš çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çô⟧",
