@@ -421,7 +421,7 @@ test("binding policy that admits every step reports nothing", async () => {
 test("each failing step of one action reports its own policy code", async () => {
   // quality.check needs no model; the agent allows its registry set only and
   // has no billing. Step 0 adds a denied capability, step 1 adds model.
-  const transaction = await bindingTransaction(["git", "shell", "browser"], {
+  const transaction = await bindingTransaction(["git", "shell"], {
     billing: false,
   });
   const { errors: issues } = await validateWorkflowBindings(

@@ -24,6 +24,7 @@ import {
   type ActiveAssignment,
   canPublishActiveAssignment,
   defaultSleep,
+  isTransientControlPlaneFailure,
   leaseDeadline,
   leaseDeadlineFromAuthoritativeServerTime,
   leaseValid,
@@ -54,6 +55,7 @@ import {
   unwrapFlushAttemptError,
 } from "./supervisor-execution.ts";
 import type { WorkerShutdownIdentity } from "./shutdown-receipt.ts";
+import type { WorkerUpdater } from "./worker-update.ts";
 import type { JobAssignment } from "./types.ts";
 
 export type { Sleep } from "./supervisor-support.ts";
@@ -80,6 +82,7 @@ export class WorkerSupervisor {
   private readonly monitoring: RuntimeMonitoring;
   private executionError: Error | undefined;
   private installationChanged = false;
+  private updateRestart = false;
 
   constructor(options: {
     config: WorkerConfig;
@@ -90,6 +93,7 @@ export class WorkerSupervisor {
     preparedSecretInvoker?: PreparedSecretInvoker;
     skillMaterializer?: Pick<SkillMaterializer, "prepare" | "recover">;
     maintenance?: SupervisorMaintenance;
+    workerUpdate?: WorkerUpdater | null;
     agentDetection?: SupervisorAgentDetection;
     accountFolders?: SupervisorAccountFolders;
     sleep?: Sleep;
@@ -112,7 +116,31 @@ export class WorkerSupervisor {
   }
 
   get restartRequested(): boolean {
-    return this.installationChanged;
+    return this.installationChanged || this.updateRestart;
+  }
+
+  get restartForUpdateRequested(): boolean {
+    return this.updateRestart;
+  }
+
+  isIdleForUpdate(): boolean {
+    const state = this.state;
+    return !state.draining && !state.stopping && state.active.size === 0 &&
+      state.spool.peek() === null && state.maintenance?.busy?.() !== true &&
+      state.maintenance?.claimsClosed() !== true;
+  }
+
+  async beginRestartForUpdate(): Promise<boolean> {
+    return await this.withControlPlane(() => {
+      const idle = this.isIdleForUpdate();
+      if (idle) this.state.draining = true;
+      return Promise.resolve(idle);
+    });
+  }
+
+  restartForUpdate(): void {
+    this.updateRestart = true;
+    void this.drain();
   }
 
   async refreshInventory(): Promise<void> {
@@ -387,7 +415,7 @@ export class WorkerSupervisor {
           }
         } catch (error) {
           if (
-            error instanceof WorkerRequestError && error.retryable &&
+            isTransientControlPlaneFailure(unwrapFlushAttemptError(error)) &&
             !deadlineController.signal.aborted
           ) {
             await state.sleep(

@@ -148,7 +148,7 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
     "quality.check": metadata({
       input: "CheckInput",
       output: "CheckOutput",
-      capabilities: ["git", "shell", "browser"],
+      capabilities: ["git", "shell"],
       cancel: "cooperative_fenced",
       retry: {
         maxAttempts: 2,

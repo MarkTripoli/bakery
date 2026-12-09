@@ -1,16 +1,23 @@
 export const REFERENCE_TYPES = Object.freeze(
-  ["github.issue", "github.pull_request", "github.repository"] as const,
+  [
+    "github.issue",
+    "github.pull_request",
+    "github.repository",
+    "skill",
+  ] as const,
 );
 
 export type ReferenceType = typeof REFERENCE_TYPES[number];
 
+export type GitHubReferenceType = Exclude<ReferenceType, "skill">;
+
 export const MAX_TASK_REFERENCES = 10;
 
 export type ReferenceDeclaration = Readonly<{
-  family: "issue" | "pull_request" | "repository";
-  provider: "github";
+  family: "issue" | "pull_request" | "repository" | "skill";
+  provider: "github" | "bakery";
   noun: string;
-  trigger: "@";
+  trigger: "@" | "/";
 }>;
 
 export const REFERENCE_DECLARATIONS: Readonly<
@@ -34,9 +41,25 @@ export const REFERENCE_DECLARATIONS: Readonly<
     noun: "GitHub repository",
     trigger: "@",
   },
+  skill: {
+    family: "skill",
+    provider: "bakery",
+    noun: "Skill",
+    trigger: "/",
+  },
 });
 
 export type ReferenceTarget = Readonly<{ type: ReferenceType; key: string }>;
+
+export type GitHubReferenceTarget = Readonly<
+  { type: GitHubReferenceType; key: string }
+>;
+
+export function isGitHubReference(
+  target: ReferenceTarget,
+): target is GitHubReferenceTarget {
+  return target.type !== "skill";
+}
 
 export type GitHubReferenceParts = Readonly<{
   fullName: string;
@@ -47,7 +70,11 @@ const OWNER = "[A-Za-z0-9][A-Za-z0-9-]{0,38}";
 const REPOSITORY = "(?!\\.{1,2}(?:[#!]|$))[A-Za-z0-9._-]{1,100}";
 const NUMBER = "[1-9][0-9]{0,8}";
 
-const KEY_PATTERNS: Readonly<Record<ReferenceType, RegExp>> = {
+const UUID =
+  "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const SKILL_KEY = new RegExp(`^(${UUID})@(${UUID})$`);
+
+const KEY_PATTERNS: Readonly<Record<GitHubReferenceType, RegExp>> = {
   "github.issue": new RegExp(`^(${OWNER}/${REPOSITORY})#(${NUMBER})$`),
   "github.pull_request": new RegExp(`^(${OWNER}/${REPOSITORY})!(${NUMBER})$`),
   "github.repository": new RegExp(`^(${OWNER}/${REPOSITORY})$`),
@@ -80,6 +107,7 @@ const GITHUB_PAGES = new Set([
 export function parseReferenceKey(
   target: ReferenceTarget,
 ): GitHubReferenceParts | null {
+  if (!isGitHubReference(target)) return null;
   const found = KEY_PATTERNS[target.type].exec(target.key);
   if (found === null) return null;
   return {
@@ -88,8 +116,25 @@ export function parseReferenceKey(
   };
 }
 
+export function parseSkillReferenceKey(
+  key: string,
+): Readonly<{ skillId: string; versionId: string }> | null {
+  const found = SKILL_KEY.exec(key);
+  if (found === null) return null;
+  return {
+    skillId: found[1].toLowerCase(),
+    versionId: found[2].toLowerCase(),
+  };
+}
+
+export function isReferenceKey(target: ReferenceTarget): boolean {
+  return isGitHubReference(target)
+    ? parseReferenceKey(target) !== null
+    : parseSkillReferenceKey(target.key) !== null;
+}
+
 export function referenceKey(
-  type: ReferenceType,
+  type: GitHubReferenceType,
   fullName: string,
   number: number | null,
 ): string {
@@ -97,7 +142,9 @@ export function referenceKey(
   return `${fullName}${type === "github.issue" ? "#" : "!"}${number}`;
 }
 
-export function matchReferenceUrl(value: string): ReferenceTarget | null {
+export function matchReferenceUrl(
+  value: string,
+): GitHubReferenceTarget | null {
   let url: URL;
   try {
     url = new URL(value.trim());
@@ -133,6 +180,10 @@ export function matchReferenceUrl(value: string): ReferenceTarget | null {
 }
 
 export function referenceHref(target: ReferenceTarget): string | null {
+  if (!isGitHubReference(target)) {
+    const skill = parseSkillReferenceKey(target.key);
+    return skill && `/library/skills/${skill.skillId}`;
+  }
   const parts = parseReferenceKey(target);
   if (parts === null) return null;
   const root = `https://github.com/${parts.fullName}`;
@@ -142,6 +193,7 @@ export function referenceHref(target: ReferenceTarget): string | null {
 }
 
 export function referenceLabel(target: ReferenceTarget): string {
+  if (!isGitHubReference(target)) return "Skill";
   const parts = parseReferenceKey(target);
   if (parts === null || parts.number === null) return target.key;
   return target.type === "github.issue"

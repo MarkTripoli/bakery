@@ -44,7 +44,6 @@ export function StepApprovalPane(
     runId,
     content = false,
     description = null,
-    layout,
     online,
     onClose,
     onDecided,
@@ -53,7 +52,6 @@ export function StepApprovalPane(
     description?: string | null;
     taskId: string;
     runId: string;
-    layout: "rail" | "sheet";
     online: boolean;
     onClose: () => void;
     onDecided: (decision: Decision, announcement: string | null) => void;
@@ -345,7 +343,6 @@ export function StepApprovalPane(
           : null}
         <RunArtifactsLink
           label={t("tasks.stepApproval.seeWrote")}
-          onLeave={layout === "sheet" ? onClose : undefined}
         />
         {open && targeted.kind === "movedBeforeApproval" && (
           <UI.InlineNotice tone="warning">
@@ -501,39 +498,18 @@ export function StepApprovalPane(
       <UI.IconGlyph name="close" />
     </UI.IconButton>
   );
-  if (layout === "sheet") {
-    return (
-      <>
-        <UI.Sheet
-          open
-          onOpenChange={(next) => !next && onClose()}
-          title={title}
-          dismissLabel={t("tasks.stepApproval.close")}
-          data-ui-region="step-approval-sheet"
-        >
-          {body}
-          {footer}
-        </UI.Sheet>
-        {dialog}
-      </>
-    );
-  }
   return (
     <>
-      <UI.SessionPane
-        label={title}
-        layout="sections"
-        header={
-          <>
-            <UI.IconGlyph name="check" />
-            <UI.Text>{title}</UI.Text>
+      <UI.Panel data-ui-region="step-approval-inline">
+        <UI.Stack gap="standard">
+          <UI.Inline variant="between">
+            <UI.Heading level="section">{title}</UI.Heading>
             {closeButton}
-          </>
-        }
-        footer={footer}
-      >
-        {body}
-      </UI.SessionPane>
+          </UI.Inline>
+          {body}
+          {footer}
+        </UI.Stack>
+      </UI.Panel>
       {dialog}
     </>
   );

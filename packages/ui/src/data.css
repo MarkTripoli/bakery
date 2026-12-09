@@ -64,9 +64,12 @@
   background: var(--bg-elevated);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-popover);
   max-inline-size: 24rem;
   padding: var(--space-1-5);
+}
+.ui-menu:not(:where(.bakery-workspace-switcher .ui-menu, .bakery-user-menu
+  .ui-menu)) {
+  box-shadow: var(--shadow-popover);
 }
 .ui-menu a,
 .ui-menu button {
@@ -1158,6 +1161,15 @@
   position: absolute;
   stroke-width: var(--icon-stroke-compact);
 }
+.ui-combobox--filter .ui-combobox__trailing .ui-icon {
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-2);
+  inset-inline-start: auto;
+  translate: 0 -50%;
+}
+.ui-combobox--filter:has(.ui-combobox__trailing) select {
+  padding-inline-end: var(--space-8);
+}
 .ui-combobox--filter select {
   appearance: none;
   background: transparent;
@@ -1386,7 +1398,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Paper O-0 `settings-index-phone` row. */
 .ui-settings-index-row {
   align-items: center;
   border-block-end: var(--border-default) solid var(--border-hairline);
@@ -1423,6 +1434,97 @@
 }
 [dir="rtl"] .ui-settings-index-row__chevron {
   transform: scaleX(-1);
+}
+.ui-settings-index-row[data-variant="tile"] {
+  box-sizing: border-box;
+  gap: var(--space-3-5);
+  min-block-size: calc(var(--size-row) + var(--space-4));
+  padding-block: var(--space-3);
+  padding-inline: var(--space-3-5);
+}
+.ui-settings-index-row[data-variant="tile"]:hover {
+  background: var(--raised);
+}
+.ui-settings-index-row[data-variant="tile"]:last-child {
+  border-block-end: var(--space-0);
+}
+.ui-settings-index-row[data-variant="tile"]:focus-visible {
+  outline-offset: var(--focus-offset-inset);
+}
+.ui-settings-index-row__icon {
+  align-items: center;
+  background: var(--raised);
+  block-size: var(--size-control);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
+  color: var(--subtle);
+  display: flex;
+  flex: none;
+  inline-size: var(--size-control);
+  justify-content: center;
+}
+.ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__body {
+  gap: var(--space-0);
+}
+.ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__title {
+  font: var(--step-weight-medium) var(--step-body) / var(--step-body-leading)
+    var(--font-ui);
+}
+.ui-settings-index-row[data-variant="tile"]
+  .ui-settings-index-row__description {
+  color: var(--subtle);
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
+}
+.ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__chevron {
+  color: var(--faint);
+}
+.ui-settings-index-row__summary {
+  align-items: center;
+  color: var(--subtle);
+  display: flex;
+  flex: none;
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
+  gap: var(--space-2);
+}
+.ui-settings-index-row__summary[data-tone]::before {
+  background: var(--faint);
+  block-size: var(--size-status-dot);
+  border-radius: var(--radius-circle);
+  content: "";
+  flex: none;
+  inline-size: var(--size-status-dot);
+}
+.ui-settings-index-row__summary[data-tone="ok"]::before {
+  background: var(--status-green);
+}
+.ui-settings-index-row__summary[data-tone="warn"] {
+  color: var(--status-amber);
+}
+.ui-settings-index-row__summary[data-tone="warn"]::before {
+  background: var(--orange);
+}
+@media (max-width: 743px) {
+  .ui-settings-index-row[data-variant="tile"] {
+    display: grid;
+    grid-template-columns: auto minmax(var(--space-0), 1fr) auto;
+    row-gap: var(--space-1);
+  }
+  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__icon {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__body {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__summary {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__chevron {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
 }
 
 /* Paper O-0 Appearance `Preview`: a sample Work card, decorative only. */

@@ -108,7 +108,7 @@ for (
     test("installation audit log lists events newest first and loads older pages", async ({ page }) => {
       const seen = await installationAuditFixture(page);
       await page.goto("/installation/audit");
-      await expect(page.getByRole("heading", { name: "Audit log" }).first())
+      await expect(page.getByRole("heading", { name: "Activity log" }).first())
         .toBeVisible();
       // "Load older events" is an outline button at its own width, and a time stays on one line.
       const more = page.getByRole("button", { name: "Load older events" });
@@ -516,7 +516,7 @@ test.describe("organization audit log", () => {
     state.failing = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Audit log", level: 1 }))
+    await expect(page.getByRole("heading", { name: "Activity log", level: 1 }))
       .toBeFocused();
   });
 

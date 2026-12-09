@@ -38,7 +38,7 @@ async function signIn(page: Page): Promise<void> {
     await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   });
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/tasks/new");
 }
 
 const createButton = (page: Page) =>
@@ -194,7 +194,7 @@ test.describe("installation integrations against the real API", () => {
   test("an administrator sees Create and no credentials; the callback with an unknown state is a recoverable error", async ({ page }) => {
     await signIn(page);
     await page.goto(PAGE_PATH);
-    await expect(page.getByRole("heading", { level: 1, name: "Integrations" }))
+    await expect(page.getByRole("heading", { level: 1, name: "Connections" }))
       .toBeVisible();
     await expect(page.getByText("No GitHub App registered")).toBeVisible();
     await expect(createButton(page)).toBeEnabled();
@@ -346,7 +346,7 @@ test.describe("installation integrations against the real API", () => {
       await memberPage.goto(PAGE_PATH);
       await expect(
         memberPage.getByText(
-          "Only installation administrators can view or change integrations.",
+          "Only installation administrators can view or change connections.",
         ).first(),
       ).toBeVisible();
       await expect(createButton(memberPage)).toHaveCount(0);

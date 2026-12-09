@@ -195,9 +195,29 @@ test("worker client marks serverProblem only on protocol-valid problem responses
       clientFor(() => Response.json({ code: "UPSTREAM" }, { status: 503 }))
         .claim(claimInput()),
     WorkerRequestError,
-    "WORKER_PROTOCOL_UNSUPPORTED",
+    "WORKER_HTTP_503",
   );
+  assertEquals(headerless.retryable, true);
   assertEquals(headerless.serverProblem, false);
+
+  for (
+    const respond of [
+      () => Response.json({ code: "UPSTREAM" }, { status: 404 }),
+      () => Response.json({}, { status: 200 }),
+      () =>
+        Response.json({}, {
+          status: 503,
+          headers: { "X-Bakery-Worker-Protocol-Version": "1" },
+        }),
+    ]
+  ) {
+    const mismatch = await assertRejects(
+      () => clientFor(respond).claim(claimInput()),
+      WorkerRequestError,
+      "WORKER_PROTOCOL_UNSUPPORTED",
+    );
+    assertEquals(mismatch.retryable, false);
+  }
 
   const statusInvalid = await assertRejects(
     () =>

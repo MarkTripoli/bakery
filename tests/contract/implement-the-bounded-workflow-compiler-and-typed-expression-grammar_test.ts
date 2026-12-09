@@ -285,7 +285,7 @@ steps:
 `;
 
 const PINNED_BASE_DIGEST =
-  "3471a8608668df602d6515673d0a71a424c27a74b4e96b6d174a300974c612dd";
+  "1232c21455a63dfdfdf1ac978aea72f1af2ee3add84e512e3885b1d371c0d432";
 
 async function digestOf(definition: unknown): Promise<string> {
   const result = await compileWorkflowDocument(
@@ -575,11 +575,9 @@ Deno.test("the doc 06 specimen compiles against the design catalog", async () =>
   });
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
   assertEquals(result.diagnostics, []);
-  // Compiler version 2; at version 1 this specimen hashed to 4970b2af…, and the
-  // version is the only difference.
   assertEquals(
     result.digest,
-    "47cc133bd335b1190d758de7fb386efcd2ffde022517fd7e29c88c8f47189e35",
+    "2c9ae6b6fd75c58d84f31c44ba0debe2bed2268f756df8ea5845ea7db04fde17",
   );
 });
 

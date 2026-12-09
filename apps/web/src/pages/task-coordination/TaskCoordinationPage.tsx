@@ -17,7 +17,6 @@ import { useLiveEvents } from "../../api/use-live-events.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
-import { NotificationBellControl } from "../../notifications/NotificationBellControl.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { commandFailure } from "../task-conversation/model.ts";
@@ -512,22 +511,17 @@ export function TaskCoordinationPage(
                 {t("tasks.coordination.back")}
               </UI.Link>
             }
-            actions={
-              <>
-                {plan && cancelable(plan) && phase === "idle"
-                  ? (
-                    <UI.Button
-                      variant="destructive-quiet"
-                      disabled={!online}
-                      onClick={() => setPhase("confirming")}
-                    >
-                      {t("tasks.coordination.cancel.action")}
-                    </UI.Button>
-                  )
-                  : null}
-                <NotificationBellControl />
-              </>
-            }
+            actions={plan && cancelable(plan) && phase === "idle"
+              ? (
+                <UI.Button
+                  variant="destructive-quiet"
+                  disabled={!online}
+                  onClick={() => setPhase("confirming")}
+                >
+                  {t("tasks.coordination.cancel.action")}
+                </UI.Button>
+              )
+              : undefined}
           />
         )}
         {plan

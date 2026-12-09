@@ -6292,6 +6292,40 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/build/manifest.json",
+      "action": "worker.buildManifest",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerBuildManifestBytes",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read; public, cacheable (max-age 60) with an ETag; If-None-Match answers 304; 404 worker_build_unavailable when this server has no worker build",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/build/bakery-worker",
+      "action": "worker.buildFile",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerBuildFileBytes",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read; public, cacheable (max-age 60) with an ETag; If-None-Match answers 304; 404 worker_build_unavailable when this server has no worker build",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/link-code-inspection",
       "action": "worker.inspectLinkCode",

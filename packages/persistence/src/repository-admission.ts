@@ -126,6 +126,55 @@ async function stepNotesMatchDeliveries(
     canonical(delivered.rows.map((row) => row.body));
 }
 
+export type TaskSkillPin = Readonly<
+  { versionId: string; digest: string; replaces: readonly string[] }
+>;
+
+const TASK_SKILL_ACTIONS: ReadonlySet<string> = new Set([
+  "agent.freeform",
+  "harness.implement",
+  "harness.repair",
+  "rpi.design",
+  "rpi.plan",
+  "rpi.research",
+]);
+
+function taskSkillPinsOf(value: unknown): readonly TaskSkillPin[] {
+  if (value === undefined) return [];
+  const isVersionId = (id: unknown) =>
+    typeof id === "string" && SKILL_VERSION_ID_PATTERN.test(id);
+  const isPin = (entry: unknown) => {
+    const pin = entry as Partial<TaskSkillPin> | null;
+    return pin !== null && typeof pin === "object" &&
+      Object.keys(pin).sort().join(",") === "digest,replaces,versionId" &&
+      isVersionId(pin.versionId) && typeof pin.digest === "string" &&
+      DIGEST_PATTERN.test(pin.digest) && Array.isArray(pin.replaces) &&
+      pin.replaces.every(isVersionId);
+  };
+  if (!Array.isArray(value) || !value.every(isPin)) {
+    throw new Error("TASK_SKILL_PINS_INVALID");
+  }
+  return value as TaskSkillPin[];
+}
+
+export function stepSkillPins(
+  action: string,
+  agentPins: readonly Readonly<{ versionId: string; digest: string }>[],
+  runSnapshot: unknown,
+): readonly Readonly<{ versionId: string; digest: string }>[] {
+  const pins = taskSkillPinsOf(
+    (runSnapshot as { taskSkills?: unknown } | null)?.taskSkills,
+  );
+  if (pins.length === 0 || !TASK_SKILL_ACTIONS.has(action)) return agentPins;
+  const replaced = new Set(
+    pins.flatMap((pin) => [pin.versionId, ...pin.replaces]),
+  );
+  return [
+    ...agentPins.filter((pin) => !replaced.has(pin.versionId)),
+    ...pins.map(({ versionId, digest }) => ({ versionId, digest })),
+  ];
+}
+
 function canonical(
   value: unknown,
   omitRootKeys: readonly string[] = [],
@@ -1623,13 +1672,25 @@ export function withRunPlacement(
       params: { reason: "placement_platform_conflict" },
     });
   }
+  if (
+    added.workerHostId !== undefined &&
+    requirements.workerHostId !== undefined &&
+    added.workerHostId !== requirements.workerHostId
+  ) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "placement_machine_conflict" },
+    });
+  }
   const platform = requirements.platform ?? added.platform;
+  const workerHostId = requirements.workerHostId ?? added.workerHostId;
   return RepositoryExecutionRequirementsSchema.parse({
     ...requirements,
     capabilities: [
       ...new Set([...requirements.capabilities, ...added.capabilities]),
     ],
     ...(platform === undefined ? {} : { platform }),
+    ...(workerHostId === undefined ? {} : { workerHostId }),
   });
 }
 
@@ -1749,7 +1810,9 @@ export async function admitRepositoryExecutionJob(
   organizationId: string,
   jobId: string,
   options: { enqueue?: boolean } = {},
-): Promise<{ capabilities: string[]; platform?: string }> {
+): Promise<
+  { capabilities: string[]; platform?: string; workerHostId?: string }
+> {
   const result = await transaction.query<{
     run_id: string;
     requested_by: string | null;
@@ -1885,7 +1948,11 @@ export async function admitRepositoryExecutionJob(
       jobConfig: row.agent_config,
       frozenConfig: frozenAgent?.config ?? {},
     }) ||
-    canonical(row.skill_refs) !== canonical(frozenAgent?.skillRefs ?? []) ||
+    canonical(row.skill_refs) !== canonical(stepSkillPins(
+        row.action,
+        frozenAgent?.skillRefs ?? [],
+        row.snapshot,
+      )) ||
     (frozenAgent !== null &&
       await digest(frozenAgent.config) !== frozenAgent.digest)
   ) unavailable();
@@ -2011,5 +2078,8 @@ export async function admitRepositoryExecutionJob(
     ...((requirements.platform ?? persisted.data.platform) === undefined
       ? {}
       : { platform: requirements.platform ?? persisted.data.platform }),
+    ...(persisted.data.workerHostId === undefined
+      ? {}
+      : { workerHostId: persisted.data.workerHostId }),
   };
 }

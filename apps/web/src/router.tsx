@@ -713,8 +713,14 @@ export const routeCoverage = [
     ],
   },
   {
-    id: "status",
+    id: "home",
     path: "/",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
+    id: "status",
+    path: "/status",
     classification: "production",
     states: [
       "loading",
@@ -2137,9 +2143,18 @@ const machineModelNewRoute = createRoute({
   ),
   errorComponent: ProtectedRouteError,
 });
-const statusRoute = createRoute({
+const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  beforeLoad: ({ context, location }) => {
+    requireSession(context.session, location);
+    throw redirect({ to: "/tasks/new" });
+  },
+  errorComponent: ProtectedRouteError,
+});
+const statusRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/status",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: HealthPage,
@@ -2149,13 +2164,8 @@ const statusRoute = createRoute({
 const settingsIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
-  beforeLoad: ({ context, location }) => {
-    requireSession(context.session, location);
-    // Phones get the section index; wider screens land on Profile.
-    if (!globalThis.matchMedia?.("(max-width: 743px)").matches) {
-      throw redirect({ to: "/settings/profile" });
-    }
-  },
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
   component: () => <SettingsIndexPage />,
   errorComponent: ProtectedRouteError,
 });
@@ -3516,6 +3526,7 @@ const routeTree = rootRoute.addChildren([
   machineWorkRoute,
   machineModelsRoute,
   machineModelNewRoute,
+  homeRoute,
   statusRoute,
   settingsIndexRoute,
   profileRoute,

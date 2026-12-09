@@ -56,6 +56,7 @@ test("a call with no command, a relative path or a bad name is a usage error", (
   assertEquals(launch([]).code, 64);
   assertEquals(launch(["--exec", CAT, "--", "cat"]).code, 64);
   assertEquals(launch(["--exec", "cat", "--", CAT]).code, 64);
+  assertEquals(launch(["--bwrap", "bwrap", "--exec", CAT, "--", CAT]).code, 64);
   assertEquals(launch(["--exec", CAT, "--env", "1BAD", "--", CAT]).code, 64);
   assertEquals(launch(["--ro-root", "--exec", CAT, "--", CAT]).code, 64);
   assertEquals(launch(["--exec", CAT, "--hide", "/home", "--", CAT]).code, 64);

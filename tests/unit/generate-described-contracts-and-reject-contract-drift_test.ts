@@ -883,23 +883,18 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "761d7e8a171961964b8505ae5673bc183ca50eb0",
+    "41a9dcb61b7a01ed00fa58b8f4d1a4f17c4c2b67",
   ];
-  const spendOptInOn008aBase = "008a5f9a77321def1ea1610491f035e6c102c917";
-  const spendOptInOn008aDigest =
-    "sha256:7ec00b167bc6030788ec3bf98cf99ca593a5fa74b92b7330ee79ac2640f71734";
-  const spendOptInOn44a7Base = "44a7f0256ffed488ea81f3701a24c1e71bb9b3d5";
-  const spendOptInOn44a7Digest =
-    "sha256:576774a91ce63faf4de91b92576b11de021feb5db6399ee11d71109bcac4ae25";
-  const instructionsOn3c49Base = "3c4984173c9c749e2f05d059b25660d31d6775d4";
-  const instructionsOn3c49Digest =
+  const skillReferencesOn761dBase = "761d7e8a171961964b8505ae5673bc183ca50eb0";
+  const skillReferencesOn761dDigest =
+    "sha256:273304aa2d932d8d367c6a20e4643794afcf2ed65432564f514d20baf1665e42";
+  const codingInstructionsOn3c49Base =
+    "3c4984173c9c749e2f05d059b25660d31d6775d4";
+  const codingInstructionsOn3c49Digest =
     "sha256:c5ebc6c6b6b641537cb68d658b5b078605d149de34978e62a09a098a00f301ac";
   const stepRetryOn7aa2Base = "7aa2012c174d83fdfe52b800dd94293d7125229c";
   const stepRetryOn7aa2Digest =
     "sha256:f24a1ee7194a2bcd0e16bd1809d640a65e61d4a47584e562c1d18192cd1911ee";
-  const spendOptInOnBa31Base = "ba31ae80acf69fded6ab321a0b53053e11ceac7d";
-  const spendOptInOnBa31Digest =
-    "sha256:2767ef30976964ba3481759bd36adcc79e52ba2686f89657de34e291591c7b82";
   const stepRetryOn8f98Base = "8f98b5e1846edf6d01661d235e6c1f486725aede";
   const stepRetryOn8f98Digest =
     "sha256:d722b53560bb5b479724d123e0cdabdc0d177cc5c90539b437a58493e00c79f6";
@@ -1093,7 +1088,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:497c4cbe3c5eee764566ebe95afe78775f55a2bdafa51c3ed80758ee976cecbc";
+    "sha256:0f4e34d7d46de1d53d7f8e94718eaf9c0dda0884d62b8867da449921379d70eb";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1541,10 +1536,8 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    spendOptInOn008a,
-    spendOptInOnBa31,
-    spendOptInOn44a7,
-    instructionsOn3c49,
+    skillReferencesOn761d,
+    codingInstructionsOn3c49,
     stepRetryOn7aa2,
     stepRetryOn8f98,
     pullRequestStepOn9a0c,
@@ -1615,10 +1608,8 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
-      spendOptInOn008a,
-      spendOptInOnBa31,
-      spendOptInOn44a7,
-      instructionsOn3c49,
+      skillReferencesOn761d,
+      codingInstructionsOn3c49,
       stepRetryOn7aa2,
       stepRetryOn8f98,
       pullRequestStepOn9a0c,
@@ -1692,10 +1683,8 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[spendOptInOn008aBase], spendOptInOn008aDigest],
-      [[spendOptInOnBa31Base], spendOptInOnBa31Digest],
-      [[spendOptInOn44a7Base], spendOptInOn44a7Digest],
-      [[instructionsOn3c49Base], instructionsOn3c49Digest],
+      [[skillReferencesOn761dBase], skillReferencesOn761dDigest],
+      [[codingInstructionsOn3c49Base], codingInstructionsOn3c49Digest],
       [[stepRetryOn7aa2Base], stepRetryOn7aa2Digest],
       [[stepRetryOn8f98Base], stepRetryOn8f98Digest],
       [[pullRequestStepOn9a0cBase], pullRequestStepOn9a0cDigest],

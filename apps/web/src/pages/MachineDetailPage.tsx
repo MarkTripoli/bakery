@@ -37,7 +37,8 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { settingsCrumb } from "../shell/settings-crumb.tsx";
+import { MACHINES_HOME } from "../shell/breadcrumb-paths.ts";
 import { formatMachineDate } from "./MachinesPage.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
@@ -88,6 +89,7 @@ import {
 } from "./machine-state.ts";
 import { installState } from "./machine-wizard.ts";
 import { hasSetupSteps, processorLabel } from "./machine-systems.ts";
+import { workerVersionDescription } from "./machine-worker-version.ts";
 import { isUuid } from "@bakery/contracts/contracts";
 import { LoadFailed, useOffline } from "../shell/offline-read.tsx";
 
@@ -554,10 +556,7 @@ export function MachineDetailPage(
         <UI.Breadcrumbs
           aria-label={message(translate, "shell.navigation.breadcrumb")}
           items={[
-            {
-              href: WORK_HOME,
-              label: message(translate, "shell.navigation.workspace"),
-            },
+            settingsCrumb(message(translate, "shell.states.settingsTitle")),
             {
               href: MACHINES_HOME,
               label: message(translate, "shell.navigation.machines"),
@@ -957,6 +956,16 @@ export function MachineDetailPage(
                                   "machines.about.slots",
                                 )}
                                 description={String(workerData.slots)}
+                              />
+                              <UI.DescriptionItem
+                                title={message(
+                                  translate,
+                                  "machines.about.worker",
+                                )}
+                                description={workerVersionDescription(
+                                  workerData,
+                                  translate,
+                                )}
                               />
                             </UI.DescriptionList>
                           </UI.SettingsSection>

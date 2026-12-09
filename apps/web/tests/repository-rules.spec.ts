@@ -535,7 +535,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     });
     await page.goto(RULES_PATH);
     const state = page.getByTestId("no-access");
-    await expect(state).toContainText("You don’t have access to Projects");
+    await expect(state).toContainText("You don’t have access to Repositories");
     await expect(state).toContainText(
       "Your role in this organization doesn’t include it. Ask an organization administrator if you need it.",
     );
@@ -564,7 +564,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       "This repository was not found, or you do not have access to its rules.",
     );
     await expect(page.getByTestId("repository-rules-summary")).toHaveCount(0);
-    await banner.getByRole("link", { name: "Back to projects" }).click();
+    await banner.getByRole("link", { name: "Back to repositories" }).click();
     await expect(page).toHaveURL(/\/projects$/);
   });
 

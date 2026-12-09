@@ -75,7 +75,7 @@ async function openAccess(
       await page.getByRole("link", { name: "Profile", exact: true }).click();
       await expect(page).toHaveURL("/settings/profile");
     }
-    await page.getByRole("link", { name: "Members & access", exact: true })
+    await page.getByRole("link", { name: "People", exact: true })
       .click();
     await expect(page).toHaveURL(ACCESS_PATH);
   };
@@ -191,7 +191,7 @@ async function signIn(page: Page): Promise<void> {
     await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   });
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/tasks/new");
 }
 
 /** Body with request-scoped ids removed and known resource ids masked. */
@@ -221,17 +221,23 @@ async function selectOrganization(page: Page, name: string): Promise<void> {
   const switcher = page.locator('[data-ui-component="workspaceSwitcher"]');
   if (await switcher.isVisible()) {
     await switcher.locator("button[aria-expanded]").click();
-    await page.getByRole("navigation", { name: "Switch organization" })
-      .getByRole("button", { name: "Switch organization", exact: true })
-      .click();
-    await expect(page).toHaveURL("/organizations");
-  } else {
-    await page.goto("/organizations");
+    const option = page.getByRole("navigation", { name: "Switch organization" })
+      .getByRole("button", { name });
+    if (await option.getAttribute("aria-pressed") === "true") {
+      await page.keyboard.press("Escape");
+      await page.getByRole("link", { name: "Tasks", exact: true }).first()
+        .click();
+    } else {
+      await option.click();
+    }
+    await expect(page).toHaveURL(/\/(tasks(\/new)?)?$/);
+    return;
   }
+  await page.goto("/organizations");
   await expect(page.getByTestId("organizations-list")).toBeVisible();
   await page.getByTestId("organizations-list").getByText(name, { exact: true })
     .click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/tasks/new");
 }
 
 async function typeIntoFocusedSelect(
@@ -683,7 +689,7 @@ test.describe("organization access against the real API", () => {
           await expect(page.getByTestId("invitation-accepted")).toBeVisible();
           guestJoined = true;
           await page.getByTestId("invitation-open-organization").click();
-          await expect(page).toHaveURL("/");
+          await expect(page).toHaveURL("/tasks/new");
         });
         const guestActor = guest as unknown as Actor;
         const guestPage = guestActor.page;

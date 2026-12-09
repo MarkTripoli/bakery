@@ -160,6 +160,8 @@ export const MachineImplementedAction = Object.freeze(
     WorkerAgentsUpdate: "workerAgents.update",
     WorkersRepairEnrollment: "workers.repairEnrollment",
     WorkerLinkPackage: "worker.linkPackage",
+    WorkerBuildManifest: "worker.buildManifest",
+    WorkerBuildFile: "worker.buildFile",
     WorkerInspectLinkCode: "worker.inspectLinkCode",
     WorkerCreateLinkRequest: "worker.createLinkRequest",
     WorkerPollLinkRequest: "worker.pollLinkRequest",

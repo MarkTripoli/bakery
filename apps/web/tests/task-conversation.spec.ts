@@ -2235,32 +2235,6 @@ test.describe("route states", () => {
   });
 });
 
-test("the phone header carries the notifications bell", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page);
-  await expect(
-    page.locator('[data-ui-region="task-conversation"]').getByRole("button", {
-      name: /^Notifications/,
-    }),
-  ).toBeVisible();
-  await page.mouse.move(200, 800);
-  await still(page, "phone-header-bell-conversation");
-});
-
-test("the wide header keeps the bell in the shell bar only", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page);
-  await expect(page.getByRole("button", { name: /^Notifications/ }))
-    .toHaveCount(
-      1,
-    );
-  await expect(
-    page.locator('[data-ui-region="task-conversation"]').getByRole("button", {
-      name: /^Notifications/,
-    }),
-  ).toHaveCount(0);
-});
-
 for (const locale of ["en-XA", "ar-XB"]) {
   test(`conversation reflows at 320px in ${locale}`, async ({ page }) => {
     await page.addInitScript((value) => {
@@ -2689,15 +2663,15 @@ test("Plan first creates the task with a human-approved plan stage and starts no
   await page.getByRole("combobox", { name: /^Repository/ }).selectOption(
     repositoryId,
   );
-  await page.getByRole("textbox", { name: /^Title/ }).fill("Plan this");
-  await page.getByRole("textbox", { name: /^Description/ }).fill("Describe it");
-  await page.getByRole("checkbox", { name: "Plan first" }).check({
-    force: true,
-  });
-  await expect(page.getByRole("radio", { name: /Fixed coding/ })).toHaveCount(
+  await page.getByRole("textbox", { name: "What should the agent do?" }).fill(
+    "Plan this\n\nDescribe it",
+  );
+  await page.getByText("More options").click();
+  await page.getByRole("switch", { name: "Ask for a plan first" }).check();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Create task and plan" }).click();
+  await page.getByRole("button", { name: "Start task", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(created).toHaveLength(1);
   expect(created[0].body).toMatchObject({
@@ -2975,17 +2949,15 @@ test.describe("participants and live updates", () => {
   });
 });
 
-test("the trail leads back to Workspace and Work and names the task as the current page", async ({ page, isMobile }) => {
+test("the trail leads back to Tasks and names the task as the current page", async ({ page, isMobile }) => {
   // The trail is in the top bar; a phone shows the page title there instead.
   test.skip(isMobile, "the top bar shows no trail on a phone");
   await open(page);
   const trail = page.getByRole("navigation", { name: "Breadcrumb" });
   const links = trail.getByRole("link");
-  await expect(links).toHaveCount(2);
-  await expect(links.first()).toHaveText("Workspace");
-  await expect(links.nth(1)).toContainText("Work");
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toContainText("Tasks");
   await expect(links.first()).toHaveAttribute("href", "/tasks");
-  await expect(links.nth(1)).toHaveAttribute("href", "/tasks");
   // The task's title, not its raw id, is the current page.
   const current = trail.locator("[aria-current=page]");
   await expect(current).toHaveCount(1);

@@ -355,7 +355,7 @@ export function TaskStartRun(
               : { description: words.description }),
           };
         })}
-        label={labels.preset}
+        label={labels.workflow}
         onChange={choose}
         placeholder={t("tasks.startRun.choose")}
         value={presetId}

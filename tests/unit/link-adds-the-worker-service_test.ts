@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { systemServiceRunner } from "../../packages/worker-bootstrap/src/process-main.ts";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
+  BUILD_TRUST_MISSING_EXIT,
   BWRAP_MISSING_EXIT,
   LINK_LINUX_ROOT,
   linkServiceSpec,
@@ -22,6 +23,13 @@ import { LinkStepFailed } from "../../packages/worker-bootstrap/src/link.ts";
 import type { PairingBinding } from "../../packages/worker-bootstrap/src/pairing.ts";
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../packages/contracts/src/native-runtime-tools.ts";
 import { GIT_EXECUTABLE } from "../../apps/worker/src/git-executable.ts";
+import {
+  ROOT_SETUP_PATH,
+  workerBwrapProfile,
+  workerBwrapRemoveScript,
+  workerBwrapService,
+  workerBwrapWatch,
+} from "../../packages/worker-bootstrap/src/service-bwrap.ts";
 
 const BINDING: PairingBinding = {
   version: 1,
@@ -135,6 +143,46 @@ test("the Linux service is one sudo script: account, root, worker, settings, uni
   );
 });
 
+test("the script writes the worker's Bubblewrap profile and refresh units for its own account", () => {
+  const script = linuxLinkScript(BINDING, SOURCE, NODE);
+  for (
+    const text of [
+      workerBwrapProfile(),
+      workerBwrapService("bakery-worker"),
+      workerBwrapWatch(),
+      workerBwrapRemoveScript(),
+    ]
+  ) assert(script.includes(text), text);
+  assert(
+    workerBwrapService("bakery-worker").includes(
+      "-m 0750 -o root -g bakery-worker /usr/bin/bwrap",
+    ),
+  );
+});
+
+test("the script records the level of the root step, owned by root after the chown", () => {
+  const lines = linuxLinkScript(BINDING, SOURCE, NODE).split("\n");
+  const chown = lines.findIndex((line) => line.startsWith("chown -R"));
+  const record = lines.findIndex((line) =>
+    line.startsWith(
+      `install -m 0644 -o root -g root /dev/stdin '${ROOT_SETUP_PATH}'`,
+    )
+  );
+  assert(record > chown && chown > 0);
+  assertEquals(lines[record + 1], '{"level":1}');
+});
+
+test("the CI runners are provisioned with the same profile and refresh units", async () => {
+  const files = new URL("../../scripts/ops/ci-runner/files/", import.meta.url);
+  const read = (name: string) => readFile(new URL(name, files), "utf8");
+  assertEquals(await read("bakery-worker-bwrap"), workerBwrapProfile());
+  assertEquals(
+    await read("bakery-worker-bwrap.service"),
+    workerBwrapService("ci-runner"),
+  );
+  assertEquals(await read("bakery-worker-bwrap.path"), workerBwrapWatch());
+});
+
 test("rerunning the script keeps the worker's registration", () => {
   const script = linuxLinkScript(BINDING, SOURCE, NODE);
   assert(!script.includes("registration.json"));
@@ -163,6 +211,35 @@ test("a link names no coding agent, with or without an agent in its capabilities
       "/var/lib/bakery-worker/workspace",
     );
   }
+});
+
+test("a link from a server build sends the pin guard and explains a missing pin", async () => {
+  const host = {
+    target: "linux" as const,
+    root: SOURCE,
+    home: "/home/ana",
+    uid: 1000,
+    username: "ana",
+    node: NODE,
+    serverBuild: true,
+  };
+  const refused = fakeRunner([BUILD_TRUST_MISSING_EXIT]);
+  const error = await assertRejects(
+    () => startLinkedService(BINDING, host, refused.runner),
+    LinkStepFailed,
+  );
+  assert(
+    refused.runs[0]![3]!.includes(`|| exit ${BUILD_TRUST_MISSING_EXIT}`),
+  );
+  assert(error.message.includes("signing key was not saved"), error.message);
+  assert(error.message.includes("The service was left as it was."));
+  const plain = fakeRunner();
+  await startLinkedService(
+    BINDING,
+    { ...host, serverBuild: false },
+    plain.runner,
+  );
+  assert(!plain.runs[0]![3]!.includes(`|| exit ${BUILD_TRUST_MISSING_EXIT}`));
 });
 
 test("on Linux, link runs the script once under sudo and stops on a failure", async () => {

@@ -26,7 +26,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { pickFiles } from "./library/pick-files.ts";
 import {
@@ -1324,7 +1323,6 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
       <UI.Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
-          { href: WORK_HOME, label: translate("shell.navigation.workspace") },
           { href: "/library?tab=skills", label: translate("library.title") },
           {
             href: `/library/skills/${skillId}`,

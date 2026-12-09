@@ -20,7 +20,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ISSUES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { ISSUES_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { presetOfPolicy } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
@@ -690,10 +690,6 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         <UI.Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
-            {
-              href: WORK_HOME,
-              label: translate("shell.navigation.workspace"),
-            },
             {
               href: ISSUES_HOME,
               label: translate("shell.navigation.issues"),

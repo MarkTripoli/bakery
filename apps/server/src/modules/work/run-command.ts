@@ -30,8 +30,12 @@ import {
   type FrozenActionBinding,
   spendLimitsEnforced,
 } from "@bakery/persistence";
-import type { ReviewLoopLimits } from "@bakery/persistence/repository-admission";
+import type {
+  ReviewLoopLimits,
+  TaskSkillPin,
+} from "@bakery/persistence/repository-admission";
 import { planReviewLoopLimits } from "../review-loop/limits.ts";
+import { taskSkillPins } from "./skill-references.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { assertStepSkillsAllowed } from "../catalog/skill-use-grants.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
@@ -333,6 +337,7 @@ type RunSnapshot = {
   filesWorkspaces?: FilesWorkspaces;
   filesWriters?: Readonly<Record<string, string>>;
   attachmentVersionIds?: readonly string[];
+  taskSkills?: readonly TaskSkillPin[];
   /**
    * The workspaces the run's steps declare, derived once at admission (O23).
    * `required: false` is a run that mounts no repository.
@@ -1031,14 +1036,37 @@ async function taskGatesChoice(
     effectiveApprovalPolicy(task.approval_policy).gates;
 }
 
+async function resolveRunPlacement(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workerHostId: string | undefined,
+  placement: RunPlacement | undefined,
+): Promise<RunPlacement | Record<string, never>> {
+  if (workerHostId === undefined) {
+    return placement === undefined ? {} : RunPlacementSchema.parse(placement);
+  }
+  const machine = await transaction.query<{ id: string }>(
+    `select id from bakery.worker_hosts
+      where organization_id = $1 and id = $2
+        and archived_at is null and status <> 'revoked'`,
+    [organizationId, workerHostId],
+  );
+  if (machine.rows.length === 0) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "machine_unavailable" },
+    });
+  }
+  const base = RunPlacementSchema.parse(placement ?? {});
+  return {
+    ...base,
+    requirements: { ...base.requirements, workerHostId },
+  };
+}
+
 export async function createRunCommand(
   context: ActionContext,
   input: RunCreateInput,
-  /**
-   * Server-side only: where the run's work may execute (chapter 25 section 8).
-   * No public field carries it yet, so a caller that knows a constraint passes
-   * it here and every other run records the empty one.
-   */
   options: {
     placement?: RunPlacement;
     storageConnections?: StorageConnectionDeps;
@@ -1312,6 +1340,7 @@ export async function createRunCommand(
           task.repository_id,
         )
         : profile.config.agentBindings,
+      agentId: input.agentId,
     },
   );
   const attachments = withTargetFirst(
@@ -1519,6 +1548,16 @@ export async function createRunCommand(
     ...(attachments.length === 0 ? {} : {
       attachmentVersionIds: attachments.map((item) => item.versionId),
     }),
+    ...(references.skills.length === 0 ? {} : {
+      taskSkills: await taskSkillPins(
+        transaction,
+        organizationId,
+        references.skills,
+        Object.values(planAdmission.agents).flatMap((agent) =>
+          agent.skillRefs.map((pin) => pin.versionId)
+        ),
+      ),
+    }),
     ...(folders.size === 0 ? {} : {
       filesWorkspaces,
       filesWriters: filesWritersOf(
@@ -1573,11 +1612,13 @@ export async function createRunCommand(
       profile?.observationDigest ?? null,
       profile?.baseSha ?? null,
       input.environment ?? "live",
-      // An ordinary run records the empty placement, `{}`: no constraint.
       JSON.stringify(
-        options.placement === undefined
-          ? {}
-          : RunPlacementSchema.parse(options.placement),
+        await resolveRunPlacement(
+          transaction,
+          organizationId,
+          input.workerHostId,
+          options.placement,
+        ),
       ),
     ],
   );

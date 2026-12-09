@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -145,6 +146,70 @@ test("a bwrap that fails its trial run is refused with 70 before the command run
       assertStringIncludes(run.err, "trial run failed");
     }
     assertEquals(existsSync(marker), false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("a failed trial run names the host restriction only when a bare user namespace fails too", () => {
+  const directory = scratch();
+  try {
+    const restriction = join(directory, "restriction");
+    writeFileSync(restriction, "1\n");
+    const run = (name: string, body: string) => {
+      const fake = join(directory, name);
+      writeFileSync(fake, `#!/bin/sh\n${body}\n`);
+      chmodSync(fake, 0o700);
+      const script = launcherCopy(directory, {
+        BWRAP: fake,
+        RESTRICTION: restriction,
+      });
+      return launch(["--ro-root", "--", SH, "-c", "exit 0"], { script });
+    };
+    const boundaryOnly = run(
+      "fails-with-the-boundary",
+      `for argument in "$@"; do
+  if [ "$argument" = --die-with-parent ]; then echo 'bwrap: mount refused' >&2; exit 1; fi
+done`,
+    );
+    assertEquals(boundaryOnly.code, 70, boundaryOnly.err);
+    assertEquals(
+      boundaryOnly.err,
+      "EXEC_BOUNDARY_UNAVAILABLE: trial run failed: bwrap: mount refused\n",
+    );
+    const everyNamespace = run("always-fails", "exit 1");
+    assertEquals(everyNamespace.code, 70, everyNamespace.err);
+    assertStringIncludes(
+      everyNamespace.err,
+      "this host restricts user namespaces",
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("a hidden path that is an absolute symlink hides what it points at", () => {
+  const directory = scratch();
+  try {
+    const real = join(directory, "real");
+    mkdirSync(real);
+    writeFileSync(join(real, "secret"), "hidden");
+    writeFileSync(join(directory, "file"), "hidden");
+    symlinkSync(real, join(directory, "to-directory"));
+    symlinkSync(join(directory, "file"), join(directory, "to-file"));
+    const run = launch([
+      "--ro-root",
+      "--hide",
+      join(directory, "to-directory"),
+      "--hide",
+      join(directory, "to-file"),
+      "--",
+      SH,
+      "-c",
+      `cat '${directory}/real/secret' '${directory}/to-directory/secret' '${directory}/file' '${directory}/to-file' 2>/dev/null; echo ran`,
+    ]);
+    assertEquals(run.code, 0, run.err);
+    assertEquals(run.out, "ran\n");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

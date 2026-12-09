@@ -460,7 +460,10 @@ test("transport declaration enums equal the registry value sets", () => {
   );
   const expected = {
     actionId: sorted(WORKFLOW_ACTION_NAMES),
-    capabilities: sorted(all.flatMap((entry) => entry.capabilities)),
+    capabilities: sorted([
+      "browser",
+      ...all.flatMap((entry) => entry.capabilities),
+    ]),
     cancel: sorted(all.map((entry) => entry.cancel)),
     effectPolicy: sorted(all.map((entry) => entry.effectPolicy)),
     backoff: sorted(all.map((entry) => entry.retry.backoff)),

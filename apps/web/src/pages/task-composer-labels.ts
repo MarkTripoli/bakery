@@ -3,6 +3,7 @@ import type { TaskComposerLabels, TaskComposerSetupReason } from "@bakery/ui";
 import type { Translator } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
+import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 
 /** The reasons whose fix is made in Projects, where the sentence links to it. */
 const PROJECTS_REASONS: ReadonlySet<TaskComposerSetupReason> = new Set([
@@ -93,7 +94,7 @@ type TargetSaves = Readonly<
   { name: string; revision: number; currentRevision: number }
 >;
 
-function targetNote(
+export function targetNote(
   t: Translator,
   { name, revision, currentRevision }: TargetSaves,
 ): string {
@@ -112,41 +113,42 @@ export function composerLabels(
   repositoryFree = false,
   target: Readonly<{ saves: TargetSaves | null }> | null = null,
   videoBudget: string | null = null,
+  savesOnly = false,
 ): TaskComposerLabels {
   const video = videoBudget !== null;
+  const brief = target !== null
+    ? t("tasks.composer.target.brief")
+    : t(video ? "tasks.composer.videoBrief" : "tasks.composer.brief");
+  const briefHint = target !== null
+    ? t("tasks.composer.target.briefHint")
+    : t(video ? "tasks.composer.videoBriefHint" : "tasks.composer.briefHint");
   return {
-    heading: t("tasks.composer.heading"),
+    form: t("tasks.composer.heading"),
+    heading: t("tasks.composer.question"),
+    intro: t("tasks.composer.intro"),
+    placeholder: repositoryFree || target !== null
+      ? briefHint
+      : t("tasks.composer.placeholder"),
+    description: t("tasks.composer.question"),
+    brief,
     repository: t("tasks.composer.repository"),
     repositoryPlaceholder: t("tasks.composer.repositoryPlaceholder"),
-    preset: t("tasks.composer.preset"),
-    presetNone: t("tasks.composer.presetNone"),
-    presetNoneHint: t("tasks.composer.presetNoneHint"),
-    title: t("tasks.composer.title"),
-    taskType: t("tasks.composer.taskType"),
-    taskTypes: {
-      feature: t("tasks.composer.taskType.feature"),
-      bug: t("tasks.composer.taskType.bug"),
-      epic: t("tasks.composer.taskType.epic"),
-      maintenance: t("tasks.composer.taskType.maintenance"),
-    },
-    description: t("tasks.composer.description"),
-    brief: target !== null
-      ? t("tasks.composer.target.brief")
-      : t(video ? "tasks.composer.videoBrief" : "tasks.composer.brief"),
-    briefHint: target !== null
-      ? t("tasks.composer.target.briefHint")
-      : t(video ? "tasks.composer.videoBriefHint" : "tasks.composer.briefHint"),
-    briefStartNote: target?.saves ? targetNote(t, target.saves) : t(
-      video
-        ? "tasks.composer.videoBriefStartNote"
-        : "tasks.composer.briefStartNote",
-    ),
+    branch: t("tasks.composer.branch"),
+    dropFiles: t("tasks.composer.drop.files"),
+    dropMoreFiles: t("tasks.composer.drop.more"),
+    browse: t("tasks.composer.drop.browse"),
+    dropHint: t("tasks.composer.drop.hint", { count: MAX_ATTACHMENTS }),
+    dropActive: t("tasks.composer.drop.active"),
+    attachedList: t("tasks.composer.attach.list"),
+    more: t("tasks.composer.more"),
+    moreSummary: t("tasks.composer.moreSummary"),
+    workflow: t("tasks.composer.preset"),
+    workflowHelp: t("tasks.composer.workflow.help"),
     budget: t("tasks.composer.budget"),
     budgetHint: video
       ? t("tasks.composer.videoBudgetHint", { max: videoBudget })
       : t("tasks.composer.budgetHint"),
-    submit: t("tasks.composer.submit"),
-    submitTask: t("tasks.composer.submitTask"),
+    submit: t(savesOnly ? "tasks.composer.save" : "tasks.composer.start"),
     submitting: t("tasks.composer.submitting"),
     retry: t("tasks.composer.retry"),
     discard: t("tasks.composer.discard"),

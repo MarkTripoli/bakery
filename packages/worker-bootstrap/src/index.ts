@@ -99,6 +99,24 @@ export {
   type InstallFromOriginOptions,
   type ReleaseConfig,
 } from "./bootstrap.ts";
+export {
+  installFromServerBuild,
+  type InstallFromServerOptions,
+  SERVER_BUILD_FILE_PATH,
+  SERVER_BUILD_MANIFEST_PATH,
+} from "./bootstrap.ts";
+export {
+  BUILD_TRUST_DIRECTORY,
+  BUILD_TRUST_FILE,
+  type BuildTrust,
+  buildTrustPath,
+  parseBuildTrust,
+  parseServerBuild,
+  readBuildTrust,
+  readBuildTrustFile,
+  type ServerBuild,
+  writeBuildTrust,
+} from "./build-trust.ts";
 export { type BootstrapIo, runBootstrap } from "./main.ts";
 export {
   meetsNodeRequirement,
@@ -124,3 +142,9 @@ export {
   readRecord,
   UnreadableRecord,
 } from "./bounded-read.ts";
+export {
+  BUILD_REFUSED_EXIT_CODE,
+  renderWorkerStart,
+  WORKER_START_FILE,
+  workerStartPath,
+} from "./worker-start.ts";

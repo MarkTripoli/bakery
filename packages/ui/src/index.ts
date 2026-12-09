@@ -58,6 +58,7 @@ export {
   SidebarNav,
   type SidebarNavProps,
   type SidebarRecentItem,
+  type SidebarRecentStatus,
 } from "./organisms/SidebarNav.tsx";
 export { TopBar, type TopBarProps } from "./organisms/TopBar.tsx";
 export { DataText, type DataTextProps } from "./atoms/DataText.tsx";
@@ -69,6 +70,9 @@ export { Divider, type DividerProps } from "./atoms/Divider.tsx";
 export { Heading, type HeadingProps } from "./atoms/Heading.tsx";
 export { Icon, type IconProps } from "./atoms/Icon.tsx";
 export * from "./atoms/IconButton.tsx";
+export * from "./atoms/ResizeHandle.tsx";
+export * from "./atoms/resize-math.ts";
+export * from "./atoms/sidebar-widths.ts";
 export * from "./atoms/IconGlyph.tsx";
 export * from "./atoms/MediaPoster.tsx";
 export { Inline, type InlineProps } from "./atoms/Inline.tsx";
@@ -230,6 +234,7 @@ export * from "./organisms/QuestionCard.tsx";
 export * from "./organisms/SessionPane.tsx";
 export * from "./organisms/TaskComposerForm.tsx";
 export * from "./organisms/TaskInspector.tsx";
+export * from "./organisms/TaskList.tsx";
 export * from "./organisms/TaskQueue.tsx";
 export * from "./organisms/RunTimeline.tsx";
 export * from "./templates/AuthEntry.tsx";

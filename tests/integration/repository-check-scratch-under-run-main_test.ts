@@ -67,6 +67,7 @@ async function copyExecBoundary(layout: string) {
     const path of [
       "infra/exec-boundary/launch.sh",
       "infra/server-exec/broker.mjs",
+      "infra/server-exec/git.mjs",
       "infra/server-exec/plugin-typecheck.mjs",
       "infra/server-exec/repository-ancestors.mjs",
     ]

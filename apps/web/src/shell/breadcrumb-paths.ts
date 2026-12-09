@@ -1,13 +1,8 @@
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-/**
- * The page each breadcrumb area's first crumb leads to: Work for the
- * workspace, the first personal page for Settings, the installation settings
- * for Installation.
- */
 export const WORK_HOME = "/tasks";
-export const SETTINGS_HOME = "/settings/profile";
+export const SETTINGS_HOME = "/settings";
 export const INSTALLATION_HOME = "/installation/settings";
 export const MACHINES_HOME = "/machines";
 export const ISSUES_HOME = "/issues";

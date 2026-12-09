@@ -27,8 +27,8 @@ type ShellSlotsValue = {
   claim: (name: ShellSlotName) => () => void;
   targets: Partial<Record<ShellSlotName, HTMLElement>>;
   target: (name: ShellSlotName) => (element: HTMLElement | null) => void;
-  inspectorSize: "standard" | "medium" | "wide";
-  setInspectorSize: (size: "standard" | "medium" | "wide") => void;
+  inspectorSize: "standard" | "medium" | "wide" | "tool";
+  setInspectorSize: (size: "standard" | "medium" | "wide" | "tool") => void;
   mainInset: "padded" | "flush" | "page" | "pageWide";
   setMainInset: (inset: "padded" | "flush" | "page" | "pageWide") => void;
   /** `page` when the mounted page draws its own phone header, not the shell. */
@@ -48,7 +48,7 @@ export function ShellSlotsProvider({ children }: { children: ReactNode }) {
     Partial<Record<ShellSlotName, HTMLElement>>
   >({});
   const [inspectorSize, setInspectorSize] = useState<
-    "standard" | "medium" | "wide"
+    "standard" | "medium" | "wide" | "tool"
   >(
     "standard",
   );
@@ -137,7 +137,7 @@ export function ShellSlot(
     fallback?: ReactNode;
     name: ShellSlotName;
     /** Inspector only: `wide` is the HU-0 session pane. */
-    size?: "standard" | "medium" | "wide";
+    size?: "standard" | "medium" | "wide" | "tool";
   },
 ) {
   const slots = useContext(ShellSlotsContext);

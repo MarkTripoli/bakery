@@ -583,7 +583,7 @@ The machine-readable registry metadata is:
   "rpi.plan": {"input":"PlanInput","output":"ArtifactOutput","capabilities":["model"],"cancel":"cooperative","retry":{"maxAttempts":2,"backoff":"30s","faults":["DEPENDENCY_TIMEOUT"]},"effectPolicy":"artifact_only"},
   "harness.implement": {"input":"ImplementInput","output":"HarnessOutput","capabilities":["git","shell","web","model"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["WORKER_UNAVAILABLE"]},"effectPolicy":"workspace_revision"},
   "harness.repair": {"input":"RepairInput","output":"HarnessOutput","capabilities":["git","shell","model"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["WORKER_UNAVAILABLE"]},"effectPolicy":"workspace_revision"},
-  "quality.check": {"input":"CheckInput","output":"CheckOutput","capabilities":["git","shell","browser"],"cancel":"cooperative_fenced","retry":{"maxAttempts":2,"backoff":"30s","faults":["WORKER_UNAVAILABLE","DEPENDENCY_TIMEOUT"]},"effectPolicy":"evidence_only"},
+  "quality.check": {"input":"CheckInput","output":"CheckOutput","capabilities":["git","shell"],"cancel":"cooperative_fenced","retry":{"maxAttempts":2,"backoff":"30s","faults":["WORKER_UNAVAILABLE","DEPENDENCY_TIMEOUT"]},"effectPolicy":"evidence_only"},
   "review.independent": {"input":"ReviewInput","output":"ReviewOutput","capabilities":["model","reviewer"],"cancel":"cooperative","retry":{"maxAttempts":1,"backoff":"0s","faults":["REVIEWER_UNAVAILABLE"]},"effectPolicy":"review_evidence"},
   "tool.call": {"input":"ToolCallInput","output":"ToolCallOutput","capabilities":["integration"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["DEPENDENCY_UNAVAILABLE"]},"effectPolicy":"external_effect_keyed_reconcile"},
   "delivery.candidate_evidence": {"input":"CandidateEvidence","output":"CandidateEvidence","capabilities":[],"cancel":"immediate","retry":{"maxAttempts":1,"backoff":"0s","faults":[]},"effectPolicy":"projection_only"},
@@ -1835,9 +1835,9 @@ decision, never an approval. Source: `packages/contracts/src/review-evidence.ts`
 (vocabulary, limits and the pure rules), `apps/server/src/modules/delivery/`
 (verification, decision, hook, gate and reads) and `apps/worker/src/reviewer.ts`.
 The proofs are the four files named `implement-independent-review-and-bounded-repair-loops`
-in `tests/unit`, `tests/integration`, `tests/security` and `tests/e2e`; the
-operator steps to opt a worker into the reviewer are the learning
-`review-agent-is-opt-in-and-needs-reviewer-capability`.
+in `tests/unit`, `tests/integration`, `tests/security` and `tests/e2e`; what a
+worker needs to run the reviewer is the learning
+`reviewer-needs-the-claude-harness-and-the-reviewer-capability`.
 
 ### The reviewed preset
 
@@ -2278,7 +2278,7 @@ workerSupervisor
 
 Claim is a short transaction: lock the host to enforce capacity, recheck authorization/capabilities, select an eligible queued job with `FOR UPDATE SKIP LOCKED`, then create the attempt/lease/fence. Network and filesystem work start after commit. No lock is held while a harness runs. An indexed eligibility query and jitter are enough initially. [Postgres queue locking](https://www.postgresql.org/docs/current/sql-select.html)
 
-Heartbeat defaults to 15 seconds; lease TTL to 45 seconds. Lease renewal is a separate request; output and heartbeat do not renew it implicitly. A wakeup is a hint: durable completion reads before/after waits and timeout reconciliation cover completion-before-subscription. Inngest checkpoints retain IDs and bounded results, never a token stream or downloaded skill directory.
+Heartbeat defaults to 15 seconds; lease TTL to 300 seconds, renewed at least every heartbeat interval, so an attempt survives a few minutes without a reachable server and a silent machine is reclaimed after five. Lease renewal is a separate request; output and heartbeat do not renew it implicitly. A wakeup is a hint: durable completion reads before/after waits and timeout reconciliation cover completion-before-subscription. Inngest checkpoints retain IDs and bounded results, never a token stream or downloaded skill directory.
 
 ### 2 · Fetch a skill revision once; reuse verified local files
 

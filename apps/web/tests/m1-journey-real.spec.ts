@@ -40,6 +40,7 @@ import {
   abortReads,
   answerQuestion,
   approve,
+  askForPlanFirst,
   axeClean,
   chooseWorkflow,
   conversationRegion,
@@ -83,6 +84,7 @@ import {
   type Stream,
 } from "./helpers/real-run-observation.ts";
 import { M1_PROOF_MODEL } from "../../../scripts/evidence/m1-billing.ts";
+import { ENROLLMENT_CAPABILITIES } from "../src/pages/machine-wizard.ts";
 
 /**
  * M1 (#132) real-journey proof: one serial spec that drives the whole usable
@@ -680,7 +682,7 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
       name: "m1-claude-worker",
       os: "linux",
       architecture: hostProcessor,
-      capabilities: ["git", "shell", "web", "model"],
+      capabilities: [...ENROLLMENT_CAPABILITIES],
       slots: 1,
     });
     const first = String(made.enrollmentId);
@@ -790,16 +792,15 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   await fundedStep("P4 coordinator turns");
 
   await page.goto("/tasks/new");
-  await fillComposer(
+  const planForm = await fillComposer(
     page,
     j.repositoryId,
     M1_TASK_TITLE,
     M1_TASK_DESCRIPTION,
   );
-  await page.getByRole("checkbox", { name: "Plan first" }).check({
-    force: true,
-  });
-  await page.getByRole("button", { name: "Create task and plan" }).click();
+  await askForPlanFirst(planForm);
+  await planForm.getByRole("button", { name: "Start task", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   j.taskId = page.url().split("/").at(-1)!;
   const task = await api.get<Task>(`/v1/tasks/${j.taskId}`);
@@ -1371,7 +1372,7 @@ test("P8 faults on a run: lost response, offline window, worker killed mid-run, 
     task.description,
   );
   await form.getByRole("button", {
-    name: "Create task and start run",
+    name: "Start task",
     exact: true,
   }).click();
   const retry = form.getByRole("button", {
@@ -1513,7 +1514,7 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
     cancelTask.description,
   );
   await form.getByRole("button", {
-    name: "Create task and start run",
+    name: "Start task",
     exact: true,
   }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 60_000 });
@@ -1562,7 +1563,7 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
     queuedTask.description,
   );
   await queuedForm.getByRole("button", {
-    name: "Create task and start run",
+    name: "Start task",
     exact: true,
   })
     .click();

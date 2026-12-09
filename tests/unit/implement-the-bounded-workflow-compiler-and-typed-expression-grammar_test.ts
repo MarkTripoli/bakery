@@ -1310,7 +1310,7 @@ test("action fields: requires, checks, limits, retry and needs", async () => {
     noop("zz"),
     check({
       needs: ["zz", "aa"],
-      requires: ["shell", "git"],
+      requires: ["shell", "browser"],
       checks: ["test", "lint"],
       limits: { maxDuration: "10m", maxFindings: 5 },
     }),

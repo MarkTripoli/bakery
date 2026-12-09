@@ -1005,7 +1005,6 @@ Deno.test("authenticated run admission freezes agent pins and job admission proj
         assertEquals(row.requirements.capabilities, [
           "git",
           "shell",
-          "browser",
           "web",
         ]);
         assertEquals(row.billing, null);

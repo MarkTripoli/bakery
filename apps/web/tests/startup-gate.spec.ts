@@ -5,7 +5,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import {
-  openAccountMenu,
+  switchOrganization,
   revealShellNavigation,
 } from "./helpers/shell-navigation.ts";
 import { shot } from "./helpers/real-api.ts";
@@ -48,7 +48,12 @@ const profile = (name: string, version: number) => ({
 });
 
 /** How the organization lookup behaves; mutate it while the page runs. */
-type Lookup = { delayMs: number; failing: boolean; requests: number };
+type Lookup = {
+  delayMs: number;
+  failing: boolean;
+  requests: number;
+  others?: readonly (typeof organization)[];
+};
 
 async function stubOrganizations(page: Page, lookup: Lookup) {
   await page.route("**/v1/organizations", async (route) => {
@@ -76,7 +81,10 @@ async function stubOrganizations(page: Page, lookup: Lookup) {
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ items: [organization], nextCursor: null }),
+      body: JSON.stringify({
+        items: [organization, ...(lookup.others ?? [])],
+        nextCursor: null,
+      }),
     });
   });
 }
@@ -348,12 +356,23 @@ for (
         delayMs: 0,
         failing: false,
         requests: 0,
+        others: [{
+          ...organization,
+          id: "00000000-0000-4000-8000-0000000000f2",
+          name: "Second Org",
+          slug: "second-org",
+        }],
       });
+      await page.addInitScript((organizationId) => {
+        localStorage.setItem(
+          "bakery.organization.lastSelected.v1",
+          organizationId,
+        );
+      }, MOCK_ORGANIZATION_ID);
       await page.goto("/settings/profile");
       const name = page.getByLabel("Display name");
       await name.fill("Alex M.");
-      await (await openAccountMenu(page, "Fixture Admin"))
-        .getByRole("button", { name: "Switch organization" }).click();
+      await switchOrganization(page, "Second Org");
       const dialog = page.getByRole("alertdialog", {
         name: "Leave without saving?",
       });
@@ -367,11 +386,10 @@ for (
       await expect(page).toHaveURL(/\/settings\/profile/);
       await expect(name).toHaveValue("Alex M.");
       // Leaving on purpose goes through.
-      await (await openAccountMenu(page, "Fixture Admin"))
-        .getByRole("button", { name: "Switch organization" }).click();
+      await switchOrganization(page, "Second Org");
       await page.getByRole("alertdialog").getByRole("button", { name: "Leave" })
         .click();
-      await expect(page).toHaveURL(/\/organizations/);
+      await expect(page).not.toHaveURL(/\/settings\/profile/);
     });
   });
 }

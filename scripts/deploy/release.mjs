@@ -1042,13 +1042,18 @@ export function refusalFor(subcommand, exit) {
   return undefined;
 }
 
+export function hostActionTimeoutMs(name, args = []) {
+  const drains = name === "update" && args[1] === "pause";
+  return name === "migrate" || drains ? 600_000 : 300_000;
+}
+
 async function hostAction(name, ...args) {
   try {
     const { stdout } = await execute(`${ROOT}/deploy/runtime.sh`, [
       name,
       ...args,
     ], {
-      timeout: name === "migrate" ? 600_000 : 300_000,
+      timeout: hostActionTimeoutMs(name, args),
       maxBuffer: 1024 * 1024,
       env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
     });

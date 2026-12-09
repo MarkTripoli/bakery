@@ -24,6 +24,7 @@ export type ComboboxProps =
     width?: "default" | "short";
     label: string;
     labelHidden?: boolean;
+    leading?: ReactNode;
     /** What is wrong with the choice, in the field's error style under the control. */
     error?: ReactNode;
     /** Marks the choice as required, as a field does. */
@@ -45,6 +46,7 @@ export function Combobox(
     appearance = "field",
     label,
     labelHidden = false,
+    leading,
     error,
     help,
     required = false,
@@ -78,7 +80,14 @@ export function Combobox(
         ? (
           <>
             <span className="ui-combobox__label">{label}</span>
-            <IconGlyph name="chevron-down" />
+            {leading ?? <IconGlyph name="chevron-down" />}
+            {leading
+              ? (
+                <span className="ui-combobox__trailing">
+                  <IconGlyph name="chevron-down" size="small" />
+                </span>
+              )
+              : null}
           </>
         )
         : (

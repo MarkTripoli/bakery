@@ -29,7 +29,9 @@ import {
   errorFault,
   isAlreadyTerminal,
   isLeaseLoss,
+  isTransientControlPlaneFailure,
   leaseValid,
+  logControlPlaneRetry,
   nowIso,
   outcomeResult,
   parseActionOutput,
@@ -89,11 +91,6 @@ class FlushAttemptError extends Error {
   }
 }
 
-/**
- * A protocol-valid 4xx problem is a definitive refusal. A local
- * response-validation failure, header-less proxy response or unreadable body
- * is ambiguous, so the journal is kept and the worker fails fatal for replay.
- */
 function isServerPublicationRejection(
   error: unknown,
 ): error is WorkerRequestError {
@@ -670,7 +667,7 @@ async function confirmTerminationCleanup(
     return "confirmed";
   } catch (error) {
     if (error instanceof WorkerRequestError) {
-      const permanent = !error.retryable;
+      const permanent = !isTransientControlPlaneFailure(error);
       logTerminationEvent(
         permanent
           ? "termination_cleanup_permanent_conflict"
@@ -1279,12 +1276,15 @@ export async function executeAssignment(
   }
 }
 
+const FLUSH_RETRY_CEILING_MS = 5_000;
+
 export async function runFlushLoop(
   state: SupervisorState,
   flushOnce: (signal?: AbortSignal) => Promise<boolean>,
   failFatal: (reason: string) => void,
   reportFault?: ReportSupervisorFault,
 ): Promise<void> {
+  let transientFailures = 0;
   while (!state.stopping) {
     if (!state.freshHeartbeatReady) {
       await state.sleep(
@@ -1295,22 +1295,22 @@ export async function runFlushLoop(
     }
     try {
       await flushOnce(state.lifecycleController.signal);
+      transientFailures = 0;
     } catch (error) {
       if (state.stopping) return;
-      const requestError = error instanceof FlushAttemptError &&
-          error.original instanceof WorkerRequestError
-        ? error.original
-        : error instanceof WorkerRequestError
-        ? error
-        : undefined;
-      if (requestError?.retryable) {
-        await state.sleep(
-          Math.min(250, state.config.claimBackoffBaseMs),
-          state.lifecycleController.signal,
+      const cause = unwrapFlushAttemptError(error);
+      if (isTransientControlPlaneFailure(cause)) {
+        const delayMs = Math.min(
+          Math.min(250, state.config.claimBackoffBaseMs) *
+            2 ** transientFailures,
+          FLUSH_RETRY_CEILING_MS,
         );
+        transientFailures += 1;
+        logControlPlaneRetry("flush", cause, delayMs);
+        await state.sleep(delayMs, state.lifecycleController.signal);
         continue;
       }
-      if (requestError && isServerPublicationRejection(requestError)) {
+      if (isServerPublicationRejection(cause)) {
         const attemptId = error instanceof FlushAttemptError
           ? error.attemptId
           : undefined;
@@ -1318,12 +1318,12 @@ export async function runFlushLoop(
           await retireFailedPublication(
             state,
             attemptId,
-            requestError,
+            cause,
             failFatal,
             reportFault,
           );
         } else {
-          reportFault?.(requestError);
+          reportFault?.(cause);
         }
         continue;
       }

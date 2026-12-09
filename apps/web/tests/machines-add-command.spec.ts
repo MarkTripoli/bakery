@@ -338,6 +338,7 @@ test.describe("add a machine with one command", () => {
       "shell",
       "web",
       "model",
+      "reviewer",
     ]);
     await expect(page.getByText("build-box-01 · 2 tasks at once"))
       .toBeVisible();

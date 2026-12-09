@@ -229,8 +229,6 @@ for (
       // The trail names the issue, and every crumb but the last is a link.
       const trail = page.getByRole("navigation", { name: "Breadcrumb" });
       if (viewport.name === "desktop") {
-        await expect(trail.getByRole("link", { name: "Workspace" }))
-          .toBeVisible();
         await expect(trail.getByRole("link", { name: "Issues" }))
           .toHaveAttribute("href", "/issues");
         await expect(trail.getByText("#201")).toHaveAttribute(
@@ -714,7 +712,7 @@ for (
         await expect(side).toContainText(
           "Written content needs default agents before work can start.",
         );
-        await expect(side.getByRole("button", { name: "Open Projects" }))
+        await expect(side.getByRole("button", { name: "Open Repositories" }))
           .toHaveCount(0);
         if (role === "developer") {
           await expect(side).toContainText(
@@ -741,7 +739,7 @@ for (
         sources: "none",
       });
       const button = card(page).first().getByRole("button", {
-        name: "Open Projects",
+        name: "Open Repositories",
       });
       await expect(button).toBeVisible();
       await page.mouse.move(700, 700);
@@ -768,13 +766,13 @@ for (
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Start work on #201?");
       await expect(dialog).toContainText(
-        "Bakery creates a task in acme/web. You can follow it in Work.",
+        "Bakery creates a task in acme/web. You can follow it in Tasks.",
       );
       await page.mouse.move(700, 700);
       await shot(page, "issue-start-dialog", [], { windowOnly: true });
       await dialog.getByRole("button", { name: "Start work" }).click();
       await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Open Work" }))
+      await expect(page.getByRole("button", { name: "Open Tasks" }))
         .toBeVisible();
       expect(seen.starts).toEqual([
         { intent: "start", revision: 1, digest: "0".repeat(64) },
@@ -1271,9 +1269,10 @@ for (
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       expect(seen.starts).toEqual([]);
       await chooseFilter(page, "All open");
-      await page.getByRole("button", {
-        name: "Open #203 Archive old invoices",
-      }).click();
+      await (viewport.name === "phone"
+        ? page.getByRole("link", { name: /^#203 Archive old invoices/ })
+        : page.getByRole("button", { name: "Open #203 Archive old invoices" }))
+        .click();
       await expect(page).toHaveURL(new RegExp(`/issues/${uuid(203)}$`));
     });
 

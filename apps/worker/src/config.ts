@@ -87,13 +87,6 @@ export type WorkerConfig = {
    * host has no managed components.
    */
   maintenanceRelease?: { root: string; sourceDir: string };
-  /**
-   * Capabilities this host enrolls (`BAKERY_WORKER_CAPABILITIES`). A host
-   * claims a job only when every capability the job requires is in this list.
-   * `review.independent` requires `model` and `reviewer`; nothing adds
-   * `reviewer` for the operator, so a host opts in by listing it and only a
-   * Claude-harness host can run the job.
-   */
   capabilities: string[];
   /** Steering capabilities the harness adapters advertise; empty accepts only cancel. */
   adapterCapabilities?: string[];
@@ -615,6 +608,9 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FILE",
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FD",
   "BAKERY_WORKER_STATE_DIR",
+  "BAKERY_WORKER_AUTO_UPDATE",
+  "BAKERY_WORKER_BUILD_TRUST",
+  "BAKERY_WORKER_START",
   "BAKERY_WORKER_AGENT_WORKSPACE",
   "BAKERY_WORKER_NAME",
   "BAKERY_WORKER_CAPABILITIES",
@@ -698,6 +694,17 @@ export function workerRuntimeReadPaths(
     "/lib64",
     "/usr/lib",
     "/usr/lib64",
+  ];
+}
+
+export function nodePackageToolReadPaths(
+  nodePath: string,
+): readonly string[] {
+  const bin = dirname(nodePath);
+  const modules = join(dirname(bin), "lib", "node_modules");
+  return [
+    ...["npm", "npx", "corepack"].map((name) => join(bin, name)),
+    ...["npm", "corepack"].map((name) => join(modules, name)),
   ];
 }
 
@@ -804,6 +811,41 @@ function harnessEgressHosts(
   );
 }
 
+export const SELF_UPDATE_CANDIDATE = "candidate/bakery-worker";
+export const SELF_UPDATE_WRITABLE = ["staging", "candidate"] as const;
+
+export function selfUpdateRoot(
+  env: Record<string, string | undefined>,
+): string | undefined {
+  if (process.platform !== "linux") return undefined;
+  if (env.BAKERY_WORKER_AUTO_UPDATE?.trim() === "off") return undefined;
+  if (!env.BAKERY_WORKER_START?.trim()) return undefined;
+  const explicit = env.BAKERY_WORKER_STATE_DIR?.trim();
+  if (!explicit) return undefined;
+  const stateDir = launchPath(explicit, "BAKERY_WORKER_STATE_DIR");
+  const root = dirname(stateDir);
+  return stateDir.endsWith("/state") && root !== "/" ? root : undefined;
+}
+
+const SELF_UPDATE_SYSTEM_FILES = [
+  "BAKERY_WORKER_START",
+  "BAKERY_WORKER_BUILD_TRUST",
+] as const;
+
+function selfUpdateReadPaths(
+  env: Record<string, string | undefined>,
+  updateRoot: string | undefined,
+): string[] {
+  if (!updateRoot) return [];
+  return [
+    updateRoot,
+    ...SELF_UPDATE_SYSTEM_FILES.flatMap((name) => {
+      const value = env[name]?.trim();
+      return value ? [launchPath(value, name)] : [];
+    }),
+  ];
+}
+
 function launchStateDir(env: Record<string, string | undefined>): string {
   return launchPath(
     env.BAKERY_WORKER_STATE_DIR?.trim() || defaultStateDir(env),
@@ -869,6 +911,7 @@ export function readWorkerLaunchPermissions(
     ...workerRuntimeReadPaths(process.execPath, {
       codingHarness: codingHarnesses.length > 0,
     }),
+    ...nodePackageToolReadPaths(process.execPath),
     stateDir,
     ...harnessRepositories,
     ...stdio.programs,
@@ -910,10 +953,14 @@ export function readWorkerLaunchPermissions(
       ...parseEgressList(env.BAKERY_WORKER_EGRESS_ALLOW).map(endpointKey),
     ]),
   ];
+  const updateRoot = selfUpdateRoot(env);
   return {
-    read: [...readPaths],
+    read: [...readPaths, ...selfUpdateReadPaths(env, updateRoot)],
     write: [
       stateDir,
+      ...(updateRoot
+        ? SELF_UPDATE_WRITABLE.map((name) => `${updateRoot}/${name}`)
+        : []),
       ...harnessRepositories,
       ...(nativeCgroupRoot ? [nativeCgroupRoot] : []),
       ...(scriptedHarnessDir
@@ -935,6 +982,7 @@ export function readWorkerLaunchPermissions(
       ...stdio.allowlist.map((digest) =>
         stdioInstalledCopy(stdio.workDir, digest)
       ),
+      ...(updateRoot ? [`${updateRoot}/${SELF_UPDATE_CANDIDATE}`] : []),
     ],
     sys: ["uid"],
     egress,
