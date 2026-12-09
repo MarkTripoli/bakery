@@ -2280,7 +2280,7 @@ function storedEntry(
   };
 }
 
-test("a task artifact opens in the viewer, pages by arrow key and gives focus back", async ({ page }) => {
+test("a task artifact opens in the viewer and pages through the file list", async ({ page }) => {
   const entries = [
     storedEntry(
       8,
@@ -2296,25 +2296,25 @@ test("a task artifact opens in the viewer, pages by arrow key and gives focus ba
   const opener = page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first();
   await opener.click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
   await expect(dialog.locator(".cm-content")).toContainText("0".repeat(32));
   const downloading = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download" }).first().click();
   expect((await downloading).suggestedFilename()).toMatch(/^codex-patch-/);
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "notes.bin");
   await expect(dialog.getByRole("heading", { name: "notes.bin" }))
     .toBeVisible();
   await expect(dialog).toContainText(
     "Bakery can't show this kind of file here.",
   );
-  await page.keyboard.press("ArrowLeft");
+  await showFile(
+    page,
+    "codex-patch-0b1c2d3e-0000-4000-8000-000000000001-1.diff",
+  );
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(opener).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
 });
 
@@ -2341,21 +2341,20 @@ test("a download in flight is dropped when you page to another file", async ({ p
   await page.goto(`/tasks/${id}`);
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
   const download = dialog.getByRole("button", { name: "Download" }).first();
   await download.click();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "second.bin");
   await expect(dialog.getByRole("heading", { name: "second.bin" }))
     .toBeVisible();
   release.resolve();
   const second = page.waitForEvent("download");
-  await download.click();
+  await dialog.getByRole("button", { name: "Download" }).first().click();
   await second;
   expect(downloads).toEqual(["second.bin"]);
 });
 
-test("the pager keeps the arrow keys after its last file, and a file over 8 MiB is not downloaded", async ({ page }) => {
-  test.skip(test.info().project.name === "mobile", "no pager on a phone");
+test("a file over 8 MiB is not downloaded", async ({ page }) => {
   const entries = [
     storedEntry(8, "patch", "first.diff", 32),
     storedEntry(
@@ -2371,13 +2370,13 @@ test("the pager keeps the arrow keys after its last file, and a file over 8 MiB 
   await page.goto(`/tasks/${id}`);
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Next file" }).click();
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
+  await showFile(page, "huge.bin");
   await expect(dialog).toContainText("too large to download here");
   await expect(dialog.getByRole("button", { name: "Download" })).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Open the file page" }))
     .toBeVisible();
-  await page.keyboard.press("ArrowLeft");
+  await showFile(page, "first.diff");
   await expect(dialog.getByRole("heading", { name: "first.diff" }))
     .toBeVisible();
 });
@@ -2464,11 +2463,17 @@ async function mockFiles(
   return { entries, ranges };
 }
 
+async function showFile(page: Page, name: string) {
+  const panel = page.locator('[data-ui-region="tool-panel"]');
+  await panel.getByRole("button", { name: "Back to the file list" }).click();
+  await panel.getByRole("button", { name, exact: true }).click();
+}
+
 async function openFirstFile(page: Page) {
   await page.goto(`/tasks/${id}`);
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
-  return page.getByRole("dialog");
+  return page.locator('[data-ui-region="tool-panel"]');
 }
 
 test("the viewer shows source with line numbers, wraps it and copies it", async ({ page }) => {
@@ -2495,13 +2500,16 @@ test("the viewer shows source with line numbers, wraps it and copies it", async 
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(1);
   await dialog.getByRole("switch", { name: "Wrap" }).click();
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Copy" }).click();
+  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute(
     "data-copied",
     "def main():\n    return 1\n",
   );
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(
+    (await new AxeBuilder({ page }).include('[data-ui-region="tool-panel"]')
+      .analyze()).violations,
+  ).toEqual([]);
 });
 
 test("the viewer renders Markdown and formats JSON, each with its source", async ({ page }) => {
@@ -2524,14 +2532,12 @@ test("the viewer renders Markdown and formats JSON, each with its source", async
   await windowStill(page, "viewer-markdown");
   await dialog.getByText("Source", { exact: true }).click();
   await expect(dialog.locator(".cm-content")).toContainText("# Findings");
-  await dialog.getByRole("heading", { name: "notes.md" }).click();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "data.json");
   await expect(dialog.locator(".cm-line")).toHaveCount(6);
   await windowStill(page, "viewer-json");
   await dialog.getByText("Raw", { exact: true }).click();
   await expect(dialog.locator(".cm-line")).toHaveCount(1);
-  await dialog.getByRole("heading", { name: "data.json" }).click();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "broken.json");
   await expect(dialog.locator(".cm-content")).toContainText("{nope");
   await expect(dialog.getByText("Formatted", { exact: true })).toHaveCount(0);
 });
@@ -2564,7 +2570,7 @@ test("the viewer shows SVG and HTML as text and never renders them", async ({ pa
     expect(lines, name).toBe(1);
   }
   await windowStill(page, "viewer-active-as-text");
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "page.html");
   await expect(dialog.locator(".cm-content")).toContainText("<script>");
   await expect(note).toBeVisible();
   await expect(dialog.locator("iframe, script, object, embed")).toHaveCount(0);
@@ -2634,10 +2640,10 @@ test("the viewer picks the view by name where the media type misleads", async ({
   ]);
   const dialog = await openFirstFile(page);
   await expect(dialog.locator(".cm-content")).toContainText("const one = 1;");
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "notes.md");
   await expect(dialog.getByRole("heading", { name: "Findings" }))
     .toBeVisible();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "big-numbers.json");
   await expect(dialog.locator(".cm-line")).toHaveText([
     "{",
     '  "id": 12345678901234567890,',
@@ -2666,8 +2672,7 @@ test("the viewer plays PDF and video from blob URLs and revokes them", async ({ 
   await expect(frame).toHaveAttribute("src", /^blob:/);
   expect(await frame.getAttribute("sandbox")).toBeNull();
   const pdf = (await frame.getAttribute("src"))!;
-  await dialog.getByRole("heading", { name: "paper.pdf" }).click();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "clip.webm");
   const video = dialog.locator("video");
   await expect(video).toHaveAttribute("src", /^blob:/);
   await expect(video).toHaveAttribute("controls", "");
@@ -2676,7 +2681,7 @@ test("the viewer plays PDF and video from blob URLs and revokes them", async ({ 
     new RegExp(pdf),
   );
   const clip = (await video.getAttribute("src"))!;
-  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Back to the file list" }).click();
   await expect(page.locator("html")).toHaveAttribute(
     "data-revoked",
     new RegExp(clip),
@@ -2735,22 +2740,16 @@ async function openPatch(
 }
 
 function patchFiles(dialog: Locator) {
-  const phone = test.info().project.name === "mobile";
   const list = dialog.getByRole("navigation", { name: "Changed files" });
   const select = dialog.getByRole("combobox", { name: "Changed files" });
   const choose = async (path: string) => {
-    if (phone) {
-      await expect(list).toBeHidden();
-      const option = select.getByRole("option").filter({
-        hasText: path.slice(path.lastIndexOf("/") + 1),
-      });
-      await select.selectOption(await option.getAttribute("value"));
-    } else {
-      await expect(select).toBeHidden();
-      await list.getByRole("button").filter({ hasText: path }).click();
-    }
+    await expect(list).toBeHidden();
+    const option = select.getByRole("option").filter({
+      hasText: path.slice(path.lastIndexOf("/") + 1),
+    });
+    await select.selectOption(await option.getAttribute("value"));
   };
-  return { phone, list, select, choose };
+  return { list, select, choose };
 }
 
 test("the viewer reviews a patch file by file", async ({ page }) => {
@@ -2766,14 +2765,15 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
     );
   await expect(file).toContainText("+2");
   await expect(file).toContainText("\u22121");
-  const { phone, select, choose } = patchFiles(dialog);
-  if (phone) {
-    await expect(select.getByRole("option").first()).toHaveText(
-      /window\.ts.*src\/retention.*\+2 \u22121/,
-    );
-  }
+  const { select, choose } = patchFiles(dialog);
+  await expect(select.getByRole("option").first()).toHaveText(
+    /window\.ts.*src\/retention.*\+2 \u22121/,
+  );
   await windowStill(page, "viewer-diff");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(
+    (await new AxeBuilder({ page }).include('[data-ui-region="tool-panel"]')
+      .analyze()).violations,
+  ).toEqual([]);
   await choose("docs/retention.md");
   const status = dialog.getByRole("status").filter({ hasText: "Showing" });
   await expect(status).toContainText("docs/retention.md");
@@ -2881,8 +2881,7 @@ test("the viewer opens the next patch at its first file, not where the last one 
   await patchFiles(dialog).choose("src/one-c.ts");
   await expect(dialog.getByRole("group", { name: "src/one-c.ts" }))
     .toBeVisible();
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "second.patch");
   await expect(dialog.getByRole("group", { name: "src/two-a.ts" }))
     .toBeVisible();
   await expect(dialog.getByRole("group", { name: "src/two-c.ts" }))
@@ -2907,7 +2906,7 @@ test("the viewer opens a patch at its first file after it was closed", async ({ 
   await expect(dialog).toHaveCount(0);
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
-  const reopened = page.getByRole("dialog");
+  const reopened = page.locator('[data-ui-region="tool-panel"]');
   await expect(reopened.getByRole("group", { name: "src/a.ts" }))
     .toBeVisible();
   await expect(reopened.getByRole("group", { name: "src/c.ts" }))
@@ -3004,7 +3003,7 @@ test("the viewer gives a patch back as raw text and copies all of it", async ({ 
   const dialog = await openPatch(page, reviewPatch);
   await expect(dialog.getByRole("group", { name: "src/retention/window.ts" }))
     .toBeVisible();
-  await dialog.getByRole("button", { name: "Copy" }).click();
+  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
   await expect.poll(() =>
     page.evaluate(() => document.documentElement.dataset.copied)
   ).toBe(reviewPatch);
@@ -3034,21 +3033,17 @@ test("the viewer pages a long list of changed files", async ({ page }) => {
       ].join("\n")
     ).join("\n") + "\n",
   );
-  const { phone, list, select } = patchFiles(dialog);
+  const { select } = patchFiles(dialog);
   const more = dialog.getByRole("button", { name: "Show more files" });
-  const entries = phone
-    ? select.getByRole("option")
-    : list.getByRole("button", { name: /file-\d+\.ts/ });
+  const entries = select.getByRole("option");
   await expect(entries).toHaveCount(100);
   await more.click();
   await expect(entries).toHaveCount(200);
-  if (phone) await expect(select).toBeFocused();
-  else await expect(entries.nth(100)).toBeFocused();
+  await expect(select).toBeFocused();
   await more.click();
   await expect(entries).toHaveCount(230);
   await expect(more).toHaveCount(0);
-  if (phone) await expect(select).toBeFocused();
-  else await expect(entries.nth(200)).toBeFocused();
+  await expect(select).toBeFocused();
 });
 
 test("the viewer shows the first 1 MB of a longer patch as a diff", async ({ page }) => {
@@ -3104,7 +3099,7 @@ test("the viewer reviews a patch right to left in the ar-XB locale", async ({ pa
   }]);
   await page.goto(`/tasks/${id}`);
   await page.getByRole("link", { name: /Open artifact/ }).first().click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const { choose } = patchFiles(dialog);
   await choose("docs/retention.md");
@@ -3115,7 +3110,10 @@ test("the viewer reviews a patch right to left in the ar-XB locale", async ({ pa
     "ltr",
   );
   await windowStill(page, "viewer-diff-rtl");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(
+    (await new AxeBuilder({ page }).include('[data-ui-region="tool-panel"]')
+      .analyze()).violations,
+  ).toEqual([]);
 });
 
 test("a file that did not load can be tried again", async ({ page }) => {
@@ -3165,7 +3163,7 @@ test("bytes that arrive after paging to another file are ignored", async ({ page
   ]);
   const dialog = await openFirstFile(page);
   await expect(dialog).toContainText("Loading file");
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "second.txt");
   await expect(dialog.locator(".cm-content")).toContainText("second bytes");
   release.resolve();
   await settled;

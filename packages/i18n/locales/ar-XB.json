@@ -9964,7 +9964,6 @@
   "tasks.changes.review": "⟪Review changes⟫",
   "tasks.changes.summary": "⟪{files} files changed · {added} lines added, {removed} removed⟫",
   "tasks.changes.fileCounts": "⟪{added} added, {removed} removed⟫",
-  "tasks.changes.openFile": "⟪Review changes in {path}⟫",
   "tasks.changes.more": "⟪{count} more files in the review⟫",
   "tasks.tools.artifacts.label": "⟪Artifacts⟫",
   "tasks.tools.artifacts.hint": "⟪Every file this task made, newest first⟫",

@@ -58,7 +58,6 @@ export function TaskChanges(
               role="listitem"
               title={file.path}
               titleEnd={undefined}
-              controlLabel={t("tasks.changes.openFile", { path: file.path })}
               detail={file.binary
                 ? t("tasks.fileViewer.diff.binary")
                 : t("tasks.changes.fileCounts", {

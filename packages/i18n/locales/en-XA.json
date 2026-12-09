@@ -9964,7 +9964,6 @@
   "tasks.changes.review": "⟦Ŕëṽïëŵ çĥàñĝëš ŧë⟧",
   "tasks.changes.summary": "⟦{files} ƒïļëš çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.changes.fileCounts": "⟦{added} àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ⟧",
-  "tasks.changes.openFile": "⟦Ŕëṽïëŵ çĥàñĝëš ïñ {path} ŧëšŧ ç⟧",
   "tasks.changes.more": "⟦{count} ɱôŕë ƒïļëš ïñ ŧĥë ŕëṽïëŵ ŧëšŧ çôþÿ⟧",
   "tasks.tools.artifacts.label": "⟦Àŕŧïƒàçŧš ŧ⟧",
   "tasks.tools.artifacts.hint": "⟦Ëṽëŕÿ ƒïļë ŧĥïš ŧàšķ ɱàðë, ñëŵëšŧ ƒïŕšŧ ŧëšŧ çôþÿ ŧ⟧",

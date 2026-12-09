@@ -3056,6 +3056,18 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-panel"] .ui-tabs__panel > .ui-artifact-viewer {
   flex: 1 1 auto;
 }
+[data-ui-region="tool-artifacts-viewer"] {
+  flex: 1 1 auto;
+  min-block-size: var(--space-0);
+}
+[data-ui-region="tool-artifacts-viewer"] > .ui-stack {
+  flex: 1 1 auto;
+  min-block-size: var(--space-0);
+}
+[data-ui-region="tool-artifacts-viewer"] .ui-artifact-viewer[data-size="fill"] {
+  flex: 1 1 auto;
+  block-size: auto;
+}
 [data-ui-region="tool-panel"] > .ui-dialog__content,
 [data-ui-region="tool-panel"] .ui-tabs--view {
   display: flex;
