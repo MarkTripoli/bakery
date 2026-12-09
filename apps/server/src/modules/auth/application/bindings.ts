@@ -64,6 +64,7 @@ export const BINDABLE_ACTIONS: Readonly<
   "tasks.create": "taskInput",
   "tasks.update": "task",
   "references.resolve": "list",
+  "references.search": "list",
   "taskReferences.list": "task",
   "runs.create": "task",
   "runs.list": "task",
