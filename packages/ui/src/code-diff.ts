@@ -29,18 +29,41 @@ export const DIFF_SIGNS = {
 export const DIFF_HEADER_LINE =
   /^(index |old mode |new mode |deleted file mode |new file mode |similarity index |dissimilarity index |rename from |rename to |copy from |copy to |Binary files )/;
 
-const INVISIBLE_CHARACTER = /[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\r]/g;
+export const INVISIBLE_CHARACTER =
+  /(?![\t\n])\p{Cc}|[\u00ad\u061c\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
+
+export type TextPart = Readonly<{ text: string; mark: boolean }>;
+
+export function markLabel(character: string): string {
+  return character === "\r"
+    ? "\u240d"
+    : `U+${
+      character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")
+    }`;
+}
+
+export function splitMarks(text: string): readonly TextPart[] {
+  const parts: TextPart[] = [];
+  let from = 0;
+  for (const match of text.matchAll(INVISIBLE_CHARACTER)) {
+    if (match.index > from) {
+      parts.push({ text: text.slice(from, match.index), mark: false });
+    }
+    parts.push({ text: markLabel(match[0]), mark: true });
+    from = match.index + match[0].length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), mark: false });
+  return parts;
+}
 
 export function markInvisible(text: string): string {
-  return text.replace(
-    INVISIBLE_CHARACTER,
-    (character) =>
-      character === "\r"
-        ? "\u240d"
-        : `<U+${
-          character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")
-        }>`,
-  );
+  return splitMarks(text).map((part) =>
+    !part.mark
+      ? part.text
+      : part.text === "\u240d"
+      ? part.text
+      : `<${part.text}>`
+  ).join("");
 }
 
 export function isolatePath(path: string): string {

@@ -541,6 +541,15 @@
   overflow-wrap: normal;
   white-space: pre;
 }
+.ui-invisible-mark {
+  padding-inline: var(--space-1);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-amber-soft);
+  color: var(--ink-primary);
+  font-style: normal;
+  white-space: nowrap;
+}
 .ui-code-diff__file {
   display: block;
 }

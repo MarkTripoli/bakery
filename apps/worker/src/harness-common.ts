@@ -820,6 +820,9 @@ async function rescueHarnessWorktree(
     const patch = await runHarnessGit(target.worktree, [
       "diff",
       "--binary",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
       "--src-prefix=a/",
       "--dst-prefix=b/",
       `${target.baseSha}..${commitSha}`,
@@ -1422,6 +1425,9 @@ export async function publishHarnessPatch(
     [
       "diff",
       "--binary",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
       "--src-prefix=a/",
       "--dst-prefix=b/",
       `${options.baseSha}..${headSha}`,

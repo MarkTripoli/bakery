@@ -5,7 +5,9 @@ import {
   isolatePath,
   markInvisible,
   parseDiff,
+  splitMarks,
 } from "../../packages/ui/src/code-diff.ts";
+import { markedNodes } from "../../packages/ui/src/invisible-marks.ts";
 
 const PATCH = [
   "diff --git a/src/a.ts b/src/a.ts",
@@ -86,4 +88,89 @@ test("the diff view uses the shared signs, with the real minus for removals", ()
     DIFF_SIGNS.removed,
     DIFF_SIGNS.added,
   ]);
+});
+
+const HIDDEN_CLASSES: Readonly<Record<string, readonly string[]>> = {
+  "zero width and direction marks": [
+    "\u200b",
+    "\u200c",
+    "\u200d",
+    "\u200e",
+    "\u200f",
+  ],
+  "word joiner and invisible operators": [
+    "\u2060",
+    "\u2061",
+    "\u2062",
+    "\u2063",
+    "\u2064",
+  ],
+  "byte order mark and mongolian vowel separator": ["\ufeff", "\u180e"],
+  "line and paragraph separators": ["\u2028", "\u2029"],
+  "embedding, override and isolate controls": [
+    "\u202a",
+    "\u202b",
+    "\u202c",
+    "\u202d",
+    "\u202e",
+    "\u2066",
+    "\u2067",
+    "\u2068",
+    "\u2069",
+    "\u061c",
+  ],
+  "C0 and C1 controls": [
+    "\u0000",
+    "\u0001",
+    "\u001b",
+    "\u007f",
+    "\u0085",
+    "\u009f",
+  ],
+  "soft hyphen": ["\u00ad"],
+};
+
+for (const [name, characters] of Object.entries(HIDDEN_CLASSES)) {
+  test(`${name} are shown as marks`, () => {
+    for (const character of characters) {
+      const code = character.codePointAt(0)!.toString(16).toUpperCase()
+        .padStart(4, "0");
+      assertEquals(markInvisible(`a${character}b`), `a<U+${code}>b`);
+      assertEquals(splitMarks(`a${character}b`), [
+        { text: "a", mark: false },
+        { text: `U+${code}`, mark: true },
+        { text: "b", mark: false },
+      ]);
+    }
+  });
+}
+
+test("tab, newline and ordinary text are never marked", () => {
+  assertEquals(markInvisible("a\tb\nc \u00e9\u4e2d"), "a\tb\nc \u00e9\u4e2d");
+  assertEquals(splitMarks("plain"), [{ text: "plain", mark: false }]);
+  assertEquals(splitMarks(""), []);
+});
+
+test("a carriage return is one mark", () => {
+  assertEquals(splitMarks("x\r"), [
+    { text: "x", mark: false },
+    { text: "\u240d", mark: true },
+  ]);
+});
+
+test("typed text that looks like a mark stays plain text and is not a chip", () => {
+  assertEquals(splitMarks("<U+202E>"), [{ text: "<U+202E>", mark: false }]);
+  assertEquals(markedNodes("<U+202E>"), "<U+202E>");
+  const hidden = markedNodes("a\u202eb") as {
+    props: { children: readonly unknown[] };
+  };
+  const [before, chip, after] = hidden.props.children as [
+    string,
+    { type: string; props: Record<string, unknown> },
+    string,
+  ];
+  assertEquals([before, after], ["a", "b"]);
+  assertEquals(chip.type, "span");
+  assertEquals(chip.props.className, "ui-invisible-mark");
+  assertEquals(chip.props.children, "U+202E");
 });

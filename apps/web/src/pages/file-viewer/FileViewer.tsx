@@ -1,5 +1,13 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
+import { formatNumber } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import type {
   ArtifactResponse,
@@ -66,10 +74,11 @@ export function FileViewer({
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
-  const formatCount = useMemo(
-    () => new Intl.NumberFormat(locale).format,
+  const formatCount = useCallback(
+    (value: number) => formatNumber(value, locale),
     [locale],
   );
+  const diffPosition = useRef<UI.DiffPosition | undefined>(undefined);
   const open = viewing !== null;
   const artifact = artifacts.find((item) => item.id === viewing?.id) ??
     viewing ?? artifacts[0]!;
@@ -148,6 +157,7 @@ export function FileViewer({
     Readonly<{ url: string; width: number; height: number }> | null
   >(null);
   useEffect(() => {
+    diffPosition.current = undefined;
     setAsSource(false);
     setActualSize(false);
     setCopied(null);
@@ -365,6 +375,10 @@ export function FileViewer({
         kind: "diff",
         documentKey,
         formatCount,
+        initialPosition: diffPosition.current,
+        onPositionChange: (position) => {
+          diffPosition.current = position;
+        },
         files: files.map((file) => ({
           path: file.path,
           announcement: t("tasks.fileViewer.diff.showing", {

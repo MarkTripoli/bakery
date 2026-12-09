@@ -3958,8 +3958,64 @@ test("the viewer shows invisible direction characters as marks", async ({ page }
     ].join("\n"),
   );
   const file = dialog.getByRole("group", { name: "src/<U+202E>gpj.ts" });
-  await expect(file).toContainText("const a = '<U+202E>1';");
+  await expect(file).toContainText("const a = 'U+202E1';");
+  await expect(file.locator("[data-mark]")).toHaveText(["U+202E", "U+202E"]);
   await expect(file).not.toContainText("\u202e");
+  await windowStill(page, "diff-marks");
+});
+
+test("the viewer shows hidden characters in the raw view too", async ({ page }) => {
+  const dialog = await openPatch(
+    page,
+    [
+      "diff --git a/src/a.ts b/src/a.ts",
+      "--- a/src/a.ts",
+      "+++ b/src/a.ts",
+      "@@ -1 +1 @@",
+      "-const a = 1;",
+      "+const a = '\u202e1\u200b<U+202E>';",
+      "",
+    ].join("\n"),
+  );
+  await dialog.getByText("Raw", { exact: true }).click();
+  const marks = dialog.locator(".cm-content [data-mark]");
+  await expect(marks).toHaveText(["U+202E", "U+200B"]);
+  await expect(dialog.locator(".cm-content")).toContainText("<U+202E>");
+  await expect(dialog.locator(".cm-content")).not.toContainText("\u202e");
+  await windowStill(page, "diff-raw-mark");
+});
+
+test("the viewer keeps the chosen file and place when it goes to the raw view and back", async ({ page }) => {
+  const long = Array.from({ length: 150 }, (_, line) => `+line ${line}`);
+  const dialog = await openPatch(
+    page,
+    [
+      "diff --git a/src/small.ts b/src/small.ts",
+      "--- a/src/small.ts",
+      "+++ b/src/small.ts",
+      "@@ -1 +1 @@",
+      "-a",
+      "+b",
+      "diff --git a/src/long.ts b/src/long.ts",
+      "--- /dev/null",
+      "+++ b/src/long.ts",
+      "@@ -0,0 +1,150 @@",
+      ...long,
+      "",
+    ].join("\n"),
+  );
+  await patchFiles(dialog).choose("src/long.ts");
+  const group = dialog.getByRole("group", { name: "src/long.ts" });
+  await expect(group).toBeVisible();
+  await group.evaluate((node) => {
+    node.scrollTop = 300;
+  });
+  await expect.poll(() => group.evaluate((node) => node.scrollTop)).toBe(300);
+  await dialog.getByText("Raw", { exact: true }).click();
+  await expect(dialog.locator(".cm-content")).toContainText("diff --git");
+  await dialog.getByText("Diff", { exact: true }).click();
+  await expect(group).toBeVisible();
+  await expect.poll(() => group.evaluate((node) => node.scrollTop)).toBe(300);
 });
 
 test("the viewer gives a patch back as raw text and copies all of it", async ({ page }) => {

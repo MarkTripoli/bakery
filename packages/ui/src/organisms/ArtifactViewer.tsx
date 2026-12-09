@@ -10,8 +10,10 @@ import { useOverflowClip } from "../use-overflow-clip.ts";
 import "../artifacts.css";
 import type { CodeLanguage } from "../code-language.ts";
 import { CodeDiff, HighlightedCode } from "../code-diff-view.tsx";
+import { markedNodes } from "../invisible-marks.ts";
 import {
   DiffReview,
+  type DiffPosition,
   type DiffReviewFile,
   type DiffReviewLabels,
 } from "../code-diff-review.tsx";
@@ -34,6 +36,8 @@ export type ArtifactViewerContent =
     readonly files: readonly DiffReviewFile[];
     readonly labels: DiffReviewLabels;
     readonly formatCount?: (value: number) => string;
+    readonly initialPosition?: DiffPosition;
+    readonly onPositionChange?: (position: DiffPosition) => void;
   }
   | TextContent & { readonly kind: "text"; readonly language?: CodeLanguage }
   | TextContent & {
@@ -119,7 +123,7 @@ function PlainText(
 
 function plain(
   content: TextContent,
-  children: ReactNode = content.text,
+  children: ReactNode = markedNodes(content.text),
 ): ReactNode {
   return <PlainText content={content}>{children}</PlainText>;
 }
@@ -156,7 +160,10 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
       }
       return plain(content);
     case "patch":
-      return plain(content, <CodeDiff code={content.text} />);
+      return plain(
+        content,
+        <CodeDiff code={content.text} truncated={content.cut} />,
+      );
     case "log":
       return plain(content);
     case "diff":
@@ -164,8 +171,10 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
         <DiffReview
           files={content.files}
           formatCount={content.formatCount}
+          initial={content.initialPosition}
           key={content.documentKey}
           labels={content.labels}
+          onPositionChange={content.onPositionChange}
         />
       );
     case "source":

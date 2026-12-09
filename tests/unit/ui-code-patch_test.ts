@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { parsePatch } from "../../packages/ui/src/code-patch.ts";
+import { parseDiff } from "../../packages/ui/src/code-diff.ts";
+import {
+  diffFiles,
+  parsePatch,
+  summarizePatch,
+} from "../../packages/ui/src/code-patch.ts";
 import { isPatchFile } from "../../apps/web/src/pages/file-viewer/patch-file.ts";
 
 const patch = (...lines: string[]) => `${lines.join("\n")}\n`;
@@ -364,4 +369,59 @@ test("a header cut off at the limit does not leave an empty file", () => {
   assertEquals(files?.map((file) => [file.path, file.partial]), [
     ["src/a.ts", false],
   ]);
+});
+
+test("a patch sent with CRLF line ends keeps its last line when that line has no CR", () => {
+  const crlf = patch(...MODIFIED).replaceAll("\n", "\r\n").slice(0, -2);
+  assertEquals(crlf.endsWith("\r"), false);
+  const [file] = parsePatch(crlf)!;
+  assertEquals(file?.lines.map((line) => line.text), [
+    "@@ -3,3 +3,4 @@ function a() {",
+    "keep",
+    "old",
+    "new",
+    "more",
+    "tail",
+  ]);
+});
+
+test("returns that belong to the content of every line are kept", () => {
+  const mixed = patch(...MODIFIED).replace("+new\n", "+new\r\n");
+  const [file] = parsePatch(mixed)!;
+  assertEquals(file?.lines.some((line) => line.text === "new\r"), true);
+});
+
+const ODD = patch(
+  "diff --git a/odd.md b/odd.md",
+  "--- a/odd.md",
+  "+++ b/odd.md",
+  "@@ -1,3 +1,3 @@",
+  "--- rule",
+  "-- ",
+  "+++ counter",
+  "+kept",
+  " tail",
+  "\\ No newline at end of file",
+  "diff --git a/two.ts b/two.ts",
+  "--- /dev/null",
+  "+++ b/two.ts",
+  "@@ -0,0 +1 @@",
+  "+first",
+);
+
+test("the file viewer, the diff view and the run summary count an odd patch the same way", () => {
+  const files = parsePatch(ODD)!;
+  const counted = files.map((file) => [file.added, file.removed]);
+  assertEquals(counted, [[2, 2], [1, 0]]);
+  assertEquals(
+    diffFiles(ODD).map((file) => [file.added, file.removed]),
+    counted,
+  );
+  assertEquals(summarizePatch(ODD), { files: 2, added: 3, removed: 2 });
+});
+
+test("a patch that cannot be read falls back to the line by line reading", () => {
+  const unreadable = "@@ -1 +1 @@\n-a\n+b\n";
+  assertEquals(parsePatch(unreadable), null);
+  assertEquals(diffFiles(unreadable), parseDiff(unreadable));
 });

@@ -1,7 +1,11 @@
 import {
   DIFF_HEADER_LINE,
+  DIFF_SIGNS,
+  type DiffFile,
+  type DiffLine,
   type DiffReviewLine,
   diffSideName,
+  parseDiff,
 } from "./code-diff.ts";
 
 export type PatchLine = DiffReviewLine;
@@ -194,8 +198,48 @@ function nameFile(file: Draft, before: string | null, after: string | null) {
 }
 
 function carriageReturnsAreTransport(lines: readonly string[]): boolean {
-  const filled = lines.filter((line) => line !== "");
+  const filled = lines.slice(0, -1).filter((line) => line !== "");
   return filled.length > 0 && filled.every((line) => line.endsWith("\r"));
+}
+
+export type PatchSummary = Readonly<
+  { files: number; added: number; removed: number }
+>;
+
+export function summarizePatch(text: string): PatchSummary | null {
+  const files = parsePatch(text);
+  if (
+    files === null ||
+    files.some((file) => file.binary || file.lines.length === 0)
+  ) {
+    return null;
+  }
+  return {
+    files: files.length,
+    added: files.reduce((sum, file) => sum + file.added, 0),
+    removed: files.reduce((sum, file) => sum + file.removed, 0),
+  };
+}
+
+export function diffFiles(
+  code: string,
+  truncated = false,
+): readonly DiffFile[] {
+  const files = parsePatch(code, truncated);
+  if (files === null) return parseDiff(code);
+  return files.map((file) => ({
+    path: file.path,
+    added: file.added,
+    removed: file.removed,
+    lines: file.lines.map((line): DiffLine => ({
+      kind: line.kind,
+      sign: line.kind === "added" || line.kind === "removed" ||
+          line.kind === "context"
+        ? DIFF_SIGNS[line.kind]
+        : "",
+      text: line.text,
+    })),
+  }));
 }
 
 export function parsePatch(

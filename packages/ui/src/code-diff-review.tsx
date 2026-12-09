@@ -7,6 +7,7 @@ import {
   isolatePath,
   markInvisible,
 } from "./code-diff.ts";
+import { markedNodes } from "./invisible-marks.ts";
 import { VersionPicker } from "./molecules/VersionPicker.tsx";
 
 export type DiffReviewFile = {
@@ -29,6 +30,8 @@ export type DiffReviewLabels = {
   readonly added: string;
   readonly removed: string;
 };
+
+export type DiffPosition = Readonly<{ file: number; scroll: number }>;
 
 type CountFormat = (value: number) => string;
 
@@ -98,7 +101,7 @@ const Lines = memo(function Lines(
         {lines.slice(0, shown).map((line, index) => (
           <tr data-change={line.kind} key={index}>
             {line.kind === "hunk" || line.kind === "note"
-              ? <td colSpan={3}>{markInvisible(line.text)}</td>
+              ? <td colSpan={3}>{markedNodes(line.text)}</td>
               : (
                 <>
                   <td className="ui-diff-review__number">{line.oldNumber}</td>
@@ -111,7 +114,7 @@ const Lines = memo(function Lines(
                       {line.kind === "context"
                         ? null
                         : <VisuallyHidden>{labels[line.kind]}</VisuallyHidden>}
-                      <code>{markInvisible(line.text)}</code>
+                      <code>{markedNodes(line.text)}</code>
                     </span>
                   </td>
                 </>
@@ -153,13 +156,16 @@ type FocusAfterReveal = {
 };
 
 export function DiffReview(
-  { files, labels, formatCount = String }: {
+  { files, labels, formatCount = String, initial, onPositionChange }: {
     readonly files: readonly DiffReviewFile[];
     readonly labels: DiffReviewLabels;
     readonly formatCount?: CountFormat;
+    readonly initial?: DiffPosition;
+    readonly onPositionChange?: (position: DiffPosition) => void;
   },
 ) {
-  const [chosen, setChosen] = useState(0);
+  const [chosen, setChosen] = useState(initial?.file ?? 0);
+  const restoreScroll = useRef(initial?.scroll ?? 0);
   const [revealed, setRevealed] = useState(FILE_PAGE);
   const [announced, setAnnounced] = useState("");
   const [focusAfter, setFocusAfter] = useState<FocusAfterReveal | null>(null);
@@ -181,6 +187,8 @@ export function DiffReview(
   if (file === undefined) return null;
   const choose = (position: number) => {
     setChosen(position);
+    restoreScroll.current = 0;
+    onPositionChange?.({ file: position, scroll: 0 });
     setAnnounced(files[position]?.announcement ?? "");
   };
   const revealMore = (container: FocusAfterReveal["container"]) => {
@@ -223,7 +231,7 @@ export function DiffReview(
                 type="button"
               >
                 <span className="ui-diff-review__path" dir="ltr">
-                  {markInvisible(entry.path)}
+                  {markedNodes(entry.path)}
                 </span>
                 {entry.status && (
                   <span className="ui-diff-review__status">{entry.status}</span>
@@ -240,12 +248,23 @@ export function DiffReview(
         aria-label={markInvisible(file.path)}
         className="ui-diff-review__file"
         key={index}
+        onScroll={(event) =>
+          onPositionChange?.({
+            file: index,
+            scroll: event.currentTarget.scrollTop,
+          })}
+        ref={(node) => {
+          if (node !== null && restoreScroll.current > 0) {
+            node.scrollTop = restoreScroll.current;
+            restoreScroll.current = 0;
+          }
+        }}
         role="group"
         tabIndex={0}
       >
         <div className="ui-diff-review__heading">
           <span className="ui-diff-review__path" dir="ltr">
-            {markInvisible(file.path)}
+            {markedNodes(file.path)}
           </span>
           {file.status && (
             <span className="ui-diff-review__status">{file.status}</span>
