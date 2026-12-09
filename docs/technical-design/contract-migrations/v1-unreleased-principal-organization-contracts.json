@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "761d7e8a171961964b8505ae5673bc183ca50eb0"
+    "5a813bc2c3ef044900858e68ebd9862d8b69b3bd"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:273304aa2d932d8d367c6a20e4643794afcf2ed65432564f514d20baf1665e42",
-  "reason": "A task may refer to a skill, which has no stored file, so TaskReference.artifactId and TaskReference.versionId may now be null (#1531), onto main 761d7e8a. The earlier approval for 3c498417 is displaced.",
+  "targetCompatibilityDigest": "sha256:dc89b430c920b9aac59308358b0cb91a60b46f1bcd194caea269e83ad702168d",
+  "reason": "A task may refer to an MCP connection, and a use grant may name a task instead of a workflow, so McpUseGrant.workflowId may now be null (#1531), onto main 5a813bc2. The earlier approval for 761d7e8a is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "761d7e8a171961964b8505ae5673bc183ca50eb0"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:273304aa2d932d8d367c6a20e4643794afcf2ed65432564f514d20baf1665e42",
+      "reason": "A task may refer to a skill, which has no stored file, so TaskReference.artifactId and TaskReference.versionId may now be null (#1531), onto main 761d7e8a. The earlier approval for 3c498417 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

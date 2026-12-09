@@ -3763,6 +3763,54 @@ const transportSchemas = {
       ],
       "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first 100 branches matching the search text."
     },
+    "RepositoryCheckHostsPut": {
+      "fields": [
+        {
+          "name": "hosts",
+          "type": "string[]",
+          "required": true,
+          "bounds": {
+            "maxItems": 32
+          },
+          "description": "Every host name the repository's checks may reach over HTTPS on port 443, replacing the stored list: exact lowercase DNS names, at most 32; an empty list lets the checks reach no host."
+        }
+      ],
+      "rules": [
+        "Organization admin. Idempotency-Key is required. A strong If-Match with the current version is required on every save, \"1\" before the first save (428 when missing, 412 when stale).",
+        "Each entry must be a DNS host name of at least two labels: no scheme, port, path, wildcard, IP address, trailing dot, all-digit or hex label, xn-- label, localhost or internal name (.local, .internal, .localdomain, .lan, .arpa); surrounding spaces are trimmed and upper case is lowered. An invalid entry, a duplicate or more than 32 entries answers 422 UNPROCESSABLE with reason check_host_invalid, check_host_duplicate or check_hosts_too_many at hosts.N. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
+      ],
+      "description": "Replaces the list of hosts a repository's checks may reach. The list is not part of the repository profile, so saving it changes no profile digest; the next check job of the repository receives it."
+    },
+    "RepositoryPreviewCommandPut": {
+      "fields": [
+        {
+          "name": "command",
+          "type": "string",
+          "required": true,
+          "nullable": true,
+          "bounds": {
+            "maxLength": 500
+          },
+          "description": "The one-line command Bakery runs to start the dev server of a task's preview, or null to use the default read from package.json or deno.json."
+        },
+        {
+          "name": "port",
+          "type": "integer",
+          "required": true,
+          "nullable": true,
+          "bounds": {
+            "min": 1,
+            "max": 65535
+          },
+          "description": "The local port the dev server listens on, or null to let Bakery find it from the command's output and the ports it opens."
+        }
+      ],
+      "rules": [
+        "Organization admin. Idempotency-Key is required. A strong If-Match with the current version is required on every save, \"1\" before the first save (428 when missing, 412 when stale).",
+        "A command is trimmed, must not be empty and must be one line; an empty or multi-line command answers 422 UNPROCESSABLE with reason preview_command_empty or preview_command_multiline at command. A command over 500 characters or a port that is not a whole number from 1 to 65535 answers 400. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
+      ],
+      "description": "Replaces the command and port that start the preview dev server of a repository. The setting is not part of the repository profile and is not versioned with the working settings, so it applies from the next preview start."
+    },
     "RepositoryRoleList": {
       "fields": [
         {
@@ -10281,7 +10329,7 @@ const transportSchemas = {
         },
         {
           "name": "reason",
-          "type": "enum(exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+          "type": "enum(exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
           "required": true,
           "description": "Machine-readable reason for the result, such as exit_nonzero, deadline or tool_missing; verified is excluded because it explains only a pass."
         },
@@ -10530,6 +10578,15 @@ const transportSchemas = {
             "minItems": 1
           },
           "description": "Named checks to run from the repository profile's required set, such as lint, typecheck, test, build, rails or e2e; each becomes one check_runs record."
+        },
+        {
+          "name": "checkHosts",
+          "type": "string[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 32
+          },
+          "description": "Hosts the checks may reach over HTTPS on port 443. The server sets it from the repository's current list each time the job is claimed, so a retry sees an edited list; any value the workflow gives is replaced."
         }
       ]
     },
@@ -17401,6 +17458,50 @@ const transportSchemas = {
       ],
       "description": "Asks what pasted links refer to, for the person asking."
     },
+    "ReferenceSearchQuery": {
+      "fields": [
+        {
+          "name": "query",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 100
+          },
+          "description": "What the writer has typed after the @, matched case-insensitively against titles, names and keys; omit or leave empty to list the most recent open issues and pull requests, then the connections, tools and people."
+        },
+        {
+          "name": "kind",
+          "type": "enum(issue|pull_request|repository|connection|mcp_server|person)",
+          "required": false,
+          "description": "Page one group only. Omit it to get the first page of every group the caller may read; send it with the cursor of that group to get its next page."
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 512
+          },
+          "description": "Opaque continuation token from the nextCursor of one group; it needs the same kind and query and is rejected anywhere else."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 25,
+            "default": 5
+          },
+          "description": "Most items per group in this answer; defaults to 5 and cannot exceed 25, so the menu stays a short list."
+        }
+      ],
+      "pagination": "pagination",
+      "rules": [
+        "The caller needs repository:read to open the menu; each group is then shown only to a caller whose role and token scope may read that kind of thing, and a group the caller may not read is left out. Open issues, open pull requests and active repositories come from what the organization has connected; closed items need a pasted link. Keyset pagination per group; the cursor is bound to the kind, the query, the principal and the organization."
+      ],
+      "description": "Searches what a person can refer to with @ in a task description: issues, pull requests, repositories, connections, MCP servers and people, grouped by kind."
+    },
     "TaskReferenceRequest": {
       "fields": [
         {
@@ -17411,7 +17512,8 @@ const transportSchemas = {
             "github.issue",
             "github.pull_request",
             "github.repository",
-            "skill"
+            "skill",
+            "mcp.connection"
           ],
           "description": "Kind of thing referred to."
         },
@@ -17422,7 +17524,7 @@ const transportSchemas = {
           "bounds": {
             "maxLength": 200
           },
-          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use."
+          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id."
         }
       ],
       "description": "One thing a new task refers to."
@@ -20645,7 +20747,7 @@ const transportSchemas = {
         "mergeMessageDigest": "sha256|null",
         "commitSelectionDigest": "sha256|null",
         "result": "enum(pending|passed|failed|unavailable|canceled)",
-        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
         "exitCode": "integer|null",
         "durationMs": "integer|null",
         "outputDigest": "sha256|null",
@@ -24650,6 +24752,7 @@ const transportSchemas = {
         "commitSelectionDigest",
         "result",
         "reason",
+        "blockedHosts",
         "exitCode",
         "durationMs",
         "outputDigest",
@@ -24679,7 +24782,7 @@ const transportSchemas = {
         "mergeMessageDigest": "sha256|null",
         "commitSelectionDigest": "sha256|null",
         "result": "enum(pending|passed|failed|unavailable|canceled)",
-        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
         "exitCode": "integer|null",
         "durationMs": "integer|null",
         "outputDigest": "sha256|null",
@@ -24687,7 +24790,8 @@ const transportSchemas = {
         "providerRunId": "string|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "blockedHosts": "string[]"
       },
       "fieldBounds": {
         "checkId": {
@@ -24708,6 +24812,10 @@ const transportSchemas = {
         },
         "version": {
           "min": 1
+        },
+        "blockedHosts": {
+          "minItems": 1,
+          "maxItems": 3
         }
       },
       "nullableFields": [
@@ -24746,8 +24854,12 @@ const transportSchemas = {
         "providerRunId": "Identifier assigned by an external provider to this check, or null for checks Bakery ran itself.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
-        "version": "Always 1 because check run rows are immutable."
-      }
+        "version": "Always 1 because check run rows are immutable.",
+        "blockedHosts": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason."
+      },
+      "optionalFields": [
+        "blockedHosts"
+      ]
     },
     "CheckObservation": {
       "fields": [
@@ -24760,7 +24872,8 @@ const transportSchemas = {
         "exitCode",
         "durationMs",
         "outputDigest",
-        "evidence"
+        "evidence",
+        "blockedHosts"
       ],
       "fieldTypes": {
         "checkRunId": "uuid",
@@ -24768,11 +24881,12 @@ const transportSchemas = {
         "kind": "enum(command|commits|title|description|merge_message)",
         "ruleKey": "enum(commits.semantic|changeRequest.semanticTitle|changeRequest.description|code.magicNumbers|code.magicStrings)|null",
         "result": "enum(pending|passed|failed|unavailable|canceled)",
-        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
         "exitCode": "integer|null",
         "durationMs": "integer",
         "outputDigest": "sha256|null",
-        "evidence": "ArtifactRef|null"
+        "evidence": "ArtifactRef|null",
+        "blockedHosts": "string[]"
       },
       "fieldBounds": {
         "checkId": {
@@ -24786,6 +24900,10 @@ const transportSchemas = {
         "durationMs": {
           "min": 0,
           "max": 86400000
+        },
+        "blockedHosts": {
+          "minItems": 1,
+          "maxItems": 3
         }
       },
       "description": "One worker-reported observation of a fixed policy command, carried inside CheckOutput. The worker describes what it observed; the server recomputes every identity from its own admission pins, verifies the report against them and writes the check_runs row itself, so a forged or inconsistent observation is rejected and writes nothing.",
@@ -24799,8 +24917,12 @@ const transportSchemas = {
         "exitCode": "Process exit code, or null when the process produced no exit status.",
         "durationMs": "Wall-clock milliseconds the check ran, zero when it never started.",
         "outputDigest": "SHA-256 of the captured redacted output bytes, or null when none was captured.",
-        "evidence": "Artifact version holding the captured output; its sha256 must equal outputDigest and it must belong to the reporting job's step."
-      }
+        "evidence": "Artifact version holding the captured output; its sha256 must equal outputDigest and it must belong to the reporting job's step.",
+        "blockedHosts": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason."
+      },
+      "optionalFields": [
+        "blockedHosts"
+      ]
     },
     "PullRequest": {
       "projection": "pull_requests",
@@ -39171,12 +39293,15 @@ const transportSchemas = {
         "id",
         "connectionId",
         "workflowId",
+        "taskId",
         "grantedBy",
         "createdAt",
         "revokedAt",
         "revokedBy"
       ],
       "nullableFields": [
+        "workflowId",
+        "taskId",
         "revokedAt",
         "revokedBy"
       ],
@@ -39184,16 +39309,18 @@ const transportSchemas = {
         "id": "uuid",
         "connectionId": "uuid",
         "workflowId": "uuid",
+        "taskId": "uuid",
         "grantedBy": "uuid",
         "createdAt": "timestamp",
         "revokedAt": "timestamp",
         "revokedBy": "uuid"
       },
-      "description": "One owner's grant of a personal connection to one workflow. Revoking stamps it; it is never deleted, so what was once granted stays on record.",
+      "description": "One owner's grant of a personal connection to one workflow or to one task. Revoking stamps it; it is never deleted, so what was once granted stays on record.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the grant.",
         "connectionId": "The personal connection the grant covers.",
-        "workflowId": "The workflow the grant lets use the connection.",
+        "workflowId": "The workflow the grant lets use the connection; null for a grant to one task.",
+        "taskId": "The task whose runs the grant lets use the connection; null for a grant to one workflow.",
         "grantedBy": "The owner who granted it.",
         "createdAt": "UTC timestamp when the grant was made.",
         "revokedAt": "UTC timestamp when the grant was revoked, or null while it is live.",
@@ -43702,21 +43829,136 @@ const transportSchemas = {
         "committedAt": "When the branch's newest commit was made; null when the source does not say, as for a repository read without a connection."
       }
     },
+    "RepositoryCheckHosts": {
+      "fields": [
+        "repositoryId",
+        "version",
+        "hosts",
+        "removedDefaults",
+        "defaultsReadable",
+        "updatedAt"
+      ],
+      "fieldTypes": {
+        "repositoryId": "uuid",
+        "version": "integer",
+        "hosts": "RepositoryCheckHost[]",
+        "removedDefaults": "string[]",
+        "defaultsReadable": "boolean",
+        "updatedAt": "timestamp|null"
+      },
+      "nullableFields": [
+        "updatedAt"
+      ],
+      "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the known public registries (registry.npmjs.org, registry.yarnpkg.com, jsr.io, npm.jsr.io) the repository's package files use; any other registry they declare is never a default and stays blocked until an organization admin adds it. An organization admin edits the list, and the next check job receives it.",
+      "fieldDescriptions": {
+        "repositoryId": "Repository the list belongs to.",
+        "version": "Stored version, 1 while no admin has saved a list; every save must send it as If-Match.",
+        "hosts": "Hosts the checks may reach: defaults first, then hosts an admin added, each group sorted by host name.",
+        "removedDefaults": "Default hosts an admin removed, sorted by host name; checks cannot reach them until one is added back.",
+        "defaultsReadable": "False when the package files of the latest inspection could not be read, so the defaults are unknown.",
+        "updatedAt": "When an admin last saved the list, or null when none has."
+      }
+    },
+    "RepositoryCheckHost": {
+      "fields": [
+        "host",
+        "source",
+        "foundIn",
+        "addedByName",
+        "addedAt"
+      ],
+      "fieldTypes": {
+        "host": "string",
+        "source": "enum(default|added)",
+        "foundIn": "string|null",
+        "addedByName": "string|null",
+        "addedAt": "timestamp|null"
+      },
+      "nullableFields": [
+        "foundIn",
+        "addedByName",
+        "addedAt"
+      ],
+      "description": "One host the checks of a repository may reach over HTTPS on port 443.",
+      "fieldDescriptions": {
+        "host": "Exact lowercase DNS host name.",
+        "source": "default when a package file of the repository names the registry; added when an admin added it.",
+        "foundIn": "Repository path of the package file that names the registry, for a default; null for an added host.",
+        "addedByName": "Display name of the admin who added the host; null for a default or when the name is unknown.",
+        "addedAt": "When the host was added; null for a default."
+      }
+    },
+    "RepositoryPreviewCommand": {
+      "fields": [
+        "repositoryId",
+        "version",
+        "command",
+        "commandSource",
+        "defaultCommand",
+        "defaultSource",
+        "defaultReadable",
+        "port",
+        "updatedAt",
+        "updatedByName"
+      ],
+      "fieldTypes": {
+        "repositoryId": "uuid",
+        "version": "integer",
+        "command": "string|null",
+        "commandSource": "enum(custom|default|none)",
+        "defaultCommand": "string|null",
+        "defaultSource": "enum(package.json|deno.json)|null",
+        "defaultReadable": "boolean",
+        "port": "integer|null",
+        "updatedAt": "timestamp|null",
+        "updatedByName": "string|null"
+      },
+      "nullableFields": [
+        "command",
+        "defaultCommand",
+        "defaultSource",
+        "port",
+        "updatedAt",
+        "updatedByName"
+      ],
+      "description": "The command and port that start the preview dev server of one repository. An organization admin sets a custom command; without one the default read from the repository's package.json or deno.json at its latest default-branch inspection applies, and with neither no command is known. The next preview start reads it.",
+      "fieldDescriptions": {
+        "repositoryId": "Repository the setting belongs to.",
+        "version": "Stored version, 1 while no admin has saved the setting; every save must send it as If-Match.",
+        "command": "The command the next preview start runs: the custom command, else the default, else null.",
+        "commandSource": "custom when an admin set the command, default when it comes from the repository files, none when no command is known.",
+        "defaultCommand": "The command read from the repository files, such as pnpm dev, or null when the files have no dev script or could not be read.",
+        "defaultSource": "The file the default came from, package.json or deno.json, or null when there is no default.",
+        "defaultReadable": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see.",
+        "port": "The port an admin set, or null when Bakery finds it automatically.",
+        "updatedAt": "When an admin last saved the setting, or null when none has.",
+        "updatedByName": "Display name of the admin who last saved the setting; null when none has or the name is unknown."
+      }
+    },
     "AgentDefaultChoice": {
       "fields": [
         "agentId",
         "name",
-        "state"
+        "state",
+        "model"
       ],
       "fieldTypes": {
         "agentId": "uuid",
         "name": "string",
-        "state": "enum(ready|turned_off|cannot_run_model)"
+        "state": "enum(ready|turned_off|cannot_run_model)",
+        "model": "string|null"
       },
+      "nullableFields": [
+        "model"
+      ],
+      "optionalFields": [
+        "model"
+      ],
       "description": "One chosen default agent and whether it can run a model step now.",
       "fieldDescriptions": {
         "agentId": "Chosen agent definition.",
         "name": "The agent's display name.",
+        "model": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model.",
         "state": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
       }
     },
@@ -44331,10 +44573,90 @@ const transportSchemas = {
         "type": "Reference type; null for an unrecognized link.",
         "key": "Canonical name to send back in TaskCreate.references; null for an unrecognized link.",
         "label": "Short label for the chip, such as Issue #88.",
-        "href": "Where the chip opens.",
+        "href": "Where the chip opens, or null when the reference has nowhere to open, such as an MCP connection.",
         "title": "Title read from the provider; only for a resolved reference.",
         "state": "State read from the provider, such as open, closed, merged or draft.",
         "reason": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
+      }
+    },
+    "ReferenceSearchItem": {
+      "fields": [
+        "kind",
+        "type",
+        "key",
+        "label",
+        "title",
+        "state",
+        "provider",
+        "href",
+        "connected",
+        "id"
+      ],
+      "fieldTypes": {
+        "kind": "enum(issue|pull_request|repository|connection|mcp_server|person)",
+        "type": "enum(github.issue|github.pull_request|github.repository|mcp.connection)|null",
+        "key": "string",
+        "label": "string",
+        "title": "string|null",
+        "state": "string|null",
+        "provider": "enum(github|linear|jira|slack|mcp|bakery)",
+        "href": "string|null",
+        "connected": "boolean",
+        "id": "uuid|null"
+      },
+      "nullableFields": [
+        "type",
+        "title",
+        "state",
+        "href",
+        "id"
+      ],
+      "description": "One thing the @ menu can offer.",
+      "fieldDescriptions": {
+        "kind": "Which group the item belongs to.",
+        "type": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task.",
+        "key": "Canonical name: owner/repo#12 for an issue, owner/repo!12 for a pull request, owner/repo for a repository, the provider name for a connection, the server slug for an MCP server, the principal id for a person.",
+        "label": "Short text for the chip or menu row, such as Issue #12.",
+        "title": "What the row shows beside the label: the item title, the connection label or the person's display name.",
+        "state": "open for an issue or pull request; the connection or server status otherwise; null for a repository or person.",
+        "provider": "Whose mark the row shows: github, linear, jira or slack for a source, mcp for an MCP server, bakery for a person.",
+        "href": "Where the chip opens; null when there is nowhere to open.",
+        "connected": "False for a provider the organization has not connected: shown greyed out with a Connect action.",
+        "id": "Connection, MCP connection or principal id; null for an issue, pull request, repository or unconnected provider."
+      }
+    },
+    "ReferenceSearchGroup": {
+      "fields": [
+        "kind",
+        "items",
+        "nextCursor"
+      ],
+      "fieldTypes": {
+        "kind": "enum(issue|pull_request|repository|connection|mcp_server|person)",
+        "items": "ReferenceSearchItem[]",
+        "nextCursor": "string|null"
+      },
+      "nullableFields": [
+        "nextCursor"
+      ],
+      "description": "One group of the @ menu with the cursor for its next page.",
+      "fieldDescriptions": {
+        "kind": "The kind every item in the group has.",
+        "items": "The group's items for this page, most recent first for issues and pull requests, by name for the rest.",
+        "nextCursor": "Opaque token for this group's next page; null when it is the last."
+      }
+    },
+    "ReferenceSearchResults": {
+      "fields": [
+        "groups"
+      ],
+      "fieldTypes": {
+        "groups": "ReferenceSearchGroup[]"
+      },
+      "nullableFields": [],
+      "description": "What the @ menu shows for the text typed.",
+      "fieldDescriptions": {
+        "groups": "One entry per kind the caller may read, in menu order: issue, pull_request, repository, connection, mcp_server, person. A group with nothing to show has no items."
       }
     },
     "ReferenceResolution": {
@@ -44366,10 +44688,10 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "position": "integer",
-        "type": "enum(github.issue|github.pull_request|github.repository|skill)",
+        "type": "enum(github.issue|github.pull_request|github.repository|skill|mcp.connection)",
         "key": "string",
         "label": "string",
-        "href": "string",
+        "href": "string|null",
         "status": "enum(read|no_access|not_found|unavailable)",
         "title": "string|null",
         "state": "string|null",

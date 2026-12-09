@@ -30,12 +30,17 @@ import { workflowPresetById } from "@bakery/contracts/workflow-presets";
 import type { FrozenActionBinding } from "@bakery/persistence";
 import type {
   ReviewLoopLimits,
+  StepSkillPin,
   TaskSkillPin,
 } from "@bakery/persistence/repository-admission";
 import { planReviewLoopLimits } from "../review-loop/limits.ts";
-import { taskSkillPins } from "./skill-references.ts";
+import { stepSkillSnapshot, taskSkillPins } from "./skill-references.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { assertStepSkillsAllowed } from "../catalog/skill-use-grants.ts";
+import {
+  assertCalledStepSkillsAllowed,
+  assertStepSkillsAllowed,
+} from "../catalog/skill-use-grants.ts";
+import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
@@ -114,6 +119,7 @@ import {
 import {
   boundStepConnections,
   buildWorkflowPlan,
+  type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
 import {
   ensurePresetWorkflowVersion,
@@ -341,6 +347,7 @@ type RunSnapshot = {
   filesWriters?: Readonly<Record<string, string>>;
   attachmentVersionIds?: readonly string[];
   taskSkills?: readonly TaskSkillPin[];
+  stepSkills?: Readonly<Record<string, readonly StepSkillPin[]>>;
   /**
    * The workspaces the run's steps declare, derived once at admission (O23).
    * `required: false` is a run that mounts no repository.
@@ -362,6 +369,21 @@ type RunSnapshot = {
   planAgents?: unknown;
   planActionAgents?: unknown;
 };
+
+async function stepSkillsSection(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  document: WorkflowSemanticDocument,
+  authored: readonly unknown[],
+): Promise<Pick<RunSnapshot, "stepSkills">> {
+  const stepSkills = await stepSkillSnapshot(
+    transaction,
+    organizationId,
+    document,
+    authored,
+  );
+  return Object.keys(stepSkills).length === 0 ? {} : { stepSkills };
+}
 
 export { resolveDependencyReadiness };
 
@@ -1204,6 +1226,15 @@ export async function createRunCommand(
     workflowId: workflow.workflow_id,
     definition: workflow.normalized_spec,
   });
+  const calledWorkflows = await loadCalledWorkflows(
+    transaction,
+    organizationId,
+    workflow.normalized_spec,
+  );
+  await assertCalledStepSkillsAllowed(transaction, {
+    organizationId,
+    calls: calledWorkflows,
+  });
 
   const namedBudgetUsd = input.budgetLimitUsd ?? preset?.defaultBudgetLimitUsd;
   const budgetLimitUsd = capBudgetAtWorkflowCeiling(
@@ -1556,6 +1587,12 @@ export async function createRunCommand(
     ...(attachments.length === 0 ? {} : {
       attachmentVersionIds: attachments.map((item) => item.versionId),
     }),
+    ...await stepSkillsSection(
+      transaction,
+      organizationId,
+      planAdmission.document,
+      [workflow.normalized_spec, ...calledWorkflows.values()],
+    ),
     ...(references.skills.length === 0 ? {} : {
       taskSkills: await taskSkillPins(
         transaction,

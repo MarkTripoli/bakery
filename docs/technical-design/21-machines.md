@@ -1188,6 +1188,115 @@ lost connectivity never reads as removal. This release ships the `unconfirmed`
 path only; no server path writes `confirmed` yet, so the field never
 over-claims.
 
+## Hosts the checks may reach
+
+Repository checks (install, format, lint, typecheck, ui-rules) run in the
+worker sandbox and may reach only the hosts on the repository's list, over
+HTTPS on port 443. The list is stored by the server per repository
+(`bakery.repository_check_host_lists` and `bakery.repository_check_hosts`,
+migration 0436). It is not part of the repository profile: editing it changes
+no profile digest or pin.
+
+- `GET /v1/repositories/{id}/check-hosts` (`repositoryCheckHosts.get`)
+  returns `RepositoryCheckHosts`: `version`, `hosts` (defaults first, then
+  added, each A to Z, every row with `source`, `foundIn`, `addedByName`,
+  `addedAt`), `removedDefaults`, `defaultsReadable` and `updatedAt`.
+- `PUT /v1/repositories/{id}/check-hosts` (`repositoryCheckHosts.put`,
+  organization admin) replaces the list. Each entry must be an exact DNS name
+  of two or more labels: no scheme, port, path, wildcard, IP address, trailing
+  dot, all-digit or hex label, `xn--` label, localhost or internal name
+  (`.local`, `.internal`, `.localdomain`, `.lan`, `.arpa`); spaces around
+  it are trimmed and upper case is lowered; at most 32. Idempotency-Key and
+  If-Match with the current version (`"1"` before the first save) are
+  required. An archived
+  repository answers 409 `repository_archived`.
+- Defaults are the known public registries (`registry.npmjs.org`,
+  `registry.yarnpkg.com`, `jsr.io`, `npm.jsr.io`) that the repository's
+  package files use (`package.json`, `deno.json(c)`, `jsr.json(c)`,
+  `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`, https URLs only), with
+  the file each was found in. Any other registry a file declares is never a
+  default: it stays blocked until an admin adds it by hand. When the list
+  would pass 32, defaults are dropped from the end, never an added host.
+  They are computed each time a default-branch inspection starts. Until an
+  admin saves, the defaults alone are the list. After a save the stored rows
+  decide: a removed default stays removed (listed under `removedDefaults`
+  until added back), and a later inspection only adds registries it newly
+  finds, as defaults, when they were never listed or removed.
+  `defaultsReadable` is false when a package file could not be read.
+- Each time a `quality.check` job is claimed the server sets
+  `checkHosts` on the assignment input from the current list, so a retry or a
+  running task sees an edit at its next claim.
+- A check that needed a host not on the list ends `failed` with reason
+  `blocked_host` and `blockedHosts` (up to three names); a readiness
+  inspection check carries the same reason and field.
+- The worker enforces the list, not just the page that shows it. It checks
+  every host again with the same strict rules and fails the job with
+  `CHECK_HOSTS_INVALID` before any process starts when one is refused. Each
+  check command (and its tool probe) then runs in its own sandbox: with an
+  empty list it has no network at all, otherwise only the listed names on 443,
+  through a relay the worker serves for that one check. The relay reaches the
+  host through a gateway endpoint of the worker's own egress relay. The
+  gateway accepts a plain DNS name on 443 whose addresses are all public,
+  from a registered token only, and answers `ok` before any byte is carried.
+  Dials, replies and idle connections have time limits, and one token holds at
+  most 64 connections. The relay creates a secret when it starts and hands it
+  to the worker alone, through its environment. The worker reads it once at
+  startup and removes it from that environment, so no process it starts
+  inherits it. Registering a token needs that secret, and registering again
+  replaces the token, so a restarted worker
+  recovers and no other process in the sandbox can take the gateway over. The
+  check cannot reach the server, a model provider, a loopback service or the
+  worker's own allowlist, and it cannot see the worker's state folder. The
+  folder holding the worktree's git administration is found once by the worker
+  before the first check runs and must sit under the repository's
+  `worktrees` folder; what a check writes into the worktree's `.git` file
+  never changes what a later check can write. A failed check whose output
+  shows a name lookup or request for an unlisted host is reported as
+  `blocked_host` with up to three such names; another failure keeps its own
+  reason. Those names come from the check's own output, not from a network
+  record.
+- Checks of different code never share a writable cache. Each repository has
+  `check-caches/<repositoryId>/` under the worker's state directory (mode
+  0700, created on first use). A check of the repository's base commit uses
+  `base/`. A check of any other commit uses `revisions/<commit>/`, so what a
+  candidate writes is read only by later checks of that same commit, never by
+  the base or another commit. The four newest commit folders are kept, and a
+  folder used in the last six hours is never removed, so a second attempt
+  running at once keeps its cache. A cache is emptied when it passes 8 GiB or 2 million entries. Only that check's
+  sandbox can write to its folder. `npm_config_cache`, `XDG_CACHE_HOME`,
+  `DENO_DIR`, `npm_config_store_dir` and `COREPACK_HOME` point into it, so
+  installs are not repeated for each check of one commit; no home-level
+  credential file is placed there.
+
+## Preview command
+
+A task's live preview runs one dev command on the task's machine. The command
+and an optional port belong to the repository and are stored by the server
+(`bakery.repository_preview_commands`, migration 0438). They are not part of
+the repository profile or its versioned working settings: a save changes no
+digest and applies from the next preview start.
+
+- `GET /v1/repositories/{id}/preview-command`
+  (`repositoryPreviewCommand.get`) returns `RepositoryPreviewCommand`:
+  `version`, the effective `command` with its `commandSource`
+  (`custom`, `default` or `none`), `defaultCommand`, `defaultSource`,
+  `defaultReadable`, `port`, `updatedAt` and `updatedByName`.
+- `PUT /v1/repositories/{id}/preview-command`
+  (`repositoryPreviewCommand.put`, organization admin) replaces the command
+  and port; a null command uses the default and a null port finds the port
+  automatically. A command is trimmed, not empty, one line and at most 500
+  characters (an empty or multi-line one answers 422 `preview_command_empty`
+  or `preview_command_multiline`); a port is 1 to 65535. Idempotency-Key and If-Match with the
+  current version (`"1"` before the first save) are required. An archived
+  repository answers 409 `repository_archived`.
+- The default is read each time a default-branch inspection starts. It is the
+  root `package.json` `dev` script run with the tool of the root lock file
+  (`pnpm-lock.yaml` gives `pnpm dev`, `yarn.lock` gives `yarn dev`,
+  `bun.lock` or `bun.lockb` gives `bun run dev`, otherwise
+  `npm run dev`), else `deno task dev` when `deno.json(c)` has a `dev`
+  task. With no dev script there is no default; `start` is never guessed.
+  `defaultReadable` is false when `package.json` could not be read.
+
 ## Data-model additions
 
 All records inherit Bakery IDs, timestamps and optimistic versions. New

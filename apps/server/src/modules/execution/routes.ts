@@ -62,6 +62,7 @@ import {
 } from "./output.ts";
 import { events } from "./events.ts";
 import { workerPreviewRoute } from "./previews.ts";
+import { workerPreviewTunnelRoute } from "./preview-tunnel.ts";
 import { workerHandoffManifestRoute } from "./handoff-manifests.ts";
 import {
   createLocalToolCallRoute,
@@ -616,6 +617,13 @@ export function createExecutionRoutes(
     workerRouteHandler(
       options,
       (context) => workerPreviewRoute(context, options),
+    ),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/previews/tunnel",
+    workerRouteHandler(
+      options,
+      (context) => Promise.resolve(workerPreviewTunnelRoute(context, options)),
     ),
   );
   app.post(

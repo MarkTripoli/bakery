@@ -1,5 +1,12 @@
-import { createServer, connect, type Server, type Socket } from "node:net";
+import { connect, createServer, type Server, type Socket } from "node:net";
 import { isIP } from "node:net";
+import {
+  EGRESS_GATEWAY_KEY,
+  GATEWAY_IDLE_MS,
+  type GatewayDial,
+  newGatewayState,
+  serveGatewayClient,
+} from "./egress-gateway.ts";
 
 export type EgressEndpoint = Readonly<{ host: string; port: number }>;
 
@@ -141,11 +148,47 @@ function bridge(first: Socket, second: Socket): void {
   second.on("close", close);
 }
 
+export type OuterRelayOptions = Readonly<{
+  dial?: (endpoint: EgressEndpoint) => Socket | Promise<Socket>;
+  gatewayDial?: GatewayDial;
+  gatewayNonce?: string;
+  gatewayIdleMs?: number;
+  gatewayMaxOpen?: number;
+  idleMs?: number;
+}>;
+
+function joinUpstream(
+  client: Socket,
+  upstream: Socket,
+  rest: Buffer,
+  idleMs?: number,
+): void {
+  bridge(client, upstream);
+  if (idleMs !== undefined) {
+    client.setTimeout(idleMs, () => client.destroy());
+    upstream.setTimeout(idleMs, () => upstream.destroy());
+  }
+  const start = () => {
+    if (rest.length > 0) upstream.write(rest);
+    client.pipe(upstream);
+    upstream.pipe(client);
+    client.resume();
+  };
+  if (upstream.connecting) upstream.once("connect", start);
+  else start();
+}
+
 export function serveOuterRelay(
   socketPath: string,
   allowed: readonly EgressEndpoint[],
+  options: OuterRelayOptions = {},
 ): Server {
   const permitted = new Set(allowed.map(endpointKey));
+  const gateway = newGatewayState(options.gatewayNonce);
+  const gatewayIdleMs = options.gatewayIdleMs ?? GATEWAY_IDLE_MS;
+  const dial = options.dial ??
+    ((endpoint: EgressEndpoint): Socket | Promise<Socket> =>
+      connect({ host: endpoint.host, port: endpoint.port }));
   const server = createServer((client) => {
     let buffered = Buffer.alloc(0);
     const onData = (chunk: Buffer) => {
@@ -163,15 +206,23 @@ export function serveOuterRelay(
         client.destroy();
         return;
       }
+      if (request === EGRESS_GATEWAY_KEY) {
+        serveGatewayClient(
+          gateway,
+          client,
+          rest,
+          (from, upstream, remainder) =>
+            joinUpstream(from, upstream, remainder, gatewayIdleMs),
+          options.gatewayDial,
+          options.gatewayMaxOpen,
+        );
+        return;
+      }
       const endpoint = parseEgressEndpoint(request);
-      const upstream = connect({ host: endpoint.host, port: endpoint.port });
-      bridge(client, upstream);
-      upstream.on("connect", () => {
-        if (rest.length > 0) upstream.write(rest);
-        client.pipe(upstream);
-        upstream.pipe(client);
-        client.resume();
-      });
+      Promise.resolve(dial(endpoint)).then(
+        (upstream) => joinUpstream(client, upstream, rest, options.idleMs),
+        () => client.destroy(),
+      );
     };
     client.on("data", onData);
     client.on("error", () => client.destroy());

@@ -448,7 +448,7 @@ test("starting from an issue fills the text, picks its repository and links the 
   await search.fill("utc");
   await form(page).getByRole("button", { name: /^Use this issue: #88/ })
     .click();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     "Show them in the reader's time zone.",
   );
   await expect(field.repository(page)).toHaveValue(repositoryId);
@@ -909,8 +909,14 @@ test("an unknown outcome locks the form; Retry replays identical keys and bodies
     "The server did not confirm the submission.",
   );
   await expect(field.start(page)).toHaveCount(0);
-  await expect(field.description(page)).toHaveAttribute("readonly", "");
-  await expect(field.description(page)).toHaveAttribute("readonly", "");
+  await expect(field.description(page)).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
+  await expect(field.description(page)).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
   await expect(field.budget(page)).toHaveAttribute("readonly", "");
   await expect(field.repository(page)).toBeDisabled();
   await expect(field.retry(page)).toBeVisible();
@@ -944,10 +950,13 @@ test("a reload during an unknown outcome restores the frozen draft and its inten
   expect(stored).not.toBeNull();
   await page.reload();
   await expect(field.retry(page)).toBeVisible();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     prompt(task.title, task.description),
   );
-  await expect(field.description(page)).toHaveAttribute("readonly", "");
+  await expect(field.description(page)).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
   await field.retry(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[1]).toEqual(seen.tasks[0]);
@@ -967,7 +976,7 @@ test("what was typed stays when the window crosses the phone width and back", as
   ) {
     await page.setViewportSize(size);
     await expect(field.preset(page)).toHaveValue("content-factory");
-    await expect(brief(page)).toHaveValue(
+    await expect(brief(page)).toHaveText(
       "Release notes for administrators, one page.",
     );
     await expect(field.budget(page)).toHaveValue("7.50");
@@ -1007,7 +1016,7 @@ test("a composer left for the task list opens empty again", async ({ page }) => 
   await page.goBack();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goForward();
-  await expect(field.description(page)).toHaveValue("");
+  await expect(field.description(page)).toHaveText("");
 });
 
 test("Discard drops the draft and the stored intent", async ({ page }) => {
@@ -1093,8 +1102,9 @@ test("a task refused because the default branch changed names the cause, keeps t
   await expect(field.retry(page)).toHaveCount(0);
   await expect(notice).toBeFocused();
   await expect(notice).toBeInViewport();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     prompt(task.title, task.description),
+    { useInnerText: true },
   );
   await expect(field.start(page)).toBeEnabled();
   expect(refused).toBe(1);
@@ -1342,7 +1352,7 @@ test("keyboard order follows the form", async ({ page }) => {
     order.push(await label());
   }
   expect(order.map((entry) => entry.split(":")[0])).toEqual([
-    "textarea",
+    "div",
     "button",
     "select",
     "button",
@@ -1728,7 +1738,7 @@ test("Written content asks only for the brief and starts a task with no reposito
   await expect(planFirst(page))
     .toHaveCount(0);
   await expect(brief(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say who it's for, what it should cover and how long it should be.",
   );
   await expect(
@@ -1776,7 +1786,7 @@ test("Video asks what the video is about, shows the most it can cost and starts 
   await choose(page, { label: "Video" });
   await expect(field.repository(page)).toHaveCount(0);
   await expect(videoBrief(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say who it's for, how long it should be and the tone.",
   );
   await expect(
@@ -2659,7 +2669,7 @@ test("a task started from the current version of a file lists it, asks what to c
   await expect(page.getByText("What to change", { exact: false }).first())
     .toBeVisible();
   await expect(whatToChange(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say what should be different. The agent works on this version.",
   );
   await expect(
@@ -2729,7 +2739,7 @@ test("a server refusal of the file's type shows the same line under the file (#4
   await whatToChange(page).fill("Shorten the summary to three lines.");
   await field.start(page).click();
   await expect(page.getByRole("alert").getByText(textOnly)).toBeVisible();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     "Shorten the summary to three lines.",
   );
   expect(seen.tasks).toHaveLength(1);
@@ -2740,7 +2750,7 @@ test("an empty file task keeps Start off and sends nothing", async ({ page }) =>
   await mockTargetFile(page);
   await page.goto(targetUrl(targetCurrentId));
   await expect(targetRow(page)).toContainText("report.md");
-  await expect(whatToChange(page)).toHaveValue("");
+  await expect(whatToChange(page)).toHaveText("");
   await expect(field.start(page)).toBeDisabled();
   await whatToChange(page).press("Control+Enter");
   expect(seen.tasks).toHaveLength(0);
@@ -2798,7 +2808,7 @@ test("a file read that fails says so, offers Try again and holds Create until th
   await expect(page.getByRole("textbox", { name: /^What to change/ }))
     .toBeVisible();
   await expect(whatToChange(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say what should be different. The agent works on this version.",
   );
   await field.description(page).fill("Tighten the summary");
@@ -2810,7 +2820,7 @@ test("a file read that fails says so, offers Try again and holds Create until th
   outage.on = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(targetRow(page)).toContainText("report.md, version 3");
-  await expect(field.description(page)).toHaveValue("Tighten the summary");
+  await expect(field.description(page)).toHaveText("Tighten the summary");
   expect(seen.tasks).toHaveLength(0);
 });
 
@@ -2926,7 +2936,7 @@ test("a server refusal because the person can't change the file keeps the draft 
       "You can't change report.md from here. Ask for edit access, or remove the file to start an ordinary task.",
     ),
   ).toBeVisible();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     "Shorten the summary to three lines.",
   );
   await expect(field.start(page)).toBeEnabled();
@@ -2963,10 +2973,10 @@ test("starting again carries the earlier brief to the current version (#446)", a
     hasText: "Couldn't copy the brief from the earlier task.",
   });
   await expect(unread).toBeVisible();
-  await expect(field.description(page)).toHaveValue("");
+  await expect(field.description(page)).toHaveText("");
   outage.on = false;
   await unread.getByRole("button", { name: "Try again" }).click();
-  await expect(whatToChange(page)).toHaveValue(
+  await expect(whatToChange(page)).toHaveText(
     "Tighten the summary\n\nShorten the summary to three lines.",
   );
   await expect(unread).toHaveCount(0);
@@ -2974,7 +2984,7 @@ test("starting again carries the earlier brief to the current version (#446)", a
   const width = page.viewportSize()!.width;
   await page.setViewportSize({ width: width > 600 ? 390 : 1440, height: 844 });
   await expect(targetRow(page)).toContainText("report.md, version 3");
-  await expect(field.description(page)).toHaveValue("Tighten it harder");
+  await expect(field.description(page)).toHaveText("Tighten it harder");
   await still(page, "task-composer-target-start-again");
 });
 
@@ -3075,4 +3085,833 @@ test("after a media refusal a changed workflow starts a new task (#442)", async 
   expect(
     seen.runs.map((started) => (started.body as { presetId: string }).presetId),
   ).toEqual(["video-factory", "content-factory"]);
+});
+
+const startBranch = "feature/start-here";
+const branchProfileId = "00000000-0000-4000-8000-000000000066";
+const onboardingId = "00000000-0000-4000-8000-000000000067";
+
+const onboarding = (status: string, profile: string | null) => ({
+  id: onboardingId,
+  repositoryId,
+  jobId: "00000000-0000-4000-8000-000000000068",
+  status,
+  profileId: profile,
+  observationId: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+});
+
+async function mockBranches(page: Page) {
+  await page.route("**/v1/agent-defaults/options*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          agentId: "00000000-0000-4000-8000-000000000411",
+          name: "Codex",
+          state: "ready",
+        }],
+        nextCursor: null,
+      },
+    }));
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [worker()], nextCursor: null } }),
+  );
+  await page.route(
+    `**/v1/repositories/${repositoryId}/branches*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { name: "main", isDefault: true, committedAt: null },
+            {
+              name: startBranch,
+              isDefault: false,
+              committedAt: "2026-01-02T00:00:00.000Z",
+            },
+          ],
+          nextCursor: null,
+        },
+      }),
+  );
+}
+
+test("a start branch is checked, then the task and run use its profile", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockBranches(page);
+  const started: unknown[] = [];
+  let reads = 0;
+  await page.route(
+    `**/v1/repositories/${repositoryId}/onboarding-runs`,
+    (route) => {
+      started.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 202,
+        json: onboarding("queued", null),
+      });
+    },
+  );
+  await page.route(`**/v1/repository-onboardings/${onboardingId}`, (route) => {
+    reads += 1;
+    return route.fulfill({
+      json: reads < 2
+        ? onboarding("running", null)
+        : onboarding("completed", branchProfileId),
+    });
+  });
+  await page.goto("/tasks/new");
+  await fill(page);
+  const branch = page.getByRole("combobox", { name: "Branch" });
+  await expect(branch).toHaveValue("");
+  await expect(branch.getByRole("option", { name: "main (default)" }))
+    .toBeAttached();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-branch-default");
+  await branch.selectOption(startBranch);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-branch-chosen");
+  await field.start(page).click();
+  await expect(
+    page.getByText(`Checking ${startBranch} before the task starts...`),
+  )
+    .toBeVisible();
+  await still(page, "task-composer-branch-checking");
+  await expect.poll(() => seen.runs.length).toBe(1);
+  expect(started).toEqual([{ branch: startBranch }]);
+  expect(seen.tasks[0].body).toMatchObject({
+    repositoryId,
+    repositoryProfileId: branchProfileId,
+  });
+  expect(seen.runs[0].body).toMatchObject({
+    repositoryProfileId: branchProfileId,
+  });
+});
+
+test("a branch that was deleted is refused in plain words and nothing is created", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockBranches(page);
+  await page.route(
+    `**/v1/repositories/${repositoryId}/onboarding-runs`,
+    (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: { ...problem(409, "STATE_CONFLICT"), reason: "branch_not_found" },
+      }),
+  );
+  await page.goto("/tasks/new");
+  await fill(page);
+  await page.getByRole("combobox", { name: "Branch" }).selectOption(
+    startBranch,
+  );
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText:
+        `${startBranch} no longer exists on GitHub. Pick another branch.`,
+    }),
+  ).toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-branch-refused");
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await expect(field.start(page)).toBeEnabled();
+});
+
+test("a member who cannot inspect branches is told which branch was refused", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockBranches(page);
+  await page.route(
+    `**/v1/repositories/${repositoryId}/onboarding-runs`,
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: problem(403, "AUTH_FORBIDDEN"),
+      }),
+  );
+  await page.goto("/tasks/new");
+  await fill(page);
+  await page.getByRole("combobox", { name: "Branch" }).selectOption(
+    startBranch,
+  );
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: `Only an admin can start a task from ${startBranch}.`,
+    }),
+  ).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+});
+
+const writeTestsSkillId = "00000000-0000-4000-8000-0000000000a1";
+const writeTestsVersionId = "00000000-0000-4000-8000-0000000000a2";
+const releaseNotesSkillId = "00000000-0000-4000-8000-0000000000a3";
+const releaseNotesVersionId = "00000000-0000-4000-8000-0000000000a4";
+
+const skillRow = (
+  options: {
+    id: string;
+    versionId: string;
+    slug: string;
+    name: string;
+    description: string;
+    scope: "global" | "organization" | "personal";
+    revision: number;
+  },
+) => ({
+  id: options.id,
+  sourceId: null,
+  slug: options.slug,
+  name: options.name,
+  description: options.description,
+  activeVersionId: options.versionId,
+  activeRevision: options.revision,
+  enabled: true,
+  scope: options.scope,
+  ownerPrincipalId: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  version: 1,
+  copiedFromSkillId: null,
+  copiedFromVersionId: null,
+});
+
+async function mockSkills(page: Page) {
+  await page.route("**/v1/skills?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          skillRow({
+            id: writeTestsSkillId,
+            versionId: writeTestsVersionId,
+            slug: "write-tests",
+            name: "Write tests",
+            description: "Add tests that cover the change",
+            scope: "organization",
+            revision: 3,
+          }),
+          skillRow({
+            id: releaseNotesSkillId,
+            versionId: releaseNotesVersionId,
+            slug: "release-notes",
+            name: "Release notes",
+            description: "Write release notes from merged work",
+            scope: "global",
+            revision: 5,
+          }),
+        ],
+        nextCursor: null,
+      },
+    }));
+}
+
+async function startSkillPrompt(page: Page) {
+  const seen = await mockComposer(page);
+  await mockSkills(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await choose(page, "fixed-coding");
+  await field.description(page).click();
+  return seen;
+}
+
+const skillMenu = (page: Page) => page.getByRole("listbox", { name: "Skills" });
+
+test("typing / lists the skills and Enter makes a chip that is sent as a reference", async ({ page }) => {
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await page.keyboard.type("Add a refund field, then /");
+  await expect(skillMenu(page).getByRole("option")).toHaveCount(2);
+  await expect(skillMenu(page).getByRole("option").first()).toContainText(
+    "/write-testsAdd tests that cover the changeOrganization · v3",
+  );
+  await still(page, "composer-skills-menu");
+  await page.keyboard.type("tests");
+  await expect(skillMenu(page).getByRole("option")).toHaveCount(1);
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) => ({
+      id: violation.id,
+      targets: violation.nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(skillMenu(page)).toBeHidden();
+  await expect(
+    editor.getByRole("img", { name: "Skill Write tests, version 3" }),
+  )
+    .toBeVisible();
+  await page.keyboard.type("for the new field.");
+  await still(page, "composer-skill-chip");
+  await page.keyboard.type(" Keep [ref:1] as plain text.");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    title: "Add a refund field, then /write-tests for the new field",
+    description:
+      "Add a refund field, then [ref:1] for the new field. Keep [ref\u200b:1] as plain text.",
+    references: [{
+      type: "skill",
+      key: `${writeTestsSkillId}@${writeTestsVersionId}`,
+    }],
+  });
+});
+
+test("a slash inside a link or a path opens no menu, and Escape closes the one that is open", async ({ page }) => {
+  await startSkillPrompt(page);
+  await page.keyboard.type("Read https://example.com/docs and src/lib/");
+  await expect(skillMenu(page)).toBeHidden();
+  await page.keyboard.type(" then /");
+  await expect(skillMenu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(skillMenu(page)).toBeHidden();
+  await expect(field.description(page)).toHaveText(
+    "Read https://example.com/docs and src/lib/ then /",
+  );
+});
+
+test("a skill added twice stays one chip, and Backspace selects a chip before it removes it", async ({ page }) => {
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await page.keyboard.type("/");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await expect(skillMenu(page).getByRole("option").first()).toContainText(
+    "Added",
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(editor.getByRole("img")).toHaveCount(1);
+  await expect(editor.locator("[data-selected]")).toHaveCount(1);
+  await page.keyboard.press("Backspace");
+  await expect(editor.getByRole("img")).toHaveCount(0);
+  await page.keyboard.type("Fix the typo.");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).not.toHaveProperty("references");
+  expect(seen.tasks[0].body).toMatchObject({ description: "Fix the typo." });
+});
+
+const tagItems = {
+  issue: {
+    kind: "issue",
+    type: "github.issue",
+    key: "example/web#88",
+    label: "Issue #88",
+    title: "Dates show in UTC",
+    state: "open",
+    provider: "github",
+    href: "https://github.com/example/web/issues/88",
+    connected: true,
+    id: null,
+  },
+  pullRequest: {
+    kind: "pull_request",
+    type: "github.pull_request",
+    key: "example/web!219",
+    label: "Pull request #219",
+    title: "Handle partial refunds",
+    state: "open",
+    provider: "github",
+    href: "https://github.com/example/web/pull/219",
+    connected: true,
+    id: null,
+  },
+  repository: {
+    kind: "repository",
+    type: "github.repository",
+    key: "example/web",
+    label: "example/web",
+    title: null,
+    state: null,
+    provider: "github",
+    href: "https://github.com/example/web",
+    connected: true,
+    id: null,
+  },
+  linear: {
+    kind: "connection",
+    type: null,
+    key: "linear",
+    label: "Linear",
+    title: "Linear",
+    state: "not_connected",
+    provider: "linear",
+    href: null,
+    connected: false,
+    id: null,
+  },
+  mcp: {
+    kind: "mcp_server",
+    type: "mcp.connection",
+    key: "00000000-0000-4000-8000-0000000000d4",
+    label: "Sentry errors",
+    title: "Sentry errors",
+    state: "enabled",
+    provider: "mcp",
+    href: null,
+    connected: true,
+    id: "00000000-0000-4000-8000-0000000000d4",
+  },
+  person: {
+    kind: "person",
+    type: null,
+    key: "00000000-0000-4000-8000-0000000000b1",
+    label: "Dana Lee",
+    title: "Dana Lee",
+    state: null,
+    provider: "bakery",
+    href: null,
+    connected: true,
+    id: "00000000-0000-4000-8000-0000000000b1",
+  },
+};
+
+async function mockTags(page: Page, options: { mcp?: boolean } = {}) {
+  const queries: string[] = [];
+  await page.route("**/v1/references/search*", (route) => {
+    const query = new URL(route.request().url()).searchParams.get("query") ??
+      "";
+    queries.push(query);
+    const keep = (item: { key: string; title: string | null }) =>
+      (item.key + " " + (item.title ?? "")).toLowerCase().includes(
+        query.toLowerCase(),
+      );
+    return route.fulfill({
+      json: {
+        groups: [
+          {
+            kind: "issue",
+            items: [tagItems.issue].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "pull_request",
+            items: [tagItems.pullRequest].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "repository",
+            items: [tagItems.repository].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "connection",
+            items: [tagItems.linear].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "person",
+            items: [tagItems.person].filter(keep),
+            nextCursor: null,
+          },
+          ...(options.mcp
+            ? [{
+              kind: "mcp_server",
+              items: [tagItems.mcp].filter(keep),
+              nextCursor: null,
+            }]
+            : []),
+        ],
+      },
+    });
+  });
+  return queries;
+}
+
+const tagMenu = (page: Page) =>
+  page.getByRole("listbox", { name: "Things to tag" });
+
+test("typing @ lists open issues, pull requests and repositories, and Enter makes a chip sent as a reference", async ({ page }) => {
+  const queries = await mockTags(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await page.keyboard.type("Fix @");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(4);
+  await expect(tagMenu(page).getByRole("option").first()).toContainText(
+    "Issue #88Dates show in UTCexample/web",
+  );
+  await expect(tagMenu(page)).not.toContainText("Dana Lee");
+  await still(page, "composer-tags-menu");
+  await page.keyboard.type("dates");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  expect(queries).toContain("dates");
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) => ({
+      id: violation.id,
+      targets: violation.nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(tagMenu(page)).toBeHidden();
+  await expect(
+    editor.getByRole("img", {
+      name: "GitHub issue #88, Dates show in UTC",
+    }),
+  ).toBeVisible();
+  await page.keyboard.type("then /");
+  await page.keyboard.press("Escape");
+  await still(page, "composer-tag-chip");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Fix [ref:1] then /",
+    references: [{ type: "github.issue", key: "example/web#88" }],
+  });
+});
+
+test("an unconnected provider stays in the @ list with Connect", async ({ page }) => {
+  await mockTags(page);
+  await startSkillPrompt(page);
+  await page.keyboard.type("@lin");
+  const row = tagMenu(page).getByRole("option");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("LinearNot connectedConnect");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/organization\/integrations/);
+});
+
+test("the same tag twice stays one chip", async ({ page }) => {
+  await mockTags(page);
+  await startSkillPrompt(page);
+  await page.keyboard.type("@partial");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("@partial");
+  await expect(tagMenu(page).getByRole("option").first()).toContainText(
+    "Added",
+  );
+  await page.keyboard.press("Escape");
+  await expect(field.description(page).getByRole("img")).toHaveCount(1);
+});
+
+const issueUrl = "https://github.com/example/web/issues/88";
+const privateUrl = "https://github.com/acme/vault/pull/7";
+const goneUrl = "https://github.com/example/web/issues/404";
+const pullUrl = "https://github.com/example/web/pull/219";
+const apiUrl = "https://github.com/example/api";
+const apiRepositoryId = "00000000-0000-4000-8000-0000000000c5";
+
+const resolveItems: Record<string, Record<string, unknown>> = {
+  [issueUrl]: {
+    status: "resolved",
+    type: "github.issue",
+    key: "example/web#88",
+    label: "Issue #88",
+    href: issueUrl,
+    title: "Dates show in UTC",
+    state: "open",
+    reason: null,
+  },
+  [privateUrl]: {
+    status: "no_access",
+    type: "github.pull_request",
+    key: "acme/vault!7",
+    label: "Pull request #7",
+    href: privateUrl,
+    title: null,
+    state: null,
+    reason: "not_connected",
+  },
+  [pullUrl]: {
+    status: "resolved",
+    type: "github.pull_request",
+    key: "example/web!219",
+    label: "Pull request #219",
+    href: pullUrl,
+    title: "Handle partial refunds",
+    state: "open",
+    reason: null,
+  },
+  [apiUrl]: {
+    status: "resolved",
+    type: "github.repository",
+    key: "example/api",
+    label: "example/api",
+    href: apiUrl,
+    title: null,
+    state: null,
+    reason: null,
+  },
+  [goneUrl]: {
+    status: "not_found",
+    type: "github.issue",
+    key: "example/web#404",
+    label: "Issue #404",
+    href: goneUrl,
+    title: null,
+    state: null,
+    reason: null,
+  },
+};
+
+async function mockResolve(page: Page) {
+  const asked: string[][] = [];
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/v1/references/resolve", async (route) => {
+    const body = route.request().postDataJSON() as { urls: string[] };
+    asked.push(body.urls);
+    await held;
+    return route.fulfill({
+      json: {
+        items: body.urls.map((url) => ({ url, ...resolveItems[url] })),
+      },
+    });
+  });
+  return { asked, release };
+}
+
+async function pasteText(page: Page, text: string) {
+  await page.evaluate((value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", value);
+    globalThis.document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    );
+  }, text);
+}
+
+test("a pasted GitHub link becomes a chip that resolves to its title and is sent as a reference", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, "See " + issueUrl + " now");
+  await expect(
+    editor.getByRole("button", {
+      name: "Looking up github.com/example/web/issues/88",
+    }),
+  ).toBeVisible();
+  await still(page, "composer-link-looking");
+  resolving.release();
+  const chip = editor.getByRole("button", {
+    name: "GitHub issue #88, Dates show in UTC",
+  });
+  await expect(chip).toBeVisible();
+  expect(resolving.asked).toEqual([[issueUrl]]);
+  await expect(
+    page.getByText("Turned the link into a reference."),
+  ).toBeVisible();
+  await still(page, "composer-link-resolved");
+  await chip.click();
+  const card = page.getByRole("dialog", {
+    name: "GitHub issue #88, Dates show in UTC",
+  });
+  await expect(card).toContainText("What the agent gets");
+  await expect(card).toContainText("Open · example/web");
+  await expect(card.getByRole("link", { name: "Open in GitHub" }))
+    .toHaveAttribute(
+      "href",
+      issueUrl,
+    );
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) => ({
+      id: violation.id,
+      targets: violation.nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+  await still(page, "composer-link-card");
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "See [ref:1] now",
+    references: [{ type: "github.issue", key: "example/web#88" }],
+  });
+});
+
+test("a link that cannot be read stays a link and does not block Start task", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, privateUrl + " " + goneUrl);
+  resolving.release();
+  await expect(
+    editor.getByRole("button", {
+      name: "GitHub pull request acme/vault!7, no access",
+    }),
+  ).toBeVisible();
+  await expect(
+    editor.getByRole("button", {
+      name: "GitHub issue example/web#404, not found",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "2 references could not be read. The agent gets only the link.",
+    ),
+  ).toBeVisible();
+  await still(page, "composer-link-problems");
+  await editor.getByRole("button", { name: /no access/ }).click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("No connected GitHub account can see this.");
+  await still(page, "composer-link-card-no-access");
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: privateUrl + " " + goneUrl,
+  });
+  expect(seen.tasks[0].body).not.toHaveProperty("references");
+});
+
+test("Keep as plain link turns the chip back into text and Remove deletes it", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  await startSkillPrompt(page);
+  const editor = field.description(page);
+  resolving.release();
+  await pasteText(page, issueUrl);
+  const chip = editor.getByRole("button", {
+    name: "GitHub issue #88, Dates show in UTC",
+  });
+  await chip.click();
+  await page.getByRole("button", { name: "Keep as plain link" }).click();
+  await expect(chip).toBeHidden();
+  await expect(editor).toContainText(issueUrl);
+  await editor.press("Control+a");
+  await page.keyboard.press("Delete");
+  await pasteText(page, issueUrl);
+  await chip.click();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(chip).toBeHidden();
+  await expect(editor).not.toContainText("github.com");
+});
+
+test("a chip goes after the issue picked with Start from an issue in sent references, so markers match", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  resolving.release();
+  const seen = await mockComposer(page);
+  const issue = ticket({
+    number: 88,
+    title: "Dates show in UTC",
+    body: "Show them in the reader's time zone.",
+  });
+  issue.snapshot.container.displayName = "example/web";
+  await page.route(
+    "**/v1/external-tickets?*",
+    (route) => route.fulfill({ json: { items: [issue], nextCursor: null } }),
+  );
+  await mockSkills(page);
+  await page.goto("/tasks/new");
+  await form(page).getByText("Start from an issue", { exact: true }).click();
+  await form(page).getByRole("button", { name: /^Use this issue: #88/ })
+    .click();
+  await field.description(page).click();
+  await page.keyboard.press("Control+End");
+  await pasteText(page, " " + pullUrl);
+  await expect(
+    field.description(page).getByRole("button", {
+      name: "GitHub pull request #219, Handle partial refunds",
+    }),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Show them in the reader's time zone. [ref:1]",
+    references: [
+      { type: "github.pull_request", key: "example/web!219" },
+      { type: "github.issue", key: "example/web#88" },
+    ],
+  });
+});
+
+test("tagging another repository offers to work in it and sends that repository", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  resolving.release();
+  const apiRepository = {
+    ...repository,
+    id: apiRepositoryId,
+    slug: "api",
+    providerRepoId: "2",
+    name: "api",
+  };
+  const seen = await mockComposer(page, {
+    repositories: [repository, apiRepository],
+  });
+  await mockSkills(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await choose(page, "fixed-coding");
+  await field.description(page).click();
+  await pasteText(page, apiUrl);
+  await expect(
+    page.getByText("You tagged example/api, but the task changes example/web."),
+  ).toBeVisible();
+  await still(page, "composer-link-mismatch");
+  await page.getByRole("button", { name: "Work in example/api" }).click();
+  await expect(field.repository(page)).toHaveValue(apiRepositoryId);
+  await expect(page.getByText("You tagged example/api")).toBeHidden();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    repositoryId: apiRepositoryId,
+    references: [{ type: "github.repository", key: "example/api" }],
+  });
+});
+
+test("when the lookup fails the chip stops spinning and is still sent as a reference", async ({ page }) => {
+  await page.route("**/v1/references/resolve", (route) =>
+    route.fulfill({
+      status: 500,
+      json: { type: "about:blank", title: "Lookup failed", status: 500 },
+    }));
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, issueUrl);
+  const chip = editor.getByRole("button", { name: /^GitHub issue #88/ });
+  await expect(chip).toBeVisible();
+  await expect(chip).toContainText("Issue #88");
+  await chip.click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "GitHub did not answer.",
+  );
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "[ref:1]",
+    references: [{ type: "github.issue", key: "example/web#88" }],
+  });
+});
+
+test("an MCP server in the @ list becomes a chip that is sent as a connection reference", async ({ page }) => {
+  await mockTags(page, { mcp: true });
+  const seen = await startSkillPrompt(page);
+  await page.keyboard.type("Check @sent");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  await expect(tagMenu(page)).toContainText("MCP servers");
+  await expect(tagMenu(page).getByRole("option")).toContainText(
+    "Sentry errors",
+  );
+  await still(page, "composer-mcp-menu");
+  await page.keyboard.press("Enter");
+  const chip = field.description(page).getByRole("button", {
+    name: "MCP server Sentry errors",
+  });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Connected to this task. The agent can use this server's tools while it works on the task.",
+  );
+  await still(page, "composer-mcp-card");
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Check [ref:1] ",
+    references: [{
+      type: "mcp.connection",
+      key: "00000000-0000-4000-8000-0000000000d4",
+    }],
+  });
 });

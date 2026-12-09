@@ -84,6 +84,9 @@
       "@bakery/contracts/quota-reset": [
         "./packages/contracts/src/quota-reset.ts"
       ],
+      "@bakery/contracts/preview-tunnel": [
+        "./packages/contracts/src/preview-tunnel.ts"
+      ],
       "@bakery/contracts/freeform-tools": [
         "./packages/contracts/src/freeform-tools.ts"
       ],

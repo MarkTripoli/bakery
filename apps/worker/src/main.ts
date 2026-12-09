@@ -33,6 +33,12 @@ import {
 import { netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
 import {
+  createCheckNetwork,
+  gatewayConfigured,
+  takeGatewayNonce,
+} from "./check-network.ts";
+import { NET_ALLOW_ENVIRONMENT_NAME } from "./net-guard.ts";
+import {
   createClaudeJudgeTransport,
   createHarnessJudgeTransport,
 } from "./bounded-judge.ts";
@@ -131,6 +137,7 @@ export async function main(
 ): Promise<{ restartForAgentChange: boolean; restartForUpdate: boolean }> {
   let restartForAgentChange;
   let restartForUpdate;
+  const gatewayNonce = takeGatewayNonce();
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);
@@ -449,6 +456,14 @@ export async function main(
         commandTimeLimitMs: codingHarness.timeLimitMs,
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
+        checkNetwork: createCheckNetwork({
+          stateDir: config.stateDir,
+          gateway: gatewayConfigured(
+            optionalEnvironmentValue(NET_ALLOW_ENVIRONMENT_NAME),
+          ),
+          gatewayNonce,
+          bwrap: config.checkBwrap,
+        }),
         // The check executor seeds the attempt's context from the assignment's
         // pins. Without this the executor refuses every assignment that pins
         // inputs, so the reader is not an optimisation: it is the only way a

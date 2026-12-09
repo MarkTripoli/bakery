@@ -3637,3 +3637,129 @@ for (
     );
   });
 }
+
+test("the Artifacts tab shows an older version of a file and downloads that version", async ({ page }) => {
+  await mockAuthenticatedSession(page);
+  await page.goto("/__fixtures__/work/conversation/complete");
+  await page.getByRole("button", { name: "Changes" }).first().click();
+  await page.getByRole("tab", { name: "Artifacts" }).click();
+  const list = page.getByRole("list", { name: "Files from this task" });
+  await expect(list.getByRole("listitem").first()).toContainText(
+    "rollout-notes.md",
+  );
+  await expect(list.getByRole("listitem").first()).toContainText("Version 2");
+  await list.getByRole("button", { name: "rollout-notes.md" }).click();
+  const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
+  await expect(viewer.getByRole("heading", { name: "Checks" })).toBeVisible();
+  await viewer.getByRole("combobox", { name: "Version" }).selectOption({
+    label: "v1 of 2",
+  });
+  await expect(viewer.getByRole("button", { name: "Show latest" }))
+    .toBeVisible();
+  await expect(viewer.getByRole("heading", { name: "Checks" })).toHaveCount(0);
+  await expect(viewer).toContainText(
+    "Ship the webhook change behind the checkout flag.",
+  );
+  await expect(viewer.getByRole("link", { name: "Open full page" }))
+    .toHaveAttribute("href", /\?version=00000000-0000-4000-8000-000000000c08$/);
+  const download = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Download" }).click();
+  const saved = await (await download).path();
+  const text = await readFile(saved, "utf8");
+  expect(text).toBe(
+    "# Rollout notes\n\nShip the webhook change behind the checkout flag.\n",
+  );
+  await viewer.getByRole("button", { name: "Show latest" }).click();
+  await expect(viewer.getByRole("heading", { name: "Checks" })).toBeVisible();
+});
+
+test("Changes follows the agent's edits while the run works and says so", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "running",
+    steps: [stepOf("implement", "running")],
+  });
+  const liveId = "00000000-0000-4000-8000-0000000007a0";
+  const checkpoint = (step: number, line: string) => {
+    const text = [
+      "diff --git a/README.md b/README.md",
+      "--- a/README.md",
+      "+++ b/README.md",
+      "@@ -1,1 +1,2 @@",
+      " # Notes",
+      `+${line}`,
+      "",
+    ].join("\n");
+    return {
+      text,
+      version: {
+        ...artifactVersion(0, "text/x-diff"),
+        id: `00000000-0000-4000-8000-0000000007b${step}`,
+        artifactId: liveId,
+        revision: step,
+        sizeBytes: new TextEncoder().encode(text).byteLength,
+        sha256: createHash("sha256").update(text).digest("hex"),
+        metadata: { source: "claude-harness", checkpoint: step },
+      },
+    };
+  };
+  let latest = checkpoint(1, "Run pnpm notes to list notes.");
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) =>
+      new URL(route.request().url()).searchParams.get("artifactType") ===
+          "patch"
+        ? route.fulfill({
+          json: {
+            items: [{
+              ...artifact,
+              id: liveId,
+              artifactType: "patch",
+              name: "live-changes.diff",
+              currentVersionId: latest.version.id,
+            }],
+            nextCursor: null,
+          },
+        })
+        : route.fallback(),
+  );
+  await page.route(
+    `**/v1/artifacts/${liveId}/versions*`,
+    (route) =>
+      route.fulfill({ json: { items: [latest.version], nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/artifact-versions/*/content*",
+    (route) =>
+      latest.version.revision === 3
+        ? route.fulfill({ status: 503, body: "" })
+        : route.fulfill({
+          status: 200,
+          body: latest.text,
+          headers: {
+            "content-type": "text/x-diff",
+            etag: `"${latest.version.sha256}"`,
+          },
+        }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await page.getByRole("button", { name: "Changes" }).first().click();
+  const changes = page.getByRole("tabpanel", { name: "Changes" });
+  await expect(changes).toContainText("Run pnpm notes to list notes.");
+  await expect(page.locator('[data-ui-region="tool-changes-live"]'))
+    .toHaveText("Updates as the agent edits");
+  await still(page, "task-changes-live-first", changes);
+  latest = checkpoint(2, "Run pnpm notes --all to list every note.");
+  await expect(changes).toContainText(
+    "Run pnpm notes --all to list every note.",
+    { timeout: 20_000 },
+  );
+  await still(page, "task-changes-live-second", changes);
+  latest = checkpoint(3, "This edit fails to load.");
+  await page.waitForResponse((response) =>
+    response.url().includes("/content") && response.status() === 503
+  );
+  await expect(changes).toContainText(
+    "Run pnpm notes --all to list every note.",
+  );
+  await expect(changes.getByText("Can't read the changes")).toHaveCount(0);
+});

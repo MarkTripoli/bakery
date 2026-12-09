@@ -21,6 +21,11 @@ import {
   canonicalJson,
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
+import {
+  detectCheckHostDefaults,
+  sourcePackageFiles,
+} from "../../apps/server/src/modules/projects/check-host-rules.ts";
+import { detectPreviewCommandDefault } from "../../apps/server/src/modules/projects/preview-command-rules.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import {
   inspectionDigest,
@@ -663,6 +668,99 @@ Deno.test("owned neutral scope preserves repository root and nearest nested pack
     }
   } finally {
     await removeRepositoryInspectionDirectory(host);
+  }
+});
+
+Deno.test("registry files past the read limit are passed on unread", async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "inspection-registry-overflow-",
+  });
+  try {
+    await git(directory, ["init", "--bare", "--object-format=sha1"]);
+    const npmrc = await object(
+      directory,
+      "blob",
+      encoder.encode("registry=https://registry.npmjs.org/\n"),
+    );
+    const subtree = await object(
+      directory,
+      "tree",
+      joinEntries([treeEntry(".npmrc", npmrc)]),
+    );
+    const root = await object(
+      directory,
+      "tree",
+      joinEntries(
+        Array.from(
+          { length: 33 },
+          (_, index) =>
+            modeEntry("40000", `d${String(index).padStart(2, "0")}`, subtree),
+        ),
+      ),
+    );
+    const snapshot = await object(directory, "commit", commit(root));
+    await ownerOnlyWritable(directory);
+    const registryFiles: { path: string; text: string | null }[] = [];
+    await inspectTrustedRepositorySource(
+      scope,
+      mapping(directory, snapshot),
+      undefined,
+      "full",
+      registryFiles,
+    );
+    assertEquals(registryFiles.length, 33);
+    assertEquals(registryFiles.filter((file) => file.text === null).length, 1);
+    assertEquals(detectCheckHostDefaults(registryFiles).readable, false);
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
+Deno.test("the root lock file picks the tool of the default preview command", async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "inspection-preview-command-",
+  });
+  try {
+    await git(directory, ["init", "--bare", "--object-format=sha1"]);
+    const manifest = await object(
+      directory,
+      "blob",
+      encoder.encode('{"scripts":{"dev":"vite"}}'),
+    );
+    const lock = await object(directory, "blob", encoder.encode("lock\n"));
+    const subtree = await object(
+      directory,
+      "tree",
+      joinEntries([treeEntry("yarn.lock", lock)]),
+    );
+    const root = await object(
+      directory,
+      "tree",
+      joinEntries([
+        treeEntry("package.json", manifest),
+        treeEntry("pnpm-lock.yaml", lock),
+        modeEntry("40000", "web", subtree),
+      ]),
+    );
+    const snapshot = await object(directory, "commit", commit(root));
+    await ownerOnlyWritable(directory);
+    const registryFiles: { path: string; text: string | null }[] = [];
+    const envelope = await inspectTrustedRepositorySource(
+      scope,
+      mapping(directory, snapshot),
+      undefined,
+      "full",
+      registryFiles,
+    );
+    assertEquals(
+      detectPreviewCommandDefault(sourcePackageFiles({
+        entries: envelope.entries,
+        skipped: envelope.source.skipped.entries,
+      }, registryFiles)),
+      { command: "pnpm dev", source: "package.json", readable: true },
+    );
+  } finally {
+    await rm(directory, { recursive: true });
   }
 });
 

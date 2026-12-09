@@ -62,6 +62,12 @@ export function createPostgresMcpPinnedStatePort(
                  and use_grant.connection_id = connection.id
                  and use_grant.revoked_at is null
                  and granted_version.id = ${input.workflowVersionId ?? null}
+            ) or exists (
+              select 1 from bakery.mcp_use_grants task_grant
+               where task_grant.organization_id = connection.organization_id
+                 and task_grant.connection_id = connection.id
+                 and task_grant.revoked_at is null
+                 and task_grant.task_id = ${input.taskId ?? null}::uuid
             ) as use_grant_live,
             connection.enabled_capabilities,
             pinned.id as pinned_id,

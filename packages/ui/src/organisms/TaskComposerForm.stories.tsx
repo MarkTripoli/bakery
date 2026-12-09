@@ -5,6 +5,7 @@ import {
   type TaskComposerFiles,
   TaskComposerForm,
   type TaskComposerIssues,
+  type TaskComposerPrompt,
   type TaskComposerSourceChoice,
   type TaskComposerSetupReason,
   type TaskComposerSubmitState,
@@ -101,6 +102,21 @@ const worstCase: TaskComposerValues = {
     "Every line of this description is long on purpose. ".repeat(6),
 };
 
+const promptWithSkill: TaskComposerPrompt = {
+  chips: [{
+    key: "write-tests",
+    type: "skill",
+    label: "/write-tests",
+    name: "Skill Write tests, version 3",
+    glyph: "book",
+    mono: true,
+  }],
+  triggers: ["/"],
+  hint: "Type / to add a skill",
+  menu: () => null,
+  onChange: () => {},
+};
+
 export const Contract: StoryObj = {
   render: (_args, context) => {
     const t = storyTranslator(context.globals);
@@ -119,6 +135,8 @@ export const Contract: StoryObj = {
         source?: TaskComposerSourceChoice;
         issues?: TaskComposerIssues;
         linked?: boolean;
+        branches?: boolean;
+        prompt?: boolean;
       } = {},
     ): ReactNode => (
       <div data-case={key} key={key}>
@@ -130,6 +148,21 @@ export const Contract: StoryObj = {
             onChange: () => {},
           }}
           branch="main"
+          branchChoice={options.branches
+            ? {
+              label: t("tasks.composer.branch"),
+              options: [
+                {
+                  value: "",
+                  label: t("tasks.composer.branch.default", { name: "main" }),
+                },
+                { value: "feature/start-here", label: "feature/start-here" },
+                { value: "release/1.4", label: "release/1.4" },
+              ],
+              value: "",
+              onChange: () => {},
+            }
+            : undefined}
           agent={{
             label: t("tasks.composer.agent"),
             options: [
@@ -162,6 +195,7 @@ export const Contract: StoryObj = {
             onChange: () => {},
             hint: t("tasks.composer.machine.hint", { link: "" }),
           }}
+          prompt={options.prompt ? promptWithSkill : undefined}
           issues={options.issues}
           linkedIssue={options.linked
             ? {
@@ -221,6 +255,14 @@ export const Contract: StoryObj = {
         </Text>
         {form("idle")}
         {form("more options open", { moreOpen: true })}
+        {form("branch picker", { branches: true })}
+        {form("skill chip in the prompt", {
+          prompt: true,
+          values: {
+            ...filled,
+            description: "Add a refund field, then [ref:1] for the new field.",
+          },
+        })}
         {form("files attached", { files: attached })}
         {form("files dragged over", {
           files: { ...attached, items: [], dragging: true },

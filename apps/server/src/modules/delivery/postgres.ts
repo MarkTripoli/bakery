@@ -34,6 +34,7 @@ import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { readRepairTries } from "./repair-tries.ts";
 import { type DeliveryDispute, loadDeliveryDispute } from "./dispute-read.ts";
 import { loadVerdictArtifactId } from "./verdict-read.ts";
+import { pinnedTargetBranchSql } from "./target-branch.ts";
 import {
   DECISION_REVIEW_STATUSES,
   type DecisionReviewStatus,
@@ -46,7 +47,7 @@ function isDecisionReviewStatus(value: string): value is DecisionReviewStatus {
 const CHECK_RUN_ORDERING = "createdAt:asc,id:asc";
 const CHECK_RUN_COLUMNS =
   "id, run_id, run_step_id, check_id, kind, rule_key, " +
-  "result, reason, exit_code, duration_ms, output_digest, evidence_version_id, " +
+  "result, reason, blocked_hosts, exit_code, duration_ms, output_digest, evidence_version_id, " +
   "provider_run_id, head_sha, base_sha, profile_digest, policy_digest, " +
   "subject_digest, checker_digest, title_digest, body_digest, " +
   "merge_message_digest, commit_selection_digest, created_at";
@@ -63,6 +64,7 @@ type CheckRunRow = {
   rule_key: string | null;
   result: string;
   reason: string;
+  blocked_hosts: string[] | null;
   exit_code: number | null;
   duration_ms: number | null;
   output_digest: string | null;
@@ -108,6 +110,7 @@ type CheckRunOutput = {
   readonly commitSelectionDigest: string | null;
   readonly result: CheckResult;
   readonly reason: CheckReason;
+  readonly blockedHosts?: string[];
   readonly exitCode: number | null;
   readonly durationMs: number | null;
   readonly outputDigest: string | null;
@@ -174,6 +177,10 @@ function toCheckRun(row: KeysetCheckRunRow): CheckRunOutput {
     commitSelectionDigest: row.commit_selection_digest,
     result: row.result,
     reason: row.reason,
+    ...(row.reason === "blocked_host" && row.blocked_hosts !== null &&
+        row.blocked_hosts.length > 0
+      ? { blockedHosts: row.blocked_hosts }
+      : {}),
     exitCode: row.exit_code,
     durationMs: row.duration_ms,
     outputDigest: row.output_digest,
@@ -874,7 +881,13 @@ export function createPullRequestsListHandler(secret: string) {
       `select pr.id, pr.task_id, pr.repository_id, pr.run_id,
               pr.provider_number, pr.url, pr.head_sha, pr.base_sha, pr.status,
               pr.merged_sha, pr.created_at, pr.updated_at, pr.version,
-              repository.default_branch as target_branch,
+              ${
+        pinnedTargetBranchSql({
+          organization: "pr.organization_id",
+          task: "pr.task_id",
+          repository: "repository",
+        })
+      } as target_branch,
               to_char(
                 pr.created_at at time zone 'UTC',
                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'

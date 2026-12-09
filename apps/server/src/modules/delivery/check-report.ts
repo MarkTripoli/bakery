@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   CHECK_KINDS,
+  CHECK_BLOCKED_HOST_MAX_LENGTH,
+  CHECK_BLOCKED_HOSTS_MAX_ITEMS,
   CHECK_OBSERVATION_MAX_ITEMS,
   CHECK_REASONS,
   CHECK_RESULTS,
@@ -53,6 +55,7 @@ export const COMMAND_CHECK_REASONS: readonly CheckReason[] = Object.freeze([
   "tool_missing",
   "unsupported_checker",
   "revision_unavailable",
+  "blocked_host",
   "rule_binding_ambiguous",
   "skipped",
 ]);
@@ -101,6 +104,13 @@ const ReportObservationSchema = z.object({
   evidence: nullable(
     ReportEvidenceSchema,
     "no evidence artifact was published.",
+  ),
+  blockedHosts: z.array(
+    z.string().min(1).max(CHECK_BLOCKED_HOST_MAX_LENGTH).describe(
+      "One exact lowercase host name.",
+    ),
+  ).min(1).max(CHECK_BLOCKED_HOSTS_MAX_ITEMS).optional().describe(
+    "Hosts the command tried to reach that are not on the repository list; present only with the blocked_host reason.",
   ),
 }).strict().describe("One worker-reported observation of a fixed command.");
 
@@ -191,7 +201,11 @@ function observationIsCoherent(
     if (exitCode !== 0 || reason !== "verified") return false;
   } else if (result === "failed") {
     if (reason === "verified") return false;
-    if (reason === "exit_nonzero" ? exitCode === 0 : exitCode !== null) {
+    if (reason === "blocked_host") {
+      if (exitCode === 0) return false;
+    } else if (
+      reason === "exit_nonzero" ? exitCode === 0 : exitCode !== null
+    ) {
       return false;
     }
   } else if (exitCode !== null || durationMs !== 0) return false;
@@ -199,6 +213,11 @@ function observationIsCoherent(
   // found, or none; two rules on one command can only be unavailable. An
   // unreachable revision wins over that per-command property (see
   // `verifyCheckReport`), so the ambiguous pin also accepts it.
+  if (
+    (reason === "blocked_host") !== (observation.blockedHosts !== undefined)
+  ) {
+    return false;
+  }
   if (observation.ruleKey !== pin.ruleKey) return false;
   if (pin.ambiguous) {
     return result === "unavailable" &&

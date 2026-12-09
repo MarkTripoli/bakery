@@ -127,8 +127,10 @@ import type {
   ProviderSignInStatus,
   PullRequestListResponse,
   QuestionListResponse,
+  ReferenceSearchResponse,
   RepositoryEffectiveRulesResponse,
   RepositoryListResponse,
+  RepositoryBranchListResponse,
   RepositoryOnboardingResponse,
   RepositoryProfileListResponse,
   RepositoryProfileObservationResponse,
@@ -2169,6 +2171,24 @@ export function artifactsListQueryOptions(
   });
 }
 
+export function taskArtifactsAllQueryOptions(
+  client: Pick<BakeryApiClient, "listArtifacts">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<ArtifactListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "artifacts.list.all", { taskId }),
+    queryFn: ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      return readAllPages((cursor) =>
+        client.listArtifacts({ organizationId, taskId, cursor, signal })
+      );
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function uploadLimitsQueryOptions(
   client: Pick<BakeryApiClient, "files">,
   scope: ApiScope,
@@ -3253,6 +3273,34 @@ export function repositoriesListQueryOptions(
   });
 }
 
+export function repositoryBranchesQueryOptions(
+  client: Pick<BakeryApiClient, "listRepositoryBranches">,
+  scope: ApiScope,
+  repositoryId: string,
+) {
+  return queryOptions<RepositoryBranchListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "repositories.listBranches", {
+      repositoryId,
+    }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId || !repositoryId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.listRepositoryBranches({
+          organizationId: scope.organizationId,
+          repositoryId,
+          limit: 100,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId && repositoryId),
+    retry: retryNetworkOnce,
+    staleTime: 60_000,
+  });
+}
+
 /**
  * Every repository of the organization, collected 100 at a time up to a bound (as the Projects
  * lists do), for pages that must name any repository a record points at.
@@ -4328,6 +4376,26 @@ export function attachableSkillsQueryOptions(
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
+  });
+}
+
+export function referenceSearchQueryOptions(
+  client: Pick<BakeryApiClient, "searchReferences">,
+  scope: ApiScope,
+  query: string,
+) {
+  return queryOptions<ReferenceSearchResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "references.search", { query }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.searchReferences({
+          organizationId: requireOrganization(scope),
+          query,
+          limit: 5,
+          signal,
+        }),
+      ),
+    staleTime: 30_000,
   });
 }
 

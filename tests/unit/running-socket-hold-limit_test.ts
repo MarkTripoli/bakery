@@ -89,7 +89,8 @@ function options(
 ) {
   return {
     request,
-    target: new URL("ws://127.0.0.1:1/"),
+    connect: (protocols: readonly string[]) =>
+      new WebSocket(new URL("ws://127.0.0.1:1/"), [...protocols]),
     headers: new Headers(),
     timeoutMs: 5000,
     recheckMs: 60_000,
