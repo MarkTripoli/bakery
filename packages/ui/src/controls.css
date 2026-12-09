@@ -764,9 +764,29 @@ input.ui-password-input__field {
   min-inline-size: 0;
   overflow: hidden;
 }
-.ui-task-composer__issues .ui-search-field {
+.ui-task-composer__issue-search {
+  align-items: center;
   border-block-end: var(--border-default) solid var(--line);
-  padding: var(--space-2) var(--space-3);
+  color: var(--ink-muted);
+  display: flex;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+}
+.ui-task-composer__issue-search .ui-search-field {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-task-composer__issue-search .ui-search-field__input {
+  background: transparent;
+  border: var(--border-none);
+  box-shadow: none;
+  outline-offset: calc(var(--space-0-5) * -1);
+}
+.ui-task-composer__issues-more {
+  border-block-start: var(--border-default) solid var(--line);
+  display: flex;
+  justify-content: center;
+  padding: var(--space-2);
 }
 .ui-task-composer__issue-list {
   list-style: none;
@@ -807,6 +827,14 @@ input.ui-password-input__field {
 .ui-task-composer__issue-list .ui-button--quiet {
   color: var(--accent);
   flex: none;
+}
+.ui-task-composer__source .ui-segmented-control--inline {
+  border: var(--border-default) solid var(--line);
+}
+.ui-task-composer__source .ui-segmented-control__item {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-1);
 }
 .ui-task-composer__source
   .ui-segmented-control--inline

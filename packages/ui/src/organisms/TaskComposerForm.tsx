@@ -168,6 +168,7 @@ export type TaskComposerIssues = Readonly<{
   items: readonly TaskComposerIssue[];
   state: "ready" | "loading" | "empty" | "error";
   message?: ReactNode;
+  more?: Readonly<{ label: string; onMore: () => void; busy?: boolean }>;
   footer: ReactNode;
 }>;
 
@@ -343,14 +344,17 @@ function ComposerFiles(
 function IssuePicker({ issues }: { issues: TaskComposerIssues }) {
   return (
     <div className="ui-task-composer__issues" data-ui-region="issue-picker">
-      <SearchField
-        aria-label={issues.searchLabel}
-        onChange={(event) =>
-          issues.onQuery(event.target.value)}
-        placeholder={issues.searchPlaceholder}
-        state={issues.state === "loading" ? "loading" : undefined}
-        value={issues.query}
-      />
+      <div className="ui-task-composer__issue-search">
+        <IconGlyph name="search" size="small" />
+        <SearchField
+          aria-label={issues.searchLabel}
+          onChange={(event) =>
+            issues.onQuery(event.target.value)}
+          placeholder={issues.searchPlaceholder}
+          state={issues.state === "loading" ? "loading" : undefined}
+          value={issues.query}
+        />
+      </div>
       {issues.state === "ready"
         ? (
           <ul
@@ -393,6 +397,20 @@ function IssuePicker({ issues }: { issues: TaskComposerIssues }) {
             </Text>
           </div>
         )}
+      {issues.state === "ready" && issues.more
+        ? (
+          <div className="ui-task-composer__issues-more">
+            <Button
+              disabled={issues.more.busy}
+              onClick={issues.more.onMore}
+              type="button"
+              variant="quiet"
+            >
+              {issues.more.label}
+            </Button>
+          </div>
+        )
+        : null}
       <div className="ui-task-composer__issues-footer">
         <Text variant="muted">{issues.footer}</Text>
       </div>
@@ -550,7 +568,11 @@ export function TaskComposerForm(
                 source.onChange(value === "issue" ? "issue" : "describe")}
               options={[
                 { label: source.describe, value: "describe" },
-                { label: source.issue, value: "issue" },
+                {
+                  icon: <IconGlyph name="issue" size="small" />,
+                  label: source.issue,
+                  value: "issue",
+                },
               ]}
               value={source.value}
               variant="inline"

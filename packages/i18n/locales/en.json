@@ -1850,6 +1850,7 @@
   "tasks.composer.issues.loading": "Loading the open issues",
   "tasks.composer.issues.error": "Can't load the open issues. Try again in a moment.",
   "tasks.composer.issues.empty": "No open issues yet. They appear here once Bakery takes issues from a repository.",
+  "tasks.composer.issues.more": "Show more issues",
   "tasks.composer.issues.noMatch": "No open issue matches your search.",
   "tasks.composer.issues.footer": "Issues come from the GitHub repositories Bakery reads. {settings}",
   "tasks.composer.issues.footerLink": "Choose repositories",

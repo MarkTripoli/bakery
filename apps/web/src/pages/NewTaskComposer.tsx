@@ -892,13 +892,14 @@ export function NewTaskComposer(
     Number(a.value === SINGLE_AGENT_PRESET_ID)
   );
   const full = attached.length >= MAX_ATTACHMENTS;
-  const openIssues = (issues.data?.pages[0]?.items ?? []).flatMap((row) => {
-    const snapshot = issueSnapshot(row);
-    const number = issueNumber(row);
-    return number === null || snapshot.repository === ""
-      ? []
-      : [{ row, snapshot, number }];
-  });
+  const openIssues = (issues.data?.pages.flatMap((page) => page.items) ?? [])
+    .flatMap((row) => {
+      const snapshot = issueSnapshot(row);
+      const number = issueNumber(row);
+      return number === null || snapshot.repository === ""
+        ? []
+        : [{ row, snapshot, number }];
+    });
   const needle = issueQuery.trim().toLowerCase();
   const matchingIssues = needle === "" ? openIssues : openIssues.filter((
     { snapshot, number },
@@ -910,9 +911,7 @@ export function NewTaskComposer(
     { row, snapshot, number }: (typeof openIssues)[number],
   ) => {
     const { body } = issueBody(row);
-    const text = body.trim() === ""
-      ? snapshot.title
-      : `${snapshot.title}\n\n${body.trim()}`;
+    const text = body.trim() === "" ? snapshot.title : body.trim();
     const own = repositories.data?.items.find((item) =>
       `${item.owner}/${item.name}` === snapshot.repository
     );
@@ -957,6 +956,13 @@ export function NewTaskComposer(
             onUse: () => pickIssue(entry),
           })),
           state: issueState,
+          more: issues.hasNextPage
+            ? {
+              label: t("tasks.composer.issues.more"),
+              onMore: () => void issues.fetchNextPage(),
+              busy: issues.isFetchingNextPage,
+            }
+            : undefined,
           message: issueState === "error"
             ? t("tasks.composer.issues.error")
             : issueState === "loading"

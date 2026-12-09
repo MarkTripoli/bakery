@@ -9883,5 +9883,6 @@
   "tasks.composer.issues.footer": "⟪Issues come from the GitHub repositories Bakery reads. {settings}⟫",
   "tasks.composer.issues.footerLink": "⟪Choose repositories⟫",
   "tasks.composer.linked.label": "⟪Linked issue⟫",
-  "tasks.composer.linked.remove": "⟪Unlink the issue⟫"
+  "tasks.composer.linked.remove": "⟪Unlink the issue⟫",
+  "tasks.composer.issues.more": "⟪Show more issues⟫"
 }

@@ -9883,5 +9883,6 @@
   "tasks.composer.issues.footer": "⟦Ïššûëš çôɱë ƒŕôɱ ŧĥë ĜïŧĤûƀ ŕëþôšïŧôŕïëš Ɓàķëŕÿ ŕëàðš. {settings} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "tasks.composer.issues.footerLink": "⟦Çĥôôšë ŕëþôšïŧôŕïëš ŧëšŧ⟧",
   "tasks.composer.linked.label": "⟦Ļïñķëð ïššûë ŧë⟧",
-  "tasks.composer.linked.remove": "⟦Ûñļïñķ ŧĥë ïššûë ŧëš⟧"
+  "tasks.composer.linked.remove": "⟦Ûñļïñķ ŧĥë ïššûë ŧëš⟧",
+  "tasks.composer.issues.more": "⟦Šĥôŵ ɱôŕë ïššûëš ŧëš⟧"
 }

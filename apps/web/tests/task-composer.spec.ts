@@ -438,7 +438,7 @@ test("starting from an issue fills the text, picks its repository and links the 
   await form(page).getByRole("button", { name: /^Use this issue: #88/ })
     .click();
   await expect(field.description(page)).toHaveValue(
-    "Dates show in UTC\n\nShow them in the reader's time zone.",
+    "Show them in the reader's time zone.",
   );
   await expect(field.repository(page)).toHaveValue(repositoryId);
   await expect(page.locator("[data-ui-region='linked-issue']")).toContainText(
