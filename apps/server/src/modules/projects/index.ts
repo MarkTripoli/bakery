@@ -45,6 +45,10 @@ import {
   putRepositoryCheckHosts,
 } from "./check-hosts.ts";
 import {
+  getRepositoryPreviewCommand,
+  putRepositoryPreviewCommand,
+} from "./preview-command.ts";
+import {
   getProjectScopeProfile,
   putProjectScopeProfile,
 } from "./scope-profiles.ts";
@@ -186,6 +190,8 @@ export function createProjectsHandlers(
     updateRepository,
     getCheckHosts: getRepositoryCheckHosts,
     putCheckHosts: putRepositoryCheckHosts,
+    getPreviewCommand: getRepositoryPreviewCommand,
+    putPreviewCommand: putRepositoryPreviewCommand,
     listProfiles: createProfilesListHandler(secret),
     createProfile,
     getEffectiveRules: getEffectiveRepositoryRules,
