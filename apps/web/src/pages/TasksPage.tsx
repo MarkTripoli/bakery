@@ -32,7 +32,8 @@ import { TaskRunSection } from "./TaskRunSection.tsx";
 import { runArtifactCard, runArtifactsInStepOrder } from "./task-timeline.ts";
 import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
-import { VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
+import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
+import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { FileViewer } from "./file-viewer/FileViewer.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
@@ -288,6 +289,24 @@ function Detail(
               />
             )
             : null}
+        taskContent={task.currentRunId && isContentTask(task)
+          ? (
+            <>
+              <RunMediaPanel
+                key={`video-${task.currentRunId}`}
+                taskId={id}
+                runId={task.currentRunId}
+              />
+              <TaskArtifactPane
+                key={task.currentRunId}
+                taskId={id}
+                runId={task.currentRunId}
+                drafts={contentDrafts(t)}
+                connectivity={syncConnectivity}
+              />
+            </>
+          )
+          : undefined}
         extras={
           <>
             <UI.VisuallyHidden aria-live="polite" as="div" role="status">

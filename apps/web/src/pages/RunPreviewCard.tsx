@@ -65,6 +65,8 @@ export type RunPreviewCardViewProps = {
   readonly onStop: () => void;
   readonly onSubmitted: () => void;
   readonly headingId: string;
+  /** Inside a panel that already names it: no rule and a visually hidden title. */
+  readonly bare?: boolean;
 };
 
 const FORM_ID = "run-preview-handoff-form";
@@ -181,10 +183,14 @@ export function RunPreviewCardView(props: RunPreviewCardViewProps) {
 
   return (
     <UI.PaneSection
-      ruled
+      ruled={props.bare !== true}
       heading="strong"
-      title={translate("tasks.preview.heading")}
-      trailing={<UI.Badge tone={badge.tone}>{translate(badge.key)}</UI.Badge>}
+      title={props.bare === true
+        ? undefined
+        : translate("tasks.preview.heading")}
+      trailing={props.bare === true
+        ? undefined
+        : <UI.Badge tone={badge.tone}>{translate(badge.key)}</UI.Badge>}
       // Focus returns to the card after Stop: the section, named by its heading.
       id={props.headingId}
       tabIndex={-1}
@@ -193,6 +199,18 @@ export function RunPreviewCardView(props: RunPreviewCardViewProps) {
       data-preview-state={state.kind}
     >
       <UI.Stack gap="compact">
+        {props.bare === true
+          ? (
+            <UI.Inline gap="compact">
+              <UI.VisuallyHidden as="div">
+                <UI.Heading rank={3}>
+                  {translate("tasks.preview.heading")}
+                </UI.Heading>
+              </UI.VisuallyHidden>
+              <UI.Badge tone={badge.tone}>{translate(badge.key)}</UI.Badge>
+            </UI.Inline>
+          )
+          : null}
         <UI.Text data-testid="run-preview-body">{sentence()}</UI.Text>
         {error === null
           ? null
@@ -343,10 +361,11 @@ export function RunPreviewCardView(props: RunPreviewCardViewProps) {
  * refresh it, and it re-reads when its own time limit passes.
  */
 export function RunPreviewCard(
-  { runId, taskId, connectivity = "online" }: {
+  { runId, taskId, connectivity = "online", bare }: {
     readonly runId: string;
     readonly taskId: string;
     readonly connectivity?: PreviewConnectivity;
+    readonly bare?: boolean;
   },
 ) {
   const api = useBakeryApi();
@@ -524,6 +543,7 @@ export function RunPreviewCard(
       currentPrincipalId={session.identity?.principalId ?? null}
       now={now}
       headingId={headingId}
+      bare={bare}
       onPrepare={() => void prepare()}
       onStop={() => void stop()}
       onSubmitted={() => {

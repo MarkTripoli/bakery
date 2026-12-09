@@ -96,7 +96,7 @@ import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
-import { StageStrip } from "./StageStrip.tsx";
+import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { VideoSpend } from "../task-media/VideoSpend.tsx";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
@@ -127,6 +127,7 @@ export function TaskConversation(
     banner,
     onReviewStep,
     extras,
+    taskContent,
     planOpen = false,
     questionDefaults,
     references,
@@ -141,6 +142,7 @@ export function TaskConversation(
     planOpen?: boolean;
     /** Transcript-end content: run controls, output and artifacts. */
     extras?: ReactNode;
+    taskContent?: ReactNode;
     /** Option preselected per question id; a design fixture supplies it. */
     questionDefaults?: Readonly<Record<string, string>>;
     /** Task reference text by id; a design fixture supplies Paper's keys. */
@@ -581,6 +583,8 @@ export function TaskConversation(
       ? task.status !== "completed" && task.status !== "failed" &&
         task.status !== "canceled"
       : !runEnded);
+  const planAutoOpen = planKey > 0 || runActive || planOpen ||
+    planNeedsAttention;
   const patch = useTaskPatch(
     task.id,
     task.currentRunId !== null,
@@ -1051,8 +1055,7 @@ export function TaskConversation(
             <UI.Disclosure
               key={planKey}
               data-ui-region="plan-card"
-              open={planToggle ??
-                (planKey > 0 || runActive || planOpen || planNeedsAttention)}
+              open={planToggle ?? planAutoOpen}
               onOpenChange={setPlanToggle}
               summary={revision
                 ? t("tasks.conversation.plan.revision", {
@@ -1061,6 +1064,28 @@ export function TaskConversation(
                 : paneHeading}
             >
               <UI.Stack gap="standard">
+                {phone && !content && (
+                  <UI.Stack gap="tight">
+                    <UI.Switch
+                      aria-describedby="stage-planning-only-hint-phone"
+                      checked={planningPending ?? task.planningOnly ?? false}
+                      disabled={planningPending !== null || !online}
+                      onChange={(event) =>
+                        void setPlanningOnly(event.currentTarget.checked)}
+                    >
+                      {t("tasks.conversation.stage.planningOnly")}
+                    </UI.Switch>
+                    <UI.Text
+                      id="stage-planning-only-hint-phone"
+                      variant="hint"
+                    >
+                      {t(planningOnlyHintKey(
+                        planningPending ?? task.planningOnly ?? false,
+                        runActive || runBlocked,
+                      ))}
+                    </UI.Text>
+                  </UI.Stack>
+                )}
                 {paneContent}
                 {plan?.footer && (
                   <UI.Inline variant="actions">{plan.footer}</UI.Inline>
@@ -1069,6 +1094,13 @@ export function TaskConversation(
             </UI.Disclosure>
             {renderStepReview?.()}
             <TaskChanges patch={patch} onReview={reviewChanges} />
+            {taskContent === undefined
+              ? null
+              : (
+                <UI.Stack gap="standard" data-ui-region="task-content">
+                  {taskContent}
+                </UI.Stack>
+              )}
             {loading
               ? (
                 <LoadingArea>

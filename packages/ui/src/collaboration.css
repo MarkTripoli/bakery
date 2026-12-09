@@ -3080,3 +3080,31 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-panel"] .ui-diff-review__files {
   display: none;
 }
+@media (max-height: 540px) {
+  .ui-task-detail--conversation > .ui-task-detail__main {
+    overflow-y: auto;
+    scroll-padding-block-start: var(--space-0);
+  }
+  .ui-task-detail--conversation.ui-task-detail--sheet > .ui-task-detail__main {
+    scroll-padding-block-start: calc(var(--space-12) + var(--space-1));
+  }
+  .ui-task-detail--conversation .ui-task-detail__transcript {
+    flex: 0 0 auto;
+    min-block-size: auto;
+    overflow-y: visible;
+  }
+  .ui-task-detail--conversation.ui-task-detail--sheet
+    .ui-task-detail__main
+    > header {
+    background: var(--bg-workspace);
+    inset-block-start: var(--space-0);
+    position: sticky;
+    z-index: var(--layer-sticky);
+  }
+  .ui-task-detail--conversation .ui-task-detail__composer {
+    padding-block-end: var(--space-4);
+  }
+}
+form[data-ui-region="task-brief"] {
+  scroll-margin-block-end: var(--space-2);
+}

@@ -304,7 +304,7 @@ test("a running preview says one thing and offers one button; its facts wait in 
   await expect(card(page)).toBeVisible({ timeout: 20_000 });
   await expect(
     card(page).getByRole("heading", { name: "Preview of this change" }),
-  ).toBeVisible();
+  ).toBeAttached();
   await expect(card(page).getByText("Running", { exact: true })).toBeVisible();
   await expect(card(page).getByTestId("run-preview-body")).toHaveText(
     "The app the agent is working on, as it runs now.",
@@ -399,7 +399,7 @@ test("stopping from Details ends it for everyone, says who, and moves focus to t
   await expect(card(page)).toBeFocused();
   await expect(
     card(page).getByRole("heading", { name: "Preview of this change" }),
-  ).toBeVisible();
+  ).toBeAttached();
   expect(world.stopped).toBe(1);
   await cardStill(page, "run-preview-stopped");
 });
@@ -558,6 +558,70 @@ test("a run with no preview shows no card", async ({ page }) => {
     timeout: 20_000,
   });
   await expect(card(page)).toHaveCount(0);
+});
+
+test("a slow preview read shows the loading state, not the empty one", async ({ page }) => {
+  const world = await prepare(page, { current: null });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) =>
+      url.pathname === "/v1/previews" &&
+      url.searchParams.get("runId") === runId,
+    async (route) => {
+      await held;
+      await route.fulfill({
+        json: {
+          items: world.current === null ? [] : [world.current],
+          nextCursor: null,
+        },
+      });
+    },
+  );
+  await openPreview(page);
+  await expect(page.locator('[data-ui-region="tool-preview-loading"]'))
+    .toBeVisible();
+  await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
+    .toHaveCount(0);
+  release();
+  await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
+    .toBeVisible();
+});
+
+test("a preview read that fails says so and tries again", async ({ page }) => {
+  const world = await prepare(page, {});
+  let failing = true;
+  await page.route(
+    (url) =>
+      url.pathname === "/v1/previews" &&
+      url.searchParams.get("runId") === runId,
+    (route) =>
+      failing
+        ? route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "about:blank",
+            title: "Internal Server Error",
+            status: 500,
+          }),
+        })
+        : route.fulfill({
+          json: { items: [world.current], nextCursor: null },
+        }),
+  );
+  await openPreview(page);
+  const failure = page.locator('[data-ui-region="tool-preview-error"]');
+  await expect(failure).toContainText("Can't load the preview for this task.", {
+    timeout: 20_000,
+  });
+  await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
+    .toHaveCount(0);
+  failing = false;
+  await failure.getByRole("button", { name: "Try again" }).click();
+  await expect(card(page)).toBeVisible();
 });
 
 test("a preview that could not be opened says so once and can be tried again", async ({ page }) => {

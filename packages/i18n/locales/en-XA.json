@@ -9997,5 +9997,7 @@
   "tasks.composer.branch.refusal.timeout": "⟦Çĥëçķïñĝ {name} ïš ŧàķïñĝ ŧôô ļôñĝ. Ŧŕÿ àĝàïñ ïñ à ɱïñûŧë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.tools.changes.live": "⟦Ûþðàŧëš àš ŧĥë àĝëñŧ ëðïŧš ŧëšŧ çô⟧",
   "tasks.tools.changes.empty.body": "⟦Ŧĥë àĝëñŧ ĥàšñ'ŧ šàṽëð àñÿ çĥàñĝëð ƒïļëš ƒôŕ ŧĥïš ŧàšķ. Ïŧš çĥàñĝëš šĥôŵ ûþ ĥëŕë àš ïŧ ëðïŧš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "settings.landing.agents.defaultWithModel": "⟦{name} · {model} ŧëš⟧"
+  "settings.landing.agents.defaultWithModel": "⟦{name} · {model} ŧëš⟧",
+  "tasks.tools.preview.loading": "⟦Ļôàðïñĝ ŧĥë þŕëṽïëŵ ŧëšŧ⟧",
+  "tasks.tools.preview.error": "⟦Çàñ'ŧ ļôàð ŧĥë þŕëṽïëŵ ƒôŕ ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧"
 }

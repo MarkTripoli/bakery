@@ -757,11 +757,6 @@ const plan = (page: Page) => page.locator('[data-ui-region="plan-revision"]');
 const approve = (page: Page, n: number) =>
   page.getByRole("button", { name: `Approve plan, version ${n}`, exact: true });
 
-/**
- * On a phone the plan and its decisions open from a card in the transcript
- * (Paper 2J3V-0) instead of an inspector column, so a spec that works the
- * plan opens that sheet first.
- */
 const planCard = (page: Page) =>
   page.locator('details[data-ui-region="plan-card"]');
 
@@ -977,7 +972,7 @@ test("on a short window a refused save keeps its reason and Save in view", async
   await expect(
     brief(page).getByText("Someone changed this task", { exact: false }),
   ).toBeInViewport({ ratio: 1 });
-  await expect(saveBrief(page)).toBeInViewport({ ratio: 0.98 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
 });
 
 test("an empty title is said under Title and nothing is sent", async ({ page }) => {
@@ -1001,6 +996,27 @@ test("a draft with no brief offers to write one", async ({ page }) => {
   await expect(brief(page)).toContainText("No brief yet.");
   await editBrief(page).click();
   await expect(brief(page).getByLabel("Brief")).toHaveValue("");
+});
+
+test("a plan that a running run opened stays open when the run ends", async ({ page }) => {
+  await openRun(page, "running");
+  await expect(conversation(page)).toBeVisible();
+  await expect(planCard(page)).toHaveJSProperty("open", true);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("completed") }),
+  );
+  await page.waitForResponse(
+    async (response) =>
+      response.url().endsWith(`/v1/runs/${runId}`) &&
+      (await response.json()).status === "completed",
+  );
+  await page.evaluate(() =>
+    new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done()))
+    )
+  );
+  await expect(planCard(page)).toHaveJSProperty("open", true);
 });
 
 async function startRunElsewhere(page: Page, state: World) {
@@ -1369,12 +1385,6 @@ test("Start run right after approving still carries the approval id", async ({ p
   holdApprovals = true;
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  // On a phone the plan is a sheet over the page; close it to reach the form.
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
   const start = page.getByRole("button", { name: "Start run", exact: true });
   await expect(start).toBeEnabled();
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
@@ -3369,12 +3379,6 @@ test("a part of the page that did not load is a warning notice with an outline T
 
 test("the Planning only hint is visible under the switch", async ({ page }) => {
   await open(page);
-  // On a phone the switch is in the plan sheet, so the hint goes there.
-  if ((page.viewportSize()?.width ?? 1280) <= 743) {
-    await showPlan(page);
-    await page.mouse.move(200, 700);
-    await shot(page, "task-plan-sheet-planning-only", [], { only: "mobile" });
-  }
   await expect(
     page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
@@ -3630,11 +3634,6 @@ async function openStartRun(
   await showPlan(page);
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
   const start = page.getByRole("button", { name: "Start run", exact: true });
   await expect(start).toBeVisible();
   return start;
@@ -3900,11 +3899,6 @@ test("a Start run press that beats the expiry says the approval expired", async 
   await showPlan(page);
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
@@ -6534,23 +6528,10 @@ test.describe("a written content task", () => {
     for (const gone of ["Discuss", "Plan", "Implement", "Planning only"]) {
       await expect(strip).not.toContainText(gone);
     }
-    await expect(page.locator('[data-ui-component="planSummaryCard"]'))
-      .toHaveCount(0);
     await expect(conversation(page)).toContainText(contentTask.description);
-    if (isPhone(page)) {
-      await page.getByRole("button", { name: "Task details and people" })
-        .click();
-      const sheet = page.locator('[data-ui-region="plan-sheet"]');
-      await expect(sheet).toBeVisible();
-      await expect(sheet.getByText("Details", { exact: true })).toBeVisible();
-      await expect(sheet.getByTestId("task-id-row")).toBeVisible();
-      await expect(sheet).not.toContainText("Planning only");
-    } else {
-      await expect(page.getByRole("complementary", { name: "Details" }))
-        .toBeVisible();
-      await expect(page.getByRole("complementary", { name: "Plan" }))
-        .toHaveCount(0);
-    }
+    await expect(planCard(page).locator("summary")).toHaveText("Details");
+    await expect(page.getByRole("switch", { name: "Planning only" }))
+      .toHaveCount(0);
     await still(page, "content-task-draft");
   });
 
@@ -8058,6 +8039,7 @@ test.describe("a video task's approval", () => {
     )
       .toBeVisible();
     const checkAgain = page.getByRole("button", { name: "Check again" });
+    await line.scrollIntoViewIfNeeded();
     await expect(line).toBeInViewport();
     const lineBox = await line.boundingBox();
     const hintBox = await page.getByText("Check again in a few minutes.", {

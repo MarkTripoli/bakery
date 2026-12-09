@@ -852,11 +852,8 @@ test("the task detail links to the plan only when one exists", async ({ page }) 
     (route) => route.fulfill({ json: page_([]) }),
   );
   await page.goto(`/tasks/${taskId}`);
-  if (onPhone(page)) {
-    // On a phone the link sits in the plan sheet (2J3V-0 has no top-bar link).
-    await page.locator('[data-ui-component="planSummaryCard"]').first().click();
-  }
-  const link = page.getByRole("link", { name: "View the split" });
+  await page.getByRole("button", { name: "More task actions" }).click();
+  const link = page.getByText("View the split");
   await expect(link).toBeVisible();
   await page.mouse.move(700, 700);
   await shot(page, "task-conversation-split-link");

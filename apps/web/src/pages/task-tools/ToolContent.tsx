@@ -58,6 +58,34 @@ function PreviewContent(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const preview = useQuery(runPreviewQueryOptions(api, scope, runId));
+  if (preview.isPending) {
+    return (
+      <UI.Stack
+        aria-busy="true"
+        aria-label={t("tasks.tools.preview.loading")}
+        data-ui-region="tool-preview-loading"
+        gap="compact"
+        role="status"
+      >
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    );
+  }
+  if (preview.isError) {
+    return (
+      <UI.InlineNotice tone="error" data-ui-region="tool-preview-error">
+        <UI.Stack gap="compact">
+          <UI.Text>{t("tasks.tools.preview.error")}</UI.Text>
+          <UI.Inline gap="compact">
+            <UI.Button variant="outline" onClick={() => void preview.refetch()}>
+              {t("tasks.conversation.retry")}
+            </UI.Button>
+          </UI.Inline>
+        </UI.Stack>
+      </UI.InlineNotice>
+    );
+  }
   if (preview.data) {
     return (
       <RunPreviewCard
@@ -65,6 +93,7 @@ function PreviewContent(
         runId={runId}
         taskId={taskId}
         connectivity={connectivity}
+        bare
       />
     );
   }
