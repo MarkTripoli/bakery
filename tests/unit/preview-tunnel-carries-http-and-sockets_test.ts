@@ -3,12 +3,14 @@ import { assertEquals } from "../helpers/assert.ts";
 import {
   decodeTunnelData,
   encodeTunnelData,
-  PreviewTunnel,
-  PreviewTunnels,
   TUNNEL_BODY,
   TUNNEL_CHUNK_BYTES,
   TUNNEL_MORE,
   TUNNEL_SOCKET_TEXT,
+} from "../../packages/contracts/src/preview-tunnel.ts";
+import {
+  PreviewTunnel,
+  PreviewTunnels,
 } from "../../apps/server/src/modules/knowledge/previews/tunnel.ts";
 
 type Sent = string | Uint8Array;
@@ -227,4 +229,22 @@ test("a message cannot change from binary to text halfway", () => {
     encodeTunnelData(TUNNEL_SOCKET_TEXT, id, new TextEncoder().encode("x")),
   );
   assertEquals(events, ["close:1009"]);
+});
+
+test("a message that arrives before the proxy listens is kept, in order", () => {
+  const worker = fakeWorker();
+  const socket = worker.tunnel.openSocket("/", new Headers(), []);
+  if (socket === null) throw new Error("no socket");
+  const id = worker.controls()[0]!.id as number;
+  worker.tunnel.receive(JSON.stringify({ t: "open", id, protocol: "" }));
+  const encoder = new TextEncoder();
+  worker.tunnel.receive(
+    encodeTunnelData(TUNNEL_SOCKET_TEXT, id, encoder.encode("hello-1")),
+  );
+  worker.tunnel.receive(
+    encodeTunnelData(TUNNEL_SOCKET_TEXT, id, encoder.encode("hello-2")),
+  );
+  const got: unknown[] = [];
+  socket.onmessage = (event) => got.push(event.data);
+  assertEquals(got, ["hello-1", "hello-2"]);
 });
