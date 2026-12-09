@@ -3082,6 +3082,48 @@ test("the Artifacts tab shows an older version of a file and downloads that vers
   await expect(viewer.getByRole("heading", { name: "Checks" })).toBeVisible();
 });
 
+test(
+  "the artifact pane previews the current version as inert text with a safe link",
+  async ({ page }) => {
+    const { contents } = await mockArtifact(page);
+    await page.goto(`/tasks/${id}`);
+    await page.getByRole("button", { name: "Artifacts" }).first().click();
+    const list = page.getByRole("list", { name: "Files from this task" });
+    await list.getByRole("button").first().click();
+    const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
+    await expect(viewer).toBeVisible();
+    await expect(viewer.getByRole("combobox", { name: "Version" }))
+      .toHaveValue(versionIds[1]);
+    await expect(viewer).toContainText("Brief v2");
+    await expect(viewer).toContainText("<script>alert(1)</script>");
+    await expect(viewer.locator("script")).toHaveCount(0);
+    const open = viewer.getByRole("link", { name: "Open full page" });
+    await expect(open).toHaveAttribute(
+      "href",
+      new RegExp(`/tasks/${id}/artifacts/${artifactId}`),
+    );
+    const download = viewer.getByRole("button", { name: "Download" });
+    expect((await open.boundingBox())!.height).toBe(
+      (await download.boundingBox())!.height,
+    );
+    await viewer.getByRole("combobox", { name: "Version" }).selectOption(
+      versionIds[0],
+    );
+    await expect(viewer).toContainText("Brief v1");
+    expect(contents).toContain(versionIds[0]);
+    expect(
+      (await new AxeBuilder({ page }).include(
+        '[data-ui-region="tool-artifacts-viewer"]',
+      ).analyze()).violations,
+    ).toEqual([]);
+    const saving = page.waitForEvent("download");
+    await download.click();
+    expect(await readFile(await (await saving).path(), "utf8")).toBe(
+      briefText(0),
+    );
+  },
+);
+
 test("Changes follows the agent's edits while the run works and says so", async ({ page }) => {
   await mockSession(page, {
     runStatus: "running",
