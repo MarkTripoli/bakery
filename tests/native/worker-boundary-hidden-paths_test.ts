@@ -134,7 +134,7 @@ test("the worker boundary shows the worker a fixed host name, not the host's", (
 });
 
 test("a node under a hidden folder still brings its package tools along", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "bakery-node-tools-"));
+  const scratch = mkdtempSync("/tmp/bakery-node-tools-");
   try {
     const bin = join(scratch, "node-24", "bin");
     const modules = join(scratch, "node-24", "lib", "node_modules");
