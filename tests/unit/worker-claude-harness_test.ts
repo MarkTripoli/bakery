@@ -30,6 +30,10 @@ import {
   ADD_FILE_BESIDE_INPUTS,
   pinnedBrief,
 } from "../helpers/harness-context-fixture.ts";
+import {
+  PINNED_SKILL_TEXT,
+  pinnedSkill,
+} from "../helpers/harness-skill-fixture.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import { mkdir, writeFile, chmod, readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
@@ -954,6 +958,41 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assert(contextDir?.endsWith("/context"), "the context directory is added");
   assert(prompt.includes(contextDir!), "the prompt says where it is");
 });
+
+for (const action of ["harness.implement", "agent.freeform"] as const) {
+  test(`Claude gives the model the pinned skills on ${action}`, async () => {
+    const scratch = await prepareScratchRepository("bakery-claude-skills-");
+    const argsPath = `${scratch.dir}/args.txt`;
+    const promptPath = `${scratch.dir}/prompt.txt`;
+    const fake = await fakeClaude(
+      scratch.dir,
+      `cat > '${promptPath}'
+printf '%s\\n' "$@" > '${argsPath}'
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0","model":"claude-sonnet","capabilities":[]}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}","result":"done","num_turns":1,"total_cost_usd":0}'`,
+    );
+    const { assignment: skilled, prepared } = await pinnedSkill(
+      `${scratch.dir}/worker-state`,
+      action === "agent.freeform"
+        ? freeformAssignment()
+        : await assignment(scratch.dir),
+    );
+    const outcome = await executorFor(scratch.dir, fake).execute(
+      skilled,
+      new AbortController().signal,
+      undefined,
+      prepared,
+    );
+    assertEquals(outcome.status, "completed");
+    const prompt = await readFile(promptPath, "utf8");
+    const args = (await readFile(argsPath, "utf8")).split("\n");
+    const root = prepared.roots[0].rootPath;
+    assert(prompt.includes(PINNED_SKILL_TEXT), "the model reads the skill");
+    assert(prompt.includes(root), "the model is told where the skill is");
+    assertEquals(args[args.indexOf("--add-dir") + 1], root);
+    assert(args.includes(`Edit(/${root}/**)`), "the skill is read only");
+  });
+}
 
 // #528: agent.freeform on the Claude harness.
 
