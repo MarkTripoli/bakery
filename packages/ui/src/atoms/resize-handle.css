@@ -35,12 +35,13 @@
 }
 
 .ui-resize-handle__chip {
-  background: var(--card);
-  border: var(--border-default) solid var(--border);
+  background: var(--bg-elevated);
+  border: var(--border-default) solid var(--border-hairline);
+  box-shadow: var(--shadow-popover);
   border-radius: var(--corner-md);
   color: var(--ink-secondary);
   font: var(--type-caption);
-  inset-block-start: var(--space-4);
+  inset-block-start: 50%;
   padding: var(--space-1) var(--space-2);
   pointer-events: none;
   position: absolute;
