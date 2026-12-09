@@ -258,7 +258,7 @@ test("the codex child runs with a cleared environment and a minimal PATH/DENO_DI
   const fakeCodex = `${scratch.dir}/fake-codex`;
   await writeFile(
     fakeCodex,
-    `#!/bin/sh\nif [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi\nenv > '${envDump}'\nexit 0\n`,
+    `#!/bin/sh\nif [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi\nenv > '${envDump}'\nprintf 'changed\\n' >> "$PWD/notes.txt"\nexit 0\n`,
   );
   await chmod(fakeCodex, 0o755);
   process.env.BAKERY_WORKER_ENROLLMENT_TOKEN = "probe-secret-token";
