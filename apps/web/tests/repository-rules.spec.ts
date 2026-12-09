@@ -973,7 +973,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       '[data-ui-component="helpTip"] .ui-help-tip__panel',
     ).filter({
       has: page.getByText("Require blocks delivery until the check passes."),
-    });
+    }).first();
     await expect(panel).toBeVisible();
     expect(
       await panel.evaluate((node) => node.scrollHeight > node.clientHeight),

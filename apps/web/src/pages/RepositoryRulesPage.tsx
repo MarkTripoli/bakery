@@ -326,7 +326,7 @@ export function RepositoryRulesPage(
           : null}
         {data && rows.length > 0
           ? (
-            <>
+            <UI.Stack gap="spacious">
               <UI.Text data-testid="repository-rules-summary">
                 {summary}
               </UI.Text>
@@ -610,7 +610,7 @@ export function RepositoryRulesPage(
                   />
                 </UI.DescriptionList>
               </UI.Panel>
-            </>
+            </UI.Stack>
           )
           : null}
       </RepositoryFrame>
