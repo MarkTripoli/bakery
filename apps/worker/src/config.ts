@@ -819,6 +819,7 @@ export function selfUpdateRoot(
 ): string | undefined {
   if (process.platform !== "linux") return undefined;
   if (env.BAKERY_WORKER_AUTO_UPDATE?.trim() === "off") return undefined;
+  if (!env.BAKERY_WORKER_START?.trim()) return undefined;
   const explicit = env.BAKERY_WORKER_STATE_DIR?.trim();
   if (!explicit) return undefined;
   const stateDir = launchPath(explicit, "BAKERY_WORKER_STATE_DIR");

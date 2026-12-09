@@ -15,6 +15,8 @@ const linkedService = {
   BAKERY_SERVER_URL: "https://bakery.example.test",
   BAKERY_ENV: "production",
   BAKERY_WORKER_STATE_DIR: STATE,
+  BAKERY_WORKER_START: "/usr/lib/bakery-worker/bakery-worker-start",
+  BAKERY_WORKER_BUILD_TRUST: "/etc/bakery-worker/build-trust.json",
 };
 
 const under = (path: string, root: string) =>

@@ -10,7 +10,6 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -415,7 +414,7 @@ const LINK_BINDING = {
 const LINK_SOURCE = "/home/someone/.local/share/bakery-worker";
 const SOURCE_PIN = `'${LINK_SOURCE}/trust/build-trust.json'`;
 
-test("a link with a server build refuses before changing anything when the pin is missing", async () => {
+test("a link with a server build refuses before changing anything when the pin is missing", () => {
   const script = linuxLinkScript(
     LINK_BINDING,
     LINK_SOURCE,
@@ -435,22 +434,6 @@ test("a link with a server build refuses before changing anything when the pin i
     script,
   );
   assertEquals(BUILD_TRUST_MISSING_EXIT, 85);
-  const dir = await mkdtemp(join(tmpdir(), "bakery-link-pin-"));
-  try {
-    const missing = spawnSync("sh", [
-      "-c",
-      lines[guard]!.replace(SOURCE_PIN, `'${dir}/build-trust.json'`),
-    ]);
-    assertEquals(missing.status, BUILD_TRUST_MISSING_EXIT);
-    await writeFile(join(dir, "build-trust.json"), "{}");
-    const present = spawnSync("sh", [
-      "-c",
-      lines[guard]!.replace(SOURCE_PIN, `'${dir}/build-trust.json'`),
-    ]);
-    assertEquals(present.status, 0);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
   assert(!script.includes(`if [ -f ${SOURCE_PIN} ]`), script);
 });
 

@@ -41,3 +41,19 @@ test("a linked worker may read its starter and its pinned build key", {
     [],
   );
 });
+
+test(
+  "a worker not started by the starter gets no grant on its state folder's parent",
+  {
+    skip: process.platform !== "linux",
+  },
+  () => {
+    const grants = readWorkerLaunchPermissions({
+      BAKERY_ENV: "production",
+      BAKERY_SERVER_URL: "https://bakery.example.test",
+      BAKERY_WORKER_STATE_DIR: "/home/ana/state",
+    }, "/workspace");
+    assert(!grants.read.includes("/home/ana"));
+    assert(!grants.write.includes("/home/ana/staging"));
+  },
+);
