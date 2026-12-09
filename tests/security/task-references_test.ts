@@ -407,3 +407,64 @@ Deno.test("only a person may send references (#1531)", () =>
     assertEquals(refused.status, 422);
     assertEquals(github.requests, []);
   }));
+
+Deno.test("an MCP connection a task refers to is granted to that task only when its creator owns it (#1531)", () =>
+  withDesk(async ({ fixture, applicationId }) => {
+    const db = fixture.pgDatabase;
+    const serverId = crypto.randomUUID();
+    await db.query(
+      `insert into bakery.mcp_servers (id, organization_id, slug, name, transport, launch_spec, endpoint_template, config_schema, required_capabilities, source_revision, enabled, version)
+       values ($1, $2, $3, 'Docs', 'streamable_http', '{}'::jsonb, 'https://mcp.example.com/mcp', '{}'::jsonb, '[]'::jsonb, 'rev', true, 1)`,
+      [serverId, fixture.organizationId, `s-${serverId.slice(0, 8)}`],
+    );
+    const connection = async (label: string, owner: string | null) => {
+      const id = crypto.randomUUID();
+      await db.query(
+        `insert into bakery.mcp_connections (id, organization_id, server_id, label, config, enabled_capabilities, status, version, owner_principal_id)
+         values ($1, $2, $3, $4, '{}'::jsonb, '[]'::jsonb, 'enabled', 1, $5)`,
+        [id, fixture.organizationId, serverId, label, owner],
+      );
+      return id;
+    };
+    const mine = await connection("My notes", fixture.developerId!);
+    const theirs = await connection("Their notes", fixture.adminId!);
+    const shared = await connection("Team docs", null);
+    const reference = (key: string) => ({ type: "mcp.connection", key });
+
+    const created = await expectBody<{ id: string }>(
+      await asDeveloper(
+        fixture,
+        "POST",
+        "/v1/tasks",
+        task(applicationId, [
+          reference(mine),
+          reference(theirs),
+          reference(shared),
+        ]),
+      ),
+      201,
+    );
+    const items = (await expectBody<{ items: Reference[] }>(
+      await adminJson(fixture, "GET", `/v1/tasks/${created.id}/references`),
+      200,
+    )).items;
+    assertEquals(
+      items.map((item) => [item.type, item.status]),
+      [
+        ["mcp.connection", "read"],
+        ["mcp.connection", "not_found"],
+        ["mcp.connection", "read"],
+      ],
+    );
+    const grants = await db.query<
+      { connection_id: string; granted_by: string }
+    >(
+      `select connection_id, granted_by from bakery.mcp_use_grants
+        where organization_id = $1 and task_id = $2 and revoked_at is null`,
+      [fixture.organizationId, created.id],
+    );
+    assertEquals(
+      grants.rows.map((row) => [row.connection_id, row.granted_by]),
+      [[mine, fixture.developerId!]],
+    );
+  }));
