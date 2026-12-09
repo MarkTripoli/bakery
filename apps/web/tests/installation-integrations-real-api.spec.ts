@@ -38,7 +38,7 @@ async function signIn(page: Page): Promise<void> {
     await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   });
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/tasks/new");
 }
 
 const createButton = (page: Page) =>

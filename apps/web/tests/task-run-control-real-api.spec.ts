@@ -107,7 +107,7 @@ async function planned(browser: Browser) {
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   });
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/tasks/new");
   const created = await page.request.post("/v1/tasks", {
     headers: {
       "Bakery-Organization-Id": organizationId,

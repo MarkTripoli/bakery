@@ -210,11 +210,11 @@ export function usePrimaryDestinations(
         "/library",
         "library",
       ),
-      link("issues", translate("shell.navigation.issues"), "/issues", "issue"),
       ...pluginItems,
     ],
     secondary: [settings],
     elsewhere: [
+      link("issues", translate("shell.navigation.issues"), "/issues", "issue"),
       link(
         "projects",
         translate("shell.navigation.projects"),

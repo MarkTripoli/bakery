@@ -191,7 +191,7 @@ async function signIn(page: Page): Promise<void> {
     await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   });
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/tasks/new");
 }
 
 /** Body with request-scoped ids removed and known resource ids masked. */
@@ -237,7 +237,7 @@ async function selectOrganization(page: Page, name: string): Promise<void> {
   await expect(page.getByTestId("organizations-list")).toBeVisible();
   await page.getByTestId("organizations-list").getByText(name, { exact: true })
     .click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/tasks/new");
 }
 
 async function typeIntoFocusedSelect(
@@ -689,7 +689,7 @@ test.describe("organization access against the real API", () => {
           await expect(page.getByTestId("invitation-accepted")).toBeVisible();
           guestJoined = true;
           await page.getByTestId("invitation-open-organization").click();
-          await expect(page).toHaveURL("/");
+          await expect(page).toHaveURL("/tasks/new");
         });
         const guestActor = guest as unknown as Actor;
         const guestPage = guestActor.page;

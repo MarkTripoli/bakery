@@ -713,8 +713,14 @@ export const routeCoverage = [
     ],
   },
   {
-    id: "status",
+    id: "home",
     path: "/",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
+    id: "status",
+    path: "/status",
     classification: "production",
     states: [
       "loading",
@@ -2137,9 +2143,18 @@ const machineModelNewRoute = createRoute({
   ),
   errorComponent: ProtectedRouteError,
 });
-const statusRoute = createRoute({
+const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  beforeLoad: ({ context, location }) => {
+    requireSession(context.session, location);
+    throw redirect({ to: "/tasks/new" });
+  },
+  errorComponent: ProtectedRouteError,
+});
+const statusRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/status",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: HealthPage,
@@ -3511,6 +3526,7 @@ const routeTree = rootRoute.addChildren([
   machineWorkRoute,
   machineModelsRoute,
   machineModelNewRoute,
+  homeRoute,
   statusRoute,
   settingsIndexRoute,
   profileRoute,
