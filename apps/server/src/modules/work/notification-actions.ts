@@ -92,6 +92,16 @@ export function createNotificationActionRegistry(
     policy: write,
     handler: handlers.undoMarkAllRead,
   }).register({
+    name: NotificationImplementedAction.NotificationsSetReadMany,
+    method: HttpMethod.Post,
+    path: "/v1/notifications/read-many",
+    input: contractSchemas.NotificationReadMany,
+    output: contractSchemas.NotificationReadManyResult,
+    explicitIdempotency: "key",
+    successStatus: 200,
+    policy: write,
+    handler: handlers.setReadMany,
+  }).register({
     name: NotificationImplementedAction.NotificationsGet,
     method: HttpMethod.Get,
     path: "/v1/notifications/:id",

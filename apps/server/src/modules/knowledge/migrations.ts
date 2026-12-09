@@ -4,6 +4,7 @@ import {
 } from "../../platform/migrate.ts";
 import { storageEntriesBackfill } from "./migrations/data/0232_storage_entries.ts";
 import { projectWorkspaceFoldersBackfill } from "./migrations/data/0413_project_workspace_folders.ts";
+import { storageFolderTotalsBackfill } from "./migrations/data/0440_storage_folder_totals_backfill.ts";
 
 export const knowledgeBakeryMigrationSource: MigrationSource = {
   owner: MigrationOwner.Bakery,
@@ -13,4 +14,5 @@ export const knowledgeBakeryMigrationSource: MigrationSource = {
 export const knowledgeDataMigrations = Object.freeze([
   storageEntriesBackfill,
   projectWorkspaceFoldersBackfill,
+  storageFolderTotalsBackfill,
 ]);

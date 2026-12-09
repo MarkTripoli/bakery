@@ -241,10 +241,10 @@
   outline-offset: var(--space-1);
 }
 .ui-step-card--selected {
-  border-color: var(--accent);
+  border-color: var(--foreground);
   box-shadow:
     var(--shadow-card),
-    inset 0 0 0 var(--border-emphasis) var(--accent);
+    inset 0 0 0 var(--border-emphasis) var(--foreground);
 }
 .ui-step-card--needs-setup {
   border-color: var(--status-red);
@@ -649,10 +649,10 @@
   position: absolute;
 }
 .ui-step-group--selected {
-  border-color: var(--accent);
+  border-color: var(--foreground);
   box-shadow:
     var(--shadow-card),
-    inset 0 0 0 var(--border-emphasis) var(--accent);
+    inset 0 0 0 var(--border-emphasis) var(--foreground);
 }
 .ui-step-group[data-variant="arm"] {
   border: var(--border-none);
@@ -789,10 +789,10 @@ button.ui-outline__main:focus-visible {
 }
 .ui-outline__item[data-selected="true"] > .ui-outline__row {
   background: var(--bg-subtle);
-  border-color: var(--accent);
+  border-color: var(--foreground);
   box-shadow:
     var(--shadow-card),
-    inset 0 0 0 var(--border-emphasis) var(--accent);
+    inset 0 0 0 var(--border-emphasis) var(--foreground);
 }
 .ui-outline__item[data-needs-setup="true"] {
   outline: var(--border-none);
