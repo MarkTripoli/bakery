@@ -43,7 +43,6 @@ const retiredColours: Record<string, string> = {
   "--bg-selected": "--accent-wash",
   "--border-hairline": "--border",
   "--color-border": "--border",
-  "--border-input": "--input",
   "--border-control": "--input",
   "--border-strong": "--input",
   "--color-border-strong": "--input",
@@ -80,40 +79,156 @@ test("every retired colour token is an alias of the approved palette", () => {
   }
 });
 
-function luminance(hex: string): number {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((channel) => {
+type Rgba = [number, number, number, number];
+
+function parseColour(text: string): Rgba {
+  const source = text.trim();
+  const hex = source.match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/i);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return [
+      n >> 16,
+      (n >> 8) & 255,
+      n & 255,
+      hex[2] ? parseInt(hex[2], 16) / 255 : 1,
+    ];
+  }
+  const functional = source.match(/^rgba?\(([^)]+)\)$/i);
+  if (functional) {
+    const [r, g, b, a] = functional[1].split(/[\s,/]+/).filter(Boolean).map(
+      Number,
+    );
+    return [r, g, b, a ?? 1];
+  }
+  throw new Error(`cannot read the colour ${text}`);
+}
+
+function resolve(cssVariable: string, theme: "light" | "dark"): Rgba {
+  const text = value(cssVariable, theme);
+  const alias = text.match(/^var\((--[a-z0-9-]+)\)$/);
+  if (alias) return resolve(alias[1], theme);
+  const mixed = text.match(
+    /^color-mix\(in \w+,\s*var\((--[a-z0-9-]+)\)\s+([\d.]+)%,\s*transparent\)$/,
+  );
+  if (mixed) {
+    const [r, g, b, a] = resolve(mixed[1], theme);
+    return [r, g, b, a * Number(mixed[2]) / 100];
+  }
+  return parseColour(text);
+}
+
+function over(top: Rgba, under: Rgba): Rgba {
+  const alpha = top[3] + under[3] * (1 - top[3]);
+  const channel = (i: number) =>
+    (top[i] * top[3] + under[i] * under[3] * (1 - top[3])) / alpha;
+  return [channel(0), channel(1), channel(2), alpha];
+}
+
+function luminance([r, g, b]: Rgba): number {
+  const [lr, lg, lb] = [r, g, b].map((channel) => {
     const c = channel / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
 }
 
-function contrast(a: string, b: string): number {
+function contrast(a: Rgba, b: Rgba): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 }
 
-test("status text and the accent keep 4.5:1 on the page ground, and the primary fill keeps 4.5:1 for its text", () => {
+function surfaceColour(surface: string, theme: "light" | "dark"): Rgba {
+  return over(resolve(surface, theme), resolve("--bg-workspace", theme));
+}
+
+function shown(ink: string, surface: string, theme: "light" | "dark"): number {
+  const ground = surfaceColour(surface, theme);
+  return contrast(over(resolve(ink, theme), ground), ground);
+}
+
+const pageSurfaces = ["--bg-workspace", "--bg-panel", "--bg-card"];
+const allSurfaces = [
+  ...pageSurfaces,
+  "--bg-elevated",
+  "--bg-subtle",
+  "--bg-hover",
+  "--bg-hover-strong",
+  "--bg-selected",
+];
+
+test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes", () => {
   for (const theme of ["light", "dark"] as const) {
-    const ground = value("--background", theme);
     for (
       const ink of [
-        "--status-green",
-        "--status-amber",
-        "--status-red",
-        "--accent",
+        "--ink-primary",
+        "--ink-strong",
+        "--ink-secondary",
+        "--ink-muted",
       ]
     ) {
-      const ratio = contrast(value(ink, theme), ground);
+      for (const surface of allSurfaces) {
+        const ratio = shown(ink, surface, theme);
+        assert(
+          ratio >= 4.5,
+          `${ink} on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
+        );
+      }
+    }
+    for (const surface of allSurfaces) {
+      const ratio = shown("--border-input", surface, theme);
+      assert(
+        ratio >= 3,
+        `--border-input on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
+      );
+    }
+    for (const status of ["--status-green", "--status-amber", "--status-red"]) {
+      for (const surface of pageSurfaces) {
+        const ratio = shown(status, surface, theme);
+        assert(
+          ratio >= 4.5,
+          `${status} on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
+        );
+      }
+    }
+  }
+});
+
+test("a soft status badge keeps 4.5:1 on every surface, in both themes", () => {
+  for (const theme of ["light", "dark"] as const) {
+    for (
+      const [ink, soft] of [
+        ["--status-green", "--bg-success-soft"],
+        ["--status-amber", "--bg-amber-soft"],
+        ["--status-red", "--bg-danger-soft"],
+      ]
+    ) {
+      for (const surface of allSurfaces) {
+        const under = surfaceColour(surface, theme);
+        const badge = over(resolve(soft, theme), under);
+        const ratio = contrast(over(resolve(ink, theme), badge), badge);
+        assert(
+          ratio >= 4.5,
+          `${ink} on ${soft} over ${surface} in ${theme} is ${
+            ratio.toFixed(2)
+          }`,
+        );
+      }
+    }
+  }
+});
+
+test("the accent keeps 4.5:1 on the page surfaces and the primary fill keeps 4.5:1 for its text", () => {
+  for (const theme of ["light", "dark"] as const) {
+    for (const surface of pageSurfaces) {
+      const ratio = shown("--accent", surface, theme);
       assert(
         ratio >= 4.5,
-        `${ink} on --background in ${theme} is ${ratio.toFixed(2)}`,
+        `--accent on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
       );
     }
     const fill = contrast(
-      value("--accent-fill", theme),
-      value("--accent-ink", theme),
+      resolve("--accent-fill", theme),
+      resolve("--accent-ink", theme),
     );
     assert(
       fill >= 4.5,

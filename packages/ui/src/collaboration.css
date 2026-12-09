@@ -1259,7 +1259,7 @@
   gap: var(--space-2);
 }
 .ui-message-composer__box {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-lg);
   box-sizing: border-box;

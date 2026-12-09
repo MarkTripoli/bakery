@@ -184,7 +184,7 @@
 }
 .ui-combobox select,
 .ui-resource-picker select {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   color: inherit;
@@ -1147,7 +1147,7 @@
   position: relative;
 }
 .ui-combobox--filter::before {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-sm);
   content: "";

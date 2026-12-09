@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 9bc85ea1b8125e75537c172e0eb4b95f59eebdbaefe6d0100b58ecb758621ec8. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 7c07250f41f9ad58c185bfb045c4354d17b94da06430ee05d3d1d1401646760c. */
 :root {
   --border-default: 1px;
   --border-emphasis: 2px;
@@ -255,7 +255,7 @@
   --border: #00000014;
   --border-control: var(--input);
   --border-hairline: var(--border);
-  --border-input: var(--input);
+  --border-input: #7c8089;
   --border-strong: var(--input);
   --brand: #5e6ad2;
   --brand-line: #7070ff;
@@ -339,6 +339,7 @@
   --destructive: #cf4d4d;
   --dot: #00000017;
   --faint: #86848d;
+  --field-fill: transparent;
   --float-shadow: 0 7px 24px #0000000f, 0 3px 12px #00000017;
   --foreground: #282a30;
   --glow: rgba(94, 106, 210, 0.1);
@@ -352,7 +353,7 @@
   --input: #00000024;
   --line: #0000000f;
   --muted: #0000000a;
-  --muted-foreground: #6f6e77;
+  --muted-foreground: #64636b;
   --orange: #c2551f;
   --orange-soft: color-mix(in oklab, var(--orange) 14%, transparent);
   --panel-shadow: inset 0 1px 0 #ffffff, inset 0 0 0 1px #ffffff80, 0 1px 4px -1px #00000012, 0 8px 24px -12px #0000001a;
@@ -377,9 +378,9 @@
   --sidebar-ring: #7070ff;
   --smoke: #ffffffc7;
   --solid: #ffffff;
-  --status-amber: #9E4806;
-  --status-green: #117040;
-  --status-red: #A93216;
+  --status-amber: #914206;
+  --status-green: #10673b;
+  --status-red: #a33015;
   --subtle: #6f6e77;
   --success: #1f8a37;
   --success-soft: color-mix(in oklab, var(--success) 14%, transparent);
