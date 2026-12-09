@@ -139,6 +139,7 @@ export function SkillsTab(
     );
   const searchField = (
     <UI.SearchField
+      clearLabel={translate("core.actions.clearSearch")}
       aria-label={translate("library.skills.search")}
       maxLength={SKILL_SEARCH_MAX}
       onChange={(event) => setText(event.currentTarget.value)}

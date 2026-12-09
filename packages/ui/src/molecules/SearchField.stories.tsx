@@ -12,6 +12,7 @@ function ResultsSearchField() {
   const [message, setMessage] = useState("2 matching tasks");
   return (
     <SearchField
+      clearLabel="Clear search"
       aria-label="Search results"
       data-testid="results-search"
       defaultValue="work"
@@ -30,18 +31,21 @@ export const Contract: StoryObj = {
   render: () => (
     <Stack>
       <SearchField
+        clearLabel="Clear search"
         aria-label="Search local tasks"
         placeholder="Search local tasks"
         state="empty"
         variant="local"
       />
       <SearchField
+        clearLabel="Clear search"
         aria-label="Search while typing"
         defaultValue="component"
         state="typing"
         variant="local"
       />
       <SearchField
+        clearLabel="Clear search"
         aria-label="Search server"
         defaultValue="navigation"
         message="Searching the workspace…"
@@ -50,6 +54,7 @@ export const Contract: StoryObj = {
       />
       <ResultsSearchField />
       <SearchField
+        clearLabel="Clear search"
         aria-label="Search error"
         defaultValue="missing"
         message="Search is unavailable."
@@ -57,6 +62,7 @@ export const Contract: StoryObj = {
         variant="server"
       />
       <SearchField
+        clearLabel="Clear search"
         aria-busy="true"
         aria-invalid="true"
         aria-label="Externally validated search"

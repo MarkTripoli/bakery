@@ -53,6 +53,7 @@ async function inCheckout(
   host: FreeformCheckoutHost,
   signal: AbortSignal,
   run: (workspace: string) => Promise<ExecutionOutcome>,
+  tolerateChanges = false,
 ): Promise<ExecutionOutcome> {
   if (
     host.stateDir === undefined || !SAFE_SEGMENT.test(assignment.attemptId)
@@ -114,7 +115,8 @@ async function inCheckout(
       );
     }
     const outcome = await run(layout.worktree);
-    return await worktreeState(layout.worktree, gitMs) === before
+    return tolerateChanges ||
+        await worktreeState(layout.worktree, gitMs) === before
       ? outcome
       : fault(
         "FREEFORM_CHECKOUT_CHANGED",
@@ -125,6 +127,24 @@ async function inCheckout(
   } finally {
     await removeAttempt(attempt, layout, added);
   }
+}
+
+export async function withWritableCheckout(
+  assignment: JobAssignment,
+  revision: string,
+  host: FreeformCheckoutHost,
+  signal: AbortSignal,
+  run: (workspace: string) => Promise<ExecutionOutcome>,
+): Promise<ExecutionOutcome> {
+  if (!CHECK_REVISION_PATTERN.test(revision)) {
+    return fault(
+      "FREEFORM_CHECKOUT_REVISION_UNAVAILABLE",
+      "The preview names no valid commit to check out; the command did not start.",
+      422,
+      false,
+    );
+  }
+  return await inCheckout(assignment, revision, host, signal, run, true);
 }
 
 function field(value: JsonValue | undefined, key: string) {

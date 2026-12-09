@@ -85,6 +85,7 @@ const issueList = (
   more = false,
 ): TaskComposerIssues => ({
   searchLabel: "Search open issues",
+  clearSearchLabel: "Clear search",
   searchPlaceholder: "Search open issues",
   query: "",
   onQuery: () => {},

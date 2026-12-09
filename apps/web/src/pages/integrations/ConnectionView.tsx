@@ -690,6 +690,7 @@ function RepositoriesSection(
                   label={translate("settings.connections.repositories.search")}
                 >
                   <UI.SearchField
+                    clearLabel={translate("core.actions.clearSearch")}
                     id="repository-search"
                     maxLength={200}
                     message={repositories.hasMore

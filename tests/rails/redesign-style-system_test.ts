@@ -290,3 +290,15 @@ test("fonts are self-hosted: every face points at a committed file and no styles
     );
   }
 });
+
+test("needs-you orange text keeps 4.5:1 on the page surfaces and the muted track", () => {
+  for (const theme of ["light", "dark"] as const) {
+    for (const surface of [...pageSurfaces, "--bg-subtle"]) {
+      const ratio = shown("--orange", surface, theme);
+      assert(
+        ratio >= 4.5,
+        `--orange on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
+      );
+    }
+  }
+});
