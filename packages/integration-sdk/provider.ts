@@ -111,7 +111,9 @@ export type {
   SignedEventSource,
   WebhookIngress,
 } from "./src/strategies.ts";
+export { API_TOKEN_FAILURES, isApiTokenFailure } from "./src/ports.ts";
 export type {
+  ApiTokenFailure,
   AuthorizationOutcome,
   DiscoveredResource,
   DriverContext,

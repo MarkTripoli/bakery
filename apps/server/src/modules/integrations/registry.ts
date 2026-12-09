@@ -16,6 +16,7 @@ import {
 
 export { type InstallationAccount, installationSettingsUrlFor };
 import type { TicketBlockerRule } from "../work/ticket-source-reader.ts";
+import { jiraServerProvider } from "@bakery/integration-jira/server";
 import { linearServerProvider } from "@bakery/integration-linear/server";
 import { slackServerProvider } from "@bakery/integration-slack/server";
 
@@ -90,6 +91,14 @@ export const SLACK_PROVIDER_IDENTITY = Object.freeze(
   } as const satisfies ProviderIdentity,
 );
 
+export const JIRA_PROVIDER_IDENTITY = Object.freeze(
+  {
+    gateId: "bakery.jira",
+    slug: "jira",
+    uuid: "fc820b79-684c-59ce-8449-918d1cdcebcc",
+  } as const satisfies ProviderIdentity,
+);
+
 /**
  * Every provider this build deploys, one entry each.
  *
@@ -102,6 +111,7 @@ export const PROVIDER_IDENTITIES = Object.freeze(
     GITHUB_PROVIDER_IDENTITY,
     LINEAR_PROVIDER_IDENTITY,
     SLACK_PROVIDER_IDENTITY,
+    JIRA_PROVIDER_IDENTITY,
   ] as const satisfies readonly ProviderIdentity[],
 );
 
@@ -254,6 +264,7 @@ export const SERVER_PROVIDERS = Object.freeze(
   [
     linearServerProvider,
     slackServerProvider,
+    jiraServerProvider,
   ] as const,
 );
 
@@ -266,6 +277,12 @@ export function identityForProviderId(
   providerId: string,
 ): ProviderIdentity | undefined {
   return PROVIDER_IDENTITIES.find((identity) => identity.uuid === providerId);
+}
+
+export function serverProviderForId(providerId: string) {
+  return PROVIDERS.providers.find((provider) =>
+    provider.manifest.providerUuid === providerId
+  );
 }
 
 /**
