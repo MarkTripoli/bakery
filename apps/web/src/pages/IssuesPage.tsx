@@ -481,6 +481,7 @@ export function IssuesPage() {
             <UI.Stack gap="standard">
               <UI.Inline gap="standard" variant="between">
                 <UI.SearchField
+                  clearLabel={translate("core.actions.clearSearch" as never)}
                   aria-label={translate("issues.search.label" as never)}
                   placeholder={translate("issues.search.label" as never)}
                   value={query}

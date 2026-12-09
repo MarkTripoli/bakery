@@ -1,6 +1,7 @@
 {
   "core.actions.checkAgain": "Check again",
   "core.actions.close": "Close dialog",
+  "core.actions.clearSearch": "Clear search",
   "core.actions.cancel": "Cancel",
   "core.actions.items": "{count, plural, =0 {No items} one {# item} other {# items}}",
   "core.actions.mode": "{mode, select, automatic {Automatic} manual {Manual} other {Unknown}}",

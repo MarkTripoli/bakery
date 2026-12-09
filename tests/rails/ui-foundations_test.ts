@@ -10,6 +10,8 @@ import {
   type CssPolicy,
   discoverStylesheets,
   formatCssDefect,
+  retiredSurfaceDefects,
+  retiredSurfaceUses,
   validateCss,
 } from "../../scripts/ui-css.ts";
 import {
@@ -429,6 +431,58 @@ test("discovered stylesheets consume generated semantic roles", async () => {
       `Unexpected CSS defects:\n${defects.map(formatCssDefect).join("\n")}`,
     );
   }
+});
+
+test("the retired surface colours stay out of new CSS and the baseline only falls", async () => {
+  const baseline = JSON.parse(
+    await read(
+      "docs/technical-design/ui-baselines/retired-surface-colours.json",
+    ),
+  ) as { files: Record<string, number> };
+  const stylesheets = await discoverStylesheets(root);
+  const defects = [];
+  for (const stylesheet of stylesheets) {
+    defects.push(
+      ...retiredSurfaceDefects(
+        stylesheet.path,
+        await read(stylesheet.path),
+        baseline.files,
+      ),
+    );
+  }
+  assertEquals(
+    defects,
+    [],
+    `Retired surface colour defects:\n${
+      defects.map(formatCssDefect).join("\n")
+    }`,
+  );
+  const known = new Set(stylesheets.map((stylesheet) => stylesheet.path));
+  assertEquals(
+    Object.keys(baseline.files).filter((path) => !known.has(path)),
+    [],
+    "the baseline names a stylesheet that no longer exists",
+  );
+});
+
+test("the retired surface rail counts var() uses and rejects a new file, a new use and a stale baseline", () => {
+  const source =
+    ".a { background: var(--bg-workspace); }\n.b { color: var(--ink-primary); }\n.c { border-color: var(--cmd-bg, red); }\n";
+  assertEquals(retiredSurfaceUses(source).length, 2);
+  assertEquals(retiredSurfaceDefects("a.css", source, { "a.css": 2 }), []);
+  assertEquals(retiredSurfaceDefects("a.css", source, {}).length, 1);
+  assertEquals(
+    retiredSurfaceDefects("a.css", source, { "a.css": 1 }).length,
+    1,
+  );
+  assertEquals(
+    retiredSurfaceDefects("a.css", source, { "a.css": 3 }).length,
+    1,
+  );
+  assertEquals(
+    retiredSurfaceDefects("a.css", ".a { background: var(--card); }", {}),
+    [],
+  );
 });
 
 test("shared CSS rail rejects raw visual values", () => {

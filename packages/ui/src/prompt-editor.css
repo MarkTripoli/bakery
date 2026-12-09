@@ -54,12 +54,13 @@ button.ui-prompt-chip__body {
   font-family: var(--font-mono);
 }
 .ui-prompt-menu {
-  backdrop-filter: var(--frost);
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
   box-shadow: var(--shadow-popover);
+  backdrop-filter: var(--frost);
   box-sizing: border-box;
+  color: var(--popover-foreground);
   display: flex;
   flex-direction: column;
   inline-size: var(--layout-menu-blocks);
@@ -159,12 +160,13 @@ button.ui-prompt-chip__body {
   padding: var(--space-4);
 }
 .ui-prompt-card {
-  backdrop-filter: var(--frost);
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
   box-shadow: var(--shadow-popover);
+  backdrop-filter: var(--frost);
   box-sizing: border-box;
+  color: var(--popover-foreground);
   display: flex;
   flex-direction: column;
   font: var(--type-body);
