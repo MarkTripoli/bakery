@@ -253,19 +253,12 @@ test("Codex reports a failed reset after refusing a secret patch (#159)", async 
   const canary = "canary-secret-Zq81xPLm47vN";
   const scratch = await prepareScratchRepository("bakery-codex-reset-");
   const executable = `${scratch.dir}/fake-codex`;
-  // The hook runs after the harness commit and holds the index lock, so the
-  // reset that drops the refused patch exits non-zero.
-  const hook = `${scratch.dir}/.git/hooks/post-commit`;
-  await writeFile(
-    hook,
-    '#!/bin/sh\ntouch "$(git rev-parse --git-dir)/index.lock"\n',
-  );
-  await chmod(hook, 0o755);
   await writeFile(
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
 printf '%s\\n' '${canary}' > '${scratch.dir}/leak.txt'
+chmod 555 '${scratch.dir}'
 exit 0
 `,
   );
@@ -282,6 +275,7 @@ exit 0
     }).execute(await assignment(scratch.dir), new AbortController().signal);
   } finally {
     console.error = original;
+    await chmod(scratch.dir, 0o755);
   }
   // The step still fails with the secret fault, and the failed reset is
   // reported, without echoing the secret.
