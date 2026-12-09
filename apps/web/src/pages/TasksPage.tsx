@@ -668,7 +668,7 @@ function Detail(
         }
         onReviewStep={() => setReviewingStep(true)}
         state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
-        renderStepReview={(layout) =>
+        renderStepReview={() =>
           reviewingStep && task.currentRunId
             ? (
               <StepApprovalPane
@@ -677,7 +677,6 @@ function Detail(
                 description={task.description}
                 taskId={id}
                 runId={task.currentRunId}
-                layout={layout}
                 online={online}
                 onClose={() => setReviewingStep(false)}
                 onDecided={(decision, announcement) => {

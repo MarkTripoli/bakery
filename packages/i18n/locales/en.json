@@ -178,6 +178,7 @@
   "shell.navigation.resize.chip": "{width} px",
   "shell.navigation.resize.chipMin": "{width} px · min",
   "shell.navigation.resize.chipMax": "{width} px · max",
+  "shell.navigation.resizeMenu": "Resize the menu",
   "shell.navigation.resizeToolPanel": "Resize the tool panel",
   "shell.navigation.closeNavigation": "Close navigation",
   "shell.navigation.collapseSidebar": "Collapse sidebar",

@@ -58,7 +58,7 @@ import {
   ORGANIZATION_STORAGE_PATH,
 } from "../app/auth-paths.ts";
 import { isEditing } from "../app/focus.ts";
-import { useSidebarCollapsed } from "./sidebar-collapsed.ts";
+import { useMenuWidth } from "./menu-width.tsx";
 import { useShellShortcuts } from "./shell-shortcuts.ts";
 import { useThemePreference } from "../app/server-presentation.tsx";
 import { useSession } from "../app/session-context.tsx";
@@ -401,7 +401,7 @@ function ShellFrame() {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
-  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+  const menuWidth = useMenuWidth(viewport !== "phone");
   const { resolvedTheme } = UI.useTheme();
   const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
@@ -536,7 +536,7 @@ function ShellFrame() {
     : "rail";
   const sidebarVariant = viewport === "phone"
     ? "drawer"
-    : viewport === "tablet" || sidebarCollapsed
+    : menuWidth.collapsed || menuWidth.width === undefined
     ? "compact"
     : "labelled";
   const fixtureSettings = pathname === "/__fixtures__/settings" ||
@@ -660,6 +660,8 @@ function ShellFrame() {
       inspectorSize={slots?.inspectorSize === "tool"
         ? "medium"
         : slots?.inspectorSize}
+      sidebarWidth={menuWidth.width}
+      sidebarResize={menuWidth.handle}
       inspectorWidth={toolPanel.width}
       inspectorResize={toolPanel.handle}
       mainInset={slots?.mainInset}
@@ -731,9 +733,7 @@ function ShellFrame() {
             ? { ...NORTHWIND_FIXTURE_PROFILE, recent: false }
             : undefined}
           fixturePerson={artifactFixturePerson(pathname)}
-          onCollapseToggle={viewport === "desktop"
-            ? toggleSidebarCollapsed
-            : undefined}
+          onCollapseToggle={menuWidth.toggle}
           onNavigate={shellNavigate}
           onNewTask={openNewTask}
           onSwitchOrganization={(organizationId) => {

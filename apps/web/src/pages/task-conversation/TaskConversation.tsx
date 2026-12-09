@@ -130,7 +130,7 @@ export function TaskConversation(
     state = "ready",
     task,
   }: {
-    renderStepReview?: (layout: "rail" | "sheet") => ReactNode;
+    renderStepReview?: () => ReactNode;
     /** A notice that belongs right under the stages, such as a landing's. */
     banner?: ReactNode;
     onReviewStep?: () => void;
@@ -775,7 +775,6 @@ export function TaskConversation(
             />
           </ShellSlot>
         )}
-        {renderStepReview?.("sheet")}
         <ToolPanel
           tool={tool}
           onTool={setTool}
@@ -1012,6 +1011,7 @@ export function TaskConversation(
               )}
             </UI.Stack>
           </UI.Disclosure>
+          {renderStepReview?.()}
           {loading
             ? (
               <LoadingArea>

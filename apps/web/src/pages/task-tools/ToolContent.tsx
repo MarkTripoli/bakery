@@ -64,17 +64,16 @@ function ChangesContent({ patch }: Readonly<{ patch: TaskPatch }>) {
     );
   }
   return (
-    <UI.EmptyState
-      layout="centered"
-      data-ui-region="tool-changes-ready"
-      icon={<UI.IconGlyph name="code" size="large" />}
-      title={t("tasks.tools.changes.saved.title")}
-      description={t("tasks.tools.changes.saved.body")}
-      action={
+    <UI.Stack gap="compact" data-ui-region="tool-changes-saved">
+      <UI.Heading level="section">
+        {t("tasks.tools.changes.saved.title")}
+      </UI.Heading>
+      <UI.Text>{t("tasks.tools.changes.saved.body")}</UI.Text>
+      <UI.Inline>
         <UI.Button variant="outline" onClick={() => downloadPatch(patch)}>
           {t("tasks.menu.downloadPatch")}
         </UI.Button>
-      }
-    />
+      </UI.Inline>
+    </UI.Stack>
   );
 }
