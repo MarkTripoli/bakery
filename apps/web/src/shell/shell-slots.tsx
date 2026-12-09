@@ -19,6 +19,7 @@ import { createPortal } from "react-dom";
 export type ShellSlotName =
   | "breadcrumbs"
   | "actions"
+  | "back"
   | "inspector"
   | "statusStrip";
 
